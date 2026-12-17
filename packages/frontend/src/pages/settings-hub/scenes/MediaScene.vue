@@ -11,23 +11,33 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { inject } from 'vue';
+import { sceneFrameKey } from './frame.js';
 import { sampleNote } from './sample-notes.js';
 import MkMediaList from '@/components/MkMediaList.vue';
 
-const files = sampleNote('image').files ?? [];
+const files = sampleNote('image', inject(sceneFrameKey)!.openedAt).files ?? [];
 </script>
 
 <style lang="scss" module>
+@use '../settings-hub.scss' as hub;
+
 .root {
 	display: flex;
 	align-items: center;
 	gap: 14px;
 	height: 100%;
 	color: var(--MI_THEME-fg);
-	zoom: var(--st-zoom, 1);
 }
 
+// 2:3 の画像が、見出しの高さ（232px、スマホは 176px）に収まる幅
 .media {
-	width: 190px;
+	width: 136px;
+}
+
+@include hub.phone {
+	.root {
+		zoom: .8;
+	}
 }
 </style>

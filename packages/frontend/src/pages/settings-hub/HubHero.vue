@@ -10,16 +10,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
 		<h1 :class="$style.name" tabindex="-1">{{ label }}<span :class="$style.unseen"> {{ page.label }}</span></h1>
 	</div>
-	<SceneFrame v-if="scene != null && active" :key="page.path" :scene="scene" :from="from" @failed="fail"/>
+	<!-- ミュートした人のリアクションを隠す設定をほかの画面で変えたら、リアクションの並びが通信を始める前に、見本を枠ごと作り直す（sample-notes.ts） -->
+	<SceneFrame v-if="scene != null && active" :key="`${page.path}:${hideMutedReactionsLocal}`" :scene="scene" :from="from" @failed="fail"/>
 </header>
 </template>
 
 <script lang="ts" setup>
-import { onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
+import { inject, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { scenes } from './scenes/index.js';
 import SceneFrame from './scenes/SceneFrame.vue';
 import type { SettingScene } from './scenes/index.js';
 import type { SettingPage } from '@/settings/catalog.js';
+import { settingChangerKey } from '@/settings/change.js';
+import { hideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
 
 const props = defineProps<{
 	icon: string;
@@ -32,29 +35,38 @@ const props = defineProps<{
 const scene = shallowRef<SettingScene | null>(null);
 /** 見本が無いか、出せなかった */
 const bare = ref(false);
+let lastLoad = 0;
 
-function fail(): void {
+function fail(err: unknown): void {
+	console.error(err);
 	scene.value = null;
 	bare.value = true;
 }
 
-watch(() => props.page, async (page, _, onCleanup) => {
-	let stale = false;
-	onCleanup(() => {
-		stale = true;
-	});
+async function loadScene(): Promise<void> {
+	const load = ++lastLoad;
 	scene.value = null;
-	bare.value = page.scene == null;
-	if (page.scene == null) return;
-	const source = scenes[page.scene];
+	if (props.page.scene == null) return;
+	const source = scenes[props.page.scene];
 	try {
 		const { default: component } = await source.load();
-		if (!stale) scene.value = { component, props: source.props };
+		if (load !== lastLoad) return;
+		scene.value = { component, props: source.props };
+		bare.value = false;
 	} catch (err) {
-		console.error(err);
-		if (!stale) fail();
+		if (load === lastLoad) fail(err);
 	}
+}
+
+watch(() => props.page, page => {
+	bare.value = page.scene == null;
+	void loadScene();
 }, { immediate: true });
+
+// 出せなかった見本は、次に設定が変わったとき（「元に戻す」など）に試し直す
+watch(inject(settingChangerKey)!.revision, () => {
+	if (bare.value) void loadScene();
+});
 
 // 設定の外へ出ている間（KeepAlive）は、見本を残さない
 const active = ref(true);

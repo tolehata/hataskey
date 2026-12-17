@@ -62038,9 +62038,13 @@ export interface Locale extends ILocale {
                  */
                 "long": string;
                 /**
-                 * 見本の画像
+                 * 料理をするハタキュ
                  */
-                "picture": string;
+                "cooking": string;
+                /**
+                 * パソコンの爆発に驚くハタキュ
+                 */
+                "explosion": string;
             };
             "_tools": {
                 /**

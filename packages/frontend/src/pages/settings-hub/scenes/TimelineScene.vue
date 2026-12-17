@@ -16,6 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { provide, ref } from 'vue';
 import NoteScene from './NoteScene.vue';
 import type { SampleNoteId } from './sample-notes.js';
 import { pageOf, shownItems } from '@/settings/catalog.js';
@@ -25,6 +26,10 @@ const FILTERS = new Set(['fRenote', 'fReply', 'fNsfw', 'fFiles', 'fCats']);
 const rows = pageOf('timeline/timeline')!.groups.flatMap(group => group.rows);
 const filters = shownItems(rows.flatMap(row => row.as === 'tiles' ? row.items : []).filter(item => FILTERS.has(item.key)));
 const valueOf = (key: string) => filters.find(item => item.key === key)?.def.store?.get();
+
+// センシティブなファイル付きのノートは、タイムラインでは、隠したことだけを出す（MkNote）
+provide('inTimeline', true);
+provide('tl_withSensitive', ref(valueOf('fNsfw') !== false));
 
 /** 絞り込みに合うノートだけを並べる。キャットは、リノートした「はた次郎」だけ */
 const samples = (['renote', 'lunch', 'long', 'image'] satisfies SampleNoteId[]).filter(id =>
@@ -44,6 +49,7 @@ const samples = (['renote', 'lunch', 'long', 'image'] satisfies SampleNoteId[]).
 .filters {
 	flex: none;
 	display: grid;
+	max-width: 184px;
 	gap: 2px;
 	margin: 0;
 	padding: 8px 0;
@@ -60,7 +66,7 @@ const samples = (['renote', 'lunch', 'long', 'image'] satisfies SampleNoteId[]).
 	padding: 6px 12px;
 	font-size: 12px;
 	font-weight: 700;
-	white-space: nowrap;
+	line-height: 1.35;
 
 	> i {
 		color: var(--hl-sub);
@@ -74,9 +80,11 @@ const samples = (['renote', 'lunch', 'long', 'image'] satisfies SampleNoteId[]).
 
 .name {
 	flex: 1;
+	min-width: 0;
 }
 
 .mark {
+	flex: none;
 	width: 26px;
 	height: 16px;
 	border-radius: 8px;

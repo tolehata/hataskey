@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, KeepAlive, nextTick, reactive } from 'vue';
 import type { SettingPage } from '@/settings/catalog.js';
@@ -27,7 +30,8 @@ vi.mock('broadcast-channel', () => ({
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => {
 	const { store } = await (await import('@/settings/test-fixtures.js')).storeModule();
-	return { store: { ...store, s: { ...store.s, realtimeMode: true } } };
+	Object.assign(store.s, { realtimeMode: true });
+	return { store };
 });
 vi.mock('@/router.js', () => ({ mainRouter: { currentRoute: { value: { name: 'settings' } } }, useRouter: () => ({}) }));
 // ノートの並びの見た目（CSS）のためだけに読み込まれる
@@ -39,6 +43,7 @@ const { directives } = await import('@/directives/index.js');
 const { noteEvents } = await import('@/composables/use-note-capture.js');
 const { pageOf, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
+const { store } = await import('@/store.js');
 const { hideMutedReactionsLocal } = await import('@/utility/hatasaba-device-prefs.js');
 const { default: HubPage } = await import('../HubPage.vue');
 const { scenes } = await import('./index.js');
@@ -55,6 +60,7 @@ let unmount = () => {};
 
 beforeEach(async () => {
 	holder.prefer = await fixture.boot();
+	await store.set('tl', store.def.tl.default);
 	window.localStorage.setItem('ui', 'simple');
 	vi.stubGlobal('fetch', outside.fetch);
 	for (const mock of Object.values(outside)) mock.mockClear();
@@ -152,6 +158,17 @@ describe('設定を変えると、見本が変わる', () => {
 		expect(sample().querySelectorAll('[title^="@"], [title="hata"], [title="jiro"]')).toHaveLength(0);
 	});
 
+	test('日時は、選んだ書き方で出る', async () => {
+		await mount('timeline/note');
+		const time = () => sample().querySelector('article time')!.textContent;
+		expect(time()).toContain('3週間前');
+		await change('absTimeMode', 'date');
+		expect(time()).toContain('21日前');
+		await change('absTimeMode', 'abs');
+		expect(time()).toContain(String(new Date(Date.now() - 21 * 86400_000).getFullYear()));
+		expect(time()).not.toContain('前');
+	});
+
 	test('返信先とネコ語', async () => {
 		await mount('timeline/cp');
 		expect(sample().textContent).toContain('お昼はにゃににしますか');
@@ -171,13 +188,34 @@ describe('設定を変えると、見本が変わる', () => {
 		expect(hidden()).toEqual(['false', 'false']);
 	});
 
-	test('新しいノートの現れ方は、変えたときだけ動きで見せる', async () => {
+	test('1 枚のときの形は、選択肢ごとに変わる', async () => {
+		await mount('timeline/media');
+		const ratio = () => [...sample().querySelectorAll<HTMLElement>('div')].map(el => el.style.aspectRatio).find(value => value !== '') ?? 'none';
+		const ratios = [ratio()];
+		for (const value of ['16_9', '1_1', '2_3']) {
+			await change('oneImage', value);
+			ratios.push(ratio());
+		}
+		expect(new Set(ratios).size, ratios.join(', ')).toBe(4);
+	});
+
+	test('新しいノートの現れ方は、開いたときと変えたときだけ動きで見せる', async () => {
 		const arrival = () => sample().querySelector('[data-arrival]')?.getAttribute('data-arrival');
 		await mount('timeline/hata');
-		await change('newNoteAnim', 'left');
 		expect(arrival()).toBe('left');
 		await change('btnReply', false);
 		expect(arrival()).toBeUndefined();
+		await change('newNoteAnim', 'right');
+		expect(arrival()).toBe('right');
+		// 用意している間にほかの設定を変えても、まだ見せていない動きは失われない
+		await changer.change(settingDefs.get('newNoteAnim')!, 'top');
+		await nextTick();
+		await change('btnReply', true);
+		expect(arrival()).toBe('top');
+		// ほかの画面で見せたことは、こちらの見本に関係しない
+		unmount();
+		await mount('timeline/hata');
+		expect(arrival()).toBe('top');
 	});
 
 	test('絞り込むと、合わないノートが見本から消える', async () => {
@@ -189,6 +227,10 @@ describe('設定を変えると、見本が変わる', () => {
 		await change('fFiles', true);
 		expect(sample().querySelectorAll('article')).toHaveLength(1);
 		expect(sample().querySelector('[data-is-hidden]')).not.toBeNull();
+		await change('fNsfw', false);
+		expect(sample().querySelector('[data-is-hidden]')).toBeNull();
+		expect(sample().textContent).toContain('のセンシティブなファイルを含む投稿');
+		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
 	});
 });
 
@@ -202,6 +244,20 @@ describe('見本は飾り', () => {
 				if (page.scene !== 'media') expect(sample().querySelector('article'), page.path).not.toBeNull();
 				unmount();
 			}
+		}
+		unmount = () => {};
+		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
+	});
+
+	test('見本が出ている間に、ミュートした人のリアクションを隠しても、通信しない', async () => {
+		for (const page of category.pages) {
+			hideMutedReactionsLocal.value = false;
+			await mount(page.path);
+			hideMutedReactionsLocal.value = true;
+			await nextTick();
+			await ready();
+			await new Promise(resolve => window.setTimeout(resolve, 50));
+			unmount();
 		}
 		unmount = () => {};
 		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
@@ -221,7 +277,7 @@ describe('見本は飾り', () => {
 
 	test('id は、本物のノートの id と重ならない形にする', () => {
 		for (const name of ['lunch', 'reply', 'long', 'image', 'renote'] as const) {
-			const note = sampleNote(name);
+			const note = sampleNote(name, Date.now());
 			for (const id of [note.id, note.userId, note.reply?.id, note.renote?.id, ...note.files!.map(file => file.id)]) {
 				if (id != null) expect(id).toMatch(/^settings-sample-/);
 			}
@@ -230,7 +286,38 @@ describe('見本は飾り', () => {
 	});
 });
 
+test('3 人のアイコンは、ハタキュの別々の絵', () => {
+	const notes = (['lunch', 'reply', 'long', 'renote'] as const).map(name => sampleNote(name, 0));
+	const users = notes.flatMap(note => [note, note.reply, note.renote]).flatMap(note => note == null ? [] : [note.user]);
+	const avatars = new Map(users.map(user => [user.username, user.avatarUrl]));
+	expect(avatars.size).toBe(3);
+	expect(new Set(avatars.values()).size).toBe(3);
+	for (const url of avatars.values()) expect(url).toMatch(/^\/client-assets\/hatakyu\//);
+});
+
+test('画像の大きさと md5 は、ハタキュの絵の本当の値', () => {
+	for (const file of sampleNote('image', 0).files!) {
+		expect(file.url).toMatch(/^\/client-assets\/hatakyu\//);
+		const data = readFileSync(resolve(process.cwd(), file.url.replace('/client-assets/', 'assets/')));
+		expect({ size: data.length, md5: createHash('md5').update(data).digest('hex'), width: data.readUInt32BE(16), height: data.readUInt32BE(20) })
+			.toEqual({ size: file.size, md5: file.md5, ...file.properties });
+	}
+});
+
 describe('見本を作り直しても', () => {
+	test('ノートの日時は、開いたときから数える', async () => {
+		await mount('timeline/buttons');
+		const time = () => sample().querySelector('article time')!.textContent;
+		expect(time()).toContain('3分前');
+		vi.setSystemTime(Date.now() + 10 * 60_000);
+		try {
+			await change('btnReply', false);
+			expect(time()).toContain('13分前');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	test('見出しはそのまま残り、フォーカスも失わない', async () => {
 		await mount('timeline/buttons');
 		const h1 = heading();
@@ -271,7 +358,7 @@ describe('見本を作り直しても', () => {
 		// 途中の見本に追い越されて、最後の見本を作り直すことも無い
 		expect(added.filter(layer => layer === '5')).toHaveLength(1);
 		expect(icons('arrow-back-up')).toBe(0);
-		expect(noteEvents.listenerCount(`reacted:${sampleNote('lunch').id}`)).toBe(1);
+		expect(noteEvents.listenerCount(`reacted:${sampleNote('lunch', 0).id}`)).toBe(1);
 	});
 
 	test('続けてページを移っても、最後のページの見本だけが残る', async () => {
@@ -283,7 +370,7 @@ describe('見本を作り直しても', () => {
 		await ready();
 		expect(frames()).toHaveLength(1);
 		expect(sample().querySelector('[data-is-hidden]')).not.toBeNull();
-		for (const name of ['lunch', 'reply', 'long'] as const) expect(noteEvents.listenerCount(`reacted:${sampleNote(name).id}`)).toBe(0);
+		for (const name of ['lunch', 'reply', 'long'] as const) expect(noteEvents.listenerCount(`reacted:${sampleNote(name, 0).id}`)).toBe(0);
 	});
 
 	test('前のページの見本が遅れて届いても、今のページの見本のまま', async () => {
@@ -302,7 +389,7 @@ describe('見本を作り直しても', () => {
 
 	test('画面が隠れている間は、見本を残さない', async () => {
 		await mount('timeline/buttons');
-		const event = `reacted:${sampleNote('lunch').id}` as const;
+		const event = `reacted:${sampleNote('lunch', 0).id}` as const;
 		expect(noteEvents.listenerCount(event)).toBe(1);
 		state.shown = false;
 		await nextTick();
@@ -342,5 +429,26 @@ describe('見本を出せないとき', () => {
 		await vi.waitFor(() => expect(error).toHaveBeenCalled());
 		await nextTick();
 		working();
+	});
+
+	test('作り直しで描けなくても、次に設定が変わったときに描き直す', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		let broken = false;
+		vi.spyOn(scenes.media, 'load').mockResolvedValue({ default: {
+			setup() {
+				if (broken) throw new Error('broken');
+				return () => h('b', 'drawn');
+			},
+		} });
+		await mount('timeline/media');
+		broken = true;
+		await changer.change(settingDefs.get('imgNewTab')!, true);
+		await vi.waitFor(() => expect(error).toHaveBeenCalled());
+		await nextTick();
+		working();
+		broken = false;
+		await changer.notice.value!.undo!();
+		await ready();
+		expect(sample().textContent).toContain('drawn');
 	});
 });

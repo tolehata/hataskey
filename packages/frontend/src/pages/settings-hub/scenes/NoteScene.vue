@@ -23,12 +23,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 </template>
 
-<script lang="ts">
-/** 前に見せた「新しいノートの現れ方」 */
-let lastDirection: string | undefined;
-</script>
-
 <script lang="ts" setup>
+import { inject } from 'vue';
+import { sceneFrameKey } from './frame.js';
 import { sampleNote } from './sample-notes.js';
 import type { SampleNoteId } from './sample-notes.js';
 import MkNote from '@/components/MkNote.vue';
@@ -43,9 +40,13 @@ const props = defineProps<{
 	large?: boolean;
 	/** 一番上のノートを、新しく届いたときの動きで見せる */
 	arriving?: boolean;
+	/** 何日前のノートにするか */
+	daysAgo?: number;
 }>();
 
-const notes = props.samples.map(sampleNote);
+const frame = inject(sceneFrameKey)!;
+const now = frame.openedAt - (props.daysAgo ?? 0) * 86400_000;
+const notes = props.samples.map(id => sampleNote(id, now));
 
 // 設定が変わるたびに作り直されるので、どの値も作ったときに 1 度だけ読む
 const ui = miLocalStorage.getItem('ui');
@@ -56,16 +57,16 @@ const classicSpacing = ui === 'simple' || ui === 'default' || prefer.s['simpleUi
 const noteSpacing = prefer.s['simpleUi.noteSpacing'];
 const spacing = ui === 'deck' ? 'wide' : ui === 'simple' && !deckMode && noteSpacing === 'compact' ? 'moderate' : noteSpacing;
 
-/** 動かすのは、初めて見せるときと、現れ方を変えたときだけ。ほかの設定を変えて作り直しても動かさない */
-function nextArrival(): string | undefined {
+const arrivals = ['top', 'left', 'right'];
+let arrival: string | undefined;
+if (props.arriving) {
+	// 動かすのは、ページを開いたときと、現れ方を変えたときだけ。ほかの設定を変えて作り直しても動かさない
 	const direction = prefer.s.timelineAnimationDirection;
-	if (direction === lastDirection) return undefined;
-	lastDirection = direction;
-	const all = ['top', 'left', 'right'];
-	return direction === 'random' ? all[Math.floor(Math.random() * all.length)] : direction;
+	if (direction !== frame.arrival) arrival = direction === 'random' ? arrivals[Math.floor(Math.random() * arrivals.length)] : direction;
+	frame.whenShown(() => {
+		frame.arrival = direction;
+	});
 }
-
-const arrival = props.arriving ? nextArrival() : undefined;
 </script>
 
 <style lang="scss" module>

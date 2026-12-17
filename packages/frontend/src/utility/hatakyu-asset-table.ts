@@ -49,6 +49,8 @@ export const HATAKYU_ASSETS = {
 	checkingTime: { file: 'checking-time.png', status: 'active' },
 	/** Hataskの食事記録・食事系の空状態/案内 */
 	chefCooking: { file: 'chef-cooking.png', status: 'active' },
+	/** 新しい設定画面の見本の画像（縦長）。chef-cooking.png を、無地の地（500×750・#fff6e0）に等倍で置いたもの */
+	chefCookingTall: { file: 'chef-cooking-tall.png', status: 'active' },
 	/** 絵文字パレット設定・リアクション選択 */
 	choosingEmoji: { file: 'choosing-emoji.png', status: 'active' },
 	/** 冬・聖夜の季節案内候補 */

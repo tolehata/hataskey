@@ -17,6 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
+import { sceneFrameKey } from './frame.js';
 import type { SettingScene } from './index.js';
 import { settingChangerKey } from '@/settings/change.js';
 
@@ -27,7 +28,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-	failed: [];
+	failed: [err: unknown];
 }>();
 
 /** 画像が届かなくても、これだけ待てば入れ替える */
@@ -44,6 +45,14 @@ const layers = computed(() => [shown.value, preparing.value].filter(layer => lay
 provide('forceNoteRealtimeCapture', false);
 // 画面の外のノートを描かない工夫（MkNote の skipRender）を止める。入れ替えた直後に高さが変わって見えるため
 provide('noteTimelineGlassBg', ref(true));
+
+let showing: (() => void) | undefined;
+provide(sceneFrameKey, {
+	openedAt: Date.now(),
+	whenShown: callback => {
+		showing = callback;
+	},
+});
 
 const frame = () => new Promise(resolve => window.requestAnimationFrame(resolve));
 
@@ -63,6 +72,7 @@ async function prepare(layer: number): Promise<void> {
 	if (preparing.value !== layer) return;
 	shown.value = layer;
 	preparing.value = null;
+	showing?.();
 }
 
 onMounted(() => prepare(revision.value));
@@ -72,8 +82,7 @@ onBeforeUnmount(() => {
 });
 
 onErrorCaptured(err => {
-	console.error(err);
-	emit('failed');
+	emit('failed', err);
 	return false;
 });
 </script>

@@ -49,7 +49,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</span>
 			<span v-if="note.channel" style="margin-right: 0.5em;"><i v-tooltip="note.channel.name" class="ti ti-device-tv"></i></span>
 			<div v-if="mock">
-				<MkTime :time="note.createdAt" colored/>
+				<!-- 旗鯖fork: 見本のノートでも、日時の書き方の設定に従う -->
+				<MkTime :time="note.createdAt" :mode="prefer.s.enableAbsoluteTime ? 'absolute' : 'relative'" colored/>
 			</div>
 			<MkA v-else :class="$style.time" :to="notePage(note)">
 				<MkTime :time="note.createdAt" :mode="prefer.s.enableAbsoluteTime ? 'absolute' : 'relative'" colored/>

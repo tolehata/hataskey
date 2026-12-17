@@ -20,7 +20,8 @@ const loadNotes = () => import('./NoteScene.vue');
 /** ヒーローの見本。ノートの部品は大きいので、出すときに読み込む */
 export const scenes: Record<SettingSceneId, SceneSource> = {
 	timeline: { load: () => import('./TimelineScene.vue') },
-	note: { load: loadNotes, props: { samples: ['long', 'reply'] } },
+	// 日時の「3週間前」と「21日前」の違いは、7 日以上前のノートにだけ出る
+	note: { load: loadNotes, props: { samples: ['long', 'reply'], daysAgo: 21 } },
 	buttons: { load: loadNotes, props: { samples: ['lunch'], large: true } },
 	media: { load: () => import('./MediaScene.vue') },
 	arrival: { load: loadNotes, props: { samples: ['lunch', 'long'], arriving: true } },
