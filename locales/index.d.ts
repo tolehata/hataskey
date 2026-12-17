@@ -62110,6 +62110,22 @@ export interface Locale extends ILocale {
                  */
                 "explosion": string;
             };
+            "_panel": {
+                /**
+                 * 読み込めませんでした
+                 */
+                "loadFailed": string;
+            };
+            "_words": {
+                /**
+                 * 「{word}」を削除
+                 */
+                "remove": ParameterizedString<"word">;
+                /**
+                 * すでに追加されています
+                 */
+                "duplicate": string;
+            };
             "_tools": {
                 /**
                  * 「{name}」のメニュー

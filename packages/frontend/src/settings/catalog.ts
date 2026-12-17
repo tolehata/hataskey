@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { Component } from 'vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { timelineDefs } from './defs/timeline.js';
@@ -42,10 +43,23 @@ export type SettingRow =
 	| { as: 'tiles'; items: { key: string; icon: string; label?: string }[]; small?: boolean }
 	/** art が無ければ、字だけの選択肢を並べる */
 	| { as: 'pictures'; key: string; label?: string; art?: Record<string, SettingArt> }
-	| { as: 'links'; items: { key: string; icon: string }[] }
+	/** value は、右に出す今の値。danger は、取り返しのつかない操作 */
+	| { as: 'links'; items: { key: string; icon: string; label?: string; danger?: boolean; value?: () => string }[] }
+	/** 字の入力欄。形は SettingDef の kind（text・area）と field で決まる */
+	| { as: 'fields'; items: { key: string; icon: string; label?: string }[] }
+	/** 1 行の選択。メニューから選ぶ */
+	| { as: 'select'; key: string; icon: string; label?: string }
+	/** 1 語ずつ足して消す一覧。値は MutedWords（muted-words.ts）。plain なら、字のままの string[] */
+	| { as: 'words'; key: string; icon: string; label?: string; placeholder: string; plain?: boolean }
+	/** 同じ選択肢が並ぶ項目。名前は SettingDef の options から取る。map は、選択肢の値と保存する値の対応で、無い選択肢は出さない */
+	| { as: 'choices'; options: SettingChoice[]; items: { key: string; icon: string; label?: string; map?: Record<string, unknown> }[] }
+	/** component には、def（SettingDef）を渡す */
+	| { as: 'custom'; key: string; component: Component }
 	/** when のスイッチがオンの間だけ出す */
 	| { as: 'reveal'; when: string; rows: SettingRow[] }
 	| { as: 'two'; rows: SettingRow[] };
+
+export type SettingChoice = { value: string; icon: string };
 
 /** 選択肢の絵。rects は 72×46 の図 */
 export type SettingArt =
@@ -88,9 +102,14 @@ export type SettingPlace = {
 function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<[key: string, place: SettingPlace]> {
 	for (const row of rows) {
 		switch (row.as) {
-			case 'tiles': for (const { key, label } of row.items) yield [key, { ...place, label }]; break;
-			case 'links': for (const { key } of row.items) yield [key, place]; break;
-			case 'pictures': yield [row.key, { ...place, label: row.label }]; break;
+			case 'tiles':
+			case 'links':
+			case 'fields':
+			case 'choices': for (const { key, label } of row.items) yield [key, { ...place, label }]; break;
+			case 'pictures':
+			case 'select':
+			case 'words': yield [row.key, { ...place, label: row.label }]; break;
+			case 'custom': yield [row.key, place]; break;
 			case 'reveal': yield* placesIn(row.rows, { ...place, parent: row.when }); break;
 			case 'two': yield* placesIn(row.rows, place); break;
 		}
@@ -104,6 +123,11 @@ export function collectPlaces(categories: readonly SettingCategory[], defs: Read
 	return new Map(categories.flatMap(category =>
 		category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page })]))
 			.filter(([key, { page }]) => defs.get(key)?.page === page.path)));
+}
+
+/** ページに、この項目の行があるか。ほかのページの項目を添えた行も含む */
+export function hasRowOf(category: SettingCategory, page: SettingPage, key: string): boolean {
+	return page.groups.some(group => [...placesIn(group.rows, { category, page })].some(([placed]) => placed === key));
 }
 
 /** 今、表示している UI。?ui= の指定とロールの確認を済ませた、起動（boot/main-boot.ts）の結果を見る */
@@ -146,8 +170,13 @@ export function hasShownRows(rows: readonly SettingRow[]): boolean {
 	return rows.some(row => {
 		switch (row.as) {
 			case 'tiles':
-			case 'links': return shownItems(row.items).length > 0;
-			case 'pictures': return shownItems([row]).length > 0;
+			case 'links':
+			case 'fields':
+			case 'choices': return shownItems(row.items).length > 0;
+			case 'pictures':
+			case 'select':
+			case 'words':
+			case 'custom': return shownItems([row]).length > 0;
 			case 'reveal':
 			case 'two': return hasShownRows(row.rows);
 		}

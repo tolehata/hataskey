@@ -63,10 +63,12 @@ function keysInRows(rows: readonly SettingRow[]): string[] {
 	return rows.flatMap(row => {
 		switch (row.as) {
 			case 'tiles':
-			case 'links': return row.items.map(item => item.key);
-			case 'pictures': return [row.key];
+			case 'links':
+			case 'fields':
+			case 'choices': return row.items.map(item => item.key);
 			case 'reveal':
 			case 'two': return keysInRows(row.rows);
+			default: return [row.key];
 		}
 	});
 }

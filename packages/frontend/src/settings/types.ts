@@ -67,6 +67,8 @@ export type SettingDef<T = any> = {
 	confirm?: (value: T) => Promise<boolean>;
 	/** false なら「初期値に戻す」を出さない */
 	resettable?: boolean;
+	/** kind が text か area の欄。maxLength は字数の上限、type は text の欄の種類 */
+	field?: { type?: 'text' | 'date' | 'email' | 'url'; maxLength?: number; placeholder?: string };
 	/** kind: 'nav' の開いた先 */
 	panel?: () => Promise<Component>;
 };

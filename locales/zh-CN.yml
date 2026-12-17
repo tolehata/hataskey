@@ -15371,6 +15371,11 @@ _hata:
       long: "咖喱的做法\n把洋葱炒透\n切好胡萝卜和茄子\n土豆切成大块\n煎一下肉\n加水煮\n撇去浮沫\n关火\n放入咖喱块\n再煮一会儿\n放置一晚"
       cooking: "正在做菜的旗酷"
       explosion: "被电脑爆炸吓到的旗酷"
+    _panel:
+      loadFailed: "无法加载"
+    _words:
+      remove: "删除“{word}”"
+      duplicate: "已添加"
     _tools:
       menu: "“{name}”的菜单"
     _timeline:

@@ -4,7 +4,8 @@
  */
 
 import type { SettingPage } from '@/settings/catalog.js';
-import { pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
+import type { SettingDef } from '@/settings/types.js';
+import { hasRowOf, isSettingShown, pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
 
 export type HubPlace = {
 	/** null ならホーム */
@@ -63,6 +64,16 @@ export function hubPageAt(fullPath: string): SettingPage | null {
 	const category = settingCategories.find(c => c.id === place.category);
 	if (category == null) return null;
 	return (place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined) ?? category.pages[0];
+}
+
+/** ページの中で開く項目。?open= の鍵が、今そのページに出している nav の項目でなければ null で、ふつうにページを出す */
+export function hubPanelAt(fullPath: string): SettingDef | null {
+	const place = parseHubPath(fullPath);
+	const category = settingCategories.find(c => c.id === place.category);
+	const page = hubPageAt(fullPath);
+	const def = place.panel == null ? undefined : settingDefs.get(place.panel);
+	if (category == null || page == null || def?.kind !== 'nav' || def.panel == null) return null;
+	return isSettingShown(def) && hasRowOf(category, page, def.key) ? def : null;
 }
 
 export function hubPath(category: string, page?: string, panel?: string): string {

@@ -4,11 +4,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <!-- 値を持つ項目の根。中に項目の操作を入れると、「…」（初期値に戻す・同期・アカウントごとの値）を重ねて付ける。
-「…」の場所は、使う側が --set-tools-inset で決める -->
+「…」の場所は、使う側が --set-tools-inset で決め、根の data-tools があるときだけ空ける -->
 <template>
 <div
 	:class="$style.root"
 	:data-setting="def.key"
+	:data-tools="hasTools ? '' : undefined"
 	@pointerdown="onPointerdown"
 	@pointermove="onPointermove"
 	@pointerup="cancelPress"
@@ -106,6 +107,8 @@ function onPointerdown(ev: PointerEvent): void {
 	// 2 本目の指が触れたら、長押しではない
 	cancelPress();
 	if (!hasTools.value || ev.pointerType === 'mouse' || !ev.isPrimary) return;
+	// 字の欄の長押しは、字を選ぶ操作
+	if (ev.target instanceof Element && ev.target.closest('input, textarea') != null) return;
 	press = {
 		x: ev.clientX,
 		y: ev.clientY,

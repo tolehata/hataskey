@@ -15458,6 +15458,11 @@ _hata:
       long: "咖哩的做法\n把洋蔥炒透\n切好紅蘿蔔和茄子\n馬鈴薯切成大塊\n煎一下肉\n加水燉煮\n撈掉浮沫\n關火\n放入咖哩塊\n再煮一會兒\n放置一晚"
       cooking: "正在做菜的旗酷"
       explosion: "被電腦爆炸嚇到的旗酷"
+    _panel:
+      loadFailed: "無法載入"
+    _words:
+      remove: "刪除「{word}」"
+      duplicate: "已新增"
     _tools:
       menu: "「{name}」的選單"
     _timeline:

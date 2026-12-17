@@ -25,8 +25,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</nav>
 	</div>
 </div>
-<div :key="page.path" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
-	<template v-for="(group, i) in page.groups" :key="i">
+<div :key="`${page.path}?${panel?.key ?? ''}`" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
+	<HubPanel v-if="panel != null" :def="panel" :theme="theme" @close="emit('closePanel')"/>
+	<template v-for="(group, i) in page.groups" v-else :key="i">
 		<section v-if="hasShownRows(group.rows)" :class="$style.group" data-hub-group>
 			<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
 			<SetRows :rows="group.rows"/>
@@ -38,20 +39,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
+import HubPanel from './HubPanel.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
+import type { SettingDef } from '@/settings/types.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 import SetRows from '@/components/settings-hub/SetRows.vue';
 import { hasShownRows } from '@/settings/catalog.js';
 
 const props = defineProps<{
 	category: SettingCategory;
 	page: SettingPage;
+	/** ページの中身の代わりに開く項目 */
+	panel: SettingDef | null;
+	theme: HataLookTheme;
 	/** 中身が現れる向き。となりのページへ移ったときは、その側から */
 	from: 'next' | 'prev' | 'below';
 }>();
 
 const emit = defineEmits<{
 	go: [path: string];
+	closePanel: [];
 }>();
 
 const stageEl = useTemplateRef('stageEl');

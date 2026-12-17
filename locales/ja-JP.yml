@@ -16078,6 +16078,11 @@ _hata:
       long: "カレーの作り方\n玉ねぎをよく炒める\nにんじんとなすを切る\nじゃがいもは大きめに切る\n肉を焼く\n水を入れて煮る\nあくを取る\n火を止める\nルーを入れる\nもう一度煮る\nひと晩おく"
       cooking: "料理をするハタキュ"
       explosion: "パソコンの爆発に驚くハタキュ"
+    _panel:
+      loadFailed: "読み込めませんでした"
+    _words:
+      remove: "「{word}」を削除"
+      duplicate: "すでに追加されています"
     _tools:
       menu: "「{name}」のメニュー"
     _timeline:

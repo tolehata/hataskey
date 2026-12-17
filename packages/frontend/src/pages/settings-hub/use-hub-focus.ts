@@ -9,6 +9,11 @@ import { settingPlaces } from '@/settings/catalog.js';
 
 const MARK_MS = 1700;
 
+/** 項目の中で、フォーカスを受ける操作。選択肢は選ばれている物だけ。ワードの一覧のように、先頭でない物が主な操作なら data-set-main */
+function controlOf(item: HTMLElement | null, except: string): HTMLElement | null {
+	return item?.querySelector<HTMLElement>('[data-set-main]') ?? item?.querySelector<HTMLElement>(`:is(button, input, textarea):not(${except})`) ?? null;
+}
+
 /** 本文の中の項目を示す・フォーカスを戻す。scroller は、スクロールする本文 */
 export function useHubFocus(scroller: Ref<HTMLElement | null>) {
 	let marked: { item: HTMLElement; timer: number } | null = null;
@@ -58,7 +63,7 @@ export function useHubFocus(scroller: Ref<HTMLElement | null>) {
 		let item = find(key);
 		// 閉じている中（SetReveal の inert）の項目は触れないので、開くための親の項目を示す
 		for (let parent = settingPlaces.get(key)?.parent; parent != null && item?.parentElement?.closest('[inert]') != null; parent = settingPlaces.get(parent)?.parent) item = find(parent);
-		const control = item?.querySelector<HTMLElement>('button:not([tabindex="-1"], :disabled)');
+		const control = controlOf(item, '[tabindex="-1"], :disabled');
 		if (item == null || control == null) return false;
 		scrollToCenter(main, item, control, false);
 		mark(item);
@@ -70,7 +75,7 @@ export function useHubFocus(scroller: Ref<HTMLElement | null>) {
 		// 選択肢は、値が戻ってから、選ばれている物だけがフォーカスを受ける
 		await nextTick();
 		const main = scroller.value;
-		const control = find(key)?.querySelector<HTMLElement>('button:not([tabindex="-1"])');
+		const control = controlOf(find(key), '[tabindex="-1"]');
 		if (main == null || control == null || !focus(control)) return false;
 		scrollToCenter(main, control, control, true);
 		return true;

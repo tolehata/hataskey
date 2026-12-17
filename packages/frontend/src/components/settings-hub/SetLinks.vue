@@ -6,10 +6,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 値を持たず、押すと次の操作を開く項目 -->
 <template>
 <div :class="$style.links" :style="{ '--k': columns(items.length) }">
-	<div v-for="{ def, icon } in items" :key="def.key" :class="$style.item" :data-setting="def.key">
-		<button type="button" class="_button" :class="$style.link" :disabled="def.enabled?.() === false" @click="def.run?.()">
+	<div v-for="{ def, icon, label, danger, value } in items" :key="def.key" :class="$style.item" :data-setting="def.key" :data-danger="danger ? '' : undefined">
+		<button
+			type="button"
+			class="_button"
+			:class="$style.link"
+			:aria-label="label == null ? undefined : [def.label, value?.()].filter(Boolean).join(': ')"
+			:disabled="def.enabled?.() === false"
+			@click="def.kind === 'nav' ? openPanel?.(def) : def.run?.()"
+		>
 			<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
-			<span :class="$style.name">{{ def.label }}</span>
+			<span :class="$style.name">{{ label ?? def.label }}<span v-if="value != null" :class="$style.value">{{ value() }}</span></span>
 			<i class="ti ti-chevron-right" :class="$style.arrow" aria-hidden="true"></i>
 		</button>
 		<SetPending :def="def"/>
@@ -18,13 +25,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { inject } from 'vue';
 import SetPending from './SetPending.vue';
+import { openPanelKey } from './open-panel.js';
 import type { SettingDef } from '@/settings/types.js';
 
 defineProps<{
 	/** 出す項目だけ */
-	items: readonly { def: SettingDef; icon: string }[];
+	items: readonly { def: SettingDef; icon: string; label?: string; danger?: boolean; value?: () => string }[];
 }>();
+
+const openPanel = inject(openPanelKey, undefined);
 
 /** 1 行の枚数 */
 function columns(count: number): number {
@@ -77,6 +88,23 @@ function columns(count: number): number {
 
 	flex: 1;
 	min-width: 0;
+}
+
+.value {
+	display: block;
+	color: var(--hl-muted);
+	font-size: 12.5px;
+	font-weight: 500;
+	overflow-wrap: anywhere;
+	word-break: normal;
+
+	&:empty {
+		display: none;
+	}
+}
+
+.item[data-danger] :is(.icon, .name) {
+	color: var(--st-error);
 }
 
 .arrow {

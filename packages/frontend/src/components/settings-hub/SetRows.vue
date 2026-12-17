@@ -12,6 +12,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetLinks v-else-if="row.as === 'links'" :items="shownItems(row.items)"/>
 			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="settingDefs.get(row.key)!" :label="row.label" :art="row.art"/>
 			<SetSegment v-else-if="row.as === 'pictures'" :def="settingDefs.get(row.key)!" :label="row.label"/>
+			<template v-else-if="row.as === 'fields'">
+				<SetField v-for="{ def, icon, label } in shownItems(row.items)" :key="def.key" :def="def" :icon="icon" :label="label"/>
+			</template>
+			<SetSelect v-else-if="row.as === 'select'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label"/>
+			<SetWords v-else-if="row.as === 'words'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label" :placeholder="row.placeholder" :plain="row.plain"/>
+			<SetChoices v-else-if="row.as === 'choices'" :options="row.options" :items="shownItems(row.items)"/>
+			<component :is="row.component" v-else-if="row.as === 'custom'" :def="settingDefs.get(row.key)!"/>
 			<SetReveal v-else-if="row.as === 'reveal'" :expanded="isRevealOpen(row.when)">
 				<SetRows :rows="row.rows"/>
 			</SetReveal>
@@ -24,11 +31,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import SetChoices from './SetChoices.vue';
+import SetField from './SetField.vue';
 import SetLinks from './SetLinks.vue';
 import SetPictures from './SetPictures.vue';
 import SetReveal from './SetReveal.vue';
 import SetSegment from './SetSegment.vue';
+import SetSelect from './SetSelect.vue';
 import SetTiles from './SetTiles.vue';
+import SetWords from './SetWords.vue';
 import type { SettingRow } from '@/settings/catalog.js';
 import { hasShownRows, isRevealOpen, settingDefs, shownItems } from '@/settings/catalog.js';
 
