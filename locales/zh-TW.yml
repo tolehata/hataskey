@@ -16922,6 +16922,8 @@ _hata:
       detailsSummary: "Concrnt 一側的帳號被凍結時"
       detailsBody: "仍可繼續使用 Hataskey 的帳號。無法在應用程式中核准時，請使用密碼登入。解除聯動不需要在 Concrnt 一側進行任何操作。"
       resetUnlinkedNotice: "已解除用於 Concrnt 登入的帳號連結。如需繼續使用，請在登入後從設定中重新連結。"
+      movedNoticeTitle: "用於 Concrnt 登入的連結已解除"
+      movedNoticeBody: "此 Concrnt 帳號已連結至其他 Hataskey 帳號。如非您本人操作，請確認您的 Concrnt 帳號是否遭他人使用。"
       othersTitle: "其他登入方式"
       otherPassword: "密碼"
       otherPasswordSub: "始終可用"

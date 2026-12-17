@@ -17035,6 +17035,8 @@ _hata:
       detailsSummary: "Concrnt 一侧的账号被冻结时"
       detailsBody: "仍可继续使用 Hataskey 的账号。无法在应用中批准时，请使用密码登录。解除联动不需要在 Concrnt 一侧进行任何操作。"
       resetUnlinkedNotice: "已解除用于 Concrnt 登录的账号关联。如需继续使用，请在登录后从设置中重新关联。"
+      movedNoticeTitle: "用于 Concrnt 登录的关联已解除"
+      movedNoticeBody: "此 Concrnt 账号已关联到其他 Hataskey 账号。如非您本人操作，请确认您的 Concrnt 账号是否被他人使用。"
       othersTitle: "其他登录方式"
       otherPassword: "密码"
       otherPasswordSub: "始终可用"

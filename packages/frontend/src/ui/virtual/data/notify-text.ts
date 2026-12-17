@@ -14,6 +14,7 @@
 // sw が組まない種類（空の通知になる）は、本物の通知の画面（MkNotification.vue）の見出しと本文にする。
 
 import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
+import { concrntMovedNotificationCopy } from '@@/js/concrnt-signin-notification.js';
 import { getCustomEmojiImagePath, isCustomEmojiImagePath, normalizeCustomEmojiName } from '@@/js/emoji-name.js';
 import type * as Misskey from 'cherrypick-js';
 import { acct, userName } from '@/filters/user.js';
@@ -98,6 +99,8 @@ function customText(n: CustomNotification): VNotifyText {
 		const known = PRIVATE_CHANNEL_HEADERS.find(([type, shape]) => type === n.type && shape.test(rawBody));
 		if (known) header = i18n.ts._hata._privateChannels[known[2]];
 		body = privateChannelNotificationDisplayBody(rawBody);
+	} else if (n.type === 'app') {
+		({ body, header } = concrntMovedNotificationCopy(n, i18n) ?? { body, header });
 	}
 	return { title: header || body || i18n.ts._hata._customNotifications.newNotice, body: header ? body : '' };
 }

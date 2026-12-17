@@ -6,6 +6,7 @@
  */
 
 import { Injectable } from '@nestjs/common';
+import { HataConcrntSigninNotificationService } from '@/core/HataConcrntSigninNotificationService.js';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { ApiError } from '@/server/api/error.js';
@@ -41,7 +42,7 @@ export const paramDef = {
 
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
-	constructor(service: HataConcrntSigninService) {
+	constructor(service: HataConcrntSigninService, notificationService: HataConcrntSigninNotificationService) {
 		super(meta, paramDef, async (ps, me) => await runConcrntSigninApi(async () => {
 			assertCanLink(service, me);
 			// 使い終える前に持ち主を見る。ほかの人が試しても、本人の券は残る
@@ -51,7 +52,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (await service.isInvalidatedByUnlink(me.id, found.startedAt)) throw new ApiError(concrntSigninErrors.proofExpired);
 			const proof = await service.proofs.consume('move', ps.proofToken);
 			if (proof?.userId !== me.id) throw new ApiError(concrntSigninErrors.proofExpired);
-			await service.move(me.id, { ccid: proof.ccid, name: proof.name, domain: proof.domain }, proof.startedAt);
+			const former = await service.move(me.id, { ccid: proof.ccid, name: proof.name, domain: proof.domain }, proof.startedAt);
+			// 移し終えてから、連携を失った人に知らせる。投げない約束なので、終わるのも待たない
+			if (former != null) void notificationService.notifyMoved(former);
 			return { status: 'linked' };
 		}));
 	}

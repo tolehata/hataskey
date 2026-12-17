@@ -75,6 +75,7 @@ describe('notifyText：本物のプッシュ通知と同じ題と本文', () => 
 		['hatady（goalDone）', notif({ type: 'hatady', subtype: 'goalDone' }), { title: push.title, body: push.update }],
 		// 連携の通知（Hatask など）：題は見出し、本文は本文。見出しがなければ本文を題に、どちらもなければ「新しいお知らせ」
 		['app（Hatask の ToDo）', notif({ type: 'app', header: 'Hatask', body: '「買い物」の期限が今日です', icon: null, link: '/hatask?notice=todo' }), { title: 'Hatask', body: '「買い物」の期限が今日です' }],
+		['app（コンカレントでのログインの連携が解除された）', notif({ type: 'app', header: 'stored', body: 'stored', icon: null, link: '/settings/external-account?tab=login' }), { title: i18n.ts._hata._concrnt._signin.movedNoticeTitle, body: i18n.ts._hata._concrnt._signin.movedNoticeBody }],
 		['app（前後の空白は落とす）', notif({ type: 'app', header: '  Hatask ', body: ' 本文 \n', icon: null, link: null }), { title: 'Hatask', body: '本文' }],
 		['app（見出しなし）', notif({ type: 'app', header: null, body: 'お知らせの本文', icon: null, link: null }), { title: 'お知らせの本文', body: '' }],
 		['app（見出しも本文もない）', notif({ type: 'app', header: '', body: '  ', icon: null, link: null }), { title: custom.newNotice, body: '' }],

@@ -101,11 +101,13 @@ describe('hata/concrnt/signin endpoints', () => {
 	let telemetry: string[];
 	let secrets: Set<string>;
 	const limiter = { limit: vi.fn() };
+	const notifier = { notifyMoved: vi.fn() };
 
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(new Date('2026-12-17T00:00:00Z'));
 		limiter.limit.mockReset().mockResolvedValue(null);
+		notifier.notifyMoved.mockReset().mockResolvedValue(undefined);
 		redis = new FakeRedis();
 		rows = new FakeRows();
 		users = new Map(['alice', 'bob'].map(id => [id, { id, host: null, isSuspended: false, isDeleted: false, token: `native${id}`.padEnd(16, '0') }]));
@@ -167,7 +169,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			'link-status': new linkStatus.default(service),
 			link: new link.default(profileRepo as never, userAuth, service),
 			'link-confirm': new linkConfirm.default(service),
-			'link-move': new linkMove.default(service),
+			'link-move': new linkMove.default(service, notifier as never),
 			unlink: new unlink.default(profileRepo as never, userAuth, service),
 		};
 		server = Fastify({ logger: false });
@@ -655,6 +657,37 @@ describe('hata/concrnt/signin endpoints', () => {
 			expect(await call('link-move', { proofToken })).toEqual({ code: 200, body: { status: 'linked' } });
 			expect(owners()).toEqual([[app.ccid, 'alice', null]]);
 			fails(await call('link-move', { proofToken }), 'proofExpired');
+		});
+
+		test('以前の持ち主に、移し終えてから 1 回だけ知らせる', async () => {
+			const proofToken = await taken();
+			notifier.notifyMoved.mockImplementation(async () => { expect(owners()).toEqual([[app.ccid, 'alice', null]]); });
+			expect((await call('link-move', { proofToken })).code).toBe(200);
+			fails(await call('link-move', { proofToken }), 'proofExpired');
+			expect(notifier.notifyMoved).toHaveBeenCalledExactlyOnceWith('bob');
+			expect(await notifier.notifyMoved.mock.results[0].value).toBeUndefined();
+		});
+
+		test('知らせが終わらなくても、移したことはすぐに答える', async () => {
+			const proofToken = await taken();
+			notifier.notifyMoved.mockReturnValue(new Promise(() => {}));
+			expect(await call('link-move', { proofToken })).toEqual(LINKED);
+		});
+
+		test('以前の持ち主がいない（申請・もう自分のもの・空き）とき、移せなかったとき、連携しただけのときは、知らせない', async () => {
+			const move = async () => (await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
+			await service.attachApplication(manager, 'application1', identity());
+			expect((await call('link-move', { proofToken: await move() })).code).toBe(200);
+			expect((await call('link-move', { proofToken: await move() })).code).toBe(200);
+			rows.rows.clear();
+			expect((await call('link-move', { proofToken: await move() })).code).toBe(200);
+			rows.rows.clear();
+			expect(await confirm(await approved())).toEqual(LINKED);
+			rows.rows.clear();
+			await linkRow('bob');
+			users.get('bob')!.isSuspended = true;
+			fails(await call('link-move', { proofToken: await move() }), 'moveForbidden');
+			expect(notifier.notifyMoved).not.toHaveBeenCalled();
 		});
 
 		test('同時に 2 回呼んでも、成立するのは 1 回', async () => {

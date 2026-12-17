@@ -13,6 +13,8 @@ import type { IdService } from '@/core/IdService.js';
 import { ConcrntProofStore } from '@/core/hata-concrnt-signin/proof.js';
 import { RedisAuthStore } from '@/core/hata-concrnt-signin/store.js';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
+import { HataConcrntSigninNotificationService } from '@/core/HataConcrntSigninNotificationService.js';
+import { NotificationService } from '@/core/NotificationService.js';
 import { createFakeConcrntApp } from './helpers/concrnt-fake-app.js';
 
 const url = process.env.HATA_CONCRNT_SIGNIN_TEST_REDIS_URL;
@@ -94,6 +96,24 @@ describe.skipIf(!url)('コンカレントでのログインの要求・引換券
 		expect(await serviceOn(redisB).isInvalidatedByUnlink('bob', before)).toBe(false);
 		const [key] = await redisA.keys('*unlinked*');
 		expect(await redisA.ttl(key)).toBeGreaterThan(780);
+	});
+
+	test('連携を失った人への通知：本物の NotificationService で、本人の一覧に 1 件だけ入り、相手も ID も含まない', async () => {
+		const notifications = new NotificationService(
+			{ perUserNotificationsMaxCount: 50 } as never, redisA, {} as never, {} as never, {} as never, { pack: async (n: object) => n } as never,
+			{ gen: () => 'n1', parseFull: () => ({ date: Date.now(), additional: 0n }) } as never, { publishMainStream: () => {} } as never, { pushNotification: () => {} } as never,
+			{ userProfileCache: { fetch: async () => ({ notificationRecieveConfig: {} }) } } as never, {} as never);
+		try {
+			await new HataConcrntSigninNotificationService(
+				{ findOne: async () => ({ id: 'alice', isDeleted: false }) } as never, { findOne: async () => ({ lang: 'ja-JP' }) } as never,
+				notifications, { getLogger: () => ({ warn: (e: unknown) => { throw e; } }) } as never).notifyMoved('alice');
+			const entries = await redisB.xrange('notificationTimeline:alice', '-', '+');
+			expect(entries).toHaveLength(1);
+			const data = JSON.parse(entries[0][1][1]);
+			expect(data).toMatchObject({ type: 'app', customHeader: 'コンカレントでのログインの連携が解除されました', customLink: '/settings/external-account?tab=login', customIcon: null });
+			expect(data).not.toHaveProperty('notifierId');
+			expect(JSON.stringify(data)).not.toContain('con1');
+		} finally { notifications.onApplicationShutdown(); }
 	});
 
 	test('ログインの記録の印：同時に取っても 1 つだけで、期限が付く。戻せばもう一度取れる', async () => {

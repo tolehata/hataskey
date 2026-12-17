@@ -14,6 +14,7 @@ import { hataFeedNotificationDisplayBody, privateChannelNotificationDisplayCopy 
 import { swLang } from '@/scripts/lang.js';
 import { getUserName } from '@/scripts/get-user-name.js';
 import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
+import { concrntMovedNotificationCopy } from '@@/js/concrnt-signin-notification.js';
 
 const closeNotificationsByTags = async (tags: string[]): Promise<void> => {
 	for (const n of (await Promise.all(tags.map(tag => globalThis.registration.getNotifications({ tag })))).flat()) {
@@ -344,6 +345,9 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 						body = hataFeedNotificationDisplayBody(rawBody, i18n);
 					} else if (data.body.type === 'addedToPrivateChannel' || data.body.type === 'removedFromPrivateChannel') {
 						({ body, header } = privateChannelNotificationDisplayCopy(data.body.type, rawHeader, rawBody, i18n));
+					} else if (data.body.type === 'app') {
+						// 旗鯖fork: コンカレントでのログインの連携が解除されたことの知らせは、表示の言語で出し直す
+						({ body, header } = concrntMovedNotificationCopy(data.body, i18n) ?? { body, header });
 					}
 					const newNotice = i18n.ts._hata._customNotifications.newNotice;
 					const title = header || body || newNotice;

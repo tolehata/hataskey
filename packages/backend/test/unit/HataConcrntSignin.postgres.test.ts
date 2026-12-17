@@ -41,6 +41,7 @@ import { SigninWithConcrntApiService } from '@/server/api/SigninWithConcrntApiSe
 import ApproveEndpoint from '@/server/api/endpoints/admin/approve-registration.js';
 import ListEndpoint from '@/server/api/endpoints/admin/registration-applications.js';
 import RejectEndpoint from '@/server/api/endpoints/admin/reject-registration.js';
+import LinkMove from '@/server/api/endpoints/hata/concrnt/signin/link-move.js';
 import Link from '@/server/api/endpoints/hata/concrnt/signin/link.js';
 import LinkConfirm from '@/server/api/endpoints/hata/concrnt/signin/link-confirm.js';
 import LinkStatus from '@/server/api/endpoints/hata/concrnt/signin/link-status.js';
@@ -296,8 +297,8 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		test('move：以前の人から移る。もう一度呼んでも同じ', async () => {
 			await service.link('u1', identity('con1a'));
 			expect(await service.canMove('con1a', 'u2')).toBe(true);
-			await service.move('u2', identity('con1a'));
-			await service.move('u2', identity('con1a'));
+			expect(await service.move('u2', identity('con1a'))).toBe('u1');
+			expect(await service.move('u2', identity('con1a'))).toBeNull();
 			expect(await all()).toMatchObject([{ ccid: 'con1a', userId: 'u2' }]);
 			expect(await service.show('u1')).toBeNull();
 		});
@@ -332,7 +333,7 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		test('move：以前の持ち主が審査中の申請なら移り、申請は残る', async () => {
 			await db.transaction(manager => service.attachApplication(manager, 'a1', identity('con1a')));
 			expect(await service.canMove('con1a', 'u2')).toBe(true);
-			await service.move('u2', identity('con1a'));
+			expect(await service.move('u2', identity('con1a'))).toBeNull();
 			expect(await all()).toMatchObject([{ ccid: 'con1a', userId: 'u2', applicationId: null }]);
 			expect(await count('registration_application')).toBe(2);
 		});
@@ -391,7 +392,7 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 			let profiles: UserProfilesRepository;
 			let argon: string;
 			let hash: string;
-			const run = (endpoint: Link | LinkStatus | LinkConfirm, userId: string, params: object) =>
+			const run = (endpoint: Link | LinkMove | LinkStatus | LinkConfirm, userId: string, params: object) =>
 				(endpoint as { exec: (...args: unknown[]) => Promise<unknown> }).exec(params, { id: userId }, null, null);
 			const settled = async (promises: Promise<unknown>[]) => (await Promise.all(promises.map(p => p.then(v => (v as { status: string }).status, e => e.code ?? e)))).toSorted();
 			const passwordOf = async (id: string) => (await db.query('SELECT "password" FROM "user_profile" WHERE "userId" = $1', [id]))[0].password as string;
@@ -469,6 +470,20 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 				});
 				expect(await result).toBe('CONCRNT_PROOF_EXPIRED');
 				expect(await all()).toEqual([]);
+			});
+
+			test('link-move：知らせるときには、ほかの接続からも移ったあとの行が見える。取引が失敗したら知らせない', async () => {
+				const seen: Row[][] = [];
+				const endpoint = new LinkMove(service, { notifyMoved: async (id: string) => { expect(id).toBe('u1'); seen.push(await all()); } } as never);
+				const ticket = async () => (await service.proofs.issue('move', { ...identity('con1a'), userId: 'u2', startedAt: Date.now() })).proofToken;
+				await service.link('u1', identity('con1a'));
+				await db.query(`CREATE OR REPLACE FUNCTION "${schema}"."test_fail_insert"() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'test failure'; END $$ LANGUAGE plpgsql`);
+				await db.query(`CREATE TRIGGER "test_fail_insert" BEFORE INSERT ON "hata_concrnt_signin" FOR EACH ROW EXECUTE FUNCTION "${schema}"."test_fail_insert"()`);
+				await expect(run(endpoint, 'u2', { proofToken: await ticket() })).rejects.toThrow();
+				expect(seen).toEqual([]);
+				await db.query('DROP TRIGGER "test_fail_insert" ON "hata_concrnt_signin"');
+				expect(await run(endpoint, 'u2', { proofToken: await ticket() })).toEqual({ status: 'linked' });
+				await vi.waitFor(() => expect(seen).toMatchObject([[{ ccid: 'con1a', userId: 'u2' }]]));
 			});
 
 			test('bcrypt の置き換えは本人の行だけ。確かめている間に変わったパスワードは上書きしない', async () => {

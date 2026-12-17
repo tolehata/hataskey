@@ -464,15 +464,18 @@ export class HataConcrntSigninService {
 		return owner == null || !owner.isSuspended;
 	}
 
-	/** ccid の連携先を userId に変える。以前の行の削除と新しい行の作成は 1 つの取引で行う。もう自分のものなら何もしない。確かめ始めたあとに解除していたら proofExpired */
+	/**
+	 * ccid の連携先を userId に変える。以前の行の削除と新しい行の作成は 1 つの取引で行う。もう自分のものなら何もしない。
+	 * 確かめ始めたあとに解除していたら proofExpired。連携を失った人（申請・自分・なしなら null）を返す
+	 */
 	@bindThis
-	public async move(userId: MiUser['id'], identity: ConcrntIdentity, startedAt?: number): Promise<void> {
+	public async move(userId: MiUser['id'], identity: ConcrntIdentity, startedAt?: number): Promise<MiUser['id'] | null> {
 		this.assertEnabled();
 		requireIds(userId, identity.ccid);
-		await this.decideAndWrite(async (repository, manager) => {
+		return await this.decideAndWrite(async (repository, manager) => {
 			await this.lockOwner(manager, userId, startedAt);
 			const current = await repository.findOne({ where: { ccid: identity.ccid }, lock: { mode: 'pessimistic_write' } });
-			if (current?.userId === userId) return;
+			if (current?.userId === userId) return null;
 			if (current?.userId != null) {
 				const owner = await manager.getRepository(MiUser).findOne({ where: { id: current.userId }, select: { id: true, isSuspended: true } });
 				if (owner?.isSuspended) throw new HataConcrntSigninError('moveForbidden');
@@ -480,6 +483,7 @@ export class HataConcrntSigninService {
 			if (await repository.findOneBy({ userId }) != null) throw new HataConcrntSigninError('alreadyHasLink');
 			if (current != null) await repository.delete({ id: current.id });
 			await this.insertRow(repository, { userId, applicationId: null }, identity);
+			return current?.userId ?? null;
 		});
 	}
 

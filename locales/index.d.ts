@@ -68202,6 +68202,14 @@ export interface Locale extends ILocale {
                  */
                 "resetUnlinkedNotice": string;
                 /**
+                 * コンカレントでのログインの連携が解除されました
+                 */
+                "movedNoticeTitle": string;
+                /**
+                 * このコンカレントのアカウントは、別のHataskeyアカウントに連携されました。心当たりがない場合は、コンカレントのアカウントが第三者に使用されていないか確認してください。
+                 */
+                "movedNoticeBody": string;
+                /**
                  * そのほかのログイン方法
                  */
                 "othersTitle": string;
