@@ -16932,6 +16932,7 @@ _hata:
       signinButton: "使用 Concrnt 登录"
       waitTitle: "请在 Concrnt 应用中批准"
       waitLead: "在应用中批准后，将返回此画面。"
+      qrFailed: "无法显示二维码"
       openApp: "打开应用"
       openHere: "在此设备的应用中打开"
       otherDevice: "在其他设备上批准"

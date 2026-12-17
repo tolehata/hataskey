@@ -32,6 +32,7 @@ async function mount(component: object, props: Record<string, unknown>): Promise
 	roots.push(root);
 	createApp(defineComponent({ render: () => h(component as never, props) })).mount(root);
 	await nextTick();
+	await vi.dynamicImportSettled();
 	await new Promise(r => window.setTimeout(r, 0));
 	await nextTick();
 	return root;
@@ -90,6 +91,42 @@ describe('ConcrntApproval', () => {
 		// 白地に黒、まわりの白は 4 マス、マスは四角（角を丸くしない）
 		expect(qrcode.mock.calls[0][1]).toMatchObject({ color: '#111', background: '#fff', margin: 4, dotType: 'square' });
 		expect((qrcode.mock.calls[0][1] as { corners?: unknown }).corners).toBeUndefined();
+	});
+
+	test('QR を作る部品は、QR を出すときにだけ読み込む（だれもが最初に読み込む分に入れない）', async () => {
+		const source = (await import('./ConcrntApproval.vue?raw')).default;
+		expect(source).not.toMatch(/^import (?!type).*'etiket/mu);
+		let loaded = 0;
+		vi.doMock('etiket/qr', () => { loaded++; return { qrcode }; });
+		await mount(ConcrntApproval, { request: request(), remaining: 290, view: 'app' });
+		await mount(ConcrntApproval, { request: request(), remaining: 290, view: 'app-emoji' });
+		expect(loaded).toBe(0);
+		// 読み込む間も、QR と同じ大きさの枠を先に置く
+		const root = window.document.createElement('div');
+		window.document.body.append(root);
+		roots.push(root);
+		createApp(defineComponent({ render: () => h(ConcrntApproval, { request: request(), remaining: 290, view: 'qr' }) })).mount(root);
+		expect(root.querySelector('.concrnt-approval-qr')).not.toBeNull();
+		expect(root.querySelector('.concrnt-approval-qr img')).toBeNull();
+		await vi.waitFor(() => expect(root.querySelector('.concrnt-approval-qr img')).not.toBeNull());
+		expect(loaded).toBe(1);
+	});
+
+	test.each([
+		['ログイン（PC）', { allowFragment: true }, request().fragmentUri],
+		['ログイン（スマホで「別の端末で承認する」を選んだあと）', {}, request().fragmentUri],
+		['設定・申請', { request: request({ fragmentUri: undefined }), compact: true }, request().postUri],
+	])('QR を読み込めなかったら、同じ枠で知らせ、アプリを開くリンクを出す。絵文字と残り時間は残す：%s', async (_, props, href) => {
+		vi.doMock('etiket/qr', () => { throw new Error('chunk failed'); });
+		const root = await mount(ConcrntApproval, { request: request(), remaining: 290, view: 'qr', ...props });
+		await vi.waitFor(() => expect(root.querySelector('.concrnt-approval-qr')?.textContent?.trim()).toBe(copy.qrFailed));
+		expect(root.querySelector('.concrnt-approval-qr [role="alert"]')).not.toBeNull();
+		expect(root.querySelector('img')).toBeNull();
+		const links = [...root.querySelectorAll('a')];
+		expect(links.map(a => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([[copy.openApp, href]]);
+		expect(root.querySelector('.concrnt-approval-emoji')).not.toBeNull();
+		expect(root.textContent).toContain('4:50');
+		vi.doMock('etiket/qr', () => ({ qrcode }));
 	});
 
 	test('app と app-emoji では QR を出さない', async () => {

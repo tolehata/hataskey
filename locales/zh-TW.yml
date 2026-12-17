@@ -16819,6 +16819,7 @@ _hata:
       signinButton: "使用 Concrnt 登入"
       waitTitle: "請在 Concrnt 應用程式中核准"
       waitLead: "在應用程式中核准後，將返回此畫面。"
+      qrFailed: "無法顯示 QR 碼"
       openApp: "開啟應用程式"
       openHere: "在此裝置的應用程式中開啟"
       otherDevice: "在其他裝置上核准"

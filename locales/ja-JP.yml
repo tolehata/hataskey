@@ -17518,6 +17518,7 @@ _hata:
       signinButton: "コンカレントでログイン"
       waitTitle: "コンカレントのアプリで承認してください"
       waitLead: "アプリで承認すると、この画面に戻ります。"
+      qrFailed: "QRコードを表示できませんでした"
       openApp: "アプリを開く"
       openHere: "この端末のアプリで開く"
       otherDevice: "別の端末で承認する"

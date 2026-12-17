@@ -17367,6 +17367,7 @@ _hata:
       signinButton: "Sign in with Concrnt"
       waitTitle: "Approve in the Concrnt app"
       waitLead: "After you approve in the app, you will return to this screen."
+      qrFailed: "Could not display the QR code"
       openApp: "Open the app"
       openHere: "Open in the app on this device"
       otherDevice: "Approve on another device"

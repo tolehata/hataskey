@@ -67811,6 +67811,10 @@ export interface Locale extends ILocale {
                  */
                 "waitLead": string;
                 /**
+                 * QRコードを表示できませんでした
+                 */
+                "qrFailed": string;
+                /**
                  * アプリを開く
                  */
                 "openApp": string;
