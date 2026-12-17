@@ -545,8 +545,9 @@ defineExpose({
 
 .root {
 	// universal.vueとかで直接--MI-stickyBottomが定義されていたりするのでリセット
-	--MI-stickyTop: 0;
-	--MI-stickyBottom: 0;
+	/* 旗鯖fork: 単位の無い 0 だと、中のページの calc(100cqh - …) が無効になり、高さが中身の分だけになる */
+	--MI-stickyTop: 0px;
+	--MI-stickyBottom: 0px;
 
 	position: fixed;
 	top: var(--MI-fixed-top-inset, 0px);
