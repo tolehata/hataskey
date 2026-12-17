@@ -14,3 +14,8 @@ export function resolveConnectionTab(value: string | undefined, available: reado
 export function resolveConnectionService(value: string | undefined): ConnectionService | null {
 	return value === 'misskey' || value === 'concrnt' ? value : null;
 }
+
+/** 設定の検索の結果から開くタブ。そのタブにしか無いカードの項目だけ決める（ほかのカードは、どのタブでも残る根へ移る）。 */
+export function connectionTabForSource(sourceFile: string | undefined): ConnectionTab | null {
+	return sourceFile === 'src/components/external-account/SigninConnection.vue' ? 'login' : null;
+}

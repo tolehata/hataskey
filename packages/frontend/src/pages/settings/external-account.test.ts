@@ -47,6 +47,11 @@ async function fakeCard(name: string) {
 
 vi.mock('@/components/external-account/MisskeyConnection.vue', () => fakeCard('misskey'));
 vi.mock('@/components/concrnt/ConcrntSettings.vue', () => fakeCard('concrnt'));
+// 「ログイン」のタブだけに出るカード。
+vi.mock('@/components/external-account/SigninConnection.vue', async () => {
+	const vue = await import('vue');
+	return { default: vue.defineComponent({ setup: () => () => vue.h('div', { 'data-signin': '' }, [vue.h('h2', { tabindex: -1 }, 'signin')]) }) };
+});
 
 const cleanups: Array<() => void> = [];
 const copy = i18n.ts._hata._externalAccount;
@@ -125,18 +130,41 @@ describe('external account settings page', () => {
 		expect(sections(target)).toEqual(['data', 'data']);
 	});
 
-	test('keeps the page heading, the server name and the four tabs', async () => {
+	test('keeps the page heading, the server name and the five tabs', async () => {
 		const { target } = await mountPage();
 		expect(target.querySelectorAll('h1')).toHaveLength(1);
 		expect(target.querySelector('h1')?.textContent).toBe(copy.title);
 		expect(target.querySelector('header')?.textContent).toContain('検証サーバー');
 		expect(Array.from(target.querySelectorAll('nav button')).map(item => item.getAttribute('aria-label')))
-			.toEqual([copy.tabAccount, copy.tabDisplay, copy.tabNotifications, copy.tabData]);
+			.toEqual([copy.tabAccount, i18n.ts._hata._concrnt._signin.tabLogin, copy.tabDisplay, copy.tabNotifications, copy.tabData]);
 	});
 
-	test.each([undefined, '', 'unknown', 'login'])('opens the account tab for an unknown or missing tab (%s)', async tab => {
+	test.each([undefined, '', 'unknown'])('opens the account tab for an unknown or missing tab (%s)', async tab => {
 		const { target } = await mountPage({ tab });
 		expect(sections(target)).toEqual(['account', 'account']);
+	});
+
+	test('?tab=login opens the sign-in tab, and only that tab has the sign-in card', async () => {
+		const { target } = await mountPage({ tab: 'login' });
+		expect(sections(target)).toEqual(['login', 'login']);
+		expect(target.querySelector('nav button[data-active="true"]')?.getAttribute('aria-label')).toBe(i18n.ts._hata._concrnt._signin.tabLogin);
+		expect(target.querySelectorAll('[data-signin]')).toHaveLength(1);
+		pressTab(target, copy.tabData);
+		await flush();
+		expect(target.querySelector('[data-signin]')).toBeNull();
+		pressTab(target, i18n.ts._hata._concrnt._signin.tabLogin);
+		await flush();
+		expect(target.querySelectorAll('[data-signin]')).toHaveLength(1);
+	});
+
+	// ログインに使うのはコンカレントのアカウントなので、?service=concrnt はこのカードを見せる。見出しは、その中の最初の h2。
+	test('?tab=login&service=concrnt shows the sign-in card', async () => {
+		const { target } = await mountPage({ tab: 'login', service: 'concrnt' });
+		expect(scrolled.calls).toHaveLength(1);
+		expect(scrolled.calls[0].service).toBe('concrnt');
+		expect(target.querySelectorAll('[data-connection-service="concrnt"]')).toHaveLength(1);
+		const wrapper = target.querySelector('[data-connection-service="concrnt"]')!;
+		expect(wrapper.querySelector('h2')?.textContent).toBe('signin');
 	});
 
 	test('pressing a tab switches both cards without rewriting the URL', async () => {

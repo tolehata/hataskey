@@ -112,6 +112,7 @@ import { i18n } from '@/i18n.js';
 import { DEFAULT_DEVICE_KIND } from '@/utility/device-kind.js';
 import { getPreferencesProfileMenu } from '@/preferences/utility.js';
 import { buildSettingsCatalogV2, canonicalStableIdForCatalogV2 } from '@/utility/settings-search-v2.js';
+import { connectionTabForSource } from '@/components/external-account/connection-tabs.js';
 import { toSettingsControlCatalogItemsV2 } from '@/utility/settings-control-search-v2.js';
 import { relatedSourcesForSettingsNavigationV2 } from '@/utility/settings-navigation-scope.js';
 import {
@@ -536,7 +537,8 @@ function focusControlAfterNavigation(focusTarget: NavigationFocusTarget): Promis
 		find: () => exactNavigationElement(Array.from(window.document.querySelectorAll<HTMLElement>(`[${attribute}]`))
 			.filter(element => element.getAttribute(attribute) === focusTarget.id)),
 		focus: target => {
-			const destination = [target, ...target.querySelectorAll<HTMLElement>(focusableSelector)]
+			// 旗鯖fork: data-settings-search-focus を付けた根は、根がフォーカスを受ける（中の操作が、読み込みや状態で入れ替わるため）。
+			const destination = target.hasAttribute('data-settings-search-focus') ? target : [target, ...target.querySelectorAll<HTMLElement>(focusableSelector)]
 				.find(element => !element.closest('[data-settings-related]') && isFocusable(element)) ?? getControlFallbackFocusTarget(target);
 			const destinationIsFocusable: boolean = isFocusable(destination);
 			if (!destinationIsFocusable && !destination.hasAttribute('tabindex')) destination.setAttribute('tabindex', '-1');
@@ -859,6 +861,10 @@ function navigationPathForTarget(target: SettingsSearchNavigationTargetV2, focus
 		const manifest = settingsDestinations.find(item => item.route === '/settings/preferences' && (item.controlId === target.controlId || item.controlId === target.stableId))?.id ?? null;
 		const destinationId = mapped ?? (explicit != null && parsePreferenceDestination(explicit) != null ? explicit : manifest);
 		if (destinationId != null) return `${target.route}?destination=${encodeURIComponent(destinationId)}`;
+	}
+	if (target.route === '/settings/external-account') {
+		const tab = connectionTabForSource(descriptorForNavigationTarget(target)?.sourceFile);
+		if (tab != null) return `${target.route}?tab=${tab}`;
 	}
 	return target.anchor ? `${target.route}#${target.anchor}` : target.route;
 }

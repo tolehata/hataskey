@@ -68104,6 +68104,10 @@ export interface Locale extends ILocale {
                  */
                 "settingsChecking": string;
                 /**
+                 * 連携は承認されませんでした
+                 */
+                "linkRefusedTitle": string;
+                /**
                  * コンカレントと連携
                  */
                 "confirmTitle": string;
@@ -68139,6 +68143,10 @@ export interface Locale extends ILocale {
                  * 解除すると、コンカレントではログインできなくなります。パスワードでのログインは引き続き利用できます。コンカレント側のアカウントや投稿は削除されません。
                  */
                 "unlinkLead": string;
+                /**
+                 * コンカレントとの連携を解除しました。
+                 */
+                "unlinkedNotice": string;
                 /**
                  * このコンカレントのアカウントは、すでに別のHataskeyアカウントまたは申請と連携しています。
                  */
@@ -68200,6 +68208,14 @@ export interface Locale extends ILocale {
                  */
                 "otherPasskeyNone": string;
                 /**
+                 * 登録済み
+                 */
+                "otherPasskeySet": string;
+                /**
+                 * 二要素認証でのみ使用
+                 */
+                "otherPasskeySecondFactor": string;
+                /**
                  * 二要素認証
                  */
                 "otherTwoFactor": string;
@@ -68211,6 +68227,10 @@ export interface Locale extends ILocale {
                  * 無効
                  */
                 "otherTwoFactorOff": string;
+                /**
+                 * 有効
+                 */
+                "otherTwoFactorOn": string;
                 /**
                  * アカウントとセキュリティを開く
                  */

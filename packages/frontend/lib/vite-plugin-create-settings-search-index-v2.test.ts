@@ -56,6 +56,15 @@ const extensionTargets = [
 		applicableUi: 'all',
 	},
 	{
+		filePath: 'src/components/external-account/SigninConnection.vue',
+		routeOverride: '/settings/external-account',
+		persistence: 'account',
+		saveMode: 'immediate',
+		availability: 'all',
+		owner: 'hatasaba',
+		applicableUi: 'all',
+	},
+	{
 		filePath: 'src/components/concrnt/ConcrntSettings.vue',
 		routeOverride: '/settings/external-account',
 		persistence: 'device',
@@ -231,7 +240,7 @@ async function buildRealCatalogFromVirtualModule() {
 		targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 		mainVirtualModule: 'search-index-v2:settings-real-catalog',
 		routerDefinitionPath: 'src/router.definition.ts',
-		expectedControlCount: 563,
+		expectedControlCount: 566,
 	});
 	const load = typeof plugin.load === 'function' ? plugin.load : undefined;
 	if (load == null) throw new Error('settings V2 plugin did not expose virtual loader');
@@ -293,6 +302,15 @@ describe('settings control search index V2', () => {
 			const found = results.filter(result => result.preferenceKeys.includes('external.enabled') && !result.isGroup);
 			expect(found, query).toHaveLength(1);
 			expect(found[0], query).toMatchObject({ route: '/settings/external-account', label: 'Misskey 連携を利用する' });
+		}
+	}, 30_000);
+
+	// 2026-12-17: 外部アカウント連携の「ログイン」のタブ。
+	test('コンカレントでのログインの設定は、「コンカレントでログイン」「ログイン 連携」で見つかる', async () => {
+		const { productionCatalog } = await buildRealCatalogFromVirtualModule();
+		for (const query of ['コンカレントでログイン', 'ログイン 連携', 'ログインに使うアカウント']) {
+			const { results } = searchSettingsV2(productionCatalog, query, { includeSuggestions: false });
+			expect(results[0], query).toMatchObject({ stableId: 'settings.group.concrnt-signin-settings', label: 'コンカレントでログイン', route: '/settings/external-account' });
 		}
 	}, 30_000);
 
@@ -624,10 +642,10 @@ describe('settings control search index V2', () => {
 		const bySource = Object.fromEntries([
 			'src/components/HatasabaUi2SettingsBody.vue', 'src/components/HatasabaUi2ImmediateSettings.vue', 'src/components/HataFeedDisplaySettings.vue', 'src/components/HatadyDisplaySettings.vue', 'src/components/MkUISetup.vue', 'src/pages/HataskSettings.vue', 'src/pages/MkMascotSettings.vue', 'src/pages/settings/hata-custom.vue',
 		].map(sourceFile => [sourceFile, Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.sourceFile === sourceFile && item.classification === classification).length]))]));
-		// Measured target closure: 50 settings SFCs plus 13 distinct extension targets.
+		// Measured target closure: 50 settings SFCs plus 14 distinct extension targets.
 		// Keep the raw population separate from the smaller catalog-descriptor
 		// count so new visible buttons cannot disappear behind an old total.
-		expect(inventory.files).toHaveLength(63);
+		expect(inventory.files).toHaveLength(64);
 		// 2026-11-27: Hatask の書き出しのお知らせのスイッチ（2026-11-26。保存を補助関数 setHataskExportReminderOff に任せるので、静的な判定では「移動の操作」に数える）で 717 → 718
 		// 2026-11-27: Hatady の設定を HataFeed と同じ形に（テーマのカード・矢印・ドット・保存・キャンセルを撤去し、記録とチュートリアルの帯にした）で 718 → 713
 		// 2026-11-28: マスコットの設定に吹き出しの形・見た目・目の追従・くっきり縁・投稿フォーム用の装飾を足して +29（MkMascotSettings.vue だけ。設定 +19・移動 +7・一覧の中 +2・保存/取消 +1）
@@ -641,12 +659,13 @@ describe('settings control search index V2', () => {
 		// 2026-12-16: マスコット設定の読み込みに失敗したときの再試行ボタンを追加（移動 +1）。
 		// 2026-12-16: 外部アカウント連携の接続先の選択を「連携する」で開く形にし、未連携のタブに「アカウント設定へ」を足して移動 +4
 		//（MisskeyConnection.vue +3・ConcrntSettings.vue +1）。
-		expect(inventory.items).toHaveLength(770);
+		// 2026-12-17: 外部アカウント連携の「ログイン」のタブで +15（SigninConnection.vue だけ。手順を進めるボタンとパスワード・確認コードの欄で移動 +10、保存/取消 +4、送るボタンで表示のみ +1）。
+		expect(inventory.items).toHaveLength(785);
 		expect(Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.classification === classification).length]))).toEqual({
 			'user-facing-setting': 477,
-			'navigation-action': 186,
-			'save-cancel': 37,
-			'disabled-display-only': 19,
+			'navigation-action': 196,
+			'save-cancel': 41,
+			'disabled-display-only': 20,
 			'runtime-collection': 50,
 			destructive: 1,
 		});
@@ -666,7 +685,7 @@ describe('settings control search index V2', () => {
 		expect(inventory.items.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		// Carousel arrows and dots remain in the raw inventory even when a
 		// static theme group owns their search destination.
-		expect(resolved).toHaveLength(770);
+		expect(resolved).toHaveLength(785);
 		expect(resolved.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		const descriptorIds = new Set(controls.descriptors.filter(descriptor => descriptor.searchable).map(descriptor => descriptor.stableId));
 		expect(resolved.filter(item => item.descriptorStableId != null).every(item => descriptorIds.has(item.descriptorStableId!))).toBe(true);
@@ -1248,7 +1267,8 @@ describe('settings control search index V2', () => {
 		const payload = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		if (payload == null) throw new Error('virtual catalog missing');
 		const descriptors = JSON.parse(payload);
-		expect(descriptors).toHaveLength(566);
+		// 2026-12-17: 外部アカウント連携の「ログイン」のタブ（SigninConnection.vue）で 566 → 569
+		expect(descriptors).toHaveLength(569);
 		expect(descriptors).toContainEqual(expect.objectContaining({
 			sourceFile: 'src/components/MkUISetup.vue',
 			labelI18nKeys: expect.arrayContaining(['i18n.ts._hata._uiSetup.uiCDescription']),
@@ -1540,9 +1560,9 @@ describe('settings control search index V2', () => {
 			return collectFileMarkers(absoluteFile, legacyAssigner.processFile(absoluteFile, source).code);
 		}))).flat();
 		expect(settingsFiles).toHaveLength(50);
-		expect(inventory.files).toHaveLength(63);
+		expect(inventory.files).toHaveLength(64);
 		expect(legacy).toHaveLength(285);
-		validateSettingsControlDescriptorsV2(inventory.descriptors, 563);
+		validateSettingsControlDescriptorsV2(inventory.descriptors, 566);
 		expect(inventory.descriptors.filter(entry => entry.activation?.kind === 'popup' && entry.route === '/settings/hata-custom').length).toBeGreaterThan(15);
 		expect(inventory.results.reduce((count, result) => count + (result.injected.code.match(/data-settings-search-id=/gu)?.length ?? 0), 0)).toBeGreaterThan(0);
 		expect(inventory.results.flatMap(result => parseSfc(result.injected.code).errors)).toHaveLength(0);
@@ -1578,12 +1598,12 @@ describe('settings control search index V2', () => {
 		await expect(load!.call({}, '\0search-index-v2:missing')).rejects.toThrow('target matched no SFC');
 	});
 
-	test('新しい仮想モジュールは63 source SFC・536項目とactivationを配信する', async () => {
+	test('新しい仮想モジュールは64 source SFC・566項目とactivationを配信する', async () => {
 		const plugin = pluginCreateSettingsSearchIndexV2({
 			targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 			mainVirtualModule: 'search-index-v2:settings',
 			routerDefinitionPath: 'src/router.definition.ts',
-			expectedControlCount: 563,
+			expectedControlCount: 566,
 			modulesToHmrOnUpdate: ['src/pages/settings-redesign/index.vue'],
 		});
 		const load = typeof plugin.load === 'function' ? plugin.load : undefined;
@@ -1594,7 +1614,7 @@ describe('settings control search index V2', () => {
 		const inventoryJson = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		expect(inventoryJson).toBeDefined();
 		const inventory = JSON.parse(inventoryJson!) as Array<{ sourceFile: string; route: string; activation?: { kind: string; popup?: string } }>;
-		expect(inventory).toHaveLength(563);
+		expect(inventory).toHaveLength(566);
 		// Safe `editor.copy` controls stay individual; only the three dynamic
 		// runtime/value areas become semantic groups.
 		expect(inventory.filter(entry => entry.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue' && entry.activation?.popup === 'hatasaba-ui2')).toHaveLength(16);
@@ -1852,7 +1872,7 @@ describe('settings control search index V2', () => {
 		}
 		expect(relationSuspects).toHaveLength(0);
 		expect(labelAuditIssues).toHaveLength(0);
-		expect(descriptors).toHaveLength(563);
+		expect(descriptors).toHaveLength(566);
 		expect(legacy).toHaveLength(285);
 		expect(catalog.byLegacyId.size).toBe(285);
 		expect(controls).toHaveLength(descriptors.filter((descriptor: { searchable: boolean }) => descriptor.searchable).length);

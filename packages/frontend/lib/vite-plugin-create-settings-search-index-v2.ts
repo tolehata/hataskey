@@ -367,6 +367,8 @@ function isDirectDestructiveAction(node: ElementNode): boolean {
 const EXPLICIT_NON_SETTING_ACTIONS_V2: Readonly<Record<string, ReadonlySet<string>>> = {
 	// 接続先の一覧を開く・閉じるだけの操作。連携そのものは始めない。
 	'src/components/external-account/MisskeyConnection.vue': new Set(['choosing']),
+	// 確認コードの欄を、バックアップコードの入力に切り替えるだけの操作。
+	'src/components/external-account/SigninConnection.vue': new Set(['backupCode']),
 	'src/pages/settings/index.vue': new Set(['skipAutoBackup']),
 	// 規約ダイアログを開く操作と、取得失敗後に保存済みの値を読み直す操作。
 	'src/pages/MkMascotSettings.vue': new Set(['termsOpen', 'loadSettings']),
@@ -2497,6 +2499,10 @@ const NON_PERSISTENT_FORM_CONTROL_EXCLUSIONS_V2: Readonly<Record<string, Readonl
 	'src/components/external-account/MisskeyConnection.vue': {
 		selectedHost: 'MiAuth認証を始める前の接続先候補。検索から認証フローを開始しない',
 	},
+	'src/components/external-account/SigninConnection.vue': {
+		passwordDraft: 'コンカレントでのログインの連携・解除の前に本人を確かめるパスワード。秘密情報は検索項目・検索語へ含めない',
+		codeDraft: 'コンカレントでのログインの連携・解除の前に本人を確かめる確認コード。秘密情報は検索項目・検索語へ含めない',
+	},
 	'src/pages/settings/2fa.qrdialog.vue': {
 		token: '二段階認証登録の一時確認コードであり、保存済み設定値ではない。検索から認証フローを開始しない',
 	},
@@ -3149,6 +3155,16 @@ const STATIC_REACHABILITY_GROUP_SPECS_V2: readonly StaticReachabilityGroupSpecV2
 		matches: (node, isRoot) => isRoot && node.tag === 'div',
 	},
 	{
+		// 連携・解除は手順のある操作なので、個別の項目にせず、タブの根をまとめの行き先にする。
+		stableId: 'settings.group.concrnt-signin-settings',
+		sourceFile: 'src/components/external-account/SigninConnection.vue',
+		labelExpression: 'i18n.ts._hata._concrnt._signin.signinButton',
+		labelI18nKeys: ['i18n.ts._hata._concrnt._signin.signinButton'],
+		aliases: ['ログイン 連携', 'ログインに使うアカウント', 'コンカレント', 'Concrnt', 'sign-in', 'login'],
+		sourceSemanticGroupId: 'settings.semantic.feature.concrnt-linking',
+		matches: (node, isRoot) => isRoot && node.tag === 'div',
+	},
+	{
 		stableId: 'settings.group.security-key-runtime-settings',
 		sourceFile: 'src/pages/settings/2fa.vue',
 		labelExpression: 'i18n.ts.securityKeyAndPasskey',
@@ -3621,6 +3637,8 @@ const EXPLICIT_SOURCE_SEMANTIC_GROUPS: Readonly<Record<string, string>> = {
 	'src/pages/MkMascotSettings.vue': 'settings.semantic.feature.mascot-display-settings',
 	'src/pages/settings/emoji-palette.vue': 'settings.semantic.feature.emoji-palette',
 	'src/components/external-account/MisskeyConnection.vue': 'settings.semantic.feature.external-account-linking',
+	// ログインの連携とタイムラインの連携は別の設定だが、同じコンカレントの設定として互いに案内する。
+	'src/components/external-account/SigninConnection.vue': 'settings.semantic.feature.concrnt-linking',
 	'src/pages/settings/hidden-reactions-manage.vue': 'settings.semantic.feature.hidden-reactions',
 	'src/pages/settings/migration.vue': 'settings.semantic.feature.account-migration',
 	// Switching/adding an account and exporting its account data are the two
@@ -3912,6 +3930,13 @@ function sourceScopedStaticGroupMetadataV2(host: StaticGroupHostV2): StaticGroup
 			'profile', 'immediate', 'all', 'hatasaba', 'all',
 			'外部アカウントのお気に入り絵文字の実行時一覧は external.favoriteEmojis preference へ即時保存する',
 			[{ kind: 'pref', key: 'external.favoriteEmojis' }],
+		);
+	}
+	if (host.reachabilitySpec?.stableId === 'settings.group.concrnt-signin-settings') {
+		return staticGroupMetadataOverrideV2(
+			'account', 'immediate', 'all', 'hatasaba', 'all',
+			'コンカレントでのログインの連携・変更・解除は hata/concrnt/signin/link-start・link・link-move・unlink で現在のアカウントへ保存する。検索からは手順を始めない',
+			[{ kind: 'api', endpoint: 'hata/concrnt/signin/link' }, { kind: 'api', endpoint: 'hata/concrnt/signin/link-move' }, { kind: 'api', endpoint: 'hata/concrnt/signin/unlink' }],
 		);
 	}
 	if (host.reachabilitySpec?.stableId === 'settings.group.mascot-runtime-settings') {
