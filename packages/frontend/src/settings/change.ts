@@ -96,6 +96,8 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 	let savedTimer: number | undefined;
 	// 項目ごとの失敗。閉じるか、再試行するか、その項目をもう一度変えるまで残す
 	const failures = new Map<string, SettingNotice>();
+	/** まとめて変えた失敗（TOGETHER）の知らせを、今も失敗したままの項目だけで作り直す。1 つも無ければ null */
+	let remake: () => SettingNotice | null = () => null;
 
 	function updateNotice(): void {
 		notice.value = saved?.notice ?? [...failures.values()].sort((a, b) => b.id - a.id).at(0) ?? null;
@@ -125,6 +127,10 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 	/** この項目の前の通知を消す。「元に戻す」「再試行」は、もう効かない */
 	function clearItem(key: string): void {
 		failures.delete(key);
+		if (failures.has(TOGETHER)) {
+			const rest = remake();
+			if (rest == null) failures.delete(TOGETHER); else failures.set(TOGETHER, rest);
+		}
 		if (saved?.key === key) clearSaved(); else updateNotice();
 	}
 
@@ -226,25 +232,36 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		const id = ++lastOp;
 		const saves = new Map<number, { notice: SettingNotice; undo: Step }>();
 		const misses = new Map<number, { notice: SettingNotice; retry?: Step }>();
-		await Promise.all(steps.map((step, i) => step({
+		const results = await Promise.allSettled(steps.map((step, i) => step({
 			saved: (next, undo) => { saves.set(i, { notice: next, undo }); },
 			failed: (next, retry) => { misses.set(i, { notice: next, retry }); },
 		})));
 		// 同じ保存値を持つ項目があっても初めの値に戻るように、変えたときと逆の順に戻す
 		const undos = steps.flatMap((_, i) => saves.get(i)?.undo ?? []).reverse();
 		const undo = undos.length === 0 ? undefined : () => runTogether(undos);
-		if (misses.size > 0) {
-			const failed = [...misses.values()];
+		const failure = (): SettingNotice | null => {
+			// あとからその項目を変えていれば、もう失敗ではない
+			const failed = [...misses.values()].filter(({ notice: miss }) => items.get(miss.key!)?.latest === miss.id);
+			if (failed.length === 0) return null;
 			const retries = failed.flatMap(({ retry }) => retry ?? []);
-			showFailed(TOGETHER, {
+			return {
 				id, kind: 'failed', undo,
 				label: failed.map(({ notice: { label } }) => label).join(' / '),
 				message: failed.find(({ notice: { message } }) => message != null)?.notice.message,
 				retry: retries.length < failed.length ? undefined : () => runTogether(retries),
-			});
+			};
+		};
+		const failed = failure();
+		if (failed != null) {
+			remake = failure;
+			showFailed(TOGETHER, failed);
 		} else if (saves.size > 0) {
 			const label = saves.size === 1 ? [...saves.values()][0].notice.label : i18n.tsx._hata._settingsHub._save.count({ n: String(saves.size) });
 			showSaved(TOGETHER, { id, kind: 'saved', label, undo });
+		}
+		// 保存のあとの処理（applied）が投げた誤り。結果の知らせは、それと関わりなく出す
+		for (const result of results) {
+			if (result.status === 'rejected') console.error(result.reason);
 		}
 	}
 

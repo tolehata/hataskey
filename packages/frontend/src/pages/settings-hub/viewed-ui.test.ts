@@ -188,6 +188,33 @@ describe('設定する UI', () => {
 		expect(viewed()).toBe('s');
 	});
 
+	test('戻ったときのスクロールの位置は、見ていたときと同じ UI のときだけ使う', async () => {
+		const main = () => root.querySelector('main')!;
+		const leaveAndReturn = async () => {
+			main().scrollTop = 300;
+			router.pushByPath('/settings/mute/words', 'forcePage');
+			await settle();
+			expect(main().scrollTop).toBe(0);
+			router.replaceByPath(`/settings/${PAGE}`);
+			await settle();
+			expect(viewed()).toBe('s');
+		};
+		await mount(`/settings/${PAGE}`);
+		await leaveAndReturn();
+		expect(main().scrollTop).toBe(300);
+		tab('simple').click();
+		await settle();
+		await leaveAndReturn();
+		expect(main().scrollTop).toBe(0);
+	});
+
+	test('タブは、切り替わる中身を指す', async () => {
+		await mount(`/settings/${PAGE}`);
+		const panel = root.querySelector('[role="tabpanel"]')!;
+		expect(panel.id).not.toBe('');
+		expect([...root.querySelectorAll('[role="tab"]')].map(el => el.getAttribute('aria-controls'))).toEqual(Array(5).fill(panel.id));
+	});
+
 	test('矢印キーで隣の UI に移る。使えない UI C は選べず、飛ばす', async () => {
 		await mount(`/settings/${PAGE}`);
 		expect([tab('c').disabled, tab('c').textContent!.includes('利用できません')]).toEqual([true, true]);

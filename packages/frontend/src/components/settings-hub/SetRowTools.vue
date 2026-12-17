@@ -107,8 +107,8 @@ function onPointerdown(ev: PointerEvent): void {
 	// 2 本目の指が触れたら、長押しではない
 	cancelPress();
 	if (!hasTools.value || ev.pointerType === 'mouse' || !ev.isPrimary) return;
-	// 字の欄の長押しは、字を選ぶ操作。並べ替え（SetOrder）の取っ手は、つかむ操作
-	if (ev.target instanceof Element && ev.target.closest('input, textarea, [data-set-grip]') != null) return;
+	// 字の欄の長押しは、字を選ぶ操作。並べ替え（SetOrder）の取っ手は、つかむ操作。色の欄は、押すだけの札（SetColors）
+	if (ev.target instanceof Element && ev.target.closest('input:not([type="color"]), textarea, [data-set-grip]') != null) return;
 	press = {
 		x: ev.clientX,
 		y: ev.clientY,

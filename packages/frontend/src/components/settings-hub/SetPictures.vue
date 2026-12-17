@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@click="choose(i)"
 		>
 			<span :class="$style.art" aria-hidden="true"><SetArt v-if="art[String(option.value)]" :art="art[String(option.value)]"/></span>
-			<span :class="$style.name">{{ option.label }}<small v-if="locks[i] != null" :class="$style.lock">{{ locks[i] }}</small></span>
+			<span :class="$style.name"><span>{{ option.label }}</span><small v-if="locks[i] != null" :class="$style.lock" data-set-lock>{{ locks[i] }}</small></span>
 		</button>
 	</div>
 </SetRowTools>

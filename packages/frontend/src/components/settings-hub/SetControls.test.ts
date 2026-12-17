@@ -159,6 +159,40 @@ describe('つまみ', () => {
 		expect(sets).toEqual([4, 5, 8, 9]);
 	});
 
+	test('スクロールに替わって pointercancel が来たら、動かした分を捨てる。遅れて change が来ても保存しない', async () => {
+		size(3);
+		await mount(row);
+		slide(9, 'input');
+		await settle();
+		input().dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+		input().dispatchEvent(new Event('change', { bubbles: true }));
+		await settle();
+		expect([input().value, item('size').textContent, sets]).toEqual(['3', expect.stringContaining('3px'), []]);
+	});
+
+	test.each(['blur', 'pointerup'])('change が来ないまま %s で終わったら、動かした分を捨てて、保存先の値を見せる', async type => {
+		const { store } = size(3);
+		await mount(row);
+		slide(9, 'input');
+		await settle();
+		input().dispatchEvent(new Event(type, { bubbles: true }));
+		await settle();
+		expect([input().value, sets]).toEqual(['3', []]);
+		await store!.set(7);
+		await settle();
+		expect([input().value, item('size').textContent]).toEqual(['7', expect.stringContaining('7px')]);
+	});
+
+	test('pointerup のあとに change が来れば、保存する', async () => {
+		size(3);
+		await mount(row);
+		slide(9, 'input');
+		input().dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+		slide(9, 'change');
+		await settle();
+		expect([input().value, sets]).toEqual(['9', [9]]);
+	});
+
 	test.each([[30, '12'], [-5, '1'], [Number.NaN, '1']])('%s は範囲に収めて見せる', async (value, shown) => {
 		size(value);
 		await mount(row);
@@ -265,13 +299,46 @@ describe('並べ替え', () => {
 		expect(sets.at(-1)).toEqual(['a', 'x', 'b']);
 	});
 
+	/** 札をつかむ。返す関数で、番号の場所に放す。Sortable と同じ順に知らせる */
+	function grab(id: string) {
+		type Handlers = Record<'onStart' | 'onUpdate' | 'onEnd', (ev: unknown) => void>;
+		const list = item('tabs').querySelector('ul')!;
+		const { options } = (list as unknown as { __draggable_component__: { _sortable: { options: Handlers } } }).__draggable_component__._sortable;
+		const card = cards().find(el => el.dataset.orderId === id)!;
+		const oldIndex = cards().indexOf(card);
+		options.onStart({ item: card });
+		return (to: number) => {
+			if (card.isConnected) list.insertBefore(card, cards().filter(el => el !== card)[to] ?? null);
+			const newIndex = card.isConnected ? cards().indexOf(card) : oldIndex;
+			const ev = { item: card, from: list, oldIndex, newIndex };
+			if (newIndex !== oldIndex) options.onUpdate(ev);
+			options.onEnd(ev);
+		};
+	}
+
 	test('つかんで動かしたときも、保存は 1 回', async () => {
 		await order(['a', 'x', 'b', 'c']);
-		const list = item('tabs').querySelector('ul') as unknown as { __draggable_component__: { $emit(name: string, value: unknown): void } };
-		list.__draggable_component__.$emit('change', { moved: { oldIndex: 0, newIndex: 2 } });
+		grab('a')(2);
 		await settle();
 		expect(sets).toEqual([['b', 'x', 'c', 'a']]);
 		expect(shown()).toEqual(['b', 'c', 'a']);
+	});
+
+	test.each<[string[], number, string[]]>([
+		[['b', 'a', 'c'], 2, ['b', 'c', 'a']],
+		[['b', 'a', 'c'], 1, ['b', 'a', 'c']],
+		[['b', 'c', 'a'], 0, ['a', 'b', 'c']],
+		[['b', 'c', 'd'], 2, ['b', 'c', 'd']],
+		[['a', 'b'], 2, ['b', 'a']],
+	])('a をつかんでいる間に、ほかの所で %j に変わっても、a だけが動く。無くなっていたら何もしない', async (outside, to, result) => {
+		await order(['a', 'b', 'c']);
+		const drop = grab('a');
+		await defs.get('tabs')!.store!.set(outside);
+		await settle();
+		drop(to);
+		await settle();
+		expect(sets.at(-1)).toEqual(result);
+		expect(shown()).toEqual(result);
 	});
 
 	test('× で外して下の段に移し、押すと末尾に入る。フォーカスは残った札に移る', async () => {
@@ -345,6 +412,35 @@ describe('色', () => {
 		pick(1, '#444444', 'change');
 		await settle();
 		expect(sets).toEqual([['#111111', '#444444']]);
+	});
+
+	test('保存した値が短いときは、欠けた所を初期値で埋める', async () => {
+		const store = { ...memory<string[]>(['#111111']), initial: () => ['#aaaaaa', '#bbbbbb'] };
+		add({ key: 'colors', kind: 'color', store });
+		await mount(row);
+		expect(inputs()[1].value).toBe('#bbbbbb');
+		pick(0, '#333333', 'change');
+		await settle();
+		expect(sets).toEqual([['#333333', '#bbbbbb']]);
+	});
+
+	test('指の長押しで「…」を開く。そのあと指を離しても、色の窓は開かない', async () => {
+		add({ key: 'colors', kind: 'color', store: memory(['#111111', '#222222']), resettable: true });
+		await mount(row);
+		mocks.popupMenu.mockReturnValue(new Promise(() => {}));
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			inputs()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+			vi.advanceTimersByTime(600);
+		} finally {
+			vi.useRealTimers();
+		}
+		expect(mocks.popupMenu).toHaveBeenCalledTimes(1);
+		for (const type of ['touchend', 'click']) {
+			const ev = new Event(type, { bubbles: true, cancelable: true });
+			inputs()[0].dispatchEvent(ev);
+			expect(ev.defaultPrevented, type).toBe(true);
+		}
 	});
 
 	test.each(['', 'red', '#123', '#12345g'])('「%s」は保存しない', async value => {

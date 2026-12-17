@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:class="[$style.card, selected.includes(option.value) && $style.on]"
 		:role="roles[mode].item"
 		v-bind="{ [roles[mode].state]: selected.includes(option.value) }"
+		:aria-controls="controls"
 		:tabindex="mode === 'toggle' || i === tabStop ? 0 : -1"
 		:disabled="isOff(option)"
 		:data-ui="option.value"
@@ -24,9 +25,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetArt v-else :art="{ icon: icons[option.value] }"/>
 		</span>
 		<span :class="$style.name">
-			{{ option.label }}
+			<span>{{ option.label }}</span>
 			<em v-if="option.badge != null" :class="$style.badge">{{ option.badge }}</em>
-			<small v-if="option.lock != null" :class="$style.lock">{{ option.lock }}</small>
+			<small v-if="option.lock != null" :class="$style.lock" data-set-lock>{{ option.lock }}</small>
 		</span>
 	</button>
 </div>
@@ -48,6 +49,8 @@ const props = defineProps<{
 	options: readonly Option[];
 	selected: readonly UiId[];
 	disabled?: boolean;
+	/** tab で切り替わる中身の id */
+	controls?: string;
 	/** 縮図。ui（UiId）と part を渡す。無ければアイコン */
 	art?: Component;
 	part?: string;

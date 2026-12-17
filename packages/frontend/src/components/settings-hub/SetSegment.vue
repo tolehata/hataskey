@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:tabindex="i === tabStop ? 0 : -1"
 			:disabled="disabled || locks[i] != null"
 			@click="choose(i)"
-		>{{ option.label }}<small v-if="locks[i] != null" :class="$style.lock">{{ locks[i] }}</small></button>
+		><span>{{ option.label }}</span><small v-if="locks[i] != null" :class="$style.lock" data-set-lock>{{ locks[i] }}</small></button>
 	</div>
 </SetRowTools>
 </template>
@@ -101,6 +101,10 @@ const many = computed(() => options.value.length > 5);
 
 	&[aria-checked="true"] {
 		color: var(--hl-on-accent);
+
+		.lock {
+			color: inherit;
+		}
 	}
 }
 

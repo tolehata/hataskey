@@ -31,7 +31,12 @@ const props = defineProps<{
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 const changer = inject(settingChangerKey)!;
-const value = computed<readonly string[]>(() => changer.valueOf(props.def) ?? []);
+/** 保存した値が短いとき（色の数が増えたあとなど）は、欠けた所を初期値で埋める */
+const value = computed<readonly string[]>(() => {
+	const stored = changer.valueOf(props.def);
+	const initial = props.def.store?.initial() as readonly string[] | undefined;
+	return props.icons.map((_, i) => stored?.[i] ?? initial?.[i] ?? '#000000');
+});
 /** 選んでいる途中の色。枠にだけ出す */
 const drafts = ref<Record<number, string>>({});
 const disabled = computed(() => props.def.enabled?.() === false);
@@ -46,7 +51,7 @@ function onInput(index: number, ev: Event): void {
 function onChange(index: number, ev: Event): void {
 	const color = (ev.target as HTMLInputElement).value;
 	drafts.value = {};
-	if (COLOR.test(color)) void changer.change(props.def, props.icons.map((_, i) => i === index ? color : value.value[i]));
+	if (COLOR.test(color)) void changer.change(props.def, value.value.map((other, i) => i === index ? color : other));
 }
 </script>
 

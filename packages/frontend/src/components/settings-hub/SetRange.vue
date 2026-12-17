@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.row">
 		<span :class="$style.end" aria-hidden="true"><SetArt :art="low"/></span>
 		<input
+			ref="inputEl"
 			type="range"
 			:class="$style.input"
 			:min="range.min"
@@ -24,7 +25,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@change="onChange"
 			@keydown="onKeydown"
 			@keyup="release"
-			@blur="release"
+			@pointerup="onPointerup"
+			@pointercancel="discard"
+			@blur="onBlur"
 		>
 		<span :class="$style.end" aria-hidden="true"><SetArt :art="high"/></span>
 		<span v-if="def.resettable === false" :class="$style.value" aria-hidden="true">{{ text }}</span>
@@ -34,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import SetArt from './SetArt.vue';
 import SetRowTools from './SetRowTools.vue';
 import type { SettingArt } from '@/settings/catalog.js';
@@ -53,6 +56,7 @@ const props = defineProps<{
 const MOVES: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
 
 const changer = inject(settingChangerKey)!;
+const inputEl = useTemplateRef('inputEl');
 const heading = computed(() => props.label ?? props.def.label);
 const range = computed(() => props.def.range ?? { min: 0, max: 100, step: 1 });
 /** 動かしている間の値。離したら null */
@@ -80,6 +84,13 @@ function commit(): void {
 	void changer.change(props.def, value);
 }
 
+/** 動かした分を捨てて、保存先の値に戻す。遅れて change が来ても保存しないように、つまみの値もその場で戻す */
+function discard(): void {
+	if (draft.value == null) return;
+	draft.value = null;
+	if (inputEl.value != null) inputEl.value.value = String(shown.value);
+}
+
 function onChange(ev: Event): void {
 	onInput(ev);
 	if (!held) commit();
@@ -93,6 +104,18 @@ function release(): void {
 	if (!held) return;
 	held = false;
 	commit();
+}
+
+/** 初めと同じ値で離すと、change が来ないことがある。来るときは pointerup の直後なので、それを待ってから捨てる */
+function onPointerup(): void {
+	window.setTimeout(() => {
+		if (!held) discard();
+	});
+}
+
+function onBlur(): void {
+	release();
+	discard();
 }
 
 onBeforeUnmount(release);

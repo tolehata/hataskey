@@ -11,6 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-if="max != null" :class="[$style.count, full && $style.full]">{{ shown.length }}/{{ max }}</span>
 	</h3>
 	<Sortable
+		:key="round"
 		tag="ul"
 		:modelValue="shown"
 		itemKey="id"
@@ -21,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:class="$style.list"
 		:style="{ '--c': columns }"
 		:aria-label="def.label"
-		@change="onDragged"
+		@end="onDropped"
 	>
 		<template #item="{ element, index }: { element: OrderItem, index: number }">
 			<li :class="$style.card" :data-order-id="element.id">
@@ -95,6 +96,8 @@ const STEPS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, Ar
 
 const changer = inject(settingChangerKey)!;
 const toolsEl = useTemplateRef('toolsEl');
+/** 並びの DOM を作り直す合図 */
+const round = ref(0);
 /** 動かしたことの読み上げ */
 const status = ref('');
 /** 出している id。選択肢に無い物（今は使えない機能など）も含む */
@@ -106,19 +109,24 @@ const full = computed(() => props.max != null && shown.value.length >= props.max
 const columns = computed(() => shown.value.length < 8 ? shown.value.length : 6);
 const disabled = computed(() => props.def.enabled?.() === false);
 
-function move(from: number, to: number): void {
+function move(id: string, to: number): void {
 	const ids = shown.value.map(item => item.id);
-	if (from === to || ids[from] == null || ids[to] == null) return;
+	const from = ids.indexOf(id);
+	if (from < 0 || from === to || ids[to] == null) return;
 	const { label } = shown.value[from];
 	ids.splice(to, 0, ...ids.splice(from, 1));
 	// 選択肢に無い id は、その場所に残す
 	const known = new Set(ids);
-	void changer.change(props.def, value.value.map(id => known.has(id) ? ids.shift()! : id));
+	void changer.change(props.def, value.value.map(other => known.has(other) ? ids.shift()! : other));
 	status.value = i18n.tsx._hata._settingsHub._order.moved({ name: label, n: String(to + 1) });
 }
 
-function onDragged({ moved }: { moved?: { oldIndex: number; newIndex: number } }): void {
-	if (moved != null) move(moved.oldIndex, moved.newIndex);
+/** つかんでいる間に、ほかの画面で並びが変わることがある。change の番号はそのときの並びとずれるので、放した札の id と、見えていた場所で動かす */
+function onDropped({ item, oldIndex, newIndex }: { item: HTMLElement; oldIndex: number; newIndex: number }): void {
+	const id = item.dataset.orderId!;
+	// vuedraggable は札の DOM をつかんだときの番号に戻すので、並びが変わっていると Vue の見ている順とずれる
+	if (shown.value[oldIndex]?.id !== id) round.value++;
+	move(id, Math.min(newIndex, shown.value.length - 1));
 }
 
 async function focusGrip(id: string | undefined): Promise<void> {
@@ -131,7 +139,7 @@ function onKeydown(ev: KeyboardEvent, index: number): void {
 	if (step == null || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
 	ev.preventDefault();
 	const { id } = shown.value[index];
-	move(index, index + step);
+	move(id, index + step);
 	// 並べ直すと、フォーカスが外れることがある
 	void focusGrip(id);
 }
@@ -213,6 +221,7 @@ function add(id: string): void {
 .grip {
 	@include hub.control;
 
+	position: relative;
 	display: grid;
 	place-items: center;
 	width: 100%;
@@ -224,8 +233,20 @@ function add(id: string): void {
 	cursor: grab;
 	touch-action: none;
 
+	&::after {
+		content: '';
+		position: absolute;
+		inset: -4px 0 -8px;
+	}
+
 	&:active {
 		cursor: grabbing;
+	}
+
+	// × の当たり（右の 38px）に重ねない
+	.card:has(> .hide) > & {
+		justify-self: start;
+		width: calc(100% - 38px);
 	}
 }
 
@@ -258,6 +279,13 @@ function add(id: string): void {
 	color: var(--hl-muted);
 	font-size: 13px;
 	line-height: 1;
+
+	// 当たりを 44px にする。右は、札のすき間の半分まで
+	&::after {
+		content: '';
+		position: absolute;
+		inset: -4px -6px -12px -10px;
+	}
 
 	&:hover {
 		background: var(--hl-line);

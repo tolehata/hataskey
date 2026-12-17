@@ -29,10 +29,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<HubPanel v-if="panel != null" :def="panel" :theme="theme" @close="emit('closePanel')"/>
 	<template v-else>
 		<div v-if="hasUis" :class="$style.uis">
-			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :options="uiTabs" :selected="[viewedUi]" @select="ui => emit('viewUi', ui)"/>
+			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :controls="panelId" :options="uiTabs" :selected="[viewedUi]" @select="ui => emit('viewUi', ui)"/>
 		</div>
 		<!-- 「設定する UI」を切り替えたら、操作の途中の状態を持ち越さないように作り直す -->
-		<div :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-label="hasUis ? uiName(viewedUi) : undefined">
+		<div :id="hasUis ? panelId : undefined" :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-label="hasUis ? uiName(viewedUi) : undefined">
 			<template v-for="(group, i) in groupsFor(page, viewedUi)" :key="i">
 				<section v-if="hasShownRows(group.rows, group.ui != null)" :class="$style.group" data-hub-group>
 					<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
 import HubPanel from './HubPanel.vue';
 import { hubPath } from './hub-route.js';
@@ -78,6 +78,8 @@ const emit = defineEmits<{
 const pages = computed(() => props.category.pages.filter(isPageShown));
 /** UI ごとの項目があるページか */
 const hasUis = computed(() => props.page.groups.some(group => group.ui != null));
+/** 「設定する UI」で切り替わる中身の id */
+const panelId = useId();
 const uiTabs = computed(() => allUis.map(value => ({
 	value,
 	label: uiName(value),

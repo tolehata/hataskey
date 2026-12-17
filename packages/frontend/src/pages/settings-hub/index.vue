@@ -160,7 +160,7 @@ function directionOf(before: SettingPage | null, after: SettingPage | null, open
 // 描き直す前に呼ばれるので、移る前の位置がまだ読める。隠れている画面（KeepAlive）にも届くが、その本文の位置は 0 なので記録しない
 router.useListener('change', ({ fullPath }) => {
 	const shown = mainEl.value?.isConnected === true;
-	if (shown) scroll.save(page.value, panel.value, mainEl.value!.scrollTop);
+	if (shown) scroll.save(page.value, panel.value, viewedUi.value, mainEl.value!.scrollTop);
 	if (!isHubPath(fullPath)) return;
 	const before = { page: page.value, panel: panel.value };
 	const after = { page: hubPageAt(fullPath), panel: hubPanelAt(fullPath) };
@@ -181,7 +181,7 @@ router.useListener('change', ({ fullPath }) => {
 /** 移った先の位置を決める。見ていた位置があればそこへ戻し、無ければ先頭から見せて、頼まれた項目を示す */
 async function arrive(moved: boolean): Promise<void> {
 	if (!mainEl.value?.isConnected) return;
-	const saved = scroll.read(router.getCurrentFullPath());
+	const saved = scroll.read(router.getCurrentFullPath(), viewedUi.value);
 	const key = saved == null ? target : null;
 	const back = opener;
 	target = opener = null;

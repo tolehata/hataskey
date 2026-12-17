@@ -687,6 +687,52 @@ describe('まとめて初期値に戻す', () => {
 		expect([a.get(), d.get()]).toEqual(['changed', 'changed']);
 	});
 
+	test('失敗した項目を個別に変えたら、知らせからその項目だけを外す。全部変えたら閉じる', async () => {
+		const [a, b, d] = [changed('a'), changed('b'), changed('d')];
+		a.failOnce();
+		b.failOnce();
+		await c.resetAll([a.def, b.def, d.def]);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'aの名前 / bの名前' });
+		await c.change(a.def, 'newer');
+		c.dismiss();
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		await c.notice.value!.retry!();
+		expect([a.get(), b.get()]).toEqual(['newer', 'initial']);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: 'bの名前' });
+
+		await c.change(b.def, 'changed');
+		b.failOnce();
+		await c.resetAll([b.def]);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		await c.change(b.def, 'newer');
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+	});
+
+	test('ほかの項目を待っている間に、失敗した項目を個別に変えたら、失敗として知らせない', async () => {
+		const [a, b] = [changed('a'), changed('b')];
+		a.failOnce();
+		const waiting = b.defer();
+		const all = c.resetAll([a.def, b.def]);
+		await vi.advanceTimersByTimeAsync(0);
+		await c.change(a.def, 'newer');
+		waiting.resolve();
+		await all;
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: 'aの名前' });
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+	});
+
+	test('保存のあとの処理が投げても、結果を知らせる', async () => {
+		const [a, b] = [changed('a'), changed('b')];
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		a.def.applied = () => { throw new Error('applied'); };
+		await c.resetAll([a.def, b.def]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: '2件の変更' });
+		expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'applied' }));
+		expect([...c.saving.value]).toEqual([]);
+	});
+
 	test('あとから変えた項目は、「元に戻す」で上書きしない', async () => {
 		const [a, b] = [changed('a'), changed('b')];
 		await c.resetAll([a.def, b.def]);

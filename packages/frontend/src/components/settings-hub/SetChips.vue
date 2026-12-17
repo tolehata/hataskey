@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@click="toggle(option.value)"
 		>
 			<i :class="icons[option.value]" aria-hidden="true"></i>
-			<span>{{ option.label }}<small v-if="option.lock != null" :class="$style.lock">{{ option.lock }}</small></span>
+			<span><span>{{ option.label }}</span><small v-if="option.lock != null" :class="$style.lock" data-set-lock>{{ option.lock }}</small></span>
 		</button>
 	</div>
 </SetRowTools>

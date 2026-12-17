@@ -65,6 +65,16 @@ $phone: 700px;
 		opacity: .45;
 		pointer-events: none;
 	}
+
+	// 選べない理由（lock）は読む物なので、そのほかの所だけを薄くする
+	&:disabled:has([data-set-lock]) {
+		opacity: 1;
+
+		> :not([data-set-lock], :has([data-set-lock])),
+		> :has([data-set-lock]) > :not([data-set-lock]) {
+			opacity: .45;
+		}
+	}
 }
 
 /// 札の絵
@@ -209,9 +219,10 @@ $phone: 700px;
 	font-weight: 700;
 }
 
-/// 選べない理由。選択肢の名前の下に置く
+/// 選べない理由。選択肢の名前の下に、data-set-lock を付けて置く（薄くしない決まりは control）
 @mixin lock {
 	display: block;
+	color: var(--hl-sub);
 	font-size: 10.5px;
 	line-height: 1.35;
 	font-weight: 600;
