@@ -13,6 +13,7 @@ import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
 import { customize, qualityFor } from './virtual/logic/quality.js';
 import { announceArrive, announceStart, failText } from './virtual/logic/floors.js';
 import { personLook } from './virtual/person-look.js';
+import { liveV } from './virtual/data/live.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { registerActions } from './virtual/inject.js';
 import { escStack } from './virtual/esc.js';
@@ -3956,5 +3957,111 @@ describe('調べる板（VDebug。開発のとき＝_DEV_ だけ、?debug=1 で�
 		expect(window.localStorage.getItem('hataUiV:hatabonfire-low-spec')).toBeNull();
 		// 窓の外（調べる板も）は押せない
 		expect(panel()!.inert).toBe(true);
+	});
+});
+
+describe('設定の画面との口（data/live.ts の liveV）', () => {
+	const KEY = 'hataUiV:campfire-mock:prefs';
+	const store = (value: unknown) => window.localStorage.setItem(KEY, JSON.stringify(value));
+	const liveNow = () => must(liveV.value);
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'home', kind: 'home' }, { uid: 'todo', kind: 'todo' }];
+
+	test('開いている間だけ置く。外れたら null に戻す', () => {
+		expect(liveV.value).toBeNull();
+		mount();
+		expect(liveV.value).not.toBeNull();
+		unmount();
+		expect(liveV.value).toBeNull();
+	});
+
+	test('先に外れる古い画面は、あとから開いた画面の口を消さない', () => {
+		mount();
+		const old = must(app);
+		const oldHost = host;
+		mount();
+		const current = liveV.value;
+		old.unmount();
+		oldHost.remove();
+		expect(liveV.value).toBe(current);
+	});
+
+	test('ほかのタブで変えた値を、天気だけの変更で消さない。止めていない間の時刻も、保存されている物を残す', async () => {
+		const world = mount();
+		store({ ...DEFAULT_PREFS, volume: 0.3, time: { mode: 'fixed', hour: 6 } });
+		liveNow().apply({ weather: 'rainLight' });
+		expect(loadPrefs(vStorage)).toEqual({ ...DEFAULT_PREFS, volume: 0.3, time: { mode: 'fixed', hour: 6 }, weather: 'rainLight' });
+		expect(world.setPrefs).toHaveBeenCalledTimes(1);
+		liveNow().apply({ time: { mode: 'cycle', hour: 21 } });
+		expect(loadPrefs(vStorage).time).toEqual({ mode: 'cycle', hour: 6 });
+		liveNow().apply({ time: { mode: 'fixed', hour: 21 } });
+		expect(loadPrefs(vStorage).time).toEqual({ mode: 'fixed', hour: 21 });
+	});
+
+	test.each([
+		['何も無い', null],
+		['前の版のお気に入りだけ', { favorites: ['a', 'b'], sound: false }],
+		['壊れた値が混じる', { volume: 9, weather: 'fog', time: { mode: 'x', hour: 99 }, pages: 'x', extra: 1, floor: 2 }],
+	])('1 つ変えたあとの保存は、画面の値を丸ごと書いていたときと同じ（%s）', (_, value) => {
+		if (value != null) store(value);
+		const before = loadPrefs(vStorage);
+		mount();
+		// 起動だけでは書かない
+		expect(window.localStorage.getItem(KEY)).toBe(value == null ? null : JSON.stringify(value));
+		liveNow().apply({ olive: 'off' });
+		expect(JSON.parse(window.localStorage.getItem(KEY)!)).toEqual({ ...before, olive: 'off' });
+	});
+
+	test('保存できなくても投げず、画面では使い続ける。保存できるようになったら、その分も書く', () => {
+		const world = mount();
+		const set = vi.spyOn(vStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+		try {
+			expect(() => liveNow().apply({ hatakyu: false })).not.toThrow();
+		} finally {
+			set.mockRestore();
+		}
+		expect(liveNow().prefs.hatakyu).toBe(false);
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ hatakyu: false }));
+		expect(loadPrefs(vStorage).hatakyu).toBe(true);
+		liveNow().apply({ olive: 'off' });
+		expect(loadPrefs(vStorage)).toMatchObject({ hatakyu: false, olive: 'off' });
+	});
+
+	test('音・音量・タイムライン・画質・姿は、メニューと同じ口へ渡る', async () => {
+		const world = mount();
+		liveNow().apply({ volume: 0.3 });
+		expect(world.setSound).toHaveBeenLastCalledWith(true, 0.3);
+		liveNow().apply({ sound: false });
+		expect(world.setSound).toHaveBeenLastCalledWith(false, 0.3);
+		expect(loadPrefs(vStorage)).toMatchObject({ sound: false, volume: 0.3 });
+		liveNow().apply({ capsuleTimeline: 'social' });
+		await nextTick();
+		expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith('social');
+		expect(loadPrefs(vStorage).capsuleTimeline).toBe('social');
+		expect(world.setPrefs).not.toHaveBeenCalled();
+		liveNow().setQuality({ tier: 'low', custom: null });
+		expect(world.setQuality).toHaveBeenLastCalledWith({ tier: 'low', custom: null });
+		expect(liveNow().quality.value).toBeNull();
+		const state = qualityFor(null, 'medium') as VQualityState;
+		world.events.emit('qualityChanged', { state });
+		expect(liveNow().quality.value).toEqual(state);
+		liveNow().hidden.value = true;
+		await vi.waitFor(() => expect(presenceChannel().sent.filter(([type]) => type === 'join').at(-1)?.[1]).toMatchObject({ hidden: true }));
+	});
+
+	test('今の階の輪を替えると、臨時のページを残し、見ていたページが消えたら焚き火へ回る', () => {
+		const world = mount();
+		const temp: VRingEntry = { uid: 'tmp-1', kind: 'app', app: 'x', temp: true, from: 'home' };
+		world.events.emit('ringChanged', { floor: 1, ring: [RING[0], RING[1], temp, RING[2]], index: 3 });
+		liveNow().apply({ pages: [RING[0], RING[1]] });
+		expect(world.setRing).toHaveBeenLastCalledWith(1, [RING[0], RING[1], temp]);
+		expect(loadPrefs(vStorage).pages).toEqual([RING[0], RING[1]]);
+		expect(world.goToPage).toHaveBeenLastCalledWith('fire');
+		world.goToPage.mockClear();
+		// ほかの階の輪は、今のページに触らない
+		const upper = [{ uid: 'study', kind: 'study' }, { uid: 'cal', kind: 'cal' }];
+		liveNow().apply({ pagesUpper: upper });
+		expect(world.setRing).toHaveBeenLastCalledWith(2, upper);
+		expect(loadPrefs(vStorage)).toMatchObject({ pages: [RING[0], RING[1]], pagesUpper: upper });
+		expect(world.goToPage).not.toHaveBeenCalled();
 	});
 });

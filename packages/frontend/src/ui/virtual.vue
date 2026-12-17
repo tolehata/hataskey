@@ -176,7 +176,8 @@ import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
 import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
-import { createClosingTemps, useRingEdit } from './virtual/data/ring-edit.js';
+import { createClosingTemps, ringAfterEdit, useRingEdit } from './virtual/data/ring-edit.js';
+import { createPrefsWriter, liveV } from './virtual/data/live.js';
 import { useAddFlow } from './virtual/data/add-flow.js';
 import { useLowSpecFlow } from './virtual/data/low-spec-flow.js';
 import { useWelcomeGreeting } from './virtual/data/welcome-greeting.js';
@@ -217,6 +218,7 @@ import VAddSheet from './virtual/chrome/VAddSheet.vue';
 import VFocusTimer from './virtual/chrome/VFocusTimer.vue';
 import VLowSpecDialog from './virtual/chrome/VLowSpecDialog.vue';
 import type * as Misskey from 'cherrypick-js';
+import type { LiveV } from './virtual/data/live.js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
@@ -592,10 +594,12 @@ function onNotifyPick(n: Misskey.entities.Notification) {
 /** 端末に覚えたメニューの選択。変えたら vStorage に書く */
 const prefs = reactive(boot.prefs) as VPrefs;
 
-/** 覚えを一部だけ変えて書く */
+const writePrefs = createPrefsWriter();
+
+/** 覚えを一部だけ変えて書く。ほかのタブや設定の画面で変えた値は消さない */
 function updatePrefs(patch: Partial<VPrefs>) {
+	writePrefs(prefs, patch);
 	Object.assign(prefs, patch);
-	savePrefs(vStorage, prefs);
 }
 
 const soundOn = ref(prefs.sound);
@@ -684,6 +688,33 @@ function onMenuVolume(v: number) {
 function onMenuQualityItem(key: keyof VQualityValues, value: number | boolean) {
 	if (quality.value) world.setQuality(customize(quality.value, key, value));
 }
+
+// ── 設定の画面との口（data/live.ts）。メニューで変えたときと同じ関数へ渡す ──
+/** 輪を替える。今の階なら、ページを並べる画面で決めたときと同じ（臨時のページを戻し、今のページが消えたら先頭へ回る） */
+function applyRing(to: VFloor, next: VRingEntry[]) {
+	const edited = ringAfterEdit({ next, ring: ring.value, floor: ringFloor.value, openedFloor: to, current: ring.value[pageIndex.value]?.uid ?? null, closing: uid => closingTemps.has(uid) });
+	writeRing(to, edited?.ring ?? next);
+	if (edited?.turned) world.goToPage(edited.keep);
+}
+
+const live: LiveV = {
+	prefs,
+	apply: ({ sound, volume, capsuleTimeline: timeline, pages, pagesUpper, ...rest }) => {
+		if (Object.keys(rest).length > 0) applyPrefs(rest);
+		if (sound !== undefined) onSound(sound);
+		if (volume !== undefined) onMenuVolume(volume);
+		if (timeline !== undefined) fireFlow.choose(timeline);
+		if (pages != null) applyRing(1, pages);
+		if (pagesUpper != null) applyRing(2, pagesUpper);
+	},
+	quality,
+	setQuality: value => world.setQuality(value),
+	hidden: presenceHidden,
+};
+liveV.value = live;
+onBeforeUnmount(() => {
+	if (liveV.value === live) liveV.value = null;
+});
 
 // 押したことの受け手。中身はそれぞれの課題がここに入れる（まだの物は何もしない）
 /** 鐘（と浮かぶ通知の「ほか N 件」）：通知の一覧の板を開く（開いている間の鐘は ×。閉じるのは VChrome） */

@@ -109,6 +109,7 @@ import { prefer } from '@/preferences.js';
 import { getInitialPrefValue } from '@/preferences/manager.js';
 import { normalizeUiSBottomNav, resolveUiSBottomNav } from '@/utility/hatasaba-navigation.js';
 import { hatagoesCurrentApp } from '@/utility/hatagoes-navigation.js';
+import { hk3DeckMode, setHk3DeckMode } from '@/utility/hatasaba-device-prefs.js';
 import { mainRouter } from '@/router.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { createHataskeyNotificationToasts, getToastDuration, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
@@ -174,7 +175,8 @@ const preservePageNavigation = computed(() => ['/hatask', '/hatafeed', '/hata-si
 	.some(root => path.value === root || path.value.startsWith(`${root}/`)));
 const showRightPane = computed(() => width.value >= RIGHT_PANE_MIN && path.value !== '/hata-side-studio');
 const isHome = computed(() => path.value === '/');
-const deckMode = ref(miLocalStorage.getItem('hataskeyUi3DeckMode') === 'true');
+// 設定の画面からも変わる
+const deckMode = hk3DeckMode;
 const deckActive = computed(() => deckMode.value && isHome.value && width.value >= DECK_MIN);
 const sidePage = useHk3SidePage({
 	router: mainRouter,
@@ -430,8 +432,7 @@ let switching = false;
 async function switchMode(deck: boolean) {
 	if (deck === deckMode.value || switching) return;
 	const apply = () => {
-		deckMode.value = deck;
-		miLocalStorage.setItem('hataskeyUi3DeckMode', deck ? 'true' : 'false');
+		setHk3DeckMode(deck);
 		if (!deck) composeWindowOpen.value = false;
 	};
 	if (reduceMotion() || !isHome.value) {
@@ -482,6 +483,14 @@ onBeforeUnmount(() => {
 const composeWindowOpen = ref(false);
 const windowPos = ref<{ x: number; y: number } | null>(null);
 const windowDragging = ref(false);
+// 設定の画面で切り替えたときも、ボタン（switchMode）で切り替えたときや、デッキのままページを開いたときと同じ状態にそろえる
+watch(deckMode, deck => {
+	if (!deck) composeWindowOpen.value = false;
+	else if (!isHome.value && width.value >= DECK_MIN) {
+		sidePageSession.value = false;
+		sidePage.expanded.value = false;
+	}
+});
 const windowBounds = ref<{ boxWidth: number; boxHeight: number; winWidth: number; winHeight: number } | null>(null);
 watch([deckBoxEl, composeWindowEl], ([box, win], _previous, onCleanup) => {
 	if (!box || !win) { windowBounds.value = null; return; }

@@ -255,7 +255,7 @@ import type { TimelineHighlightNavigationState } from '@/utility/timeline-highli
 import { filterHighlightNotes } from '@/utility/timeline-highlights.js';
 import type { HighlightEndpoint } from '@/utility/timeline-highlights.js';
 import { isMutedUser, mutedUsersRevision } from '@/utility/muted-users.js';
-import { tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
+import { hk3Live, setHk3Live, tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { getExternalEmojiUrlMapForHost } from '@/utility/external-api.js';
 import { useGlobalEvent } from '@/events.js';
@@ -344,7 +344,8 @@ const tabs = computed(() => [
 ]);
 const storedTab = miLocalStorage.getItem('hataskeyUi3Tab') as TabId | null;
 const tab = ref<TabId>(storedTab && (tabs.value.some(t => t.id === storedTab) || ($i && (storedTab === 'list' || storedTab === 'antenna'))) ? storedTab : (tabs.value.some(t => t.id === 'local') ? 'local' : 'following'));
-const live = ref(miLocalStorage.getItem('hataskeyUi3Live') === 'true');
+// 設定の画面からも変わる
+const live = hk3Live;
 const isExternalTab = computed(() => tab.value === 'ohtl' || tab.value === 'oltl');
 const isConcrntTab = computed(() => tab.value === 'ctl');
 const concrntMounted = ref(isConcrntTab.value);
@@ -1573,11 +1574,13 @@ function toggleFilter(key: FilterKey) {
 }
 
 function toggleLive() {
-	live.value = !live.value;
-	miLocalStorage.setItem('hataskeyUi3Live', live.value ? 'true' : 'false');
+	setHk3Live(!live.value);
 	if (live.value && queue.value.length > 0) flushQueue();
 	pushHk3Toast({ icon: live.value ? 'zap' : 'zapOff', text: live.value ? copy.liveOn : copy.liveOff });
 }
+
+// 設定の画面でオンにしたときも、待っている新着を表示する
+watch(live, on => { if (on && queue.value.length > 0) flushQueue(); });
 
 function flushQueue() {
 	if (!props.active || highlightSwitching.value || highlightsOpen.value || highlightHistory.value || punchBusy.value) return;

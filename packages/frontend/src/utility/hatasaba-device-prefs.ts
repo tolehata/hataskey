@@ -173,6 +173,20 @@ export function setEmojiWordSuggestTouchEnabled(v: boolean): void {
 	miLocalStorage.setItem('hataEmojiWordSuggestTouch', v ? 'true' : 'false');
 }
 
+// Hataskey UI S をデッキで表示するか。設定の画面と、開いている UI S の画面（Hk3App.vue）が同じ値を見る。
+export const hk3DeckMode = ref(miLocalStorage.getItem('hataskeyUi3DeckMode') === 'true');
+export function setHk3DeckMode(value: boolean): void {
+	hk3DeckMode.value = value;
+	miLocalStorage.setItem('hataskeyUi3DeckMode', value ? 'true' : 'false');
+}
+
+// Hataskey UI S のタイムライン（Hk3Timeline.vue）に、新しいノートをすぐに出すか。
+export const hk3Live = ref(miLocalStorage.getItem('hataskeyUi3Live') === 'true');
+export function setHk3Live(value: boolean): void {
+	hk3Live.value = value;
+	miLocalStorage.setItem('hataskeyUi3Live', value ? 'true' : 'false');
+}
+
 // 右ウィジェットバーの幅は端末ごとに保ち、ウィジェットの内容やプロファイルとは分ける。
 export const rightWidgetsCollapsed = ref(miLocalStorage.getItem('hataRightWidgetsCollapsed') === 'true');
 export function setRightWidgetsCollapsed(collapsed: boolean): void {
