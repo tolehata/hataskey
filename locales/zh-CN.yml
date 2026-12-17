@@ -15335,6 +15335,9 @@ _hata:
           section2: "扩展"
           section3: "缓存与退出登录"
   _settingsHub:
+    _toast:
+      undo: "撤销"
+      failed: "无法保存"
     _timeline:
       title: "时间线与帖子"
       showButton: "显示“{name}”按钮"

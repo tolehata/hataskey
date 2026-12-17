@@ -4,8 +4,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { PreferencesManager } from '@/preferences/manager.js';
-import type { DefaultValues, PreferencesProfile, StorageProvider } from '@/preferences/manager.js';
+import { createPreferFixture } from '../test-fixtures.js';
+import type { DefaultValues, PreferencesManager } from '@/preferences/manager.js';
 import type { PrefKey, SettingDef } from '../types.js';
 import type { SettingRow } from '../catalog.js';
 
@@ -31,38 +31,13 @@ vi.mock('broadcast-channel', () => ({
 	},
 }));
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
-vi.mock('@/store.js', async () => {
-	const { ref } = await import('vue');
-	const tl = { filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } };
-	const s = { tl };
-	const r = { tl: ref(tl) };
-	return {
-		store: {
-			def: { tl: { default: JSON.parse(JSON.stringify(tl)) } },
-			s,
-			r,
-			set: async (key: 'tl', value: typeof tl) => { r[key].value = s[key] = value; },
-		},
-	};
-});
+vi.mock('@/store.js', async () => (await import('../test-fixtures.js')).storeModule());
 
-function copy<T>(value: T): T { return JSON.parse(JSON.stringify(value)) as T; }
-
-let saved: PreferencesProfile | null = null;
-const io = {
-	load: () => saved && copy(saved),
-	save: ({ profile }: { profile: PreferencesProfile }) => { saved = copy(profile); },
-	cloudGetBulk: async () => ({}),
-	cloudGet: async () => null,
-	cloudSet: async () => undefined,
-} as unknown as StorageProvider;
-
+const fixture = createPreferFixture();
 let prefer: PreferencesManager;
 
 beforeEach(async () => {
-	saved = null;
-	prefer = new PreferencesManager(io, { id: 'a' });
-	await prefer.cloudReady;
+	prefer = await fixture.boot();
 	holder.prefer = prefer;
 });
 afterEach(() => {
@@ -362,6 +337,16 @@ describe('吹き出しデザイン', () => {
 		await store!.reset();
 		expect(store!.initial()).toBe(false);
 		expect(store!.get()).toBe(false);
+	});
+
+	test('snapshot は端末の値と表示を戻す', async () => {
+		const { store } = def('bubble');
+		const restore = store!.snapshot();
+		await store!.set(true);
+		await restore();
+		expect(store!.get()).toBe(false);
+		expect(window.localStorage.getItem('hataGlassUiBubble')).toBe('false');
+		expect(hasClass()).toBe(false);
 	});
 
 	test('端末に保存できなければ reject する', async () => {

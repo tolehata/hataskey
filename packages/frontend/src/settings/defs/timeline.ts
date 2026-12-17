@@ -42,6 +42,10 @@ const bubbleStore: SettingStore<boolean> = {
 	set: async value => setGlassUiBubbleLocal(value),
 	reset: () => bubbleStore.set(bubbleStore.initial()),
 	initial: () => false,
+	snapshot: () => {
+		const before = glassUiBubbleLocal.value;
+		return () => bubbleStore.set(before);
+	},
 	prefKeys: [],
 };
 

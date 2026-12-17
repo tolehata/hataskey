@@ -24,6 +24,12 @@ export type SettingStore<T> = {
 	/** set(initial()) */
 	reset(): Promise<void>;
 	initial(): T;
+	/**
+	 * set が触りうる保存値だけを、今の形のまま控える。返した関数は、それを元どおりに戻す（何度呼んでもよい）。
+	 * set(前の値) では、一緒に変わった値や、見えていない側の値まで戻らないので、戻すときはこちらを使う。
+	 * 返した関数も set と同じで、端末の値は呼んだ時点で戻り、保存できなければ reject する
+	 */
+	snapshot(): () => Promise<void>;
 	/** 同期・アカウントごとの値のメニューに使う。無ければ空 */
 	prefKeys: readonly PrefKey[];
 };

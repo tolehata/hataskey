@@ -16042,6 +16042,9 @@ _hata:
           section2: "拡張"
           section3: "キャッシュとログアウト"
   _settingsHub:
+    _toast:
+      undo: "元に戻す"
+      failed: "保存できませんでした"
     _timeline:
       title: "タイムラインとノート"
       showButton: "{name}ボタンを表示"

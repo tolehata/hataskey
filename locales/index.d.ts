@@ -61966,6 +61966,16 @@ export interface Locale extends ILocale {
             };
         };
         "_settingsHub": {
+            "_toast": {
+                /**
+                 * 元に戻す
+                 */
+                "undo": string;
+                /**
+                 * 保存できませんでした
+                 */
+                "failed": string;
+            };
             "_timeline": {
                 /**
                  * タイムラインとノート
