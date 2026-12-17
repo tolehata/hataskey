@@ -18,7 +18,7 @@ vi.mock('@/store.js', () => ({ store: {} }));
 const { PREF_DEF } = await import('@/preferences/def.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { settingDefs } = await import('./catalog.js');
-const { accountKeyOwners, excludedPrefKeys, pendingPrefKeys } = await import('./coverage.js');
+const { accountKeyOwners, excludedPrefKeys, localKeyOwners, pendingPrefKeys } = await import('./coverage.js');
 
 // 今の UI で保存先が違う項目は、UI を替えて全部の鍵を集める
 const defined = [...settingDefs.values()].flatMap(d => [...new Set(['simple', 'hataskey3', 'code', 'virtual', 'default'].flatMap(ui => {
@@ -59,4 +59,29 @@ test('ほかのサーバーに送信される引数は、「反映」までた�
 		return def != null && key !== 'alsoKnownAs' && columns.includes(key) !== (def.federated != null);
 	});
 	expect(wrong).toEqual([]);
+});
+
+test('端末の保存の鍵を変える項目が、すべて定義にある', () => {
+	const owners = Object.values(localKeyOwners).flatMap(owner => 'by' in owner ? [owner.by] : []);
+	expect(owners.filter(key => !settingDefs.has(key))).toEqual([]);
+});
+
+test('端末の保存の鍵の除外には理由があり、移す予定は 2〜4 の段階を持つ', () => {
+	for (const [key, owner] of Object.entries(localKeyOwners)) {
+		if ('excluded' in owner) expect(owner.excluded.trim(), key).not.toBe('');
+		if ('pending' in owner) expect([2, 3, 4], key).toContain(owner.pending);
+	}
+});
+
+test('端末の保存の鍵は、local-storage.ts の Keys と同じ', () => {
+	// 型の確認と同じことを、文字の鍵で確かめる（型の確認を通らない書き方で足されても分かる）
+	const source = readFileSync('src/local-storage.ts', 'utf8').split('export type Keys')[1].split('\n);')[0];
+	const keys = [...source.matchAll(/^\s*\|?\s*'([^']+)'/gm)].map(([, key]) => key);
+	expect(keys.filter(key => !(key in localKeyOwners))).toEqual([]);
+	expect(Object.keys(localKeyOwners).filter(key => !keys.includes(key))).toEqual([]);
+});
+
+test('移す予定の値に、外観・画面の構成・投稿・リアクションの値が残っていない', () => {
+	const moved = ['fontSize', 'hataFont.', 'emojiStyle', 'squareAvatars', 'showAvatarDecorations', 'simpleUi.glass', 'hataskeyUi3', 'useBlurEffect', 'weatherEffect.enabled', 'hataBranding', 'bannerDisplay', 'useEnterToSend', 'showFixedPostForm', 'keepCw', 'showPreview', 'enableQuickAddMfmFunction', 'emojiWordSuggest', 'reactionPicker', 'emojiPalettes', 'reactionsDisplaySize', 'simpleUi.topNav'];
+	expect(Object.keys(pendingPrefKeys).filter(key => moved.some(m => key.startsWith(m)))).toEqual([]);
 });

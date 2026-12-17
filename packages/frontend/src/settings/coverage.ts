@@ -4,6 +4,7 @@
  */
 
 import type * as Misskey from 'cherrypick-js';
+import type { Keys } from '@/local-storage.js';
 import type { PrefKey } from './types.js';
 
 // prefer の値が、新しい設定画面から漏れていないかを coverage.test.ts で確かめるための一覧。
@@ -38,7 +39,7 @@ export const excludedPrefKeys: Readonly<Partial<Record<PrefKey, string>>> = {
 	'notificationExcludeBots': 'Only read to migrate to the notification view filter',
 	'simpleUi.deckProfiles': 'Only read to migrate to deckProfilesV2',
 	'simpleUi.deckColumns': 'Only read to migrate to deckProfilesV2',
-	'simpleUi.deckLayout': 'Only read to migrate to deckProfilesV2 and by the deck tutorial',
+	'simpleUi.deckLayout': 'Only read to migrate to deckProfilesV2, and written by the deck tutorial',
 
 	// 読む処理が製品に無い値
 	'reportError': 'Nothing reads it',
@@ -204,4 +205,108 @@ export const accountKeyOwners: Readonly<Record<keyof Misskey.Endpoints['i/update
 	alsoKnownAs: { by: 'migrateIn' },
 	setFederationAvatarShape: { by: 'avatarShapeFederation' },
 	isSquareAvatars: { by: 'avatarShapeFederation' },
+};
+
+/** 端末の保存の鍵のうち、`${string}` を含まない物。印・キャッシュ・画面の状態の鍵は excluded にする */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export type StaticLocalKey = { [K in Keys]: {} extends Record<K, 1> ? never : K }[Keys];
+
+/** by は変える項目の key、excluded は設定画面に出さない理由、pending は移す段階 */
+export type LocalKeyOwner = { by: string } | { excluded: string } | { pending: 2 | 3 | 4 };
+
+/** 端末の保存の鍵を、どの項目で変えるか。local-storage.ts の Keys に鍵を足すと、型の確認で分かる */
+export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
+	// 端末の設定で、新しい画面の項目が変える物
+	'ui': { by: 'ui' },
+	'fontSize': { by: 'fontSize' },
+	'useSystemFont': { by: 'font' },
+	'useBoldFont': { by: 'boldFont' },
+	'hataFoldableLayout': { by: 'foldable' },
+	'hataHideMutedReactions': { by: 'hideMutedReactions' },
+	'hataPostDelayEnabled': { by: 'postDelay' },
+	'hataPostDelaySeconds': { by: 'postDelay' },
+	'hataEmojiWordSuggestTouch': { by: 'emojiSuggestMobile' },
+	'hatasabaDeckIgnoreWidth': { by: 'deckForce' },
+	'hatasabaTabSwipeEnabled': { by: 'tabSwipe' },
+	'hataskeyUiSDisplaySize': { by: 'sSize' },
+	'hataskeyUi3DeckMode': { by: 'sMode' },
+	'hataskeyUi3Live': { by: 'sLive' },
+	'hataskeyUi3MobileOrder': { by: 'topNav' },
+	'hataGlassUiBubble': { by: 'bubble' },
+
+	// まだ新しい画面に無い設定
+	'lang': { pending: 2 },
+	'colorScheme': { pending: 3 },
+	'customCss': { pending: 3 },
+	'noteCharmDisplay': { pending: 2 },
+	'hataNotificationView': { pending: 2 },
+	'hatadyTheme': { pending: 2 },
+	'hatadyLang': { pending: 2 },
+	'hataEarthquakePref': { pending: 2 },
+	'hataEarthquakePollSec': { pending: 2 },
+
+	// 設定画面に出さない物
+	'v': { excluded: 'Version and cache of the app' },
+	'basedMisskeyVersion': { excluded: 'Version and cache of the app' },
+	'lastVersion': { excluded: 'Version and cache of the app' },
+	'lastBasedMisskeyVersion': { excluded: 'Version and cache of the app' },
+	'instance': { excluded: 'Version and cache of the app' },
+	'instanceCachedAt': { excluded: 'Version and cache of the app' },
+	'bootloaderLocales': { excluded: 'Version and cache of the app' },
+	'themeId': { excluded: 'Version and cache of the app' },
+	'themeCachedVersion': { excluded: 'Version and cache of the app' },
+	'theme': { excluded: 'Version and cache of the app' },
+	'lastEmojisFetchedAt': { excluded: 'Version and cache of the app' },
+	'emojis': { excluded: 'Version and cache of the app' },
+	'preferences': { excluded: 'Version and cache of the app' },
+	'latestPreferencesUpdate': { excluded: 'Version and cache of the app' },
+	'account': { excluded: 'Signed-in account, not a setting' },
+	'latestDonationInfoShownAt': { excluded: 'Marks that a guide or notice was shown' },
+	'neverShowDonationInfo': { excluded: 'Marks that a guide or notice was shown' },
+	'neverShowLocalOnlyInfo': { excluded: 'Marks that a guide or notice was shown' },
+	'modifiedVersionMustProminentlyOfferInAgplV3Section13Read': { excluded: 'Marks that a guide or notice was shown' },
+	'hidePreferencesRestoreSuggestion': { excluded: 'Marks that a guide or notice was shown' },
+	'hataPostLongPressTipSeen': { excluded: 'Marks that a guide or notice was shown' },
+	'hataSideStudioTutorialDone': { excluded: 'Marks that a guide or notice was shown' },
+	'hatask-recap-guide-v1': { excluded: 'Marks that a guide or notice was shown' },
+	'neverShowNoteEditInfo': { excluded: 'Marks that a guide or notice was shown' },
+	'showPushNotificationDialog': { excluded: 'Marks that a guide or notice was shown' },
+	'hataWhatsNewShownVersion': { excluded: 'Marks that a guide or notice was shown' },
+	'hataUpdateCelebrate': { excluded: 'Marks that a guide or notice was shown' },
+	'loginBonusLastShown': { excluded: 'Marks that a guide or notice was shown' },
+	'hata_ui_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_gap_body_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_classic_spacing_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_misskeyui_wide_spacing_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_weather_default_off_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_sidebar_v2_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_sidebar_v3_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_sidebar_v4_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_sidebar_v5_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_sidebar_v6_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_sidebar_v7_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_docs_cleanup_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_support_cleanup_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_muted_reactions_local_migrated': { excluded: 'Marks that a migration ran' },
+	'hata_hask_tiles_v1_migrated': { excluded: 'Marks that a migration ran' },
+	'drafts': { excluded: 'Drafts and scratch data' },
+	'chatMessageDrafts': { excluded: 'Drafts and scratch data' },
+	'scratchpad': { excluded: 'Drafts and scratch data' },
+	'hashtags': { excluded: 'Drafts and scratch data' },
+	'lastUsed': { excluded: 'Screen state, changed by the screen itself' },
+	'hatasabaUiLastTab': { excluded: 'Screen state, changed by the screen itself' },
+	'hatasabaLastListId': { excluded: 'Screen state, changed by the screen itself' },
+	'hatasabaLastAntennaId': { excluded: 'Screen state, changed by the screen itself' },
+	'hataRightWidgetsCollapsed': { excluded: 'Screen state, changed by the screen itself' },
+	'hataskeyUi3Tab': { excluded: 'Screen state, changed by the screen itself' },
+	'hataskeyUi3PaneTab': { excluded: 'Screen state, changed by the screen itself' },
+	'ui_temp': { excluded: 'Screen state, changed by the screen itself' },
+	'ui_setup_completed': { excluded: 'Screen state, changed by the screen itself' },
+	'hataSideStudio': { excluded: 'Edited in the side studio, which the sideStudio action opens' },
+	'hataSideStudioUiS': { excluded: 'Edited in the side studio, which the sideStudio action opens' },
+	'debug': { excluded: 'Developer and safe mode flags' },
+	'isSafeMode': { excluded: 'Developer and safe mode flags' },
+	'settingsHub': { excluded: 'Developer and safe mode flags' },
+	'hataGlassUi': { excluded: 'Forced on, no control (utility/hatasaba-device-prefs.ts)' },
+	'hatafeedTheme': { excluded: 'Retired, nothing reads or writes it' },
 };
