@@ -12,6 +12,7 @@ import { mainRouter } from '@/router.js';
 import { serverSaving } from '@/settings/server-stores.js';
 import { settleStaged } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
+import { holdPopstate } from '@/utility/popstate-hold.js';
 
 type NavHook = NonNullable<Router['navHook']>;
 
@@ -59,17 +60,34 @@ export function useStagedLeave(router: Router, apply: () => Promise<boolean>) {
 	/** 離れてよければ true */
 	const confirmLeave = () => settleStaged(apply);
 
+	const catchesBack = () => router === mainRouter && isUnsettled();
+	const leaves = (fullPath: string) => isUnsettled() && (!isHubPath(fullPath) || isPreviousSettingsPath(fullPath));
+
 	const guard = createSettingsSurfaceLeaveGuard({
-		router: guardedRouter(router, () => router === mainRouter && isUnsettled()),
-		shouldBlockNavigation: fullPath => isUnsettled() && (!isHubPath(fullPath) || isPreviousSettingsPath(fullPath)),
+		router: guardedRouter(router, catchesBack),
+		shouldBlockNavigation: leaves,
 		shouldWarnBeforeUnload: () => isUnsettled() || serverSaving.value,
 		requestDiscard: confirmLeave,
 	});
 
-	onMounted(guard.install);
-	onActivated(guard.install);
-	onDeactivated(guard.dispose);
-	onBeforeUnmount(guard.dispose);
+	// 関門が「戻る」を止めるときだけ、先に受け取るルーターを待たせる
+	let release: (() => void) | null = null;
+
+	function install(): void {
+		release ??= holdPopstate(fullPath => catchesBack() && fullPath !== router.getCurrentFullPath() && leaves(fullPath));
+		guard.install();
+	}
+
+	function dispose(): void {
+		release?.();
+		release = null;
+		guard.dispose();
+	}
+
+	onMounted(install);
+	onActivated(install);
+	onDeactivated(dispose);
+	onBeforeUnmount(dispose);
 
 	return { confirmLeave };
 }

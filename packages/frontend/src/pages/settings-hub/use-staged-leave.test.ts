@@ -34,6 +34,7 @@ const { Nirax } = await import('@/lib/nirax.js');
 const { account, finishSaving } = await import('@/settings/server-stores.js');
 const { staged } = await import('@/settings/staged.js');
 const { useStagedLeave } = await import('./use-staged-leave.js');
+const { isPopstateHeld } = await import('@/utility/popstate-hold.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, unknown>;
 
 const server = createAccountServer();
@@ -83,9 +84,10 @@ async function go(path: string, flag: RouterFlag | null = 'forcePage'): Promise<
 	await settle();
 }
 
-/** 「戻る」。アドレスが先に変わり、popstate が届く。止めなければ true */
+/** 「戻る」。アドレスが先に変わり、popstate が届く。Chrome と同じく、本体のルーター（router.ts）が先に受ける。止めなければ true */
 function back(path: string): boolean {
 	window.history.replaceState(null, '', path);
+	if (holder.mainRouter === router && !isPopstateHeld(path)) router.replaceByPath(path);
 	const received = vi.fn();
 	window.addEventListener('popstate', received);
 	window.dispatchEvent(new PopStateEvent('popstate'));
@@ -228,7 +230,8 @@ describe('ブラウザーの操作', () => {
 		expect(back('/notes')).toBe(false);
 		await settle();
 		expect(actions).toHaveBeenCalledTimes(1);
-		expect(window.location.pathname).toBe('/settings/account');
+		expect([here(), window.location.pathname]).toEqual(['/settings/privacy', '/settings/privacy']);
+		expect(staged.size.value).toBe(1);
 	});
 
 	test('ウィンドウの中では popstate を止めない', async () => {
@@ -296,11 +299,10 @@ describe('デッキの中', () => {
 		mount({ navHook: deck });
 		staged.stage(isCat, true);
 		expect(back('/settings/privacy')).toBe(true);
-		window.history.replaceState(null, '', '/settings/account');
 		expect(back('/notes')).toBe(false);
 		await settle();
 		expect(actions).toHaveBeenCalledTimes(1);
-		expect(here()).toBe('/settings/account');
+		expect(here()).toBe('/settings/privacy');
 		actions.mockResolvedValue({ canceled: false, result: 'discard' });
 		expect(back('/notes')).toBe(false);
 		await settle();
@@ -328,5 +330,6 @@ describe('デッキの中', () => {
 		unmount();
 		unmount = () => {};
 		expect(router.navHook).toBe(deck);
+		expect(isPopstateHeld('/notes')).toBe(false);
 	});
 });

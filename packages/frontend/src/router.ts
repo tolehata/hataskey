@@ -15,6 +15,7 @@ import { ROUTE_DEF } from '@/router.definition.js';
 import { analytics } from '@/analytics.js';
 import { DI } from '@/di.js';
 import { hatagoesAddress, hatagoesInternalPath, isHatagoesPath, rememberHatagoesOrigin } from '@/utility/hatagoes-navigation.js';
+import { isPopstateHeld } from '@/utility/popstate-hold.js';
 import { hatagoesUsageScreenForPath, hatagoesUsageScreensForViewer, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
 
 export type Router = Nirax<typeof ROUTE_DEF>;
@@ -41,7 +42,10 @@ mainRouter.pushByPath = (fullPath, flag) => pushMainByPath(toInternal(fullPath),
 mainRouter.replaceByPath = fullPath => replaceMainByPath(toInternal(fullPath));
 
 window.addEventListener('popstate', (event) => {
-	mainRouter.replaceByPath(window.location.pathname + window.location.search + window.location.hash);
+	const fullPath = window.location.pathname + window.location.search + window.location.hash;
+	// 旗鯖fork: 設定に反映を待つ変更があるときは、離れてよいかを聞くまで移らない
+	if (isPopstateHeld(fullPath)) return;
+	mainRouter.replaceByPath(fullPath);
 });
 
 mainRouter.addListener('push', ctx => {

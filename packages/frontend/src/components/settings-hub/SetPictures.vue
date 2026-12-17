@@ -109,7 +109,9 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 }
 
 .name {
-	max-width: 100%;
+	// 英語の Following などが 1 文字だけ折れないよう、隣とのすき間（8px）に少しはみ出してよい
+	max-width: calc(100% + 6px);
+	margin-inline: -3px;
 	overflow-wrap: anywhere;
 	color: var(--hl-sub);
 	font-size: 11.5px;
