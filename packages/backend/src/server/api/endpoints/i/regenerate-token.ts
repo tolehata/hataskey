@@ -11,17 +11,36 @@ import type { UsersRepository, UserProfilesRepository } from '@/models/_.js';
 import { generateNativeUserToken } from '@/misc/token.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { DI } from '@/di-symbols.js';
+import { UserAuthService } from '@/core/UserAuthService.js';
+import { verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
+import { ApiError } from '../../error.js';
 
 export const meta = {
 	requireCredential: true,
 
 	secure: true,
+
+	// 旗鯖fork: 本人確認の誤りを、サーバー内部のエラーではなく理由の分かる形で返す
+	errors: {
+		incorrectPassword: {
+			message: 'Incorrect password.',
+			code: 'INCORRECT_PASSWORD',
+			id: 'ab2afd5f-9cde-4cb1-af12-47b659cae950',
+		},
+
+		incorrectTotp: {
+			message: 'Incorrect two-factor authentication code.',
+			code: 'INCORRECT_TOTP',
+			id: '81441492-1025-4a71-a15b-21652ca76ba1',
+		},
+	},
 } as const;
 
 export const paramDef = {
 	type: 'object',
 	properties: {
 		password: { type: 'string' },
+		token: { type: 'string', nullable: true },
 	},
 	required: ['password'],
 } as const;
@@ -35,19 +54,29 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
 
+		private userAuthService: UserAuthService,
 		private globalEventService: GlobalEventService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
+			const token = ps.token;
 			const freshUser = await this.usersRepository.findOneByOrFail({ id: me.id });
 			const oldToken = freshUser.token!;
 
 			const profile = await this.userProfilesRepository.findOneByOrFail({ userId: me.id });
 
+			// 旗鯖fork: 二段階認証が有効なら、確認コードも求める(i/change-password・i/delete-account と同じ)。
+			// 照合の途中の Redis・DB の失敗は、コード違いにせず、内部のエラーとして外へ出す
+			if (profile.twoFactorEnabled) {
+				if (token == null || !await verifyTotp(this.userAuthService, profile, token)) {
+					throw new ApiError(meta.errors.incorrectTotp);
+				}
+			}
+
 			// Compare password
 			const same = await argon2.verify(profile.password!, ps.password);
 
 			if (!same) {
-				throw new Error('incorrect password');
+				throw new ApiError(meta.errors.incorrectPassword);
 			}
 
 			const newToken = generateNativeUserToken();
