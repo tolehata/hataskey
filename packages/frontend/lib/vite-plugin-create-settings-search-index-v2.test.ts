@@ -809,7 +809,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 299, pizzax: 105, local: 108 });
+		expect(audit.counts).toEqual({ preference: 299, pizzax: 105, local: 109 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -877,8 +877,9 @@ describe('settings control search index V2', () => {
 		// 2026-12-08: Hataskey UI V の端末の保存（hataUiV:${string}。画面内操作の runtime）の分 507 → 508・local:runtime 12 → 13
 		// 2026-12-13: 上流 2026.11.1 の「URLプレビューを自動展開」（expandUrlPreviewAutomatically）の分 508 → 509・catalog-control 229 → 230
 		// 2026-12-13: Hatask Recap のはじめての案内を見たかの目印（hatask-recap-guide-v1）の分 509 → 510・local:runtime 13 → 14
+		// 2026-12-17: 開発中の新しい設定画面を使うかの目印（settingsHub）の分 512 → 513・local:internal 20 → 21
 		// HATabo から変更できるタブの並び 2 件は、固定の設定項目を持たない。
-		expect(audit.items).toHaveLength(512);
+		expect(audit.items).toHaveLength(513);
 		for (const key of ['simpleUi.extraTabOrder', 'virtual.timelineOrder']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining('src/hatabo/timeline-order.ts'),
@@ -896,7 +897,7 @@ describe('settings control search index V2', () => {
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
 			'local:catalog-control': 17, 'local:runtime': 14, 'local:migration': 23,
-			'local:cache': 27, 'local:deprecated': 7, 'local:internal': 20,
+			'local:cache': 27, 'local:deprecated': 7, 'local:internal': 21,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
 			.map(item => item.key).sort()).toEqual([
@@ -951,7 +952,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 299, pizzax: 105, local: 108 });
+		expect(audit.counts).toEqual({ preference: 299, pizzax: 105, local: 109 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',

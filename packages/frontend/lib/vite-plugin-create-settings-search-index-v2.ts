@@ -967,6 +967,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'Hatask Recap のはじめての案内を見たかを保持する端末ローカルの表示状態', ['src/components/hatask/recap/HataskRecapReel.vue']);
 	add('local', ['hataMascotPosition:' + dynamicKey], 'runtime',
 		'ドラッグしたマスコットの位置を端末・アカウントごとに保持する表示状態', ['src/utility/hatasaba-device-prefs.ts']);
+	// 旗鯖fork(2026-12-17): 開発中の新しい設定画面を使うか（管理者だけ）。今の画面の検索には出さない
+	add('local', ['settingsHub'], 'internal',
+		'管理者が開発中の新しい設定画面へ切り替えたことを端末ごとに保持する目印で、設定項目ではない', ['src/pages/settings-redesign/gateway.vue']);
 	add('local', ['hataskAkatsukiUsage:' + dynamicKey], 'cache',
 		'暁ホームの優先表示に使う端末・アカウント別のツール利用履歴で、設定項目ではない', ['src/utility/hatask-akatsuki-usage.ts']);
 	add('local', ["hatagoes:${'state' | 'create' | 'scroll'}:" + dynamicKey], 'cache',
