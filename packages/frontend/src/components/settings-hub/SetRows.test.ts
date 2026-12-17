@@ -142,13 +142,16 @@ describe('スイッチの札', () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		await prefer.enableSync('imageNewTab');
 		await mount([imgNewTab]);
-		fixture.cloudSet = async () => { throw new Error('offline'); };
+		// 失敗が届く時を、ここで決める。押した直後の表示より先に届くと、順番を確かめられない
+		let fail = () => {};
+		fixture.cloudSet = () => new Promise((_, reject) => { fail = () => reject(new Error('offline')); });
 		toggle('imgNewTab').click();
-		await nextTick();
-		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('true');
+		await vi.waitFor(() => expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('true'));
 		await settle();
+		fail();
+		await vi.waitFor(() => expect(real.notice.value?.kind).toBe('failed'));
+		await nextTick();
 		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('false');
-		expect(real.notice.value?.kind).toBe('failed');
 	});
 
 	test('enabled() が false の間は押せない', async () => {
