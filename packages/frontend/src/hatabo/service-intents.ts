@@ -12,12 +12,14 @@ export function studioIntent(raw: string): Intent | undefined {
 	const s = plain.trim().replace(/[\s。!?]/gu, '');
 	const m = s.match(/^(?:(?:hataskey)?ui[sc]?の?)?(?:hatasidestudio|ハタサイドスタジオ)(.*)$/i);
 	if (!balanced || !m || words.length > 1 || /投稿|ノート|チャット|メッセージ|タイムライン|共有|@/.test(s)) return;
-	if (/uic|追加|削除|戻して|適用|インポート|読み込んで|保存して|ないで|やめ|せず|したら|しない|たくない|しなくて|の方法/i.test(s)) return { kind: 'unsupported' };
-	if (/(?:並び替え|並べ替え|変え|切り替え)(?:たい|て)|(?:変更|編集|カスタマイズ)(?:したい|して)/.test(m[1])) return { kind: 'sideStudio', action: 'open' };
+	// 「UI CのHataSideStudio」は見る対象。「HataSideStudioをUI Cに」のような移し替えとは区別する。
+	const code = /^(?:hataskey)?uic/i.test(s);
+	if (/uic/i.test(m[1]) || /追加|削除|戻して|適用|インポート|読み込んで|保存して|ないで|やめ|せず|したら|しない|たくない|しなくて|の方法/.test(s)) return { kind: 'unsupported' };
+	if (/(?:並び替え|並べ替え|変え|切り替え)(?:たい|て)|(?:変更|編集|カスタマイズ)(?:したい|して)/.test(m[1])) return { kind: 'sideStudio', action: 'open', field: code ? 'code' : undefined };
 	if (/変更|しておいて|切り替え|移動|非表示|並び替え|並べ替え/.test(s)) return { kind: 'unsupported' };
 	if (/開いて|起動|ひらいて|編集/.test(s)) return;
 	if (!/表示|見せ|みせ|一覧|確認|どこ|探して|検索|教えて|いくつ|何個/.test(m[1])) return;
-	const field = /uis/i.test(s) ? 'hataskey3' : /ui(?![cs])|通常版/i.test(s) ? 'simple' : undefined;
+	const field = code ? 'code' : /uis/i.test(s) ? 'hataskey3' : /ui(?![cs])|通常版/i.test(s) ? 'simple' : undefined;
 	const section = /レイアウト|プロファイル/.test(s) ? 'profiles' : /縮小|閉じた/.test(s) ? 'collapsed' : /拡大|展開|通常メニュー/.test(s) ? 'expanded' : 'both';
 	const query = words[0] ?? m[1].match(/^(?:の|で)?(?:縮小メニューの|拡大メニューの)?(.+?)(?:はどこ|の場所|を探して|を検索して)/)?.[1];
 	return { kind: 'sideStudio', section, field, query, list: true, verb: 'list' };

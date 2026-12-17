@@ -7,6 +7,7 @@ import { defineAsyncComponent } from 'vue';
 import type { AsyncComponentLoader } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
 import { $i, iAmAdmin, iAmModerator } from '@/i.js';
+import { activeUi } from '@/utility/active-ui.js';
 import MkLoading from '@/pages/_loading_.vue';
 import MkError from '@/pages/_error_.vue';
 import PageTimeline from '@/pages/timeline.vue';
@@ -248,7 +249,8 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/hata-side-studio',
 	name: 'hata-side-studio',
-	component: page(() => import('@/pages/hata-side-studio.vue')),
+	// 旗鯖fork: UI C の配置はほかの UI と別に保存するため、専用の編集画面を開く。
+	component: page(() => activeUi === 'code' ? import('@/pages/hata-side-studio-ui-c.vue') : import('@/pages/hata-side-studio.vue')),
 	loginRequired: true,
 }, {
 	path: '/reset-password/:token?',
