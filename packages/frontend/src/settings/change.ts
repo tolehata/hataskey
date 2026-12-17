@@ -19,7 +19,7 @@ export type SettingNotice = {
 };
 
 export type SettingChanger = {
-	/** 一番新しい結果。1 つだけ出す */
+	/** 出す通知。保存の通知があればそれを、無ければ残っている失敗のうち一番新しいものを出す */
 	notice: Readonly<Ref<SettingNotice | null>>;
 	/** 変更か取り消しが保存されるたびに増える。見本を描き直す合図 */
 	revision: Readonly<Ref<number>>;
@@ -27,6 +27,7 @@ export type SettingChanger = {
 	saving: Readonly<Ref<ReadonlySet<string>>>;
 	change(def: SettingDef, value: unknown): Promise<void>;
 	reset(def: SettingDef): Promise<void>;
+	/** 今出ている通知だけを閉じる */
 	dismiss(): void;
 };
 
@@ -62,22 +63,50 @@ export function createSettingChanger(): SettingChanger {
 	const items = new Map<string, ItemState>();
 	// 操作の通し番号。通知の id にも使う
 	let lastOp = 0;
-	let noticeKey: string | null = null;
-	let noticeTimer: number | undefined;
+	let saved: { key: string; notice: SettingNotice } | null = null;
+	let savedTimer: number | undefined;
+	// 項目ごとの失敗。閉じるか、再試行するか、その項目をもう一度変えるまで残す
+	const failures = new Map<string, SettingNotice>();
 
-	function dismiss(): void {
-		window.clearTimeout(noticeTimer);
-		notice.value = null;
-		noticeKey = null;
+	function updateNotice(): void {
+		notice.value = saved?.notice ?? [...failures.values()].sort((a, b) => b.id - a.id).at(0) ?? null;
 	}
 
-	function show(key: string, next: SettingNotice): void {
+	function clearSaved(): void {
+		window.clearTimeout(savedTimer);
+		saved = null;
+		updateNotice();
+	}
+
+	function showSaved(key: string, next: SettingNotice): void {
 		// 先に始めた操作の遅れた結果で、あとの操作の通知を消さない
-		if (notice.value != null && notice.value.id > next.id) return;
-		dismiss();
-		notice.value = next;
-		noticeKey = key;
-		if (next.kind === 'saved') noticeTimer = window.setTimeout(dismiss, SAVED_NOTICE_MS);
+		if (saved != null && saved.notice.id > next.id) return;
+		window.clearTimeout(savedTimer);
+		saved = { key, notice: next };
+		savedTimer = window.setTimeout(clearSaved, SAVED_NOTICE_MS);
+		updateNotice();
+	}
+
+	function showFailed(key: string, next: SettingNotice): void {
+		failures.set(key, next);
+		updateNotice();
+	}
+
+	/** この項目の前の通知を消す。「元に戻す」「再試行」は、もう効かない */
+	function clearItem(key: string): void {
+		failures.delete(key);
+		if (saved?.key === key) clearSaved(); else updateNotice();
+	}
+
+	function dismiss(): void {
+		if (saved != null) {
+			clearSaved();
+			return;
+		}
+		for (const [key, failure] of failures) {
+			if (failure === notice.value) failures.delete(key);
+		}
+		updateNotice();
 	}
 
 	function applied(def: SettingDef): void {
@@ -104,50 +133,48 @@ export function createSettingChanger(): SettingChanger {
 		items.set(def.key, item);
 		item.latest = op;
 		item.running++;
-		item.saved ??= { op: 0, restore: store.snapshot(), unapplied: false };
 		updateSaving(def.key, true);
-		// この項目の前の通知の「元に戻す」「再試行」は、もう効かない
-		if (noticeKey === def.key) dismiss();
+		clearItem(def.key);
 
 		/** あとからこの項目を変えていなければ続ける。通知のボタンはこれで、新しい値を上書きしない */
 		const next = (nextWrite: Write, nextKind: typeof kind) => async () => {
 			if (op === item.latest) await run(def, store, nextWrite, nextKind);
 		};
 
-		const writing = attempt(write);
-		const written = store.snapshot();
-		let ok = true;
 		try {
-			await writing;
-		} catch (err) {
-			ok = false;
-			console.error(err);
-		}
-
-		const before = item.saved;
-		if (ok) {
-			if (op > before.op) item.saved = { op, restore: written, unapplied: op !== item.latest };
-			if (op === item.latest) {
-				applied(def);
-				if (kind === 'change') show(def.key, { id: op, kind: 'saved', label: def.label, undo: next(before.restore, 'undo') });
-			}
-		} else if (op === item.latest) {
-			item.saved = { op, restore: before.restore, unapplied: false };
-			const restoring = attempt(before.restore);
-			if (before.unapplied) applied(def);
-			show(def.key, { id: op, kind: 'failed', label: def.label, retry: next(write, kind) });
+			item.saved ??= { op: 0, restore: store.snapshot(), unapplied: false };
+			const writing = attempt(write);
+			const written = store.snapshot();
+			let ok = true;
 			try {
-				await restoring;
+				await writing;
 			} catch (err) {
-				// 端末の値はもう戻っていて、失敗も知らせてあるので、通知は足さない
+				ok = false;
 				console.error(err);
 			}
-		}
 
-		item.running--;
-		if (item.running === 0) {
-			item.saved = null;
-			updateSaving(def.key, false);
+			const before = item.saved;
+			if (ok) {
+				if (op > before.op) item.saved = { op, restore: written, unapplied: op !== item.latest };
+				if (op === item.latest) {
+					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', label: def.label, undo: next(before.restore, 'undo') });
+					applied(def);
+				}
+			} else if (op === item.latest) {
+				item.saved = { op, restore: before.restore, unapplied: false };
+				// 戻す書き込みも失敗することがある。端末の値はもう戻っていて、失敗も知らせるので、通知は足さない
+				const restoring = attempt(before.restore).catch(err => console.error(err));
+				showFailed(def.key, { id: op, kind: 'failed', label: def.label, retry: next(write, kind) });
+				if (before.unapplied) applied(def);
+				await restoring;
+			}
+		} finally {
+			// applied の受け手が投げても、保存中のまま残さない
+			item.running--;
+			if (item.running === 0) {
+				item.saved = null;
+				updateSaving(def.key, false);
+			}
 		}
 	}
 

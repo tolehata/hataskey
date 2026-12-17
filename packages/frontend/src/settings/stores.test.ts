@@ -227,12 +227,19 @@ describe('tl の絞り込み', () => {
 			}
 		});
 
-		test('タイムラインのメニューで相手をオンにしていても、それを消さない', async () => {
+		test('タイムラインのメニューで相手もオンにしていたら、相手は残して自分だけを戻す', async () => {
 			await filter({});
 			const s = tlFilter('withReplies');
 			const restore = s.snapshot();
 			await s.set(true);
-			await filter({ onlyFiles: true });
+			// メニューは押した 1 つだけを書き、相手をオフにしない
+			await store.set('tl', { ...store.s.tl, filter: { ...store.s.tl.filter, onlyFiles: true } });
+			const undone = s.snapshot();
+			await restore();
+			expect(store.s.tl.filter).toMatchObject({ withReplies: false, onlyFiles: true });
+			// 戻すことの失敗と、その再試行
+			await undone();
+			expect(store.s.tl.filter).toMatchObject({ withReplies: true, onlyFiles: true });
 			await restore();
 			expect(store.s.tl.filter).toMatchObject({ withReplies: false, onlyFiles: true });
 		});

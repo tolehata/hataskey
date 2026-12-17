@@ -49,7 +49,6 @@ beforeEach(async () => {
 	holder.prefer = prefer;
 	await store.set('tl', store.def.tl.default);
 	vi.useFakeTimers();
-	vi.spyOn(console, 'error').mockImplementation(() => {});
 	c = createSettingChanger();
 });
 afterEach(() => {
@@ -61,6 +60,11 @@ afterEach(() => {
 /** 定義した本物の項目 */
 function def(key: string): SettingDef {
 	return settingDefs.get(key)!;
+}
+
+/** わざと失敗させる試しで、記録される誤りを出さない */
+function muteErrors() {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
 }
 
 /** 保存の結果を 1 回ずつ決められる項目。決めなければ成功する。戻すときの書き込みも 1 回に数える */
@@ -92,9 +96,16 @@ function fakeItem<T>(key: string, initial: T, after?: SettingAfter[]) {
 		defer() {
 			const deferred = Promise.withResolvers<void>();
 			outcomes.push(deferred.promise);
-			return { resolve: () => deferred.resolve(), reject: () => deferred.reject(new Error('offline')) };
+			return {
+				resolve: () => deferred.resolve(),
+				reject: () => {
+					muteErrors();
+					deferred.reject(new Error('offline'));
+				},
+			};
 		},
 		failOnce() {
+			muteErrors();
 			const failed = Promise.reject(new Error('offline'));
 			failed.catch(() => {});
 			outcomes.push(failed);
@@ -164,6 +175,17 @@ describe('変更', () => {
 		expect(c.notice.value).toBeNull();
 	});
 
+	test('変更のあとにすることが投げても、保存中のまま残らず、元に戻せる', async () => {
+		const a = fakeItem('a', 'x', ['reload']);
+		suggestReload.mockImplementationOnce(() => { throw new Error('broken'); });
+		await expect(c.change(a.def, 'y')).rejects.toThrow('broken');
+		expect([...c.saving.value]).toEqual([]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved' });
+		await c.notice.value!.undo!();
+		expect(a.get()).toBe('x');
+		expect([...c.saving.value]).toEqual([]);
+	});
+
 	test('dismiss で閉じる', async () => {
 		const a = fakeItem('a', 0);
 		a.failOnce();
@@ -230,6 +252,7 @@ describe('元に戻す', () => {
 		await store.set('tl', { ...store.s.tl, filter: { ...store.s.tl.filter, onlyFiles: true } });
 		await c.change(def('fReply'), true);
 		const set = store.set;
+		muteErrors();
 		vi.spyOn(store, 'set').mockImplementationOnce(async (key, value) => {
 			await set(key, value);
 			throw new Error('offline');
@@ -286,8 +309,30 @@ describe('失敗したとき', () => {
 		expect(a.get()).toBe('x');
 	});
 
+	test.each([
+		['返信をオンにする間に、メニューで相手もオンにした', false, true, { withReplies: false, onlyFiles: true }],
+		['両方ともオンのときに、返信をオフにした', true, false, { withReplies: true, onlyFiles: true }],
+	])('排他の絞り込みでも、自分の値を戻し、相手は消さない（%s）', async (_, initial, value, expected) => {
+		const set = store.set;
+		const write = (values: Partial<typeof store.s.tl.filter>) => set.call(store, 'tl', { ...store.s.tl, filter: { ...store.s.tl.filter, ...values } });
+		await write({ withReplies: initial, onlyFiles: initial });
+		muteErrors();
+		const saving = Promise.withResolvers<void>();
+		vi.spyOn(store, 'set').mockImplementationOnce(async (key, next) => {
+			await set(key, next);
+			await saving.promise;
+		});
+		const changing = c.change(def('fReply'), value);
+		await write({ onlyFiles: true });
+		saving.reject(new Error('offline'));
+		await changing;
+		expect(store.s.tl.filter).toMatchObject(expected);
+		expect(c.notice.value).toMatchObject({ kind: 'failed' });
+	});
+
 	test('保存先がその場で投げても、失敗として扱う', async () => {
 		const a = fakeItem('a', 'x');
+		muteErrors();
 		a.def.store!.set = () => { throw new Error('QuotaExceededError'); };
 		await c.change(a.def, 'y');
 		expect(a.get()).toBe('x');
@@ -297,6 +342,7 @@ describe('失敗したとき', () => {
 
 	test('同期が続けて失敗しても（戻す書き込みも失敗）、端末の値は戻り、通知は 1 つ', async () => {
 		await prefer.enableSync('imageNewTab');
+		muteErrors();
 		const cloudSet = vi.fn(async () => { throw new Error('offline'); });
 		fixture.cloudSet = cloudSet;
 		const changing = c.change(def('imgNewTab'), true);
@@ -382,6 +428,20 @@ describe('同じ項目を続けて変えたとき', () => {
 		expect(c.revision.value).toBe(1);
 	});
 
+	test('もっと新しい変更が保存されていれば、遅れた古い成功を、失敗したときに戻す先にしない', async () => {
+		const a = fakeItem('a', 'v');
+		const first = a.defer();
+		const x = c.change(a.def, 'x');
+		await c.change(a.def, 'y');
+		const third = a.defer();
+		const z = c.change(a.def, 'z');
+		first.resolve();
+		await settle();
+		third.reject();
+		await Promise.all([x, z]);
+		expect(a.get()).toBe('y');
+	});
+
 	test('両方が成功したら、通知は 1 つで、元に戻すと 1 つ前の値になる', async () => {
 		const a = fakeItem('a', 'v', ['reload']);
 		await Promise.all([c.change(a.def, 'x'), c.change(a.def, 'y')]);
@@ -439,32 +499,98 @@ describe('同じ項目を続けて変えたとき', () => {
 });
 
 describe('別の項目を続けて変えたとき', () => {
-	test.each(['resolve', 'reject'] as const)('先に変えた項目の遅れた結果（%s）は、あとの項目の通知を消さない', async result => {
+	test('先に変えた項目の遅れた成功は、あとの項目の保存の通知を消さない', async () => {
 		const a = fakeItem('a', 0);
 		const b = fakeItem('b', 0);
 		const late = a.defer();
 		const changing = c.change(a.def, 1);
 		await c.change(b.def, 1);
 		const notice = c.notice.value!;
-		late[result]();
+		late.resolve();
 		await changing;
 		expect(c.notice.value).toBe(notice);
-		expect(a.get()).toBe(result === 'resolve' ? 1 : 0);
 		await notice.undo!();
-		expect(b.get()).toBe(0);
-		expect(a.get()).toBe(result === 'resolve' ? 1 : 0);
+		expect([a.get(), b.get()]).toEqual([1, 0]);
+		expect(c.notice.value).toBeNull();
 	});
 
-	test('あとの項目の通知が消えていれば、遅れた失敗を知らせる', async () => {
+	test('先に変えた項目の遅れた失敗は、保存の通知が消えてから出る', async () => {
 		const a = fakeItem('a', 0);
 		const b = fakeItem('b', 0);
 		const late = a.defer();
 		const changing = c.change(a.def, 1);
 		await c.change(b.def, 1);
-		vi.advanceTimersByTime(3200);
+		const notice = c.notice.value!;
+		vi.advanceTimersByTime(1000);
 		late.reject();
 		await changing;
+		expect(a.get()).toBe(0);
+		expect(c.notice.value).toBe(notice);
+		vi.advanceTimersByTime(2199);
+		expect(c.notice.value).toBe(notice);
+		vi.advanceTimersByTime(1);
 		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'aの名前' });
+	});
+
+	test('待っている失敗があっても、保存の「元に戻す」が効き、そのあとに失敗が出る', async () => {
+		const a = fakeItem('a', 0);
+		const b = fakeItem('b', 0);
+		await c.change(b.def, 1);
+		const notice = c.notice.value!;
+		a.failOnce();
+		await c.change(a.def, 1);
+		expect(c.notice.value).toBe(notice); // あとから変えた項目の失敗でも奪わない
+		await notice.undo!();
+		expect(b.get()).toBe(0);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'aの名前' });
+		await c.notice.value!.retry!();
+		expect(a.get()).toBe(1);
+	});
+
+	test('2 つの項目が失敗したら新しい方を出し、閉じるともう 1 つを出す', async () => {
+		const a = fakeItem('a', 0);
+		const b = fakeItem('b', 0);
+		const late = a.defer();
+		const changing = c.change(a.def, 1);
+		b.failOnce();
+		await c.change(b.def, 1);
+		late.reject(); // 先に変えた方の失敗があとに届いても、新しいのは b
+		await changing;
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		c.dismiss();
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'aの名前' });
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+	});
+
+	test('保存の通知を閉じると、待っている失敗が出る', async () => {
+		const a = fakeItem('a', 0);
+		const b = fakeItem('b', 0);
+		a.failOnce();
+		await c.change(a.def, 1);
+		await c.change(b.def, 1);
+		c.dismiss();
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'aの名前' });
+		vi.advanceTimersByTime(60_000);
+		expect(c.notice.value).not.toBeNull();
+	});
+
+	test('待っている失敗の項目をもう一度変えると、その失敗は出ない', async () => {
+		const a = fakeItem('a', 0);
+		const b = fakeItem('b', 0);
+		a.failOnce();
+		await c.change(a.def, 1);
+		await c.change(b.def, 1);
+		const saving = a.defer();
+		const changing = c.change(a.def, 2);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: 'bの名前' });
+		vi.advanceTimersByTime(3200);
+		expect(c.notice.value).toBeNull();
+		saving.resolve();
+		await changing;
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: 'aの名前' });
+		vi.advanceTimersByTime(3200);
+		expect(c.notice.value).toBeNull();
 	});
 
 	test('別の項目を変えても、失敗の通知は次の結果が出るまで残る', async () => {

@@ -100,10 +100,15 @@ const TL_FILTER_EXCLUSIVE: Partial<Record<TlFilterName, TlFilterName>> = {
 /** タイムラインの絞り込み（`store` の `tl.filter`）。ほかの値は消さない */
 export function tlFilter(name: TlFilterName): SettingStore<boolean> {
 	const other = TL_FILTER_EXCLUSIVE[name];
-	// 自分が最後に書いたときの、相手の値。今の値と違えば、そのあと相手の項目やタイムラインのメニューで変えている
+	// 自分が変えた相手の値。今の値と違えば、そのあと相手の項目かタイムラインのメニューで変えている。
+	// メニューは押した 1 つだけを書くので、両方ともオンのこともある
 	let otherWritten: boolean | undefined;
 	const write = async (filter: typeof store.s.tl.filter): Promise<void> => {
-		if (other != null) otherWritten = filter[other];
+		if (other != null) {
+			const current = store.s.tl.filter[other];
+			if (filter[other] !== current) otherWritten = filter[other];
+			else if (current !== otherWritten) otherWritten = undefined; // ほかで変えた値を、自分が変えたことにしない
+		}
 		await store.set('tl', { ...store.s.tl, filter });
 	};
 	const self: SettingStore<boolean> = {
@@ -122,8 +127,8 @@ export function tlFilter(name: TlFilterName): SettingStore<boolean> {
 				const filter = { ...store.s.tl.filter, [name]: before };
 				if (other != null) {
 					if (filter[other] === otherWritten) filter[other] = otherBefore;
-					// 相手があとからオンになっていれば（そのとき自分はオフになっている）、消さずにそのままにする
-					else if (filter[other]) return;
+					// 相手があとからオンになっていて、戻すと新しく両方ともオンになるなら、相手を優先して何もしない
+					else if (before && !otherBefore && filter[other]) return;
 				}
 				await write(filter);
 			};
