@@ -2881,6 +2881,16 @@ export type paths = {
          */
         post: operations['hata___concrnt___signin___link'];
     };
+    '/hata/concrnt/signin/link-confirm': {
+        /**
+         * hata/concrnt/signin/link-confirm
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:account*
+         */
+        post: operations['hata___concrnt___signin___link-confirm'];
+    };
     '/hata/concrnt/signin/link-move': {
         /**
          * hata/concrnt/signin/link-move
@@ -32882,6 +32892,83 @@ export interface operations {
             };
         };
     };
+    'hata___concrnt___signin___link-confirm': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    proofToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        /** @enum {string} */
+                        status: 'linked' | 'taken';
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     'hata___concrnt___signin___link-move': {
         requestBody: {
             content: {
@@ -33068,6 +33155,15 @@ export interface operations {
                         status: 'taken';
                         /** @enum {boolean} */
                         movable: true;
+                        proofToken: string;
+                        /** @description UNIX time in seconds. */
+                        proofExpiresAt: number;
+                        ccid: string;
+                        name: string | null;
+                        domain: string | null;
+                    } | {
+                        /** @enum {string} */
+                        status: 'confirm';
                         proofToken: string;
                         /** @description UNIX time in seconds. */
                         proofExpiresAt: number;

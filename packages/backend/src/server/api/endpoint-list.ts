@@ -520,6 +520,7 @@ export * as 'hata/concrnt/signin/show' from './endpoints/hata/concrnt/signin/sho
 export * as 'hata/concrnt/signin/link-start' from './endpoints/hata/concrnt/signin/link-start.js';
 export * as 'hata/concrnt/signin/link-status' from './endpoints/hata/concrnt/signin/link-status.js';
 export * as 'hata/concrnt/signin/link' from './endpoints/hata/concrnt/signin/link.js';
+export * as 'hata/concrnt/signin/link-confirm' from './endpoints/hata/concrnt/signin/link-confirm.js';
 export * as 'hata/concrnt/signin/link-move' from './endpoints/hata/concrnt/signin/link-move.js';
 export * as 'hata/concrnt/signin/unlink' from './endpoints/hata/concrnt/signin/unlink.js';
 export * as 'hata/ui-s-announcement/claim' from './endpoints/hata/ui-s-announcement/claim.js';

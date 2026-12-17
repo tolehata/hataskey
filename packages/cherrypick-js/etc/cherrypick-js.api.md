@@ -2431,6 +2431,8 @@ declare namespace entities {
         HataConcrntCopiesShowResponse,
         HataConcrntSigninLinkRequest,
         HataConcrntSigninLinkResponse,
+        HataConcrntSigninLinkConfirmRequest,
+        HataConcrntSigninLinkConfirmResponse,
         HataConcrntSigninLinkMoveRequest,
         HataConcrntSigninLinkMoveResponse,
         HataConcrntSigninLinkStartRequest,
@@ -3461,6 +3463,12 @@ type HataConcrntCopiesShowRequest = operations['hata___concrnt___copies___show']
 
 // @public (undocumented)
 type HataConcrntCopiesShowResponse = operations['hata___concrnt___copies___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkConfirmRequest = operations['hata___concrnt___signin___link-confirm']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkConfirmResponse = operations['hata___concrnt___signin___link-confirm']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataConcrntSigninLinkMoveRequest = operations['hata___concrnt___signin___link-move']['requestBody']['content']['application/json'];

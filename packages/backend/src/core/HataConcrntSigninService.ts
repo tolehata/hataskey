@@ -21,6 +21,7 @@ import type { MiMeta } from '@/models/Meta.js';
 import { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
 import { MiUser } from '@/models/User.js';
 import type { MiLocalUser } from '@/models/User.js';
+import { MiUserProfile } from '@/models/UserProfile.js';
 import type { HataConcrntSigninsRepository, UsersRepository } from '@/models/_.js';
 import { ConcrntProofStore } from './hata-concrnt-signin/proof.js';
 import type { ConcrntIdentity } from './hata-concrnt-signin/proof.js';
@@ -83,7 +84,7 @@ const FIRST_PREFIX = 'hata:concrnt-signin:delivery-first:';
 const UNLINKED_PREFIX = 'hata:concrnt-signin:unlinked:';
 /**
  * 「連携を解除した」の印（秒）。解除の前に始めたもので、パスワードなしに連携まで進めるもののどれよりも長く残す。
- * 最も長いのは、要求 300 ＋ 結果の余裕 60 ＋ 受け取り直し 120 ＋ move の引換券 300 ＝ 780 秒
+ * 最も長いのは、要求 300 ＋ 結果の余裕 60 ＋ 受け取り直し 120 ＋ link・move の引換券 300 ＝ 780 秒
  */
 const UNLINKED_TTL = 1800;
 /** 受け取り直せる時間（秒） */
@@ -407,16 +408,44 @@ export class HataConcrntSigninService {
 		}
 	}
 
-	/** 連携する。同じ組の行があれば linked、ccid がほかで使われていれば taken、自分に別の連携があれば alreadyHasLink */
+	/**
+	 * 連携を書く取引の初めに呼ぶ。本人のプロフィールの行に鍵をかけ、そのあとで解除の印を見る。
+	 * 鍵の前にだけ見ると、見てから書くまでの間の解除を見落とす。パスワードのリセットも同じ行から書き始めるので、
+	 * リセットが先なら印が見え、こちらが先なら書いた行をリセットが消す。
+	 * startedAt は、本人かを確かめ始めた時刻より後にしない。渡さなければ、印が残っている間は断る
+	 */
+	private async lockOwner(manager: EntityManager, userId: MiUser['id'], startedAt: number | undefined): Promise<void> {
+		await manager.getRepository(MiUserProfile).findOne({ where: { userId }, select: { userId: true }, lock: { mode: 'pessimistic_write' } });
+		if (await this.isInvalidatedByUnlink(userId, startedAt)) throw new HataConcrntSigninError('proofExpired');
+	}
+
+	private async findLink(repository: Repository<MiHataConcrntSignin>, userId: MiUser['id'], ccid: string): Promise<'linked' | 'taken' | 'free'> {
+		const rows = await repository.find({ where: [{ ccid }, { userId }] });
+		const current = rows.find(row => row.ccid === ccid);
+		if (current != null) return current.userId === userId ? 'linked' : 'taken';
+		if (rows.length > 0) throw new HataConcrntSigninError('alreadyHasLink');
+		return 'free';
+	}
+
+	/** いま link を呼んだらどうなるか。何も書かない（本人に ID を見せる前に使う）。自分に別の連携があれば alreadyHasLink */
 	@bindThis
-	public async link(userId: MiUser['id'], identity: ConcrntIdentity): Promise<'linked' | 'taken'> {
+	public async checkLink(userId: MiUser['id'], ccid: string): Promise<'linked' | 'taken' | 'free'> {
+		requireIds(userId, ccid);
+		return await this.findLink(this.hataConcrntSigninsRepository, userId, ccid);
+	}
+
+	/**
+	 * 連携する。同じ組の行があれば linked、ccid がほかで使われていれば taken、自分に別の連携があれば alreadyHasLink。
+	 * 確かめ始めたあとに解除していたら proofExpired
+	 */
+	@bindThis
+	public async link(userId: MiUser['id'], identity: ConcrntIdentity, startedAt?: number): Promise<'linked' | 'taken'> {
 		this.assertEnabled();
 		requireIds(userId, identity.ccid);
-		return await this.decideAndWrite(async repository => {
-			const rows = await repository.find({ where: [{ ccid: identity.ccid }, { userId }] });
-			const current = rows.find(row => row.ccid === identity.ccid);
-			if (current != null) return current.userId === userId ? 'linked' : 'taken';
-			if (rows.length > 0) throw new HataConcrntSigninError('alreadyHasLink');
+		return await this.decideAndWrite(async (repository, manager) => {
+			await this.lockOwner(manager, userId, startedAt);
+			const found = await this.findLink(repository, userId, identity.ccid);
+			if (found !== 'free') return found;
 			await this.insertRow(repository, { userId, applicationId: null }, identity);
 			return 'linked';
 		});
@@ -434,12 +463,13 @@ export class HataConcrntSigninService {
 		return owner == null || !owner.isSuspended;
 	}
 
-	/** ccid の連携先を userId に変える。以前の行の削除と新しい行の作成は 1 つの取引で行う。もう自分のものなら何もしない */
+	/** ccid の連携先を userId に変える。以前の行の削除と新しい行の作成は 1 つの取引で行う。もう自分のものなら何もしない。確かめ始めたあとに解除していたら proofExpired */
 	@bindThis
-	public async move(userId: MiUser['id'], identity: ConcrntIdentity): Promise<void> {
+	public async move(userId: MiUser['id'], identity: ConcrntIdentity, startedAt?: number): Promise<void> {
 		this.assertEnabled();
 		requireIds(userId, identity.ccid);
 		await this.decideAndWrite(async (repository, manager) => {
+			await this.lockOwner(manager, userId, startedAt);
 			const current = await repository.findOne({ where: { ccid: identity.ccid }, lock: { mode: 'pessimistic_write' } });
 			if (current?.userId === userId) return;
 			if (current?.userId != null) {
@@ -472,12 +502,12 @@ export class HataConcrntSigninService {
 	/**
 	 * startedAt に始めた連携の確認が、そのあとの解除で無効になっているか。
 	 * 同じミリ秒なら前後が分からないので、無効とする（解除のあとに始めるものは、応答とパスワードの確かめを挟むので、同じミリ秒にはならない）。
-	 * どちらかの時刻が読めないときも無効とする
+	 * どちらかの時刻が無い・読めないときも無効とする
 	 */
 	@bindThis
-	public async isInvalidatedByUnlink(userId: MiUser['id'], startedAt: number): Promise<boolean> {
+	public async isInvalidatedByUnlink(userId: MiUser['id'], startedAt: number | undefined): Promise<boolean> {
 		const unlinkedAt = await this.redisClient.get(UNLINKED_PREFIX + userId);
-		return unlinkedAt != null && !(startedAt > Number(unlinkedAt));
+		return unlinkedAt != null && !(startedAt != null && startedAt > Number(unlinkedAt));
 	}
 
 	/**

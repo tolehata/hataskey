@@ -16915,6 +16915,8 @@ _hata:
       moveAction: "變更聯動對象"
       moveTitle: "要將聯動對象變更為此帳號嗎？"
       moveLead: "之前的聯動將被解除，之前的帳號將無法使用 Concrnt 登入。之前的帳號本身不會被刪除。"
+      linkCheckTitle: "要連結此 Concrnt 帳號嗎？"
+      linkCheckLead: "請確認帳號 ID 與您本人的相符。連結後，即可使用此帳號登入 Hataskey。"
       linkConfirmTitle: "要與此帳號聯動嗎？"
       linkConfirmLead: "請確認該 ID 是您本人的，並輸入密碼。如果已啟用雙重驗證，還需要驗證碼。"
       detailsSummary: "Concrnt 一側的帳號被凍結時"

@@ -497,6 +497,8 @@ import type {
 	HataConcrntCopiesShowResponse,
 	HataConcrntSigninLinkRequest,
 	HataConcrntSigninLinkResponse,
+	HataConcrntSigninLinkConfirmRequest,
+	HataConcrntSigninLinkConfirmResponse,
 	HataConcrntSigninLinkMoveRequest,
 	HataConcrntSigninLinkMoveResponse,
 	HataConcrntSigninLinkStartRequest,
@@ -1443,6 +1445,7 @@ export type Endpoints = {
 	'hata/concrnt/copies/request-delete': { req: HataConcrntCopiesRequestDeleteRequest; res: HataConcrntCopiesRequestDeleteResponse };
 	'hata/concrnt/copies/show': { req: HataConcrntCopiesShowRequest; res: HataConcrntCopiesShowResponse };
 	'hata/concrnt/signin/link': { req: HataConcrntSigninLinkRequest; res: HataConcrntSigninLinkResponse };
+	'hata/concrnt/signin/link-confirm': { req: HataConcrntSigninLinkConfirmRequest; res: HataConcrntSigninLinkConfirmResponse };
 	'hata/concrnt/signin/link-move': { req: HataConcrntSigninLinkMoveRequest; res: HataConcrntSigninLinkMoveResponse };
 	'hata/concrnt/signin/link-start': { req: HataConcrntSigninLinkStartRequest; res: HataConcrntSigninLinkStartResponse };
 	'hata/concrnt/signin/link-status': { req: HataConcrntSigninLinkStatusRequest; res: HataConcrntSigninLinkStatusResponse };

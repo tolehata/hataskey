@@ -41,6 +41,7 @@ import ApproveEndpoint from '@/server/api/endpoints/admin/approve-registration.j
 import ListEndpoint from '@/server/api/endpoints/admin/registration-applications.js';
 import RejectEndpoint from '@/server/api/endpoints/admin/reject-registration.js';
 import Link from '@/server/api/endpoints/hata/concrnt/signin/link.js';
+import LinkConfirm from '@/server/api/endpoints/hata/concrnt/signin/link-confirm.js';
 import LinkStatus from '@/server/api/endpoints/hata/concrnt/signin/link-status.js';
 import ChangePassword from '@/server/api/endpoints/i/change-password.js';
 import ApplyEndpoint from '@/server/api/endpoints/registration/apply.js';
@@ -83,6 +84,8 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		await db.query('CREATE TABLE "registration_application" ("id" varchar(32) PRIMARY KEY)');
 		await db.query('CREATE TABLE "meta" ("id" varchar(32) PRIMARY KEY)');
 		await db.query(`INSERT INTO "meta" ("id") VALUES ('x')`);
+		// 列の名前だけを合わせた代用の表
+		await db.query(`CREATE TABLE "user_profile" (${db.getMetadata(MiUserProfile).columns.map(c => `"${c.databaseName}" text`).join(', ')})`);
 		await migration.up(db);
 		await migration.down(db);
 		await migration.up(db);
@@ -92,6 +95,8 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		await db.query('TRUNCATE "hata_concrnt_signin"');
 		await db.query('TRUNCATE "user", "registration_application" CASCADE');
 		await db.query(`INSERT INTO "user" ("id") VALUES ('u1'),('u2')`);
+		await db.query('TRUNCATE "user_profile"');
+		await db.query(`INSERT INTO "user_profile" ("userId") VALUES ('u1'),('u2')`);
 		await db.query(`INSERT INTO "registration_application" ("id") VALUES ('a1'),('a2')`);
 	});
 
@@ -258,7 +263,7 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 			const both = new Promise<void>(r => { release = r; });
 			const raced = async (userId: string, ccid: string) => {
 				const s = new HataConcrntSigninService(
-					{ url: 'https://hata.example' } as Config, { enableConcrntSignin: true } as MiMeta, {} as Redis.Redis,
+					{ url: 'https://hata.example' } as Config, { enableConcrntSignin: true } as MiMeta, new FakeRedis() as never,
 					{ transaction: (fn: Parameters<DataSource['transaction']>[1]) => db.transaction(async manager => {
 						const repository = manager.getRepository(MiHataConcrntSignin);
 						const insertRow = repository.insert.bind(repository);
@@ -383,15 +388,12 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 			let profiles: UserProfilesRepository;
 			let argon: string;
 			let hash: string;
-			const run = (endpoint: Link | LinkStatus, userId: string, params: object) =>
+			const run = (endpoint: Link | LinkStatus | LinkConfirm, userId: string, params: object) =>
 				(endpoint as { exec: (...args: unknown[]) => Promise<unknown> }).exec(params, { id: userId }, null, null);
 			const settled = async (promises: Promise<unknown>[]) => (await Promise.all(promises.map(p => p.then(v => (v as { status: string }).status, e => e.code ?? e)))).toSorted();
 			const passwordOf = async (id: string) => (await db.query('SELECT "password" FROM "user_profile" WHERE "userId" = $1', [id]))[0].password as string;
 
 			beforeAll(async () => {
-				// 列の名前だけを合わせた代用の表
-				const columns = db.getMetadata(MiUserProfile).columns.map(c => `"${c.databaseName}" text`);
-				await db.query(`CREATE TABLE "user_profile" (${columns.join(', ')})`);
 				profiles = db.getRepository(MiUserProfile) as UserProfilesRepository;
 				argon = await argon2.hash(PASSWORD);
 				hash = await bcrypt.hash(PASSWORD, 4);
@@ -428,16 +430,42 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 				}
 			});
 
-			test('link-status：同じ結果を同時に受け取っても、どちらも linked で行は 1 つ', async () => {
+			test('link-status は何度受け取っても書かない。link-confirm を同時に押すと、成立は 1 回で行は 1 つ', async () => {
 				const endpoint = new LinkStatus(service);
 				for (let i = 0; i < 5; i++) {
 					await db.query('TRUNCATE "hata_concrnt_signin"');
 					const app = createFakeConcrntApp();
 					const { postUri, pollToken } = await service.start({ purpose: 'link', userId: 'u1' });
 					await service.receivePost({ id_token: app.approve(postUri) });
-					expect(await settled([1, 2, 3].map(() => run(endpoint, 'u1', { pollToken })))).toEqual(['linked', 'linked', 'linked']);
+					const answers = await Promise.all([1, 2, 3].map(() => run(endpoint, 'u1', { pollToken }))) as { status: string; ccid: string; proofToken: string }[];
+					expect(answers).toMatchObject(Array(3).fill({ status: 'confirm', ccid: app.ccid, proofToken: answers[0].proofToken }));
+					expect(await all()).toEqual([]);
+					expect(await settled([1, 2, 3].map(() => run(new LinkConfirm(service), 'u1', { proofToken: answers[0].proofToken })))).toEqual(['CONCRNT_PROOF_EXPIRED', 'CONCRNT_PROOF_EXPIRED', 'linked']);
 					expect(await all()).toMatchObject([{ ccid: app.ccid, userId: 'u1' }]);
 				}
+			});
+
+			test('link-confirm：2 人が同じ相手の確認を持って同時に押すと、片方だけが linked で、もう片方は taken', async () => {
+				const endpoint = new LinkConfirm(service);
+				for (let i = 0; i < 10; i++) {
+					await db.query('TRUNCATE "hata_concrnt_signin"');
+					const tickets = await Promise.all(['u1', 'u2'].map(async userId => (await service.proofs.issue('link', { ...identity('con1a'), userId, startedAt: Date.now() })).proofToken));
+					expect(await settled(tickets.map((proofToken, n) => run(endpoint, ['u1', 'u2'][n], { proofToken })))).toEqual(['linked', 'taken']);
+					expect(await all()).toHaveLength(1);
+				}
+			});
+
+			test('link-confirm：本人の行が鍵で待たされている間に解除の印が置かれたら、連携しない', async () => {
+				const { proofToken } = await service.proofs.issue('link', { ...identity('con1a'), userId: 'u1', startedAt: Date.now() });
+				let result!: Promise<unknown>;
+				await db.transaction(async manager => {
+					await manager.query(`SELECT 1 FROM "user_profile" WHERE "userId" = 'u1' FOR UPDATE`);
+					result = run(new LinkConfirm(service), 'u1', { proofToken }).catch(e => e.code);
+					await new Promise(resolve => setTimeout(resolve, 200));
+					await service.unlink('u1');
+				});
+				expect(await result).toBe('CONCRNT_PROOF_EXPIRED');
+				expect(await all()).toEqual([]);
 			});
 
 			test('bcrypt の置き換えは本人の行だけ。確かめている間に変わったパスワードは上書きしない', async () => {

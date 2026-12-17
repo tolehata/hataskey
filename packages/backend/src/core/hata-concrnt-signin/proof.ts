@@ -18,6 +18,8 @@ export type ProofData = {
 	'elsewhere': { userId: string; ccid: string };
 	/** startedAt は、元の link の要求を始めた時刻（ミリ秒）。そのあとに解除していたら使わせない */
 	'move': ConcrntIdentity & { userId: string; startedAt: number };
+	/** だれとも連携していない ID を、本人が見て確かめるまでの券。空いていなければ taken になるだけで、move には使えない */
+	'link': ConcrntIdentity & { userId: string; startedAt: number };
 };
 
 export type ProofKind = keyof ProofData;
@@ -28,6 +30,7 @@ export const PROOF_TTL: Record<ProofKind, number> = {
 	'identity': 3600,
 	'elsewhere': 300,
 	'move': 300,
+	'link': 300,
 };
 
 const KINDS = Object.keys(PROOF_TTL) as ProofKind[];

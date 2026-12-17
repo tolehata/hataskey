@@ -58,10 +58,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => await runConcrntSigninApi(async () => {
 			assertCanLink(service, me);
+			const startedAt = Date.now();
 			await assertOwner(userProfilesRepository, userAuthService, me.id, ps);
 			const identity = await service.proofs.read('identity', ps.proofToken);
 			if (identity == null) throw new ApiError(concrntSigninErrors.proofExpired);
-			const status = await service.link(me.id, identity);
+			const status = await service.link(me.id, identity, startedAt);
 			// 連携はもう書けているので、券を消せなくても失敗にしない。残った券は期限で消え、二重の使用は一意制約が止める
 			if (status === 'linked') await service.proofs.consume('identity', ps.proofToken).catch(() => {});
 			return { status };

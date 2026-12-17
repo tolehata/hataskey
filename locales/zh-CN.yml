@@ -17028,6 +17028,8 @@ _hata:
       moveAction: "更改联动对象"
       moveTitle: "要将联动对象更改为此账号吗？"
       moveLead: "之前的联动将被解除，之前的账号将无法使用 Concrnt 登录。之前的账号本身不会被删除。"
+      linkCheckTitle: "要关联此 Concrnt 账号吗？"
+      linkCheckLead: "请确认账号 ID 与您本人的一致。关联后，即可使用此账号登录 Hataskey。"
       linkConfirmTitle: "要与此账号联动吗？"
       linkConfirmLead: "请确认该 ID 是您本人的，并输入密码。如果已启用两步验证，还需要验证码。"
       detailsSummary: "Concrnt 一侧的账号被冻结时"

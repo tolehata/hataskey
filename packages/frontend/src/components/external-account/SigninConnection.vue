@@ -73,12 +73,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<div v-else-if="step === 'move' && moveProof" class="connection-confirm" role="group" :aria-labelledby="stepTitleId" :aria-busy="busy">
-				<h3 :id="stepTitleId" ref="stepTitle" tabindex="-1">{{ copy.moveTitle }}</h3>
-				<ConcrntVerifiedId :ccid="moveProof.ccid" :name="moveProof.name" :domain="moveProof.domain"/>
-				<p class="connection-description">{{ copy.moveLead }}</p>
+			<!-- 承認した ID を見せて、押してから連携する（連携・連携先の変更）。 -->
+			<div v-else-if="decision" class="connection-confirm" role="group" :aria-labelledby="stepTitleId" :aria-busy="busy">
+				<h3 :id="stepTitleId" ref="stepTitle" tabindex="-1">{{ decision.title }}</h3>
+				<ConcrntVerifiedId :ccid="decision.proof.ccid" :name="decision.proof.name" :domain="decision.proof.domain"/>
+				<p class="connection-description">{{ decision.lead }}</p>
 				<div class="connection-actions">
-					<button type="button" class="hy-primary" :disabled="busy" @click="move">{{ copy.moveAction }}</button>
+					<button type="button" class="hy-primary" :disabled="busy" @click="decide">{{ decision.action }}</button>
 					<button type="button" class="hy-secondary" :disabled="busy" @click="cancel">{{ i18n.ts.cancel }}</button>
 				</div>
 			</div>
@@ -119,6 +120,7 @@ import ConcrntApproval from '@/components/concrnt/ConcrntApproval.vue';
 import ConcrntVerifiedId from '@/components/concrnt/ConcrntVerifiedId.vue';
 import { useConcrntApproval } from '@/utility/concrnt-signin/approval.js';
 import { approvalView } from '@/utility/concrnt-signin/approval-view.js';
+import { effectiveDeadlineMs } from '@/utility/concrnt-signin/lifetime.js';
 import { clearPendingLink, readPendingLink } from '@/utility/concrnt-signin/pending-link.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { deviceKind } from '@/utility/device-kind.js';
@@ -133,7 +135,7 @@ import '@/components/concrnt/concrnt-ui.css';
 // パスワード・確認コード・pollToken・引換券は、この部品の変数にだけ置く。画面・URL・保存・ログ・エラーの文には出さない。
 type Show = Misskey.Endpoints['hata/concrnt/signin/show']['res'];
 type LinkStatus = Misskey.Endpoints['hata/concrnt/signin/link-status']['res'];
-type Step = 'idle' | 'password' | 'waiting' | 'expired' | 'denied' | 'taken' | 'move' | 'handoff' | 'unlink';
+type Step = 'idle' | 'password' | 'waiting' | 'expired' | 'denied' | 'confirm' | 'taken' | 'move' | 'handoff' | 'unlink';
 type FormStep = Extract<Step, 'password' | 'handoff' | 'unlink'>;
 
 const INCORRECT_PASSWORD = '932c904e-9460-45b7-9ce6-7ed33be7eb2c';
@@ -184,6 +186,9 @@ const handoff = shallowRef<Misskey.entities.ConcrntProof | null>(null);
 /** 連携先を変更するための引換券と、その ID */
 const moveProof = shallowRef<Misskey.entities.ConcrntProof | null>(null);
 const moveBlocked = ref(false);
+/** 承認した ID と連携するための引換券。だれの ID かを見て「連携する」を押すまで、連携しない */
+const linkProof = shallowRef<Misskey.entities.ConcrntProof | null>(null);
+let linkProofTimer: number | null = null;
 
 const linked = computed(() => info.value?.linked === true ? info.value : null);
 // 読み込めなかったときは、連携が無いと言い切れないので、許可が切でもカードを出す。
@@ -201,6 +206,11 @@ const form = computed<{ title: string; lead: string; action: string } | null>(()
 		case 'unlink': return { title: copy.unlinkTitle, lead: copy.unlinkLead, action: copy.unlinkAction };
 		default: return null;
 	}
+});
+const decision = computed<{ title: string; lead: string; action: string; proof: Misskey.entities.ConcrntProof; endpoint: 'hata/concrnt/signin/link-confirm' | 'hata/concrnt/signin/link-move' } | null>(() => {
+	if (step.value === 'confirm' && linkProof.value != null) return { title: copy.linkCheckTitle, lead: copy.linkCheckLead, action: accountCopy.link, proof: linkProof.value, endpoint: 'hata/concrnt/signin/link-confirm' };
+	if (step.value === 'move' && moveProof.value != null) return { title: copy.moveTitle, lead: copy.moveLead, action: copy.moveAction, proof: moveProof.value, endpoint: 'hata/concrnt/signin/link-move' };
+	return null;
 });
 const canSubmit = computed(() => passwordDraft.value !== '' && (!$i.twoFactorEnabled || codeDraft.value !== ''));
 
@@ -241,6 +251,12 @@ function clearSecrets(): void {
 	if (codeInput.value) codeInput.value.value = '';
 }
 
+function dropLinkProof(): void {
+	linkProof.value = null;
+	if (linkProofTimer != null) window.clearTimeout(linkProofTimer);
+	linkProofTimer = null;
+}
+
 /** 手順を替える。前の手順の返事・秘密・エラーは、どれも次へ持ち越さない */
 function setStep(next: Step): void {
 	generation++;
@@ -251,6 +267,7 @@ function setStep(next: Step): void {
 		moveBlocked.value = false;
 	}
 	if (next !== 'handoff') handoff.value = null;
+	dropLinkProof();
 	backupCode.value = false;
 	busy.value = false;
 	error.value = '';
@@ -408,6 +425,9 @@ function onResult(result: Exclude<LinkStatus, { status: 'pending' }>): void {
 		case 'linked':
 			void finishLink();
 			break;
+		case 'confirm':
+			showLinkCheck(result);
+			break;
 		case 'taken':
 			showTaken(result.movable ? result : null, !result.movable);
 			break;
@@ -433,6 +453,17 @@ function showExpired(): void {
 watch(approval.phase, phase => {
 	if (phase === 'expired') showExpired();
 });
+
+function showLinkCheck(proof: Misskey.entities.ConcrntProof): void {
+	setStep('confirm');
+	linkProof.value = proof;
+	const now = Date.now();
+	linkProofTimer = window.setTimeout(() => {
+		// 送ったあとは、返事で決める
+		if (!busy.value) showIdleError(copy.applyTicketExpired);
+	}, effectiveDeadlineMs(proof.proofExpiresAt, now) - now);
+	void focus(stepTitle);
+}
 
 function showTaken(proof: Misskey.entities.ConcrntProof | null, blocked: boolean): void {
 	setStep('taken');
@@ -474,14 +505,17 @@ async function linkHandoff(body: { password: string; token?: string; proofToken:
 	}
 }
 
-async function move(): Promise<void> {
-	const proofToken = moveProof.value?.proofToken;
-	if (busy.value || proofToken == null) return;
+async function decide(): Promise<void> {
+	if (busy.value || decision.value == null) return;
+	const { endpoint, proof: { proofToken } } = decision.value;
 	const gen = generation;
 	busy.value = true;
 	try {
-		await misskeyApi('hata/concrnt/signin/link-move', { proofToken });
-		if (gen === generation) await finishLink();
+		const result = await misskeyApi(endpoint, { proofToken });
+		if (gen !== generation) return;
+		// 確認の間に、ほかの人か申請と連携されていた。この引換券では変更できない
+		if (result.status === 'taken') showTaken(null, false);
+		else await finishLink();
 	} catch (err) {
 		if (gen !== generation) return;
 		// 引換券はもう使えないかもしれないので、どの失敗でも連携の最初からやり直す

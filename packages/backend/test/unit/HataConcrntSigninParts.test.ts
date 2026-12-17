@@ -52,7 +52,7 @@ describe('ConcrntProofStore', () => {
 	});
 
 	test('種類ごとの期限が決まっている', () => {
-		expect(PROOF_TTL).toEqual({ 'second-factor': 300, 'identity': 3600, 'elsewhere': 300, 'move': 300 });
+		expect(PROOF_TTL).toEqual({ 'second-factor': 300, 'identity': 3600, 'elsewhere': 300, 'move': 300, 'link': 300 });
 	});
 
 	test('違う種類では読めない', async () => {

@@ -57,6 +57,7 @@ const me = $i as unknown as { twoFactorEnabled: boolean; securityKeys: boolean; 
 const linkedInfo = { linked: true as const, ccid: CCID, name: 'ふゆ', domain: 'concrnt.example', linkedAt: '2026-12-16T03:00:00.000Z', lastUsedAt: '2026-12-16T09:40:00.000Z' };
 const identityProof = { proofToken: 'IDENTITY-SECRET', proofExpiresAt: NOW + 3600, ccid: CCID, name: 'ふゆ', domain: 'concrnt.example' };
 const taken = { status: 'taken' as const, movable: true as const, proofToken: 'MOVE-SECRET', proofExpiresAt: NOW + 300, ccid: CCID, name: 'ふゆ', domain: 'concrnt.example' };
+const confirm = { ...taken, status: 'confirm' as const, movable: undefined, proofToken: 'LINK-SECRET' };
 const request = () => ({ postUri: 'concrnt-auth://post/hata.example/signin/concrnt?n=nonce1', displayCode: '🐙🌵🎈🍙🚲🔔', exp: Math.floor(Date.now() / 1000) + 300, pollToken: 'POLL-SECRET' });
 const apiError = (id: string) => ({ id, code: 'X', message: 'x' });
 const fail = (id: string) => () => { throw apiError(id); };
@@ -72,6 +73,7 @@ const SHOW = 'hata/concrnt/signin/show';
 const START = 'hata/concrnt/signin/link-start';
 const STATUS = 'hata/concrnt/signin/link-status';
 const LINK = 'hata/concrnt/signin/link';
+const CONFIRM = 'hata/concrnt/signin/link-confirm';
 const MOVE = 'hata/concrnt/signin/link-move';
 const UNLINK = 'hata/concrnt/signin/unlink';
 
@@ -336,7 +338,7 @@ describe('「ログイン」タブの表示', () => {
 });
 
 describe('連携する', () => {
-	test('未連携 → パスワード → 承認待ち → 連携済み', async () => {
+	test('未連携 → パスワード → 承認待ち → ID の確認 → 連携済み', async () => {
 		const { root } = await mount();
 		await click(root, i18n.ts._hata._externalAccount.link);
 		expect(has(root, copy.confirmTitle)).toBe(true);
@@ -351,9 +353,17 @@ describe('連携する', () => {
 		expect(has(root, copy.openHere)).toBe(false);
 		expect(has(root, '🐙')).toBe(true);
 		expect(lastOf(STATUS)).toEqual({ pollToken: 'POLL-SECRET' });
-		mocks.api[STATUS] = () => ({ status: 'linked' });
-		mocks.api[SHOW] = () => linkedInfo;
+		mocks.api[STATUS] = () => confirm;
 		await settle(2100);
+		// 承認した ID を見せるだけで、まだ連携しない
+		expect(has(root, 'このコンカレントのアカウントを連携しますか？')).toBe(true);
+		expect(has(root, 'アカウントIDが、ご自身のものと一致することを確認してください。連携すると、このアカウントでHataskeyにログインできます。')).toBe(true);
+		expect(has(root, CCID)).toBe(true);
+		expect(countOf(CONFIRM)).toBe(0);
+		mocks.api[CONFIRM] = () => ({ status: 'linked' });
+		mocks.api[SHOW] = () => linkedInfo;
+		await click(root, i18n.ts._hata._externalAccount.link);
+		expect(lastOf(CONFIRM)).toEqual({ proofToken: 'LINK-SECRET' });
 		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
 		expect(notice(root)).toBe(i18n.ts._hata._concrnt._settings.linkedNotice);
 		expect(window.document.activeElement?.textContent?.trim()).toBe(copy.settingsCardTitle);
@@ -571,6 +581,143 @@ describe('連携する', () => {
 		password(root)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await settle();
 		expect(password(root)).toBeNull();
+	});
+});
+
+describe('連携する前の ID の確認', () => {
+	async function toConfirm(result: unknown = confirm) {
+		mocks.api[STATUS] = () => result;
+		const mounted = await mount();
+		await toWaiting(mounted.root);
+		expect(has(mounted.root, copy.linkCheckTitle)).toBe(true);
+		return mounted;
+	}
+
+	const link = i18n.ts._hata._externalAccount.link;
+
+	test('見出しへフォーカスを置き、「連携する」と「キャンセル」を出す。ほかの人の ID が承認されていたら、その ID が見える', async () => {
+		const { root } = await toConfirm({ ...confirm, ccid: 'con1someoneelse', name: null });
+		const heading = [...root.querySelectorAll('h3')].find(e => e.textContent === copy.linkCheckTitle)!;
+		expect(window.document.activeElement).toBe(heading);
+		expect(root.querySelector('.concrnt-id-code code')?.textContent).toBe('con1someoneelse');
+		expect(hasButton(root, link)).toBe(true);
+		expect(hasButton(root, i18n.ts.cancel)).toBe(true);
+		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusUnlinked);
+	});
+
+	test('続けて押しても 1 回しか送らない。待つ間はキャンセルも Esc も効かない', async () => {
+		const { root } = await toConfirm();
+		const answer = deferred<unknown>();
+		mocks.api[CONFIRM] = () => answer.promise;
+		const target = button(root, link);
+		target.click();
+		target.click();
+		await settle();
+		expect(target.disabled).toBe(true);
+		expect(button(root, i18n.ts.cancel).disabled).toBe(true);
+		target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await settle();
+		expect(countOf(CONFIRM)).toBe(1);
+		expect(has(root, copy.linkCheckTitle)).toBe(true);
+		mocks.api[SHOW] = () => linkedInfo;
+		answer.resolve({ status: 'linked' });
+		await settle();
+		expect(notice(root)).toBe(i18n.ts._hata._concrnt._settings.linkedNotice);
+	});
+
+	test.each(['キャンセル', 'Esc', '画面を離れる'])('%s では連携せず、引換券を捨てる', async how => {
+		const { root, view } = await toConfirm();
+		if (how === 'キャンセル') await click(root, i18n.ts.cancel);
+		else if (how === 'Esc') {
+			root.querySelector('h3')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+			await settle();
+		} else {
+			view.shown = false;
+			await settle();
+			view.shown = true;
+			await settle();
+		}
+		expect(has(root, copy.linkCheckTitle)).toBe(false);
+		expect(has(root, CCID)).toBe(false);
+		await settle(400_000);
+		expect(alerts(root)).toBe('');
+		expect(countOf(CONFIRM)).toBe(0);
+		// もう一度「連携する」を押しても、捨てた引換券では進まない
+		await click(root, link);
+		expect(password(root)).not.toBeNull();
+	});
+
+	test.each([0, 7200, -7200])('放っておくと期限で捨て、知らせる（端末の時計のずれ %i 秒）', async skew => {
+		const { root } = await toConfirm({ ...confirm, proofExpiresAt: NOW + 300 + skew });
+		await settle(290_000);
+		expect(has(root, copy.linkCheckTitle)).toBe(true);
+		await settle(11_000);
+		expect(has(root, copy.linkCheckTitle)).toBe(false);
+		expect(alerts(root)).toBe(copy.applyTicketExpired);
+		expect(countOf(CONFIRM)).toBe(0);
+		expect(window.document.activeElement).toBe(button(root, link));
+	});
+
+	test('送っている間に期限が来ても、返事を待って結果を出す', async () => {
+		const { root } = await toConfirm();
+		const answer = deferred<unknown>();
+		mocks.api[CONFIRM] = () => answer.promise;
+		await settle(299_000);
+		await click(root, link);
+		await settle(2000);
+		mocks.api[SHOW] = () => linkedInfo;
+		answer.resolve({ status: 'linked' });
+		await settle();
+		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
+		expect(alerts(root)).toBe('');
+	});
+
+	test('確認の間にほかの人と連携されていたら、使用中と出す。この引換券では変更できない', async () => {
+		const { root } = await toConfirm();
+		mocks.api[CONFIRM] = () => ({ status: 'taken' });
+		await click(root, link);
+		expect(alerts(root)).toBe(copy.takenError);
+		expect(hasButton(root, copy.moveAction)).toBe(false);
+		expect(countOf(MOVE)).toBe(0);
+		expect(hasButton(root, copy.applyAnotherAccount)).toBe(true);
+	});
+
+	test.each([
+		['引換券の期限切れ', fail(ERR.proofExpired), copy.applyTicketExpired],
+		['通信の失敗', () => { throw new TypeError('network'); }, i18n.ts._hata._concrnt._settings.actionFailed],
+		['回数の制限', fail(ERR.rateLimit), i18n.ts.rateLimitExceeded],
+	])('失敗したら、どれも連携の最初からやり直す：%s', async (_, handler, message) => {
+		const { root } = await toConfirm();
+		mocks.api[CONFIRM] = handler;
+		await click(root, link);
+		expect(alerts(root)).toBe(message);
+		await click(root, link);
+		expect(password(root)).not.toBeNull();
+	});
+
+	test('返事だけ届かなかったときと、ほかの画面で連携されていたときは、読み直して出す', async () => {
+		const first = await toConfirm();
+		mocks.api[CONFIRM] = () => { throw new TypeError('network'); };
+		mocks.api[SHOW] = () => linkedInfo;
+		await click(first.root, link);
+		expect(status(first.root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
+		first.unmount();
+
+		mocks.api[SHOW] = () => ({ linked: false });
+		const second = await toConfirm();
+		mocks.api[CONFIRM] = fail(ERR.hasLink);
+		mocks.api[SHOW] = () => linkedInfo;
+		await click(second.root, link);
+		expectAlreadyLinked(second.root);
+	});
+
+	test('引換券を、画面・URL・保存・ログに出さない', async () => {
+		const { root } = await toConfirm();
+		const seen = [root.innerHTML, window.location.href, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
+		mocks.api[CONFIRM] = fail('5d37dbcb-891e-41ca-a3d6-e690c97775ac');
+		await click(root, link);
+		seen.push(root.innerHTML);
+		expect(seen.join('\n') + logs.flat().map(String).join('\n')).not.toContain('LINK-SECRET');
 	});
 });
 

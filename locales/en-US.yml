@@ -17463,6 +17463,8 @@ _hata:
       moveAction: "Change the link"
       moveTitle: "Change the link to this account?"
       moveLead: "The previous link is removed, and the previous account can no longer be signed in to with Concrnt. The previous account itself is not deleted."
+      linkCheckTitle: "Link this Concrnt account?"
+      linkCheckLead: "Check that the account ID matches your own. Once linked, this account can be used to log in to Hataskey."
       linkConfirmTitle: "Link this account?"
       linkConfirmLead: "Check that the ID is yours, then enter your password. If two-factor authentication is on, a verification code is also required."
       detailsSummary: "If the Concrnt account is frozen"

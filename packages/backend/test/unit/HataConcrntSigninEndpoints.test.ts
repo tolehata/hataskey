@@ -22,6 +22,7 @@ import { ApiCallService } from '@/server/api/ApiCallService.js';
 import { AuthenticateService } from '@/server/api/AuthenticateService.js';
 import AdminMeta from '@/server/api/endpoints/admin/meta.js';
 import UpdateMeta from '@/server/api/endpoints/admin/update-meta.js';
+import * as linkConfirm from '@/server/api/endpoints/hata/concrnt/signin/link-confirm.js';
 import * as linkMove from '@/server/api/endpoints/hata/concrnt/signin/link-move.js';
 import * as linkStart from '@/server/api/endpoints/hata/concrnt/signin/link-start.js';
 import * as linkStatus from '@/server/api/endpoints/hata/concrnt/signin/link-status.js';
@@ -47,7 +48,7 @@ const ERRORS = {
 	suspended: { status: 403, code: 'YOUR_ACCOUNT_SUSPENDED', id: 'a8c724b3-6e9c-4b46-b1a8-bc3ed6258370' },
 	internal: { status: 500, code: 'INTERNAL_ERROR', id: '5d37dbcb-891e-41ca-a3d6-e690c97775ac' },
 };
-const MODULES = { show, 'link-start': linkStart, 'link-status': linkStatus, link, 'link-move': linkMove, unlink };
+const MODULES = { show, 'link-start': linkStart, 'link-status': linkStatus, link, 'link-confirm': linkConfirm, 'link-move': linkMove, unlink };
 const PATHS = Object.keys(MODULES) as (keyof typeof MODULES)[];
 
 const PASSWORD = 'correct-horse-battery';
@@ -165,6 +166,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			'link-start': new linkStart.default(profileRepo as never, userAuth, service),
 			'link-status': new linkStatus.default(service),
 			link: new link.default(profileRepo as never, userAuth, service),
+			'link-confirm': new linkConfirm.default(service),
 			'link-move': new linkMove.default(service),
 			unlink: new unlink.default(profileRepo as never, userAuth, service),
 		};
@@ -212,6 +214,13 @@ describe('hata/concrnt/signin endpoints', () => {
 	const approve = async (started: Json, a = app) => { await service.receivePost({ id_token: a.approve(started.postUri, { name: NAME }) }); };
 	const approved = async (i = 'alice', a = app) => { const s = await begin(i); await approve(s, a); return s; };
 	const status = (started: Json, i = 'alice') => call('link-status', { pollToken: started.pollToken }, i);
+	/** 画面の「連携する」まで進める */
+	const confirm = async (started: Json, i = 'alice') => {
+		const { body } = await status(started, i);
+		expect(body.status).toBe('confirm');
+		return await call('link-confirm', { proofToken: body.proofToken }, i);
+	};
+	const LINKED = { code: 200, body: { status: 'linked' } };
 	const identityProof = async (a = app) => (await service.proofs.issue('identity', identity(a))).proofToken;
 	const enable2fa = (id = 'alice') => Object.assign(profiles.get(id)!, { twoFactorEnabled: true, twoFactorSecret: SECRET, twoFactorBackupSecret: [BACKUP] });
 	const totp = () => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(SECRET), digits: 6, period: 30 }).generate({ timestamp: Date.now() });
@@ -222,13 +231,13 @@ describe('hata/concrnt/signin endpoints', () => {
 	] as [keyof typeof MODULES, Json][];
 
 	describe('定義', () => {
-		test('6 つとも、ログインが要り、外のアプリのトークンでは呼べない', () => {
-			expect(PATHS).toHaveLength(6);
+		test('7 つとも、ログインが要り、外のアプリのトークンでは呼べない', () => {
+			expect(PATHS).toHaveLength(7);
 			for (const path of PATHS) expect(MODULES[path].meta, path).toMatchObject({ secure: true, requireCredential: true });
 		});
 
 		test('書くものは 1 時間に 30 回、link-status は 1 分に 240 回', () => {
-			for (const path of ['link-start', 'link', 'link-move', 'unlink'] as const) expect(MODULES[path].meta.limit, path).toEqual({ duration: 3600000, max: 30 });
+			for (const path of ['link-start', 'link', 'link-confirm', 'link-move', 'unlink'] as const) expect(MODULES[path].meta.limit, path).toEqual({ duration: 3600000, max: 30 });
 			expect(linkStatus.meta.limit).toEqual({ duration: 60000, max: 240 });
 		});
 
@@ -254,6 +263,7 @@ describe('hata/concrnt/signin endpoints', () => {
 				['link-start', {}], ['link-start', { password: 1 }], ['link-start', { password: PASSWORD, token: 1 }], ['link-start', { password: PASSWORD, userId: 'bob' }],
 				['link-status', {}], ['link-status', { pollToken: null }], ['link-status', { pollToken: 'p', userId: 'bob' }],
 				['link', { password: PASSWORD }], ['link', { proofToken: 'p' }], ['link', { password: PASSWORD, proofToken: {} }],
+				['link-confirm', {}], ['link-confirm', { proofToken: null }], ['link-confirm', { proofToken: 'p', ccid: 'con1a' }],
 				['link-move', {}], ['link-move', { proofToken: ['p'] }],
 				['unlink', {}], ['unlink', { password: null }],
 			] as [keyof typeof MODULES, Json][]) fails(await call(path, body), 'invalidParam');
@@ -393,11 +403,28 @@ describe('hata/concrnt/signin endpoints', () => {
 	});
 
 	describe('link-status', () => {
-		test('承認で linked。受け取り直しても linked で、行は 1 つ', async () => {
+		test('承認されても書かない。承認した ID・名前と引換券を返し、受け取り直しても同じ券と期限', async () => {
 			const started = await approved();
-			expect(await status(started)).toEqual({ code: 200, body: { status: 'linked' } });
-			expect(await status(started)).toEqual({ code: 200, body: { status: 'linked' } });
+			const res = await status(started);
+			expect(res).toEqual({ code: 200, body: { status: 'confirm', proofToken: expect.any(String), proofExpiresAt: Date.now() / 1000 + 300, ccid: app.ccid, name: NAME, domain: 'concrnt.example' } });
+			vi.setSystemTime(Date.now() + 60_000);
+			expect((await status(started)).body).toEqual(res.body);
+			expect(owners()).toEqual([]);
+			expect(await call('link-confirm', { proofToken: res.body.proofToken })).toEqual(LINKED);
+			expect((await status(started)).body).toEqual({ status: 'linked' });
 			expect(owners()).toEqual([[app.ccid, 'alice', null]]);
+		});
+
+		test('QR を見たほかの人が先に承認すると、その人の ID が返り、押さなければ何も書かれない', async () => {
+			const attacker = createFakeConcrntApp();
+			secrets.add(attacker.ccid);
+			const started = await begin();
+			await approve(started, attacker);
+			await expect(approve(started)).rejects.toMatchObject({ reason: 'requestExpired' });
+			expect((await status(started)).body).toMatchObject({ status: 'confirm', ccid: attacker.ccid });
+			vi.setSystemTime(Date.now() + 600_000);
+			expect(owners()).toEqual([]);
+			expect((await call('show')).body).toEqual({ linked: false });
 		});
 
 		test('拒否は denied。知らない pollToken は pending', async () => {
@@ -412,8 +439,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			const started = await approved();
 			fails(await status(started, 'bob'), 'requestExpired');
 			expect(owners()).toEqual([]);
-			expect((await status(started)).body).toEqual({ status: 'linked' });
-			expect(owners()).toEqual([[app.ccid, 'alice', null]]);
+			expect((await status(started)).body).toMatchObject({ status: 'confirm', ccid: app.ccid });
 		});
 
 		test('ログイン・申請のための要求では連携できない', async () => {
@@ -509,6 +535,115 @@ describe('hata/concrnt/signin endpoints', () => {
 		});
 	});
 
+	describe('link-confirm', () => {
+		const ticket = async () => {
+			const { body } = await status(await approved());
+			expect(body.status).toBe('confirm');
+			return body.proofToken as string;
+		};
+
+		test('押すと、見せた ID で連携する。券は 1 回だけで、同時に 2 回押しても成立は 1 回', async () => {
+			const proofToken = await ticket();
+			const results = await Promise.all([0, 1].map(() => call('link-confirm', { proofToken })));
+			expect(results.map(r => r.code).sort()).toEqual([200, 400]);
+			expect(owners()).toEqual([[app.ccid, 'alice', null]]);
+			fails(await call('link-confirm', { proofToken }), 'proofExpired');
+		});
+
+		test('別の人が使うと CONCRNT_PROOF_EXPIRED で、本人の券は残る', async () => {
+			const proofToken = await ticket();
+			fails(await call('link-confirm', { proofToken }, 'bob'), 'proofExpired');
+			expect(owners()).toEqual([]);
+			expect(await call('link-confirm', { proofToken })).toEqual(LINKED);
+		});
+
+		test('300 秒で切れる', async () => {
+			const proofToken = await ticket();
+			vi.setSystemTime(Date.now() + 300_000);
+			fails(await call('link-confirm', { proofToken }), 'proofExpired');
+			expect(owners()).toEqual([]);
+		});
+
+		test('待つ間に連携を解除していたら CONCRNT_PROOF_EXPIRED', async () => {
+			const proofToken = await ticket();
+			expect((await call('unlink', { password: PASSWORD })).code).toBe(204);
+			vi.setSystemTime(Date.now() + 1000);
+			fails(await call('link-confirm', { proofToken }), 'proofExpired');
+			expect(owners()).toEqual([]);
+		});
+
+		test('印を見たあと、書く取引が始まるまでに解除されても、連携しない', async () => {
+			const proofToken = await ticket();
+			const consume = service.proofs.consume.bind(service.proofs);
+			vi.spyOn(service.proofs, 'consume').mockImplementationOnce(async (kind, token) => {
+				const found = await consume(kind, token);
+				await service.unlink('alice');
+				return found;
+			});
+			fails(await call('link-confirm', { proofToken }), 'proofExpired');
+			expect(owners()).toEqual([]);
+		});
+
+		test.each(['アカウント', '申請'])('待つ間に別の%sと連携されていたら taken で、勝手に移さない', async owner => {
+			const proofToken = await ticket();
+			if (owner === 'アカウント') await linkRow('bob');
+			else await service.attachApplication(manager, 'application1', identity());
+			const before = owners();
+			expect(await call('link-confirm', { proofToken })).toEqual({ code: 200, body: { status: 'taken' } });
+			expect(owners()).toEqual(before);
+			fails(await call('link-move', { proofToken }), 'proofExpired');
+			expect(owners()).toEqual(before);
+		});
+
+		test('待つ間に自分に別の連携ができていたら CONCRNT_ACCOUNT_ALREADY_HAS_LINK', async () => {
+			const proofToken = await ticket();
+			const other = createFakeConcrntApp();
+			await linkRow('alice', other);
+			fails(await call('link-confirm', { proofToken }), 'alreadyHasLink');
+			expect(owners()).toEqual([[other.ccid, 'alice', null]]);
+		});
+
+		test('待つ間に許可が切にされたら CONCRNT_SIGNIN_UNAVAILABLE。凍結・削除も断る', async () => {
+			const proofToken = await ticket();
+			meta.enableConcrntSignin = false;
+			fails(await call('link-confirm', { proofToken }), 'unavailable');
+			meta.enableConcrntSignin = true;
+			users.get('alice')!.isSuspended = true;
+			fails(await call('link-confirm', { proofToken }), 'suspended');
+			Object.assign(users.get('alice')!, { isSuspended: false, isDeleted: true });
+			fails(await call('link-confirm', { proofToken }), 'accessDenied');
+			expect(owners()).toEqual([]);
+		});
+
+		test('この券は、ほかのどの API でも使えない。ほかの種類の券も、ここでは使えない', async () => {
+			const proofToken = await ticket();
+			fails(await call('link-move', { proofToken }), 'proofExpired');
+			fails(await call('link', { password: PASSWORD, proofToken }), 'proofExpired');
+			for (const kind of ['identity', 'second-factor', 'elsewhere', 'move'] as const) expect(await service.proofs.read(kind, proofToken), kind).toBeNull();
+			for (const other of [
+				await identityProof(),
+				(await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken,
+				(await service.proofs.issue('second-factor', { userId: 'alice', ccid: app.ccid })).proofToken,
+				(await service.proofs.issue('elsewhere', { userId: 'alice', ccid: app.ccid })).proofToken,
+				'unknown', '',
+			]) fails(await call('link-confirm', { proofToken: other }), 'proofExpired');
+			expect(owners()).toEqual([]);
+			expect(await call('link-confirm', { proofToken })).toEqual(LINKED);
+		});
+
+		test('同じ要求の結果が confirm から taken に変わっても、2 つの引換券は別の値になる', async () => {
+			const started = await approved();
+			const free = (await status(started)).body;
+			await linkRow('bob');
+			const taken = (await status(started)).body;
+			expect(taken).toMatchObject({ status: 'taken', movable: true });
+			expect(taken.proofToken).not.toBe(free.proofToken);
+			fails(await call('link-move', { proofToken: free.proofToken }), 'proofExpired');
+			fails(await call('link-confirm', { proofToken: taken.proofToken }), 'proofExpired');
+			expect(owners()).toEqual([[app.ccid, 'bob', null]]);
+		});
+	});
+
 	describe('link-move', () => {
 		const taken = async () => {
 			await linkRow('bob');
@@ -579,6 +714,7 @@ describe('hata/concrnt/signin endpoints', () => {
 
 		test('解除したあとに受け取り直しても連携されない。同じミリ秒でも断る', async () => {
 			const started = await approved();
+			expect(await confirm(started)).toEqual(LINKED);
 			expect((await status(started)).body).toEqual({ status: 'linked' });
 			await unlinkAs();
 			fails(await status(started), 'requestExpired');
@@ -618,7 +754,7 @@ describe('hata/concrnt/signin endpoints', () => {
 		test('解除の 1 ミリ秒あとに始めたものは連携できる。move も通る', async () => {
 			await unlinkAs();
 			vi.setSystemTime(Date.now() + 1);
-			expect((await status(await approved())).body).toEqual({ status: 'linked' });
+			expect(await confirm(await approved())).toEqual(LINKED);
 			await unlinkAs();
 			vi.setSystemTime(Date.now() + 1);
 			await linkRow('bob');
@@ -631,12 +767,12 @@ describe('hata/concrnt/signin endpoints', () => {
 			await linkRow('bob', createFakeConcrntApp());
 			const started = await approved();
 			await unlinkAs('bob');
-			expect((await status(started)).body).toEqual({ status: 'linked' });
+			expect(await confirm(started)).toEqual(LINKED);
 		});
 
 		test('Redis に書けなくても行は消え、失敗を 500 で知らせる。もう一度解除すれば、前の確認も無効になる', async () => {
 			const started = await approved();
-			expect((await status(started)).body).toEqual({ status: 'linked' });
+			expect(await confirm(started)).toEqual(LINKED);
 			const down = vi.spyOn(redis, 'set').mockRejectedValue(new Error('Connection is closed.'));
 			fails(await call('unlink', { password: PASSWORD }), 'internal');
 			expect(owners()).toEqual([]);
@@ -652,6 +788,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			const started = await approved();
 			const proofToken = await identityProof();
 			const move = (await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
+			const ticket = (await service.proofs.issue('link', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
 			await linkRow('bob', createFakeConcrntApp());
 			meta.enableConcrntSignin = false;
 			// パスワードより先に見る
@@ -660,6 +797,7 @@ describe('hata/concrnt/signin endpoints', () => {
 				fails(await call('link', { password, proofToken }), 'unavailable');
 			}
 			fails(await status(started), 'unavailable');
+			fails(await call('link-confirm', { proofToken: ticket }), 'unavailable');
 			fails(await call('link-move', { proofToken: move }), 'unavailable');
 			expect(owners()).toHaveLength(1);
 			expect((await call('show', {}, 'bob')).body).toMatchObject({ linked: true });
@@ -668,7 +806,8 @@ describe('hata/concrnt/signin endpoints', () => {
 			expect(owners()).toEqual([]);
 			// 切の間に試しても、引換券は減らない
 			meta.enableConcrntSignin = true;
-			expect((await call('link-move', { proofToken: move })).code).toBe(200);
+			expect(await call('link-confirm', { proofToken: ticket })).toEqual(LINKED);
+			expect(await call('link-move', { proofToken: move })).toEqual(LINKED);
 		});
 	});
 
@@ -687,7 +826,9 @@ describe('hata/concrnt/signin endpoints', () => {
 			for (const method of ['show', 'start', 'poll', 'link', 'move', 'unlink'] as const) vi.spyOn(service, method).mockImplementation(fail);
 			vi.spyOn(profileRepo, 'update').mockImplementation(fail);
 			const move = (await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
+			const ticket = (await service.proofs.issue('link', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
 			for (const [path, body] of [
+				['link-confirm', { proofToken: ticket }],
 				['show', {}], ['link-start', { password: PASSWORD, token: BACKUP }], ['link-status', { pollToken: 'a-poll-token-of-enough-length' }],
 				['link', { password: PASSWORD, token: BACKUP, proofToken }], ['link-move', { proofToken: move }], ['unlink', { password: PASSWORD, token: BACKUP }],
 			] as [keyof typeof MODULES, Json][]) {

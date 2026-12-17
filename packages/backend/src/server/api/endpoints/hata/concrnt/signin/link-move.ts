@@ -51,7 +51,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (await service.isInvalidatedByUnlink(me.id, found.startedAt)) throw new ApiError(concrntSigninErrors.proofExpired);
 			const proof = await service.proofs.consume('move', ps.proofToken);
 			if (proof?.userId !== me.id) throw new ApiError(concrntSigninErrors.proofExpired);
-			await service.move(me.id, { ccid: proof.ccid, name: proof.name, domain: proof.domain });
+			await service.move(me.id, { ccid: proof.ccid, name: proof.name, domain: proof.domain }, proof.startedAt);
 			return { status: 'linked' };
 		}));
 	}

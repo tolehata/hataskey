@@ -52,7 +52,7 @@ function toApiError(error: unknown): Error {
 	return toSafeError(error);
 }
 
-/** 6 つの API の中身は、どれもこの中で動かす。外へ出る例外は、ApiError か、値を含まない例外だけ */
+/** 7 つの API の中身は、どれもこの中で動かす。外へ出る例外は、ApiError か、値を含まない例外だけ */
 export async function runConcrntSigninApi<T>(fn: () => Promise<T>): Promise<T> {
 	try {
 		return await fn();

@@ -50,7 +50,7 @@ function fixture() {
 		transaction: vi.fn(async (fn: (manager: unknown) => Promise<unknown>) => {
 			const before = { links: new Map(links.rows), applications: new Map(applications) };
 			try {
-				const result = await fn({ getRepository: (entity: unknown) => entity === MiHataConcrntSignin ? links : { insert: insertApplication } });
+				const result = await fn({ getRepository: (entity: unknown) => entity === MiHataConcrntSignin ? links : { insert: insertApplication, findOne: async () => null } });
 				at('commit');
 				return result;
 			} catch (e) {

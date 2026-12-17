@@ -68174,6 +68174,14 @@ export interface Locale extends ILocale {
                  */
                 "moveLead": string;
                 /**
+                 * このコンカレントのアカウントを連携しますか？
+                 */
+                "linkCheckTitle": string;
+                /**
+                 * アカウントIDが、ご自身のものと一致することを確認してください。連携すると、このアカウントでHataskeyにログインできます。
+                 */
+                "linkCheckLead": string;
+                /**
                  * このアカウントと連携しますか？
                  */
                 "linkConfirmTitle": string;

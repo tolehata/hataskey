@@ -3514,6 +3514,18 @@ declare module '../api.js' {
      * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *write:account*
      */
+    request<E extends 'hata/concrnt/signin/link-confirm', P extends Endpoints[E]['req']>(
+      endpoint: E,
+      params: P,
+      credential?: string | null,
+    ): Promise<SwitchCaseResponseType<E, P>>;
+
+    /**
+     * No description provided.
+     *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+     * **Credential required**: *Yes* / **Permission**: *write:account*
+     */
     request<E extends 'hata/concrnt/signin/link-move', P extends Endpoints[E]['req']>(
       endpoint: E,
       params: P,
