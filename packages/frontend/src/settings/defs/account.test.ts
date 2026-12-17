@@ -433,17 +433,15 @@ describe('本人確認の要る操作', () => {
 		expect(JSON.stringify(mocks.os.alert.mock.calls)).not.toMatch(/secret-pass|123456/);
 	});
 
-	test('再生成の失敗：英語のままにせず、パスワードの誤りもありうることを示す', async () => {
-		// パスワードの誤りも、サーバー内部のエラーとして届く
-		mocks.api.mockRejectedValue({ message: 'Internal error occurred.', code: 'INTERNAL_ERROR', id: 'x' });
+	test.each([
+		['INTERNAL_ERROR', i18n.ts.internalServerError, i18n.ts.internalServerErrorDescription],
+		['INCORRECT_PASSWORD', i18n.ts.somethingHappened, i18n.ts.incorrectPassword],
+		['INCORRECT_TOTP', i18n.ts.somethingHappened, i18n.ts.incorrectTotp],
+		['RATE_LIMIT_EXCEEDED', i18n.ts.cannotPerformTemporary, i18n.ts.cannotPerformTemporaryDescription],
+	])('再生成の失敗：%s は、英語のままにせず、訳のある理由を示す', async (code, title, text) => {
+		mocks.api.mockRejectedValue({ message: 'English message.', code, id: 'x' });
 		await def('regenToken').run!();
-		expect(mocks.os.alert.mock.lastCall![0]).toEqual({
-			type: 'error', title: i18n.ts.internalServerError,
-			text: `${i18n.ts.internalServerErrorDescription}\nパスワードが間違っている可能性もあります。`,
-		});
-		mocks.api.mockRejectedValue({ message: 'Rate limit exceeded.', code: 'RATE_LIMIT_EXCEEDED', id: 'x' });
-		await def('regenToken').run!();
-		expect(mocks.os.alert.mock.lastCall![0]).toEqual({ type: 'error', title: i18n.ts.cannotPerformTemporary, text: i18n.ts.cannotPerformTemporaryDescription });
+		expect(mocks.os.alert.mock.lastCall![0]).toEqual({ type: 'error', title, text });
 	});
 
 	test('閉鎖：確認・本人確認・送信・知らせ・ログアウトの順', async () => {

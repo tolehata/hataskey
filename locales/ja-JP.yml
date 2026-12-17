@@ -16124,7 +16124,6 @@ _hata:
         unverified: "未確認"
       _errors:
         noSuchImage: "画像が見つかりません。もう一度選択してください。"
-        maybeWrongPassword: "パスワードが間違っている可能性もあります。"
       _aliases:
         avatar: "アバター/画像/写真"
         banner: "ヘッダー/画像"

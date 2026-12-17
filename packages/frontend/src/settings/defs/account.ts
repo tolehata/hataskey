@@ -293,8 +293,7 @@ async function regenerateToken(): Promise<void> {
 		await signout(false);
 	} catch (err) {
 		hideWaiting();
-		// このサーバーの API は、パスワードの誤りも内部のエラーとして返す
-		alertApiError(err, copy._errors.maybeWrongPassword);
+		alertApiError(err);
 	}
 }
 

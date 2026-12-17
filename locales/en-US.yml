@@ -15973,7 +15973,6 @@ _hata:
         unverified: "Not verified"
       _errors:
         noSuchImage: "The image could not be found. Please choose it again."
-        maybeWrongPassword: "The password may also be incorrect."
       _aliases:
         avatar: "picture/photo"
         banner: "header/picture"

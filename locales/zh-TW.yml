@@ -15506,7 +15506,6 @@ _hata:
         unverified: "未驗證"
       _errors:
         noSuchImage: "找不到圖片。請重新選擇。"
-        maybeWrongPassword: "也可能是密碼錯誤。"
       _aliases:
         avatar: "照片/圖片"
         banner: "封面/圖片"
