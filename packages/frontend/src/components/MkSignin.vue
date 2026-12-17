@@ -554,6 +554,8 @@ function backToInput(): void {
 }
 
 async function startConcrnt(): Promise<void> {
+	// 押せなくなる（inert）のは描き直してからなので、それまでに続けて押されても 2 つ目は始めない
+	if (approval.phase.value === 'starting') return;
 	waiting.value = true;
 	// 始め直す間は、今の画面（期限切れなど）を残しておく
 	const before = page.value === 'concrnt' ? concrntView.value : null;

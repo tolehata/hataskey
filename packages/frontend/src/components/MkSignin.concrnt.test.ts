@@ -212,6 +212,29 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 		window.history.replaceState(null, '', '/');
 	});
 
+	test('続けて押しても、始める要求は 1 つだけ。始め終わったら、また始められる', async () => {
+		let resolve!: (v: unknown) => void;
+		mocks.api['signin-with-concrnt/start'] = () => new Promise(r => { resolve = r; });
+		mocks.api['signin-with-concrnt/status'] = () => ({ status: 'pending' });
+		const { container } = mount(MkSignin);
+		await settle();
+		const start = button(container, copy.signinButton);
+		// 待ちの印（inert）が描かれる前の、間のない 3 回
+		start.click();
+		start.click();
+		start.click();
+		await settle();
+		expect(countOf('signin-with-concrnt/start')).toBe(1);
+		resolve(startResponse());
+		await settle();
+		expect(has(container, copy.qrTitle)).toBe(true);
+		button(container, i18n.ts.goBack).click();
+		await settle();
+		button(container, copy.signinButton).click();
+		await settle();
+		expect(countOf('signin-with-concrnt/start')).toBe(2);
+	});
+
 	test('mode の既定は switch', async () => {
 		await openConcrnt();
 		expect(lastOf('signin-with-concrnt/start')?.mode).toBe('switch');
