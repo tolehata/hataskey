@@ -61965,6 +61965,568 @@ export interface Locale extends ILocale {
                 };
             };
         };
+        "_settingsHub": {
+            "_timeline": {
+                /**
+                 * タイムラインとノート
+                 */
+                "title": string;
+                /**
+                 * {name}ボタンを表示
+                 */
+                "showButton": ParameterizedString<"name">;
+                "_pages": {
+                    /**
+                     * タイムライン
+                     */
+                    "timeline": string;
+                    /**
+                     * ノートの表示
+                     */
+                    "note": string;
+                    /**
+                     * ボタン
+                     */
+                    "buttons": string;
+                    /**
+                     * 画像と動画
+                     */
+                    "media": string;
+                };
+                "_groups": {
+                    /**
+                     * 表示するノート
+                     */
+                    "shownNotes": string;
+                    /**
+                     * 絞り込み
+                     */
+                    "filter": string;
+                    /**
+                     * 更新
+                     */
+                    "update": string;
+                    /**
+                     * 見た目
+                     */
+                    "appearance": string;
+                    /**
+                     * 投稿者
+                     */
+                    "author": string;
+                    /**
+                     * 折りたたむ
+                     */
+                    "collapse": string;
+                    /**
+                     * リンク
+                     */
+                    "link": string;
+                    /**
+                     * 表示するボタン
+                     */
+                    "shownButtons": string;
+                    /**
+                     * リノート
+                     */
+                    "renote": string;
+                    /**
+                     * 返信
+                     */
+                    "reply": string;
+                    /**
+                     * 本文
+                     */
+                    "body": string;
+                };
+                "_items": {
+                    /**
+                     * ピン留めするリスト
+                     */
+                    "pinnedList": string;
+                    /**
+                     * 自動で続きを読み込む
+                     */
+                    "infinite": string;
+                    /**
+                     * 新しいノートの通知
+                     */
+                    "newNoteNotice": string;
+                    /**
+                     * リノート
+                     */
+                    "collapseRenote": string;
+                    /**
+                     * リノートを表示
+                     */
+                    "fRenote": string;
+                    /**
+                     * ほかのユーザーへの返信を表示
+                     */
+                    "fReply": string;
+                    /**
+                     * センシティブなファイルを含むノートを表示
+                     */
+                    "fNsfw": string;
+                    /**
+                     * ファイル付きのみ
+                     */
+                    "fFiles": string;
+                    /**
+                     * キャット付きのみ
+                     */
+                    "fCats": string;
+                    /**
+                     * 長いノート
+                     */
+                    "collapseLong": string;
+                    /**
+                     * メディアを含むノート
+                     */
+                    "collapseMedia": string;
+                    /**
+                     * 特定の MFC を含むノート
+                     */
+                    "collapseMfm": string;
+                    /**
+                     * 一度見た返信
+                     */
+                    "collapseReply": string;
+                    /**
+                     * ノートを離して表示
+                     */
+                    "gap": string;
+                    /**
+                     * ノートの間隔
+                     */
+                    "noteSpacing": string;
+                    /**
+                     * デッキで吹き出しを表示
+                     */
+                    "bubble": string;
+                    /**
+                     * 日時の表示
+                     */
+                    "absTimeMode": string;
+                    /**
+                     * サーバー情報
+                     */
+                    "ticker": string;
+                    /**
+                     * ユーザーのアイコン
+                     */
+                    "showAvatar": string;
+                    /**
+                     * ニックネーム機能
+                     */
+                    "nickname": string;
+                    /**
+                     * 閲覧注意の内容を常に表示
+                     */
+                    "alwaysCw": string;
+                    /**
+                     * 高度な MFC を表示
+                     */
+                    "advancedMfm": string;
+                    /**
+                     * 自動で展開
+                     */
+                    "urlExpand": string;
+                    /**
+                     * 埋め込みプレイヤーを自動再生
+                     */
+                    "urlAutoplay": string;
+                    /**
+                     * 返信
+                     */
+                    "btnReply": string;
+                    /**
+                     * リノート
+                     */
+                    "btnRenote": string;
+                    /**
+                     * 引用
+                     */
+                    "btnQuote": string;
+                    /**
+                     * リアクション
+                     */
+                    "btnReact": string;
+                    /**
+                     * クリップ
+                     */
+                    "btnClip": string;
+                    /**
+                     * 公開範囲をコピー
+                     */
+                    "btnCopyVis": string;
+                    /**
+                     * もっと！
+                     */
+                    "btnMore": string;
+                    /**
+                     * 詳細表示
+                     */
+                    "btnDetail": string;
+                    /**
+                     * 返信の一覧にもボタンを表示
+                     */
+                    "btnSub": string;
+                    /**
+                     * マウスを重ねたときだけボタンを表示
+                     */
+                    "hoverOnly": string;
+                    /**
+                     * リノートと引用を別のボタンにする
+                     */
+                    "separateQuote": string;
+                    /**
+                     * リノートの前に確認
+                     */
+                    "renoteConfirm": string;
+                    /**
+                     * リノート時に公開範囲を選択
+                     */
+                    "renoteVisOpt": string;
+                    /**
+                     * ノートの詳細を開く操作
+                     */
+                    "noteClick": string;
+                    /**
+                     * メディアの表示
+                     */
+                    "nsfw": string;
+                    /**
+                     * 開く操作
+                     */
+                    "nsfwOpen": string;
+                    /**
+                     * 開く前に確認
+                     */
+                    "nsfwConfirm": string;
+                    /**
+                     * センシティブであることを強調
+                     */
+                    "nsfwMark": string;
+                    /**
+                     * 画像が1枚のときの高さ
+                     */
+                    "oneImage": string;
+                    /**
+                     * サムネイルを元の画質で表示
+                     */
+                    "rawThumb": string;
+                    /**
+                     * 新しいタブで開く
+                     */
+                    "imgNewTab": string;
+                    /**
+                     * メディアタブをグリッドで表示
+                     */
+                    "mediaGrid": string;
+                    /**
+                     * ブラウザーのプレイヤーを使用
+                     */
+                    "nativePlayer": string;
+                    /**
+                     * 「最新のノートです」を表示
+                     */
+                    "latestText": string;
+                    /**
+                     * 新しいノートのアニメーション
+                     */
+                    "newNoteAnim": string;
+                    /**
+                     * 従来の Misskey 風の間隔
+                     */
+                    "classicSpacing": string;
+                    /**
+                     * 狭い画面でも日付を表示
+                     */
+                    "dateMobile": string;
+                    /**
+                     * 本文を離して表示
+                     */
+                    "bodyGap": string;
+                    /**
+                     * 返信先のノートを表示
+                     */
+                    "replyTarget": string;
+                    /**
+                     * 返信先のノートを半透明で表示
+                     */
+                    "replyHalf": string;
+                    /**
+                     * ネコ語に変換して表示
+                     */
+                    "nyaize": string;
+                    /**
+                     * 返信を自動で読み込む
+                     */
+                    "autoReplies": string;
+                    /**
+                     * 会話を自動で読み込む
+                     */
+                    "autoConv": string;
+                    /**
+                     * 代替テキストがない画像を知らせる
+                     */
+                    "altNotice": string;
+                };
+                "_short": {
+                    /**
+                     * 続きを自動で読み込む
+                     */
+                    "infinite": string;
+                    /**
+                     * リノートを折りたたむ
+                     */
+                    "collapseRenote": string;
+                    /**
+                     * リノート
+                     */
+                    "fRenote": string;
+                    /**
+                     * ほかの人への返信
+                     */
+                    "fReply": string;
+                    /**
+                     * センシティブ
+                     */
+                    "fNsfw": string;
+                    /**
+                     * ネコのみ
+                     */
+                    "fCats": string;
+                    /**
+                     * 日時
+                     */
+                    "absTimeMode": string;
+                    /**
+                     * 間隔
+                     */
+                    "noteSpacing": string;
+                    /**
+                     * ノートを離す
+                     */
+                    "gap": string;
+                    /**
+                     * 高度な MFC
+                     */
+                    "advancedMfm": string;
+                    /**
+                     * アイコン
+                     */
+                    "showAvatar": string;
+                    /**
+                     * ニックネーム
+                     */
+                    "nickname": string;
+                    /**
+                     * メディア
+                     */
+                    "collapseMedia": string;
+                    /**
+                     * 特定の MFC
+                     */
+                    "collapseMfm": string;
+                    /**
+                     * 見た返信
+                     */
+                    "collapseReply": string;
+                    /**
+                     * 閲覧注意を常に開く
+                     */
+                    "alwaysCw": string;
+                    /**
+                     * プレビューを展開
+                     */
+                    "urlExpand": string;
+                    /**
+                     * 自動再生
+                     */
+                    "urlAutoplay": string;
+                    /**
+                     * 詳細表示ボタン
+                     */
+                    "btnDetail": string;
+                    /**
+                     * 返信の一覧にも表示
+                     */
+                    "btnSub": string;
+                    /**
+                     * 重ねたときだけ表示
+                     */
+                    "hoverOnly": string;
+                    /**
+                     * 引用を別のボタンに
+                     */
+                    "separateQuote": string;
+                    /**
+                     * 公開範囲を選択
+                     */
+                    "renoteVisOpt": string;
+                    /**
+                     * センシティブ
+                     */
+                    "nsfw": string;
+                    /**
+                     * センシティブを開く操作
+                     */
+                    "nsfwOpen": string;
+                    /**
+                     * 強調表示
+                     */
+                    "nsfwMark": string;
+                    /**
+                     * 1枚の画像
+                     */
+                    "oneImage": string;
+                    /**
+                     * 元の画質
+                     */
+                    "rawThumb": string;
+                    /**
+                     * ブラウザーのプレイヤー
+                     */
+                    "nativePlayer": string;
+                    /**
+                     * 新しいノートの現れ方
+                     */
+                    "newNoteAnim": string;
+                    /**
+                     * Misskey 風の間隔
+                     */
+                    "classicSpacing": string;
+                    /**
+                     * 狭い画面でも日付
+                     */
+                    "dateMobile": string;
+                    /**
+                     * 「最新のノートです」
+                     */
+                    "latestText": string;
+                    /**
+                     * 返信先を表示
+                     */
+                    "replyTarget": string;
+                    /**
+                     * 返信先を薄く
+                     */
+                    "replyHalf": string;
+                    /**
+                     * 本文の余白
+                     */
+                    "bodyGap": string;
+                    /**
+                     * ネコ語
+                     */
+                    "nyaize": string;
+                    /**
+                     * 代替テキストの確認
+                     */
+                    "altNotice": string;
+                };
+                "_options": {
+                    /**
+                     * 標準
+                     */
+                    "standard": string;
+                    /**
+                     * 件数を表示
+                     */
+                    "count": string;
+                    /**
+                     * 表示しない
+                     */
+                    "hide": string;
+                    /**
+                     * 省略しない
+                     */
+                    "collapseNone": string;
+                    /**
+                     * 一度見たもの
+                     */
+                    "collapseSeen": string;
+                    /**
+                     * 全て
+                     */
+                    "collapseAll": string;
+                    /**
+                     * 広い
+                     */
+                    "wide": string;
+                    /**
+                     * 相対
+                     */
+                    "relative": string;
+                    /**
+                     * 相対（日数）
+                     */
+                    "relativeDays": string;
+                    /**
+                     * 時刻
+                     */
+                    "time": string;
+                    /**
+                     * 非表示
+                     */
+                    "tickerNone": string;
+                    /**
+                     * リモートのみ
+                     */
+                    "tickerRemote": string;
+                    /**
+                     * 常に表示
+                     */
+                    "tickerAlways": string;
+                    /**
+                     * なし
+                     */
+                    "clickNone": string;
+                    /**
+                     * クリック
+                     */
+                    "click": string;
+                    /**
+                     * ダブルクリック
+                     */
+                    "doubleClick": string;
+                    /**
+                     * センシティブのみ隠す
+                     */
+                    "hideSensitive": string;
+                    /**
+                     * すべて隠す
+                     */
+                    "hideAll": string;
+                    /**
+                     * 隠さない
+                     */
+                    "hideNone": string;
+                    /**
+                     * 全体
+                     */
+                    "fullHeight": string;
+                    /**
+                     * 上からスライド
+                     */
+                    "fromTop": string;
+                    /**
+                     * 左からスライド
+                     */
+                    "fromLeft": string;
+                    /**
+                     * 右からスライド
+                     */
+                    "fromRight": string;
+                    /**
+                     * ランダム
+                     */
+                    "random": string;
+                };
+            };
+        };
         "_settingsRedesign": {
             /**
              * 設定の内容へ移動
