@@ -29,6 +29,14 @@ function isApiError(e: unknown): boolean {
 	return e != null && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string';
 }
 
+/** 取得のエラーのうち、承認とは関係なく、しばらくすると直りうるもの（サーバーの内部エラーと、回数の制限） */
+const TEMPORARY_ERRORS = ['5d37dbcb-891e-41ca-a3d6-e690c97775ac', '22d05606-fbcf-421a-a2db-b32610dcfd1b', 'd5826d14-3982-4d2e-8011-b9e9f02499ef'];
+
+/** 待つのをやめるエラーか。承認した結果はサーバーに残っているので、一時的な失敗では、通信の失敗と同じく期限まで取りに行く */
+function isFinalError(e: unknown): boolean {
+	return isApiError(e) && !TEMPORARY_ERRORS.includes((e as { id: string }).id);
+}
+
 type Poll = { sentAt: number; timer: number | null };
 
 export function useConcrntApproval<R extends { status: string }>(o: {
@@ -126,7 +134,7 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 		if (current !== entry) return;
 		if (entry.timer != null) window.clearTimeout(entry.timer);
 		current = null;
-		if ('e' in out && isApiError(out.e)) {
+		if ('e' in out && isFinalError(out.e)) {
 			finish('settled');
 			o.onError(out.e);
 			return;
@@ -134,7 +142,7 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 		afterNotYet(entry);
 	}
 
-	// まだ承認されていない、または通信の失敗。期限のあとに送った取得だけが最後の 1 回になる。
+	// まだ承認されていない、または通信などの一時的な失敗。期限のあとに送った取得だけが最後の 1 回になる。
 	function afterNotYet(entry: Poll): void {
 		if (entry.sentAt >= deadline) {
 			updateRemaining();

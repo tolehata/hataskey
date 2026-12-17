@@ -148,6 +148,39 @@ describe('useConcrntApproval の結果とエラー', () => {
 		a.stop();
 	});
 
+	test.each([
+		['サーバーの内部エラー', '5d37dbcb-891e-41ca-a3d6-e690c97775ac'],
+		['回数の制限（ログインの API）', '22d05606-fbcf-421a-a2db-b32610dcfd1b'],
+		['回数の制限（ふつうの API）', 'd5826d14-3982-4d2e-8011-b9e9f02499ef'],
+	])('%s は「まだ」と同じに扱い、間隔を変えずに取り続け、承認されていれば結果を使う', async (_, id) => {
+		let next: () => R = () => { throw Object.assign(new Error('x'), { id }); };
+		const poll = vi.fn(async () => next());
+		const { a, onError, onResult } = setup(poll);
+		await a.begin();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(poll).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1999);
+		expect(poll).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(6001);
+		expect(poll).toHaveBeenCalledTimes(5);
+		expect(a.phase.value).toBe('waiting');
+		next = () => ({ status: 'denied' });
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(onResult).toHaveBeenCalledExactlyOnceWith({ status: 'denied' });
+		expect(onError).not.toHaveBeenCalled();
+	});
+
+	test('サーバーの内部エラーが期限まで続いたら、期限切れにする', async () => {
+		const poll = vi.fn(async () => { throw Object.assign(new Error('x'), { id: '5d37dbcb-891e-41ca-a3d6-e690c97775ac' }); });
+		const { a, onError } = setup(poll as never);
+		await a.begin();
+		await vi.advanceTimersByTimeAsync(303_000);
+		expect(a.phase.value).toBe('expired');
+		expect(onError).not.toHaveBeenCalled();
+		// 2 秒おきの 150 回と、期限のあとの 1 回
+		expect(poll.mock.calls.length).toBeLessThanOrEqual(152);
+	});
+
 	test('API のエラー（id あり）は onError を呼んで止まる', async () => {
 		const err = Object.assign(new Error('x'), { id: 'e03a5f46-d309-4865-9b69-56282d94e1eb', code: 'SUSPENDED' });
 		const poll = vi.fn(async () => { throw err; });

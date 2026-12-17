@@ -23,6 +23,7 @@ const EXPIRED = '844e17d8-d336-4e51-b4c8-261573aec72c';
 const PROOF_EXPIRED = 'eb3ea5f0-0356-4771-824d-01361da2e05b';
 const UNAVAILABLE = 'b15a57c7-50dd-474d-a475-1e964d32878b';
 const RATE_LIMIT = '22d05606-fbcf-421a-a2db-b32610dcfd1b';
+const INTERNAL = '5d37dbcb-891e-41ca-a3d6-e690c97775ac';
 const SUSPENDED = 'e03a5f46-d309-4865-9b69-56282d94e1eb';
 const WRONG_TOTP = 'cdf1235b-ac71-46d4-a3a6-84ccce48df6f';
 
@@ -363,7 +364,16 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 		}
 	});
 
-	test.each([RATE_LIMIT, UNAVAILABLE])('待っている間のエラー %s も同じ画面で終わる', async id => {
+	test.each([RATE_LIMIT, INTERNAL])('待っている間の一時的なエラー %s では終わらせず、次の取得でログインする', async id => {
+		const onLogin = vi.fn();
+		const { container } = await openConcrnt({ onLogin }, [{ id }, { status: 'signed-in', signinResponse: success, returnTo: '/', mode: 'switch' }]);
+		expect(has(container, copy.qrTitle)).toBe(true);
+		await settle(2000);
+		expect(onLogin).toHaveBeenCalledExactlyOnceWith(success);
+		expect(mocks.alert).not.toHaveBeenCalled();
+	});
+
+	test.each([UNAVAILABLE])('待っている間のエラー %s も同じ画面で終わる', async id => {
 		const { container } = await openConcrnt({}, [{ id }]);
 		expect(has(container, copy.startFailed)).toBe(true);
 		expect(mocks.alert).not.toHaveBeenCalled();
