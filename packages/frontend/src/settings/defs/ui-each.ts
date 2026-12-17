@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, ref } from 'vue';
 import { currentUiId, uiName } from '../current-ui.js';
 import { prefSync } from '../pref-sync.js';
 import { isSame } from '../same.js';
@@ -11,6 +11,8 @@ import { local, pizzax } from '../server-stores.js';
 import { pref } from '../stores.js';
 import { uiC, vInvisible, vPref, vQuality, vRings, vSavedQuality, vTimeHour, vTimeMode } from '../v-store.js';
 import { once, panel, setting, words } from './define.js';
+import { postDefs } from './post.js';
+import type { Ref } from 'vue';
 import type { VRings } from '../v-store.js';
 import type { SettingDef, UiId } from '../types.js';
 import type { VPrefs, VSavedQuality } from '@/ui/virtual/world-types.js';
@@ -66,9 +68,21 @@ function resetOf(key: string, ui: UiId, defs: readonly SettingDef[]): SettingDef
 }
 
 // #region Hataskey UI
-/** チュートリアルは、出ているデッキの上を指して進む */
+/** 窓の幅。初めて読まれてから、変わるのを追う（ui/simple.vue と同じく resize で） */
+let windowWidth: Ref<number> | null = null;
+
+function widthOfWindow(): number {
+	if (windowWidth == null) {
+		const width = ref(window.innerWidth);
+		window.addEventListener('resize', () => { width.value = window.innerWidth; }, { passive: true });
+		windowWidth = width;
+	}
+	return windowWidth.value;
+}
+
+/** チュートリアルは、出ているデッキの上を指して進む。デッキを出す幅は ui/simple.vue の DESKTOP_THRESHOLD */
 function isDeckShown(): boolean {
-	return currentUiId() === 'simple' && prefer.r['simpleUi.deckMode'].value && (deckIgnoreWidth.value || window.innerWidth >= 1100);
+	return currentUiId() === 'simple' && prefer.r['simpleUi.deckMode'].value && (deckIgnoreWidth.value || widthOfWindow() >= 1100);
 }
 
 const simple: SettingDef[] = [
@@ -157,7 +171,7 @@ const s: SettingDef[] = [
 	}),
 	setting({
 		key: 'sLive', page, label: names.sLive, kind: 'switch', origin: 'hataskey',
-		store: local({ read: () => hk3Live.value, write: setHk3Live, initial: true }),
+		store: local({ read: () => hk3Live.value, write: setHk3Live, initial: false }),
 		aliases: words(aliases.sLive, 'live realtime'),
 	}),
 	setting({
@@ -364,7 +378,8 @@ const misskey: SettingDef[] = [
 		aliases: words(aliases.deckLook, 'deck column gap'),
 	}),
 	setting({
-		key: 'dkMain', page, label: i18n.ts._deck.alwaysShowMainColumn, kind: 'switch',
+		// メインカラムは、開くときの値で並べる
+		key: 'dkMain', page, label: i18n.ts._deck.alwaysShowMainColumn, kind: 'switch', after: ['reload'],
 		store: pref('deck.alwaysShowMainColumn'),
 		aliases: ['deck main column'],
 	}),
@@ -388,6 +403,7 @@ const misskey: SettingDef[] = [
 
 export const uiEachDefs: readonly SettingDef[] = [
 	...simple, resetOf('hReset', 'simple', simple),
-	...s, resetOf('sReset', 's', s),
+	// 投稿フォームの位置（sFormPos）は「投稿」にも添えるので defs/post.ts にあるが、UI S の項目として一緒に戻す
+	...s, resetOf('sReset', 's', [...s, postDefs.find(d => d.key === 'sFormPos')!]),
 	...c, ...v, ...misskey,
 ];

@@ -57,6 +57,7 @@ import SetRows from '@/components/settings-hub/SetRows.vue';
 import SetUiCards from '@/components/settings-hub/SetUiCards.vue';
 import { i18n } from '@/i18n.js';
 import { allUis, currentUiId, groupsFor, hasShownRows, isPageShown, isUiAvailable, uiName } from '@/settings/catalog.js';
+import { loadUiC } from '@/settings/v-store.js';
 
 const props = defineProps<{
 	category: SettingCategory;
@@ -123,7 +124,11 @@ onMounted(() => {
 	showTab('instant');
 });
 onBeforeUnmount(() => observer.disconnect());
-watch([() => props.page, () => props.viewedUi] as const, ([page, viewed]) => { void page.onShown?.(viewed); }, { immediate: true });
+watch(() => props.page, page => { void page.onShown?.(props.viewedUi); }, { immediate: true });
+// 「設定する UI」を替えたときは、ページの問い合わせはやり直さず、サーバーにある UI C の値だけを読む
+watch(() => props.viewedUi, viewed => {
+	if (viewed === 'c' && props.page.groups.some(group => group.ui === 'c')) void loadUiC();
+});
 watch(() => props.page, () => {
 	placeKnob();
 	showTab('smooth');

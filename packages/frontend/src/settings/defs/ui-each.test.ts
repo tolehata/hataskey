@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createApp, h, nextTick, reactive, ref, shallowRef } from 'vue';
+import { computed, createApp, h, nextTick, reactive, ref, shallowRef } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPreferFixture } from '../test-fixtures.js';
 import type { Component } from 'vue';
@@ -57,6 +57,8 @@ const { groupsFor, hasRowOf, isSettingShown, pageOf, settingCategories, settingD
 const { createSettingChanger, settingChangerKey } = await import('../change.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const devicePrefs = await import('@/utility/hatasaba-device-prefs.js');
+const { uiEachDefs } = await import('./ui-each.js');
+const { isSame } = await import('../same.js');
 const { liveV } = await import('@/ui/virtual/data/live.js');
 const { vStorage } = await import('@/ui/virtual/data/prefs.js');
 const { loadPrefs, savePrefs } = await import('@/ui/virtual/logic/prefs.js');
@@ -101,7 +103,7 @@ afterEach(async () => {
 	devicePrefs.setDeckIgnoreWidth(false);
 	devicePrefs.setTabSwipeEnabled(true);
 	devicePrefs.setHk3DeckMode(false);
-	devicePrefs.setHk3Live(true);
+	devicePrefs.setHk3Live(false);
 	devicePrefs.setHataskeyUiSDisplaySize('standard');
 	window.localStorage.clear();
 });
@@ -160,6 +162,23 @@ async function mount(component: Component, props: Record<string, unknown>): Prom
 }
 
 const mountRows = (ui: UiId) => mount(SetRows, { rows: groupsFor(page, ui).flatMap(group => group.rows), anyUi: true });
+
+describe('初期値', () => {
+	// ファイルの初めに置く。端末の値は、何も保存されていない localStorage から読んだまま
+	test('何も保存されていない端末では、どの項目も初期値のままで、初期値に戻すは押せない', () => {
+		const differ = uiEachDefs.filter(d => d.store != null && d.resettable !== false && !isSame(d.store.get(), d.store.initial())).map(d => d.key);
+		expect(differ).toEqual([]);
+		expect([def('hReset').enabled!(), def('sReset').enabled!()]).toEqual([false, false]);
+	});
+
+	test('端末に置く値の初期値は、画面が何も保存されていないときに使う値と同じ', async () => {
+		window.localStorage.clear();
+		vi.resetModules();
+		const fresh = await import('@/utility/hatasaba-device-prefs.js');
+		const actual = { deckForce: fresh.deckIgnoreWidth.value, tabSwipe: fresh.tabSwipeEnabled.value, sSize: fresh.hataskeyUiSDisplaySize.value, sMode: fresh.hk3DeckMode.value, sLive: fresh.hk3Live.value };
+		expect(Object.fromEntries(Object.keys(actual).map(key => [key, def(key).store!.initial()]))).toEqual(actual);
+	});
+});
 
 describe('ページ', () => {
 	test('付表の 44 の鍵が、定義とページの両方にあり、その UI の組に入る', () => {
@@ -229,6 +248,14 @@ describe('初期値に戻す', () => {
 		expect(valueOf('sSize')).toBe('standard');
 	});
 
+	test('UI S の初期値に戻すは、投稿フォームの位置も戻す', async () => {
+		await change('sFormPos', 'top');
+		expect(def('sReset').enabled!()).toBe(true);
+		await def('sReset').run!({ changer });
+		expect(mocks.os.confirm.mock.calls[0][0].text).toContain('1 件');
+		expect(valueOf('sFormPos')).toBe('bottom');
+	});
+
 	test('変わる物が無ければ押せず、確認も出ない', async () => {
 		const root = await mountRows('s');
 		expect(root.querySelector<HTMLButtonElement>('[data-setting="sReset"] button')!.disabled).toBe(true);
@@ -237,10 +264,10 @@ describe('初期値に戻す', () => {
 	});
 
 	test('行のボタンからも、受け口を渡して動く', async () => {
-		await change('sLive', false);
+		await change('sLive', true);
 		const root = await mountRows('s');
 		root.querySelector<HTMLButtonElement>('[data-setting="sReset"] button')!.click();
-		await vi.waitFor(() => expect(devicePrefs.hk3Live.value).toBe(true));
+		await vi.waitFor(() => expect(devicePrefs.hk3Live.value).toBe(false));
 	});
 });
 
@@ -258,14 +285,36 @@ describe('Hataskey UI', () => {
 		await prefer.commit('simpleUi.deckMode', false);
 		expect(enabled()).toBe(false);
 	});
+
+	test('デッキのチュートリアルを押せるかは、窓の幅を追う', async () => {
+		const width = (px: number) => {
+			Object.defineProperty(window, 'innerWidth', { value: px, configurable: true });
+			window.dispatchEvent(new Event('resize'));
+		};
+		const original = window.innerWidth;
+		width(1280);
+		await prefer.commit('simpleUi.deckMode', true);
+		const enabled = computed(() => def('deckTutorial').enabled!());
+		expect(enabled.value).toBe(true);
+		width(800);
+		expect(enabled.value).toBe(false);
+		width(1280);
+		expect(enabled.value).toBe(true);
+		width(original);
+	});
+
+	test('メニューを画面上部に表示は、デッキでも効くので、見出しの無い組に置く', () => {
+		const group = groupsFor(page, 'simple').find(g => JSON.stringify(g.rows).includes('"topMenu"'))!;
+		expect(group.title).toBeUndefined();
+	});
 });
 
 describe('Hataskey UI S', () => {
 	test('表示形式とリアルタイムは、開いている UI S と同じ値を変える', async () => {
 		await change('sMode', true);
-		await change('sLive', false);
-		expect([devicePrefs.hk3DeckMode.value, devicePrefs.hk3Live.value]).toEqual([true, false]);
-		expect([window.localStorage.getItem('hataskeyUi3DeckMode'), window.localStorage.getItem('hataskeyUi3Live')]).toEqual(['true', 'false']);
+		await change('sLive', true);
+		expect([devicePrefs.hk3DeckMode.value, devicePrefs.hk3Live.value]).toEqual([true, true]);
+		expect([window.localStorage.getItem('hataskeyUi3DeckMode'), window.localStorage.getItem('hataskeyUi3Live')]).toEqual(['true', 'true']);
 	});
 
 	test('端末に書けなければ失敗を知らせ、値を戻す', async () => {
@@ -383,6 +432,10 @@ describe('Hataskey UI V', () => {
 });
 
 describe('Misskey UI', () => {
+	test('メインカラムを常に表示は、開いている画面には再読み込みのあとで効く', () => {
+		expect(def('dkMain').after).toEqual(['reload']);
+	});
+
 	test('メニューの表示は、以前からの保存先に書く', async () => {
 		await change('menuDisplay', 'sideIcon');
 		expect(store.s.menuDisplay).toBe('sideIcon');

@@ -108,6 +108,10 @@ const each: SettingPage = {
 		if (viewed === 'c') await loadUiC();
 	},
 	groups: [{
+		// 通常表示とデッキのどちらでも効く
+		ui: 'simple',
+		rows: [{ as: 'tiles', items: [{ key: 'topMenu', icon: 'ti ti-layout-navbar', label: short.topMenu }] }],
+	}, {
 		ui: 'simple', title: i18n.ts.deck,
 		rows: [{
 			as: 'tiles', items: [
@@ -128,7 +132,6 @@ const each: SettingPage = {
 		ui: 'simple', title: i18n.ts._hata._hatasabaUi._simple.standardView,
 		rows: [{
 			as: 'tiles', items: [
-				{ key: 'topMenu', icon: 'ti ti-layout-navbar', label: short.topMenu },
 				{ key: 'tabSwipe', icon: 'ti ti-arrows-horizontal', label: short.tabSwipe },
 				{ key: 'pageHeader', icon: 'ti ti-text-caption', label: short.pageHeader },
 			],

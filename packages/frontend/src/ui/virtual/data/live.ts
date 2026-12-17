@@ -28,26 +28,34 @@ export const liveV: ShallowRef<LiveV | null> = shallowRef(null);
 
 /**
  * 保存されている値を読み直して、変えた分だけを重ねて書く。画面が持っている値をそのまま書くと、ほかのタブで変えた値を古い値で消してしまう。
- * 返した関数の before は、変える前の画面の値。保存できなかった分は、次に書くときにもう一度重ねる
+ * 返した関数の before は、変える前の画面の値。保存できなかった鍵は、次に書くときにもう一度重ねる（その間にほかで書かれた鍵は、ほかの値を残す）
  */
 export function createPrefsWriter(): (before: Readonly<VPrefs>, patch: Partial<VPrefs>) => void {
+	/** まだ書けていない値と、書けなかったときの保存先の値 */
 	let unsaved: Partial<VPrefs> = {};
+	let seen: Partial<VPrefs> = {};
 	return (before, patch) => {
 		const saved = loadPrefs(vStorage) as VPrefs;
+		const retry = Object.fromEntries(keysOf(unsaved).filter(key => same(saved[key], seen[key])).map(key => [key, unsaved[key]])) as Partial<VPrefs>;
 		const changed = { ...patch };
 		// 時間は 2 つの値の組。止めていない間の時刻は、画面の古い値かもしれないので、変えていなければ保存されている物を残す
 		if (patch.time != null && patch.time.mode !== 'fixed' && patch.time.hour === before.time.hour) {
-			changed.time = { mode: patch.time.mode, hour: (unsaved.time ?? saved.time).hour };
+			changed.time = { mode: patch.time.mode, hour: (retry.time ?? saved.time).hour };
 		}
-		unsaved = { ...unsaved, ...changed };
-		const next = { ...saved, ...unsaved };
+		const next = { ...saved, ...retry, ...changed };
 		savePrefs(vStorage, next);
-		if (isSaved(next)) unsaved = {};
+		// savePrefs は失敗を知らせないので、読み直して比べる
+		const after = loadPrefs(vStorage) as VPrefs;
+		const failed = keysOf({ ...retry, ...changed }).filter(key => !same(after[key], next[key]));
+		unsaved = Object.fromEntries(failed.map(key => [key, next[key]])) as Partial<VPrefs>;
+		seen = Object.fromEntries(failed.map(key => [key, after[key]])) as Partial<VPrefs>;
 	};
 }
 
-/** savePrefs は失敗を知らせないので、読み直して比べる */
-function isSaved(prefs: VPrefs): boolean {
-	const saved = loadPrefs(vStorage) as VPrefs;
-	return (Object.keys(saved) as (keyof VPrefs)[]).every(key => JSON.stringify(saved[key]) === JSON.stringify(prefs[key]));
+function keysOf(prefs: Partial<VPrefs>): (keyof VPrefs)[] {
+	return Object.keys(prefs) as (keyof VPrefs)[];
+}
+
+function same(a: unknown, b: unknown): boolean {
+	return JSON.stringify(a) === JSON.stringify(b);
 }

@@ -14,14 +14,15 @@ import type { SettingDef, SettingStore, UiId } from '@/settings/types.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 
 const holder = vi.hoisted(() => ({ prefer: null as unknown }));
-const mocks = vi.hoisted(() => ({ me: { policies: { canUseUiC: false } }, mainRouter: { pushByPath: vi.fn(), replaceByPath: vi.fn() }, shown: vi.fn(async () => {}) }));
+const mocks = vi.hoisted(() => ({ me: { policies: { canUseUiC: false } }, mainRouter: { pushByPath: vi.fn(), replaceByPath: vi.fn() }, shown: vi.fn(async () => {}), api: vi.fn(async (_endpoint: string) => ({ layout: null })) }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
 vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), actions: vi.fn(), select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
 vi.mock('@/i.js', () => ({ $i: mocks.me, iAmAdmin: true }));
-vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn(async () => []) }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (endpoint: string) => mocks.api(endpoint) }));
+vi.mock('@/ui/chat/workspace.js', async () => ({ workspace: (await import('vue')).shallowRef(null), editWorkspace: vi.fn() }));
 vi.mock('@/utility/idb-proxy.js', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => undefined) }));
 vi.mock('@/utility/unison-reload.js', () => ({ unisonReload: vi.fn() }));
 vi.mock('broadcast-channel', () => ({
@@ -101,6 +102,7 @@ let unmount = () => {};
 
 beforeEach(async () => {
 	mocks.shown.mockClear();
+	mocks.api.mockClear();
 	holder.prefer = await fixture.boot();
 	mocks.me.policies.canUseUiC = false;
 	setActiveUi('hataskey3');
@@ -182,7 +184,8 @@ describe('設定する UI', () => {
 		await settle();
 		expect(viewed()).toBe('simple');
 		expect(shown()).toEqual(['common', 'forSimple']);
-		expect(mocks.shown.mock.calls).toEqual([['s'], ['simple']]);
+		// UI を替えても、ページの問い合わせはやり直さない
+		expect(mocks.shown.mock.calls).toEqual([['s']]);
 		for (const path of ['/settings/mute/words', `/settings/${PAGE}`]) {
 			router.pushByPath(path, 'forcePage');
 			await settle();
@@ -208,6 +211,19 @@ describe('設定する UI', () => {
 		await settle();
 		await leaveAndReturn();
 		expect(main().scrollTop).toBe(0);
+	});
+
+	test('UI C を選んだときだけ、サーバーにある UI C の値を読む', async () => {
+		mocks.me.policies.canUseUiC = true;
+		await mount(`/settings/${PAGE}`);
+		const asked = () => mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/ui-c/get');
+		tab('simple').click();
+		await settle();
+		expect(asked()).toHaveLength(0);
+		tab('c').click();
+		await settle();
+		expect(asked()).toHaveLength(1);
+		expect(mocks.shown.mock.calls).toEqual([['s']]);
 	});
 
 	test('タブは、切り替わる中身を指す', async () => {
