@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
-import { createPreferFixture } from './test-fixtures.js';
+import { copy, createPreferFixture } from './test-fixtures.js';
 import type { PreferencesManager } from '@/preferences/manager.js';
 import type { SettingAfter, SettingDef, SettingStore } from './types.js';
 
@@ -369,6 +369,47 @@ describe('失敗したとき', () => {
 		await changing;
 		expect(a.get()).toBe('x');
 		expect([...c.saving.value]).toEqual([]);
+	});
+});
+
+// 設定を開き直したときや、ウィンドウで開いた設定では、changer が別になる
+describe('失敗が届く前に、ほかの所で変えていたとき', () => {
+	test('別の画面で変えた値を残し、失敗だけを知らせる', async () => {
+		const a = fakeItem('a', 'x');
+		const first = a.defer();
+		const changing = c.change(a.def, 'y');
+		await createSettingChanger().change(a.def, 'z');
+		first.reject();
+		await changing;
+		expect(a.get()).toBe('z');
+		expect(a.writes).toEqual(['y', 'z']);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', key: 'a' });
+		expect(c.notice.value!.retry).toBeUndefined();
+		expect([...c.saving.value]).toEqual([]);
+	});
+
+	test('「元に戻す」の失敗でも、別の画面で変えた値を残す', async () => {
+		const a = fakeItem('a', 'x');
+		await c.change(a.def, 'y');
+		const undo = a.defer();
+		const undoing = c.notice.value!.undo!();
+		await createSettingChanger().change(a.def, 'z');
+		undo.reject();
+		await undoing;
+		expect(a.get()).toBe('z');
+	});
+
+	test('ほかのタブが別のプロファイルを取り込んでいたら、取り込んだ値を残す', async () => {
+		expect(prefer.s.instanceTicker).toBe('remote');
+		const imported = copy(fixture.saved!);
+		imported.id = 'imported-in-another-tab';
+		imported.preferences.instanceTicker = [[{}, 'always', {}]];
+		fixture.saved = imported;
+		muteErrors();
+		await c.change(def('ticker'), 'none');
+		expect(prefer.s.instanceTicker).toBe('always');
+		expect(fixture.saved.preferences.instanceTicker[0][1]).toBe('always');
+		expect(c.notice.value).toMatchObject({ kind: 'failed' });
 	});
 });
 

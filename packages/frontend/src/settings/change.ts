@@ -48,10 +48,16 @@ type ItemState = {
 	saved: {
 		op: number;
 		restore: Write;
+		/** restore で戻したときに見える値 */
+		value: unknown;
 		/** 保存はできたが、次の操作が始まっていたので「変更のあとにすること」をまだしていない */
 		unapplied: boolean;
 	} | null;
 };
+
+function isSame(a: unknown, b: unknown): boolean {
+	return deepEqual(a as Parameters<typeof deepEqual>[0], b as Parameters<typeof deepEqual>[1]);
+}
 
 /** その場で投げた誤りも reject にする。write は呼んだ時点で動く */
 async function attempt(write: Write): Promise<void> {
@@ -128,8 +134,8 @@ export function createSettingChanger(): SettingChanger {
 		saving.value = next;
 	}
 
-	/** 変更も「元に戻す」も同じ 1 つの操作として扱う。端末の値は、呼んだ時点で write が変える */
-	async function run(def: SettingDef, store: SettingStore<unknown>, write: Write, kind: 'change' | 'undo'): Promise<void> {
+	/** 変更も「元に戻す」も同じ 1 つの操作として扱う。端末の値は、呼んだ時点で write が value に変える */
+	async function run(def: SettingDef, store: SettingStore<unknown>, write: Write, value: unknown, kind: 'change' | 'undo'): Promise<void> {
 		const op = ++lastOp;
 		const item: ItemState = items.get(def.key) ?? { latest: 0, running: 0, saved: null };
 		items.set(def.key, item);
@@ -139,12 +145,12 @@ export function createSettingChanger(): SettingChanger {
 		clearItem(def.key);
 
 		/** あとからこの項目を変えていなければ続ける。通知のボタンはこれで、新しい値を上書きしない */
-		const next = (nextWrite: Write, nextKind: typeof kind) => async () => {
-			if (op === item.latest) await run(def, store, nextWrite, nextKind);
+		const next = (nextWrite: Write, nextValue: unknown, nextKind: typeof kind) => async () => {
+			if (op === item.latest) await run(def, store, nextWrite, nextValue, nextKind);
 		};
 
 		try {
-			item.saved ??= { op: 0, restore: store.snapshot(), unapplied: false };
+			item.saved ??= { op: 0, restore: store.snapshot(), value: store.get(), unapplied: false };
 			const writing = attempt(write);
 			const written = store.snapshot();
 			let ok = true;
@@ -157,16 +163,22 @@ export function createSettingChanger(): SettingChanger {
 
 			const before = item.saved;
 			if (ok) {
-				if (op > before.op) item.saved = { op, restore: written, unapplied: op !== item.latest };
+				if (op > before.op) item.saved = { op, restore: written, value, unapplied: op !== item.latest };
 				if (op === item.latest) {
-					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', key: def.key, label: def.label, undo: next(before.restore, 'undo') });
+					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', key: def.key, label: def.label, undo: next(before.restore, before.value, 'undo') });
 					applied(def);
 				}
 			} else if (op === item.latest) {
-				item.saved = { op, restore: before.restore, unapplied: false };
+				// 別の画面やタブで変えたあと（プロファイルの取り込みを含む）なら、その値を残す。再試行も、その値を上書きするので出さない
+				if (!isSame(store.get(), value)) {
+					item.saved = { op, restore: store.snapshot(), value: store.get(), unapplied: false };
+					showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label });
+					return;
+				}
+				item.saved = { ...before, op, unapplied: false };
 				// 戻す書き込みも失敗することがある。端末の値はもう戻っていて、失敗も知らせるので、通知は足さない
 				const restoring = attempt(before.restore).catch(err => console.error(err));
-				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, retry: next(write, kind) });
+				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, retry: next(write, value, kind) });
 				if (before.unapplied) applied(def);
 				await restoring;
 			}
@@ -182,8 +194,8 @@ export function createSettingChanger(): SettingChanger {
 
 	async function change(def: SettingDef, value: unknown): Promise<void> {
 		const store: SettingStore<any> | null = def.store;
-		if (store == null || deepEqual(store.get(), value as Parameters<typeof deepEqual>[1])) return;
-		await run(def, store, () => store.set(value), 'change');
+		if (store == null || isSame(store.get(), value)) return;
+		await run(def, store, () => store.set(value), value, 'change');
 	}
 
 	async function reset(def: SettingDef): Promise<void> {
