@@ -123,7 +123,7 @@ onMounted(() => {
 	showTab('instant');
 });
 onBeforeUnmount(() => observer.disconnect());
-watch(() => props.page, page => { void page.onShown?.(); }, { immediate: true });
+watch([() => props.page, () => props.viewedUi] as const, ([page, viewed]) => { void page.onShown?.(viewed); }, { immediate: true });
 watch(() => props.page, () => {
 	placeKnob();
 	showTab('smooth');

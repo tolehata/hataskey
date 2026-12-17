@@ -51,7 +51,7 @@ vi.mock('@/router.js', async () => {
 
 const { DI } = await import('@/di.js');
 const { Nirax } = await import('@/lib/nirax.js');
-const { hasShownRows, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { currentUiId, groupsFor, hasShownRows, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { i18n } = await import('@/i18n.js');
 const { serverStore } = await import('@/settings/server-stores.js');
 const { staged } = await import('@/settings/staged.js');
@@ -926,7 +926,7 @@ test('どの UI でも、空のページと、見出しだけのまとまりを�
 		for (const page of settingCategories.flatMap(category => category.pages)) {
 			await mount(`/settings/${page.path}`);
 			const groups = [...root.querySelectorAll('[data-hub-group]')];
-			expect(groups, `${ui} ${page.path}`).toHaveLength(page.groups.filter(group => hasShownRows(group.rows)).length);
+			expect(groups, `${ui} ${page.path}`).toHaveLength(groupsFor(page, currentUiId()).filter(group => hasShownRows(group.rows, group.ui != null)).length);
 			expect(groups.length, `${ui} ${page.path}`).toBeGreaterThan(0);
 			for (const group of groups) expect(group.querySelector('button, input, textarea')).not.toBeNull();
 			unmount();

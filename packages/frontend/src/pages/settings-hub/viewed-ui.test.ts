@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 「設定する UI」で中身が替わるページ。本物のページはまだ無いので、仮の定義とページを「ミュートとブロック」に足して確かめる
+// 「設定する UI」で中身が替わるページ。仮の定義とページを「ミュートとブロック」に足して確かめる
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, shallowRef } from 'vue';
@@ -14,7 +14,7 @@ import type { SettingDef, SettingStore, UiId } from '@/settings/types.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 
 const holder = vi.hoisted(() => ({ prefer: null as unknown }));
-const mocks = vi.hoisted(() => ({ me: { policies: { canUseUiC: false } }, mainRouter: { pushByPath: vi.fn(), replaceByPath: vi.fn() } }));
+const mocks = vi.hoisted(() => ({ me: { policies: { canUseUiC: false } }, mainRouter: { pushByPath: vi.fn(), replaceByPath: vi.fn() }, shown: vi.fn(async () => {}) }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
@@ -66,19 +66,19 @@ vi.mock('@/settings/defs/mute.js', async importOriginal => {
 	return { ...original, muteDefs: [
 		...original.muteDefs,
 		item('common'), item('forSimple'), item('forS', { uis: ['s'] }), item('forC'),
-		item('vTime', { kind: 'segment', store: memory('auto'), uis: ['v'], options: ['auto', 'fixed'].map(value => ({ value, label: value })) }),
-		item('vHour'),
-		item('vQuality', { kind: 'nav', store: null, uis: ['v'], panel: async () => ({ render: () => null }) }),
+		item('vTimeSample', { kind: 'segment', store: memory('auto'), uis: ['v'], options: ['auto', 'fixed'].map(value => ({ value, label: value })) }),
+		item('vHourSample'),
+		item('vQualitySample', { kind: 'nav', store: null, uis: ['v'], panel: async () => ({ render: () => null }) }),
 	] };
 });
 vi.mock('@/settings/pages/mute.js', async importOriginal => {
 	const original = await importOriginal<typeof import('@/settings/pages/mute.js')>();
-	const each: SettingPage = { path: PAGE, label: '仮のページ', icon: 'ti ti-x', groups: [
+	const each: SettingPage = { path: PAGE, label: '仮のページ', icon: 'ti ti-x', onShown: mocks.shown, groups: [
 		{ rows: [tiles('common')] },
 		{ ui: 'simple', rows: [tiles('forSimple')] },
 		{ ui: 's', title: '仮の見出し', rows: [tiles('forS')] },
 		{ ui: 'c', rows: [tiles('forC')] },
-		{ ui: 'v', rows: [{ as: 'pictures', key: 'vTime' }, { as: 'reveal', when: 'vTime', equals: 'fixed', rows: [tiles('vHour')] }, { as: 'links', items: [{ key: 'vQuality', icon: 'ti ti-x' }] }] },
+		{ ui: 'v', rows: [{ as: 'pictures', key: 'vTimeSample' }, { as: 'reveal', when: 'vTimeSample', equals: 'fixed', rows: [tiles('vHourSample')] }, { as: 'links', items: [{ key: 'vQualitySample', icon: 'ti ti-x' }] }] },
 	] };
 	return { muteCategory: { ...original.muteCategory, pages: [...original.muteCategory.pages, each] } };
 });
@@ -100,10 +100,11 @@ let root: HTMLElement;
 let unmount = () => {};
 
 beforeEach(async () => {
+	mocks.shown.mockClear();
 	holder.prefer = await fixture.boot();
 	mocks.me.policies.canUseUiC = false;
 	setActiveUi('hataskey3');
-	await settingDefs.get('vTime')!.store!.reset();
+	await settingDefs.get('vTimeSample')!.store!.reset();
 });
 afterEach(() => {
 	unmount();
@@ -154,17 +155,17 @@ describe('定義', () => {
 	});
 
 	test('reveal は、親の値が equals と同じ間だけ開く', async () => {
-		const [time, hour] = ['vTime', 'vHour'].map(key => settingDefs.get(key)!);
-		expect([isRevealOpen('vTime', 'fixed'), canChangeSetting(hour)]).toEqual([false, false]);
+		const [time, hour] = ['vTimeSample', 'vHourSample'].map(key => settingDefs.get(key)!);
+		expect([isRevealOpen('vTimeSample', 'fixed'), canChangeSetting(hour)]).toEqual([false, false]);
 		await time.store!.set('fixed');
-		expect([isRevealOpen('vTime', 'fixed'), canChangeSetting(hour)]).toEqual([true, true]);
+		expect([isRevealOpen('vTimeSample', 'fixed'), canChangeSetting(hour)]).toEqual([true, true]);
 		// equals が無ければ、今までと同じ
-		expect(isRevealOpen('vTime')).toBe(false);
+		expect(isRevealOpen('vTimeSample')).toBe(false);
 	});
 
 	test('検索は、使用中でない UI の項目も、UI と一緒に出す', () => {
-		expect(searchSettings('仮のvTime')).toMatchObject([{ def: { key: 'vTime' }, ui: 'v', page: { path: PAGE } }]);
-		expect(searchSettings('Hataskey UI V').map(hit => hit.def.key)).toEqual(['vTime', 'vHour', 'vQuality']);
+		expect(searchSettings('仮のvTimeSample')).toMatchObject([{ def: { key: 'vTimeSample' }, ui: 'v', page: { path: PAGE } }]);
+		expect(searchSettings('Hataskey UI V').filter(hit => hit.page.path === PAGE).map(hit => hit.def.key)).toEqual(['vTimeSample', 'vHourSample', 'vQualitySample']);
 		expect(searchSettings('仮のforC')).toEqual([]);
 		expect(searchSettings('仮のcommon')[0].ui).toBeUndefined();
 	});
@@ -181,6 +182,7 @@ describe('設定する UI', () => {
 		await settle();
 		expect(viewed()).toBe('simple');
 		expect(shown()).toEqual(['common', 'forSimple']);
+		expect(mocks.shown.mock.calls).toEqual([['s'], ['simple']]);
 		for (const path of ['/settings/mute/words', `/settings/${PAGE}`]) {
 			router.pushByPath(path, 'forcePage');
 			await settle();
@@ -235,39 +237,39 @@ describe('設定する UI', () => {
 		root.querySelector<HTMLElement>('nav [data-hub-search]')!.click();
 		await settle();
 		const input = root.querySelector<HTMLInputElement>('[role="search"] input')!;
-		input.value = '仮のvTime';
+		input.value = '仮のvTimeSample';
 		input.dispatchEvent(new InputEvent('input', { bubbles: true }));
 		await settle();
-		const hit = root.querySelector<HTMLElement>('[data-hit="vTime"]')!;
+		const hit = root.querySelector<HTMLElement>('[data-hit="vTimeSample"]')!;
 		expect(hit.textContent).toContain('仮のページ › Hataskey UI V');
 		hit.querySelector('button')!.click();
 		await settle();
 		expect(viewed()).toBe('v');
-		expect(marked()).toEqual(['vTime']);
-		expect(window.document.activeElement?.closest<HTMLElement>('[data-setting]')?.dataset.setting).toBe('vTime');
+		expect(marked()).toEqual(['vTimeSample']);
+		expect(window.document.activeElement?.closest<HTMLElement>('[data-setting]')?.dataset.setting).toBe('vTimeSample');
 	});
 
 	test('focusSetting 付きの URL でも切り替わる。戻ってきたときも同じ UI', async () => {
-		await mount('/settings?focusSetting=vTime');
-		expect([viewed(), marked()]).toEqual(['v', ['vTime']]);
+		await mount('/settings?focusSetting=vTimeSample');
+		expect([viewed(), marked()]).toEqual(['v', ['vTimeSample']]);
 		router.pushByPath('/settings/mute/words', 'forcePage');
 		await settle();
-		router.replaceByPath('/settings?focusSetting=vTime');
+		router.replaceByPath('/settings?focusSetting=vTimeSample');
 		await settle();
 		expect(viewed()).toBe('v');
 	});
 
 	test('閉じている reveal の中の項目は、親の項目を示す', async () => {
-		await mount('/settings?focusSetting=vHour');
-		expect([viewed(), marked()]).toEqual(['v', ['vTime']]);
+		await mount('/settings?focusSetting=vHourSample');
+		expect([viewed(), marked()]).toEqual(['v', ['vTimeSample']]);
 	});
 
 	test('パネルを開いた URL から戻っても、開いた行のある UI のまま', async () => {
-		await mount(`/settings/${PAGE}?open=vQuality`);
+		await mount(`/settings/${PAGE}?open=vQualitySample`);
 		expect(root.querySelector('[role="tablist"]')).toBeNull();
 		router.replaceByPath(`/settings/${PAGE}`);
 		await settle();
 		expect(viewed()).toBe('v');
-		expect(window.document.activeElement?.closest<HTMLElement>('[data-setting]')?.dataset.setting).toBe('vQuality');
+		expect(window.document.activeElement?.closest<HTMLElement>('[data-setting]')?.dataset.setting).toBe('vQualitySample');
 	});
 });

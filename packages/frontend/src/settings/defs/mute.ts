@@ -3,17 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { h, ref } from 'vue';
-import { alertApiError } from '../alert-api-error.js';
+import { h } from 'vue';
+import { prefSync } from '../pref-sync.js';
 import { account, local } from '../server-stores.js';
 import { pref } from '../stores.js';
 import { panel, setting, words } from './define.js';
 import type { Component } from 'vue';
 import type { MutedWords } from '../muted-words.js';
-import type { SettingDef, SettingStore } from '../types.js';
+import type { SettingDef } from '../types.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
-import { prefer } from '@/preferences.js';
 import { hideMutedReactionsLocal, setHideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
 
 // 「ミュートとブロック」の項目。ページの中の並びと絵は pages/mute.ts
@@ -23,48 +22,7 @@ const names = copy._items;
 const aliases = copy._aliases;
 
 // #region ワードと絵文字
-/** 同期の入り切りは prefer の値ではなく、Vue に追跡されないので、変えたことをこれで伝える */
-const synced = ref(0);
-let enabling: Promise<boolean> | null = null;
-
-/** ほかの端末と違う値なら、どちらを残すかを聞く。やめたときと、できなかったときは false（できなかったことは prefer が知らせる） */
-async function enableEmojiSync(): Promise<boolean> {
-	try {
-		await prefer.enableSync('mutingEmojis');
-	} catch (err) {
-		console.error(err);
-		alertApiError(err);
-	}
-	synced.value++;
-	return prefer.isSyncEnabled('mutingEmojis');
-}
-
-const emojiSync: SettingStore<boolean> = {
-	get: () => {
-		void synced.value;
-		return prefer.isSyncEnabled('mutingEmojis');
-	},
-	set: async on => {
-		if (on) {
-			if (!await (enabling ??= enableEmojiSync().finally(() => { enabling = null; }))) throw new Error('Failed to enable sync');
-		} else {
-			prefer.disableSync('mutingEmojis');
-			synced.value++;
-		}
-	},
-	reset: () => emojiSync.set(false),
-	initial: () => false,
-	snapshot: () => {
-		const before = emojiSync.get();
-		return () => emojiSync.set(before);
-	},
-	prefKeys: [],
-};
-
-/** オンにするときは、ここで済ませる。保存先の set まで進むと、やめただけでも「保存できませんでした」と出る */
-async function confirmEmojiSync(on: boolean): Promise<boolean> {
-	return !on || await emojiSync.set(true).then(() => true, () => false);
-}
+const emojiSync = prefSync('mutingEmojis');
 
 const wordsPage: SettingDef[] = [
 	setting<MutedWords>({
@@ -91,7 +49,7 @@ const wordsPage: SettingDef[] = [
 	}),
 	setting<boolean>({
 		key: 'muteEmojiSync', page: 'mute/words', label: names.muteEmojiSync, kind: 'switch', resettable: false,
-		store: emojiSync, confirm: confirmEmojiSync,
+		...emojiSync,
 		aliases: [i18n.ts.emojiMute, i18n.ts.syncBetweenDevices, 'sync devices'],
 	}),
 ];

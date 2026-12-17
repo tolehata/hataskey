@@ -38,7 +38,7 @@ vi.mock('broadcast-channel', () => ({
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
 
-const { hasShownRows, isSettingShown, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { hasShownRows, isSettingShown, isUiAvailable, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { store } = await import('@/store.js');
@@ -455,7 +455,7 @@ describe('本物のページ', () => {
 	test.each(['default', 'simple', 'hataskey3', 'code', 'virtual'].flatMap(ui => pages.map(page => [ui, page.path, page] as const)))('%s の %s は、出す項目を 1 回ずつ描く', async (ui, path, page) => {
 		setActiveUi(ui);
 		window.localStorage.setItem('ui', ui);
-		await mount(page.groups.flatMap(group => group.rows));
+		await mount(page.groups.filter(group => group.ui == null || isUiAvailable(group.ui)).flatMap(group => group.rows));
 		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
 		// ほかのページにも添えている項目
 		const added: Record<string, string> = { 'timeline/note': 'squareAvatars', 'ui/parts': 'rssAt' };

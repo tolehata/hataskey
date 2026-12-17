@@ -22,6 +22,7 @@ export async function storeModule() {
 			},
 		},
 		darkMode: { where: 'device', default: false },
+		menuDisplay: { where: 'device', default: 'sideFull' },
 		reactionAcceptance: { where: 'account', default: null },
 		enablePreferencesAutoCloudBackup: { where: 'device', default: false },
 		accountInfos: { where: 'device', default: {} },

@@ -145,7 +145,8 @@ async function mount(component: Component, props: Record<string, unknown> = {}):
 
 test('付表の 4 ページの 15 の鍵と navMenu が、定義とページの両方にある', () => {
 	const category = settingCategories.find(c => c.id === 'ui')!;
-	expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
+	// 「UI ごとの設定」は ui-each.test.ts
+	expect(category.pages.map(page => page.path)).toEqual([...Object.keys(KEYS), 'ui/each']);
 	for (const [path, keys] of Object.entries(KEYS)) {
 		expect([...settingDefs.values()].filter(d => d.page === path).map(d => d.key).sort(), path).toEqual([...keys].sort());
 		for (const key of keys) expect(hasRowOf(category, pageOf(path)!, key), key).toBe(true);

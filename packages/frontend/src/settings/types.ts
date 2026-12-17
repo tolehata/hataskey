@@ -5,6 +5,7 @@
 
 import type { Component } from 'vue';
 import type * as Misskey from 'cherrypick-js';
+import type { SettingChanger } from './change.js';
 import type { PREF_DEF } from '@/preferences/def.js';
 import type { Router } from '@/router.js';
 
@@ -40,8 +41,8 @@ export type SettingStore<T> = {
 	prefKeys: readonly PrefKey[];
 };
 
-/** 押した行。anchor はメニューを出すボタン、router は設定を開いている所（ウィンドウやデッキの列）のルーター */
-export type SettingRunContext = { anchor?: HTMLElement | null; router?: Router | null };
+/** 押した行。anchor はメニューを出すボタン、router は設定を開いている所（ウィンドウやデッキの列）のルーター、changer は値を変える受け口 */
+export type SettingRunContext = { anchor?: HTMLElement | null; router?: Router | null; changer?: SettingChanger };
 
 export type SettingDef<T = any> = {
 	key: string;

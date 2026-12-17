@@ -11,6 +11,7 @@ import { muteDefs } from './defs/mute.js';
 import { privacyDefs } from './defs/privacy.js';
 import { timelineDefs } from './defs/timeline.js';
 import { uiDefs } from './defs/ui.js';
+import { uiEachDefs } from './defs/ui-each.js';
 import { accountCategory } from './pages/account.js';
 import { lookCategory } from './pages/look.js';
 import { muteCategory } from './pages/mute.js';
@@ -44,8 +45,8 @@ export type SettingPage = {
 	groups: SettingGroup[];
 	/** ページの頭に出す見本 */
 	scene?: SettingSceneId;
-	/** ページを開くたびに呼ぶ。項目を出す条件を、サーバーに聞く所 */
-	onShown?: () => Promise<void>;
+	/** ページを開くたびと、「設定する UI」（viewed）を切り替えるたびに呼ぶ。項目を出す条件や値を、サーバーに聞く所 */
+	onShown?: (viewed?: UiId) => Promise<void>;
 };
 
 export type SettingGroup = {
@@ -101,7 +102,7 @@ export type SettingArt =
 // ページの無いカテゴリーは入れない
 export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...timelineDefs].map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 

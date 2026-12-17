@@ -62174,12 +62174,24 @@ export interface Locale extends ILocale {
                      * 表示するもの
                      */
                     "parts": string;
+                    /**
+                     * UI ごとの設定
+                     */
+                    "each": string;
                 };
                 "_groups": {
                     /**
                      * デッキのツールバー
                      */
                     "deckToolbar": string;
+                    /**
+                     * 景色
+                     */
+                    "scenery": string;
+                    /**
+                     * 環境音
+                     */
+                    "ambience": string;
                 };
                 "_items": {
                     /**
@@ -62218,6 +62230,118 @@ export interface Locale extends ILocale {
                      * デッキのツールバーにオンラインユーザーを表示
                      */
                     "onlineAt": string;
+                    /**
+                     * 画面幅に関係なくデッキを表示
+                     */
+                    "deckForce": string;
+                    /**
+                     * デッキで簡易表示
+                     */
+                    "deckSimple": string;
+                    /**
+                     * カラムの配置を固定
+                     */
+                    "hdLock": string;
+                    /**
+                     * デッキのツールバーの位置
+                     */
+                    "hdBar": string;
+                    /**
+                     * メニューを画面上部に表示
+                     */
+                    "topMenu": string;
+                    /**
+                     * 左右のスワイプでタブを切り替え
+                     */
+                    "tabSwipe": string;
+                    /**
+                     * 追加のページヘッダー
+                     */
+                    "pageHeader": string;
+                    /**
+                     * デッキのチュートリアル
+                     */
+                    "deckTutorial": string;
+                    /**
+                     * {ui} の設定を初期値に戻す
+                     */
+                    "resetUi": ParameterizedString<"ui">;
+                    /**
+                     * 通常表示とデッキ表示
+                     */
+                    "sMode": string;
+                    /**
+                     * 新しいノートをリアルタイムで表示
+                     */
+                    "sLive": string;
+                    /**
+                     * 投稿フォームのショートカット {n}
+                     */
+                    "sShort": ParameterizedString<"n">;
+                    /**
+                     * 投稿フォームの絵文字ボタンの位置
+                     */
+                    "sEmojiPos": string;
+                    /**
+                     * 自動取得の進行状況を表示
+                     */
+                    "cProgress": string;
+                    /**
+                     * 時間帯
+                     */
+                    "vTime": string;
+                    /**
+                     * 固定する時刻
+                     */
+                    "vHour": string;
+                    /**
+                     * 焚き火から表示するタイムライン
+                     */
+                    "vSource": string;
+                    /**
+                     * ハタキュを表示
+                     */
+                    "vMascot": string;
+                    /**
+                     * 通知を空間に表示
+                     */
+                    "vFloat": string;
+                    /**
+                     * 姿を表示せずに参加
+                     */
+                    "vInvisible": string;
+                    /**
+                     * 環境音を再生
+                     */
+                    "vSound": string;
+                    /**
+                     * 環境音の音量
+                     */
+                    "vVol": string;
+                    /**
+                     * 詳細な画質
+                     */
+                    "vDetail": string;
+                    /**
+                     * 表示するページと並び順
+                     */
+                    "vRing": string;
+                    /**
+                     * サイドメニューの表示
+                     */
+                    "menuDisplay": string;
+                    /**
+                     * デッキの壁紙
+                     */
+                    "dkWall": string;
+                    /**
+                     * リンクをウィンドウで開く
+                     */
+                    "dkWindow": string;
+                    /**
+                     * デッキの構成をデバイス間で同期
+                     */
+                    "dkSync": string;
                 };
                 "_short": {
                     /**
@@ -62244,12 +62368,92 @@ export interface Locale extends ILocale {
                      * 記事を開いたとき
                      */
                     "sRssRead": string;
+                    /**
+                     * 画面幅に関係なく表示
+                     */
+                    "deckForce": string;
+                    /**
+                     * ノートを簡易表示
+                     */
+                    "deckSimple": string;
+                    /**
+                     * ツールバーの位置
+                     */
+                    "hdBar": string;
+                    /**
+                     * メニューを上部に表示
+                     */
+                    "topMenu": string;
+                    /**
+                     * スワイプで切り替え
+                     */
+                    "tabSwipe": string;
+                    /**
+                     * ページヘッダー
+                     */
+                    "pageHeader": string;
+                    /**
+                     * チュートリアル
+                     */
+                    "deckTutorial": string;
+                    /**
+                     * 表示形式
+                     */
+                    "sMode": string;
+                    /**
+                     * ショートカット {n}
+                     */
+                    "sShort": ParameterizedString<"n">;
+                    /**
+                     * 絵文字ボタンの位置
+                     */
+                    "sEmojiPos": string;
+                    /**
+                     * 取得の進行状況
+                     */
+                    "cProgress": string;
+                    /**
+                     * 依頼の例
+                     */
+                    "cExample": string;
+                    /**
+                     * 時刻
+                     */
+                    "vHour": string;
+                    /**
+                     * 姿を表示しない
+                     */
+                    "vInvisible": string;
+                    /**
+                     * 副ボタン
+                     */
+                    "navbarSub": string;
+                    /**
+                     * タイトルバー
+                     */
+                    "titlebar": string;
+                    /**
+                     * 構成を同期
+                     */
+                    "dkSync": string;
                 };
                 "_options": {
                     /**
                      * 標準
                      */
                     "standard": string;
+                    /**
+                     * 現在の時刻
+                     */
+                    "timeNow": string;
+                    /**
+                     * ゆっくり変化
+                     */
+                    "timeCycle": string;
+                    /**
+                     * 固定
+                     */
+                    "timeFixed": string;
                 };
                 "_state": {
                     /**
@@ -62286,6 +62490,24 @@ export interface Locale extends ILocale {
                      * 「{name}」を下へ
                      */
                     "down": ParameterizedString<"name">;
+                };
+                "_reset": {
+                    /**
+                     * この UI の {n} 件の設定を初期値に戻しますか？
+                     */
+                    "confirm": ParameterizedString<"n">;
+                };
+                "_quality": {
+                    /**
+                     * Hataskey UI V を次に開いたときから反映されます。
+                     */
+                    "later": string;
+                };
+                "_statusbar": {
+                    /**
+                     * 背景を黒で表示
+                     */
+                    "black": string;
                 };
                 "_aliases": {
                     /**
@@ -62332,6 +62554,54 @@ export interface Locale extends ILocale {
                      * 人数/オンライン
                      */
                     "onlineAt": string;
+                    /**
+                     * 幅/デスクトップ/スマートフォン
+                     */
+                    "deckForce": string;
+                    /**
+                     * 吹き出し/コンパクト
+                     */
+                    "deckSimple": string;
+                    /**
+                     * ロック/移動
+                     */
+                    "hdLock": string;
+                    /**
+                     * ナビゲーションバー/上
+                     */
+                    "topMenu": string;
+                    /**
+                     * リセット/デフォルト
+                     */
+                    "reset": string;
+                    /**
+                     * ライブ/自動更新
+                     */
+                    "sLive": string;
+                    /**
+                     * 季節/空/夜
+                     */
+                    "scenery": string;
+                    /**
+                     * オフライン/非表示
+                     */
+                    "invisible": string;
+                    /**
+                     * 音/焚き火/ミュート
+                     */
+                    "sound": string;
+                    /**
+                     * 軽量/負荷/低スペック/重い
+                     */
+                    "quality": string;
+                    /**
+                     * ページ/並べ替え/追加
+                     */
+                    "ring": string;
+                    /**
+                     * 背景/カラム
+                     */
+                    "deckLook": string;
                 };
             };
             "_tools": {
