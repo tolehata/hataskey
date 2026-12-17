@@ -11,10 +11,12 @@ import type { DefaultValues, ValueOf } from '@/preferences/manager.js';
 import type { PrefKey, SettingStore } from './types.js';
 
 // commit は、ほかのタブが別のプロファイルを取り込んでいたときなど、保存できなかった場合に
-// 何も返さずに戻る。待ったあとの値が求めた値と違っていたら、保存できなかったものとして reject する。
-async function commitPref<K extends PrefKey>(key: K, value: ValueOf<K>): Promise<void> {
-	await prefer.commit(key, value);
-	if (!deepEqual(prefer.s[key], value)) throw new Error(`Failed to save preference: ${key}`);
+// 何も返さずに戻る。これは commit を呼んだ中で同期的に決まるので、呼んだ直後に値を比べ、違えば reject する。
+// （await のあとで比べると、待っている間に同じ項目をもう一度変えたときに、保存できた呼び出しまで失敗にしてしまう）
+function commitPref<K extends PrefKey>(key: K, value: ValueOf<K>): Promise<void> {
+	const saving = prefer.commit(key, value);
+	if (!deepEqual(prefer.s[key], value)) return Promise.reject(new Error(`Failed to save preference: ${key}`));
+	return Promise.resolve(saving);
 }
 
 export function pref<K extends PrefKey>(key: K): SettingStore<ValueOf<K>> {
@@ -55,9 +57,13 @@ export function prefPair<T, K extends PrefKey>(
 		},
 		set: async value => {
 			const changes = write(value) as Record<string, unknown>;
-			for (const k of keys) {
-				if (Object.hasOwn(changes, k)) await commitPref(k, changes[k] as ValueOf<K>);
-			}
+			// 端末の値は必ずそろって変わるように、await を挟まずに全部の commit を呼ぶ。
+			// 同期の失敗があれば、全部の結果を待ってから最初の誤りで reject する（前の値に戻すのは呼び出し側）
+			const results = await Promise.allSettled(
+				keys.filter(k => Object.hasOwn(changes, k)).map(k => commitPref(k, changes[k] as ValueOf<K>)),
+			);
+			const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+			if (failed) throw failed.reason;
 		},
 		reset: () => self.set(self.initial()),
 		initial: () => {

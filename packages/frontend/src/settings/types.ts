@@ -19,7 +19,7 @@ export type SettingAfter = 'reload' | 'timeline' | 'notification';
 export type SettingStore<T> = {
 	/** Vue の computed の中で読むと追跡される */
 	get(): T;
-	/** 保存できなかったら reject する */
+	/** 保存できなかったら reject する。reject したとき、端末の値はすでに新しい値になっていることがある（前の値に戻すのは呼び出し側） */
 	set(value: T): Promise<void>;
 	/** set(initial()) */
 	reset(): Promise<void>;

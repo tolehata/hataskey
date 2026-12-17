@@ -57,16 +57,18 @@ vi.mock('@/store.js', async () => {
 function copy<T>(value: T): T { return JSON.parse(JSON.stringify(value)) as T; }
 
 let saved: PreferencesProfile | null = null;
+let cloudImpl: (ctx: { key: string }) => Promise<void> = async () => undefined;
 const io = {
 	load: () => saved && copy(saved),
 	save: vi.fn(({ profile }: { profile: PreferencesProfile }) => { saved = copy(profile); }),
 	cloudGetBulk: vi.fn(async () => ({})),
 	cloudGet: vi.fn(async () => null),
-	cloudSet: vi.fn(async () => undefined),
+	cloudSet: (ctx: { key: string }) => cloudImpl(ctx),
 } as unknown as StorageProvider;
 
-async function boot() {
+async function boot(cloud: typeof cloudImpl = async () => undefined) {
 	saved = null;
+	cloudImpl = cloud;
 	const manager = new PreferencesManager(io, { id: 'a' });
 	await manager.cloudReady;
 	holder.prefer = manager;
@@ -80,7 +82,6 @@ describe('prefer の保存先', () => {
 	let prefer: PreferencesManager;
 	beforeEach(async () => {
 		prefer = await boot();
-		io.cloudSet = vi.fn(async () => undefined);
 	});
 
 	test('prefNot は反転して見せ、reset で既定値に戻る', async () => {
@@ -104,7 +105,7 @@ describe('prefer の保存先', () => {
 	test('同期がオンで、クラウドへの書き込みが失敗したら reject する', async () => {
 		await prefer.enableSync('imageNewTab');
 		expect(prefer.isSyncEnabled('imageNewTab')).toBe(true);
-		vi.mocked(io.cloudSet).mockRejectedValueOnce(new Error('offline'));
+		cloudImpl = async () => { throw new Error('offline'); };
 		await expect(pref('imageNewTab').set(true)).rejects.toThrow('offline');
 	});
 
@@ -114,6 +115,33 @@ describe('prefer の保存先', () => {
 		saved = other;
 		await expect(pref('imageNewTab').set(true)).rejects.toThrow('imageNewTab');
 		expect(prefer.s.imageNewTab).toBe(false);
+	});
+
+	test('クラウド書き込みを待つ間に同じ項目をもう一度変えても、先の呼び出しは失敗にならない', async () => {
+		await prefer.enableSync('imageNewTab');
+		let release!: () => void;
+		const gate = new Promise<void>(resolve => { release = resolve; });
+		cloudImpl = async () => { await gate; };
+		const first = pref('imageNewTab').set(true);
+		const second = pref('imageNewTab').set(false);
+		release();
+		await expect(first).resolves.toBeUndefined();
+		await expect(second).resolves.toBeUndefined();
+		expect(prefer.s.imageNewTab).toBe(false);
+	});
+
+	test('prefPair は 1 つ目の同期が失敗しても 2 つ目を端末に書き、reject する', async () => {
+		await prefer.enableSync('hideAvatarsInNote');
+		await prefer.enableSync('imageNewTab');
+		cloudImpl = async ctx => { if (ctx.key === 'hideAvatarsInNote') throw new Error('offline'); };
+		const s = prefPair(
+			['hideAvatarsInNote', 'imageNewTab'],
+			v => v.hideAvatarsInNote && v.imageNewTab,
+			value => ({ hideAvatarsInNote: value, imageNewTab: value }),
+		);
+		await expect(s.set(true)).rejects.toThrow('offline');
+		expect(prefer.s.hideAvatarsInNote).toBe(true);
+		expect(prefer.s.imageNewTab).toBe(true);
 	});
 
 	test('prefPair は read で見せる値を作り、write が返したキーだけを書く', async () => {
