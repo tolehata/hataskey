@@ -48,6 +48,8 @@ holder.prefer = await createPreferFixture().boot();
 const { components } = await import('@/components/index.js');
 const { directives } = await import('@/directives/index.js');
 const { noteEvents } = await import('@/composables/use-note-capture.js');
+const { $i } = await import('@/i.js');
+const { forgetAutoDelete } = await import('@/settings/auto-delete.js');
 const { pageOf, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { staged } = await import('@/settings/staged.js');
@@ -89,6 +91,12 @@ const layers = () => [...root.querySelectorAll<HTMLElement>('[data-scene-layer]'
 const icons = (name: string) => sample().querySelectorAll(`footer .ti-${name}`).length;
 const heading = () => root.querySelector('h1')!;
 const toggle = (key: string) => root.querySelector<HTMLButtonElement>(`[data-setting="${key}"] [role="switch"]`)!;
+
+/** 見本は外に出ない。自動削除の日数は、見本ではなくページが、開いたときに聞く */
+function expectQuiet(): void {
+	expect(outside.api.mock.calls.filter(([endpoint]: string[]) => endpoint !== 'i/auto-delete-settings')).toEqual([]);
+	for (const name of ['apiGet', 'stream', 'fetch'] as const) expect(outside[name], name).not.toHaveBeenCalled();
+}
 
 /** 見本が出て、作り直しも終わるまで待つ */
 async function ready(): Promise<void> {
@@ -288,6 +296,88 @@ describe('プロフィールの見本', () => {
 	});
 });
 
+describe('プライバシーとミュートの見本', () => {
+	afterEach(() => staged.discard());
+	const all = (selector: string) => [...sample().querySelectorAll<HTMLElement>(selector)];
+	const set = async (key: string, value: unknown) => {
+		await changer.change(settingDefs.get(key)!, value);
+		await ready();
+	};
+
+	test('公開する情報の印は、見せる相手の所へ動く', async () => {
+		await mount('privacy/visibility');
+		const place = (key: string) => all(`[data-mark="${key}"]`)[0].style.translate;
+		const places = [place('followersVis')];
+		for (const value of ['followers', 'private']) {
+			await set('followersVis', value);
+			places.push(place('followersVis'));
+		}
+		expect(new Set(places).size).toBe(3);
+		expect(all('.ti-lock-open')).toHaveLength(1);
+		await set('locked', true);
+		expect(all('.ti-lock')).toHaveLength(1);
+		expect(all('[data-online]')).toHaveLength(1);
+	});
+
+	test('拒否した物は、途中で止まる', async () => {
+		await mount('privacy/discover');
+		const open = () => all('[data-way]').map(el => el.dataset.open);
+		const before = open();
+		await set('explorable', before[0] !== 'true');
+		expect(open()).toEqual([String(before[0] !== 'true'), before[1], before[2]]);
+	});
+
+	test.each([['everyone', 4], ['followers', 2], ['following', 2], ['mutual', 1], ['none', 0]])('%s なら、%i 人から届く', async (scope, count) => {
+		await mount('privacy/dm');
+		(($i as any).chatScope) = scope;
+		await nextTick();
+		expect(all('[data-passes="true"]')).toHaveLength(count);
+		delete ($i as any).chatScope;
+	});
+
+	test('古いノートほど先に、見られる相手が狭まる', async () => {
+		await mount('privacy/past');
+		const states = () => all('[data-state]').map(el => el.dataset.state);
+		expect(states()).toEqual(['public', 'public', 'public', 'public', 'public']);
+		await set('pastFollowers', -604800);
+		await set('pastPrivate', Math.floor(Date.now() / 1000) - 100 * 86400);
+		expect(states()).toEqual(['private', 'private', 'followers', 'followers', 'public']);
+		expect(all('[data-signin]')).toHaveLength(0);
+		await set('requireSignin', true);
+		expect(all('[data-signin]')).toHaveLength(1);
+	});
+
+	test('自動削除は、お気に入りを残す', async () => {
+		outside.api.mockImplementation((async () => ({ autoDeleteNotesAfterDays: 30, autoDeleteKeepFavorites: true })) as never);
+		await mount('privacy/cp');
+		expect(all('[data-state]').map(el => el.dataset.state)).toEqual(['deleted', 'public', 'deleted', 'public', 'public']);
+		outside.api.mockImplementation(async () => []);
+		forgetAutoDelete();
+	});
+
+	test('ワードを足すと、折りたたまれるノートと、消えるノートになる', async () => {
+		await mount('mute/words');
+		expect(all('img')).toHaveLength(3);
+		Object.assign($i!, { mutedWords: [['宣伝']], hardMutedWords: ['x'] });
+		await nextTick();
+		expect(all('[data-folded]')).toHaveLength(1);
+		expect(all('[data-hidden-sample]')).toHaveLength(1);
+		await set('showMutedWord', true);
+		expect(sample().textContent).toContain('宣伝');
+		await set('showMutedWord', false);
+		expect(sample().textContent).not.toContain('宣伝');
+		Object.assign($i!, { mutedWords: [], hardMutedWords: [] });
+	});
+
+	test('ミュートしたユーザーのリアクションと Bot が消える', async () => {
+		await mount('mute/hata');
+		expect([all('[data-reaction]').length, all('[data-hidden-sample]').length]).toEqual([3, 0]);
+		await set('hideBots', true);
+		await set('hideMutedReactions', true);
+		expect([all('[data-reaction]').length, all('[data-hidden-sample]').length]).toEqual([2, 1]);
+	});
+});
+
 describe('見本は飾り', () => {
 	test('どのページでも、通信も購読もしない', async () => {
 		// ミュートした人のリアクションを隠す設定がオンだと、ノートは、だれのリアクションかを取りに行く
@@ -301,7 +391,7 @@ describe('見本は飾り', () => {
 			}
 		}
 		unmount = () => {};
-		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
+		expectQuiet();
 	});
 
 	test('見本が出ている間に、ミュートした人のリアクションを隠しても、通信しない', async () => {
@@ -315,7 +405,7 @@ describe('見本は飾り', () => {
 			unmount();
 		}
 		unmount = () => {};
-		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
+		expectQuiet();
 	});
 
 	test('Tab で止まらず、読み上げもしない', async () => {

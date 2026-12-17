@@ -414,10 +414,10 @@ describe('次の操作を開く項目', () => {
 test('custom は、渡した部品を定義と一緒に描く', async () => {
 	const def = add({ key: 'days', kind: 'custom', store: memory<number>(3) });
 	const component = defineComponent({ props: { def: { type: Object, required: true } }, setup: props => () => h('p', { 'data-custom': props.def.key }) });
-	await mount({ as: 'custom', key: 'days', component });
+	await mount({ as: 'custom', key: 'days', icon: 'ti ti-x', component });
 	expect(root.querySelector('[data-custom]')!.getAttribute('data-custom')).toBe('days');
 	def.when = () => false;
-	expect(hasShownRows([{ as: 'custom', key: 'days', component }])).toBe(false);
+	expect(hasShownRows([{ as: 'custom', key: 'days', icon: 'ti ti-x', component }])).toBe(false);
 });
 
 test('足した種類の行も、検索から場所が分かる', () => {
@@ -426,7 +426,7 @@ test('足した種類の行も、検索から場所が分かる', () => {
 		{ as: 'select', key: 'b', icon: '', label: 'B' },
 		{ as: 'words', key: 'c', icon: '', placeholder: '' },
 		{ as: 'choices', options: [], items: [{ key: 'd', icon: '', label: 'D' }] },
-		{ as: 'custom', key: 'e', component: {} },
+		{ as: 'custom', key: 'e', icon: 'ti ti-x', component: {} },
 		{ as: 'links', items: [{ key: 'f', icon: '', label: 'F' }] },
 	];
 	const category = { id: 'x', label: '', icon: '', hue: 0, pages: [{ path: 'x/y', label: '', icon: '', groups: [{ rows }] }] } satisfies SettingCategory;

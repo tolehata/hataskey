@@ -31,4 +31,11 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	badges: { load: loadProfile, props: { badges: true } },
 	security: { load: () => import('./SecurityScene.vue') },
 	accounts: { load: () => import('./AccountsScene.vue') },
+	visibility: { load: () => import('./VisibilityScene.vue') },
+	discover: { load: () => import('./DiscoverScene.vue') },
+	message: { load: () => import('./MessageScene.vue') },
+	pastNotes: { load: () => import('./PastNotesScene.vue') },
+	mutedWords: { load: () => import('./MutedWordsScene.vue') },
+	mutedUsers: { load: () => import('./MutedUsersScene.vue') },
+	mutedReactions: { load: () => import('./MutedReactionsScene.vue') },
 };

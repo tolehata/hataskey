@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetSelect v-else-if="row.as === 'select'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label"/>
 			<SetWords v-else-if="row.as === 'words'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label" :placeholder="row.placeholder" :plain="row.plain"/>
 			<SetChoices v-else-if="row.as === 'choices'" :options="row.options" :items="shownItems(row.items)"/>
-			<component :is="row.component" v-else-if="row.as === 'custom'" :def="settingDefs.get(row.key)!"/>
+			<component :is="row.component" v-else-if="row.as === 'custom'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label"/>
 			<SetReveal v-else-if="row.as === 'reveal'" :expanded="isRevealOpen(row.when)">
 				<SetRows :rows="row.rows"/>
 			</SetReveal>

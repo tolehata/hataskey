@@ -7,15 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div ref="stageEl" :class="$style.stage">
 	<div :class="$style.inner">
 		<HubHero :icon="category.icon" :label="category.label" :page="page" :from="from"/>
-		<nav v-if="category.pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
+		<nav v-if="pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
 			<div ref="trackEl" :class="$style.track">
 				<span :class="$style.knob" :style="knob"></span>
 				<button
-					v-for="(item, i) in category.pages"
+					v-for="(item, i) in pages"
 					:key="item.path"
 					type="button"
 					class="_button"
-					:class="[$style.page, item.origin != null && category.pages[i - 1]?.origin == null && $style.apart]"
+					:class="[$style.page, item.origin != null && pages[i - 1]?.origin == null && $style.apart]"
 					:aria-current="item === page ? 'page' : undefined"
 					@click="emit('go', hubPath(category.id, item.path.split('/')[1]))"
 				>
@@ -37,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
 import HubPanel from './HubPanel.vue';
 import { hubPath } from './hub-route.js';
@@ -45,7 +45,7 @@ import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import SetRows from '@/components/settings-hub/SetRows.vue';
-import { hasShownRows } from '@/settings/catalog.js';
+import { hasShownRows, isPageShown } from '@/settings/catalog.js';
 
 const props = defineProps<{
 	category: SettingCategory;
@@ -62,6 +62,7 @@ const emit = defineEmits<{
 	closePanel: [];
 }>();
 
+const pages = computed(() => props.category.pages.filter(isPageShown));
 const stageEl = useTemplateRef('stageEl');
 const pagesEl = useTemplateRef('pagesEl');
 const trackEl = useTemplateRef('trackEl');

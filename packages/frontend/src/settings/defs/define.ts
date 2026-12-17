@@ -1,0 +1,27 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import type { Component } from 'vue';
+import type { SettingDef, SettingRunContext } from '../types.js';
+
+/** 選択肢の値を、保存先の型と比べる */
+export function setting<T>(def: Omit<SettingDef<T>, 'options'> & { options?: readonly { value: NoInfer<T>; label: string }[] }): SettingDef {
+	return def;
+}
+
+/** 検索で当てる言葉。訳は「/」で区切る */
+export function words(text: string, ...more: string[]): string[] {
+	return [...text.split('/'), ...more];
+}
+
+export function panel(load: () => Promise<{ default: Component }>): () => Promise<Component> {
+	return () => load().then(module => module.default);
+}
+
+/** 終わるまでの間に、もう一度始めない */
+export function once(run: (context: SettingRunContext) => Promise<void>): (context?: SettingRunContext) => Promise<void> {
+	let running: Promise<void> | null = null;
+	return (context = {}) => running ??= run(context).finally(() => { running = null; });
+}

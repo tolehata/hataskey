@@ -5,7 +5,7 @@
 
 import type { SettingPage } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
-import { hasRowOf, isSettingShown, pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
+import { hasRowOf, isPageShown, isSettingShown, pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
 
 export type HubPlace = {
 	/** null ならホーム */
@@ -63,7 +63,8 @@ export function hubPageAt(fullPath: string): SettingPage | null {
 	const place = parseHubPath(fullPath);
 	const category = settingCategories.find(c => c.id === place.category);
 	if (category == null) return null;
-	return (place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined) ?? category.pages[0];
+	const page = place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined;
+	return page != null && isPageShown(page) ? page : category.pages[0];
 }
 
 /** ページの中で開く項目。?open= の鍵が、今そのページに出している nav の項目でなければ null で、ふつうにページを出す */
