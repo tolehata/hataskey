@@ -65,6 +65,7 @@ const LIMITS = {
 	start: { duration: 10 * 60 * 1000, max: 30 },
 	status: { duration: 60 * 1000, max: 240 },
 	'second-factor': { duration: 60 * 60 * 1000, max: 10 },
+	'second-factor-challenge': { duration: 60 * 60 * 1000, max: 20 },
 } as const;
 
 /** ID Token とパスキーの応答が入れば足りる大きさ */
@@ -164,6 +165,7 @@ export class SigninWithConcrntApiService {
 		route('exchange', this.exchange);
 		route('confirm', this.confirm);
 		route('second-factor', this.secondFactor);
+		route('second-factor-challenge', this.secondFactorChallenge);
 
 		done();
 	}
@@ -281,9 +283,13 @@ export class SigninWithConcrntApiService {
 	}
 
 	private async secondFactorResult(user: MiLocalUser, proofToken: string, destination: Destination): Promise<Result> {
+		return { status: 'second-factor', proofToken, ...await this.passkeyRequest(user), ...destination };
+	}
+
+	/** パスキーがある人には、その新しい問い（一度だけ・90 秒）を添える */
+	private async passkeyRequest(user: MiLocalUser): Promise<Misskey.entities.SigninWithConcrntSecondFactorChallengeResponse> {
 		const hasKeys = await this.userSecurityKeysRepository.countBy({ userId: user.id }) > 0;
-		const authRequest = hasKeys ? await this.webAuthnService.initiateAuthentication(user.id) : undefined;
-		return { status: 'second-factor', proofToken, ...(authRequest != null ? { authRequest } : {}), ...destination };
+		return hasKeys ? { authRequest: await this.webAuthnService.initiateAuthentication(user.id) } : {};
 	}
 
 	@bindThis
@@ -333,6 +339,17 @@ export class SigninWithConcrntApiService {
 		// 照合している間に凍結・解除されていないか、もう一度見る
 		const user = await this.resolveOwner(proof);
 		return { signinResponse: await this.completeSignin(user, { ccid: proof.ccid }, null, request, reply) };
+	}
+
+	/**
+	 * パスキーの再試行に使う、新しい問い。問いは一度だけ・90 秒なので、前の問いのままでは何度やり直しても通らない。
+	 * 二要素認証の券を持つ相手にだけ返す。券の期限と、照合の回数（5 回まで）は変えない
+	 */
+	@bindThis
+	private async secondFactorChallenge(body: Body): Promise<Misskey.entities.SigninWithConcrntSecondFactorChallengeResponse> {
+		const proof = await this.hataConcrntSigninService.proofs.read('second-factor', requiredString(body, 'proofToken'));
+		if (proof == null) return fail('proofExpired');
+		return await this.passkeyRequest(await this.resolveOwner(proof));
 	}
 
 	/**

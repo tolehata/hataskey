@@ -1880,6 +1880,12 @@ export type Endpoints = Overwrite<Endpoints_2, {
         req: SigninWithConcrntSecondFactorRequest;
         res: SigninWithConcrntSecondFactorResponse;
     };
+    'signin-with-concrnt/second-factor-challenge': {
+        req: {
+            proofToken: string;
+        };
+        res: SigninWithConcrntSecondFactorChallengeResponse;
+    };
     'admin/roles/create': {
         req: Overwrite<AdminRolesCreateRequest, {
             policies: PartialRolePolicyOverride;
@@ -1932,6 +1938,7 @@ declare namespace entities {
         SigninWithConcrntResult,
         SigninWithConcrntSecondFactorRequest,
         SigninWithConcrntSecondFactorResponse,
+        SigninWithConcrntSecondFactorChallengeResponse,
         PartialRolePolicyOverride,
         EmptyRequest,
         EmptyResponse,
@@ -5806,6 +5813,11 @@ type SigninWithConcrntResult = {
     status: 'application-pending';
     name: string | null;
     domain: string | null;
+};
+
+// @public (undocumented)
+type SigninWithConcrntSecondFactorChallengeResponse = {
+    authRequest?: PublicKeyCredentialRequestOptionsJSON_2;
 };
 
 // @public (undocumented)

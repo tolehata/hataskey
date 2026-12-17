@@ -59,6 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:credentialRequest="credentialRequest!"
 			:isPerformingPasswordlessLogin="doingPasskeyFromInputPage"
 			:verifiedBy="concrntSecondFactor != null ? 'concrnt' : undefined"
+			:renewRequest="concrntSecondFactor != null ? renewConcrntPasskey : undefined"
 
 			@done="onPasskeyDone"
 			@useTotp="onUseTotp"
@@ -658,26 +659,45 @@ async function submitConcrntSecondFactor(proofToken: string, answer: Pick<Misske
 		emit('login', signinResponse);
 		await onLoginSucceeded(signinResponse);
 	} catch (err) {
-		if (concrntCancelled) return;
-		switch ((err as { id?: string } | null)?.id) {
-			case 'eb3ea5f0-0356-4771-824d-01361da2e05b': { // CONCRNT_PROOF_EXPIRED
-				backToInput();
-				os.alert({
-					type: 'error',
-					title: i18n.ts.loginFailed,
-					text: i18n.ts._hata._concrnt._signin.applyTicketExpired,
-				}, popup);
-				break;
-			}
-			case 'e03a5f46-d309-4865-9b69-56282d94e1eb': // 凍結
-			case 'b15a57c7-50dd-474d-a475-1e964d32878b': { // CONCRNT_SIGNIN_UNAVAILABLE
-				onConcrntError(err);
-				break;
-			}
-			// 確認コード・パスキーの誤りと回数の制限は、今のログインと同じ案内
-			default: onSigninApiError(err);
-		}
+		if (!concrntCancelled) onConcrntSecondFactorError(err);
 	}
+}
+
+function onConcrntSecondFactorError(err: unknown): void {
+	switch ((err as { id?: string } | null)?.id) {
+		case 'eb3ea5f0-0356-4771-824d-01361da2e05b': { // CONCRNT_PROOF_EXPIRED
+			backToInput();
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._hata._concrnt._signin.applyTicketExpired,
+			}, popup);
+			break;
+		}
+		case 'e03a5f46-d309-4865-9b69-56282d94e1eb': // 凍結
+		case 'b15a57c7-50dd-474d-a475-1e964d32878b': { // CONCRNT_SIGNIN_UNAVAILABLE
+			onConcrntError(err);
+			break;
+		}
+		// 確認コード・パスキーの誤りと回数の制限は、今のログインと同じ案内
+		default: onSigninApiError(err);
+	}
+}
+
+/** パスキーの再試行に使う新しい問い。もらえなければ、理由に合う画面を出して null */
+async function renewConcrntPasskey(): Promise<CredentialRequestOptions | null> {
+	const proofToken = concrntSecondFactor.value;
+	if (proofToken == null) return null;
+	try {
+		const { authRequest } = await misskeyApi('signin-with-concrnt/second-factor-challenge', { proofToken });
+		if (concrntCancelled || concrntSecondFactor.value !== proofToken) return null;
+		if (authRequest != null) return parsePasskeyRequest(authRequest);
+		// その間にパスキーを消していた
+		page.value = 'totp';
+	} catch (err) {
+		if (!concrntCancelled) onConcrntSecondFactorError(err);
+	}
+	return null;
 }
 
 /**

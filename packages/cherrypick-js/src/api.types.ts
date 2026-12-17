@@ -14,6 +14,7 @@ import {
 	SigninWithConcrntResult,
 	SigninWithConcrntSecondFactorRequest,
 	SigninWithConcrntSecondFactorResponse,
+	SigninWithConcrntSecondFactorChallengeResponse,
 	SigninWithConcrntStartRequest,
 	SigninWithConcrntStartResponse,
 	SigninWithPasskeyInitResponse,
@@ -135,6 +136,10 @@ export type Endpoints = Overwrite<
 		'signin-with-concrnt/second-factor': {
 			req: SigninWithConcrntSecondFactorRequest;
 			res: SigninWithConcrntSecondFactorResponse;
+		},
+		'signin-with-concrnt/second-factor-challenge': {
+			req: { proofToken: string };
+			res: SigninWithConcrntSecondFactorChallengeResponse;
 		},
 		'admin/roles/create': {
 			req: Overwrite<AdminRolesCreateRequest, { policies: PartialRolePolicyOverride }>;

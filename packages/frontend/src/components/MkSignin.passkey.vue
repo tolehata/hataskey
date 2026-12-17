@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.passkeyDescription">{{ i18n.ts.useSecurityKey }}</div>
 		</div>
 
-		<MkButton large primary rounded :disabled="queryingKey" style="margin: 0 auto;" @click="queryKey">{{ i18n.ts.retry }}</MkButton>
+		<MkButton large primary rounded :disabled="queryingKey" style="margin: 0 auto;" @click="retry">{{ i18n.ts.retry }}</MkButton>
 
 		<MkButton v-if="isPerformingPasswordlessLogin !== true" transparent rounded :disabled="queryingKey" style="margin: 0 auto;" @click="emit('useTotp')">{{ i18n.ts.useTotp }}</MkButton>
 	</div>
@@ -37,6 +37,8 @@ const props = defineProps<{
 	isPerformingPasswordlessLogin?: boolean;
 	// 旗鯖fork: コンカレントでのログインの続きか
 	verifiedBy?: 'concrnt';
+	// 旗鯖fork: 再試行の前に、新しい問いをもらう（前の問いは一度しか使えない）。null なら、もらう側がもう次の画面を出している
+	renewRequest?: () => Promise<CredentialRequestOptions | null>;
 }>();
 
 const emit = defineEmits<{
@@ -46,9 +48,9 @@ const emit = defineEmits<{
 
 const queryingKey = ref(true);
 
-async function queryKey() {
+async function queryKey(request = props.credentialRequest) {
 	queryingKey.value = true;
-	await webAuthnRequest(props.credentialRequest)
+	await webAuthnRequest(request)
 		.catch(() => {
 			return Promise.reject(null);
 		})
@@ -58,6 +60,15 @@ async function queryKey() {
 		.finally(() => {
 			queryingKey.value = false;
 		});
+}
+
+// 旗鯖fork: renewRequest が無ければ（ふつうのログイン）、今までどおり同じ問いで尋ねる
+async function retry() {
+	if (props.renewRequest == null) return await queryKey();
+	queryingKey.value = true;
+	const request = await props.renewRequest();
+	queryingKey.value = false;
+	if (request != null) await queryKey(request);
 }
 
 onMounted(() => {

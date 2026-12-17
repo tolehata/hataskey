@@ -25,6 +25,7 @@ const UNAVAILABLE = 'b15a57c7-50dd-474d-a475-1e964d32878b';
 const RATE_LIMIT = '22d05606-fbcf-421a-a2db-b32610dcfd1b';
 const INTERNAL = '5d37dbcb-891e-41ca-a3d6-e690c97775ac';
 const SUSPENDED = 'e03a5f46-d309-4865-9b69-56282d94e1eb';
+const WRONG_PASSKEY = '93b86c4b-72f9-40eb-9815-798928603d1e';
 const WRONG_TOTP = 'cdf1235b-ac71-46d4-a3a6-84ccce48df6f';
 
 type Handler = (data: Record<string, unknown>) => unknown;
@@ -459,6 +460,79 @@ describe('二要素認証', () => {
 		expect(lastOf('signin-with-concrnt/second-factor')).toEqual({ proofToken: 'SF-SECRET', credential: { id: 'cred' } });
 		expect(onLogin).toHaveBeenCalledOnce();
 		expect(countOf('signin-with-passkey')).toBe(0);
+	});
+
+	test('パスキーの再試行は、新しい問いをもらってから使う。押すまではもらわない', async () => {
+		mocks.webauthn.get.mockResolvedValue({ toJSON: () => ({ id: 'cred' }) });
+		let answers = 0;
+		mocks.api['signin-with-concrnt/second-factor'] = () => { if (++answers < 3) throw apiError(WRONG_PASSKEY); return { signinResponse: success }; };
+		mocks.api['signin-with-concrnt/second-factor-challenge'] = () => ({ authRequest: { challenge: `fresh${answers}` } });
+		const onLogin = vi.fn();
+		const { container } = await openConcrnt({ onLogin }, [{ ...secondFactor, authRequest: { challenge: 'first' } }]);
+		await settle();
+		expect(mocks.alert.mock.calls[0][0]).toMatchObject({ text: i18n.ts.passkeyVerificationFailed });
+		expect(countOf('signin-with-concrnt/second-factor-challenge')).toBe(0);
+		for (let i = 0; i < 2; i++) {
+			button(container, i18n.ts.retry).click();
+			await settle();
+		}
+		expect(lastOf('signin-with-concrnt/second-factor-challenge')).toEqual({ proofToken: 'SF-SECRET' });
+		expect(mocks.webauthn.get.mock.calls.map(c => c[0].publicKey.challenge)).toEqual(['first', 'fresh1', 'fresh2']);
+		expect(onLogin).toHaveBeenCalledExactlyOnceWith(success);
+	});
+
+	test.each([
+		['引換券の失効', () => { throw apiError(PROOF_EXPIRED); }, 'input', copy.applyTicketExpired],
+		['回数の制限', () => { throw apiError(RATE_LIMIT); }, 'passkey', i18n.ts.rateLimitExceeded],
+		['パスキーが無くなった', () => ({}), 'totp', null],
+	])('再試行で新しい問いをもらえないとき（%s）は、進める画面に移し、古い問いは使わない', async (_, handler, next, text) => {
+		mocks.webauthn.get.mockResolvedValue({ toJSON: () => ({ id: 'cred' }) });
+		mocks.api['signin-with-concrnt/second-factor'] = () => { throw apiError(WRONG_PASSKEY); };
+		mocks.api['signin-with-concrnt/second-factor-challenge'] = handler;
+		const { container } = await openConcrnt({}, [{ ...secondFactor, authRequest: { challenge: 'first' } }]);
+		await settle();
+		mocks.alert.mockClear();
+		button(container, i18n.ts.retry).click();
+		await settle();
+		expect(mocks.webauthn.get).toHaveBeenCalledOnce();
+		expect(mocks.alert.mock.calls.map(c => c[0].text)).toEqual(text != null ? [text] : []);
+		if (next === 'input') expect(container.querySelector('[data-cy-signin-page-input]')).not.toBeNull();
+		else if (next === 'totp') expect(has(container, i18n.ts['2fa'])).toBe(true);
+		else {
+			expect(button(container, i18n.ts.retry).disabled).toBe(false);
+			expect(button(container, i18n.ts.useTotp).disabled).toBe(false);
+		}
+	});
+
+	test('新しい問いを待つ間に窓を閉じたら、パスキーを尋ねない', async () => {
+		mocks.webauthn.get.mockResolvedValue({ toJSON: () => ({ id: 'cred' }) });
+		mocks.api['signin-with-concrnt/second-factor'] = () => { throw apiError(WRONG_PASSKEY); };
+		let resolve!: (v: unknown) => void;
+		mocks.api['signin-with-concrnt/second-factor-challenge'] = () => new Promise(r => { resolve = r; });
+		const { container } = await openConcrnt({}, [{ ...secondFactor, authRequest: { challenge: 'first' } }], MkSigninDialog);
+		await settle();
+		button(container, i18n.ts.retry).click();
+		await settle();
+		container.querySelector<HTMLButtonElement>('button:has(.ti-x)')!.click();
+		resolve({ authRequest: { challenge: 'fresh' } });
+		await settle();
+		expect(mocks.webauthn.get).toHaveBeenCalledOnce();
+	});
+
+	test('ふつうのログインのパスキーの再試行は、今までどおり同じ問いを使い、コンカレントの API は呼ばない', async () => {
+		const rejection = vi.fn();
+		process.on('unhandledRejection', rejection);
+		mocks.webauthn.get.mockRejectedValue(new Error('cancelled'));
+		mocks.api['users/show'] = () => ({ id: 'user1', username: 'fuyu', name: null, avatarUrl: '/a' });
+		mocks.api['signin-flow'] = () => ({ finished: false, next: 'passkey', authRequest: { challenge: 'ordinary' } });
+		const { container } = mount(MkSignin);
+		await settle();
+		await typeAndSubmit(container, 'fuyu');
+		button(container, i18n.ts.retry).click();
+		await settle();
+		expect(mocks.webauthn.get.mock.calls.map(c => c[0].publicKey.challenge)).toEqual(['ordinary', 'ordinary']);
+		expect(mocks.calls.some(c => c.endpoint.startsWith('signin-with-concrnt/'))).toBe(false);
+		process.off('unhandledRejection', rejection);
 	});
 
 	test('パスキーを使えないブラウザでは確認コードから始める', async () => {

@@ -260,7 +260,7 @@ describe('SigninWithConcrntApiService', () => {
 	});
 
 	describe('本文の形', () => {
-		const PATHS = ['start', 'status', 'exchange', 'confirm', 'second-factor'];
+		const PATHS = ['start', 'status', 'exchange', 'confirm', 'second-factor', 'second-factor-challenge'];
 
 		test.each(PATHS)('%s：物でない本文・違う型は 400', async path => {
 			for (const payload of ['null', '[]', '5', '"text"', 'true', '', '{', '{"__proto__":{"a":1}}']) {
@@ -272,6 +272,7 @@ describe('SigninWithConcrntApiService', () => {
 				status: [{}, { pollToken: 5 }, { pollToken: null }, { pollToken: ['a'] }, { pollToken: '' }],
 				exchange: [{ id_token: 5 }, { id_token: ['a'] }, { error: {}, nonce: 'n' }, { error: 'access_denied', nonce: 5 }, { id_token: 'a', browserToken: 5 }],
 				confirm: [{}, { proofToken: 5 }, { proofToken: { a: 1 } }, { proofToken: '' }],
+				'second-factor-challenge': [{}, { proofToken: 5 }, { proofToken: null }, { proofToken: '' }],
 				'second-factor': [
 					{}, { proofToken: 'a' }, { token: '1' }, { proofToken: 5, token: '1' }, { proofToken: 'a', token: 5 }, { proofToken: 'a', credential: 'x' },
 					{ proofToken: 'a', credential: null }, { proofToken: 'a', credential: [] }, { proofToken: 'a', credential: {} }, { proofToken: 'a', credential: { id: { a: 1 } } },
@@ -321,6 +322,7 @@ describe('SigninWithConcrntApiService', () => {
 			enable2fa();
 			const { body } = await status(await approved());
 			await send('second-factor', { proofToken: body.proofToken, token: GOOD_CODE });
+			await send('second-factor-challenge', { proofToken: body.proofToken });
 			expect(userAuth.twoFactorAuthenticate).not.toHaveBeenCalled();
 			expect((await second(body.proofToken, { token: GOOD_CODE })).code).toBe(200);
 		});
@@ -886,6 +888,70 @@ describe('SigninWithConcrntApiService', () => {
 		});
 	});
 
+	describe('second-factor-challenge', () => {
+		const challenge = (proofToken: string) => call('second-factor-challenge', { proofToken });
+		const waiting = async (passkeys = 1) => {
+			if (rows.rows.size === 0) await link();
+			enable2fa(passkeys);
+			return (await status(await approved())).body.proofToken as string;
+		};
+
+		test('本人のパスキーの新しい問いだけを返す。券も失敗の数も期限も変えず、ログインもさせない', async () => {
+			const proofToken = await waiting();
+			await second(proofToken, { credential: CREDENTIAL, token: undefined });
+			const again = await waiting();
+			webAuthn.verifyAuthentication.mockResolvedValue(false);
+			for (let i = 0; i < 4; i++) expect(await second(again, { credential: CREDENTIAL })).toMatchObject({ code: 403, id: IDS.incorrectPasskey });
+			const before = fake.dump();
+			const logins = vi.mocked(signinService.signin).mock.calls.length;
+			webAuthn.initiateAuthentication.mockReset().mockResolvedValue({ challenge: 'fresh', allowCredentials: [] });
+			for (let i = 0; i < 8; i++) expect(await challenge(again)).toMatchObject({ code: 200, body: { authRequest: { challenge: 'fresh' } } });
+			expect(Object.keys((await challenge(again)).body)).toEqual(['authRequest']);
+			expect(webAuthn.initiateAuthentication.mock.calls.every(c => c[0] === 'alice')).toBe(true);
+			expect(fake.dump()).toEqual(before);
+			expect(signinService.signin).toHaveBeenCalledTimes(logins);
+			// 残りは 1 回のまま。5 回目で失効し、そのあとは問いも出さない
+			expect(await second(again, { credential: CREDENTIAL })).toMatchObject({ code: 403, id: IDS.incorrectPasskey });
+			webAuthn.verifyAuthentication.mockResolvedValue(true);
+			expect(await second(again, { credential: CREDENTIAL })).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(await challenge(again)).toMatchObject({ code: 400, id: IDS.proofExpired });
+		});
+
+		test('使い終えた券・期限切れ・ほかの種類の券・知らない券には、問いを作らない', async () => {
+			const used = await waiting();
+			expect((await second(used, { token: GOOD_CODE })).code).toBe(200);
+			const old = await waiting();
+			rows.rows.clear();
+			const unlinked = (await status(await approved())).body.proofToken;
+			await link();
+			vi.advanceTimersByTime(3600 * SEC);
+			const elsewhere = (await exchange(await start())).body.proofToken;
+			webAuthn.initiateAuthentication.mockClear();
+			for (const token of [used, old, unlinked, elsewhere, 'unknown']) expect(await challenge(token)).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(webAuthn.initiateAuthentication).not.toHaveBeenCalled();
+		});
+
+		test('待っている間に凍結・解除・ほかの人への移動があれば、問いを作らない', async () => {
+			const proofToken = await waiting();
+			webAuthn.initiateAuthentication.mockClear();
+			users.get('alice')!.isSuspended = true;
+			expect(await challenge(proofToken)).toMatchObject({ code: 403, id: IDS.suspended });
+			users.get('alice')!.isSuspended = false;
+			await service.unlink('alice');
+			expect(await challenge(proofToken)).toMatchObject({ code: 400, id: IDS.proofExpired });
+			await link('bob');
+			expect(await challenge(proofToken)).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(webAuthn.initiateAuthentication).not.toHaveBeenCalled();
+		});
+
+		test('パスキーが無くなっていれば authRequest を付けない', async () => {
+			const proofToken = await waiting();
+			keys.set('alice', 0);
+			expect(await challenge(proofToken)).toMatchObject({ code: 200, body: {} });
+			expect((await challenge(proofToken)).body).toEqual({});
+		});
+	});
+
 	describe('許可の切り替え', () => {
 		test('切のとき、どの路も 403 で、何も使わない。入に戻せば続けられる', async () => {
 			await link();
@@ -897,7 +963,7 @@ describe('SigninWithConcrntApiService', () => {
 			const id_token = app.approve(started.fragmentUri);
 			const calls: [string, Json][] = [
 				['start', { purpose: 'signin' }], ['status', { pollToken: polled.pollToken }], ['exchange', { id_token, browserToken: started.browserToken }],
-				['confirm', { proofToken: elsewhere }], ['second-factor', { proofToken, token: GOOD_CODE }],
+				['confirm', { proofToken: elsewhere }], ['second-factor-challenge', { proofToken }], ['second-factor', { proofToken, token: GOOD_CODE }],
 			];
 			const before = fake.dump();
 			meta.enableConcrntSignin = false;
@@ -936,15 +1002,17 @@ describe('SigninWithConcrntApiService', () => {
 		const started = await approved();
 		const { proofToken } = (await status(started)).body;
 		await second(proofToken, { token: 'bad' });
+		await call('second-factor-challenge', { proofToken });
 		const ipHash = expect.stringMatching(/^ip-/);
 		expect(limiter.limit.mock.calls).toEqual([
 			[{ key: 'signin-with-concrnt:start', duration: 600_000, max: 30 }, ipHash],
 			[{ key: 'signin-with-concrnt:status', duration: 60_000, max: 240 }, ipHash],
 			[{ key: 'signin-with-concrnt:second-factor', duration: 3_600_000, max: 10 }, ipHash],
+			[{ key: 'signin-with-concrnt:second-factor-challenge', duration: 3_600_000, max: 20 }, ipHash],
 		]);
 		limiter.limit.mockResolvedValue({ code: 'RATE_LIMIT_EXCEEDED', info: {} });
 		const before = fake.dump();
-		for (const [path, body] of [['start', { purpose: 'signin' }], ['status', { pollToken: started.pollToken }], ['second-factor', { proofToken, token: GOOD_CODE }]] as const) {
+		for (const [path, body] of [['start', { purpose: 'signin' }], ['status', { pollToken: started.pollToken }], ['second-factor', { proofToken, token: GOOD_CODE }], ['second-factor-challenge', { proofToken }]] as const) {
 			const res = await call(path, body);
 			expect(res).toMatchObject({ code: 429, id: IDS.rateLimit, body: { error: { code: 'TOO_MANY_AUTHENTICATION_FAILURES' } } });
 		}

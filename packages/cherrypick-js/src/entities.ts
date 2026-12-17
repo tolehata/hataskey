@@ -410,6 +410,11 @@ export type SigninWithConcrntSecondFactorResponse = {
 	signinResponse: SigninFlowResponse & { finished: true };
 };
 
+export type SigninWithConcrntSecondFactorChallengeResponse = {
+	/** パスキーが無ければ付かない */
+	authRequest?: PublicKeyCredentialRequestOptionsJSON;
+};
+
 type Values<T extends Record<PropertyKey, unknown>> = T[keyof T];
 
 export type PartialRolePolicyOverride = Partial<{ [k in keyof RolePolicies]: Omit<Values<Role['policies']>, 'value'> & { value: RolePolicies[k] } }>;
