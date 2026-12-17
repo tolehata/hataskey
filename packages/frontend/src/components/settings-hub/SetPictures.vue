@@ -17,11 +17,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.option"
 			:aria-checked="i === selected"
 			:tabindex="i === tabStop ? 0 : -1"
-			:disabled="disabled"
+			:disabled="disabled || locks[i] != null"
 			@click="choose(i)"
 		>
 			<span :class="$style.art" aria-hidden="true"><SetArt v-if="art[String(option.value)]" :art="art[String(option.value)]"/></span>
-			<span :class="$style.name">{{ option.label }}</span>
+			<span :class="$style.name">{{ option.label }}<small v-if="locks[i] != null" :class="$style.lock">{{ locks[i] }}</small></span>
 		</button>
 	</div>
 </SetRowTools>
@@ -41,7 +41,7 @@ const props = defineProps<{
 	art: Record<string, SettingArt>;
 }>();
 
-const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
+const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
 </script>
 
 <style lang="scss" module>
@@ -75,31 +75,13 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 }
 
 .option {
-	@include hub.control;
-
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	justify-items: center;
-	align-content: start;
-	gap: 7px;
-	min-width: 0;
-	border-radius: 14px;
-	transition: scale .18s;
-
-	&:active {
-		scale: .97;
-	}
+	@include hub.option;
 }
 
 .art {
-	display: grid;
-	place-items: center;
-	width: 100%;
+	@include hub.art;
+
 	height: 70px;
-	border-radius: 14px;
-	background: var(--hl-panel2);
-	color: var(--hl-muted);
-	transition: background .25s, color .25s, box-shadow .25s;
 }
 
 @include hub.hover {
@@ -109,33 +91,20 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 }
 
 .name {
-	// 英語の Following などが 1 文字だけ折れないよう、隣とのすき間（8px）に少しはみ出してよい
-	max-width: calc(100% + 6px);
-	margin-inline: -3px;
-	overflow-wrap: anywhere;
-	color: var(--hl-sub);
-	font-size: 11.5px;
-	line-height: 1.35;
-	font-weight: 600;
-	text-align: center;
-	text-wrap: balance;
+	@include hub.option-name;
+}
+
+.lock {
+	@include hub.lock;
 }
 
 .option[aria-checked="true"] {
 	> .art {
-		background: var(--hl-accent-soft);
-		box-shadow: 0 0 0 2px var(--hl-accent);
-		color: var(--hl-accent);
-
-		> * {
-			@include hub.pop;
-		}
+		@include hub.art-on;
 	}
 
 	> .name {
-		// 差し色のままだと読みにくいテーマがあるので、地の字の色を混ぜる
-		color: color-mix(in oklab, var(--hl-accent) 70%, var(--hl-text));
-		font-weight: 700;
+		@include hub.option-name-on;
 	}
 }
 </style>

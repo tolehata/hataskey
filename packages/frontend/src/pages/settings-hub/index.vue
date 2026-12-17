@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
 		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
-			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.theme()" :from="from" @go="go" @closePanel="closePanel"/>
+			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.theme()" :viewedUi="viewedUi" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }"/>
 			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
@@ -59,7 +59,7 @@ import { useHubKeys } from './use-hub-keys.js';
 import { useHubPanel } from './use-hub-panel.js';
 import { useStagedLeave } from './use-staged-leave.js';
 import type { SettingPage } from '@/settings/catalog.js';
-import type { SettingDef } from '@/settings/types.js';
+import type { SettingDef, UiId } from '@/settings/types.js';
 import { openPanelKey } from '@/components/settings-hub/open-panel.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
@@ -67,7 +67,7 @@ import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
-import { isSettingShown, settingCategories, settingDefs } from '@/settings/catalog.js';
+import { currentUiId, isSettingShown, isUiAvailable, settingCategories, settingDefs, settingPlaces } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
 import { finishSaving, flushAccount } from '@/settings/server-stores.js';
 import { staged } from '@/settings/staged.js';
@@ -132,9 +132,20 @@ const panel = shallowRef(hubPanelAt(place.value));
 const category = computed(() => settingCategories.find(c => page.value != null && c.pages.includes(page.value)) ?? null);
 const from = ref<'next' | 'prev' | 'below'>('below');
 const scroll = hubScroll(router);
-const { focusSetting, returnToSetting } = useHubFocus(mainEl);
+/** 「設定する UI」で選んでいる UI。ページを離れるまで覚える */
+const viewedUi = ref<UiId>(currentUiId());
+
+/** 項目が、ある UI を選んでいる間だけ出る物なら、その UI に切り替える */
+function viewUiOf(key: string | null | undefined): void {
+	const ui = key == null ? undefined : settingPlaces.get(key)?.ui;
+	if (ui != null && isUiAvailable(ui)) viewedUi.value = ui;
+}
+
+const { focusSetting, returnToSetting } = useHubFocus(mainEl, viewUiOf);
 /** 移った先で示す項目の key。隠れている画面（KeepAlive）に届いたときは、現れるまで残る */
 let target = parseHubPath(router.getCurrentFullPath()).focus;
+// パネルを閉じたときも、開いた行のある UI に戻る
+viewUiOf(panel.value?.key ?? target);
 /** 頼まれたときに、まだ出ていなかった項目。出す条件をサーバーに聞いている間（catalog.ts の onShown）は出ないので、出たら示す */
 const late = shallowRef<SettingDef | null>(null);
 /** 閉じたパネルの項目の key。同じページの、開いた行へ戻る */
@@ -157,9 +168,11 @@ router.useListener('change', ({ fullPath }) => {
 	place.value = fullPath;
 	page.value = after.page;
 	panel.value = after.panel;
+	if (after.page !== before.page) viewedUi.value = currentUiId();
 	late.value = null;
 	searchOpen.value = false;
 	target = parseHubPath(fullPath).focus;
+	viewUiOf(after.panel?.key ?? target);
 	opener = shown && after.page === before.page && after.panel == null ? before.panel?.key ?? null : null;
 	// 同じページの中の項目なら、下の watch は動かない
 	if (target != null && after.page === before.page && after.panel === before.panel) nextTick(() => arrive(false));
@@ -183,7 +196,9 @@ async function arrive(moved: boolean): Promise<void> {
 
 watch([page, panel], () => arrive(true), { flush: 'post' });
 watch(() => panel.value == null ? hubPanelAt(place.value) : null, def => {
-	if (def != null) panel.value = def;
+	if (def == null) return;
+	panel.value = def;
+	viewUiOf(def.key);
 });
 watch(() => late.value != null && isSettingShown(late.value) ? late.value.key : null, key => {
 	if (key == null) return;

@@ -18,9 +18,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.option"
 			:aria-checked="i === selected"
 			:tabindex="i === tabStop ? 0 : -1"
-			:disabled="disabled"
+			:disabled="disabled || locks[i] != null"
 			@click="choose(i)"
-		>{{ option.label }}</button>
+		>{{ option.label }}<small v-if="locks[i] != null" :class="$style.lock">{{ locks[i] }}</small></button>
 	</div>
 </SetRowTools>
 </template>
@@ -35,7 +35,7 @@ const props = defineProps<{
 	label?: string;
 }>();
 
-const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
+const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
 </script>
 
 <style lang="scss" module>
@@ -97,6 +97,10 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 	&[aria-checked="true"] {
 		color: var(--hl-on-accent);
 	}
+}
+
+.lock {
+	@include hub.lock;
 }
 
 @include hub.hover {

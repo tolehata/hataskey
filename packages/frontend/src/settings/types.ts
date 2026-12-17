@@ -13,8 +13,7 @@ export type PrefKey = keyof typeof PREF_DEF;
 // どの UI で出すか（simple = Hataskey UI、s = UI S、c = 会話形式の Hataskey UI C、v = UI V、misskey = Misskey 標準）
 export type UiId = 'simple' | 's' | 'c' | 'v' | 'misskey';
 
-// 段階 2 で設計書 8 の残りを足す
-export type SettingKind = 'switch' | 'segment' | 'select' | 'action' | 'nav' | 'text' | 'area' | 'custom';
+export type SettingKind = 'switch' | 'segment' | 'select' | 'range' | 'chips' | 'order' | 'color' | 'action' | 'nav' | 'text' | 'area' | 'custom';
 
 export type AccountPatch = Misskey.Endpoints['i/update']['req'];
 
@@ -52,6 +51,10 @@ export type SettingDef<T = any> = {
 	/** action は null */
 	store: SettingStore<T> | null;
 	options?: readonly { value: T; label: string }[];
+	/** 選べない選択肢の理由（「常に表示」など）。選択肢の値を渡し、選べるなら null */
+	locked?: (value: unknown) => string | null;
+	/** kind: 'range' */
+	range?: { min: number; max: number; step: number; format?: (value: number) => string };
 	after?: readonly SettingAfter[];
 	/** 効く UI。無ければ全部。値を読まないと確かめた UI だけを外す */
 	uis?: readonly UiId[];

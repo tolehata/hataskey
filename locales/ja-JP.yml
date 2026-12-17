@@ -16084,6 +16084,13 @@ _hata:
     _words:
       remove: "「{word}」を削除"
       duplicate: "すでに追加されています"
+    _order:
+      grip: "{name}、{n}番目。矢印キーで並べ替え"
+      moved: "{name}を{n}番目に移動しました"
+      hide: "「{name}」を非表示"
+      add: "「{name}」を追加"
+    _ui:
+      target: "設定する UI"
     _tools:
       menu: "「{name}」のメニュー"
     _account:

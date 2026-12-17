@@ -62130,6 +62130,30 @@ export interface Locale extends ILocale {
                  */
                 "duplicate": string;
             };
+            "_order": {
+                /**
+                 * {name}、{n}番目。矢印キーで並べ替え
+                 */
+                "grip": ParameterizedString<"name" | "n">;
+                /**
+                 * {name}を{n}番目に移動しました
+                 */
+                "moved": ParameterizedString<"name" | "n">;
+                /**
+                 * 「{name}」を非表示
+                 */
+                "hide": ParameterizedString<"name">;
+                /**
+                 * 「{name}」を追加
+                 */
+                "add": ParameterizedString<"name">;
+            };
+            "_ui": {
+                /**
+                 * 設定する UI
+                 */
+                "target": string;
+            };
             "_tools": {
                 /**
                  * 「{name}」のメニュー

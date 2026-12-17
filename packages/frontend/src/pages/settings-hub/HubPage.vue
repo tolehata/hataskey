@@ -27,11 +27,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <div :key="`${page.path}?${panel?.key ?? ''}`" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
 	<HubPanel v-if="panel != null" :def="panel" :theme="theme" @close="emit('closePanel')"/>
-	<template v-for="(group, i) in page.groups" v-else :key="i">
-		<section v-if="hasShownRows(group.rows)" :class="$style.group" data-hub-group>
-			<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
-			<SetRows :rows="group.rows"/>
-		</section>
+	<template v-else>
+		<div v-if="hasUis" :class="$style.uis">
+			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :options="uiTabs" :selected="[viewedUi]" @select="ui => emit('viewUi', ui)"/>
+		</div>
+		<!-- 「設定する UI」を切り替えたら、操作の途中の状態を持ち越さないように作り直す -->
+		<div :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-label="hasUis ? uiName(viewedUi) : undefined">
+			<template v-for="(group, i) in groupsFor(page, viewedUi)" :key="i">
+				<section v-if="hasShownRows(group.rows, group.ui != null)" :class="$style.group" data-hub-group>
+					<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
+					<SetRows :rows="group.rows" :anyUi="group.ui != null"/>
+				</section>
+			</template>
+		</div>
 	</template>
 </div>
 </template>
@@ -42,10 +50,12 @@ import HubHero from './HubHero.vue';
 import HubPanel from './HubPanel.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
-import type { SettingDef } from '@/settings/types.js';
+import type { SettingDef, UiId } from '@/settings/types.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import SetRows from '@/components/settings-hub/SetRows.vue';
-import { hasShownRows, isPageShown } from '@/settings/catalog.js';
+import SetUiCards from '@/components/settings-hub/SetUiCards.vue';
+import { i18n } from '@/i18n.js';
+import { allUis, currentUiId, groupsFor, hasShownRows, isPageShown, isUiAvailable, uiName } from '@/settings/catalog.js';
 
 const props = defineProps<{
 	category: SettingCategory;
@@ -53,6 +63,8 @@ const props = defineProps<{
 	/** ページの中身の代わりに開く項目 */
 	panel: SettingDef | null;
 	theme: HataLookTheme;
+	/** 「設定する UI」で選んでいる UI */
+	viewedUi: UiId;
 	/** 中身が現れる向き。となりのページへ移ったときは、その側から */
 	from: 'next' | 'prev' | 'below';
 }>();
@@ -60,9 +72,18 @@ const props = defineProps<{
 const emit = defineEmits<{
 	go: [path: string];
 	closePanel: [];
+	viewUi: [ui: UiId];
 }>();
 
 const pages = computed(() => props.category.pages.filter(isPageShown));
+/** UI ごとの項目があるページか */
+const hasUis = computed(() => props.page.groups.some(group => group.ui != null));
+const uiTabs = computed(() => allUis.map(value => ({
+	value,
+	label: uiName(value),
+	badge: value === currentUiId() ? i18n.ts.inUse : undefined,
+	lock: isUiAvailable(value) ? null : i18n.ts.unavailable,
+})));
 const stageEl = useTemplateRef('stageEl');
 const pagesEl = useTemplateRef('pagesEl');
 const trackEl = useTemplateRef('trackEl');
@@ -228,6 +249,18 @@ watch(() => props.page, () => {
 	&[data-from='prev'] {
 		--st-from: -40px 0;
 	}
+}
+
+.groups {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: inherit;
+}
+
+.uis {
+	@include hub.card;
+
+	padding: 14px;
 }
 
 .group {

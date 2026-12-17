@@ -15933,6 +15933,13 @@ _hata:
     _words:
       remove: "Remove \"{word}\""
       duplicate: "Already added"
+    _order:
+      grip: "{name}, position {n}. Use the arrow keys to reorder"
+      moved: "Moved {name} to position {n}"
+      hide: "Hide \"{name}\""
+      add: "Add \"{name}\""
+    _ui:
+      target: "UI to configure"
     _tools:
       menu: "Menu for \"{name}\""
     _account:

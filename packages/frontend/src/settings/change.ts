@@ -39,6 +39,8 @@ export type SettingChanger = {
 	/** ためた変更を反映して、結果を知らせる。送れたら true */
 	applyStaged(): Promise<boolean>;
 	reset(def: SettingDef): Promise<void>;
+	/** まとめて初期値に戻す。知らせと「元に戻す」は 1 つ。失敗した物だけを、前の値に戻す */
+	resetAll(defs: readonly SettingDef[]): Promise<void>;
 	/** 今出ている通知だけを閉じる */
 	dismiss(): void;
 };
@@ -48,8 +50,18 @@ export const settingChangerKey = Symbol() as InjectionKey<SettingChanger>;
 const SAVED_NOTICE_MS = 3200;
 /** 「反映」の結果の通知の key。項目の key とは重ならない */
 const STAGED = '(staged)';
+/** まとめて変えた結果の通知の key */
+const TOGETHER = '(together)';
 
 type Write = () => Promise<void>;
+
+/** 1 つの項目の操作の結果の届け先。渡さなければ、その項目の通知として出す */
+type Report = {
+	saved(notice: SettingNotice, undo: Step): void;
+	failed(notice: SettingNotice, retry?: Step): void;
+};
+
+type Step = (report?: Report) => Promise<void>;
 
 type ItemState = {
 	/** この項目の、最後の操作の番号。これより古い操作の結果は、値にも通知にも触らない */
@@ -138,8 +150,15 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		saving.value = next;
 	}
 
+	function reportOf(key: string): Report {
+		return {
+			saved: (next, undo) => showSaved(key, { ...next, undo: () => undo() }),
+			failed: (next, retry) => showFailed(key, { ...next, retry: retry && (() => retry()) }),
+		};
+	}
+
 	/** 変更も「元に戻す」も同じ 1 つの操作として扱う。端末の値は、呼んだ時点で write が value に変える */
-	async function run(def: SettingDef, store: SettingStore<unknown>, write: Write, value: unknown, kind: 'change' | 'undo'): Promise<void> {
+	async function run(def: SettingDef, store: SettingStore<unknown>, write: Write, value: unknown, kind: 'change' | 'undo', report: Report = reportOf(def.key)): Promise<void> {
 		const op = ++lastOp;
 		const item: ItemState = items.get(def.key) ?? { latest: 0, running: 0, saved: null };
 		items.set(def.key, item);
@@ -149,8 +168,8 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		clearItem(def.key);
 
 		/** あとからこの項目を変えていなければ続ける。通知のボタンはこれで、新しい値を上書きしない */
-		const next = (nextWrite: Write, nextValue: unknown, nextKind: typeof kind) => async () => {
-			if (op === item.latest) await run(def, store, nextWrite, nextValue, nextKind);
+		const next = (nextWrite: Write, nextValue: unknown, nextKind: typeof kind): Step => async nextReport => {
+			if (op === item.latest) await run(def, store, nextWrite, nextValue, nextKind, nextReport);
 		};
 
 		try {
@@ -171,14 +190,14 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 			if (ok) {
 				if (op > before.op) item.saved = { op, restore: written, value, unapplied: op !== item.latest };
 				if (op === item.latest) {
-					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', key: def.key, label: def.label, undo: next(before.restore, before.value, 'undo') });
+					if (kind === 'change') report.saved({ id: op, kind: 'saved', key: def.key, label: def.label }, next(before.restore, before.value, 'undo'));
 					applied(def, value);
 				}
 			} else if (op === item.latest) {
 				// 別の画面やタブで変えたあと（プロファイルの取り込みを含む）なら、その値を残す。再試行も、その値を上書きするので出さない
 				if (!isSame(store.get(), value)) {
 					item.saved = { op, restore: store.snapshot(), value: store.get(), unapplied: false };
-					showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label });
+					report.failed({ id: op, kind: 'failed', key: def.key, label: def.label });
 					return;
 				}
 				item.saved = { ...before, op, unapplied: false };
@@ -187,7 +206,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 					console.error(err);
 					store.showSaved?.();
 				});
-				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, message: savingFailure(reason), retry: isRejectedValue(reason) ? undefined : next(write, value, kind) });
+				report.failed({ id: op, kind: 'failed', key: def.key, label: def.label, message: savingFailure(reason) }, isRejectedValue(reason) ? undefined : next(write, value, kind));
 				if (before.unapplied) applied(def, before.value);
 				await restoring;
 			}
@@ -198,6 +217,34 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 				item.saved = null;
 				updateSaving(def.key, false);
 			}
+		}
+	}
+
+	/** いくつもの項目の操作を続けて始めて、結果を 1 つの通知にまとめる */
+	async function runTogether(steps: readonly Step[]): Promise<void> {
+		clearItem(TOGETHER);
+		const id = ++lastOp;
+		const saves = new Map<number, { notice: SettingNotice; undo: Step }>();
+		const misses = new Map<number, { notice: SettingNotice; retry?: Step }>();
+		await Promise.all(steps.map((step, i) => step({
+			saved: (next, undo) => { saves.set(i, { notice: next, undo }); },
+			failed: (next, retry) => { misses.set(i, { notice: next, retry }); },
+		})));
+		// 同じ保存値を持つ項目があっても初めの値に戻るように、変えたときと逆の順に戻す
+		const undos = steps.flatMap((_, i) => saves.get(i)?.undo ?? []).reverse();
+		const undo = undos.length === 0 ? undefined : () => runTogether(undos);
+		if (misses.size > 0) {
+			const failed = [...misses.values()];
+			const retries = failed.flatMap(({ retry }) => retry ?? []);
+			showFailed(TOGETHER, {
+				id, kind: 'failed', undo,
+				label: failed.map(({ notice: { label } }) => label).join(' / '),
+				message: failed.find(({ notice: { message } }) => message != null)?.notice.message,
+				retry: retries.length < failed.length ? undefined : () => runTogether(retries),
+			});
+		} else if (saves.size > 0) {
+			const label = saves.size === 1 ? [...saves.values()][0].notice.label : i18n.tsx._hata._settingsHub._save.count({ n: String(saves.size) });
+			showSaved(TOGETHER, { id, kind: 'saved', label, undo });
 		}
 	}
 
@@ -242,5 +289,18 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		if (def.store != null) await change(def, def.store.initial());
 	}
 
-	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, dismiss };
+	async function resetAll(defs: readonly SettingDef[]): Promise<void> {
+		const steps: Step[] = [];
+		for (const def of defs) {
+			const store: SettingStore<any> | null = def.store;
+			// ほかのサーバーに送信される項目は、「反映」を押すまで変えない
+			if (store == null || def.federated != null || def.resettable === false) continue;
+			const value = store.initial();
+			if (isSame(store.get(), value) || (def.confirm != null && !await def.confirm(value))) continue;
+			steps.push(report => run(def, store, () => store.set(value), value, 'change', report));
+		}
+		if (steps.length > 0) await runTogether(steps);
+	}
+
+	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, resetAll, dismiss };
 }

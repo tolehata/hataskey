@@ -15379,6 +15379,13 @@ _hata:
     _words:
       remove: "删除“{word}”"
       duplicate: "已添加"
+    _order:
+      grip: "{name}，第{n}项。使用方向键排序"
+      moved: "已将“{name}”移动到第{n}项"
+      hide: "隐藏“{name}”"
+      add: "添加“{name}”"
+    _ui:
+      target: "要设置的 UI"
     _tools:
       menu: "“{name}”的菜单"
     _account:

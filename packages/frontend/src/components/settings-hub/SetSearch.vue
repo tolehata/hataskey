@@ -28,12 +28,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<p role="status" :class="[$style.status, hits.length > 0 ? $style.unseen : !missing && $style.empty]">{{ hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : missing ? copy.none : '' }}</p>
 	<div v-if="hits.length > 0" :class="[$style.results, inPanel && $style.scroll]">
 		<ul :class="$style.list">
-			<li v-for="{ def, category, page } in shown" :key="def.key" :class="$style.row" :style="{ '--st-hue': category.hue }" :data-hit="def.key">
+			<li v-for="{ def, category, page, ui } in shown" :key="def.key" :class="$style.row" :style="{ '--st-hue': category.hue }" :data-hit="def.key">
 				<button type="button" class="_button" :class="$style.link" data-hit-stop @click="emit('select', def)">
 					<span :class="$style.icon"><i :class="page.icon" aria-hidden="true"></i></span>
 					<span :class="$style.text">
 						<span :id="`${id}-${def.key}-name`" :class="$style.name">{{ def.label }}</span>
-						<span :id="`${id}-${def.key}-place`" :class="$style.place">{{ category.label }} › {{ page.label }}</span>
+						<span :id="`${id}-${def.key}-place`" :class="$style.place">{{ category.label }} › {{ page.label }}{{ ui == null ? '' : ` › ${uiName(ui)}` }}</span>
 					</span>
 					<span v-if="valueName(def) != null" :class="$style.value">{{ valueName(def) }}</span>
 				</button>
@@ -62,7 +62,7 @@ import { computed, inject, nextTick, ref, shallowRef, useId, useTemplateRef } fr
 import type { SettingHit } from '@/settings/search.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
-import { canChangeSetting } from '@/settings/catalog.js';
+import { canChangeSetting, uiName } from '@/settings/catalog.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { prepareSettingSearch, searchSettings } from '@/settings/search.js';
 

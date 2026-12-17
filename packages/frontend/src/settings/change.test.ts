@@ -651,3 +651,77 @@ describe('別の項目を続けて変えたとき', () => {
 		expect([a.get(), b.get()]).toEqual([1, 1]);
 	});
 });
+
+describe('まとめて初期値に戻す', () => {
+	/** 初期値から変えてある項目 */
+	function changed(key: string) {
+		const item = fakeItem(key, 'initial');
+		item.def.store!.set('changed');
+		item.writes.length = 0;
+		return item;
+	}
+
+	test('知らせは 1 つで、「元に戻す」で全部が前の値に戻る。初期値のままの物は書かない', async () => {
+		const [a, b, same] = [changed('a'), changed('b'), fakeItem('same', 'initial')];
+		await c.resetAll([a.def, same.def, b.def]);
+		expect([a.get(), b.get(), same.writes]).toEqual(['initial', 'initial', []]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: '2件の変更' });
+		await c.notice.value!.undo!();
+		expect([a.get(), b.get(), same.writes]).toEqual(['changed', 'changed', []]);
+		expect(c.notice.value).toBeNull();
+		expect([...c.saving.value]).toEqual([]);
+	});
+
+	test('1 つが失敗したら、それだけを戻して 1 つの知らせにする。再試行と、残りを元に戻すことができる', async () => {
+		const [a, b, d] = [changed('a'), changed('b'), changed('d')];
+		b.failOnce();
+		await c.resetAll([a.def, b.def, d.def]);
+		expect([a.get(), b.get(), d.get()]).toEqual(['initial', 'changed', 'initial']);
+		const failed = c.notice.value!;
+		expect(failed).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+		await failed.retry!();
+		expect(b.get()).toBe('initial');
+		await failed.undo!();
+		expect([a.get(), d.get()]).toEqual(['changed', 'changed']);
+	});
+
+	test('あとから変えた項目は、「元に戻す」で上書きしない', async () => {
+		const [a, b] = [changed('a'), changed('b')];
+		await c.resetAll([a.def, b.def]);
+		const undo = c.notice.value!.undo!;
+		await c.change(a.def, 'newer');
+		await undo();
+		expect([a.get(), b.get()]).toEqual(['newer', 'changed']);
+	});
+
+	test('同じ保存値を持つ 2 つの項目も、元に戻すと初めの値になる', async () => {
+		const both = ref({ x: 1, y: 1 });
+		const part = (key: 'x' | 'y'): SettingDef<number> => {
+			const partStore: SettingStore<number> = {
+				get: () => both.value[key],
+				set: async v => { both.value = { ...both.value, [key]: v }; },
+				reset: () => partStore.set(0),
+				initial: () => 0,
+				snapshot: () => {
+					const before = both.value;
+					return async () => { both.value = before; };
+				},
+				prefKeys: [],
+			};
+			return { key, page: 'test/test', label: key, kind: 'range', store: partStore };
+		};
+		await c.resetAll([part('x'), part('y')]);
+		expect(both.value).toEqual({ x: 0, y: 0 });
+		await c.notice.value!.undo!();
+		expect(both.value).toEqual({ x: 1, y: 1 });
+	});
+
+	test('初期値に戻せない項目と、ほかのサーバーに送信される項目は変えない。1 つも無ければ知らせない', async () => {
+		const [a, b, d] = [changed('a'), changed('b'), changed('d')];
+		await c.resetAll([{ ...a.def, resettable: false }, { ...b.def, federated: { patch: () => ({}) } }, { ...d.def, confirm: async () => false }]);
+		expect([a.writes, b.writes, d.writes]).toEqual([[], [], []]);
+		expect(c.notice.value).toBeNull();
+	});
+});

@@ -4,14 +4,16 @@
  */
 
 import { initIntlString, normalizeString, normalizeStringWithHiragana } from '@/utility/intl-string.js';
-import { isSettingShown, settingDefs, settingPlaces } from './catalog.js';
+import { isSettingShown, settingDefs, settingPlaces, uiName } from './catalog.js';
 import type { SettingCategory, SettingPage } from './catalog.js';
-import type { SettingDef } from './types.js';
+import type { SettingDef, UiId } from './types.js';
 
 export type SettingHit = {
 	def: SettingDef;
 	category: SettingCategory;
 	page: SettingPage;
+	/** 「UI ごとの設定」の項目の UI */
+	ui?: UiId;
 };
 
 /** かなに読み替えると別の字になる物もあるので、元の字でも比べる */
@@ -28,13 +30,13 @@ let preparing: Promise<void> | null = null;
 
 /** 1 度だけ作る。名前は、読み込みのあとで変わらない */
 function getEntries(): Entry[] {
-	return entries ??= [...settingPlaces].flatMap(([key, { category, page, label }]) => {
+	return entries ??= [...settingPlaces].flatMap(([key, { category, page, label, ui }]) => {
 		const def = settingDefs.get(key);
 		return def == null ? [] : [{
-			def, category, page,
+			def, category, page, ui,
 			name: textOf(def.label),
 			aliases: [...(label == null ? [] : [label]), ...(def.aliases ?? [])].map(textOf),
-			places: [page.label, category.label].map(textOf),
+			places: [page.label, category.label, ...(ui == null ? [] : [uiName(ui)])].map(textOf),
 		}];
 	});
 }
@@ -70,7 +72,7 @@ function rankOf({ name, aliases, places }: Entry, word: Text): number {
 }
 
 /**
- * 出している項目を探す。名前の完全一致・前方一致・部分一致、別名、ページ名とカテゴリー名の順で、同じならページの並び順。
+ * 出している項目を探す。名前の完全一致・前方一致・部分一致、別名、ページ名・カテゴリー名・UI の名前の順で、同じならページの並び順。
  * 空白で区切ると、すべてを含む物だけ
  */
 export function searchSettings(query: string, limit?: number): SettingHit[] {
@@ -83,5 +85,5 @@ export function searchSettings(query: string, limit?: number): SettingHit[] {
 		.filter(({ entry, rank }) => rank < Infinity && isSettingShown(entry.def))
 		.sort((a, b) => a.rank - b.rank)
 		.slice(0, limit)
-		.map(({ entry: { def, category, page } }) => ({ def, category, page }));
+		.map(({ entry: { def, category, page, ui } }) => ({ def, category, page, ui }));
 }

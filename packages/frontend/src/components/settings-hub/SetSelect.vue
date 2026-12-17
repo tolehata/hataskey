@@ -28,6 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, inject, ref, useTemplateRef } from 'vue';
 import SetRowTools from './SetRowTools.vue';
+import type { MenuItem } from '@/types/menu.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
@@ -54,11 +55,14 @@ async function open(): Promise<void> {
 	opened.value = true;
 	try {
 		// radioOption は、選んでもメニューが閉じない
-		await os.popupMenu(options.value.map(option => ({
-			text: option.label,
-			active: option.value === value,
-			action: () => { void changer.change(props.def, option.value); },
-		})), buttonEl.value);
+		await os.popupMenu(options.value.map((option): MenuItem => {
+			const lock = props.def.locked?.(option.value);
+			return lock != null ? { type: 'label', text: `${option.label}: ${lock}` } : {
+				text: option.label,
+				active: option.value === value,
+				action: () => { void changer.change(props.def, option.value); },
+			};
+		}), buttonEl.value);
 	} finally {
 		opened.value = false;
 	}

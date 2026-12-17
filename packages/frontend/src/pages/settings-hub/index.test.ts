@@ -547,7 +547,7 @@ describe('focusSetting 付きの URL', () => {
 		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(250);
 		const heights: string[] = [];
 		vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element) {
-			if (this.tagName === 'MAIN') heights.push(this.querySelector('[data-hub-group]')!.parentElement!.style.getPropertyValue('--st-stage'));
+			if (this.tagName === 'MAIN') heights.push(this.querySelector('[data-hub-group]')!.closest<HTMLElement>('[data-from]')!.style.getPropertyValue('--st-stage'));
 		});
 		await mount('/settings?focusSetting=gap');
 		expect(heights).toEqual(['250px']);
