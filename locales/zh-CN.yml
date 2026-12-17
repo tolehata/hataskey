@@ -4167,6 +4167,7 @@ _hata:
     unavailable: "当前角色无法使用此功能。"
     conflict: "其他页面已修改设置。已加载最新排序。"
     keepOne: "请至少显示一条时间线。"
+    copyFailed: "无法复制。"
     hideBots: "隐藏机器人"
     reorder: "排序"
     thread: "会话"

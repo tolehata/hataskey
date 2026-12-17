@@ -4030,6 +4030,7 @@ _hata:
     unavailable: "目前的角色無法使用此功能。"
     conflict: "其他頁面已修改設定。已載入最新排序。"
     keepOne: "請至少顯示一條時間軸。"
+    copyFailed: "無法複製。"
     hideBots: "隱藏機器人"
     reorder: "排序"
     thread: "對話"

@@ -17830,6 +17830,10 @@ export interface Locale extends ILocale {
              */
             "keepOne": string;
             /**
+             * コピーできませんでした。
+             */
+            "copyFailed": string;
+            /**
              * Botを非表示
              */
             "hideBots": string;
