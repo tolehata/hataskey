@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue';
-import type { MenuItem, MenuRadioOption } from '@/types/menu.js';
+import type { MenuButton, MenuItem } from '@/types/menu.js';
 import type { SettingCategory, SettingRow } from '@/settings/catalog.js';
 import type { SettingDef, SettingStore } from '@/settings/types.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
@@ -248,8 +248,8 @@ describe('1 行の選択', () => {
 		expect(select().querySelector('i')!.className).not.toBe(arrow);
 		const [items, anchor] = mocks.popupMenu.mock.calls[0] as [MenuItem[], HTMLElement];
 		expect(anchor).toBe(select());
-		expect((items as MenuRadioOption[]).map(({ type: kind, text, active }) => [kind, text, active])).toEqual([['radioOption', 'すべて', true], ['radioOption', 'いいねのみ', false]]);
-		(items[1] as MenuRadioOption).action(new MouseEvent('click'));
+		expect((items as MenuButton[]).map(({ type: kind, text, active }) => [kind, text, active])).toEqual([[undefined, 'すべて', true], [undefined, 'いいねのみ', false]]);
+		(items[1] as MenuButton).action(new MouseEvent('click'));
 		close();
 		await settle();
 		expect(sets).toEqual(['likeOnly']);

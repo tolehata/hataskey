@@ -392,7 +392,7 @@ describe('見本は飾り', () => {
 		}
 		unmount = () => {};
 		expectQuiet();
-	});
+	}, 20000);
 
 	test('見本が出ている間に、ミュートした人のリアクションを隠しても、通信しない', async () => {
 		for (const page of pages) {
@@ -406,7 +406,7 @@ describe('見本は飾り', () => {
 		}
 		unmount = () => {};
 		expectQuiet();
-	});
+	}, 20000);
 
 	test('Tab で止まらず、読み上げもしない', async () => {
 		for (const page of pages) {

@@ -64,8 +64,12 @@ defineProps<{
 	display: grid;
 	grid-auto-columns: minmax(0, 1fr);
 	grid-auto-flow: column;
-	align-items: start;
 	gap: 10px;
+
+	// 複数行の欄は、隣の列の高さまで伸ばす
+	> .rows > :has(textarea) {
+		flex: 1;
+	}
 }
 
 @include hub.phone {

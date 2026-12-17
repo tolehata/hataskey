@@ -53,8 +53,8 @@ async function open(): Promise<void> {
 	const value = changer.valueOf(props.def);
 	opened.value = true;
 	try {
+		// radioOption は、選んでもメニューが閉じない
 		await os.popupMenu(options.value.map(option => ({
-			type: 'radioOption' as const,
 			text: option.label,
 			active: option.value === value,
 			action: () => { void changer.change(props.def, option.value); },

@@ -15571,6 +15571,7 @@ _hata:
         self: "自己"
         everyone: "所有人"
         following: "追隨中"
+        mutual: "互相追隨"
         nobody: "不允許"
         months: "指定月數"
         date: "指定日期"

@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 以前の画面（pages/settings/migration.vue）は 2 つの移行が折りたたみの中で 1 つになっているので、こちらの半分を写した。相手のアカウントの確認が要るので、反映の帯にはためない -->
 <template>
 <div class="_gaps_m">
-	<MkInfo>{{ i18n.ts._accountMigration.moveFromDescription }}</MkInfo>
+	<MkInfo :class="$style.lines">{{ i18n.ts._accountMigration.moveFromDescription }}</MkInfo>
 	<MkLoading v-if="loading"/>
 	<!-- 今の一覧が分からないまま保存すると、登録してあった分が消える -->
 	<MkError v-else-if="failed" @retry="load"/>
@@ -77,3 +77,10 @@ async function save(): Promise<void> {
 
 void load();
 </script>
+
+<style lang="scss" module>
+// 訳の改行（箇条書き）をそのまま見せる
+.lines {
+	white-space: pre-line;
+}
+</style>

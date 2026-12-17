@@ -62519,6 +62519,10 @@ export interface Locale extends ILocale {
                      */
                     "following": string;
                     /**
+                     * 相互
+                     */
+                    "mutual": string;
+                    /**
                      * 許可しない
                      */
                     "nobody": string;

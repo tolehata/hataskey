@@ -175,6 +175,11 @@ onBeforeUnmount(finish);
 		opacity: 1;
 	}
 
+	// 「無効」に単位は付けない
+	&:placeholder-shown + span {
+		display: none;
+	}
+
 	&:disabled {
 		opacity: .45;
 	}

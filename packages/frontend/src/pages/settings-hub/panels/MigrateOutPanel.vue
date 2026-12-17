@@ -6,9 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 以前の画面（pages/settings/migration.vue）の、新しいアカウントへ移る側を写した -->
 <template>
 <div class="_gaps_m">
-	<MkInfo>{{ i18n.ts._accountMigration.moveAccountDescription }}</MkInfo>
+	<MkInfo :class="$style.lines">{{ i18n.ts._accountMigration.moveAccountDescription }}</MkInfo>
 	<template v-if="!$i.movedTo">
-		<MkInfo>{{ i18n.ts._accountMigration.moveAccountHowTo }}</MkInfo>
+		<MkInfo :class="$style.lines">{{ i18n.ts._accountMigration.moveAccountHowTo }}</MkInfo>
 		<MkInfo warn>{{ i18n.ts._accountMigration.moveCannotBeUndone }}</MkInfo>
 		<MkInput v-model="account">
 			<template #prefix><i class="ti ti-plane-departure"></i></template>
@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkButton danger rounded :disabled="!account || moving" @click="move"><i class="ti ti-check"></i> {{ i18n.ts._accountMigration.startMigration }}</MkButton>
 	</template>
 	<template v-else>
-		<MkInfo>{{ i18n.ts._accountMigration.postMigrationNote }}</MkInfo>
+		<MkInfo :class="$style.lines">{{ i18n.ts._accountMigration.postMigrationNote }}</MkInfo>
 		<MkInfo warn>{{ i18n.ts._accountMigration.movedAndCannotBeUndone }}</MkInfo>
 		<div>{{ i18n.ts._accountMigration.movedTo }}</div>
 		<MkUserInfo v-if="movedTo != null" :user="movedTo" class="_panel _shadow"/>
@@ -66,3 +66,10 @@ async function move(): Promise<void> {
 	}
 }
 </script>
+
+<style lang="scss" module>
+// 訳の改行（箇条書き）をそのまま見せる
+.lines {
+	white-space: pre-line;
+}
+</style>

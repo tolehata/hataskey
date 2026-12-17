@@ -137,7 +137,7 @@ const dm: SettingDef[] = [
 			{ value: 'everyone', label: choice.everyone },
 			{ value: 'followers', label: i18n.ts.followers },
 			{ value: 'following', label: choice.following },
-			{ value: 'mutual', label: i18n.ts.mutualFollow },
+			{ value: 'mutual', label: choice.mutual },
 			{ value: 'none', label: choice.nobody },
 		],
 		aliases: words(aliases.chatScope, 'dm chat'),

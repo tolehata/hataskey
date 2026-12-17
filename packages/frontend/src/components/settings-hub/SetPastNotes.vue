@@ -96,8 +96,8 @@ async function open(): Promise<void> {
 	let typing = false;
 	opened.value = true;
 	try {
+		// radioOption は、選んでもメニューが閉じないので、下の欄へ移れない
 		await os.popupMenu((Object.keys(names) as PastNotesChoice[]).map(key => ({
-			type: 'radioOption' as const,
 			text: names[key],
 			active: key === current,
 			action: () => {

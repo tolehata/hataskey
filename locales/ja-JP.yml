@@ -16189,6 +16189,7 @@ _hata:
         self: "自分"
         everyone: "全員"
         following: "フォロー中"
+        mutual: "相互"
         nobody: "許可しない"
         months: "月数を指定"
         date: "日付を指定"

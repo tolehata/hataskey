@@ -16038,6 +16038,7 @@ _hata:
         self: "Only you"
         everyone: "Everyone"
         following: "Following"
+        mutual: "Mutuals"
         nobody: "Nobody"
         months: "Number of months"
         date: "Specific date"

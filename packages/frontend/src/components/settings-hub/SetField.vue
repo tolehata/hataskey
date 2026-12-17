@@ -126,7 +126,10 @@ onBeforeUnmount(finish);
 
 .label {
 	display: grid;
+	align-content: start;
 	gap: 2px;
+	box-sizing: border-box;
+	height: 100%;
 	padding: 11px 16px 9px;
 	cursor: text;
 }
