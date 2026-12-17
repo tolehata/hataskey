@@ -409,7 +409,7 @@ describe('効かない UI では出さない', () => {
 		['pinnedList', ['virtual', 'default', 'deck']],
 		['fReply', ['virtual', 'default', 'deck']],
 		['fCats', ['virtual', 'default', 'deck']],
-		['bubble', ['simple']],
+		['bubble', uis],
 		['latestText', ['simple']],
 		['fFiles', uis],
 		['collapseRenote', uis],

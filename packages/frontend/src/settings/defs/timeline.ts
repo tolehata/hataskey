@@ -171,7 +171,7 @@ const note: SettingDef[] = [
 	}),
 	setting({
 		key: 'bubble', page: 'timeline/note', label: names.bubble, kind: 'switch',
-		store: bubbleStore, uis: ['simple'], origin: 'hataskey',
+		store: bubbleStore, origin: 'hataskey',
 		aliases: [i18n.ts._hata._hatasabaUi._editWindow.showBubbleDesign],
 	}),
 	setting({
