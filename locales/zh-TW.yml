@@ -15429,6 +15429,7 @@ _hata:
       categories: "設定類別"
       openNew: "新的設定頁面（開發中）"
       openPrevious: "以前的設定頁面"
+      emailMissing: "電子郵件地址尚未設定完成"
       reload: "重新載入以套用"
     _search:
       title: "搜尋設定"

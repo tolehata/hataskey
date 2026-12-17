@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type * as Misskey from 'cherrypick-js';
 import type { PrefKey } from './types.js';
 
 // prefer の値が、新しい設定画面から漏れていないかを coverage.test.ts で確かめるための一覧。
@@ -267,4 +268,57 @@ export const pendingPrefKeys: Readonly<Partial<Record<PrefKey, 2 | 3 | 4>>> = {
 	'experimental.enableFolderPageView': 2,
 	'experimental.enableHapticFeedback': 2,
 	'experimental.enableWebTranslatorApi': 2,
+};
+
+/** by は変える項目の key、excluded は設定画面に出さない理由、pending は移す段階 */
+export type AccountKeyOwner = { by: string } | { excluded: string } | { pending: 2 };
+
+/** i/update の引数を、どの項目で変えるか。API に引数が増えると、型の確認で分かる */
+export const accountKeyOwners: Readonly<Record<keyof Misskey.Endpoints['i/update']['req'], AccountKeyOwner>> = {
+	name: { by: 'name' },
+	description: { by: 'bio' },
+	followedMessage: { by: 'followedMessage' },
+	location: { by: 'location' },
+	birthday: { by: 'birthday' },
+	lang: { by: 'profileLang' },
+	noteCharm: { by: 'noteCharm' },
+	avatarId: { by: 'avatar' },
+	avatarDecorations: { by: 'avatarDecoration' },
+	bannerId: { by: 'banner' },
+	fields: { by: 'profileFields' },
+	isLocked: { by: 'locked' },
+	isExplorable: { by: 'explorable' },
+	hideOnlineStatus: { by: 'online' },
+	publicReactions: { by: 'publicReactions' },
+	showUtageSuccessCount: { by: 'badgeUtageOk' },
+	showUtageInterruptionCount: { by: 'badgeUtageNg' },
+	showHataskFlowerCount: { by: 'badgeFlower' },
+	hataskFlowerCount: { excluded: 'Counter written by Hatask' },
+	carefulBot: { excluded: 'No control in the product' },
+	autoAcceptFollowed: { by: 'autoAccept' },
+	followApprovalLocalSeconds: { by: 'lockNew' },
+	followApprovalRemoteSeconds: { by: 'lockNew' },
+	noCrawle: { by: 'noCrawle' },
+	preventAiLearning: { by: 'noAi' },
+	requireSigninToViewContents: { by: 'requireSignin' },
+	makeNotesFollowersOnlyBefore: { by: 'pastFollowers' },
+	makeNotesHiddenBefore: { by: 'pastPrivate' },
+	isBot: { by: 'isBot' },
+	isCat: { by: 'isCat' },
+	injectFeaturedNote: { excluded: 'Nothing reads it' },
+	receiveAnnouncementEmail: { pending: 2 },
+	alwaysMarkNsfw: { pending: 2 },
+	autoSensitive: { pending: 2 },
+	followingVisibility: { by: 'followingVis' },
+	followersVisibility: { by: 'followersVis' },
+	chatScope: { by: 'chatScope' },
+	pinnedPageId: { excluded: 'Changed on the page itself' },
+	mutedWords: { by: 'muteWords' },
+	hardMutedWords: { by: 'hardMuteWords' },
+	mutedInstances: { by: 'muteInstances' },
+	notificationRecieveConfig: { pending: 2 },
+	emailNotificationTypes: { pending: 2 },
+	alsoKnownAs: { by: 'migrateIn' },
+	setFederationAvatarShape: { pending: 2 },
+	isSquareAvatars: { pending: 2 },
 };

@@ -16,7 +16,7 @@ vi.mock('@/store.js', () => ({ store: {} }));
 
 const { PREF_DEF } = await import('@/preferences/def.js');
 const { settingDefs } = await import('./catalog.js');
-const { excludedPrefKeys, pendingPrefKeys } = await import('./coverage.js');
+const { accountKeyOwners, excludedPrefKeys, pendingPrefKeys } = await import('./coverage.js');
 
 // 同じ鍵を 2 つの項目が書くのも誤りなので、重なりを消さずに数える
 const defined = [...settingDefs.values()].flatMap(d => d.store?.prefKeys ?? []);
@@ -35,4 +35,9 @@ test('PREF_DEF に無い鍵を書いていない', () => {
 
 test('除外には理由がある', () => {
 	for (const [key, reason] of Object.entries(excludedPrefKeys)) expect(reason.trim(), key).not.toBe('');
+});
+
+test('i/update の引数を変える項目が、すべて定義にある', () => {
+	const owners = Object.values(accountKeyOwners).flatMap(owner => 'by' in owner ? [owner.by] : []);
+	expect(owners.filter(key => !settingDefs.has(key))).toEqual([]);
 });

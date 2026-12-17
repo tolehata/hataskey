@@ -61984,6 +61984,10 @@ export interface Locale extends ILocale {
                  */
                 "openPrevious": string;
                 /**
+                 * メールアドレスの設定が完了していません
+                 */
+                "emailMissing": string;
+                /**
                  * 再読み込みして反映
                  */
                 "reload": string;

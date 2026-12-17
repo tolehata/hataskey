@@ -15342,6 +15342,7 @@ _hata:
       categories: "设置分类"
       openNew: "新的设置页面（开发中）"
       openPrevious: "以前的设置页面"
+      emailMissing: "邮箱地址尚未设置完成"
       reload: "重新加载以应用"
     _search:
       title: "搜索设置"

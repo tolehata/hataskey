@@ -15896,6 +15896,7 @@ _hata:
       categories: "Settings categories"
       openNew: "New settings (in development)"
       openPrevious: "Previous settings"
+      emailMissing: "Your email address is not set up"
       reload: "Reload to apply"
     _search:
       title: "Search settings"
