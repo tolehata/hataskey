@@ -68198,6 +68198,10 @@ export interface Locale extends ILocale {
                  */
                 "detailsBody": string;
                 /**
+                 * コンカレントでのログインの連携を解除しました。引き続き利用する場合は、ログイン後に設定から連携してください。
+                 */
+                "resetUnlinkedNotice": string;
+                /**
                  * そのほかのログイン方法
                  */
                 "othersTitle": string;

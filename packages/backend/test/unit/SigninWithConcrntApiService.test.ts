@@ -687,6 +687,44 @@ describe('SigninWithConcrntApiService', () => {
 		});
 	});
 
+	describe('パスワードのリセットで連携が外れたとき', () => {
+		const reset = async () => expect(await service.unlinkInTransaction({ getRepository: () => rows } as unknown as EntityManager, 'alice')).toBe(true);
+
+		test('承認されて受け取りを待っていたログインは、未連携になり、ログインしない', async () => {
+			await link();
+			const started = await approved();
+			await reset();
+			expect((await status(started)).body).toMatchObject({ status: 'unlinked', ccid: app.ccid });
+			expect(signinService.signin).not.toHaveBeenCalled();
+		});
+
+		test.each([{ token: GOOD_CODE }, { credential: CREDENTIAL }])('二要素認証を待っていたログインは、正しい答えでも通らない（%j）', async answer => {
+			await link();
+			enable2fa(1);
+			const { proofToken } = (await status(await approved())).body;
+			await reset();
+			expect(await second(proofToken, answer)).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(signinService.signin).not.toHaveBeenCalled();
+		});
+
+		test('確認コードを照合している間に外れても通らない', async () => {
+			await link();
+			enable2fa();
+			const { proofToken } = (await status(await approved())).body;
+			userAuth.twoFactorAuthenticate.mockImplementationOnce(reset);
+			expect(await second(proofToken, { token: GOOD_CODE })).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(signinService.signin).not.toHaveBeenCalled();
+		});
+
+		test('別のブラウザでの確認を待っていたログインも通らない', async () => {
+			await link();
+			const { proofToken } = (await exchange(await start())).body;
+			await reset();
+			expect(await call('confirm', { proofToken })).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(signinService.signin).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('second-factor', () => {
 		const waiting = async (passkeys = 1) => {
 			if (rows.rows.size === 0) await link();

@@ -17034,6 +17034,7 @@ _hata:
       linkConfirmLead: "请确认该 ID 是您本人的，并输入密码。如果已启用两步验证，还需要验证码。"
       detailsSummary: "Concrnt 一侧的账号被冻结时"
       detailsBody: "仍可继续使用 Hataskey 的账号。无法在应用中批准时，请使用密码登录。解除联动不需要在 Concrnt 一侧进行任何操作。"
+      resetUnlinkedNotice: "已解除用于 Concrnt 登录的账号关联。如需继续使用，请在登录后从设置中重新关联。"
       othersTitle: "其他登录方式"
       otherPassword: "密码"
       otherPasswordSub: "始终可用"

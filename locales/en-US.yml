@@ -17469,6 +17469,7 @@ _hata:
       linkConfirmLead: "Check that the ID is yours, then enter your password. If two-factor authentication is on, a verification code is also required."
       detailsSummary: "If the Concrnt account is frozen"
       detailsBody: "You can keep using your Hataskey account. If you cannot approve in the app, sign in with your password. Unlinking does not require any action on the Concrnt side."
+      resetUnlinkedNotice: "The account linked for logging in with Concrnt has been unlinked. To keep using it, link it again from Settings after you log in."
       othersTitle: "Other sign-in methods"
       otherPassword: "Password"
       otherPasswordSub: "Always available"

@@ -16921,6 +16921,7 @@ _hata:
       linkConfirmLead: "請確認該 ID 是您本人的，並輸入密碼。如果已啟用雙重驗證，還需要驗證碼。"
       detailsSummary: "Concrnt 一側的帳號被凍結時"
       detailsBody: "仍可繼續使用 Hataskey 的帳號。無法在應用程式中核准時，請使用密碼登入。解除聯動不需要在 Concrnt 一側進行任何操作。"
+      resetUnlinkedNotice: "已解除用於 Concrnt 登入的帳號連結。如需繼續使用，請在登入後從設定中重新連結。"
       othersTitle: "其他登入方式"
       otherPassword: "密碼"
       otherPasswordSub: "始終可用"

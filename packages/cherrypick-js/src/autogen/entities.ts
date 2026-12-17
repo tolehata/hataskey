@@ -1025,6 +1025,7 @@ export type RenoteMuteListRequest = operations['renote-mute___list']['requestBod
 export type RenoteMuteListResponse = operations['renote-mute___list']['responses']['200']['content']['application/json'];
 export type RequestResetPasswordRequest = operations['request-reset-password']['requestBody']['content']['application/json'];
 export type ResetPasswordRequest = operations['reset-password']['requestBody']['content']['application/json'];
+export type ResetPasswordResponse = operations['reset-password']['responses']['200']['content']['application/json'];
 export type RetentionResponse = operations['retention']['responses']['200']['content']['application/json'];
 export type ReversiCancelMatchRequest = operations['reversi___cancel-match']['requestBody']['content']['application/json'];
 export type ReversiGamesRequest = operations['reversi___games']['requestBody']['content']['application/json'];

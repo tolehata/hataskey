@@ -50,7 +50,8 @@ export type ConcrntLinkState = { kind: 'none' } | { kind: 'user'; user: MiLocalU
 export type ConcrntStartInput =
 	| { purpose: 'signin'; mode: 'switch' | 'add'; returnTo?: unknown }
 	| { purpose: 'apply' }
-	| { purpose: 'link'; userId: MiUser['id'] };
+	/** startedAt は、本人かを確かめ始めた時刻（ミリ秒）。確かめている間に解除やパスワードのリセットが済んだら、無効にするため */
+	| { purpose: 'link'; userId: MiUser['id']; startedAt?: number };
 
 export type ConcrntStarted = { postUri: string; displayCode: string; exp: number; pollToken: string; fragmentUri?: string; browserToken?: string };
 
@@ -237,7 +238,7 @@ export class HataConcrntSigninService {
 			context = { purpose: 'signin', mode: input.mode, returnTo: sanitizeReturnTo(input.returnTo), browserHash: sha256(browserToken) };
 		} else if (input.purpose === 'link') {
 			requireIds(input.userId);
-			context = { purpose: 'link', userId: input.userId, startedAt: Date.now() };
+			context = { purpose: 'link', userId: input.userId, startedAt: input.startedAt ?? Date.now() };
 		} else {
 			context = { purpose: 'apply' };
 		}
@@ -482,6 +483,13 @@ export class HataConcrntSigninService {
 		});
 	}
 
+	/** 「連携を解除した」の印を置く。これより前に始めた link の要求と、link・move の引換券が使えなくなる */
+	@bindThis
+	public async markUnlinked(userId: MiUser['id']): Promise<void> {
+		requireIds(userId);
+		await hideWriteError(() => this.redisClient.set(UNLINKED_PREFIX + userId, String(Date.now()), 'EX', UNLINKED_TTL));
+	}
+
 	/**
 	 * 連携を外す。許可が切のときも動く。
 	 * 前に始めた link の要求と move の引換券は、パスワードなしでもう一度連携できてしまうので、ここで無効にする。
@@ -493,10 +501,23 @@ export class HataConcrntSigninService {
 	public async unlink(userId: MiUser['id']): Promise<void> {
 		requireIds(userId);
 		try {
-			await hideWriteError(() => this.redisClient.set(UNLINKED_PREFIX + userId, String(Date.now()), 'EX', UNLINKED_TTL));
+			await this.markUnlinked(userId);
 		} finally {
 			await this.hataConcrntSigninsRepository.delete({ userId });
 		}
+	}
+
+	/**
+	 * パスワードのリセットで、連携も外す。外したら true。許可が切のときも動く。
+	 * 同じ取引で先にパスワード（本人の user_profile の行）を書いてから呼ぶ。その行の鍵で、同時の link・move と順番が付く。
+	 * 印を置けなければ投げ、取引ごと戻す。印だけが残っても、前に始めた確認が無効になるだけ
+	 */
+	@bindThis
+	public async unlinkInTransaction(manager: EntityManager, userId: MiUser['id']): Promise<boolean> {
+		requireIds(userId);
+		const { affected } = await manager.getRepository(MiHataConcrntSignin).delete({ userId });
+		await this.markUnlinked(userId);
+		return (affected ?? 0) > 0;
 	}
 
 	/**

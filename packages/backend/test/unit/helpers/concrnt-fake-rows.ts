@@ -48,5 +48,9 @@ export class FakeRows {
 		}
 	}
 
-	async delete(where: object) { for (const r of this.match(where)) this.rows.delete(r.id); }
+	async delete(where: object) {
+		const found = this.match(where);
+		for (const r of found) this.rows.delete(r.id);
+		return { affected: found.length };
+	}
 }

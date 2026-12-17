@@ -1022,6 +1022,7 @@ import type {
 	RenoteMuteListResponse,
 	RequestResetPasswordRequest,
 	ResetPasswordRequest,
+	ResetPasswordResponse,
 	RetentionResponse,
 	ReversiCancelMatchRequest,
 	ReversiGamesRequest,
@@ -1783,7 +1784,7 @@ export type Endpoints = {
 	'renote-mute/list': { req: RenoteMuteListRequest; res: RenoteMuteListResponse };
 	'request-reset-password': { req: RequestResetPasswordRequest; res: EmptyResponse };
 	'reset-db': { req: EmptyRequest; res: EmptyResponse };
-	'reset-password': { req: ResetPasswordRequest; res: EmptyResponse };
+	'reset-password': { req: ResetPasswordRequest; res: ResetPasswordResponse };
 	'retention': { req: EmptyRequest; res: RetentionResponse };
 	'reversi/cancel-match': { req: ReversiCancelMatchRequest; res: EmptyResponse };
 	'reversi/games': { req: ReversiGamesRequest; res: ReversiGamesResponse };

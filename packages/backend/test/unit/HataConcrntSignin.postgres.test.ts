@@ -24,6 +24,7 @@ import { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
 import { MiAntenna } from '@/models/Antenna.js';
 import { MiHatadyNotification } from '@/models/HatadyNotification.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
+import { MiPasswordResetRequest } from '@/models/PasswordResetRequest.js';
 import { MiRegistrationApplication } from '@/models/RegistrationApplication.js';
 import { MiRoleAssignment } from '@/models/RoleAssignment.js';
 import { MiUsedUsername } from '@/models/UsedUsername.js';
@@ -44,6 +45,8 @@ import Link from '@/server/api/endpoints/hata/concrnt/signin/link.js';
 import LinkConfirm from '@/server/api/endpoints/hata/concrnt/signin/link-confirm.js';
 import LinkStatus from '@/server/api/endpoints/hata/concrnt/signin/link-status.js';
 import ChangePassword from '@/server/api/endpoints/i/change-password.js';
+import LinkStart from '@/server/api/endpoints/hata/concrnt/signin/link-start.js';
+import ResetPassword from '@/server/api/endpoints/reset-password.js';
 import ApplyEndpoint from '@/server/api/endpoints/registration/apply.js';
 import { HataConcrntSignin1797400000000 } from '../../migration/1797400000000-hata-concrnt-signin.js';
 import { createFakeConcrntApp } from './helpers/concrnt-fake-app.js';
@@ -538,6 +541,7 @@ describe.skipIf(!url)('登録申請での連携（本物の migration を全部�
 	beforeEach(async () => {
 		await db.query('DROP TRIGGER IF EXISTS "test_fail" ON "moderation_log"');
 		await db.query('DROP TRIGGER IF EXISTS "test_fail" ON "hata_concrnt_signin"');
+		await db.query('DROP TRIGGER IF EXISTS "test_fail" ON "password_reset_request"');
 		await db.query('DELETE FROM "registration_application"');
 		await db.query('DELETE FROM "meta"');
 		await db.query('DELETE FROM "user"');
@@ -782,6 +786,111 @@ describe.skipIf(!url)('登録申請での連携（本物の migration を全部�
 		expect((await db.getRepository(MiUser).findOneByOrFail({ id: 'u1' })).isDeleted).toBe(true);
 		expect((await links()).map(x => x.ccid)).toEqual(['con1b']);
 		expect(await send({ concrntProofToken: await issue('con1a') })).toEqual({ success: true });
+	});
+
+	describe('メールのリンクでのパスワードのリセット', () => {
+		const NEXT = 'next-password';
+		const repo = <T extends object>(entity: new (...args: never[]) => T) => db.getRepository(entity) as never;
+		let token: string;
+		const reset = () => new ResetPassword(repo(MiPasswordResetRequest), db, idService, service).exec({ token, password: NEXT }, null, null, null) as Promise<unknown>;
+		const start = (userId = 'u1', password = PASSWORD) => new LinkStart(repo(MiUserProfile), {} as never, service).exec({ password }, { id: userId } as never, null, null) as Promise<{ postUri: string; pollToken: string }>;
+		const status = (pollToken: string) => new LinkStatus(service).exec({ pollToken }, { id: 'u1' } as never, null, null) as Promise<{ status: string; proofToken: string }>;
+		const confirm = (proofToken: string) => new LinkConfirm(service).exec({ proofToken }, { id: 'u1' } as never, null, null) as Promise<{ status: string }>;
+		const passwordIs = async (password: string) => await argon2.verify((await db.getRepository(MiUserProfile).findOneByOrFail({ userId: 'u1' })).password!, password);
+		const requests = async () => await db.getRepository(MiPasswordResetRequest).count();
+		const request = async () => {
+			token = randomUUID();
+			await db.getRepository(MiPasswordResetRequest).insert({ id: idService.gen(), token, userId: 'u1' });
+		};
+
+		beforeEach(async () => {
+			await db.getRepository(MiUserProfile).update({ userId: 'u1' }, { password: await argon2.hash(PASSWORD) });
+			await request();
+		});
+
+		test('本人の連携だけを外し、外したことを答える。連携が無ければ false。どちらもリンクは使い終わる', async () => {
+			await service.link('u1', identity('con1a'));
+			await service.link('u2', identity('con1b'));
+			expect(await reset()).toEqual({ concrntSigninUnlinked: true });
+			expect((await links()).map(x => x.ccid)).toEqual(['con1b']);
+			expect(await passwordIs(NEXT)).toBe(true);
+			expect(await requests()).toBe(0);
+			await expect(reset()).rejects.toThrow();
+			await request();
+			expect(await reset()).toEqual({ concrntSigninUnlinked: false });
+		});
+
+		test('許可が切のときも外す', async () => {
+			await service.link('u1', identity('con1a'));
+			serverMeta.enableConcrntSignin = false;
+			expect(await reset()).toEqual({ concrntSigninUnlinked: true });
+			expect(await links()).toEqual([]);
+		});
+
+		test.each(['連携の行の削除', '解除の印', 'リンクの片付け'])('%sに失敗したら、パスワードも変わらず、同じリンクでやり直せる', async where => {
+			await service.link('u1', identity('con1a'));
+			const before = await links();
+			if (where === '連携の行の削除') await failOn('hata_concrnt_signin', 'DELETE');
+			if (where === 'リンクの片付け') await failOn('password_reset_request', 'DELETE');
+			const down = vi.spyOn(redis, 'set');
+			if (where === '解除の印') down.mockRejectedValue(new Error('Connection is closed.'));
+			await expect(reset()).rejects.toThrow();
+			expect(await links()).toEqual(before);
+			expect(await passwordIs(PASSWORD)).toBe(true);
+			expect(await requests()).toBe(1);
+			down.mockRestore();
+			for (const table of ['hata_concrnt_signin', 'password_reset_request']) await db.query(`DROP TRIGGER IF EXISTS "test_fail" ON "${table}"`);
+			expect(await reset()).toEqual({ concrntSigninUnlinked: true });
+			expect(await links()).toEqual([]);
+			expect(await passwordIs(NEXT)).toBe(true);
+		});
+
+		test('リセットの前に始めた連携の要求と、受け取っていた引換券は使えない', async () => {
+			const app = createFakeConcrntApp();
+			const [waiting, seen] = [await start(), await start()];
+			for (const s of [waiting, seen]) await service.receivePost({ id_token: app.approve(s.postUri) });
+			const { proofToken } = await status(seen.pollToken);
+			const move = (await service.proofs.issue('move', { ...identity('con1a'), userId: 'u1', startedAt: Date.now() })).proofToken;
+			expect(await reset()).toEqual({ concrntSigninUnlinked: false });
+			expect(await codeOf(status(waiting.pollToken))).toBe('CONCRNT_REQUEST_EXPIRED');
+			expect(await codeOf(confirm(proofToken))).toBe('CONCRNT_PROOF_EXPIRED');
+			expect(await codeOf(service.move('u1', identity('con1a'), (await service.proofs.read('move', move))!.startedAt).catch(e => { throw Object.assign(e, { code: e.reason }); }))).toBe('proofExpired');
+			expect(await links()).toEqual([]);
+		});
+
+		test('リセットと「連携する」が同時でも、どちらの順でも連携は残らない', async () => {
+			for (let i = 0; i < 10; i++) {
+				await request();
+				const { proofToken } = await service.proofs.issue('link', { ...identity('con1a'), userId: 'u1', startedAt: Date.now() });
+				await Promise.all([reset(), confirm(proofToken).catch(() => {})]);
+				expect(await links()).toEqual([]);
+				await new Promise(resolve => setTimeout(resolve, 5));
+			}
+		});
+
+		test('前のパスワードで本人を確かめている間にリセットが済んだら、その要求では連携できない', async () => {
+			const app = createFakeConcrntApp();
+			const startRequest = service.start.bind(service);
+			vi.spyOn(service, 'start').mockImplementationOnce(async input => {
+				await reset();
+				await new Promise(resolve => setTimeout(resolve, 5));
+				return await startRequest(input);
+			});
+			const started = await start();
+			await service.receivePost({ id_token: app.approve(started.postUri) });
+			expect(await codeOf(status(started.pollToken))).toBe('CONCRNT_REQUEST_EXPIRED');
+			// 新しいパスワードで始めたものは連携できる
+			const again = await start('u1', NEXT);
+			await service.receivePost({ id_token: app.approve(again.postUri) });
+			expect(await confirm((await status(again.pollToken)).proofToken)).toEqual({ status: 'linked' });
+		});
+
+		test('設定でのパスワードの変更では、連携が残る', async () => {
+			await service.link('u1', identity('con1a'));
+			await changePassword.exec({ currentPassword: PASSWORD, newPassword: NEXT }, { id: 'u1' } as never, null, null);
+			expect(await passwordIs(NEXT)).toBe(true);
+			expect(await links()).toMatchObject([{ ccid: 'con1a', userId: 'u1' }]);
+		});
 	});
 
 	test('行が残ったままアカウントの実際の削除だけが動いても（Redis と DB の失敗のあとなど）、行は一緒に消える', async () => {

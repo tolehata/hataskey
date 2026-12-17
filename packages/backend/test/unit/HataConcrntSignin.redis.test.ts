@@ -73,6 +73,29 @@ describe.skipIf(!url)('コンカレントでのログインの要求・引換券
 		expect(await redisA.ttl(key)).toBeGreaterThan(780);
 	});
 
+	test('連携の確認の引換券：同時に押しても 1 つだけが使え、ほかの種類では読めない', async () => {
+		const [a, b] = [new ConcrntProofStore(redisA), new ConcrntProofStore(redisB)];
+		for (let i = 0; i < 20; i++) {
+			const { proofToken } = await a.issue('link', { ...identity, userId: 'alice', startedAt: 1 });
+			expect(await b.consume('move', proofToken)).toBeNull();
+			const results = await Promise.all([a.consume('link', proofToken), b.consume('link', proofToken)]);
+			expect(results.filter(v => v != null)).toEqual([{ ...identity, userId: 'alice', startedAt: 1 }]);
+		}
+	});
+
+	test('パスワードのリセットでも解除の印が置かれ、前に始めたものだけが無効になる', async () => {
+		const service = serviceOn(redisA);
+		const manager = { getRepository: () => ({ delete: async () => ({ affected: 0 }) }) } as never;
+		const before = Date.now();
+		expect(await service.unlinkInTransaction(manager, 'alice')).toBe(false);
+		await new Promise(resolve => setTimeout(resolve, 5));
+		expect(await serviceOn(redisB).isInvalidatedByUnlink('alice', before)).toBe(true);
+		expect(await serviceOn(redisB).isInvalidatedByUnlink('alice', Date.now())).toBe(false);
+		expect(await serviceOn(redisB).isInvalidatedByUnlink('bob', before)).toBe(false);
+		const [key] = await redisA.keys('*unlinked*');
+		expect(await redisA.ttl(key)).toBeGreaterThan(780);
+	});
+
 	test('ログインの記録の印：同時に取っても 1 つだけで、期限が付く。戻せばもう一度取れる', async () => {
 		const [a, b] = [serviceOn(redisA), serviceOn(redisB)];
 		for (let i = 0; i < 20; i++) {

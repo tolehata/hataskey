@@ -2956,6 +2956,7 @@ declare namespace entities {
         RenoteMuteListResponse,
         RequestResetPasswordRequest,
         ResetPasswordRequest,
+        ResetPasswordResponse,
         RetentionResponse,
         ReversiCancelMatchRequest,
         ReversiGamesRequest,
@@ -5609,6 +5610,9 @@ type RequestResetPasswordRequest = operations['request-reset-password']['request
 
 // @public (undocumented)
 type ResetPasswordRequest = operations['reset-password']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ResetPasswordResponse = operations['reset-password']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type RetentionResponse = operations['retention']['responses']['200']['content']['application/json'];

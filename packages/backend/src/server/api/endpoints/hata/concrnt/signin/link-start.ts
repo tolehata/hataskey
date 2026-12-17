@@ -59,10 +59,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => await runConcrntSigninApi(async () => {
 			assertCanLink(service, me);
+			const startedAt = Date.now();
 			await assertOwner(userProfilesRepository, userAuthService, me.id, ps);
 			// 別のアカウントへ変えるには、先に解除する
 			if (await service.show(me.id) != null) throw new ApiError(concrntSigninErrors.alreadyHasLink);
-			const { postUri, displayCode, exp, pollToken } = await service.start({ purpose: 'link', userId: me.id });
+			const { postUri, displayCode, exp, pollToken } = await service.start({ purpose: 'link', userId: me.id, startedAt });
 			return { postUri, displayCode, exp, pollToken };
 		}));
 	}
