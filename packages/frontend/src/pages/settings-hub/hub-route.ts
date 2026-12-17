@@ -13,6 +13,8 @@ export type HubPlace = {
 	page: string | null;
 	/** 示す項目の key */
 	focus: string | null;
+	/** ページの中で開く項目の key */
+	panel: string | null;
 };
 
 export const HUB_HOME = '/settings';
@@ -26,17 +28,32 @@ export function isHubPath(fullPath: string): boolean {
 	return segments(fullPath)[0] === 'settings';
 }
 
+function queryOf(fullPath: string): URLSearchParams {
+	return new URLSearchParams(fullPath.split('#', 1)[0].split('?')[1]);
+}
+
+/** まだ新しい画面に移していない設定か。以前の画面で開く */
+export function isPreviousSettingsPath(fullPath: string): boolean {
+	const [root, categoryId] = segments(fullPath);
+	if (root !== 'settings') return false;
+	const focus = queryOf(fullPath).get('focusSetting');
+	if (focus != null && settingDefs.has(focus)) return false;
+	return categoryId == null ? focus != null : !settingCategories.some(c => c.id === categoryId);
+}
+
 /** 知らないカテゴリーはホーム、知らないページはカテゴリーの先頭。focusSetting があれば、その項目のあるページ */
 export function parseHubPath(fullPath: string): HubPlace {
-	const focus = new URLSearchParams(fullPath.split('#', 1)[0].split('?')[1]).get('focusSetting');
+	const query = queryOf(fullPath);
+	const focus = query.get('focusSetting');
 	const owner = focus == null ? undefined : settingDefs.get(focus)?.page;
 	const [root, categoryId, pageId] = segments(owner == null ? fullPath : `${HUB_HOME}/${owner}`);
 	const category = root === 'settings' ? settingCategories.find(c => c.id === categoryId) : undefined;
-	if (category == null) return { category: null, page: null, focus: null };
+	if (category == null) return { category: null, page: null, focus: null, panel: null };
 	return {
 		category: category.id,
 		page: pageId != null ? (pageOf(`${categoryId}/${pageId}`) ?? category.pages[0]).path.split('/')[1] : null,
 		focus: owner == null ? null : focus,
+		panel: owner == null ? query.get('open') : null,
 	};
 }
 
@@ -48,6 +65,6 @@ export function hubPageAt(fullPath: string): SettingPage | null {
 	return (place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined) ?? category.pages[0];
 }
 
-export function hubPath(category: string, page?: string): string {
-	return [HUB_HOME, category, ...(page == null ? [] : [page])].join('/');
+export function hubPath(category: string, page?: string, panel?: string): string {
+	return [HUB_HOME, category, ...(page == null ? [] : [page])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
 }

@@ -29,31 +29,34 @@ vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/pages/_error_.vue', () => ({ default: { render: () => null } }));
 
 holder.prefer = await createPreferFixture().boot();
-const { hubPath, isHubPath, parseHubPath } = await import('./hub-route.js');
+const { hubPageAt, hubPath, isHubPath, isPreviousSettingsPath, parseHubPath } = await import('./hub-route.js');
+const { collectPlaces, settingCategories } = await import('@/settings/catalog.js');
 const { Nirax } = await import('@/lib/nirax.js');
 const { ROUTE_DEF } = await import('@/router.definition.js');
 
 describe('parseHubPath', () => {
 	test.each([
-		['/settings', { category: null, page: null, focus: null }],
-		['/settings/', { category: null, page: null, focus: null }],
-		['/settings/timeline', { category: 'timeline', page: null, focus: null }],
-		['/settings/timeline#top', { category: 'timeline', page: null, focus: null }],
-		['/settings/timeline/note', { category: 'timeline', page: 'note', focus: null }],
-		['/settings/timeline/note?focusSetting=gap', { category: 'timeline', page: 'note', focus: 'gap' }],
-		['/settings?focusSetting=gap', { category: 'timeline', page: 'note', focus: 'gap' }],
+		['/settings', { category: null, page: null, focus: null, panel: null }],
+		['/settings/', { category: null, page: null, focus: null, panel: null }],
+		['/settings/timeline', { category: 'timeline', page: null, focus: null, panel: null }],
+		['/settings/timeline#top', { category: 'timeline', page: null, focus: null, panel: null }],
+		['/settings/timeline/note', { category: 'timeline', page: 'note', focus: null, panel: null }],
+		['/settings/timeline/note?focusSetting=gap', { category: 'timeline', page: 'note', focus: 'gap', panel: null }],
+		['/settings?focusSetting=gap', { category: 'timeline', page: 'note', focus: 'gap', panel: null }],
 		// 鍵の持ち主のページが、道筋より先
-		['/settings/timeline/media?focusSetting=gap#x', { category: 'timeline', page: 'note', focus: 'gap' }],
-		['/settings?focusSetting=__proto__', { category: null, page: null, focus: null }],
-		['/settings/timeline/note?focusSetting=nope', { category: 'timeline', page: 'note', focus: null }],
-		['/settings/timeline/nope', { category: 'timeline', page: 'timeline', focus: null }],
+		['/settings/timeline/media?focusSetting=gap#x', { category: 'timeline', page: 'note', focus: 'gap', panel: null }],
+		['/settings?focusSetting=__proto__', { category: null, page: null, focus: null, panel: null }],
+		['/settings/timeline/note?focusSetting=nope', { category: 'timeline', page: 'note', focus: null, panel: null }],
+		['/settings/timeline/nope', { category: 'timeline', page: 'timeline', focus: null, panel: null }],
 		// ルーターと同じく、空の段は無いものとして読む
-		['/settings//timeline', { category: 'timeline', page: null, focus: null }],
-		['/settings/timeline//note/', { category: 'timeline', page: 'note', focus: null }],
-		['//settings/timeline/note', { category: 'timeline', page: 'note', focus: null }],
-		['/users/timeline', { category: null, page: null, focus: null }],
-		['/settings/nope/note', { category: null, page: null, focus: null }],
-		['/settings/__proto__', { category: null, page: null, focus: null }],
+		['/settings//timeline', { category: 'timeline', page: null, focus: null, panel: null }],
+		['/settings/timeline//note/', { category: 'timeline', page: 'note', focus: null, panel: null }],
+		['//settings/timeline/note', { category: 'timeline', page: 'note', focus: null, panel: null }],
+		['/settings/timeline/note?open=x', { category: 'timeline', page: 'note', focus: null, panel: 'x' }],
+		['/settings/timeline/note?focusSetting=gap&open=x', { category: 'timeline', page: 'note', focus: 'gap', panel: null }],
+		['/users/timeline', { category: null, page: null, focus: null, panel: null }],
+		['/settings/nope/note', { category: null, page: null, focus: null, panel: null }],
+		['/settings/__proto__', { category: null, page: null, focus: null, panel: null }],
 	])('%s', (path, place) => {
 		expect(parseHubPath(path)).toEqual(place);
 	});
@@ -62,7 +65,7 @@ describe('parseHubPath', () => {
 test('hubPath の道筋は、読み直すと同じ場所になる', () => {
 	expect(hubPath('timeline')).toBe('/settings/timeline');
 	expect(hubPath('timeline', 'note')).toBe('/settings/timeline/note');
-	expect(parseHubPath(hubPath('timeline', 'note'))).toEqual({ category: 'timeline', page: 'note', focus: null });
+	expect(parseHubPath(hubPath('timeline', 'note'))).toEqual({ category: 'timeline', page: 'note', focus: null, panel: null });
 });
 
 test.each([
@@ -70,6 +73,26 @@ test.each([
 	['/', false], ['/settingsx', false], ['/admin/settings', false], ['/notes/settings', false],
 ])('isHubPath(%s) は %s', (path, expected) => {
 	expect(isHubPath(path)).toBe(expected);
+});
+
+test('パネルの道筋も、読み直すと同じ場所になる', () => {
+	expect(hubPath('timeline', 'note', 'a&b')).toBe('/settings/timeline/note?open=a%26b');
+	expect(parseHubPath(hubPath('timeline', 'note', 'a&b'))).toEqual({ category: 'timeline', page: 'note', focus: null, panel: 'a&b' });
+});
+
+test.each([
+	['/settings/external-account?service=concrnt', true], ['/settings/hataskey-ui-c', true], ['/settings/drive/cleaner', true], ['/settings?focusSetting=nope', true], ['/settings/drive?focusSetting=nope', true],
+	['/settings', false], ['/settings?x=1', false], ['/settings/timeline', false], ['/settings/timeline/note', false], ['/settings?focusSetting=gap', false], ['/settings/drive?focusSetting=gap', false], ['/notes/drive', false],
+])('isPreviousSettingsPath(%s) は %s', (path, expected) => {
+	expect(isPreviousSettingsPath(path)).toBe(expected);
+});
+
+test('2 つのページに出る項目の場所は、持ち主のページ', () => {
+	const page = (path: string) => ({ path, label: path, icon: '', groups: [{ rows: [{ as: 'links' as const, items: [{ key: 'x', icon: '' }] }] }] });
+	for (const paths of [['a/own', 'a/other'], ['a/other', 'a/own']]) {
+		const places = collectPlaces([{ id: 'a', label: 'a', icon: '', hue: 0, pages: paths.map(page) }], new Map([['x', { page: 'a/own' }]]));
+		expect(places.get('x')!.page.path).toBe('a/own');
+	}
 });
 
 describe('道筋の定義', () => {
@@ -81,13 +104,22 @@ describe('道筋の定義', () => {
 	};
 
 	test('カテゴリーとページの道筋は、今ある道筋のどれよりあとに見る', () => {
-		expect(children.slice(-2)).toEqual(['/:category/:page', '/']);
+		expect(children.slice(-3)).toEqual(['/:category', '/:category/:page', '/']);
 		expect(leaf('/settings/timeline/note')).toBe('/:category/:page');
 		expect(leaf('/settings/timeline')).toBe('/timeline');
 		expect(leaf('/settings')).toBe('/');
 		expect(leaf('/settings//timeline')).toBe('/timeline');
 		expect(leaf('/settings/timeline//note/')).toBe('/:category/:page');
 		// 2 つの段でできている今の道筋は、今の画面のまま
-		for (const path of children.slice(0, -2).filter(p => /^\/[^/:]+\/[^/:]+$/.test(p))) expect(leaf(`/settings${path}`)).toBe(path);
+		for (const path of children.slice(0, -3).filter(p => /^\/[^/:]+\/[^/:]+$/.test(p))) expect(leaf(`/settings${path}`)).toBe(path);
+	});
+
+	test('どのカテゴリーの URL も開けて、先頭のページになる', () => {
+		for (const { id, pages } of settingCategories) {
+			expect(new Nirax(ROUTE_DEF, hubPath(id), true, { render: () => null }).current.route.path).toBe('/settings');
+			expect(hubPageAt(hubPath(id))).toBe(pages[0]);
+		}
+		// まだ無いカテゴリーも、「見つかりません」にならない
+		expect(leaf('/settings/mute')).toBe('/:category');
 	});
 });

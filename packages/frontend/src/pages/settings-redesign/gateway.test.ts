@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({ admin: false, hubLoaded: false, confirm: vi.fn
 
 vi.mock('@/i.js', () => ({ get iAmAdmin() { return state.admin; } }));
 
-vi.mock('@/pages/settings-hub/index.vue', () => {
+vi.mock('@/pages/settings-hub/entry.vue', () => {
 	const hub = defineComponent({
 		emits: ['openPrevious'],
 		template: '<button type="button" data-open-previous @click="$emit(\'openPrevious\')">以前の設定画面</button>',

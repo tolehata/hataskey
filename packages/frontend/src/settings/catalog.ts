@@ -96,9 +96,14 @@ function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<
 	}
 }
 
-/** key ごとの場所。並びは、カテゴリー・ページ・行の順 */
-export const settingPlaces: ReadonlyMap<string, SettingPlace> = new Map(settingCategories.flatMap(category =>
-	category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page })]))));
+/** key ごとの場所。ほかのページにも添えた項目は、持ち主のページ（def.page）の場所。並びは、カテゴリー・ページ・行の順 */
+export const settingPlaces: ReadonlyMap<string, SettingPlace> = collectPlaces(settingCategories, settingDefs);
+
+export function collectPlaces(categories: readonly SettingCategory[], defs: ReadonlyMap<string, Pick<SettingDef, 'page'>>): Map<string, SettingPlace> {
+	return new Map(categories.flatMap(category =>
+		category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page })]))
+			.filter(([key, { page }]) => defs.get(key)?.page === page.path)));
+}
 
 /** 今、表示している UI。?ui= の指定とロールの確認を済ませた、起動（boot/main-boot.ts）の結果を見る */
 export function currentUiId(): UiId {

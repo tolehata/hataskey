@@ -103,8 +103,8 @@ const { focusSetting, returnToSetting } = useHubFocus(mainEl);
 let target = parseHubPath(router.getCurrentFullPath()).focus;
 
 // 描き直す前に呼ばれるので、移る前の位置がまだ読める。隠れている画面（KeepAlive）にも届くが、その本文の位置は 0 なので記録しない
-router.useListener('change', ({ beforeFullPath, fullPath }) => {
-	if (isHubPath(beforeFullPath) && mainEl.value?.isConnected) scroll.save(beforeFullPath, mainEl.value.scrollTop);
+router.useListener('change', ({ fullPath }) => {
+	if (mainEl.value?.isConnected) scroll.save(page.value, mainEl.value.scrollTop);
 	if (!isHubPath(fullPath)) return;
 	const before = page.value;
 	const after = hubPageAt(fullPath);
