@@ -52,7 +52,7 @@ vi.mock('@/components/MkCaptcha.vue', () => ({ default: defineComponent({
 vi.mock('@/components/MkButton.vue', () => ({ default: defineComponent({
 	props: { disabled: Boolean, wait: Boolean, primary: Boolean, rounded: Boolean },
 	emits: ['click'],
-	setup: (props, { slots, emit }) => () => h('button', { disabled: props.disabled || props.wait, 'data-primary': props.primary || undefined, onClick: () => emit('click') }, slots.default?.()),
+	setup: (props, { slots, emit }) => () => h('button', { disabled: props.disabled || props.wait, 'data-primary': props.primary || undefined, onClick: (ev: MouseEvent) => emit('click', ev) }, slots.default?.()),
 }) }));
 vi.mock('@/components/MkInput.vue', () => ({ default: defineComponent({
 	props: ['modelValue', 'type'], emits: ['update:modelValue', 'enter'],
@@ -61,8 +61,10 @@ vi.mock('@/components/MkInput.vue', () => ({ default: defineComponent({
 
 const copy = i18n.ts._hata._concrnt._signin;
 const flow = i18n.ts._hata._registrationApplications._flow;
+/** 確認の画面に入ってから、送信を受け付けるまでの時間（500 ms）より少し長く待つ */
+const AFTER_GUARD = 600;
 const submitLabel = i18n.ts._hata._registrationApplications._application.submit;
-const proof = (patch = {}) => ({ proofToken: 'PROOF-SECRET', proofExpiresAt: Math.floor(Date.now() / 1000) + 3600, ccid: 'con1q9f3kx7m2v8r4tzn5w0pyl6dh3c8ae2jq7s4', name: 'ふゆ', domain: 'concrnt.example', ...patch });
+const proof = (patch = {}) => ({ proofToken: 'PROOF-SECRET', proofExpiresAt: Math.floor(Date.now() / 1000) + 3600, ccid: 'con1q9f3kx7m2v8r4tzn5w0pyl6dh3c8ae2jq7s4', name: 'ふゆ', domain: 'concrnt.example', receivedAt: Date.now(), ...patch });
 const apiError = (fields: { id?: string; code?: string }) => Object.assign(new Error('api'), fields);
 const cleanup: (() => void)[] = [];
 let status: () => unknown;
@@ -125,7 +127,7 @@ async function toReview(props: Record<string, unknown> = {}) {
 	await press(mounted.container, props.concrnt != null ? flow.next : copy.applySkip);
 	expect(currentStep(mounted.container)).toBe('review');
 	mounted.container.querySelector<HTMLElement>('[data-captcha]')!.click();
-	await settle();
+	await settle(AFTER_GUARD);
 	return mounted;
 }
 
@@ -227,7 +229,7 @@ describe('連携の段の画面', () => {
 	});
 
 	test.each([
-		['拒否', () => ({ status: 'denied' }), [copy.linkRefusedTitle, copy.refusedLead], copy.retry],
+		['拒否', () => ({ status: 'denied' }), [copy.linkRefusedTitle, copy.applyRefusedLead], copy.retry],
 		['連携済みの ID', () => ({ status: 'taken' }), [copy.applyTaken], copy.applyAnotherAccount],
 		['サーバーでの期限切れ', () => { throw apiError({ id: EXPIRED }); }, [copy.expiredTitle, copy.expiredLead], copy.retry],
 		['回数の制限', () => { throw apiError({ id: RATE_LIMIT }); }, [copy.startFailed], copy.retry],
@@ -256,6 +258,36 @@ describe('連携の段の画面', () => {
 		expect(button(container, copy.retry).disabled).toBe(false);
 	});
 
+	// 理由が同じでも変わっても画面の種類は替わらないので、そのままでは知らせもフォーカスも動かない
+	test.each([
+		['始められなかった', null],
+		['拒否された', 'denied'],
+		['連携済みだった', 'taken'],
+	].flatMap(([label, first]) => ([['通信の失敗', new TypeError('network')], ['回数の制限', apiError({ id: RATE_LIMIT })]] as const).map(([kind, error]) => [label, kind, first, error] as const)))('%sあと、また始められないとき（%s）も、見出しへフォーカスを戻し、知らせを作り直す', async (_, __, first, error) => {
+		const { container } = await toConcrnt();
+		const fail = () => { throw error; };
+		if (first != null) status = () => ({ status: first });
+		else mocks.api['signin-with-concrnt/start'] = fail;
+		await press(container, copy.applyLinkAction);
+		mocks.api['signin-with-concrnt/start'] = fail;
+		const seen = [stepEl(container).querySelector('[role="alert"]')!];
+		for (let i = 0; i < 2; i++) {
+			const retry = button(container, i === 0 && first === 'taken' ? copy.applyAnotherAccount : copy.retry);
+			// 始めている間はボタンが押せなくなり、ブラウザーはフォーカスを外す
+			retry.focus();
+			retry.click();
+			retry.blur();
+			expect(window.document.activeElement).toBe(window.document.body);
+			await settle();
+			const alert = stepEl(container).querySelector('[role="alert"]')!;
+			expect(alert.textContent).toContain(copy.startFailed);
+			expect(seen).not.toContain(alert);
+			seen.push(alert);
+			expect(window.document.activeElement).toBe(stepEl(container).querySelector('h2'));
+		}
+		expect(countOf('signin-with-concrnt/start')).toBe(3);
+	});
+
 	test('5 分たっても承認されなければ、期限切れを知らせる', async () => {
 		const { container } = await toConcrnt();
 		await press(container, copy.applyLinkAction);
@@ -273,7 +305,7 @@ describe('連携の段の画面', () => {
 		expect(stepEl(container).textContent).toContain('con1another');
 		await press(container, flow.next);
 		container.querySelector<HTMLElement>('[data-captcha]')!.click();
-		await settle();
+		await settle(AFTER_GUARD);
 		await press(container, submitLabel);
 		expect(applied()).toEqual([expect.objectContaining({ concrntProofToken: 'OTHER-SECRET' })]);
 	});
@@ -394,6 +426,7 @@ describe('確認の期限', () => {
 		expect(container.querySelector<HTMLElement>('[data-captcha]')?.dataset.captcha).toBe('CAPTCHA');
 		// 連携せずに進むことを選べば、そのまま送れる
 		await press(container, copy.applySkip);
+		await settle(AFTER_GUARD);
 		await press(container, submitLabel);
 		expect(applied()).toHaveLength(1);
 		expect(applied()[0]).not.toHaveProperty('concrntProofToken');
@@ -428,10 +461,161 @@ describe('確認の期限', () => {
 		expect(stepEl(container).textContent).toContain(copy.applyTicketExpired);
 	});
 
+	test.each([['進んでいて', -7200], ['遅れていて', 7200]])('端末の時計が%sも、渡された確認の期限は、受け取ったときから数える', async (_, skew) => {
+		const { container } = await toConcrnt({ concrnt: proof({ proofExpiresAt: NOW + 3600 + skew, receivedAt: (NOW - 600) * 1000 }) });
+		expect(stepEl(container).textContent).toContain(copy.applyLinkedTitle);
+		await settle(2980_000);
+		expect(stepEl(container).textContent).toContain(copy.applyLinkedTitle);
+		await settle(20_000);
+		expect(stepEl(container).textContent).toContain(copy.applyTicketExpired);
+	});
+
 	test('渡された確認の期限がもう過ぎていたら、確認済みとして始めない', async () => {
-		const { container } = mount({ concrnt: proof({ proofExpiresAt: NOW - 1 }) });
+		const { container } = mount({ concrnt: proof({ proofExpiresAt: NOW - 1, receivedAt: (NOW - 3601) * 1000 }) });
 		expect(row(container)?.querySelector('dd')?.textContent).toBe(copy.expiredTitle);
 		expect(container.textContent).not.toContain('ふゆ');
+	});
+});
+
+describe('確認を見ないまま送信しない', () => {
+	const MODES = [['連携の段があるとき', true], ['連携の段が無いとき', false]] as const;
+
+	/** 確認のひとつ前の段まで進む。ボタンは「連携せずに進む」か「次へ」 */
+	async function toLast(withConcrnt: boolean) {
+		instance.enableConcrntSignin = withConcrnt;
+		// 入力がそろっていれば送れてしまう、CAPTCHA の無いサーバーで確かめる
+		instance.enableTestcaptcha = false;
+		if (withConcrnt) return (await toConcrnt()).container;
+		const { container } = mount();
+		container.querySelector<HTMLElement>('[data-relation="new"]')!.click();
+		for (const [selector, value] of FIELDS) input(container, selector, value);
+		await settle();
+		for (let i = 0; i < 4; i++) await press(container, flow.next);
+		expect(currentStep(container)).toBe('email');
+		return container;
+	}
+
+	const footerButton = (root: Element) => buttonsOf(root).at(-1)!;
+	/** ブラウザーと同じく、続けて押した回数を detail に入れる */
+	const clickTimes = (el: HTMLElement, detail: number) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+	/** ブラウザーは、ボタンの上の Enter を（押し続けている間の繰り返しも）detail 0 の click にする */
+	const enter = (el: HTMLElement, repeat = false) => {
+		if (el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', repeat, bubbles: true, cancelable: true }))) clickTimes(el, 0);
+	};
+
+	beforeEach(() => { instance.enableTestcaptcha = false; });
+	afterEach(() => { instance.enableTestcaptcha = true; });
+
+	test.each(MODES)('%s、ダブルクリックしても確認で止まる。そのあとの 1 回のクリックでは送る', async (_, withConcrnt) => {
+		const container = await toLast(withConcrnt);
+		const next = footerButton(container);
+		clickTimes(next, 1);
+		await settle(120);
+		expect(currentStep(container)).toBe('review');
+		expect(footerButton(container)).toBe(next);
+		clickTimes(next, 2);
+		await settle(AFTER_GUARD);
+		expect(applied()).toEqual([]);
+		clickTimes(next, 1);
+		await settle();
+		expect(applied()).toHaveLength(1);
+	});
+
+	test.each(MODES)('%s、ダブルクリックの間隔を長くした端末でも、同じ連打の続きでは送らない', async (_, withConcrnt) => {
+		const container = await toLast(withConcrnt);
+		const next = footerButton(container);
+		clickTimes(next, 1);
+		await settle(900);
+		clickTimes(next, 2);
+		await settle();
+		expect(applied()).toEqual([]);
+		// 押し直せば、続けて押してもふつうに送る
+		clickTimes(next, 1);
+		clickTimes(next, 2);
+		await settle();
+		expect(applied()).toHaveLength(1);
+	});
+
+	test.each(MODES)('%s、確認に入ってすぐの押し直し（タッチ・Enter）でも送らない。500 ms たてば送る', async (_, withConcrnt) => {
+		const container = await toLast(withConcrnt);
+		const next = footerButton(container);
+		enter(next);
+		await settle(200);
+		enter(next);
+		clickTimes(next, 1);
+		await settle(250);
+		expect(currentStep(container)).toBe('review');
+		expect(applied()).toEqual([]);
+		await settle(50);
+		enter(next);
+		await settle();
+		expect(applied()).toHaveLength(1);
+	});
+
+	test.each(MODES)('%s、Enter を押し続けても送らない。離して押し直せば送る', async (_, withConcrnt) => {
+		const container = await toLast(withConcrnt);
+		const next = footerButton(container);
+		enter(next);
+		for (let i = 0; i < 40; i++) {
+			await settle(50);
+			enter(next, true);
+		}
+		expect(currentStep(container)).toBe('review');
+		expect(applied()).toEqual([]);
+		next.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+		enter(next);
+		await settle();
+		expect(applied()).toHaveLength(1);
+	});
+
+	test('「変更」から確認へ戻るボタンでも、ダブルクリックでは送らない', async () => {
+		const container = await toLast(true);
+		await press(container, copy.applySkip);
+		container.querySelector<HTMLElement>('[data-edit="email"]')!.click();
+		await settle(AFTER_GUARD);
+		const back = footerButton(container);
+		expect(back.textContent?.trim()).toBe(flow.backToReview);
+		clickTimes(back, 1);
+		await settle(100);
+		clickTimes(back, 2);
+		await settle();
+		expect(currentStep(container)).toBe('review');
+		expect(applied()).toEqual([]);
+	});
+});
+
+describe('渡された引換券の後始末', () => {
+	test.each([
+		['「連携を取り消す」を押したら', async (root: Element) => { await press(root, copy.applyUnlink); }],
+		['申請が済んだら', async (root: Element) => { await press(root, flow.next); root.querySelector<HTMLElement>('[data-captcha]')!.click(); await settle(AFTER_GUARD); await press(root, submitLabel); expect(applied()[0]).toMatchObject({ concrntProofToken: 'PROOF-SECRET' }); }],
+		['期限が過ぎたら', async () => { await settle(3600_000); }],
+	])('%s、渡した側の引換券も消す', async (_, act) => {
+		const handed = proof();
+		const { container } = await toConcrnt({ concrnt: handed });
+		expect(handed.proofToken).toBe('PROOF-SECRET');
+		await act(container);
+		expect(handed.proofToken).toBe('');
+		expect(handed.ccid).toBe(proof().ccid);
+	});
+
+	test('送っている間に窓を閉じても、受け付けられたら捨てる', async () => {
+		let resolve!: (v: unknown) => void;
+		mocks.api['registration/apply'] = () => new Promise(r => { resolve = r; });
+		const handed = proof();
+		const { container, unmount } = await toReview({ concrnt: handed });
+		await press(container, submitLabel);
+		unmount();
+		expect(handed.proofToken).toBe('PROOF-SECRET');
+		resolve({});
+		await settle();
+		expect(handed.proofToken).toBe('');
+	});
+
+	test('申請せずに窓を閉じたときは残す（未連携の画面から、もう一度開ける）', async () => {
+		const handed = proof();
+		const { unmount } = await toConcrnt({ concrnt: handed });
+		unmount();
+		expect(handed.proofToken).toBe('PROOF-SECRET');
 	});
 });
 
@@ -524,6 +708,50 @@ describe('送信', () => {
 		expect(currentStep(plain.container)).toBe('review');
 	});
 
+	test.each([[true, 1], [false, 0]])('送っている間に許可が切になり、ほかの理由で失敗したら、連携が外れたことも知らせる（連携: %s）', async (linked, count) => {
+		let reject!: (e: unknown) => void;
+		mocks.api['registration/apply'] = () => new Promise((_, r) => { reject = r; });
+		const { container } = await toReview(linked ? { concrnt: proof() } : {});
+		await press(container, submitLabel);
+		instance.enableConcrntSignin = false;
+		await settle();
+		// 結果が出るまでは、どうなったか分からないので知らせない
+		expect(mocks.alert).not.toHaveBeenCalled();
+		reject(apiError({ code: 'USERNAME_ALREADY_EXISTS' }));
+		await settle();
+		expect(currentStep(container)).toBe('username');
+		const texts = mocks.alert.mock.calls.map(([o]) => o.text);
+		expect(texts).toHaveLength(1 + count);
+		expect(texts.filter(text => text === copy.applyUnavailable)).toHaveLength(count);
+	});
+
+	test.each(['CONCRNT_TICKET_EXPIRED', 'CONCRNT_ALREADY_LINKED', 'CONCRNT_SIGNIN_UNAVAILABLE'])('送っている間に許可が切になり、%s が返っても、コードのままは出さず、連携できないことを 1 回だけ知らせる', async code => {
+		let reject!: (e: unknown) => void;
+		mocks.api['registration/apply'] = () => new Promise((_, r) => { reject = r; });
+		const { container } = await toReview({ concrnt: proof() });
+		await press(container, submitLabel);
+		instance.enableConcrntSignin = false;
+		await settle();
+		reject(apiError({ code }));
+		await settle();
+		expect(currentStep(container)).toBe('review');
+		expect(mocks.alert.mock.calls.map(([o]) => o.text)).toEqual([copy.applyUnavailable]);
+	});
+
+	test('送っている間に許可が切になっても、受け付けられたら何も知らせない', async () => {
+		let resolve!: (v: unknown) => void;
+		mocks.api['registration/apply'] = () => new Promise(r => { resolve = r; });
+		const complete = vi.fn();
+		const { container } = await toReview({ concrnt: proof(), onComplete: complete });
+		await press(container, submitLabel);
+		instance.enableConcrntSignin = false;
+		await settle();
+		resolve({});
+		await settle();
+		expect(complete).toHaveBeenCalledExactlyOnceWith('fuyu@example.test', true);
+		expect(mocks.alert).not.toHaveBeenCalled();
+	});
+
 	test('ほかの失敗（ユーザー ID の重複）では、確認済みのアカウントを残し、同じ引換券で送り直せる', async () => {
 		mocks.api['registration/apply'] = () => { throw apiError({ code: 'USERNAME_ALREADY_EXISTS' }); };
 		const { container } = await toReview({ concrnt: proof() });
@@ -536,7 +764,7 @@ describe('送信', () => {
 		await press(container, flow.backToReview);
 		expect(currentStep(container)).toBe('review');
 		container.querySelector<HTMLElement>('[data-captcha]')!.click();
-		await settle();
+		await settle(AFTER_GUARD);
 		await press(container, submitLabel);
 		expect(applied().map(data => [data.username, data.concrntProofToken])).toEqual([['fuyu', 'PROOF-SECRET'], ['fuyu2', 'PROOF-SECRET']]);
 	});
@@ -555,7 +783,7 @@ test('pollToken・引換券・パスワードを、ログ・保存・URL・DOM �
 	look();
 	await press(container, flow.next);
 	container.querySelector<HTMLElement>('[data-captcha]')!.click();
-	await settle();
+	await settle(AFTER_GUARD);
 	look();
 	await press(container, submitLabel);
 	look();

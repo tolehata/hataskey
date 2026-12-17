@@ -77,6 +77,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, onUnmounted, useTemplateRef, ref, watch } from 'vue';
 import * as Misskey from 'cherrypick-js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import XSignup from '@/components/MkSignupDialog.form.vue';
 import XServerRules from '@/components/MkSignupDialog.rules.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
@@ -92,7 +93,7 @@ import { focusRegistrationElement } from '@/utility/registration-consent.js';
 const props = withDefaults(defineProps<{
 	autoSet?: boolean;
 	// 旗鯖fork: コンカレントのアプリで確認済みのアカウント。あれば申請の段から始める
-	concrnt?: Misskey.entities.ConcrntProof;
+	concrnt?: HandedProof;
 }>(), {
 	autoSet: false,
 	concrnt: undefined,

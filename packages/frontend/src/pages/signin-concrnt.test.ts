@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
+import type { VNode } from 'vue';
 import SigninConcrnt from './signin-concrnt.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
@@ -424,7 +425,21 @@ describe('ログインの窓と同じ画面', () => {
 		button(container, copy.applyChoice).click();
 		await settle();
 		expect(mocks.popup).toHaveBeenCalledOnce();
-		expect(mocks.popup.mock.calls[0][1]).toEqual({ autoSet: true, concrnt: proof });
+		expect(mocks.popup.mock.calls[0][1]).toEqual({ autoSet: true, concrnt: { ...proof, receivedAt: expect.any(Number) } });
+	});
+
+	test('引換券は、ログインの窓の中身へ渡したら、このページには残さない', async () => {
+		const container = await land(unlinked);
+		const props: Record<string, unknown>[] = [];
+		const walk = (vnode: VNode | undefined) => {
+			if (vnode?.component != null) { props.push(vnode.component.props); walk(vnode.component.subTree); }
+			if (Array.isArray(vnode?.children)) for (const child of vnode.children) walk(child as VNode);
+		};
+		walk((container as unknown as { _vnode: VNode })._vnode);
+		const signin = props.find(p => 'concrntResume' in p);
+		expect(signin).toBeDefined();
+		expect(signin!.concrntResume).toBeUndefined();
+		expect(has(container, copy.unlinkedTitle)).toBe(true);
 	});
 
 	test.each([[{ id: 'new', token: 't' }, true], [null, false]])('mode: add で登録したら、切り替えずに加えて知らせる（できたアカウント: %o）', async (created, added) => {
@@ -433,7 +448,7 @@ describe('ログインの窓と同じ画面', () => {
 		const container = await land({ ...unlinked, mode: 'add' });
 		button(container, copy.applyChoice).click();
 		await settle();
-		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledExactlyOnceWith(proof, expect.any(Object));
+		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledExactlyOnceWith({ ...proof, receivedAt: expect.any(Number) }, expect.any(Object));
 		expect(mocks.alert).toHaveBeenCalledTimes(added ? 1 : 0);
 		expect(replace.mock.calls).toEqual(added ? [['/notes/1']] : []);
 		expect(mocks.login).not.toHaveBeenCalled();

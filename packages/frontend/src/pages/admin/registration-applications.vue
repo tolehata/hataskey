@@ -97,7 +97,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<!-- 旗鯖fork: 申請に添えられたコンカレントのアカウント。確かめたのは ID だけで、表示名とサーバー名は本人の申告 -->
 						<div v-if="item.status === 'pending' && item.concrnt" :class="[$style.contactsField, $style.concrnt]" data-concrnt>
 							<div :class="$style.cardFieldLabel">{{ concrntCopy.adminLabel }}</div>
-							<div v-if="item.concrnt.name ?? item.concrnt.domain" :class="$style.concrntName"><strong v-if="item.concrnt.name">{{ item.concrnt.name }}</strong><span v-if="item.concrnt.domain">{{ item.concrnt.name ? `(${item.concrnt.domain})` : item.concrnt.domain }}</span></div>
+							<div v-if="item.concrnt.name ?? item.concrnt.domain" :class="$style.concrntName"><strong v-if="item.concrnt.name">{{ item.concrnt.name }}</strong><span v-if="item.concrnt.domain">{{ item.concrnt.name ? i18n.tsx._hata._concrnt._signin.adminServer({ domain: item.concrnt.domain }) : item.concrnt.domain }}</span></div>
 							<div :class="$style.concrntId"><code>{{ item.concrnt.ccid }}</code><span class="concrnt-ok"><i class="ti ti-circle-check" aria-hidden="true"></i>{{ concrntCopy.verified }}</span></div>
 							<p :class="$style.contactsHint">{{ concrntCopy.adminHint }}</p>
 						</div>
@@ -683,9 +683,6 @@ definePage(() => ({
 }
 
 .concrntName {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 6px;
 	overflow-wrap: anywhere;
 }
 

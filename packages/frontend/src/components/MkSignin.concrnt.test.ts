@@ -12,6 +12,8 @@ import type { Component } from 'vue';
 import type { ConcrntSigninView } from './MkSignin.concrnt.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
+import { discardHandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import { readPendingLink } from '@/utility/concrnt-signin/pending-link.js';
 import { takeBrowserToken } from '@/utility/concrnt-signin/browser-token.js';
 
@@ -80,6 +82,8 @@ vi.mock('@/components/MkModal.vue', () => ({ default: defineComponent({
 
 const copy = i18n.ts._hata._concrnt._signin;
 const proof = { proofToken: 'PROOF-SECRET', proofExpiresAt: NOW + 3600, ccid: 'con1q9f3kx7m2v8r4tzn5w0pyl6dh3c8ae2jq7s4', name: 'ふゆ', domain: 'concrnt.example' };
+/** 未連携の画面が持つ形（受け取った時刻つき） */
+const handed: HandedProof = { ...proof, receivedAt: NOW * 1000 };
 const success = { finished: true as const, id: 'user1', i: 'LOGIN-TOKEN' };
 const startResponse = () => ({
 	postUri: 'concrnt-auth://post/hata.example/signin/concrnt?n=nonce1',
@@ -347,6 +351,18 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 		expect(window.document.activeElement?.textContent).toBe(copy.startFailed);
 	});
 
+	test.each(['denied', 'expired'])('%s のあと、もう一度確認して始められないときも、見出しにフォーカスを移す', async kind => {
+		const { container } = await openConcrnt({}, [kind === 'denied' ? { status: 'denied' } : { id: EXPIRED }]);
+		mocks.api['signin-with-concrnt/start'] = () => { throw new TypeError('network'); };
+		for (let i = 0; i < 2; i++) {
+			const retry = button(container, copy.retry);
+			retry.focus();
+			retry.click();
+			await settle();
+			expect(window.document.activeElement?.textContent).toBe(copy.startFailed);
+		}
+	});
+
 	test.each([RATE_LIMIT, UNAVAILABLE])('待っている間のエラー %s も同じ画面で終わる', async id => {
 		const { container } = await openConcrnt({}, [{ id }]);
 		expect(has(container, copy.startFailed)).toBe(true);
@@ -580,7 +596,7 @@ describe('未連携の画面から続けるログイン', () => {
 	});
 
 	test.each([
-		['申請', { disableRegistration: true }, { autoSet: true, concrnt: proof }],
+		['申請', { disableRegistration: true }, { autoSet: true, concrnt: { ...proof, receivedAt: expect.any(Number) } }],
 		['通常の登録', { disableRegistration: false }, { autoSet: true }],
 	])('%s を選ぶと登録の窓を開き、ログインの窓は cancelled を出さずに閉じる', async (_, meta, expected) => {
 		Object.assign(instance, meta);
@@ -621,8 +637,33 @@ describe('未連携の画面から続けるログイン', () => {
 		expect(mocks.popup).toHaveBeenCalledTimes(finished ? 1 : 2);
 	});
 
+	// 登録の窓で「連携を取り消す」を押した・使い終えた引換券では、もう進めない。ふつうのログイン・申請として進む
+	test('登録の窓で引換券が捨てられたら、申請にも、アカウントがある人の連携にも、もう使わない', async () => {
+		const before = Date.now();
+		const { container } = await openConcrnt({}, [unlinked]);
+		const receivedAt = Date.now() - 100;
+		expect(receivedAt).toBeGreaterThanOrEqual(before);
+		await settle(60_000);
+		button(container, copy.applyChoice).click();
+		await settle();
+		const [, props, events] = mocks.popup.mock.calls[0] as [unknown, { concrnt: HandedProof }, Record<string, () => void>];
+		// 受け取ったときの時刻。登録の窓を開いたときの時刻ではない
+		expect(props.concrnt.receivedAt).toBe(receivedAt);
+		discardHandedProof(props.concrnt);
+		events.closed();
+		await settle();
+		button(container, copy.applyChoice).click();
+		await settle();
+		expect(mocks.popup.mock.calls[1][1]).toEqual({ autoSet: true });
+		button(container, copy.haveAccount).click();
+		await settle();
+		expect(sessionStorage.length).toBe(0);
+		expect(container.querySelector('[data-cy-signin-page-input]')).not.toBeNull();
+		expect(has(container, copy.linkLoginLead)).toBe(false);
+	});
+
 	test.each([
-		['申請', { disableRegistration: true }, proof],
+		['申請', { disableRegistration: true }, { ...proof, receivedAt: expect.any(Number) }],
 		['通常の登録', { disableRegistration: false }, undefined],
 	])('concrntMode: add で%sを選ぶと、自分では登録の窓を開かず、アカウントを追加する側に任せる', async (_, meta, expected) => {
 		Object.assign(instance, meta);
@@ -705,9 +746,9 @@ describe('MkSignin.concrnt の画面', () => {
 		['denied', { kind: 'denied' }, copy.refusedTitle, [copy.retry, i18n.ts.goBack]],
 		['start-failed', { kind: 'start-failed' }, null, [copy.retry, i18n.ts.goBack]],
 		['trouble', { kind: 'trouble' }, copy.trouble, [copy.passwordLogin, copy.forgotPassword, i18n.ts.goBack]],
-		['unlinked application', { kind: 'unlinked', proof, registration: 'application' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, copy.applyChoice + copy.applyChoiceSub, i18n.ts.goBack]],
-		['unlinked open', { kind: 'unlinked', proof, registration: 'open' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, copy.registerChoice + copy.registerChoiceSub, i18n.ts.goBack]],
-		['unlinked closed', { kind: 'unlinked', proof, registration: 'closed' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, i18n.ts.goBack]],
+		['unlinked application', { kind: 'unlinked', proof: handed, registration: 'application' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, copy.applyChoice + copy.applyChoiceSub, i18n.ts.goBack]],
+		['unlinked open', { kind: 'unlinked', proof: handed, registration: 'open' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, copy.registerChoice + copy.registerChoiceSub, i18n.ts.goBack]],
+		['unlinked closed', { kind: 'unlinked', proof: handed, registration: 'closed' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, i18n.ts.goBack]],
 		['elsewhere', { kind: 'elsewhere', user: { name: 'ふゆ', username: 'fuyu' } }, copy.elsewhereTitle, [copy.noLogin, copy.loginAction]],
 		['elsewhere-unlinked', { kind: 'elsewhere-unlinked' }, copy.elsewhereUnlinkedTitle, [copy.openSignin]],
 		['landing-expired', { kind: 'landing-expired' }, null, [copy.openSignin]],
@@ -726,7 +767,7 @@ describe('MkSignin.concrnt の画面', () => {
 		['expired', { kind: 'expired' }, [[copy.retry, 'retry'], [i18n.ts.goBack, 'back']]],
 		['trouble', { kind: 'trouble' }, [[copy.passwordLogin, 'usePassword']]],
 		['waiting app', { ...waiting, approval: 'app' }, [[copy.otherDevice, 'otherDevice'], [copy.trouble, 'trouble']]],
-		['unlinked', { kind: 'unlinked', proof, registration: 'application' }, [[copy.haveAccount, 'haveAccount'], [copy.applyChoice, 'register']]],
+		['unlinked', { kind: 'unlinked', proof: handed, registration: 'application' }, [[copy.haveAccount, 'haveAccount'], [copy.applyChoice, 'register']]],
 		['elsewhere', { kind: 'elsewhere', user: { name: null, username: 'fuyu' } }, [[copy.noLogin, 'decline']]],
 		['elsewhere-unlinked', { kind: 'elsewhere-unlinked' }, [[copy.openSignin, 'retry']]],
 		['landing-expired', { kind: 'landing-expired' }, [[copy.openSignin, 'retry']]],
@@ -752,7 +793,7 @@ describe('MkSignin.concrnt の画面', () => {
 	});
 
 	test('登録を受け付けていないサーバーでは、その案内を出す', async () => {
-		const { container } = mount(MkSigninConcrnt, { view: { kind: 'unlinked', proof, registration: 'closed' } });
+		const { container } = mount(MkSigninConcrnt, { view: { kind: 'unlinked', proof: handed, registration: 'closed' } });
 		await settle();
 		expect(has(container, copy.closedNote)).toBe(true);
 	});

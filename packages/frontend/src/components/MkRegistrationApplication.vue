@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 旗鯖fork: 参加申請ウィザード（1問ずつ進む。見た目は HataskeyUI に合わせる） -->
 <template>
-<div ref="rootElement" :class="[$style.root, { [$style.noMotion]: !prefer.r.animation.value }]">
+<div ref="rootElement" :class="[$style.root, { [$style.noMotion]: !prefer.r.animation.value }]" @keydown.capture="ignoreHeldEnter">
 	<MkInfo v-if="!applicationsEnabled" warn>{{ i18n.ts._hata._registrationApplications.registrationModeChanged }}</MkInfo>
 
 	<div v-if="applicationsEnabled" :class="$style.progress" role="progressbar" aria-valuemin="1" :aria-valuemax="steps.length" :aria-valuenow="stepIndex + 1" :aria-valuetext="`${stepIndex + 1} / ${steps.length} ${stepLabel}`">
@@ -204,6 +204,8 @@ import MkInfo from '@/components/MkInfo.vue';
 import MkCaptcha from '@/components/MkCaptcha.vue';
 import * as os from '@/os.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
+import { canUseHandedProof, discardHandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import { PROOF_LIFETIME_MS, effectiveDeadlineMs } from '@/utility/concrnt-signin/lifetime.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance, instance } from '@/instance.js';
@@ -212,7 +214,7 @@ import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
 	// 旗鯖fork: 未連携の画面で確認済みのコンカレントのアカウント。あれば、連携の段は確認済みで始まる
-	concrnt?: Misskey.entities.ConcrntProof;
+	concrnt?: HandedProof;
 }>();
 
 const popup = useScopedPopupTheme();
@@ -278,7 +280,11 @@ function setHeading(target: ApplicationStep, element: Element | ComponentPublicI
 
 watch(step, (target) => {
 	shownError.value = null;
-	if (target === 'review') reviewVisited.value = true;
+	if (target === 'review') {
+		reviewVisited.value = true;
+		reviewEnteredAt = performance.now();
+		clicksCarriedOver = true;
+	}
 	// 旗鯖fork: 連携の段の次はいつも確認なので、「変更」から来ても、戻る・進むはふつうの段と同じにする
 	if (target === 'concrnt') returnToReview.value = false;
 }, { flush: 'sync' });
@@ -452,10 +458,30 @@ function reviewInput() {
 	step.value = 'review';
 }
 
-function goNext() {
+// --- 旗鯖fork: 確認を見ないまま送信しない ---
+// 「次へ」「連携せずに進む」と「申請を送信する」は同じ場所の同じボタンなので、続けて押すと、確認が出た直後に送ってしまう
+/** 確認に入ってから、この間の送信は受け付けない */
+const REVIEW_SUBMIT_GUARD_MS = 500;
+let reviewEnteredAt = 0;
+/** 確認に入る前からの連打が続いているか。押し直すと（detail が 1 に戻る）ふつうの送信になる */
+let clicksCarriedOver = false;
+
+function isCarriedOverPress(ev: Event | undefined): boolean {
+	const clicks = (ev as UIEvent | undefined)?.detail ?? 0;
+	if (clicks <= 1) clicksCarriedOver = false;
+	return clicksCarriedOver || performance.now() - reviewEnteredAt < REVIEW_SUBMIT_GUARD_MS;
+}
+
+/** 押し続けた Enter の繰り返しも、ブラウザーは click にする。確認の画面では、離して押し直すまで受け付けない */
+function ignoreHeldEnter(ev: KeyboardEvent) {
+	if (ev.repeat && ev.key === 'Enter' && step.value === 'review') ev.preventDefault();
+}
+
+function goNext(ev?: Event) {
 	if (submitting.value) return;
 	const current = step.value;
 	if (current === 'review') {
+		if (isCarriedOverPress(ev)) return;
 		void onSubmit();
 		return;
 	}
@@ -514,6 +540,8 @@ function onConcrntVerified(proof: Misskey.entities.ConcrntProof) {
 }
 
 function dropConcrnt(problem: ConcrntApplyProblem | null) {
+	// 渡した側（未連携の画面と登録の窓）にも、取り消した・期限の過ぎた引換券を残さない。申請せずに窓を閉じたときは、また開けるように残す
+	if (!disposed && concrnt.value != null && concrnt.value.proof === props.concrnt) discardHandedProof(props.concrnt);
 	concrnt.value = null;
 	concrntProblem.value = problem;
 }
@@ -535,9 +563,9 @@ function alertConcrntUnavailable() {
 	os.alert({ type: 'warning', text: concrntCopy.applyUnavailable }, popup);
 }
 
-// 渡された確認は、受け取ってから時間がたっていることがある。期限が過ぎていれば、時計のずれとはみなさずに期限切れとする
-if (props.concrnt != null && concrntEnabled.value) {
-	concrnt.value = { proof: props.concrnt, deadline: Math.min(props.concrnt.proofExpiresAt * 1000, Date.now() + PROOF_LIFETIME_MS) };
+// 渡された確認は、受け取ってから時間がたっていることがある。時計のずれは受け取ったときの時刻で見分けるので、過ぎていれば期限切れになる
+if (props.concrnt != null && canUseHandedProof(props.concrnt) && concrntEnabled.value) {
+	concrnt.value = { proof: props.concrnt, deadline: effectiveDeadlineMs(props.concrnt.proofExpiresAt, props.concrnt.receivedAt, PROOF_LIFETIME_MS) };
 	checkConcrntExpiry();
 }
 
@@ -548,13 +576,18 @@ watch(concrnt, (linked, _, onCleanup) => {
 	onCleanup(() => window.clearInterval(timer));
 }, { immediate: true });
 
+/** 送っている間に使えなくなって、連携を外した。受け付けられたかが分かるまで知らせず、失敗したら知らせる */
+let concrntLostWhileSubmitting = false;
+
 // 開いている間に使えなくなったら、段ごと消す。連携していた人・連携の途中だった人には知らせる
 watch(concrntEnabled, (enabled) => {
 	if (enabled) return;
 	const affected = concrnt.value != null || step.value === 'concrnt';
 	dropConcrnt(null);
 	if (step.value === 'concrnt') reviewInput();
-	if (affected && !submitting.value) alertConcrntUnavailable();
+	if (!affected) return;
+	if (submitting.value) concrntLostWhileSubmitting = true;
+	else alertConcrntUnavailable();
 }, { flush: 'sync' });
 
 // --- モード切替 ---
@@ -676,6 +709,7 @@ async function onSubmit(): Promise<void> {
 		return;
 	}
 	submitting.value = true;
+	concrntLostWhileSubmitting = false;
 	const version = modeVersion;
 	const submittedEmail = email.value.trim();
 	const concrntProofToken = concrnt.value?.proof.proofToken;
@@ -697,6 +731,8 @@ async function onSubmit(): Promise<void> {
 			'testcaptcha-response': testcaptchaResponse.value,
 		}, null);
 
+		// 送っている間に窓を閉じていても、使い終えた引換券は捨てる
+		if (props.concrnt != null && props.concrnt.proofToken === concrntProofToken) discardHandedProof(props.concrnt);
 		clearSecrets();
 		if (!disposed && applicationsEnabled.value && version === modeVersion) emit('complete', submittedEmail, concrntProofToken != null);
 	} catch (err: any) {
@@ -706,12 +742,16 @@ async function onSubmit(): Promise<void> {
 
 		const code = err?.code;
 		// 旗鯖fork: 引換券が使えなかった。確認済みの表示を消してから、連携の段（段ごと消えたら確認の画面）へ戻す
-		if (code === 'CONCRNT_TICKET_EXPIRED') dropConcrnt('ticket-expired');
+		if (code === 'CONCRNT_SIGNIN_UNAVAILABLE') {
+			dropConcrnt(null);
+			disableConcrnt();
+		} else if (!concrntEnabled.value) dropConcrnt(null);
+		else if (code === 'CONCRNT_TICKET_EXPIRED') dropConcrnt('ticket-expired');
 		else if (code === 'CONCRNT_ALREADY_LINKED') dropConcrnt('taken');
-		else if (code === 'CONCRNT_SIGNIN_UNAVAILABLE') { dropConcrnt(null); disableConcrnt(); }
 		// エラーの対象の段へ戻し、直したら確認へ帰れるようにする
 		const errorStep = stepForSubmitError(code);
-		const target = !agreementsAccepted.value ? 'agreements' : errorStep === 'concrnt' && !concrntEnabled.value ? 'review' : errorStep;
+		const concrntStepGone = errorStep === 'concrnt' && !concrntEnabled.value;
+		const target = !agreementsAccepted.value ? 'agreements' : concrntStepGone ? 'review' : errorStep;
 		returnToReview.value = target !== 'review' && target !== 'agreements';
 		step.value = target;
 
@@ -734,10 +774,8 @@ async function onSubmit(): Promise<void> {
 			os.alert({ type: 'error', text: copy.emailUnavailable }, popup);
 		} else if (code === 'INVALID_EMAIL') {
 			os.alert({ type: 'error', text: copy.invalidEmail }, popup);
-		} else if (code === 'CONCRNT_SIGNIN_UNAVAILABLE') {
-			alertConcrntUnavailable();
-		} else if (concrntEnabled.value && errorStep === 'concrnt') {
-			// 旗鯖fork: 理由は、戻した連携の段の中に出している
+		} else if (errorStep === 'concrnt') {
+			// 旗鯖fork: 理由は、戻した連携の段の中に出している。段ごと消えたときは、下で知らせる
 		} else if (code === 'CAPTCHA_FAILED') {
 			os.alert({ type: 'error', text: copy.captchaFailed }, popup);
 		} else if (code === 'RATE_LIMIT_EXCEEDED') {
@@ -747,6 +785,8 @@ async function onSubmit(): Promise<void> {
 		} else {
 			os.alert({ type: 'error', text: `${i18n.ts.somethingHappened} (${code || 'unknown'})` }, popup);
 		}
+		// 旗鯖fork: 黙って連携なしにしない。申請そのものを受け付けなくなったときは、上の案内だけにする
+		if ((concrntStepGone || concrntLostWhileSubmitting) && code !== 'REGISTRATION_APPLICATIONS_DISABLED') alertConcrntUnavailable();
 		return;
 	}
 

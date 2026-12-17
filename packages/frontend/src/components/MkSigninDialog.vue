@@ -27,6 +27,7 @@ import * as Misskey from 'cherrypick-js';
 import { ref, useTemplateRef } from 'vue';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import type { SigninSize } from '@/components/MkSignin.vue';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import MkSignin from '@/components/MkSignin.vue';
 import MkModal from '@/components/MkModal.vue';
 import { i18n } from '@/i18n.js';
@@ -51,7 +52,7 @@ const emit = defineEmits<{
 	(ev: 'closed'): void;
 	(ev: 'cancelled'): void;
 	// 旗鯖fork: 「アカウントを追加」で、未連携の画面から登録へ進んだ（concrntMode が add のときだけ）
-	(ev: 'signupToAdd', concrnt: Misskey.entities.ConcrntProof | undefined): void;
+	(ev: 'signupToAdd', concrnt: HandedProof | undefined): void;
 }>();
 
 const modal = useTemplateRef('modal');
@@ -64,7 +65,7 @@ function onSignupOpened() {
 	if (modal.value) modal.value.close();
 }
 
-function onSignupToAdd(concrnt: Misskey.entities.ConcrntProof | undefined) {
+function onSignupToAdd(concrnt: HandedProof | undefined) {
 	emit('signupToAdd', concrnt);
 	if (modal.value) modal.value.close();
 }

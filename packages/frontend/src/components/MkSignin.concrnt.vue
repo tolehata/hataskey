@@ -84,14 +84,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts">
-import type * as Misskey from 'cherrypick-js';
 import type { ConcrntApprovalRequest } from '@/utility/concrnt-signin/approval.js';
 import type { ApprovalView } from '@/utility/concrnt-signin/approval-view.js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 
 export type ConcrntSigninView =
 	| { kind: 'waiting'; request: ConcrntApprovalRequest; remaining: number; approval: ApprovalView; allowFragment: boolean }
 	| { kind: 'expired' | 'denied' | 'trouble' | 'start-failed' }
-	| { kind: 'unlinked'; proof: Misskey.entities.ConcrntProof; registration: 'application' | 'open' | 'closed' }
+	| { kind: 'unlinked'; proof: HandedProof; registration: 'application' | 'open' | 'closed' }
 	| { kind: 'elsewhere'; user: { name: string | null; username: string } }
 	/** landing-expired は、着地のページで期限切れ・使用済みだったとき */
 	| { kind: 'elsewhere-unlinked' | 'landing-expired' }

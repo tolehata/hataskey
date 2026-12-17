@@ -7,6 +7,7 @@ import { defineAsyncComponent, ref } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { apiUrl, host } from '@@/js/config.js';
 import type { MenuItem } from '@/types/menu.js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import * as os from '@/os.js';
 import { showSuspendedDialog } from '@/utility/show-suspended-dialog.js';
 import { i18n } from '@/i18n.js';
@@ -391,7 +392,7 @@ export function getAccountWithSigninDialog(): Promise<{ id: string, token: strin
 				resolve(null);
 			},
 			// 旗鯖fork: コンカレントの未連携の画面から登録へ進んだ。できたアカウントも、切り替えずに加えて返す
-			signupToAdd: (concrnt?: Misskey.entities.ConcrntProof) => {
+			signupToAdd: (concrnt?: HandedProof) => {
 				if (signupOpened) return;
 				signupOpened = true;
 				getAccountWithSignupDialog(concrnt).then(resolve);
@@ -405,7 +406,7 @@ export function getAccountWithSigninDialog(): Promise<{ id: string, token: strin
 
 // 旗鯖fork: concrnt は、登録の申請に添える確認済みのコンカレントのアカウント。
 // on.applied は申請を受け付けたとき（完了の画面はまだ開いている）、on.closed は窓が閉じたときに呼ぶ
-export function getAccountWithSignupDialog(concrnt?: Misskey.entities.ConcrntProof, on: { applied?: () => void; closed?: () => void } = {}): Promise<{ id: string, token: string } | null> {
+export function getAccountWithSignupDialog(concrnt?: HandedProof, on: { applied?: () => void; closed?: () => void } = {}): Promise<{ id: string, token: string } | null> {
 	return new Promise((resolve) => {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSignupBranchDialog.vue')), concrnt != null ? { concrnt } : {}, {
 			done: async (res: Misskey.entities.SignupResponse) => {

@@ -68032,13 +68032,17 @@ export interface Locale extends ILocale {
                  */
                 "applyLinkedLead": string;
                 /**
-                 * 審査担当者には、アカウントのIDと表示名が表示されます。
+                 * 審査担当者には、アカウントのID・表示名・サーバー名が表示されます。
                  */
                 "applyLinkedHint": string;
                 /**
                  * 連携を取り消す
                  */
                 "applyUnlink": string;
+                /**
+                 * アプリで拒否されたか、選択した絵文字が一致しませんでした。もう一度確認するか、連携せずに進んでください。
+                 */
+                "applyRefusedLead": string;
                 /**
                  * このコンカレントのアカウントは、すでに別のアカウントまたは申請と連携しているため使用できません。連携せずに申請した場合も、登録後に設定から連携先を変更できます。
                  */
@@ -68056,7 +68060,9 @@ export interface Locale extends ILocale {
                  */
                 "applyTicketExpired": string;
                 /**
-                 * 現在、このサーバーではコンカレントとの連携を利用できません。連携せずに申請できます。
+                 * 現在、このサーバーでは
+                 * コンカレントとの連携を利用できません。
+                 * 連携せずに申請できます。
                  */
                 "applyUnavailable": string;
                 /**
@@ -68072,7 +68078,7 @@ export interface Locale extends ILocale {
                  */
                 "reviewChange": string;
                 /**
-                 * 連携したコンカレントのアカウントのIDと表示名は、審査担当者に表示されます。
+                 * 連携したコンカレントのアカウントのID・表示名・サーバー名は、審査担当者に表示されます。
                  */
                 "reviewNotePending": string;
                 /**
@@ -68243,6 +68249,10 @@ export interface Locale extends ILocale {
                  * コンカレントのアカウント
                  */
                 "adminLabel": string;
+                /**
+                 * （{domain}）
+                 */
+                "adminServer": ParameterizedString<"domain">;
                 /**
                  * 確認済みの情報はIDのみです。表示名とサーバー名は、本人が設定した情報です。承認すると連携が有効になり、拒否すると連携情報は削除されます。
                  */

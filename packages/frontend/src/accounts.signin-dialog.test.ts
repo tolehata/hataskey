@@ -25,7 +25,7 @@ vi.mock('@/signout.js', () => ({ signout: vi.fn() }));
 vi.mock('@/utility/concrnt/runtime.js', () => ({ purgeConcrnt: vi.fn() }));
 
 type Events = Record<string, (v?: unknown) => unknown>;
-const proof = { proofToken: 'PROOF-SECRET', proofExpiresAt: 1_800_003_600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example' };
+const proof = { proofToken: 'PROOF-SECRET', proofExpiresAt: 1_800_003_600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example', receivedAt: 1_800_000_000_000 };
 const events = (n: number) => popup.mock.calls[n][2] as Events;
 
 beforeEach(() => { vi.clearAllMocks(); });

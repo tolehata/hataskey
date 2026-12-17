@@ -21,7 +21,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<template v-else-if="notice != null">
-		<div role="alert" :class="$style.alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span><strong v-if="notice.title">{{ notice.title }}</strong>{{ notice.text }}</span></div>
+		<!-- 同じ理由が続いても読み上げられるように、失敗のたびに作り直す -->
+		<div :key="failures" role="alert" :class="[$style.alert, { [$style.long]: problem === 'taken', [$style.longOnPhone]: problem === 'denied' }]"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span><strong v-if="notice.title">{{ notice.title }}</strong>{{ notice.text }}</span></div>
 		<div :class="$style.row"><MkButton primary rounded :wait="starting" @click="begin">{{ problem === 'taken' ? copy.applyAnotherAccount : copy.retry }}</MkButton></div>
 	</template>
 
@@ -39,7 +40,7 @@ export type ConcrntApplyProblem = 'denied' | 'taken' | 'request-expired' | 'star
 </script>
 
 <script lang="ts" setup>
-import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import MkButton from '@/components/MkButton.vue';
 import ConcrntApproval from '@/components/concrnt/ConcrntApproval.vue';
@@ -122,7 +123,7 @@ const head = computed<{ title: string; lead: string | null }>(() => {
 
 const notice = computed<{ title?: string; text: string } | null>(() => {
 	switch (problem.value) {
-		case 'denied': return { title: copy.linkRefusedTitle, text: copy.refusedLead };
+		case 'denied': return { title: copy.linkRefusedTitle, text: copy.applyRefusedLead };
 		case 'taken': return { text: copy.applyTaken };
 		case 'request-expired': return { title: copy.expiredTitle, text: copy.expiredLead };
 		case 'ticket-expired': return { text: copy.applyTicketExpired };
@@ -131,15 +132,21 @@ const notice = computed<{ title?: string; text: string } | null>(() => {
 	}
 });
 
+/** 始められずに終わった回数。理由も画面も前と同じことがあるので、知らせとフォーカスはこれで動かす */
+const failures = ref(0);
+
 // 始め直す間は前の理由を残し、承認待ちになったら消す。API が答えずに終わったときは、ここで理由を入れる
 watch(approval.phase, phase => {
 	if (phase === 'waiting') problem.value = null;
 	else if (phase === 'expired') problem.value = 'request-expired';
-	else if (phase === 'start-failed') problem.value = 'start-failed';
+	else if (phase === 'start-failed') {
+		problem.value = 'start-failed';
+		failures.value++;
+	}
 }, { flush: 'sync' });
 
-// 画面が替わると押したボタンが消えるので、見出しへ移す。段を開いたときは親が移す
-watch(view, async () => {
+// 画面が替わると押したボタンが消え、始めている間はボタンが押せなくなってフォーカスが外れるので、見出しへ移す。段を開いたときは親が移す
+watch([view, failures], async () => {
 	await nextTick();
 	focusRegistrationElement(rootEl.value?.querySelector<HTMLElement>('h2'), { scrollToTop: true });
 }, { flush: 'post' });
@@ -223,6 +230,17 @@ function begin(): void {
 
 	strong {
 		display: block;
+	}
+
+	/* 何行にもなる文は、行をそろえると幅が余りすぎる */
+	&.long {
+		text-wrap: pretty;
+	}
+
+	&.longOnPhone {
+		@media (max-width: 500px) {
+			text-wrap: pretty;
+		}
 	}
 }
 </style>

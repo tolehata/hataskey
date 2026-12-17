@@ -38,7 +38,7 @@ vi.mock('@/components/MkRegistrationApplication.vue', async importOriginal => {
 	} }) };
 });
 
-const concrnt = { proofToken: 'PROOF-SECRET', proofExpiresAt: 1_800_003_600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example' };
+const concrnt = { proofToken: 'PROOF-SECRET', proofExpiresAt: 1_800_003_600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example', receivedAt: 1_800_000_000_000 };
 const cleanup: (() => void)[] = [];
 
 async function open(props: Record<string, unknown>) {

@@ -102,6 +102,7 @@ import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import type { PwResponse } from '@/components/MkSignin.password.vue';
 import type { ConcrntSigninView } from '@/components/MkSignin.concrnt.vue';
 import type { ApprovalView } from '@/utility/concrnt-signin/approval-view.js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { showSuspendedDialog } from '@/utility/show-suspended-dialog.js';
 import { i18n } from '@/i18n.js';
@@ -119,6 +120,7 @@ import { deviceKind } from '@/utility/device-kind.js';
 import { isHataPwaStandalone } from '@/utility/hata-pwa-suggest.js';
 import { useConcrntApproval } from '@/utility/concrnt-signin/approval.js';
 import { approvalView } from '@/utility/concrnt-signin/approval-view.js';
+import { canUseHandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import { forgetBrowserToken, rememberBrowserToken } from '@/utility/concrnt-signin/browser-token.js';
 import { bindPendingLink, clearPendingLink, savePendingLink } from '@/utility/concrnt-signin/pending-link.js';
 
@@ -131,7 +133,7 @@ const emit = defineEmits<{
 	// 旗鯖fork: その登録の窓が閉じた。applied は、申請を受け付けたか
 	(ev: 'signupClosed', applied: boolean): void;
 	// 旗鯖fork: 「アカウントを追加」で未連携の画面から登録へ進む。登録の窓は、アカウントを加える側が開く
-	(ev: 'signupToAdd', concrnt: Misskey.entities.ConcrntProof | undefined): void;
+	(ev: 'signupToAdd', concrnt: HandedProof | undefined): void;
 	(ev: 'sizeChange', v: SigninSize): void;
 }>();
 
@@ -612,7 +614,7 @@ function onConcrntResult(res: Exclude<Misskey.entities.SigninWithConcrntResult, 
 			const { proofToken, proofExpiresAt, ccid, name, domain } = res;
 			showConcrnt({
 				kind: 'unlinked',
-				proof: { proofToken, proofExpiresAt, ccid, name, domain },
+				proof: { proofToken, proofExpiresAt, ccid, name, domain, receivedAt: Date.now() },
 				registration: instance.registrationClosed ? 'closed' : instance.disableRegistration ? 'application' : 'open',
 			});
 			break;
@@ -680,6 +682,11 @@ function onConcrntHaveAccount(): void {
 	const view = concrntOutcome.value;
 	if (view?.kind !== 'unlinked') return;
 	resetConcrnt();
+	// 登録の窓で連携を取り消した・確認を使い終えたあとなら、ふつうのログインとして進む
+	if (!canUseHandedProof(view.proof)) {
+		page.value = 'input';
+		return;
+	}
 	// 置けなくても進む。そのときは設定のタブで、もう一度「連携する」から行う
 	savePendingLink(view.proof);
 	linkProof.value = view.proof;
@@ -706,7 +713,7 @@ let signupWindowOpen = false;
 function onConcrntRegister(): void {
 	const view = concrntOutcome.value;
 	if (view?.kind !== 'unlinked' || view.registration === 'closed') return;
-	const concrnt = view.registration === 'application' ? view.proof : undefined;
+	const concrnt = view.registration === 'application' && canUseHandedProof(view.proof) ? view.proof : undefined;
 	// 「アカウントを追加」では今のアカウントから切り替えない（getAccountWithSigninDialog が加える）
 	if (props.concrntMode === 'add') {
 		emit('signupToAdd', concrnt);

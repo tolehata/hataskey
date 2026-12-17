@@ -24,10 +24,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, shallowRef, useTemplateRef } from 'vue';
+import { ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { ConcrntSigninView } from '@/components/MkSignin.concrnt.vue';
 import type { ConcrntResume } from '@/components/MkSignin.vue';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import MkSignin from '@/components/MkSignin.vue';
 import XConcrnt from '@/components/MkSignin.concrnt.vue';
 import { addSignedInAccount, getAccountWithSignupDialog, login } from '@/accounts.js';
@@ -53,6 +54,10 @@ type Screen =
 
 const screen = shallowRef<Screen | null>(null);
 const signin = useTemplateRef('signin');
+// MkSignin は、開いたときにだけ続きを読む。引換券をここに残さない（ここからは MkSignin が持ち、使い終えたら捨てる）
+watch(signin, opened => {
+	if (opened != null && screen.value?.kind === 'signin' && screen.value.resume != null) screen.value = { kind: 'signin' };
+}, { flush: 'post' });
 /** 始めたときの選び方が分かるまでは、ログイン中のアカウントを切り替えない */
 const mode = ref<'switch' | 'add'>($i != null ? 'add' : 'switch');
 let returnTo = '/';
@@ -182,7 +187,7 @@ async function leaveAfterAdded(): Promise<void> {
 /** 「アカウントを追加」の登録の窓を開いている。もう一度押されても 2 つ目を開かない */
 let signupWindowOpen = false;
 
-async function signupToAdd(concrnt: Misskey.entities.ConcrntProof | undefined): Promise<void> {
+async function signupToAdd(concrnt: HandedProof | undefined): Promise<void> {
 	if (signupWindowOpen) return;
 	signupWindowOpen = true;
 	let applied = false;

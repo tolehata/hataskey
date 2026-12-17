@@ -63,6 +63,8 @@ test('ID・表示名・サーバー名と注記を出し、「確認済み」は
 	expect(marks[0].parentElement?.textContent).toContain(ccid);
 	expect(marks[0].parentElement?.textContent).not.toContain('ふゆ');
 	expect(marks[0].parentElement?.textContent).not.toContain('concrnt.example');
+	// 日本語では全角のかっこで囲む
+	expect(el.querySelector('strong')?.parentElement?.textContent).toBe('ふゆ（concrnt.example）');
 });
 
 test.each([
@@ -78,7 +80,7 @@ test.each([
 test('表示名・サーバー名が無ければ ID だけを出し、伏せられた名前と HTML は字のまま出す', async () => {
 	const idOnly = field(await open({ concrnt: { ccid, name: null, domain: null } }))!;
 	expect(idOnly.textContent).toContain(ccid);
-	expect(idOnly.textContent).not.toContain('()');
+	expect(idOnly.textContent).not.toMatch(/[()（）]/u);
 	expect(idOnly.querySelector('strong')).toBeNull();
 	const html = field(await open({ concrnt: { ccid, name: '<img src=x onerror=alert(1)>', domain: '[REDACTED]' } }))!;
 	expect(html.querySelector('img')).toBeNull();

@@ -478,6 +478,23 @@ describe('連携する', () => {
 		expect(alerts(root)).toBe(message);
 	});
 
+	test.each([
+		['通信の失敗', () => { throw new TypeError('Failed to fetch'); }],
+		['回数の制限', fail(ERR.rateLimit)],
+	])('続けて始められないとき（%s）も、知らせを作り直し、パスワードの欄へ戻す', async (_, handler) => {
+		mocks.api[START] = handler;
+		const { root } = await mount();
+		await toWaiting(root);
+		const first = root.querySelector('[role="alert"]');
+		expect(first).not.toBeNull();
+		password(root)!.blur();
+		await submit(root);
+		const second = root.querySelector('[role="alert"]');
+		expect(second?.textContent).toBe(first?.textContent);
+		expect(second).not.toBe(first);
+		expect(window.document.activeElement).toBe(password(root));
+	});
+
 	test('すでに連携していたら、読み直して出す', async () => {
 		const { root } = await mount();
 		mocks.api[START] = fail(ERR.hasLink);
