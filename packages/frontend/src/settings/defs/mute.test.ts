@@ -39,6 +39,7 @@ vi.mock('@/store.js', async () => (await import('../test-fixtures.js')).storeMod
 const { canChangeSetting, hasRowOf, isSettingShown, pageOf, settingCategories, settingDefs } = await import('../catalog.js');
 const { createSettingChanger } = await import('../change.js');
 const { flushAccount } = await import('../server-stores.js');
+const { i18n } = await import('@/i18n.js');
 const { instance } = await import('@/instance.js');
 const { hideMutedReactionsLocal } = await import('@/utility/hatasaba-device-prefs.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
@@ -127,6 +128,18 @@ describe('保存', () => {
 	test('ワードのミュートは、今と同じ形で送る', async () => {
 		await save('muteWords', [['a', 'b'], '/c/']);
 		expect(server.sent).toEqual([{ mutedWords: [['a', 'b'], '/c/'] }]);
+	});
+
+	test.each([
+		['TOO_MANY_MUTED_WORDS', 'youCannotCreateAnymore'],
+		['INVALID_REGEXP', 'regexpError'],
+	] as const)('%s で断られたら理由を示し、再試行は出さない', async (code, message) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		server.defer().reject(Object.assign(new Error(), { code }));
+		await save('muteWords', ['/(?=a)b/']);
+		expect(changer.notice.value).toMatchObject({ kind: 'failed', key: 'muteWords', message: i18n.ts[message] });
+		expect(changer.notice.value!.retry).toBeUndefined();
+		expect(changer.valueOf(def('muteWords'))).toEqual([]);
 	});
 
 	test('完全に非表示にするワードとサーバーも、前からある物の並びを変えない', async () => {

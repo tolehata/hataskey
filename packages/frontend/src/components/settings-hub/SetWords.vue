@@ -74,11 +74,13 @@ const text = ref('');
 const error = ref('');
 /** 足したばかりの語の番号。これだけ弾ませる */
 const added = ref(-1);
+/** 足したり消したりした回数 */
+let edits = 0;
 const words = computed<MutedWords>(() => changer.valueOf(props.def) ?? []);
 const lines = computed(() => formatMutedWords(words.value));
 const disabled = computed(() => props.def.enabled?.() === false);
 
-function add(): void {
+async function add(): Promise<void> {
 	inputEl.value?.focus();
 	const line = text.value.trim();
 	if (line === '') return;
@@ -94,11 +96,15 @@ function add(): void {
 	added.value = words.value.length;
 	text.value = '';
 	error.value = '';
-	void changer.change(props.def, [...words.value, parsed.word]);
+	const edit = ++edits;
+	await changer.change(props.def, [...words.value, parsed.word]);
+	// 保存できなければ一覧から消えるので、打った字を戻して、直せるようにする
+	if (edit === edits && text.value === '' && !words.value.some(word => isSame(word, parsed.word))) text.value = line;
 }
 
 async function remove(index: number): Promise<void> {
 	added.value = -1;
+	edits++;
 	void changer.change(props.def, words.value.filter((_, i) => i !== index));
 	await nextTick();
 	// 押したボタンは消えるので、次の語（無ければ前の語）へ移す

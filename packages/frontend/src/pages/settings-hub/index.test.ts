@@ -915,7 +915,9 @@ test('離れたあとに、反映とその場の保存の両方が失敗した�
 	await alerted(1);
 	const { title, text } = mocks.alert.mock.lastCall![0];
 	expect(title).toBe('保存できませんでした');
-	expect(text.split('\n').sort()).toEqual([settingDefs.get('mediaGrid')!.label, `反映できませんでした: ${i18n.ts.cannotPerformTemporaryDescription}`].sort());
+	expect(text.split('\n')).toHaveLength(2);
+	expect(text).toContain(`${settingDefs.get('mediaGrid')!.label}: ${i18n.ts.cannotPerformTemporaryDescription}`);
+	expect(text).toContain('反映できませんでした');
 });
 
 test('どの UI でも、空のページと、見出しだけのまとまりを出さない', async () => {

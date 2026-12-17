@@ -6,7 +6,7 @@
 import { computed, readonly, ref, shallowReactive, shallowRef, watch } from 'vue';
 import { finishSetting } from './finish.js';
 import { isSame } from './same.js';
-import { updateAccount } from './server-stores.js';
+import { finishSaving, updateAccount } from './server-stores.js';
 import type { SettingDef } from './types.js';
 
 // ほかのサーバーに送信される変更を、「反映」を押すまでためる所。
@@ -37,10 +37,13 @@ watch(() => applying.value ? [] : [...entries.keys()].filter(key => !changed.val
 
 async function send(): Promise<boolean> {
 	error.value = null;
-	const asked = [...changed.value.values()];
-	if (asked.length === 0) return true;
+	if (changed.value.size === 0) return true;
 	applying.value = true;
 	try {
+		// 承認制の解除は、サーバーにある「新しいアカウントだけ承認制」の期間で、待っている申請を承認する。
+		// 変えたばかりの値が届く前に送ると、残るはずの申請まで承認される。届かなければ送らない
+		if (!await finishSaving()) throw new Error('Failed to save the other settings');
+		const asked = [...changed.value.values()];
 		for (const { def, value } of asked) {
 			if (def.confirm != null && !await def.confirm(value)) return false;
 		}

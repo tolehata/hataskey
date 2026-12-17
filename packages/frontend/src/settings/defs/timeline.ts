@@ -11,6 +11,7 @@ import { prefer } from '@/preferences.js';
 import { glassUiBubbleLocal, setGlassUiBubbleLocal } from '@/utility/hatasaba-device-prefs.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { pref, prefNot, prefPair, tlFilter } from '../stores.js';
+import { setting } from './define.js';
 import type { SettingAfter, SettingDef, SettingStore, UiId } from '../types.js';
 
 // 「タイムラインとノート」の項目。ページの中の並びと絵は pages/timeline.ts
@@ -18,11 +19,6 @@ import type { SettingAfter, SettingDef, SettingStore, UiId } from '../types.js';
 const copy = i18n.ts._hata._settingsHub._timeline;
 const names = copy._items;
 const choice = copy._options;
-
-/** 選択肢の値を、保存先の型と比べる */
-function setting<T>(def: Omit<SettingDef<T>, 'options'> & { options?: readonly { value: NoInfer<T>; label: string }[] }): SettingDef {
-	return def;
-}
 
 /** 以前の画面での、ノートのボタンの名前 */
 function buttonName(name: string): string {

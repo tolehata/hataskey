@@ -64,7 +64,13 @@ export function useHubFocus(scroller: Ref<HTMLElement | null>) {
 		// 閉じている中（SetReveal の inert）の項目は触れないので、開くための親の項目を示す
 		for (let parent = settingPlaces.get(key)?.parent; parent != null && item?.parentElement?.closest('[inert]') != null; parent = settingPlaces.get(parent)?.parent) item = find(parent);
 		const control = controlOf(item, '[tabindex="-1"], :disabled');
-		if (item == null || control == null) return false;
+		if (item == null) return false;
+		if (control == null) {
+			// 今は変えられない項目（読み込み中など）も、どこにあるかは示す
+			scrollToCenter(main, item, item, false);
+			mark(item);
+			return false;
+		}
 		scrollToCenter(main, item, control, false);
 		mark(item);
 		return focus(control);

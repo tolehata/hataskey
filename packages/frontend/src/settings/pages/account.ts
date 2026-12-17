@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { askConcrntLink } from '../concrnt-link.js';
+import { askConcrntLink } from '../link-concrnt.js';
 import { accountDefs, filledFields } from '../defs/account.js';
 import { staged } from '../staged.js';
 import type { SettingCategory, SettingPage } from '../catalog.js';

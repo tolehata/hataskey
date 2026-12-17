@@ -126,7 +126,7 @@ export function updateAccount(patch: AccountPatch): Promise<void> {
 
 // #region アカウントの値をまとめて送る
 const queued = new Map<AccountKey, unknown>();
-let waiters: PromiseWithResolvers<void>[] = [];
+let waiters: { key: AccountKey; waiter: PromiseWithResolvers<void> }[] = [];
 let timer: number | undefined;
 /** 待つ時間が過ぎていて、前の通信が終わればすぐ送る */
 let due = false;
@@ -134,12 +134,33 @@ let sending = false;
 
 function queueAccount(key: AccountKey, value: unknown): Promise<void> {
 	const waiter = Promise.withResolvers<void>();
-	waiters.push(waiter);
+	waiters.push({ key, waiter });
 	queued.set(key, value);
 	due = false;
 	window.clearTimeout(timer);
 	timer = window.setTimeout(flushAccount, ACCOUNT_DELAY_MS);
 	return waiter.promise;
+}
+
+/** 値のせいで断られた。同じ値を送り直しても、また断られる */
+export function isRejectedValue(err: unknown): boolean {
+	return ['TOO_MANY_MUTED_WORDS', 'INVALID_REGEXP'].includes((err as { code?: string } | null)?.code ?? '');
+}
+
+/** まとめて送る。1 つの値のせいで全部を断られたら、1 つずつ送り直す。返すのは、保存できなかった引数と理由 */
+async function sendTogether(patch: AccountPatch): Promise<Map<string, unknown>> {
+	const errors = new Map<string, unknown>();
+	const entries = Object.entries(patch);
+	if (entries.length === 0) return errors;
+	try {
+		await updateAccount(patch);
+	} catch (err) {
+		if (entries.length === 1 || !isRejectedValue(err)) return new Map(entries.map(([key]) => [key, err]));
+		for (const [key, value] of entries) {
+			for (const [failedKey, reason] of await sendTogether({ [key]: value })) errors.set(failedKey, reason);
+		}
+	}
+	return errors;
 }
 
 async function sendQueued(): Promise<void> {
@@ -151,11 +172,9 @@ async function sendQueued(): Promise<void> {
 		// 待つ間に元の値へ戻した物は送らない
 		const patch = Object.fromEntries([...queued].filter(([key, value]) => !isSame($i?.[key], value)));
 		queued.clear();
-		try {
-			if (Object.keys(patch).length > 0) await updateAccount(patch);
-			for (const waiter of sent) waiter.resolve();
-		} catch (err) {
-			for (const waiter of sent) waiter.reject(err);
+		const errors = await sendTogether(patch);
+		for (const { key, waiter } of sent) {
+			if (errors.has(key)) waiter.reject(errors.get(key)); else waiter.resolve();
 		}
 	}
 	sending = false;

@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 以前の画面（pages/settings/privacy.vue）の一部で、それだけを読み込めないので写した -->
 <template>
-<div class="_gaps_m">
+<!-- 欄を離れたら、打ち終えるのを待たずに保存する。すぐに「反映」を押しても、確認の文と送る順が新しい期間になる -->
+<div class="_gaps_m" @focusout="saveWaiting">
 	<div :class="$style.text">{{ i18n.ts._followApproval.description }}</div>
 	<MkInfo v-if="locked">{{ i18n.ts._followApproval.inactiveDescription }}</MkInfo>
 	<MkDisableSection :disabled="locked">

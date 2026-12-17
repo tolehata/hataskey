@@ -274,6 +274,31 @@ describe('ワードの一覧', () => {
 	const alert = () => item('words').querySelector('[role="alert"]');
 	const addButton = () => button('追加', item('words'));
 
+	test('保存できなければ、打った字を欄に戻す。その間に打った字は消さない', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const replies = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+		const store = memory<unknown>(['a']);
+		const write = store.set;
+		let count = 0;
+		add({ key: 'words', kind: 'custom', store: { ...store, set: async value => {
+			await write(value);
+			await replies[count++]?.promise;
+		} } });
+		await mount(row);
+		for (const [i, typed, left] of [[0, '', '長い語'], [1, '別の語', '別の語']] as const) {
+			type('words', '長い語');
+			press(field('words'), 'Enter');
+			await settle();
+			expect(field('words').value).toBe('');
+			if (typed !== '') type('words', typed);
+			replies[i].reject(new Error());
+			count = 2;
+			await settle();
+			count = 1;
+			expect([chips(), field('words').value]).toEqual([['a'], left]);
+		}
+	});
+
 	test('足しても消しても、ほかの語の形と順番は変わらない', async () => {
 		add({ key: 'words', kind: 'custom', store: memory<unknown>([['a', 'b'], '/c d/i', ['e']]) });
 		await mount(row);

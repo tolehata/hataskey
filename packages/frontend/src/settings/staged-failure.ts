@@ -6,6 +6,16 @@
 import { staged } from './staged.js';
 import { i18n } from '@/i18n.js';
 
+/** その場の保存ができなかった理由。分からなければ undefined */
+export function savingFailure(err: unknown): string | undefined {
+	switch ((err as { code?: string } | null)?.code) {
+		case 'TOO_MANY_MUTED_WORDS': return i18n.ts.youCannotCreateAnymore;
+		case 'INVALID_REGEXP': return i18n.ts.regexpError;
+		case 'RATE_LIMIT_EXCEEDED': return i18n.ts.cannotPerformTemporaryDescription;
+	}
+	return undefined;
+}
+
 /** 反映できなかった理由。分からなければ undefined。まとめて送って全部が断られるので、どの項目のせいかも示す */
 export function stagedFailure(err: unknown): string | undefined {
 	const { code } = (err ?? {}) as { code?: string };

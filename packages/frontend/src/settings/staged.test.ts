@@ -89,6 +89,14 @@ describe('ためる', () => {
 		expect(staged.size.value).toBe(1);
 	});
 
+	test('保存を待っている値があれば、先に送ってから反映する', async () => {
+		const saving = changer.change(lang, 'en');
+		staged.stage(name, 'はたきゅう');
+		expect(await changer.applyStaged()).toBe(true);
+		await saving;
+		expect(server.sent).toEqual([{ lang: 'en' }, { name: 'はたきゅう' }]);
+	});
+
 	test('ほかの端末で同じ値にしたら数えない。違う値にしても、ためた値を見せる', () => {
 		staged.stage(name, 'はたきゅう');
 		$i.name = 'はたぼう';
@@ -218,19 +226,20 @@ describe('反映', () => {
 		expect(changer.notice.value).toMatchObject({ kind: 'saved', message: '反映しました' });
 	});
 
-	test('その場の保存と重ならない。先の通信が失敗しても、次を送る', async () => {
+	test('その場の保存と重ならない。先の値を保存できなければ、反映せずにためたまま残す', async () => {
 		muteErrors();
 		const reply = server.defer();
 		const saving = changer.change(lang, 'en');
 		await wait(800);
 		staged.stage(name, 'はたきゅう');
-		const applying = staged.apply();
+		const applying = changer.applyStaged();
 		await wait(0);
-		expect(server.sent).toEqual([{ lang: 'en' }]);
 		reply.reject(new Error('offline'));
-		expect(await applying).toBe(true);
+		expect(await applying).toBe(false);
 		await saving;
-		expect(server.sent).toEqual([{ lang: 'en' }, { name: 'はたきゅう' }]);
+		expect(server.sent).toEqual([{ lang: 'en' }]);
+		expect(staged.size.value).toBe(1);
+		expect(changer.notice.value).toMatchObject({ kind: 'failed', message: '反映できませんでした' });
 	});
 
 	test.each([

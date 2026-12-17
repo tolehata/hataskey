@@ -350,6 +350,16 @@ describe('新しいアカウントの承認制', () => {
 		expect(server.sent).toEqual([{ followApprovalLocalSeconds: 3 * 86400 }]);
 	});
 
+	test('打ってすぐ承認制の解除を反映しても、期間が先に送られる', async () => {
+		Object.assign($i, { isLocked: true, followApprovalLocalSeconds: 86400 });
+		staged.stage(settingDefs.get('locked')!, false);
+		await open('lockNew');
+		await type(inputs()[0], '2');
+		inputs()[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		expect(await staged.apply()).toBe(true);
+		expect(server.sent).toEqual([{ followApprovalLocalSeconds: 2 * 86400 }, { isLocked: false }]);
+	});
+
 	test('打ってすぐ閉じても、保存する', async () => {
 		$i.followApprovalLocalSeconds = 86400;
 		await open('lockNew');

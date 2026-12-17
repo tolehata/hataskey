@@ -53,7 +53,7 @@ vi.mock('@/store.js', async () => (await import('../test-fixtures.js')).storeMod
 
 const { hasRowOf, isSettingShown, pageOf, settingCategories, settingDefs } = await import('../catalog.js');
 const { createSettingChanger } = await import('../change.js');
-const { forgetConcrntLink } = await import('../concrnt-link.js');
+const { forgetConcrntLink } = await import('../link-concrnt.js');
 const { flushAccount } = await import('../server-stores.js');
 const { staged } = await import('../staged.js');
 const { store } = await import('@/store.js');

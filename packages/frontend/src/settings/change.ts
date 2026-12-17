@@ -6,7 +6,8 @@
 import { ref, shallowRef, watch } from 'vue';
 import { finishSetting } from './finish.js';
 import { isSame } from './same.js';
-import { stagedFailure } from './staged-failure.js';
+import { isRejectedValue } from './server-stores.js';
+import { savingFailure, stagedFailure } from './staged-failure.js';
 import { staged } from './staged.js';
 import type { InjectionKey, Ref } from 'vue';
 import type { SettingDef, SettingStore } from './types.js';
@@ -157,10 +158,12 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 			const writing = attempt(write);
 			const written = store.snapshot();
 			let ok = true;
+			let reason: unknown;
 			try {
 				await writing;
 			} catch (err) {
 				ok = false;
+				reason = err;
 				console.error(err);
 			}
 
@@ -184,7 +187,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 					console.error(err);
 					store.showSaved?.();
 				});
-				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, retry: next(write, value, kind) });
+				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, message: savingFailure(reason), retry: isRejectedValue(reason) ? undefined : next(write, value, kind) });
 				if (before.unapplied) applied(def, before.value);
 				await restoring;
 			}

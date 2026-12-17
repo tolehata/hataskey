@@ -139,6 +139,18 @@ describe('account', () => {
 		expect(server.sent).toHaveLength(1);
 	});
 
+	test('1 つの値のせいで断られたら、1 つずつ送り直し、断られた物だけを reject する', async () => {
+		const refused = Object.assign(new Error(), { code: 'TOO_MANY_MUTED_WORDS' });
+		const replies = [server.defer(), server.defer(), server.defer()];
+		const results = Promise.allSettled([account('mutedWords').set([['長い']]), account('noCrawle').set(true)]);
+		await wait(800);
+		replies[0].reject(refused);
+		replies[1].reject(refused);
+		replies[2].resolve();
+		expect((await results).map(r => r.status)).toEqual(['rejected', 'fulfilled']);
+		expect(server.sent).toEqual([{ mutedWords: [['長い']], noCrawle: true }, { mutedWords: [['長い']] }, { noCrawle: true }]);
+	});
+
 	test('返事に載らない値（既定に戻した物）は、送った値にする', async () => {
 		$i.makeNotesHiddenBefore = -3600;
 		vi.spyOn(server, 'api').mockResolvedValueOnce({ id: 'a' });

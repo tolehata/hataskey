@@ -4,11 +4,11 @@
  */
 
 import { alertApiError } from '../alert-api-error.js';
-import { canUseConcrntSignin } from '../concrnt-link.js';
+import { canUseConcrntSignin } from '../link-concrnt.js';
 import { account, pizzax, serverStore, updateAccount } from '../server-stores.js';
 import { settleAccountChanges } from '../settle-staged.js';
 import { staged } from '../staged.js';
-import type { Component } from 'vue';
+import { once, panel, setting, words } from './define.js';
 import type * as Misskey from 'cherrypick-js';
 import type { AccountPatch, SettingDef, SettingRunContext } from '../types.js';
 import { updateCurrentAccount } from '@/accounts.js';
@@ -31,24 +31,9 @@ const copy = i18n.ts._hata._settingsHub._account;
 const names = copy._items;
 const nav = i18n.ts._hata._settingsRedesign.nav;
 
-/** 選択肢の値を、保存先の型と比べる */
-function setting<T>(def: Omit<SettingDef<T>, 'options'> & { options?: readonly { value: NoInfer<T>; label: string }[] }): SettingDef {
-	return def;
-}
-
 /** 検索で当てる言葉。訳は「/」で区切る */
 function aliases(key: keyof typeof copy._aliases, ...more: string[]): string[] {
-	return [...copy._aliases[key].split('/'), ...more];
-}
-
-function panel(load: () => Promise<{ default: Component }>): () => Promise<Component> {
-	return () => load().then(module => module.default);
-}
-
-/** 終わるまでの間に、もう一度始めない */
-function once(run: (context: SettingRunContext) => Promise<void>): (context?: SettingRunContext) => Promise<void> {
-	let running: Promise<void> | null = null;
-	return (context = {}) => running ??= run(context).finally(() => { running = null; });
+	return words(copy._aliases[key], ...more);
 }
 
 // #region プロフィール
