@@ -128,6 +128,8 @@ const emit = defineEmits<{
 	(ev: 'login', v: Misskey.entities.SigninFlowResponse & { finished: true }): void;
 	// 旗鯖fork: 未連携の画面から登録の窓を開いた
 	(ev: 'signupOpened'): void;
+	// 旗鯖fork: その登録の窓が閉じた。applied は、申請を受け付けたか
+	(ev: 'signupClosed', applied: boolean): void;
 	// 旗鯖fork: 「アカウントを追加」で未連携の画面から登録へ進む。登録の窓は、アカウントを加える側が開く
 	(ev: 'signupToAdd', concrnt: Misskey.entities.ConcrntProof | undefined): void;
 	(ev: 'sizeChange', v: SigninSize): void;
@@ -698,6 +700,9 @@ async function continueToLink(res: Misskey.entities.SigninFlowResponse & { finis
 	}
 }
 
+/** 登録の窓を開いている。この窓が閉じる動きの間に、もう一度押されても 2 つ目を開かない */
+let signupWindowOpen = false;
+
 function onConcrntRegister(): void {
 	const view = concrntOutcome.value;
 	if (view?.kind !== 'unlinked' || view.registration === 'closed') return;
@@ -707,11 +712,20 @@ function onConcrntRegister(): void {
 		emit('signupToAdd', concrnt);
 		return;
 	}
+	if (signupWindowOpen) return;
+	signupWindowOpen = true;
+	let applied = false;
 	const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSignupBranchDialog.vue')), {
 		autoSet: true,
 		...(concrnt != null ? { concrnt } : {}),
 	}, {
-		closed: () => dispose(),
+		applied: () => { applied = true; },
+		closed: () => {
+			dispose();
+			// 申請に使った確認は使い終えているので、もう開かない
+			signupWindowOpen = applied;
+			emit('signupClosed', applied);
+		},
 	});
 	emit('signupOpened');
 }

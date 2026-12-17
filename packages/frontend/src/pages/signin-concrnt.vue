@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="$style.content">
 				<div v-if="screen.kind === 'loading'" :class="$style.loading"><MkLoading/></div>
-				<MkSignin v-else-if="screen.kind === 'signin'" ref="signin" :concrntMode="mode" :concrntResume="screen.resume" @login="finish" @signupToAdd="signupToAdd"/>
+				<MkSignin v-else-if="screen.kind === 'signin'" ref="signin" :concrntMode="mode" :concrntResume="screen.resume" @login="finish" @signupToAdd="signupToAdd" @signupClosed="onSignupClosed"/>
 				<!-- ここに出すのは、確かめられない・期限切れ・失敗の画面だけ。ほかの画面は MkSignin が出す -->
 				<XConcrnt v-else :view="screen.view" @back="leave('/')" @decline="leave('/')" @confirm="confirm" @retry="onRetry"/>
 			</div>
@@ -179,8 +179,30 @@ async function leaveAfterAdded(): Promise<void> {
 	leave(returnTo);
 }
 
+/** 「アカウントを追加」の登録の窓を開いている。もう一度押されても 2 つ目を開かない */
+let signupWindowOpen = false;
+
 async function signupToAdd(concrnt: Misskey.entities.ConcrntProof | undefined): Promise<void> {
-	if (await getAccountWithSignupDialog(concrnt) != null) await leaveAfterAdded();
+	if (signupWindowOpen) return;
+	signupWindowOpen = true;
+	let applied = false;
+	const account = await getAccountWithSignupDialog(concrnt, {
+		applied: () => { applied = true; },
+		closed: () => {
+			// 申請に使った確認は使い終えているので、もう開かない
+			signupWindowOpen = applied;
+			onSignupClosed(applied);
+		},
+	});
+	if (account != null) await leaveAfterAdded();
+}
+
+/**
+ * 申請を受け付けたら、完了の画面を閉じたところで、始めたページへ戻す（ログインの窓から申請したときと同じ所に戻る）。
+ * 未連携の画面を残すと、使い終えた確認でまた進めてしまう。申請せずに閉じたときは、ほかの選び方ができるように残す
+ */
+function onSignupClosed(applied: boolean): void {
+	if (applied) leave(returnTo);
 }
 
 const landing = takeConcrntLanding();

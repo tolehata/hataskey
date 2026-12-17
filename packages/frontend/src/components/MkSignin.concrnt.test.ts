@@ -594,6 +594,33 @@ describe('未連携の画面から続けるログイン', () => {
 		expect(onCancelled).not.toHaveBeenCalled();
 	});
 
+	test('「登録を申請する」を続けて 2 回押しても、登録の窓は 1 つだけ開く', async () => {
+		const { container } = await openConcrnt({}, [unlinked], MkSigninDialog);
+		const apply = button(container, copy.applyChoice);
+		apply.click();
+		apply.click();
+		await settle();
+		// 閉じる動きの間に、もう一度 Enter を押した
+		apply.click();
+		await settle();
+		expect(mocks.popup).toHaveBeenCalledOnce();
+	});
+
+	test.each([true, false])('登録の窓が閉じたら、申請を受け付けたか（%s）を知らせ、申請せずに閉じたときだけもう一度開けるようにする', async finished => {
+		const onSignupClosed = vi.fn();
+		const { container } = await openConcrnt({ onSignupClosed }, [unlinked]);
+		button(container, copy.applyChoice).click();
+		await settle();
+		const events = mocks.popup.mock.calls[0][2] as Record<string, () => void>;
+		if (finished) events.applied();
+		expect(onSignupClosed).not.toHaveBeenCalled();
+		events.closed();
+		expect(onSignupClosed).toHaveBeenCalledExactlyOnceWith(finished);
+		button(container, copy.applyChoice).click();
+		await settle();
+		expect(mocks.popup).toHaveBeenCalledTimes(finished ? 1 : 2);
+	});
+
 	test.each([
 		['申請', { disableRegistration: true }, proof],
 		['通常の登録', { disableRegistration: false }, undefined],

@@ -433,7 +433,7 @@ describe('ログインの窓と同じ画面', () => {
 		const container = await land({ ...unlinked, mode: 'add' });
 		button(container, copy.applyChoice).click();
 		await settle();
-		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledExactlyOnceWith(proof);
+		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledExactlyOnceWith(proof, expect.any(Object));
 		expect(mocks.alert).toHaveBeenCalledTimes(added ? 1 : 0);
 		expect(replace.mock.calls).toEqual(added ? [['/notes/1']] : []);
 		expect(mocks.login).not.toHaveBeenCalled();
@@ -452,6 +452,47 @@ describe('ログインの窓と同じ画面', () => {
 		await settle();
 		expect(mocks.alert).not.toHaveBeenCalled();
 		expect(replace).toHaveBeenCalledExactlyOnceWith('/');
+	});
+
+	// ログインの窓から始めたときと同じく、申請が済んだら始めたページに戻る。未連携の画面を残すと、使い終えた確認でまた進めてしまう
+	test.each([
+		['申請を受け付けた', true, [['/notes/1']]],
+		['申請せずに閉じた', false, []],
+	])('登録の窓で%sとき、窓が閉じたら始めたページへ移る・未連携の画面に残る', async (_, applied, moves) => {
+		const container = await land(unlinked);
+		button(container, copy.applyChoice).click();
+		await settle();
+		const events = mocks.popup.mock.calls[0][2] as Record<string, () => void>;
+		if (applied) events.applied();
+		await settle();
+		// 完了の画面を読んでいる間は移らない
+		expect(replace).not.toHaveBeenCalled();
+		events.closed();
+		await settle();
+		expect(replace.mock.calls).toEqual(moves);
+		expect(has(container, copy.unlinkedTitle)).toBe(true);
+		expect(mocks.login).not.toHaveBeenCalled();
+	});
+
+	test.each([[true, [['/notes/1']]], [false, []]])('mode: add でも、申請を受け付けた（%s）窓が閉じたら同じ。続けて 2 回押しても登録の窓は 1 つだけ開く', async (applied, moves) => {
+		mocks.me = { id: 'me' };
+		const container = await land({ ...unlinked, mode: 'add' });
+		button(container, copy.applyChoice).click();
+		button(container, copy.applyChoice).click();
+		await settle();
+		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledOnce();
+		const events = mocks.getAccountWithSignupDialog.mock.calls[0][1] as Record<string, () => void>;
+		if (applied) events.applied();
+		await settle();
+		expect(replace).not.toHaveBeenCalled();
+		events.closed();
+		await settle();
+		expect(replace.mock.calls).toEqual(moves);
+		expect(mocks.alert).not.toHaveBeenCalled();
+		button(container, copy.applyChoice).click();
+		await settle();
+		// 申請せずに閉じたときは、もう一度開ける
+		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledTimes(applied ? 1 : 2);
 	});
 
 	test('審査中を出し、「戻る」でログイン画面にする', async () => {

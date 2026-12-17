@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { addSignedInAccount, getAccountWithSigninDialog } from './accounts.js';
+import { addSignedInAccount, getAccountWithSigninDialog, getAccountWithSignupDialog } from './accounts.js';
 
 const { popup, storeSet, setItem, unisonReload } = vi.hoisted(() => ({
 	popup: vi.fn((..._args: unknown[]) => ({ dispose: vi.fn() })),
@@ -47,6 +47,25 @@ test.each([['申請', proof, { concrnt: proof }], ['通常の登録', undefined,
 	expect(storeSet.mock.calls.find(c => c[0] === 'accountTokens')?.[1]).toEqual(expect.objectContaining({ [`${window.location.host}/new`]: 'NEW-TOKEN' }));
 	expect(setItem).not.toHaveBeenCalled();
 	expect(unisonReload).not.toHaveBeenCalled();
+});
+
+test('「登録を申請する」が続けて 2 回届いても、登録の窓は 1 つだけ開く', () => {
+	void getAccountWithSigninDialog();
+	events(0).signupToAdd(proof);
+	events(0).signupToAdd(proof);
+	expect(popup).toHaveBeenCalledTimes(2);
+});
+
+// 着地のページは、切り替えずに加える登録の窓の終わりを知って、次に見せる画面を決める
+test('登録の窓で申請を受け付けたこと・窓が閉じたことを、開いた側へ知らせる', async () => {
+	const on = { applied: vi.fn(), closed: vi.fn() };
+	const result = getAccountWithSignupDialog(proof, on);
+	events(0).applied();
+	expect([on.applied.mock.calls.length, on.closed.mock.calls.length]).toEqual([1, 0]);
+	events(0).cancelled();
+	events(0).closed();
+	expect([on.applied.mock.calls.length, on.closed.mock.calls.length]).toEqual([1, 1]);
+	await expect(result).resolves.toBeNull();
 });
 
 // 申請の完了の画面を閉じると cancelled、確認メールを待つときは closed だけが届く
