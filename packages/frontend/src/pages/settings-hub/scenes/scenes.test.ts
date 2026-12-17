@@ -117,7 +117,7 @@ async function mount(path: string, wait = true): Promise<void> {
 	state = reactive({ page: pageOf(path)!, shown: true }) as typeof state;
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(KeepAlive, null, [state.shown ? h(HubPage, { category, page: state.page, panel: null, theme: 'day', from: 'next' }) : h('p')]) });
+	const app = createApp({ render: () => h(KeepAlive, null, [state.shown ? h(HubPage, { category, page: state.page, panel: null, theme: 'day', viewedUi: 'simple', from: 'next' }) : h('p')]) });
 	for (const [name, component] of Object.entries(components)) app.component(name, component);
 	for (const [name, directive] of Object.entries(directives)) app.directive(name, directive);
 	app.provide(settingChangerKey, changer);

@@ -240,10 +240,10 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'customCss': { pending: 3 },
 	'noteCharmDisplay': { pending: 2 },
 	'hataNotificationView': { pending: 2 },
-	'hatadyTheme': { pending: 2 },
-	'hatadyLang': { pending: 2 },
-	'hataEarthquakePref': { pending: 2 },
-	'hataEarthquakePollSec': { pending: 2 },
+	'hatadyTheme': { pending: 4 },
+	'hatadyLang': { pending: 4 },
+	'hataEarthquakePref': { pending: 4 },
+	'hataEarthquakePollSec': { pending: 4 },
 
 	// 設定画面に出さない物
 	'v': { excluded: 'Version and cache of the app' },
