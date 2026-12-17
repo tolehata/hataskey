@@ -647,8 +647,17 @@ describe('未連携の画面から続けるログイン', () => {
 		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-TOKEN', TO);
 		expect(onLogin).not.toHaveBeenCalled();
 		unmount();
-		expect(readPendingLink('user1')).toEqual(proof);
+		expect(readPendingLink('user1')).toEqual({ ...proof, receivedAt: expect.any(Number) });
 		expect(readPendingLink('user2')).toBeNull();
+	});
+
+	test('ログインの画面で期限が過ぎても、ログインして設定のタブへ移り、そこで期限切れと分かる', async () => {
+		const { container } = await toLinkLogin();
+		await typeAndSubmit(container, 'fuyu');
+		await settle(3600_000);
+		await typeAndSubmit(container, 'password');
+		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-TOKEN', TO);
+		expect(readPendingLink('user1')).toBe('expired');
 	});
 
 	test('パスキーでログインしても同じ', async () => {
@@ -660,7 +669,7 @@ describe('未連携の画面から続けるログイン', () => {
 		await settle(500);
 		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-TOKEN', TO);
 		expect(onLogin).not.toHaveBeenCalled();
-		expect(readPendingLink('user1')).toEqual(proof);
+		expect(readPendingLink('user1')).toEqual({ ...proof, receivedAt: expect.any(Number) });
 	});
 
 	test('引き継ぎを置けないブラウザでも、ログインして設定のタブへ移る', async () => {

@@ -307,6 +307,11 @@ async function load(): Promise<boolean> {
 	}
 	const pending = instance.enableConcrntSignin ? readPendingLink($i.id) : null;
 	if (pending == null) return true;
+	if (pending === 'expired') {
+		// ログインしている間に期限が過ぎた
+		error.value = copy.applyTicketExpired;
+		return true;
+	}
 	setStep('handoff');
 	handoff.value = pending;
 	return true;

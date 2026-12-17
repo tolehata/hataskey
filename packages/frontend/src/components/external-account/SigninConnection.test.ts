@@ -143,7 +143,7 @@ async function toWaiting(root: Element) {
 
 /** ログイン前に確認した ID を、このアカウントのものとして置く */
 function handOver(userId = 'user1') {
-	savePendingLink(identityProof);
+	savePendingLink({ ...identityProof, receivedAt: Date.now() });
 	bindPendingLink(userId);
 }
 
@@ -917,6 +917,29 @@ describe('未連携の画面から来たとき', () => {
 		expect(lastOf(LINK)).toEqual({ password: 'PASSWORD-SECRET', proofToken: 'IDENTITY-SECRET' });
 		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
 		expect(readPendingLink('user1')).toBeNull();
+	});
+
+	test.each([0, 7200, -7200])('ログインしている間に期限が過ぎていたら、期限切れを知らせ、「連携する」から始められる（時計のずれ %i 秒）', async skew => {
+		vi.setSystemTime((NOW + skew) * 1000);
+		handOver();
+		const early = await mount();
+		expect(has(early.root, copy.linkConfirmTitle)).toBe(true);
+		early.unmount();
+		vi.setSystemTime((NOW + skew + 3600) * 1000);
+		const { root } = await mount();
+		expect(has(root, copy.linkConfirmTitle)).toBe(false);
+		expect(alerts(root)).toBe(copy.applyTicketExpired);
+		await click(root, i18n.ts._hata._externalAccount.link);
+		expect(password(root)).not.toBeNull();
+		expect(alerts(root)).toBe('');
+	});
+
+	test.each([['別の人', 'someone-else', false], ['連携済み', 'user1', true]])('期限が過ぎた引き継ぎでも、%sなら何も知らせない', async (_, owner, already) => {
+		handOver(owner);
+		if (already) mocks.api[SHOW] = () => linkedInfo;
+		vi.setSystemTime((NOW + 3600) * 1000);
+		const { root } = await mount();
+		expect(alerts(root)).toBe('');
 	});
 
 	test('別の人の引き継ぎは出さない', async () => {

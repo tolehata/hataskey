@@ -409,7 +409,7 @@ describe('ログインの窓と同じ画面', () => {
 		await typeAndSubmit(container, 'fuyu');
 		await typeAndSubmit(container, 'password');
 		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-SECRET', '/settings/external-account?tab=login');
-		expect(readPendingLink('user1')).toEqual(proof);
+		expect(readPendingLink('user1')).toEqual({ ...proof, receivedAt: expect.any(Number) });
 	});
 
 	test('連携のためのログインをやめて閉じたら、引き継ぎを消す', async () => {

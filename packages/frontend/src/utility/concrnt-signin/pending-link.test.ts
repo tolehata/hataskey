@@ -9,7 +9,7 @@ import { bindPendingLink, clearPendingLink, readPendingLink, savePendingLink } f
 // 旗鯖fork: 未連携の画面から「アカウントを持っている」で進んだときの、連携の引き継ぎ。
 const NOW = 1_800_000_000;
 const KEY = 'hata:concrnt-signin:pending-link';
-const proof = { proofToken: 'proof-secret', proofExpiresAt: NOW + 3600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example' };
+const proof = { proofToken: 'proof-secret', proofExpiresAt: NOW + 3600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example', receivedAt: NOW * 1000 };
 
 beforeEach(() => { vi.useFakeTimers({ now: NOW * 1000 }); });
 afterEach(() => {
@@ -34,9 +34,24 @@ describe('pending-link', () => {
 		expect(readPendingLink('a')).toBeNull();
 	});
 
-	test('期限を過ぎると null で、鍵も消える', () => {
-		savePendingLink(proof);
+	// 端末の時計のずれ（秒）。proofExpiresAt はサーバーの時計で、receivedAt は端末の時計
+	test.each([0, 7200, -7200])('受け取ったときから数える。期限の前は読め、過ぎたら本人には期限切れと伝えて消す（時計のずれ %i 秒）', skew => {
+		const start = (NOW + skew) * 1000;
+		vi.setSystemTime(start);
+		const skewed = { ...proof, receivedAt: start };
+		savePendingLink(skewed);
 		bindPendingLink('a');
+		vi.setSystemTime(start + 3500_000);
+		expect(readPendingLink('a')).toEqual(skewed);
+		vi.setSystemTime(start + 3600_000);
+		expect(readPendingLink('a')).toBe('expired');
+		expect(sessionStorage.getItem(KEY)).toBeNull();
+		expect(readPendingLink('a')).toBeNull();
+	});
+
+	test.each([['b'], [null]])('持ち主（%s）でない人には、期限切れも知らせない。値は消す', owner => {
+		savePendingLink(proof);
+		if (owner != null) bindPendingLink(owner);
 		vi.setSystemTime((NOW + 3600) * 1000);
 		expect(readPendingLink('a')).toBeNull();
 		expect(sessionStorage.getItem(KEY)).toBeNull();
@@ -50,7 +65,7 @@ describe('pending-link', () => {
 		expect(sessionStorage.getItem(KEY)).toBeNull();
 	});
 
-	test.each(['{', 'null', '"x"', '{"userId":"a"}', '{"userId":"a","proof":{"proofToken":1}}'])('読めない値 %s は null で、鍵も消える', raw => {
+	test.each(['{', 'null', '"x"', '{"userId":"a"}', '{"userId":"a","proof":{"proofToken":1}}', JSON.stringify({ userId: 'a', proof: { ...proof, receivedAt: undefined } })])('読めない値 %s は null で、鍵も消える', raw => {
 		sessionStorage.setItem(KEY, raw);
 		expect(readPendingLink('a')).toBeNull();
 		expect(sessionStorage.getItem(KEY)).toBeNull();
