@@ -5,19 +5,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 新しい設定画面の枠。子の道筋は描かず、URL だけを読む -->
 <template>
-<div :class="$style.root" :style="rootStyle">
-	<HubNav :current="category?.id ?? null" :showExit="!inWindow" @go="go" @exit="exit"/>
+<div ref="rootEl" :class="$style.root" :style="rootStyle">
+	<HubNav :current="category?.id ?? null" :showExit="!inWindow" :searchOpen="searchOpen" @go="go" @exit="exit" @search="toggleSearch"/>
+	<HubSearchPanel v-if="searchOpen" @select="showSetting" @close="closeSearch"/>
 	<div :class="$style.content" :style="{ '--st-hue': category?.hue }">
 		<!-- ウィンドウの中のホームでは、ウィンドウの見出しが同じ役をする -->
 		<div v-if="category != null || !inWindow" :class="$style.bar" data-hub-bar>
-			<button type="button" class="_button" :class="$style.back" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="category != null ? go(HUB_HOME) : exit()">
+			<button type="button" class="_button" :class="$style.back" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="category != null ? go(HUB_HOME) : exit()">
 				<i class="ti ti-arrow-left" aria-hidden="true"></i>
 			</button>
 			<span :class="$style.barTitle" aria-hidden="true">{{ category?.label ?? i18n.ts.settings }}</span>
+			<HubSearchButton :expanded="category == null ? undefined : searchOpen" @click="toggleSearch"/>
 		</div>
-		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]">
+		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
+		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
 			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :from="from" @go="go"/>
-			<HubHome v-else @go="go" @openPrevious="emit('openPrevious')"/>
+			<HubHome v-else @go="go" @select="showSetting" @openPrevious="emit('openPrevious')"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
 					<button type="button" class="_button" :class="$style.reloadButton" @click="unisonReload()">
@@ -30,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</main>
 		<div :class="[$style.toast, reloadNeeded && $style.lifted]">
-			<SetToast :notice="changer.notice.value" @acted="focusSetting" @dismiss="dismiss"/>
+			<SetToast :notice="changer.notice.value" @acted="focusChanged" @dismiss="dismiss"/>
 		</div>
 	</div>
 </div>
@@ -41,8 +44,13 @@ import { computed, inject, nextTick, onActivated, onMounted, provide, ref, shall
 import HubHome from './HubHome.vue';
 import HubNav from './HubNav.vue';
 import HubPage from './HubPage.vue';
-import { HUB_HOME, hubPageAt, isHubPath } from './hub-route.js';
+import HubSearchButton from './HubSearchButton.vue';
+import HubSearchPanel from './HubSearchPanel.vue';
+import { HUB_HOME, hubPageAt, hubPath, isHubPath, parseHubPath } from './hub-route.js';
 import { hubScroll } from './hub-scroll.js';
+import { useHubFocus } from './use-hub-focus.js';
+import { useHubKeys } from './use-hub-keys.js';
+import type { SettingDef } from '@/settings/types.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
@@ -63,6 +71,7 @@ const emit = defineEmits<{
 // ウィンドウとデッキの列では、その中のルーターが渡される。mainRouter を直接使わない
 const router = useRouter();
 const inWindow = inject(DI.pageWindowClose, null) != null;
+const rootEl = useTemplateRef('rootEl');
 const mainEl = useTemplateRef('mainEl');
 
 const changer = createSettingChanger();
@@ -88,6 +97,9 @@ const page = shallowRef(hubPageAt(router.getCurrentFullPath()));
 const category = computed(() => settingCategories.find(c => page.value != null && c.pages.includes(page.value)) ?? null);
 const from = ref<'next' | 'prev' | 'below'>('below');
 const scroll = hubScroll(router);
+const { focusSetting, returnToSetting } = useHubFocus(mainEl);
+/** 移った先で示す項目の key。隠れている画面（KeepAlive）に届いたときは、現れるまで残る */
+let target = parseHubPath(router.getCurrentFullPath()).focus;
 
 // 描き直す前に呼ばれるので、移る前の位置がまだ読める。隠れている画面（KeepAlive）にも届くが、その本文の位置は 0 なので記録しない
 router.useListener('change', ({ beforeFullPath, fullPath }) => {
@@ -98,19 +110,27 @@ router.useListener('change', ({ beforeFullPath, fullPath }) => {
 	const pages = settingCategories.find(c => before != null && after != null && c.pages.includes(before) && c.pages.includes(after))?.pages;
 	from.value = pages == null ? 'below' : pages.indexOf(after!) > pages.indexOf(before!) ? 'next' : 'prev';
 	page.value = after;
+	searchOpen.value = false;
+	target = parseHubPath(fullPath).focus;
+	// 同じページの中の項目なら、下の watch は動かない
+	if (target != null && after === before) nextTick(() => arrive(false));
 });
 
-function restoreScroll(): void {
-	if (mainEl.value != null) mainEl.value.scrollTop = scroll.read(router.getCurrentFullPath());
+/** 移った先の位置を決める。見ていた位置があればそこへ戻し、無ければ先頭から見せて、頼まれた項目を示す */
+async function arrive(moved: boolean): Promise<void> {
+	if (!mainEl.value?.isConnected) return;
+	const saved = scroll.read(router.getCurrentFullPath());
+	const key = saved == null ? target : null;
+	target = null;
+	mainEl.value.scrollTop = saved ?? 0;
+	if (key != null && await focusSetting(key)) return;
+	if (moved) focusHeading();
 }
 
-watch(page, () => {
-	restoreScroll();
-	focusHeading();
-}, { flush: 'post' });
+watch(page, () => arrive(true), { flush: 'post' });
 // 設定の外から戻ると、画面は作り直されるか、残してあった物が位置 0 で現れる
-onMounted(restoreScroll);
-onActivated(restoreScroll);
+onMounted(() => arrive(false));
+onActivated(() => arrive(false));
 
 function go(path: string): void {
 	if (hubPageAt(path) === page.value) mainEl.value?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -122,33 +142,76 @@ function exit(): void {
 }
 // #endregion
 
+// #region 検索
+const searchOpen = ref(false);
+
+/** ホームでは本文の欄へ、ほかのページでは板の欄へ */
+function focusSearch(): void {
+	rootEl.value?.querySelector<HTMLElement>('[role="search"] input')?.focus();
+}
+
+async function openSearch(): Promise<void> {
+	searchOpen.value = page.value != null;
+	await nextTick();
+	focusSearch();
+}
+
+/** 板を閉じて、開いたボタンへ戻る。ボタンは一覧と帯の 2 つあるが、フォーカスを受けるのは見えている方だけ */
+async function closeSearch(): Promise<void> {
+	searchOpen.value = false;
+	await nextTick();
+	for (const button of rootEl.value?.querySelectorAll<HTMLElement>('[data-hub-search]') ?? []) {
+		button.focus();
+		if (window.document.activeElement === button) return;
+	}
+}
+
+function toggleSearch(): Promise<void> {
+	return searchOpen.value ? closeSearch() : openSearch();
+}
+
+/** 検索で選んだ項目へ移る */
+async function showSetting(def: SettingDef): Promise<void> {
+	searchOpen.value = false;
+	const path = hubPath(...def.page.split('/') as [string, string]);
+	if (hubPageAt(path) !== page.value) {
+		router.pushByPath(path, 'forcePage');
+		// 描き直したあとの arrive が示す
+		if (hubPageAt(path) === page.value) target = def.key;
+	} else if (!await focusSetting(def.key)) {
+		focusHeading();
+	}
+}
+
+useHubKeys(rootEl, inWindow, {
+	onSearch: openSearch,
+	onEscape: () => {
+		if (!searchOpen.value) return false;
+		closeSearch();
+		return true;
+	},
+});
+// #endregion
+
 // #region フォーカス
 function focusHeading(): void {
 	mainEl.value?.querySelector('h1')?.focus({ preventScroll: true });
 }
 
-/** 通知のボタンは押すと消えるので、変えた項目へ戻す。もう無いか、触れないときは見出しへ */
-async function focusSetting(key: string | undefined): Promise<void> {
-	// 選択肢は、値が戻ってから、選ばれている物だけがフォーカスを受ける
+/** 通知のボタンは押すと消えるので、変えた所へ戻す。検索の結果にあればその行、無ければページの項目。どちらも触れないときは見出しへ */
+async function focusChanged(key: string | undefined): Promise<void> {
 	await nextTick();
-	const main = mainEl.value;
-	if (main == null) return;
-	const control = key == null ? null : main.querySelector<HTMLElement>(`[data-setting="${key}"] button:not([tabindex="-1"])`);
-	control?.focus({ preventScroll: true });
-	if (control == null || window.document.activeElement !== control) return focusHeading();
-	// 上の見出しと下の知らせに隠れない範囲（settings-hub.scss の clear）
-	const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(control);
-	const shown = main.getBoundingClientRect();
-	const top = shown.top + (Number.parseFloat(scrollMarginTop) || 0);
-	const bottom = shown.bottom - (Number.parseFloat(scrollMarginBottom) || 0);
-	const box = control.getBoundingClientRect();
-	if (box.top < top || box.bottom > bottom) main.scrollTop += (box.top + box.bottom - top - bottom) / 2;
+	const row = key == null ? null : rootEl.value?.querySelector<HTMLElement>(`[data-hit="${CSS.escape(key)}"] [role="switch"]`);
+	row?.focus();
+	if (row != null && window.document.activeElement === row) return;
+	if (searchOpen.value) return focusSearch();
+	if (key == null || !await returnToSetting(key)) focusHeading();
 }
 
 function dismiss(): void {
 	const key = changer.notice.value?.key;
 	changer.dismiss();
-	focusSetting(key);
+	focusChanged(key);
 }
 // #endregion
 
@@ -198,11 +261,9 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	@include hub.round-button;
 }
 
-// 右にも戻るボタンと同じ幅を空けて、中央に置く
 .barTitle {
 	flex: 1;
 	min-width: 0;
-	padding-right: 40px;
 	overflow: hidden;
 	font-size: 16px;
 	font-weight: 700;
@@ -221,6 +282,16 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	overflow-x: clip;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+}
+
+// 検索と URL で示した項目（use-hub-focus.ts）。線の枠を 1 回だけ出して、消す
+.main [data-hub-mark] {
+	animation: mark 1.7s;
+}
+
+@keyframes mark {
+	0%, 65% { outline: 2.5px solid var(--hl-accent); outline-offset: 2px; }
+	100% { outline: 2.5px solid transparent; outline-offset: 2px; }
 }
 
 .reloading {

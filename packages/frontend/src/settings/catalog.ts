@@ -74,6 +74,32 @@ const uiIds: Readonly<Record<string, UiId>> = {
 	zen: 'misskey',
 };
 
+/** 項目が、どのページのどこに出るか */
+export type SettingPlace = {
+	category: SettingCategory;
+	page: SettingPage;
+	/** 画面に出す短い名前。SettingDef の label と同じなら無い */
+	label?: string;
+	/** 開かないと出ない項目の、親のスイッチの key */
+	parent?: string;
+};
+
+function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<[key: string, place: SettingPlace]> {
+	for (const row of rows) {
+		switch (row.as) {
+			case 'tiles': for (const { key, label } of row.items) yield [key, { ...place, label }]; break;
+			case 'links': for (const { key } of row.items) yield [key, place]; break;
+			case 'pictures': yield [row.key, { ...place, label: row.label }]; break;
+			case 'reveal': yield* placesIn(row.rows, { ...place, parent: row.when }); break;
+			case 'two': yield* placesIn(row.rows, place); break;
+		}
+	}
+}
+
+/** key ごとの場所。並びは、カテゴリー・ページ・行の順 */
+export const settingPlaces: ReadonlyMap<string, SettingPlace> = new Map(settingCategories.flatMap(category =>
+	category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page })]))));
+
 /** 今、表示している UI。?ui= の指定とロールの確認を済ませた、起動（boot/main-boot.ts）の結果を見る */
 export function currentUiId(): UiId {
 	const ui = activeUi ?? miLocalStorage.getItem('ui');

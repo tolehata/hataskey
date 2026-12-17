@@ -61988,6 +61988,24 @@ export interface Locale extends ILocale {
                  */
                 "reload": string;
             };
+            "_search": {
+                /**
+                 * 設定を検索
+                 */
+                "title": string;
+                /**
+                 * すべての結果（{n}件）
+                 */
+                "all": ParameterizedString<"n">;
+                /**
+                 * {n}件
+                 */
+                "count": ParameterizedString<"n">;
+                /**
+                 * 一致する設定がありません
+                 */
+                "none": string;
+            };
             "_toast": {
                 /**
                  * 元に戻す

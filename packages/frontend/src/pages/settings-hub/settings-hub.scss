@@ -87,6 +87,45 @@ $phone: 700px;
 	text-wrap: balance;
 }
 
+/// オンとオフのつまみ。role="switch" のボタンのすぐ中に置く
+@mixin switch {
+	position: relative;
+	width: 40px;
+	height: 24px;
+	border-radius: 12px;
+	background: var(--hl-line2);
+	transition: background .25s;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		width: 18px;
+		height: 18px;
+		border-radius: 9px;
+		background: #fff;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, .22);
+		transition: transform .32s $spring, width .18s;
+	}
+
+	:active > &::after {
+		width: 22px;
+	}
+
+	[aria-checked="true"] > & {
+		background: var(--hl-accent);
+
+		&::after {
+			transform: translateX(16px);
+		}
+	}
+
+	[aria-checked="true"]:active > &::after {
+		transform: translateX(12px);
+	}
+}
+
 @mixin pop {
 	animation: pop .42s $spring;
 

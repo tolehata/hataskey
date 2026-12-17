@@ -15428,6 +15428,11 @@ _hata:
       openNew: "新的設定頁面（開發中）"
       openPrevious: "以前的設定頁面"
       reload: "重新載入以套用"
+    _search:
+      title: "搜尋設定"
+      all: "所有結果（{n}項）"
+      count: "{n}項"
+      none: "沒有符合的設定"
     _toast:
       undo: "復原"
       failed: "無法儲存"

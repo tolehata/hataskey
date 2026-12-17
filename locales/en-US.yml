@@ -15897,6 +15897,11 @@ _hata:
       openNew: "New settings (in development)"
       openPrevious: "Previous settings"
       reload: "Reload to apply"
+    _search:
+      title: "Search settings"
+      all: "All results ({n})"
+      count: "Results: {n}"
+      none: "No matching settings"
     _toast:
       undo: "Undo"
       failed: "Could not save"

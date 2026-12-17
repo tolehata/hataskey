@@ -7,14 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <nav :class="$style.root" :aria-label="i18n.ts._hata._settingsHub._frame.categories">
 	<div :class="$style.head">
-		<button v-if="showExit" type="button" class="_button" :class="$style.exit" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="emit('exit')">
+		<button v-if="showExit" type="button" class="_button" :class="$style.exit" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="emit('exit')">
 			<i class="ti ti-arrow-left" aria-hidden="true"></i>
 		</button>
-		<button type="button" class="_button" :class="$style.home" :aria-label="i18n.ts.settings" :title="i18n.ts.settings" :aria-current="current == null ? 'page' : undefined" @click="emit('go', HUB_HOME)">
+		<button type="button" class="_button" :class="$style.home" :inert="searchOpen" :aria-label="i18n.ts.settings" :title="i18n.ts.settings" :aria-current="current == null ? 'page' : undefined" @click="emit('go', HUB_HOME)">
 			<i class="ti ti-settings" aria-hidden="true"></i><span>{{ i18n.ts.settings }}</span>
 		</button>
+		<HubSearchButton :expanded="current == null ? undefined : searchOpen" @click="emit('search')"/>
 	</div>
-	<div :class="$style.list">
+	<div :class="$style.list" :inert="searchOpen">
 		<button
 			v-for="category in settingCategories"
 			:key="category.id"
@@ -34,6 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import HubSearchButton from './HubSearchButton.vue';
 import { HUB_HOME, hubPath } from './hub-route.js';
 import { i18n } from '@/i18n.js';
 import { settingCategories } from '@/settings/catalog.js';
@@ -42,11 +44,13 @@ defineProps<{
 	/** 開いているカテゴリーの id。ホームなら null */
 	current: string | null;
 	showExit: boolean;
+	searchOpen: boolean;
 }>();
 
 const emit = defineEmits<{
 	go: [path: string];
 	exit: [];
+	search: [];
 }>();
 </script>
 

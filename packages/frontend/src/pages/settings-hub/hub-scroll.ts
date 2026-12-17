@@ -25,6 +25,7 @@ export function hubScroll(router: Router) {
 	const saved = positions;
 	return {
 		save: (fullPath: string, top: number) => { saved.set(keyOf(fullPath), top); },
-		read: (fullPath: string) => saved.get(keyOf(fullPath)) ?? 0,
+		/** 見ていたことが無いか、進んで来たページなら undefined */
+		read: (fullPath: string) => saved.get(keyOf(fullPath)),
 	};
 }

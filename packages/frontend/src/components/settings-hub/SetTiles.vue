@@ -125,41 +125,7 @@ function toggle(def: SettingDef): Promise<void> {
 
 .switch {
 	grid-area: switch;
-	position: relative;
-	width: 40px;
-	height: 24px;
-	border-radius: 12px;
-	background: var(--hl-line2);
-	transition: background .25s;
-
-	&::after {
-		content: '';
-		position: absolute;
-		top: 3px;
-		left: 3px;
-		width: 18px;
-		height: 18px;
-		border-radius: 9px;
-		background: #fff;
-		box-shadow: 0 1px 2px rgba(0, 0, 0, .22);
-		transition: transform .32s hub.$spring, width .18s;
-	}
-}
-
-.toggle:active > .switch::after {
-	width: 22px;
-}
-
-.toggle[aria-checked="true"] > .switch {
-	background: var(--hl-accent);
-
-	&::after {
-		transform: translateX(16px);
-	}
-}
-
-.toggle[aria-checked="true"]:active > .switch::after {
-	transform: translateX(12px);
+	@include hub.switch;
 }
 
 // 1 枚か 2 枚だけの行は、横に並べて低くする
@@ -215,6 +181,7 @@ function toggle(def: SettingDef): Promise<void> {
 
 .round {
 	--set-tools-inset: -8px auto auto calc(50% + 14px);
+	border-radius: 14px;
 
 	.toggle {
 		display: grid;

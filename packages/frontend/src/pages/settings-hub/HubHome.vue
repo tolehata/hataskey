@@ -7,6 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root">
 	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
+	<SetSearch :class="$style.search" @select="def => emit('select', def)"/>
 	<div :class="$style.categories">
 		<button
 			v-for="category in settingCategories"
@@ -29,11 +30,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import HubHeading from './HubHeading.vue';
 import { hubPath } from './hub-route.js';
+import type { SettingDef } from '@/settings/types.js';
+import SetSearch from '@/components/settings-hub/SetSearch.vue';
 import { i18n } from '@/i18n.js';
 import { settingCategories } from '@/settings/catalog.js';
 
 const emit = defineEmits<{
 	go: [path: string];
+	/** 検索で選んだ項目へ移る */
+	select: [def: SettingDef];
 	openPrevious: [];
 }>();
 </script>
@@ -47,6 +52,10 @@ const emit = defineEmits<{
 	@include hub.clear;
 
 	padding-bottom: hub.$page-end;
+}
+
+.search {
+	padding-top: 12px;
 }
 
 .categories {
@@ -118,9 +127,12 @@ const emit = defineEmits<{
 }
 
 @include hub.phone {
+	.search {
+		padding-top: 2px;
+	}
+
 	.categories {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		padding-top: 2px;
 	}
 }
 </style>

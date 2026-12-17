@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
-vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N' }));
+vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
 vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
 vi.mock('@/i.js', () => ({ $i: null, iAmAdmin: true }));
@@ -251,6 +251,301 @@ describe('設定の外へ', () => {
 		await mount('/settings');
 		button('以前の設定画面').click();
 		expect(openPrevious).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('検索', () => {
+	const opener = (where = 'nav') => button('設定を検索', root.querySelector(where)!);
+	const panel = () => root.querySelector<HTMLElement>('[role="dialog"]');
+	const input = () => root.querySelector<HTMLInputElement>('[role="search"] input')!;
+	const focused = () => window.document.activeElement;
+	const hit = (key: string) => root.querySelector<HTMLElement>(`[data-hit="${key}"]`)!;
+	const marked = () => [...root.querySelectorAll<HTMLElement>('[data-hub-mark]')].map(el => el.dataset.setting);
+
+	function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = focused() ?? window.document.body): KeyboardEvent {
+		const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+		target.dispatchEvent(ev);
+		return ev;
+	}
+
+	async function type(text: string): Promise<void> {
+		input().value = text;
+		input().dispatchEvent(new InputEvent('input', { bubbles: true }));
+		await settle();
+	}
+
+	function outside(tag: string): HTMLElement {
+		const el = window.document.createElement(tag);
+		window.document.body.append(el);
+		onTestFinished(() => el.remove());
+		return el;
+	}
+
+	test.each(['nav', '[data-hub-bar]'])('%s のボタンで板が開いて入力欄に移り、ボタン自体が × になる。もう一度押すと閉じて、ボタンに戻る', async where => {
+		await mount('/settings/timeline');
+		expect(opener(where).querySelector('i')!.className).toContain('ti-search');
+		opener(where).click();
+		await settle();
+		expect(focused()).toBe(input());
+		expect(opener(where).getAttribute('aria-expanded')).toBe('true');
+		expect(opener(where).querySelector('i')!.className).toContain('ti-x');
+		// 板の中に × は無く、後ろの本文は触れない
+		expect(panel()!.querySelector('.ti-x')).toBeNull();
+		expect(main().hasAttribute('inert')).toBe(true);
+		opener(where).click();
+		await settle();
+		expect(panel()).toBeNull();
+		expect(main().hasAttribute('inert')).toBe(false);
+		expect((focused() as HTMLElement).getAttribute('aria-label')).toBe('設定を検索');
+	});
+
+	test('/ で開き、Esc と外側を押すと閉じて、開いたボタンに焦点が戻る', async () => {
+		await mount('/settings/timeline');
+		for (const close of [() => press('Escape'), () => panel()!.previousElementSibling!.dispatchEvent(new MouseEvent('click', { bubbles: true }))]) {
+			expect(press('/').defaultPrevented).toBe(true);
+			await settle();
+			expect(focused()).toBe(input());
+			close();
+			await settle();
+			expect(panel()).toBeNull();
+			expect(focused()).toBe(opener());
+		}
+	});
+
+	test('変換中の Esc では閉じない。Esc は外のウィンドウに渡さない', async () => {
+		await mount('/settings/timeline');
+		const received = vi.fn();
+		window.document.body.addEventListener('keydown', received);
+		onTestFinished(() => window.document.body.removeEventListener('keydown', received));
+		press('/');
+		await settle();
+		received.mockClear();
+		press('Escape', { isComposing: true });
+		press('Escape', { keyCode: 229 });
+		await settle();
+		expect(panel()).not.toBeNull();
+		received.mockClear();
+		press('Escape');
+		await settle();
+		expect(panel()).toBeNull();
+		expect(received).not.toHaveBeenCalled();
+	});
+
+	test('字を打つ所の中の / と、ほかのキーと一緒の / では開かない', async () => {
+		await mount('/settings/timeline');
+		for (const tag of ['textarea', 'input', 'select']) {
+			const field = window.document.createElement(tag);
+			main().append(field);
+			field.focus();
+			expect(press('/').defaultPrevented, tag).toBe(false);
+			field.remove();
+		}
+		const editable = window.document.createElement('div');
+		editable.contentEditable = 'true';
+		editable.tabIndex = 0;
+		main().append(editable);
+		editable.focus();
+		expect(press('/').defaultPrevented).toBe(false);
+		editable.remove();
+		heading().focus();
+		// Shift+/ は、アプリのキーの一覧を開く
+		for (const init of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }]) expect(press('/', init).defaultPrevented).toBe(false);
+		await settle();
+		expect(panel()).toBeNull();
+	});
+
+	test('ほかのウィンドウや列に焦点がある間は、/ に反応しない。設定を開いたリンクに残っている間は反応する', async () => {
+		const link = outside('button');
+		link.focus();
+		await mount('/settings/timeline');
+		press('/');
+		await settle();
+		expect(panel()).not.toBeNull();
+		press('Escape');
+		await settle();
+		const other = outside('button');
+		other.focus();
+		expect(press('/').defaultPrevented).toBe(false);
+		expect(press('Escape').defaultPrevented).toBe(false);
+		// 何にも焦点が無くても、最後に押したのがほかの所なら反応しない
+		other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		other.blur();
+		expect(press('/').defaultPrevented).toBe(false);
+		main().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		expect(press('/').defaultPrevented).toBe(true);
+	});
+
+	test('ウィンドウの中では、その中に焦点があるときだけ反応し、本体の画面は動かない', async () => {
+		await mount('/settings/timeline');
+		const page = { root, unmount };
+		await mount('/settings/timeline', { inWindow: true });
+		const inWindow = { root, unmount };
+		unmount = () => { page.unmount(); inWindow.unmount(); };
+		heading().focus();
+		press('/');
+		await settle();
+		expect(panel()).not.toBeNull();
+		expect(page.root.querySelector('[role="dialog"]')).toBeNull();
+		press('Escape');
+		await settle();
+		page.root.querySelector<HTMLElement>('h1')!.focus();
+		press('/');
+		await settle();
+		expect(panel()).toBeNull();
+		expect(page.root.querySelector('[role="dialog"]')).not.toBeNull();
+	});
+
+	test('何にも焦点が無いとき、ウィンドウの中の設定は反応しない', async () => {
+		await mount('/settings/timeline', { inWindow: true });
+		(focused() as HTMLElement | null)?.blur();
+		expect(press('/').defaultPrevented).toBe(false);
+	});
+
+	test('画面が隠れている間（KeepAlive）は反応せず、開いていた板も閉じている', async () => {
+		window.localStorage.setItem('settingsHub', 'true');
+		onTestFinished(() => window.localStorage.removeItem('settingsHub'));
+		await mount('/settings/timeline', { component: RouterView });
+		press('/');
+		await settle();
+		expect(panel()).not.toBeNull();
+		router.pushByPath('/notes', 'forcePage');
+		await settle();
+		expect(press('/').defaultPrevented).toBe(false);
+		expect(press('Escape').defaultPrevented).toBe(false);
+		router.replaceByPath('/settings/timeline');
+		await settle();
+		expect(panel()).toBeNull();
+		expect(press('/').defaultPrevented).toBe(true);
+	});
+
+	test('ホームでは欄が初めから出ていて、ボタンと / はその欄に移る。板は開かない', async () => {
+		await mount('/settings');
+		for (const open of [() => opener().click(), () => opener('[data-hub-bar]').click(), () => press('/')]) {
+			heading().focus();
+			open();
+			await settle();
+			expect(focused()).toBe(main().querySelector('input'));
+			expect(panel()).toBeNull();
+		}
+		expect(opener().hasAttribute('aria-expanded')).toBe(false);
+		expect(root.querySelectorAll('[role="search"]')).toHaveLength(1);
+	});
+
+	test.each(['/settings', '/settings/timeline'])('%s で候補を選ぶと、板を閉じ、渡されたルーターでそのページへ移って、項目を示す', async path => {
+		await mount(path);
+		const push = vi.spyOn(router, 'pushByPath');
+		press('/');
+		await settle();
+		await type('新しいタブで開く');
+		press('Enter');
+		await settle();
+		expect(push.mock.calls).toEqual([['/settings/timeline/media', 'forcePage']]);
+		expect(mocks.mainRouter.pushByPath).not.toHaveBeenCalled();
+		expect(panel()).toBeNull();
+		expect(currentPage()).toBe('画像と動画');
+		expect(focused()).toBe(toggle('imgNewTab'));
+		expect(marked()).toEqual(['imgNewTab']);
+	});
+
+	test('同じページの項目なら、履歴を増やさずに示す。前に見ていた位置には戻さない', async () => {
+		await mount('/settings/timeline/media');
+		main().scrollTop = 300;
+		const push = vi.spyOn(router, 'pushByPath');
+		press('/');
+		await settle();
+		await type('新しいタブで開く');
+		hit('imgNewTab').querySelector('button')!.click();
+		await settle();
+		expect(push).not.toHaveBeenCalled();
+		expect(focused()).toBe(toggle('imgNewTab'));
+		expect(marked()).toEqual(['imgNewTab']);
+	});
+
+	test('検索の中で切り替えても板は閉じず、「元に戻す」のあとは、その行に戻る', async () => {
+		await mount('/settings/timeline');
+		press('/');
+		await settle();
+		await type('新しいタブで開く');
+		const row = () => hit('imgNewTab').querySelector<HTMLElement>('[role="switch"]')!;
+		row().click();
+		await settle();
+		expect(panel()).not.toBeNull();
+		expect(row().getAttribute('aria-checked')).toBe('true');
+		// 知らせは板の後ろで触れなくなる物（inert）の中に無い
+		expect(button('元に戻す').closest('[inert]')).toBeNull();
+		button('元に戻す').click();
+		await settle();
+		expect(row().getAttribute('aria-checked')).toBe('false');
+		expect(focused()).toBe(row());
+		expect(panel()).not.toBeNull();
+	});
+
+	test('板を開いたまま戻ると、板は閉じて、見出しに移る', async () => {
+		await mount('/settings/timeline');
+		press('/');
+		await settle();
+		router.replaceByPath('/settings/timeline/media');
+		await settle();
+		expect(panel()).toBeNull();
+		expect(focused()).toBe(heading());
+	});
+});
+
+describe('focusSetting 付きの URL', () => {
+	const marked = () => [...root.querySelectorAll<HTMLElement>('[data-hub-mark]')].map(el => el.dataset.setting);
+
+	test('開いたときに項目を示す', async () => {
+		await mount('/settings?focusSetting=gap');
+		expect(window.document.activeElement).toBe(toggle('gap'));
+		expect(marked()).toEqual(['gap']);
+	});
+
+	test('示す位置を決めるときには、上に残る見出しの高さが入っている', async () => {
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(250);
+		const heights: string[] = [];
+		vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element) {
+			if (this.tagName === 'MAIN') heights.push(this.querySelector('[data-hub-group]')!.parentElement!.style.getPropertyValue('--st-stage'));
+		});
+		await mount('/settings?focusSetting=gap');
+		expect(heights).toEqual(['250px']);
+	});
+
+	test('設定の中にいるときに移ってきても示す。同じページの中でも', async () => {
+		await mount('/settings/timeline');
+		router.pushByPath('/settings?focusSetting=gap', 'forcePage');
+		await settle();
+		expect(currentPage()).toBe('ノートの表示');
+		expect(marked()).toEqual(['gap']);
+		router.pushByPath('/settings/timeline/note?focusSetting=bubble', 'forcePage');
+		await settle();
+		expect(window.document.activeElement).toBe(toggle('bubble'));
+		expect(marked()).toEqual(['bubble']);
+	});
+
+	test('戻ってきたときは、示し直さずに、見ていた位置へ戻す', async () => {
+		await mount('/settings?focusSetting=gap');
+		main().scrollTop = 300;
+		pageTab('画像と動画').click();
+		await settle();
+		router.replaceByPath('/settings?focusSetting=gap');
+		await settle();
+		expect(main().scrollTop).toBe(300);
+		expect(window.document.activeElement).toBe(heading());
+	});
+
+	test('設定の外から、残してある画面に開いても示す', async () => {
+		window.localStorage.setItem('settingsHub', 'true');
+		onTestFinished(() => window.localStorage.removeItem('settingsHub'));
+		await mount('/settings/timeline/note', { component: RouterView });
+		const shown = main();
+		for (const path of ['/notes', '/settings/timeline/note?focusSetting=bubble', '/notes', '/settings/timeline/note']) {
+			router.pushByPath(path, 'forcePage');
+			await settle();
+			if (path.includes('bubble')) expect(marked()).toEqual(['bubble']);
+		}
+		// 隠れている間にも届いているが、あとで示し直さない
+		expect(main()).toBe(shown);
+		expect(window.document.activeElement).not.toBe(toggle('bubble'));
 	});
 });
 

@@ -75,15 +75,18 @@ function showTab(behavior: ScrollBehavior): void {
 }
 
 // 字の幅は、フォントが届くと変わる
-const observer = new ResizeObserver(() => {
+const observer = new ResizeObserver(measure);
+
+function measure(): void {
 	placeKnob();
 	stageHeight.value = stageEl.value?.offsetHeight ?? 0;
-});
+}
 
 onMounted(() => {
 	if (trackEl.value != null) observer.observe(trackEl.value);
 	if (stageEl.value != null) observer.observe(stageEl.value);
-	placeKnob();
+	// 開いてすぐ項目を示すとき（index.vue の arrive）は、observer が呼ばれるより先に高さが要る
+	measure();
 	showTab('instant');
 });
 onBeforeUnmount(() => observer.disconnect());
