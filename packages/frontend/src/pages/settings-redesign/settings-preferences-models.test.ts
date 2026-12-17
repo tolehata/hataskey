@@ -36,6 +36,7 @@ vi.mock('@/preferences.js', async () => {
 vi.mock('@/store.js', () => ({ store: { makeGetterSetter: () => ({ get: () => false, set: vi.fn() }) } }));
 vi.mock('@/i18n.js', () => ({ i18n: { ts: {}, tsx: {} } }));
 vi.mock('@/i.js', () => ({ $i: null }));
+vi.mock('@/accounts.js', () => ({ updateCurrentAccount: vi.fn() }));
 vi.mock('@/os.js', () => ({}));
 vi.mock('@/events.js', () => ({ globalEvents: { emit: vi.fn() } }));
 vi.mock('@/utility/id.js', () => ({ genId: vi.fn() }));

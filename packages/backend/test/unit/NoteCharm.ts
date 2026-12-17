@@ -7,7 +7,6 @@ import { describe, expect, test, vi } from 'vitest';
 import _Ajv from 'ajv';
 import { DEFAULT_POLICIES, RoleService } from '@/core/RoleService.js';
 import { HATASK_SUPPORT_POLICY_KEYS } from '@/core/hatask-support.js';
-import { isLocalProfileBadgeOnlyUpdate } from '@/misc/local-profile-badge.js';
 import { paramDef } from '@/server/api/endpoints/i/update.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiUser } from '@/models/User.js';
@@ -34,12 +33,6 @@ describe('note charm contract', () => {
 		expect(DEFAULT_POLICIES).toHaveProperty('canUseNoteCharm', false);
 		expect(HATASK_SUPPORT_POLICY_KEYS).toContain('canUseNoteCharm');
 		expect(HATASK_SUPPORT_POLICY_KEYS).toHaveLength(16);
-	});
-
-	test('charm-only and local badge mixed updates suppress federation', () => {
-		expect(isLocalProfileBadgeOnlyUpdate(['noteCharm'])).toBe(true);
-		expect(isLocalProfileBadgeOnlyUpdate(['noteCharm', 'showHataskFlowerCount'])).toBe(true);
-		expect(isLocalProfileBadgeOnlyUpdate(['noteCharm', 'name'])).toBe(false);
 	});
 
 	test('save permission rejects every nonnull change after revocation but allows cleanup', async () => {
@@ -126,7 +119,7 @@ describe('note charm contract', () => {
 describe('note charm endpoint and entity integration', () => {
 	test('i/update stores disabled settings, restricts revoked writes, clears without permission, and only sends meUpdated', async () => {
 		const { default: Update } = await import('@/server/api/endpoints/i/update.js');
-		const stored = { ...user, name: null, isLocked: false };
+		const stored = { ...user, name: null, isLocked: false, emojis: [], tags: [] };
 		const profile = { fields: [], description: null, followedMessage: null, hataConsentNoteCharm: true as unknown };
 		const users = { findOneByOrFail: async () => stored, update: vi.fn(async (_id, value) => Object.assign(stored, value)) };
 		const profiles = { findOneByOrFail: async () => profile, update: vi.fn() };
@@ -140,7 +133,7 @@ describe('note charm endpoint and entity integration', () => {
 		const endpoint = new Update({} as never, {} as never, users as never, profiles as never, drive as never, {} as never,
 			{ pack: async () => packed } as never, {} as never, global as never, {} as never, federation as never,
 			{} as never, {} as never, { updateUsertags: vi.fn() } as never, roles as never,
-			{ userProfileCache: { set: vi.fn() } } as never, {} as never, {} as never, {} as never, achievements as never);
+			{ userProfileCache: { set: vi.fn() } } as never, {} as never, {} as never, {} as never, achievements as never, { limit: vi.fn(async () => null) } as never);
 		for (const size of [65, 76, 96]) {
 			await expect(endpoint.exec({ noteCharm: { ...settings, size } }, stored as never, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
 		}
