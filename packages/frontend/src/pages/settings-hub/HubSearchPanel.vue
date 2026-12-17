@@ -43,7 +43,7 @@ const emit = defineEmits<{
 	display: flex;
 	box-sizing: border-box;
 	width: 440px;
-	max-height: calc(100% - var(--st-panel-top) - 88px); // 下に重なる知らせの分を空ける
+	max-height: calc(100% - var(--st-panel-top) - 88px - var(--st-tray)); // 下に重なる知らせと帯の分を空ける
 	padding: 12px;
 	border: 1px solid var(--hl-line2);
 	border-radius: 26px;
@@ -93,7 +93,7 @@ const emit = defineEmits<{
 // 低い器では、知らせの分を空けずに使う
 @container (height <= 640px) {
 	.panel {
-		max-height: calc(100% - var(--st-panel-top) - 12px);
+		max-height: calc(100% - var(--st-panel-top) - 12px - var(--st-tray));
 	}
 }
 </style>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 import type { PreferencesManager } from '@/preferences/manager.js';
@@ -339,6 +339,22 @@ describe('項目の「…」', () => {
 	test('保存先の鍵が無ければ「初期値に戻す」だけ', async () => {
 		await mount([{ as: 'tiles', items: [{ key: 'fRenote', icon: 'ti ti-repeat' }] }]);
 		expect(texts(await openTools('fRenote'))).toEqual([i18n.ts.resetToDefaultValue]);
+	});
+
+	test('resettable が false なら「初期値に戻す」を出さない。ほかに入れる物も無ければ、「…」ごと出さず、長押しでも開かない', async () => {
+		for (const key of ['imgNewTab', 'fRenote']) {
+			def(key).resettable = false;
+			onTestFinished(() => { delete def(key).resettable; });
+		}
+		await mount([imgNewTab, { as: 'tiles', items: [{ key: 'fRenote', icon: 'ti ti-repeat' }] }]);
+		expect(texts(await openTools('imgNewTab'))).toEqual([i18n.ts.copyPreferenceId, i18n.ts.overrideByAccount, i18n.ts.syncBetweenDevices]);
+		closeMenu();
+		expect(tools('fRenote')).toBeNull();
+		mocks.popupMenu.mockClear();
+		vi.useFakeTimers();
+		toggle('fRenote').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true }));
+		vi.advanceTimersByTime(1000);
+		expect(mocks.popupMenu).not.toHaveBeenCalled();
 	});
 
 	test('2 つの鍵の組は、「初期値に戻す」を 1 つにし、残りを以前の名前の下に分ける', async () => {

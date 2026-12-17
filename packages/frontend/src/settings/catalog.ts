@@ -7,6 +7,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { timelineDefs } from './defs/timeline.js';
 import { timelineCategory } from './pages/timeline.js';
+import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
 
 export type SettingCategory = {
@@ -117,9 +118,11 @@ export function isSettingShown(def: SettingDef): boolean {
 	return (def.uis == null || def.uis.includes(currentUiId())) && (def.when == null || def.when());
 }
 
-/** reveal が開いているか。when は、親のスイッチの key */
+/** reveal が開いているか。when は、親の項目の key。数の項目（日数など）は、0 より大きければ開く */
 export function isRevealOpen(when: string): boolean {
-	return settingDefs.get(when)?.store?.get() === true;
+	const def = settingDefs.get(when);
+	const value = def == null ? undefined : staged.valueOf(def);
+	return value === true || (typeof value === 'number' && value > 0);
 }
 
 /** 今のページで切り替えられるか。閉じた reveal の中の項目は触れない */

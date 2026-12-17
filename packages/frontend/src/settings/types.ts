@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { Component } from 'vue';
+import type * as Misskey from 'cherrypick-js';
 import type { PREF_DEF } from '@/preferences/def.js';
 
 export type PrefKey = keyof typeof PREF_DEF;
@@ -11,7 +13,9 @@ export type PrefKey = keyof typeof PREF_DEF;
 export type UiId = 'simple' | 's' | 'c' | 'v' | 'misskey';
 
 // 段階 2 で設計書 8 の残りを足す
-export type SettingKind = 'switch' | 'segment' | 'select' | 'action';
+export type SettingKind = 'switch' | 'segment' | 'select' | 'action' | 'nav' | 'text' | 'area' | 'custom';
+
+export type AccountPatch = Misskey.Endpoints['i/update']['req'];
 
 // 変更のあとにすること
 export type SettingAfter = 'reload' | 'timeline' | 'notification';
@@ -55,4 +59,14 @@ export type SettingDef<T = any> = {
 	enabled?: () => boolean;
 	/** action の中身 */
 	run?: () => Promise<void>;
+	/** ほかのサーバーに送信される項目。値を i/update の引数にする。変えてもすぐには送らず、「反映」までためる（staged.ts） */
+	federated?: { patch: (value: T) => AccountPatch };
+	/** 保存か反映ができたあと */
+	applied?: (value: T) => void;
+	/** 変える前の確認。false なら変えない。federated の項目では、反映する前に聞く */
+	confirm?: (value: T) => Promise<boolean>;
+	/** false なら「初期値に戻す」を出さない */
+	resettable?: boolean;
+	/** kind: 'nav' の開いた先 */
+	panel?: () => Promise<Component>;
 };

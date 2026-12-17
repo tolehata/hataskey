@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 新しい設定画面の枠。子の道筋は描かず、URL だけを読む -->
 <template>
-<div ref="rootEl" :class="$style.root" :style="rootStyle">
+<div ref="rootEl" :class="[$style.root, staged.size.value > 0 && $style.staged]" :style="rootStyle">
 	<HubNav :current="category?.id ?? null" :showExit="!inWindow" :searchOpen="searchOpen" @go="go" @exit="exit" @search="toggleSearch"/>
 	<HubSearchPanel v-if="searchOpen" @select="showSetting" @close="closeSearch"/>
 	<div :class="$style.content" :style="{ '--st-hue': category?.hue }">
@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
 		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
 			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :from="from" @go="go"/>
-			<HubHome v-else @go="go" @select="showSetting" @openPrevious="emit('openPrevious')"/>
+			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
 					<button type="button" class="_button" :class="$style.reloadButton" @click="unisonReload()">
@@ -33,6 +33,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 		</main>
+		<!-- 帯も、検索の中で切り替えたあとに使うので、板を開いている間も触れる -->
+		<HubTray @apply="changer.applyStaged()" @discard="staged.discard()" @blurred="focusHeading"/>
 		<div :class="[$style.toast, reloadNeeded && $style.lifted]">
 			<SetToast :notice="changer.notice.value" @acted="focusChanged" @dismiss="dismiss"/>
 		</div>
@@ -41,25 +43,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, onActivated, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import HubHome from './HubHome.vue';
 import HubNav from './HubNav.vue';
 import HubPage from './HubPage.vue';
 import HubSearchButton from './HubSearchButton.vue';
 import HubSearchPanel from './HubSearchPanel.vue';
+import HubTray from './HubTray.vue';
 import { HUB_HOME, hubPageAt, hubPath, isHubPath, parseHubPath } from './hub-route.js';
 import { hubScroll } from './hub-scroll.js';
 import { useHubFocus } from './use-hub-focus.js';
 import { useHubKeys } from './use-hub-keys.js';
+import { useStagedLeave } from './use-staged-leave.js';
 import type { SettingDef } from '@/settings/types.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
+import * as os from '@/os.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import { settingCategories } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
+import { flushAccount } from '@/settings/server-stores.js';
+import { staged } from '@/settings/staged.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
 import { shouldSuggestReload } from '@/utility/reload-suggest.js';
@@ -75,8 +82,24 @@ const inWindow = inject(DI.pageWindowClose, null) != null;
 const rootEl = useTemplateRef('rootEl');
 const mainEl = useTemplateRef('mainEl');
 
-const changer = createSettingChanger();
+/** この画面が見えていない */
+let away = false;
+const changer = createSettingChanger({
+	onFailed: ({ label, message }) => {
+		if (away) os.alert({ type: 'error', title: message ?? i18n.ts._hata._settingsHub._toast.failed, text: label });
+	},
+});
 provide(settingChangerKey, changer);
+
+/** 待っている保存を、離れる前に送り出す */
+function onLeave(): void {
+	away = true;
+	flushAccount();
+}
+
+onActivated(() => { away = false; });
+onDeactivated(onLeave);
+onBeforeUnmount(onLeave);
 
 const look = useHataLook();
 const lookView = hataLookView(look, inject(hataLookOverrideKey, null));
@@ -140,6 +163,12 @@ function go(path: string): void {
 
 function exit(): void {
 	router.pushByPath('/', 'forcePage');
+}
+
+const { confirmLeave } = useStagedLeave(router, changer.applyStaged);
+
+async function openPrevious(): Promise<void> {
+	if (staged.size.value === 0 || await confirmLeave()) emit('openPrevious');
 }
 // #endregion
 
@@ -223,6 +252,7 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 @use './settings-hub.scss' as hub;
 
 .root {
+	--st-tray: 0px; // 「反映」の帯が出ている間、上に重なる物を持ち上げる高さ
 	--st-height: calc(100cqh - (var(--MI-stickyTop, 0px) + var(--MI-stickyBottom, 0px)));
 
 	container: st / inline-size;
@@ -238,6 +268,10 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	line-height: 1.5;
 	word-break: auto-phrase;
 	line-break: strict;
+}
+
+.staged {
+	--st-tray: #{hub.$tray + 10px};
 }
 
 .content {
@@ -278,7 +312,7 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	--st-below: 88px; // 下に重なる通知の分
+	--st-below: calc(88px + var(--st-tray)); // 下に重なる通知と帯の分
 
 	overflow-x: clip;
 	overflow-y: auto;
@@ -296,17 +330,18 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 }
 
 .reloading {
-	--st-below: 144px; // 再読み込みの知らせも重なる
+	--st-below: calc(144px + var(--st-tray)); // 再読み込みの知らせも重なる
 }
 
 // 変えた所から離れていても見えるように、本文の下の端に残す
 .reload {
 	position: sticky;
 	z-index: 5;
-	bottom: 24px;
+	bottom: calc(24px + var(--st-tray));
 	display: grid;
 	justify-items: center;
 	pointer-events: none;
+	transition: bottom .42s hub.$ease;
 }
 
 .reloadPill {
@@ -362,13 +397,13 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 .toast {
 	position: absolute;
 	z-index: 20;
-	inset: 0;
+	inset: 0 0 var(--st-tray);
 	pointer-events: none;
 	transition: bottom .42s hub.$ease;
 }
 
 .lifted {
-	bottom: 56px;
+	bottom: calc(56px + var(--st-tray));
 }
 
 @include hub.phone {
@@ -382,7 +417,7 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	}
 
 	.reload {
-		bottom: 20px;
+		bottom: calc(20px + var(--st-tray));
 	}
 }
 </style>

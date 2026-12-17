@@ -62016,6 +62016,48 @@ export interface Locale extends ILocale {
                  */
                 "failed": string;
             };
+            "_save": {
+                /**
+                 * ほかのサーバーに反映する変更
+                 */
+                "tray": string;
+                /**
+                 * {n}件の変更
+                 */
+                "count": ParameterizedString<"n">;
+                /**
+                 * 取り消す
+                 */
+                "revert": string;
+                /**
+                 * 反映
+                 */
+                "apply": string;
+                /**
+                 * 反映しました
+                 */
+                "applied": string;
+                /**
+                 * 反映できませんでした
+                 */
+                "failed": string;
+                /**
+                 * 未反映
+                 */
+                "pending": string;
+                /**
+                 * 反映していない変更があります
+                 */
+                "leaveTitle": string;
+                /**
+                 * 変更は、反映するまで保存されません。
+                 */
+                "leaveText": string;
+                /**
+                 * 破棄
+                 */
+                "discard": string;
+            };
             "_sample": {
                 /**
                  * はた太郎

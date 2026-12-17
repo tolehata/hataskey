@@ -15905,6 +15905,17 @@ _hata:
     _toast:
       undo: "Undo"
       failed: "Could not save"
+    _save:
+      tray: "Changes to send to other servers"
+      count: "Changes: {n}"
+      revert: "Undo"
+      apply: "Apply"
+      applied: "Changes applied"
+      failed: "Could not apply changes"
+      pending: "Not applied yet"
+      leaveTitle: "You have changes that have not been applied"
+      leaveText: "Changes are not saved until you apply them."
+      discard: "Discard"
     _sample:
       taro: "Hata Taro"
       jiro: "Hata Jiro"

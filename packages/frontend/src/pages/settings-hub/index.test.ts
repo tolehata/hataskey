@@ -9,20 +9,24 @@ import type { Component } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
 import type { Router } from '@/router.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
+import type { SettingDef } from '@/settings/types.js';
 
 // 項目の定義・保存先・変更の受け口・ルーターは本物を使い、外に出る物だけを代役にする
 const holder = vi.hoisted(() => ({ prefer: null as unknown }));
 const mocks = vi.hoisted(() => ({
 	mainRouter: { pushByPath: vi.fn(), replaceByPath: vi.fn() },
 	unisonReload: vi.fn(),
+	actions: vi.fn(),
+	alert: vi.fn(),
+	misskeyApi: vi.fn(),
 }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
 vi.mock('@/i.js', () => ({ $i: null, iAmAdmin: true }));
-vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn(async () => { throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' }); }) }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.misskeyApi }));
 vi.mock('@/utility/idb-proxy.js', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => undefined) }));
 vi.mock('@/utility/unison-reload.js', () => ({ unisonReload: mocks.unisonReload }));
 vi.mock('broadcast-channel', () => ({
@@ -47,13 +51,17 @@ vi.mock('@/router.js', async () => {
 
 const { DI } = await import('@/di.js');
 const { Nirax } = await import('@/lib/nirax.js');
-const { hasShownRows, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { hasShownRows, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { serverStore } = await import('@/settings/server-stores.js');
+const { staged } = await import('@/settings/staged.js');
 const { shouldSuggestReload, suggestReload } = await import('@/utility/reload-suggest.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { default: Hub } = await import('./index.vue');
 const { default: Outlet } = await import('./outlet.vue');
 const { default: Gateway } = await import('@/pages/settings-redesign/gateway.vue');
 const { default: RouterView } = await import('@/components/global/RouterView.vue');
+// 門は入口を開いたときに読み込む。初めの試しだけ settle に間に合わないことがあるので、先に読み込んでおく
+await import('./entry.vue');
 
 const empty = { render: () => null };
 const routes: RouteDef[] = [
@@ -61,6 +69,7 @@ const routes: RouteDef[] = [
 	{ path: '/notes', component: empty },
 	{ path: '/settings', component: Gateway, children: [
 		{ path: '/timeline', component: empty },
+		{ path: '/moved', redirect: () => '/settings/timeline/media?from=moved' },
 		{ path: '/:category/:page', component: empty },
 		{ path: '/', component: empty },
 	] },
@@ -79,8 +88,12 @@ beforeEach(async () => {
 	mocks.mainRouter.replaceByPath.mockClear();
 	mocks.unisonReload.mockClear();
 	openPrevious.mockClear();
+	mocks.actions.mockReset().mockResolvedValue({ canceled: true });
+	mocks.alert.mockReset();
+	mocks.misskeyApi.mockReset().mockImplementation(async () => { throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' }); });
 });
 afterEach(() => {
+	staged.discard();
 	unmount();
 	unmount = () => {};
 	setActiveUi(undefined);
@@ -151,6 +164,19 @@ describe('移動', () => {
 		pageTab('画像と動画').click();
 		await settle();
 		expect(main().scrollTop).toBe(0);
+	});
+
+	test('設定の中の redirect を通って移っても、離れたページの位置に戻る', async () => {
+		await mount('/settings/timeline/note');
+		main().scrollTop = 300;
+		router.pushByPath('/settings/moved', 'forcePage');
+		await settle();
+		expect(currentPage()).toBe('画像と動画');
+		expect(main().scrollTop).toBe(0);
+		router.replaceByPath('/settings/timeline/note');
+		await settle();
+		expect(currentPage()).toBe('ノートの表示');
+		expect(main().scrollTop).toBe(300);
 	});
 
 	test('開いているページをもう一度押しても、履歴を増やさない', async () => {
@@ -671,6 +697,130 @@ describe('通知のボタンを押したあとのフォーカス', () => {
 		await settle();
 		expect(window.document.activeElement).toBe(heading());
 	});
+});
+
+/** 今ある項目を、試しの間だけ作り替える */
+function remake(key: string, change: Partial<SettingDef>): void {
+	const def = settingDefs.get(key)!;
+	const before = { ...def };
+	onTestFinished(() => {
+		for (const name of Object.keys(change)) delete def[name as keyof SettingDef];
+		Object.assign(def, before);
+	});
+	Object.assign(def, change);
+}
+
+describe('「反映」の帯', () => {
+	const tray = () => root.querySelector<HTMLElement>('[data-hub-tray]')!;
+	const shown = () => !tray().hasAttribute('inert');
+	const pending = () => [...root.querySelectorAll('[data-pending]')].map(el => el.closest<HTMLElement>('[data-setting]')!.dataset.setting);
+
+	// ほかのサーバーに送信される項目はまだ無いので、あとのカテゴリーの項目の代わりにする
+	beforeEach(() => {
+		remake('imgNewTab', { federated: { patch: (value: boolean) => ({ isCat: value }) } });
+	});
+
+	test('変えると、帯と点が出て、ページを移っても残る。「取り消す」で戻り、焦点は見出しに移る', async () => {
+		await mount('/settings/timeline/media');
+		expect(shown()).toBe(false);
+		toggle('imgNewTab').click();
+		await settle();
+		expect(shown()).toBe(true);
+		expect(tray().textContent).toContain('1件の変更');
+		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('true');
+		expect(pending()).toEqual(['imgNewTab']);
+		expect(mocks.misskeyApi.mock.calls.filter(([endpoint]) => endpoint === 'i/update')).toEqual([]);
+		pageTab('ノートの表示').click();
+		await settle();
+		expect(shown()).toBe(true);
+		pageTab('画像と動画').click();
+		await settle();
+		button('取り消す').focus();
+		button('取り消す').click();
+		await settle();
+		expect(shown()).toBe(false);
+		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('false');
+		expect(pending()).toEqual([]);
+		expect(window.document.activeElement).toBe(heading());
+	});
+
+	test('「反映」で送って、知らせる。失敗したら帯は残る', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		await mount('/settings/timeline/media');
+		toggle('imgNewTab').click();
+		await settle();
+		button('反映').click();
+		await settle();
+		expect(root.querySelector('[role="alert"]')!.textContent).toContain('反映できませんでした');
+		expect(shown()).toBe(true);
+		mocks.misskeyApi.mockReset().mockResolvedValue({ isCat: true });
+		button('反映').click();
+		await settle();
+		expect(mocks.misskeyApi.mock.calls).toEqual([['i/update', { isCat: true }]]);
+		expect(shown()).toBe(false);
+		expect([...root.querySelectorAll('[role="status"]')].some(el => el.textContent!.includes('反映しました'))).toBe(true);
+	});
+
+	test('親の項目を変えただけで（反映の前に）、その下の項目が開く。数の項目は 0 より大きければ開く', () => {
+		const def = settingDefs.get('imgNewTab')!;
+		expect(isRevealOpen('imgNewTab')).toBe(false);
+		staged.stage(def, true);
+		expect(isRevealOpen('imgNewTab')).toBe(true);
+		for (const [value, open] of [[0, false], [30, true], [null, false], ['a', false]] as const) {
+			staged.discard();
+			remake('imgNewTab', { store: serverStore<unknown>({ read: () => value, write: async () => {} }) });
+			expect(isRevealOpen('imgNewTab'), String(value)).toBe(open);
+		}
+	});
+
+	test('ためたまま外へ移ると聞き、キャンセルなら場所は変わらない。ウィンドウを閉じて開き直しても残る', async () => {
+		await mount('/settings/timeline/media', { inWindow: true });
+		toggle('imgNewTab').click();
+		await settle();
+		router.pushByPath('/', 'forcePage');
+		await settle();
+		expect(mocks.actions).toHaveBeenCalledTimes(1);
+		expect(router.getCurrentFullPath()).toBe('/settings/timeline/media');
+		unmount();
+		await mount('/settings', { inWindow: true });
+		expect(mocks.actions).toHaveBeenCalledTimes(1);
+		expect(shown()).toBe(true);
+	});
+
+	test('「以前の設定画面」も、ためた変更があれば、聞いてから切り替える', async () => {
+		staged.stage(settingDefs.get('imgNewTab')!, true);
+		await mount('/settings');
+		button('以前の設定画面').click();
+		await settle();
+		expect(openPrevious).not.toHaveBeenCalled();
+		mocks.actions.mockResolvedValue({ canceled: false, result: 'discard' });
+		button('以前の設定画面').click();
+		await settle();
+		expect(openPrevious).toHaveBeenCalledTimes(1);
+		expect(staged.size.value).toBe(0);
+	});
+});
+
+test('保存の途中で離れたあとに失敗したら、ダイアログで知らせる。見えている間は出さない', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	const replies: PromiseWithResolvers<void>[] = [];
+	remake('imgNewTab', { store: serverStore({ read: () => false, write: () => {
+		const reply = Promise.withResolvers<void>();
+		replies.push(reply);
+		return reply.promise;
+	} }) });
+	await mount('/settings/timeline/media');
+	toggle('imgNewTab').click();
+	replies[0].reject(new Error('offline'));
+	await settle();
+	expect(mocks.alert).not.toHaveBeenCalled();
+	toggle('imgNewTab').click();
+	unmount();
+	replies[1].reject(new Error('offline'));
+	await settle();
+	expect(mocks.alert).toHaveBeenCalledTimes(1);
+	expect(mocks.alert.mock.lastCall![0]).toMatchObject({ type: 'error', title: '保存できませんでした', text: settingDefs.get('imgNewTab')!.label });
+	unmount = () => {};
 });
 
 test('どの UI でも、空のページと、見出しだけのまとまりを出さない', async () => {

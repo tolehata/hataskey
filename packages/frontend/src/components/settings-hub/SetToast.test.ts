@@ -62,6 +62,18 @@ test('失敗したら role="alert" で知らせ、「再試行」と「閉じる
 	expect(dismiss).toHaveBeenCalledTimes(1);
 });
 
+test('message があれば、それを字で出す', async () => {
+	notice.value = { id: 1, kind: 'saved', label: '2件の変更', message: '反映しました' };
+	await nextTick();
+	expect(region('status').textContent).toContain('反映しました');
+	expect(region('status').textContent).not.toContain('保存しました');
+	expect(buttons('status')).toHaveLength(0);
+	notice.value = { id: 2, kind: 'failed', label: '2件の変更', message: '反映できませんでした' };
+	await nextTick();
+	expect(region('alert').textContent).toContain('反映できませんでした');
+	expect(names('alert')).toEqual(['閉じる']);
+});
+
 test('知らせが無い間は何も出さず、読み上げの場所だけを先に置く', () => {
 	expect(region('status')).not.toBeNull();
 	expect(region('alert')).not.toBeNull();

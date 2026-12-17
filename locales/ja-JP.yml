@@ -16056,6 +16056,17 @@ _hata:
     _toast:
       undo: "元に戻す"
       failed: "保存できませんでした"
+    _save:
+      tray: "ほかのサーバーに反映する変更"
+      count: "{n}件の変更"
+      revert: "取り消す"
+      apply: "反映"
+      applied: "反映しました"
+      failed: "反映できませんでした"
+      pending: "未反映"
+      leaveTitle: "反映していない変更があります"
+      leaveText: "変更は、反映するまで保存されません。"
+      discard: "破棄"
     _sample:
       taro: "はた太郎"
       jiro: "はた次郎"

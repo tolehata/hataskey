@@ -51,7 +51,7 @@ const emit = defineEmits<{
 	@include hub.enter;
 	@include hub.clear;
 
-	padding-bottom: hub.$page-end;
+	padding-bottom: calc(#{hub.$page-end} + var(--st-tray)); // 末尾の項目を、「反映」の帯の上まで流せるようにする
 }
 
 .search {

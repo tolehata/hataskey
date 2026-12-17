@@ -15349,6 +15349,17 @@ _hata:
     _toast:
       undo: "撤销"
       failed: "无法保存"
+    _save:
+      tray: "将发送到其他服务器的更改"
+      count: "{n}项更改"
+      revert: "撤销"
+      apply: "应用"
+      applied: "已应用"
+      failed: "无法应用"
+      pending: "未应用"
+      leaveTitle: "有尚未应用的更改"
+      leaveText: "更改在应用之前不会保存。"
+      discard: "放弃"
     _sample:
       taro: "旗太郎"
       jiro: "旗次郎"

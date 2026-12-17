@@ -12,11 +12,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span :class="$style.name">{{ def.label }}</span>
 			<i class="ti ti-chevron-right" :class="$style.arrow" aria-hidden="true"></i>
 		</button>
+		<SetPending :def="def"/>
 	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
+import SetPending from './SetPending.vue';
 import type { SettingDef } from '@/settings/types.js';
 
 defineProps<{
@@ -42,6 +44,8 @@ function columns(count: number): number {
 
 .item {
 	@include hub.card;
+
+	position: relative;
 }
 
 .link {

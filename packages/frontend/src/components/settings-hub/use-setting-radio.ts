@@ -14,7 +14,7 @@ export function useSettingRadio(def: () => SettingDef) {
 	const changer = inject(settingChangerKey)!;
 	const options = computed(() => def().options ?? []);
 	/** 選んでいる選択肢の番号。どれでもなければ -1 */
-	const selected = computed(() => options.value.findIndex(option => option.value === def().store?.get()));
+	const selected = computed(() => options.value.findIndex(option => option.value === changer.valueOf(def())));
 	/** Tab で止まる選択肢。どれも選ばれていなければ先頭 */
 	const tabStop = computed(() => Math.max(0, selected.value));
 	const disabled = computed(() => def().enabled?.() === false);

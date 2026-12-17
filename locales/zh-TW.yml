@@ -15436,6 +15436,17 @@ _hata:
     _toast:
       undo: "復原"
       failed: "無法儲存"
+    _save:
+      tray: "將傳送到其他伺服器的變更"
+      count: "{n}項變更"
+      revert: "復原"
+      apply: "套用"
+      applied: "已套用"
+      failed: "無法套用"
+      pending: "未套用"
+      leaveTitle: "有尚未套用的變更"
+      leaveText: "變更在套用之前不會儲存。"
+      discard: "捨棄"
     _sample:
       taro: "旗太郎"
       jiro: "旗次郎"

@@ -18,7 +18,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@click.capture="onClickCapture"
 >
 	<slot></slot>
+	<SetPending :def="def"/>
 	<button
+		v-if="hasTools"
 		ref="toolsEl"
 		type="button"
 		class="_button"
@@ -35,7 +37,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import SetPending from './SetPending.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
@@ -50,6 +53,8 @@ const props = defineProps<{
 const changer = inject(settingChangerKey)!;
 const toolsEl = useTemplateRef('toolsEl');
 const opened = ref(false);
+/** 「…」に入れる物があるか */
+const hasTools = computed(() => props.def.resettable !== false || (props.def.store?.prefKeys.length ?? 0) > 0);
 
 function isReset(item: MenuItem): boolean {
 	return 'text' in item && item.text === i18n.ts.resetToDefaultValue;
@@ -61,16 +66,15 @@ function isDivider(item: MenuItem): boolean {
 
 function menuItems(): MenuItem[] {
 	// prefer のメニューの「初期値に戻す」は、その場で保存して「元に戻す」も再読み込みの知らせも出ないので、受け口を通す物に替える
-	const reset: MenuItem = {
+	const reset: MenuItem[] = props.def.resettable === false ? [] : [{
 		icon: 'ti ti-refresh',
 		text: i18n.ts.resetToDefaultValue,
 		danger: true,
 		action: () => { changer.reset(props.def); },
-	};
+	}];
 	const keys = props.def.store?.prefKeys ?? [];
-	if (keys.length === 0) return [reset];
-	if (keys.length === 1) return prefer.getPerPrefMenu(keys[0]).map(item => isReset(item) ? reset : item);
-	return [reset, ...keys.flatMap((key): MenuItem[] => [
+	if (keys.length === 1) return prefer.getPerPrefMenu(keys[0]).flatMap(item => isReset(item) ? reset : [item]);
+	return [...reset, ...keys.flatMap((key): MenuItem[] => [
 		{ type: 'divider' },
 		{ type: 'label', text: props.def.prefNames?.[key] ?? key },
 		...prefer.getPerPrefMenu(key).filter(item => !isReset(item) && !isDivider(item)),
@@ -101,7 +105,7 @@ function cancelPress(): void {
 function onPointerdown(ev: PointerEvent): void {
 	// 2 本目の指が触れたら、長押しではない
 	cancelPress();
-	if (ev.pointerType === 'mouse' || !ev.isPrimary) return;
+	if (!hasTools.value || ev.pointerType === 'mouse' || !ev.isPrimary) return;
 	press = {
 		x: ev.clientX,
 		y: ev.clientY,

@@ -209,7 +209,7 @@ watch(() => props.page, () => {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 26px;
 	padding-top: 6px;
-	padding-bottom: hub.$page-end;
+	padding-bottom: calc(#{hub.$page-end} + var(--st-tray)); // 末尾の項目を、「反映」の帯の上まで流せるようにする
 
 	&[data-from='next'] {
 		--st-from: 40px 0;

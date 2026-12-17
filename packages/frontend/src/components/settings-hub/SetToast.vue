@@ -18,9 +18,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="notice != null && notice.kind === kind" :class="$style.pill">
 				<span :key="notice.id" :class="$style.message">
 					<i :class="[$style.icon, kind === 'failed' ? 'ti ti-alert-triangle' : 'ti ti-check']" aria-hidden="true"></i>
-					<span :class="kind === 'failed' ? $style.text : $style.unseen">
+					<span :class="kind === 'failed' || notice.message != null ? $style.text : $style.unseen">
 						<span :class="$style.label">{{ notice.label }}</span>
-						<b>{{ kind === 'failed' ? i18n.ts._hata._settingsHub._toast.failed : i18n.ts.saved }}</b>
+						<b>{{ notice.message ?? (kind === 'failed' ? i18n.ts._hata._settingsHub._toast.failed : i18n.ts.saved) }}</b>
 					</span>
 				</span>
 				<button v-if="notice.undo" type="button" class="_button" :class="$style.button" @click="act(notice?.undo)">
@@ -96,7 +96,7 @@ const kinds = ['saved', 'failed'] as const satisfies readonly SettingNotice['kin
 }
 
 .moving {
-	transition: translate .42s cubic-bezier(.3, .7, .2, 1);
+	transition: translate .42s cubic-bezier(.3, .7, .2, 1), opacity .42s;
 }
 
 .leaving {
@@ -104,6 +104,7 @@ const kinds = ['saved', 'failed'] as const satisfies readonly SettingNotice['kin
 }
 
 .hidden {
+	opacity: 0;
 	translate: 0 90px;
 }
 
