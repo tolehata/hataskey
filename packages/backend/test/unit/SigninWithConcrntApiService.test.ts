@@ -457,6 +457,26 @@ describe('SigninWithConcrntApiService', () => {
 			}
 		});
 
+		test('最初に渡したあとでログインの券が変わったら、新しい券は渡さない（再発行・ほかの人への移動）', async () => {
+			await link();
+			const a = await approved();
+			expect((await status(a)).body.status).toBe('signed-in');
+			users.get('alice')!.token = 'regenerated-token-of-alice';
+			expect(await status(a)).toMatchObject({ code: 400, id: IDS.requestExpired });
+			expect(await status(a)).toMatchObject({ code: 400, id: IDS.requestExpired });
+
+			// もう一度承認すれば、今の券で入れる
+			const b = await approved();
+			expect((await status(b)).body.signinResponse.i).toBe('regenerated-token-of-alice');
+			rows.rows.clear();
+			await link('bob');
+			expect(await status(b)).toMatchObject({ code: 400, id: IDS.requestExpired });
+			expect(signinService.signin).toHaveBeenCalledTimes(2);
+			expect(await recorded()).toBe(2);
+			// 置いてあるのはハッシュだけ
+			expect(JSON.stringify(fake.dump())).not.toMatch(/token-of-/);
+		});
+
 		test('signin が落ちたら 500 で、次の受け取り直しで記録が残る', async () => {
 			await link();
 			const started = await approved();

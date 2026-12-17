@@ -279,12 +279,22 @@ export class HataConcrntSigninService {
 	}
 
 	/**
-	 * ログインの記録（履歴・通知・メール）を残してよいか。1 つの結果につき、最初の 1 回だけ true。
-	 * first では決められない。最初に渡したときは未連携・審査中・凍結で、受け取り直すまでの間に入れるようになることがある
+	 * ログインの記録（履歴・通知・メール）を残してよいか。1 つの結果につき、最初の 1 回だけ first。
+	 * 受け取り（poll）の first では決められない。最初に渡したときは未連携・審査中・凍結で、受け取り直すまでの間に入れるようになることがある。
+	 * 最初に渡したログインの券（nativeToken）のハッシュを印に入れ、受け取り直すときに変わっていれば changed。
+	 * 券を作り直したあとや、連携がほかの人に移ったあとに、新しい券を渡さないため
 	 */
 	@bindThis
-	public async claimSigninRecord(proofToken: string): Promise<boolean> {
-		return await this.redisClient.set(SIGNIN_RECORD_PREFIX + sha256(proofToken), '1', 'EX', SIGNIN_RECORD_TTL, 'NX') === 'OK';
+	public async claimSigninRecord(proofToken: string, nativeToken: string): Promise<'first' | 'again' | 'changed'> {
+		const key = SIGNIN_RECORD_PREFIX + sha256(proofToken);
+		const value = sha256(nativeToken);
+		// 読む前に印が戻されて（releaseSigninRecord）無くなっていることがあるので、もう一度だけ取りに行く
+		for (let i = 0; i < 2; i++) {
+			if (await hideWriteError(() => this.redisClient.set(key, value, 'EX', SIGNIN_RECORD_TTL, 'NX')) === 'OK') return 'first';
+			const current = await this.redisClient.get(key);
+			if (current != null) return current === value ? 'again' : 'changed';
+		}
+		return 'changed';
 	}
 
 	/** 記録を残せなかったとき、次の受け取り直しで残せるように印を消す。消せなくても、元の失敗を隠さない */

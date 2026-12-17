@@ -355,7 +355,7 @@ export class SigninWithConcrntApiService {
 	/**
 	 * ログインを成立させる。凍結と二要素認証は、呼ぶ前に確かめておく。
 	 * recordToken は、同じ結果を何度も渡しうるとき（status）だけ渡す。記録（履歴・通知・メール・最後に使った日時）は、その券につき 1 回だけ残す。
-	 * ほかの路は、要求か引換券を使い切ったあとに呼ぶので、毎回残す
+	 * 受け取り直しでは、最初に渡したのと同じログインの券だけを渡す。ほかの路は、要求か引換券を使い切ったあとに呼ぶので、毎回残す
 	 */
 	private async completeSignin(
 		user: MiLocalUser,
@@ -364,7 +364,10 @@ export class SigninWithConcrntApiService {
 		request: FastifyRequest,
 		reply: FastifyReply,
 	): Promise<SigninSuccess> {
-		const recording = recordToken == null || await this.hataConcrntSigninService.claimSigninRecord(recordToken);
+		const claim = recordToken == null ? 'first' : await this.hataConcrntSigninService.claimSigninRecord(recordToken, user.token!);
+		// 最初に渡したときから、ログインの券が変わっている
+		if (claim === 'changed') fail('requestExpired');
+		const recording = claim === 'first';
 		let response: SigninSuccess;
 		try {
 			// 途中で許可が切になっていたら、成立させない。ここから signin まで待ちを入れない
