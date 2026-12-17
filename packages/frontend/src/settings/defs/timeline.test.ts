@@ -73,6 +73,7 @@ afterEach(() => {
 });
 
 const { settingCategories, settingDefs, pageOf } = await import('../catalog.js');
+const { glassUiBubbleLocal } = await import('@/utility/hatasaba-device-prefs.js');
 
 function def(key: string): SettingDef {
 	const d = settingDefs.get(key);
@@ -233,12 +234,48 @@ test.each([...settingDefs.values()].filter(d => d.kind === 'switch').map(d => d.
 
 describe('反転して見せる項目', () => {
 	test.each([
-		['bubble', 'simpleUi.disableBubbleInHatasabaDeck'], ['showAvatar', 'hideAvatarsInNote'], ['nyaize', 'disableNyaize'],
+		['showAvatar', 'hideAvatarsInNote'], ['nyaize', 'disableNyaize'],
 	] as const)('%s', async (key, prefKey) => {
 		await def(key).store!.set(true);
 		expect(prefer.s[prefKey]).toBe(false);
 		await def(key).store!.set(false);
 		expect(prefer.s[prefKey]).toBe(true);
+	});
+});
+
+describe('吹き出しデザイン', () => {
+	const inDeck = 'simpleUi.disableBubbleInHatasabaDeck';
+	const hasClass = () => window.document.documentElement.classList.contains('hataGlassUiBubble');
+
+	test.each([true, false])('端末の設定を %s に変え、デッキの簡易表示は変えない', async value => {
+		const { store } = def('bubble');
+		const before = prefer.s[inDeck];
+		await store!.set(!value);
+		await store!.set(value);
+		expect(store!.get()).toBe(value);
+		expect(glassUiBubbleLocal.value).toBe(value);
+		expect(window.localStorage.getItem('hataGlassUiBubble')).toBe(String(value));
+		expect(hasClass()).toBe(value);
+		expect(prefer.s[inDeck]).toBe(before);
+	});
+
+	test('初期値はオフで、戻すとオフになる', async () => {
+		const { store } = def('bubble');
+		await store!.set(true);
+		await store!.reset();
+		expect(store!.initial()).toBe(false);
+		expect(store!.get()).toBe(false);
+	});
+
+	test('端末に保存できなければ reject する', async () => {
+		const real = window.localStorage;
+		vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } });
+		try {
+			await expect(def('bubble').store!.set(true)).rejects.toThrow('QuotaExceededError');
+		} finally {
+			vi.stubGlobal('localStorage', real);
+		}
+		await def('bubble').store!.reset();
 	});
 });
 

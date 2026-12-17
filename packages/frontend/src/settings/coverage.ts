@@ -255,6 +255,7 @@ export const pendingPrefKeys: Readonly<Partial<Record<PrefKey, 2 | 3 | 4>>> = {
 	'simpleUi.deckRssFeeds': 2,
 	'simpleUi.deckRssEnabled': 2,
 	'simpleUi.deckOnlineUsers': 2,
+	'simpleUi.disableBubbleInHatasabaDeck': 2,
 	'weatherEffect.enabled': 2,
 	'weatherEffect.duration': 2,
 	'postFormVisibilityBorder.enabled': 2,

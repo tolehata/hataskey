@@ -74,7 +74,7 @@ const note: SettingPage = {
 		title: groups.appearance,
 		rows: [{
 			as: 'tiles', items: [
-				{ key: 'bubble', icon: 'ti ti-message-circle' },
+				{ key: 'bubble', icon: 'ti ti-message-circle', label: short.bubble },
 				{ key: 'gap', icon: 'ti ti-layout-list', label: short.gap },
 				{ key: 'advancedMfm', icon: 'ti ti-palette', label: short.advancedMfm },
 			],

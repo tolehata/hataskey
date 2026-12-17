@@ -62101,7 +62101,7 @@ export interface Locale extends ILocale {
                      */
                     "noteSpacing": string;
                     /**
-                     * デッキで吹き出しを表示
+                     * 吹き出しデザイン
                      */
                     "bubble": string;
                     /**
@@ -62306,6 +62306,10 @@ export interface Locale extends ILocale {
                      * 間隔
                      */
                     "noteSpacing": string;
+                    /**
+                     * 吹き出し
+                     */
+                    "bubble": string;
                     /**
                      * ノートを離す
                      */

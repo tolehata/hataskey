@@ -8,9 +8,10 @@ import { instance } from '@/instance.js';
 import { miLocalStorage } from '@/local-storage.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
+import { glassUiBubbleLocal, setGlassUiBubbleLocal } from '@/utility/hatasaba-device-prefs.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { pref, prefNot, prefPair, tlFilter } from '../stores.js';
-import type { SettingAfter, SettingDef } from '../types.js';
+import type { SettingAfter, SettingDef, SettingStore } from '../types.js';
 
 // 「タイムラインとノート」の項目。ページの中の並びと絵は pages/timeline.ts
 
@@ -30,6 +31,16 @@ function buttonName(name: string): string {
 
 // 表示中のタイムラインと通知の一覧を作り直す
 const NOTES: readonly SettingAfter[] = ['timeline', 'notification'];
+
+// 吹き出しデザインは、この端末だけの設定（prefer には無い）。
+// setGlassUiBubbleLocal は、端末に保存できないと投げる。async にして reject にする
+const bubbleStore: SettingStore<boolean> = {
+	get: () => glassUiBubbleLocal.value,
+	set: async value => setGlassUiBubbleLocal(value),
+	reset: () => bubbleStore.set(bubbleStore.initial()),
+	initial: () => false,
+	prefKeys: [],
+};
 
 async function choosePinnedList(): Promise<void> {
 	const lists = await misskeyApi('users/lists/list');
@@ -156,8 +167,8 @@ const note: SettingDef[] = [
 	}),
 	setting({
 		key: 'bubble', page: 'timeline/note', label: names.bubble, kind: 'switch',
-		store: prefNot('simpleUi.disableBubbleInHatasabaDeck'), uis: ['simple'], origin: 'hataskey',
-		aliases: [i18n.ts._hata._hatasabaUi._editWindow.showBubbleDesign, i18n.ts._hata._hatasabaUi._editWindow.enableSimpleNotesInDeck],
+		store: bubbleStore, uis: ['simple'], origin: 'hataskey',
+		aliases: [i18n.ts._hata._hatasabaUi._editWindow.showBubbleDesign],
 	}),
 	setting({
 		key: 'absTimeMode', page: 'timeline/note', label: names.absTimeMode, kind: 'segment',
