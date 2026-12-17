@@ -16045,6 +16045,8 @@ _hata:
     _toast:
       undo: "元に戻す"
       failed: "保存できませんでした"
+    _tools:
+      menu: "「{name}」のメニュー"
     _timeline:
       title: "タイムラインとノート"
       showButton: "{name}ボタンを表示"

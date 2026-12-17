@@ -15338,6 +15338,8 @@ _hata:
     _toast:
       undo: "撤销"
       failed: "无法保存"
+    _tools:
+      menu: "“{name}”的菜单"
     _timeline:
       title: "时间线与帖子"
       showButton: "显示“{name}”按钮"

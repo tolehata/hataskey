@@ -61976,6 +61976,12 @@ export interface Locale extends ILocale {
                  */
                 "failed": string;
             };
+            "_tools": {
+                /**
+                 * 「{name}」のメニュー
+                 */
+                "menu": ParameterizedString<"name">;
+            };
             "_timeline": {
                 /**
                  * タイムラインとノート

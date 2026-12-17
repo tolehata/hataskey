@@ -104,6 +104,7 @@ const timeline: SettingDef[] = [
 			{ value: 'all', label: choice.collapseAll },
 		],
 		aliases: [i18n.ts.collapseRenotes, i18n.ts.forceCollapseAllRenotes],
+		prefNames: { forceCollapseAllRenotes: i18n.ts.forceCollapseAllRenotes, collapseRenotes: i18n.ts.collapseRenotes },
 	}),
 	setting({
 		key: 'fRenote', page: 'timeline/timeline', label: names.fRenote, kind: 'switch',
@@ -194,6 +195,7 @@ const note: SettingDef[] = [
 			{ value: 'abs', label: choice.dateAndTime },
 		],
 		aliases: [i18n.ts.enableAbsoluteTime, i18n.ts.enableMarkByDate],
+		prefNames: { enableAbsoluteTime: i18n.ts.enableAbsoluteTime, enableMarkByDate: i18n.ts.enableMarkByDate },
 	}),
 	setting({
 		key: 'ticker', page: 'timeline/note', label: names.ticker, kind: 'segment',
@@ -324,6 +326,7 @@ const buttons: SettingDef[] = [
 			{ value: 'double', label: choice.doubleClick },
 		],
 		aliases: [i18n.ts._cherrypick.expandOnNoteClick, i18n.ts._cherrypick.expandOnNoteClickBehavior],
+		prefNames: { expandOnNoteClick: i18n.ts._cherrypick.expandOnNoteClick, expandOnNoteClickBehavior: i18n.ts._cherrypick.expandOnNoteClickBehavior },
 	}),
 ];
 

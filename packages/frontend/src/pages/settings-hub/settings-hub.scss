@@ -1,0 +1,79 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 設定の操作の部品（components/settings-hub）で共通の規則。部品の <style module> から
+//   @use '../../pages/settings-hub/settings-hub.scss' as hub;
+// で読み込む。色は、設定の枠から受け継ぐ --hl-* だけを使い、ここでも部品でも定義しない
+
+$ease: cubic-bezier(.3, .7, .2, 1);
+$spring: cubic-bezier(.3, 1.5, .5, 1);
+
+/// スマホの形。幅は、枠の入れ物（st）で見る
+@mixin phone {
+	@container st (max-width: 499px) {
+		@content;
+	}
+}
+
+/// 重ねて「…」を出せる端末。指で操作する端末は長押しなので、「…」の場所を空けない
+@mixin hover {
+	@media (hover: hover) {
+		@content;
+	}
+}
+
+@mixin card {
+	border-radius: 18px;
+	background: var(--hl-panel);
+}
+
+/// 押せる物に共通の形。_button の上に重ねる
+@mixin control {
+	&:focus-visible {
+		outline: 2.5px solid var(--hl-accent);
+		outline-offset: 2px;
+	}
+
+	// 長押しを項目の側で受けられるように、無効なボタンは指を素通しにする
+	&:disabled {
+		opacity: .45;
+		pointer-events: none;
+	}
+}
+
+/// 札の絵
+@mixin icon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border-radius: 13px;
+	background: var(--hl-panel2);
+	font-size: 22px;
+	line-height: 1;
+}
+
+/// 札の名前
+@mixin name {
+	font-size: 13px;
+	line-height: 1.4;
+	font-weight: 700;
+	text-wrap: balance;
+}
+
+/// 選んだ字。差し色のままだと読みにくいテーマがあるので、地の字の色を混ぜる
+@mixin chosen-text {
+	color: color-mix(in oklab, var(--hl-accent) 70%, var(--hl-text));
+	font-weight: 700;
+}
+
+@mixin pop {
+	animation: pop .42s $spring;
+
+	@keyframes pop {
+		from { scale: .5; }
+	}
+}

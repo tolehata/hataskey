@@ -15894,6 +15894,8 @@ _hata:
     _toast:
       undo: "Undo"
       failed: "Could not save"
+    _tools:
+      menu: "Menu for \"{name}\""
     _timeline:
       title: "Timeline and notes"
       showButton: "Show the \"{name}\" button"

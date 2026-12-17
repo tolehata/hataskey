@@ -37,7 +37,8 @@ export type SettingGroup = {
 /** label は画面に出す短い名前。無ければ SettingDef の label を出す */
 export type SettingRow =
 	| { as: 'tiles'; items: { key: string; icon: string; label?: string }[]; small?: boolean }
-	| { as: 'pictures'; key: string; label?: string; art: Record<string, SettingArt> }
+	/** art が無ければ、字だけの選択肢を並べる */
+	| { as: 'pictures'; key: string; label?: string; art?: Record<string, SettingArt> }
 	| { as: 'links'; items: { key: string; icon: string }[] }
 	/** when のスイッチがオンの間だけ出す */
 	| { as: 'reveal'; when: string; rows: SettingRow[] }
@@ -81,4 +82,25 @@ export function currentUiId(): UiId {
 /** 今の UI で効かない項目（uis）と、条件に合わない項目（when）は出さない */
 export function isSettingShown(def: SettingDef): boolean {
 	return (def.uis == null || def.uis.includes(currentUiId())) && (def.when == null || def.when());
+}
+
+/** 出す項目だけを、定義と一緒に返す */
+export function shownItems<T extends { key: string }>(items: readonly T[]): (T & { def: SettingDef })[] {
+	return items.flatMap(item => {
+		const def = settingDefs.get(item.key);
+		return def != null && isSettingShown(def) ? [{ ...item, def }] : [];
+	});
+}
+
+/** 出す項目が 1 つでもあるか。親がオフで閉じている reveal も、開けば出る物で数える */
+export function hasShownRows(rows: readonly SettingRow[]): boolean {
+	return rows.some(row => {
+		switch (row.as) {
+			case 'tiles':
+			case 'links': return shownItems(row.items).length > 0;
+			case 'pictures': return shownItems([row]).length > 0;
+			case 'reveal':
+			case 'two': return hasShownRows(row.rows);
+		}
+	});
 }

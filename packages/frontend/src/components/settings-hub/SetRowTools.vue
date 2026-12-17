@@ -1,0 +1,192 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!-- 値を持つ項目の根。中に項目の操作を入れると、「…」（初期値に戻す・同期・アカウントごとの値）を重ねて付ける。
+「…」の場所は、使う側が --set-tools-inset で決める -->
+<template>
+<div
+	:class="$style.root"
+	:data-setting="def.key"
+	@pointerdown="onPointerdown"
+	@pointermove="onPointermove"
+	@pointerup="cancelPress"
+	@pointercancel="cancelPress"
+	@touchend="onTouchend"
+	@contextmenu="onContextmenu"
+	@click.capture="onClickCapture"
+>
+	<slot></slot>
+	<button
+		ref="toolsEl"
+		type="button"
+		class="_button"
+		:class="$style.tools"
+		aria-haspopup="menu"
+		:aria-expanded="opened"
+		:aria-label="i18n.tsx._hata._settingsHub._tools.menu({ name: def.label })"
+		:title="opened ? i18n.ts.close : i18n.ts.menu"
+		@click="showMenu"
+	>
+		<i :class="opened ? 'ti ti-x' : 'ti ti-dots'" aria-hidden="true"></i>
+	</button>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { inject, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import type { MenuItem } from '@/types/menu.js';
+import type { SettingDef } from '@/settings/types.js';
+import { i18n } from '@/i18n.js';
+import * as os from '@/os.js';
+import { prefer } from '@/preferences.js';
+import { settingChangerKey } from '@/settings/change.js';
+
+const props = defineProps<{
+	def: SettingDef;
+}>();
+
+const changer = inject(settingChangerKey)!;
+const toolsEl = useTemplateRef('toolsEl');
+const opened = ref(false);
+
+function isReset(item: MenuItem): boolean {
+	return 'text' in item && item.text === i18n.ts.resetToDefaultValue;
+}
+
+function isDivider(item: MenuItem): boolean {
+	return 'type' in item && item.type === 'divider';
+}
+
+function menuItems(): MenuItem[] {
+	// prefer のメニューの「初期値に戻す」は、その場で保存して「元に戻す」も再読み込みの知らせも出ないので、受け口を通す物に替える
+	const reset: MenuItem = {
+		icon: 'ti ti-refresh',
+		text: i18n.ts.resetToDefaultValue,
+		danger: true,
+		action: () => { changer.reset(props.def); },
+	};
+	const keys = props.def.store?.prefKeys ?? [];
+	if (keys.length === 0) return [reset];
+	if (keys.length === 1) return prefer.getPerPrefMenu(keys[0]).map(item => isReset(item) ? reset : item);
+	return [reset, ...keys.flatMap((key): MenuItem[] => [
+		{ type: 'divider' },
+		{ type: 'label', text: props.def.prefNames?.[key] ?? key },
+		...prefer.getPerPrefMenu(key).filter(item => !isReset(item) && !isDivider(item)),
+	])];
+}
+
+async function showMenu(): Promise<void> {
+	opened.value = true;
+	try {
+		// 閉じたときにフォーカスが「…」へ戻れるように、閉じ終わるまで見せておく
+		await os.popupMenu(menuItems(), toolsEl.value);
+	} finally {
+		opened.value = false;
+		// MkModal は、閉じるときに pointer-events: auto を書き残す。見えない「…」が押せてしまうので消す
+		toolsEl.value?.style.removeProperty('pointer-events');
+	}
+}
+
+// 指で操作する端末では、長押しで「…」を開く。8px 動くか、離すか、500ms たつまで見る
+let press: { x: number; y: number; timer: number } | null = null;
+
+function cancelPress(): void {
+	if (press == null) return;
+	window.clearTimeout(press.timer);
+	press = null;
+}
+
+function onPointerdown(ev: PointerEvent): void {
+	// 2 本目の指が触れたら、長押しではない
+	cancelPress();
+	if (ev.pointerType === 'mouse' || !ev.isPrimary) return;
+	press = {
+		x: ev.clientX,
+		y: ev.clientY,
+		timer: window.setTimeout(() => {
+			press = null;
+			showMenu();
+		}, 500),
+	};
+}
+
+function onPointermove(ev: PointerEvent): void {
+	if (press != null && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) >= 8) cancelPress();
+}
+
+// 長押しのあとに指を離したときの click を止める。止めないと、値が変わるか、指の下に出たメニューの背景に届いてすぐ閉じる
+function onTouchend(ev: TouchEvent): void {
+	if (opened.value && ev.cancelable) ev.preventDefault();
+}
+
+// メニューが開いている間に項目へ届く click は、長押しの続きだけ
+function onClickCapture(ev: MouseEvent): void {
+	if (!opened.value) return;
+	ev.preventDefault();
+	ev.stopPropagation();
+}
+
+// 長押しで、ブラウザーのメニューは出さない。マウスの右クリックはそのまま
+function onContextmenu(ev: MouseEvent): void {
+	if (press != null || opened.value) ev.preventDefault();
+}
+
+onBeforeUnmount(cancelPress);
+</script>
+
+<style lang="scss" module>
+@use '../../pages/settings-hub/settings-hub.scss' as hub;
+
+.root {
+	position: relative;
+	min-width: 0;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.tools {
+	@include hub.control;
+
+	position: absolute;
+	z-index: 1;
+	inset: var(--set-tools-inset, auto 10px 10px auto);
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 9px;
+	background: var(--hl-panel2);
+	color: var(--hl-sub);
+	font-size: 15px;
+	line-height: 1;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity .15s, scale .2s hub.$spring;
+
+	&::after {
+		content: '';
+		position: absolute;
+		inset: -8px;
+	}
+
+	&:hover {
+		scale: 1.14;
+	}
+}
+
+.root:has(:focus-visible) > .tools,
+.tools[aria-expanded="true"] {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+@include hub.hover {
+	.root:hover > .tools {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+</style>

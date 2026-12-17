@@ -112,7 +112,7 @@ describe('ページの並び', () => {
 
 	test('絵から選ぶ項目は、選択肢の 1 つずつに図がある', () => {
 		for (const row of allRows) {
-			if (row.as !== 'pictures') continue;
+			if (row.as !== 'pictures' || row.art == null) continue;
 			expect(Object.keys(row.art).sort(), row.key).toEqual(def(row.key).options!.map(o => String(o.value)).sort());
 		}
 	});

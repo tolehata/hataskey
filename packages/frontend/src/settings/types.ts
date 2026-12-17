@@ -47,6 +47,8 @@ export type SettingDef<T = any> = {
 	uis?: readonly UiId[];
 	origin?: 'hataskey' | 'cherrypick';
 	aliases?: readonly string[];
+	/** 2 つ以上の鍵でできている項目の、鍵ごとの以前の名前。「…」のメニューで、どちらの鍵の操作かを示す */
+	prefNames?: Readonly<Partial<Record<PrefKey, string>>>;
 	/** false なら出さない */
 	when?: () => boolean;
 	/** false なら押せない */

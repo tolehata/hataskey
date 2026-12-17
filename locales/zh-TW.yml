@@ -15425,6 +15425,8 @@ _hata:
     _toast:
       undo: "復原"
       failed: "無法儲存"
+    _tools:
+      menu: "「{name}」的選單"
     _timeline:
       title: "時間軸與貼文"
       showButton: "顯示「{name}」按鈕"
