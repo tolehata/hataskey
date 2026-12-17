@@ -4602,6 +4602,7 @@ _hata:
     unavailable: "This feature is unavailable with your current role."
     conflict: "This layout changed elsewhere. The latest order was loaded."
     keepOne: "Keep at least one timeline visible."
+    copyFailed: "Could not copy."
     hideBots: "Hide bots"
     reorder: "Reorder"
     thread: "Conversation"

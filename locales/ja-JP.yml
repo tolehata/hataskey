@@ -4753,6 +4753,7 @@ _hata:
     unavailable: "この機能は現在のロールでは利用できません。"
     conflict: "別の画面で変更されました。最新の並びを読み込みました。"
     keepOne: "タイムラインを1つ以上表示してください。"
+    copyFailed: "コピーできませんでした。"
     hideBots: "Botを非表示"
     reorder: "並べ替え"
     thread: "会話"
