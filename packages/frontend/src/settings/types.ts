@@ -66,7 +66,11 @@ export type SettingDef<T = any> = {
 	/** action の中身 */
 	run?: (context?: SettingRunContext) => Promise<void>;
 	/** ほかのサーバーに送信される項目。値を i/update の引数にする。変えてもすぐには送らず、「反映」までためる（staged.ts） */
-	federated?: { patch: (value: T) => AccountPatch };
+	federated?: {
+		patch: (value: T) => AccountPatch;
+		/** ロールによっては、サーバーがその値を RESTRICTED_BY_ROLE で断る。まとめて送るので、どの項目のせいかを示すのに使う */
+		roleLimited?: (value: T) => boolean;
+	};
 	/** 保存か反映ができたあと */
 	applied?: (value: T) => void;
 	/** 変える前の確認。false なら変えない。federated の項目では、反映する前に聞く */

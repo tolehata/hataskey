@@ -234,9 +234,14 @@ describe('反映', () => {
 	});
 
 	test.each([
-		[{ id: '0b3f9f6a-2f4d-4b1f-9fb4-49d3a2fd7191' }, () => i18n.ts.yourNameContainsProhibitedWords],
-		[{ id: '71bb5e53-4742-4609-b465-36081e131208' }, () => i18n.ts.cannotSelectSensitiveMedia],
-		[{ id: 'e148b34c-9f33-4300-93e0-7817008fb366' }, () => i18n.ts.cannotSelectSensitiveMedia],
+		[{ code: 'YOUR_NAME_CONTAINS_PROHIBITED_WORDS' }, () => i18n.ts.yourNameContainsProhibitedWords],
+		[{ code: 'AVATAR_IS_SENSITIVE' }, () => `アイコン画像: ${i18n.ts.cannotSelectSensitiveMedia}`],
+		[{ code: 'BANNER_IS_SENSITIVE' }, () => `バナー画像: ${i18n.ts.cannotSelectSensitiveMedia}`],
+		[{ code: 'AVATAR_NOT_AN_IMAGE' }, () => 'アイコン画像: 画像ファイルを選んでください。'],
+		[{ code: 'BANNER_NOT_AN_IMAGE' }, () => 'バナー画像: 画像ファイルを選んでください。'],
+		[{ code: 'NO_SUCH_AVATAR' }, () => 'アイコン画像: 画像が見つかりません。もう一度選択してください。'],
+		[{ code: 'NO_SUCH_BANNER' }, () => 'バナー画像: 画像が見つかりません。もう一度選択してください。'],
+		[{ code: 'RESTRICTED_BY_ROLE' }, () => i18n.ts.permissionDeniedErrorDescription],
 		[{ code: 'RATE_LIMIT_EXCEEDED' }, () => i18n.ts.cannotPerformTemporaryDescription],
 		[new Error('offline'), () => '反映できませんでした'],
 	])('失敗したら全部ためたまま残し、理由を知らせる %#', async (err, message) => {

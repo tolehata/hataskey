@@ -83,6 +83,8 @@ export const staged = {
 	/** 最後の反映が失敗した理由。確認でキャンセルしたときは null */
 	error: readonly(error),
 	has: (key: string): boolean => changed.value.has(key),
+	/** ためた物のうち、ロールによっては断られる項目の名前 */
+	roleLimited: (): string[] => [...changed.value.values()].filter(({ def, value }) => def.federated!.roleLimited?.(value)).map(({ def }) => def.label),
 	/** ためた値か、保存先の値 */
 	valueOf(def: SettingDef): unknown {
 		const entry = changed.value.get(def.key);

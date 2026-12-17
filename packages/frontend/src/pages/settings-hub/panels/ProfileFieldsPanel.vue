@@ -12,8 +12,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-panel :class="$style.row" data-field-row>
 				<span :class="$style.handle" :title="i18n.ts.rearrange"><i class="ti ti-menu" aria-hidden="true"></i></span>
 				<FormSplit :minWidth="200" :class="$style.inputs">
-					<MkInput :modelValue="element.name" small :placeholder="i18n.ts._profile.metadataLabel" @update:modelValue="value => edit(index, { name: String(value) })"/>
-					<MkInput :modelValue="element.value" small :placeholder="i18n.ts._profile.metadataContent" @update:modelValue="value => edit(index, { value: String(value) })"/>
+					<MkInput v-maxlength="256" :modelValue="element.name" small :placeholder="i18n.ts._profile.metadataLabel" @update:modelValue="value => edit(index, { name: String(value) })"/>
+					<MkInput v-maxlength="1500" :modelValue="element.value" small :placeholder="i18n.ts._profile.metadataContent" @update:modelValue="value => edit(index, { value: String(value) })"/>
 				</FormSplit>
 				<button type="button" class="_button" :class="$style.remove" :disabled="rows.length <= 1" :aria-label="i18n.ts.delete" :title="i18n.ts.delete" @click="remove(index)">
 					<i class="ti ti-x" aria-hidden="true"></i>
@@ -27,6 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { defineAsyncComponent, inject, ref, watch } from 'vue';
+import type { Directive } from 'vue';
 import type { AccountField } from '@/settings/defs/account.js';
 import FormSplit from '@/components/form/split.vue';
 import MkButton from '@/components/MkButton.vue';
@@ -45,6 +46,11 @@ const Sortable = defineAsyncComponent(() => import('vuedraggable').then(x => x.d
 
 /** サーバーの上限 */
 const MAX_FIELDS = 16;
+
+/** 字数の上限。MkInput は maxlength を受け取らず、max は字の欄に効かない */
+const vMaxlength: Directive<HTMLElement, number> = {
+	mounted: (el, { value }) => { el.querySelector('input')!.maxLength = value; },
+};
 
 const changer = inject(settingChangerKey)!;
 const def = settingDefs.get('profileFields')!;

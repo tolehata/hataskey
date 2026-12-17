@@ -53,10 +53,10 @@ async function move(): Promise<void> {
 	moving.value = true;
 	try {
 		const moveToAccount = account.value;
-		// 移ったあとに読み込み直す
-		if (!await settleAccountChanges()) return;
 		const { canceled } = await os.confirm({ type: 'warning', text: i18n.tsx._accountMigration.migrationConfirm({ account: moveToAccount }) });
 		if (canceled) return;
+		// 移ったあとに読み込み直す
+		if (!await settleAccountChanges()) return;
 		await os.apiWithDialog('i/move', { moveToAccount });
 		unisonReload();
 	} catch {

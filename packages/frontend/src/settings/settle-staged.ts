@@ -4,6 +4,7 @@
  */
 
 import { finishSaving } from './server-stores.js';
+import { stagedFailure } from './staged-failure.js';
 import { staged } from './staged.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
@@ -36,7 +37,7 @@ export async function settleStaged(apply: () => Promise<boolean>): Promise<boole
 export async function settleAccountChanges(): Promise<boolean> {
 	const settled = await settleStaged(async () => {
 		const ok = await staged.apply();
-		if (!ok && staged.error.value != null) void os.alert({ type: 'error', text: i18n.ts._hata._settingsHub._save.failed });
+		if (!ok && staged.error.value != null) void os.alert({ type: 'error', title: i18n.ts._hata._settingsHub._save.failed, text: stagedFailure(staged.error.value) });
 		return ok;
 	});
 	return settled && await finishSaving();

@@ -62263,6 +62263,16 @@ export interface Locale extends ILocale {
                      */
                     "unverified": string;
                 };
+                "_errors": {
+                    /**
+                     * 画像が見つかりません。もう一度選択してください。
+                     */
+                    "noSuchImage": string;
+                    /**
+                     * パスワードが間違っている可能性もあります。
+                     */
+                    "maybeWrongPassword": string;
+                };
                 "_aliases": {
                     /**
                      * アバター/画像/写真

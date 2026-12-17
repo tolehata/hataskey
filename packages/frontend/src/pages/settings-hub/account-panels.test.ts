@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp } from 'vue';
+import { createApp, h } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
 import type { Router } from '@/router.js';
 import { createAccountServer, createPreferFixture } from '@/settings/test-fixtures.js';
@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', instanceName: 'Hataskey', version: 'test', lang: 'ja-JP', ui: 'simple', prefersReducedMotion: false }));
-vi.mock('@/os.js', async () => ({ ...mocks.os, pageFolderTeleportCount: (await import('vue')).ref(0) }));
+vi.mock('@/os.js', async () => ({ ...mocks.os, pageFolderTeleportCount: (await import('vue')).ref(0), claimZIndex: () => 1 }));
 vi.mock('@/instance.js', async () => ({ instance: (await import('vue')).reactive({ federation: 'all', enableEmail: true, enableConcrntSignin: false, policies: {} }) }));
 vi.mock('@/i.js', async () => {
 	const $i = (await import('vue')).reactive({} as Record<string, unknown>);
@@ -227,6 +227,71 @@ describe('メールアドレス', () => {
 	});
 });
 
+describe('本人確認を × で閉じたあと', () => {
+	let os: typeof import('@/os.js');
+	let layer: HTMLElement;
+	let closeLayer = () => {};
+	const dialogs = () => layer.querySelectorAll('input[type="password"]').length;
+
+	beforeEach(async () => {
+		// 重なりの層も、本物と同じく os.popups を描く
+		os = await vi.importActual<typeof import('@/os.js')>('@/os.js');
+		mocks.os.authenticateDialog.mockImplementation(os.authenticateDialog);
+		layer = window.document.createElement('div');
+		window.document.body.append(layer);
+		const app = createApp({ render: () => os.popups.value.map(({ id, component, props, events }) => h(component, { key: id, ...props, ...Object.fromEntries(Object.entries(events).map(([name, fn]) => [`on${name[0].toUpperCase()}${name.slice(1)}`, fn])) })) });
+		for (const [name, component] of Object.entries(components)) app.component(name, component);
+		for (const [name, directive] of Object.entries(directives)) app.directive(name, directive);
+		app.mount(layer);
+		closeLayer = () => {
+			app.unmount();
+			layer.remove();
+		};
+	});
+	afterEach(() => {
+		closeLayer();
+		os.popups.value = [];
+	});
+
+	async function closeByX(): Promise<void> {
+		await vi.waitFor(() => expect(dialogs()).toBe(1), { timeout: 5000 });
+		layer.querySelector<HTMLButtonElement>('[data-testid="modal-window-close"]')!.click();
+		await vi.waitFor(() => expect(dialogs()).toBe(0), { timeout: 5000 });
+		await settle();
+	}
+
+	test('メールアドレスを、もう一度保存できる。通信はしない', async () => {
+		await open('email');
+		await type(inputs()[0], 'new@example.test');
+		for (let i = 0; i < 2; i++) {
+			expect(button(i18n.ts.save, panel()!).disabled).toBe(false);
+			button(i18n.ts.save, panel()!).click();
+			await closeByX();
+		}
+		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'i/update-email')).toEqual([]);
+	}, 20_000);
+
+	test.each(['password', 'regenToken', 'closeAccount'])('%s を、もう一度始められる', async key => {
+		mocks.os.inputText.mockResolvedValue({ canceled: false, result: 'new-pass' });
+		for (let i = 0; i < 2; i++) {
+			const running = settingDefs.get(key)!.run!();
+			await closeByX();
+			await running;
+		}
+		expect(mocks.os.authenticateDialog).toHaveBeenCalledTimes(2);
+		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint.startsWith('i/') && !endpoint.startsWith('i/registry'))).toEqual([]);
+	}, 20_000);
+
+	test('入力して続ければ、その値が渡る。閉じる合図があとから来ても変わらない', async () => {
+		const answer = os.authenticateDialog();
+		await vi.waitFor(() => expect(dialogs()).toBe(1), { timeout: 5000 });
+		await type(layer.querySelector('input')!, 'typed-pass');
+		layer.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+		expect(await answer).toEqual({ canceled: false, result: { password: 'typed-pass', token: null } });
+		await vi.waitFor(() => expect(dialogs()).toBe(0), { timeout: 5000 });
+	}, 20_000);
+});
+
 describe('追加情報', () => {
 	const rows = () => panel()!.querySelectorAll('[data-field-row]').length;
 
@@ -245,6 +310,14 @@ describe('追加情報', () => {
 		expect(server.sent).toEqual([]);
 		await applyTray();
 		expect(server.sent).toEqual([{ fields: [{ name: 'Web', value: 'https://example.test/me' }, { name: '趣味', value: 'カレー' }] }]);
+	});
+
+	test('欄には、サーバーの上限を付ける。足した行も同じ', async () => {
+		await open('profileFields');
+		await vi.waitFor(() => expect(rows()).toBe(2));
+		button(i18n.ts.add, panel()!).click();
+		await settle();
+		expect(inputs().map(input => input.maxLength)).toEqual([256, 1500, 256, 1500, 256, 1500]);
 	});
 
 	test('帯で取り消すと、行も元に戻る', async () => {
@@ -358,6 +431,25 @@ describe('移行', () => {
 		await settle();
 		expect(moves()).toEqual([['i/move', { moveToAccount: '@new@remote.test' }]]);
 		expect(mocks.unisonReload).toHaveBeenCalledTimes(1);
+	});
+
+	test('反映していない変更は、確認のあとで片付ける。キャンセルしたら移行しない', async () => {
+		await open('migrateOut');
+		staged.stage(settingDefs.get('name')!, '書きかけ');
+		await type(inputs()[0], '@new@remote.test');
+		const start = () => button(i18n.ts._accountMigration.startMigration, panel()!);
+		mocks.os.confirm.mockResolvedValue({ canceled: true });
+		start().click();
+		await settle();
+		expect(mocks.os.confirm).toHaveBeenCalledTimes(1);
+		expect(mocks.os.actions).not.toHaveBeenCalled();
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
+		mocks.os.actions.mockResolvedValue({ canceled: true });
+		start().click();
+		await settle();
+		expect(mocks.os.actions).toHaveBeenCalledTimes(1);
+		expect(moves()).toEqual([]);
+		expect(start().disabled).toBe(false);
 	});
 
 	test('移行に失敗したら、読み込み直さない', async () => {

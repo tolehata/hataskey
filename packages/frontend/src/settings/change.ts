@@ -6,6 +6,7 @@
 import { ref, shallowRef, watch } from 'vue';
 import { finishSetting } from './finish.js';
 import { isSame } from './same.js';
+import { stagedFailure } from './staged-failure.js';
 import { staged } from './staged.js';
 import type { InjectionKey, Ref } from 'vue';
 import type { SettingDef, SettingStore } from './types.js';
@@ -46,18 +47,6 @@ export const settingChangerKey = Symbol() as InjectionKey<SettingChanger>;
 const SAVED_NOTICE_MS = 3200;
 /** 「反映」の結果の通知の key。項目の key とは重ならない */
 const STAGED = '(staged)';
-
-/** 反映できなかった理由。分からなければ undefined */
-function reasonOf(err: unknown): string | undefined {
-	const { id, code } = (err ?? {}) as { id?: string; code?: string };
-	switch (id) {
-		case '0b3f9f6a-2f4d-4b1f-9fb4-49d3a2fd7191': return i18n.ts.yourNameContainsProhibitedWords;
-		case '71bb5e53-4742-4609-b465-36081e131208': // アイコン
-		case 'e148b34c-9f33-4300-93e0-7817008fb366': // バナー
-			return i18n.ts.cannotSelectSensitiveMedia;
-	}
-	return code === 'RATE_LIMIT_EXCEEDED' ? i18n.ts.cannotPerformTemporaryDescription : undefined;
-}
 
 type Write = () => Promise<void>;
 
@@ -239,7 +228,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 			showSaved(STAGED, { id, kind: 'saved', label, message: i18n.ts._hata._settingsHub._save.applied });
 		} else if (staged.error.value != null && staged.size.value > 0) {
 			// 帯に「反映」が残るので、「再試行」は付けない
-			const reason = reasonOf(staged.error.value);
+			const reason = stagedFailure(staged.error.value);
 			const failed = i18n.ts._hata._settingsHub._save.failed;
 			showFailed(STAGED, { id, kind: 'failed', label: reason == null ? label : failed, message: reason ?? failed });
 		}

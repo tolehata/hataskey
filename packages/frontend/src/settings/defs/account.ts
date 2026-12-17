@@ -92,9 +92,19 @@ function imageSetting({ key, label, title, idKey, urlKey, aspectRatio, words, ap
 	applied?: (image: AccountImage | null) => void;
 }): SettingDef {
 	const patch = (image: AccountImage | null): AccountPatch => ({ [idKey]: image?.id ?? null });
+	/** 外すことは、ロールに関係なくできる */
+	const canChoose = () => $i?.policies.canUpdateBioMedia !== false;
 
+	/** サーバーが断る画像は、ためない。一緒に反映するほかの変更まで送れなくなる */
 	function choose(file: Misskey.entities.DriveFile | undefined): void {
-		if (file != null) staged.stage(def, { id: file.id, url: file.url });
+		if (file == null) return;
+		if (!file.type.startsWith('image/')) {
+			void os.alert({ type: 'error', text: i18n.ts._hata._hatady._imageAttachments.imageOnlyError });
+		} else if (file.isSensitive) {
+			void os.alert({ type: 'error', title: i18n.ts.cannotSelectSensitiveMedia, text: i18n.ts.cannotSelectSensitiveMediaDescription });
+		} else {
+			staged.stage(def, { id: file.id, url: file.url });
+		}
 	}
 
 	async function upload(): Promise<void> {
@@ -116,19 +126,22 @@ function imageSetting({ key, label, title, idKey, urlKey, aspectRatio, words, ap
 			read: () => $i?.[idKey] == null ? null : { id: $i[idKey], url: $i[urlKey] ?? '' },
 			write: image => updateAccount(patch(image)),
 		}),
-		federated: { patch },
+		federated: { patch, roleLimited: image => image != null },
+		enabled: () => canChoose() || staged.valueOf(def) != null,
 		applied,
 		aliases: words,
 		run: async ({ anchor } = {}) => {
 			await os.popupMenu([
 				{ type: 'label', text: title },
-				{ text: i18n.ts.upload, icon: 'ti ti-upload', action: upload },
-				{
-					text: i18n.ts.fromDrive, icon: 'ti ti-cloud',
-					action: async () => choose((await chooseDriveFile({ multiple: false, excludeSensitive: true })).at(0)),
-				},
+				...(canChoose() ? [
+					{ text: i18n.ts.upload, icon: 'ti ti-upload', action: upload },
+					{
+						text: i18n.ts.fromDrive, icon: 'ti ti-cloud',
+						action: async () => choose((await chooseDriveFile({ multiple: false, excludeSensitive: true })).at(0)),
+					},
+				] : []),
 				...(staged.valueOf(def) == null ? [] : [
-					{ type: 'divider' as const },
+					...(canChoose() ? [{ type: 'divider' as const }] : []),
 					{ text: i18n.ts.detach, icon: 'ti ti-circle-x', action: () => staged.stage(def, null) },
 				]),
 			], anchor);
@@ -214,7 +227,7 @@ const profile: SettingDef[] = [
 	setting<readonly AccountDecoration[]>({
 		key: 'avatarDecoration', page: 'account/profile', label: nav.avatarDecoration, kind: 'nav', resettable: false,
 		store: account('avatarDecorations', []) as SettingDef['store'],
-		federated: { patch: decorationPatch },
+		federated: { patch: decorationPatch, roleLimited: decorations => decorations.length > 0 },
 		aliases: aliases('avatarDecoration', i18n.ts.avatarDecorations, i18n.ts.decorate, 'avatar icon decoration'),
 		panel: panel(() => import('@/pages/settings-hub/panels/AvatarDecorationsPanel.vue')),
 	}),
@@ -277,7 +290,6 @@ async function changePassword(): Promise<void> {
 }
 
 async function regenerateToken(): Promise<void> {
-	if (!await settleAccountChanges()) return;
 	const { canceled } = await os.confirm({
 		type: 'warning',
 		title: i18n.ts.regenerateLoginToken,
@@ -286,6 +298,7 @@ async function regenerateToken(): Promise<void> {
 	if (canceled) return;
 	const auth = await os.authenticateDialog();
 	if (auth.canceled) return;
+	if (!await settleAccountChanges()) return;
 
 	const hideWaiting = os.waiting();
 	// トークンが消えるので、先に控えを取り終える
@@ -295,7 +308,8 @@ async function regenerateToken(): Promise<void> {
 		await signout(false);
 	} catch (err) {
 		hideWaiting();
-		alertApiError(err);
+		// このサーバーの API は、パスワードの誤りも内部のエラーとして返す
+		alertApiError(err, copy._errors.maybeWrongPassword);
 	}
 }
 
@@ -360,9 +374,8 @@ const security: SettingDef[] = [
 
 // #region アカウントの管理
 async function logout(title: string, leave: () => Promise<void>): Promise<void> {
-	if (!await settleAccountChanges()) return;
 	const { canceled } = await os.confirm({ type: 'warning', title, text: i18n.ts.logoutWillClearClientData });
-	if (!canceled) await leave();
+	if (!canceled && await settleAccountChanges()) await leave();
 }
 
 async function closeAccount(): Promise<void> {

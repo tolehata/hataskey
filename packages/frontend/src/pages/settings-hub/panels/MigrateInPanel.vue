@@ -65,7 +65,7 @@ async function save(): Promise<void> {
 	try {
 		const alsoKnownAs = aliases.value.map(alias => alias.trim()).filter(alias => alias !== '');
 		const sent = updateAccount({ alsoKnownAs });
-		os.promiseDialog(sent, null, alertApiError);
+		os.promiseDialog(sent, null, err => alertApiError(err));
 		await sent;
 	} catch {
 		return;

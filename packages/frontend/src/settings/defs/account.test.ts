@@ -282,7 +282,7 @@ describe('アイコンとバナーのメニュー', () => {
 	const action = (items: MenuItem[], text: string) => (items.find(item => 'text' in item && item.text === text && 'action' in item) as { action: () => unknown } | undefined)?.action;
 
 	test('ドライブから選ぶと、送らずにためる', async () => {
-		mocks.chooseDriveFile.mockResolvedValue([{ id: 'f1', url: 'https://example.test/f1' }]);
+		mocks.chooseDriveFile.mockResolvedValue([{ id: 'f1', url: 'https://example.test/f1', type: 'image/png' }]);
 		const anchor = window.document.createElement('button');
 		await def('avatar').run!({ anchor });
 		expect(mocks.os.popupMenu.mock.lastCall![1]).toBe(anchor);
@@ -296,7 +296,7 @@ describe('アイコンとバナーのメニュー', () => {
 		const [picked, cropped] = [new File([], 'a.png'), new File([], 'b.png')];
 		mocks.os.chooseFileFromPc.mockResolvedValue([picked]);
 		mocks.os.cropImageFile.mockResolvedValue(cropped);
-		mocks.os.launchUploader.mockResolvedValue([{ id: 'up', url: 'https://example.test/up' }]);
+		mocks.os.launchUploader.mockResolvedValue([{ id: 'up', url: 'https://example.test/up', type: 'image/webp' }]);
 		await action(await menu(key), i18n.ts.upload)!();
 		expect(mocks.os.cropImageFile).toHaveBeenCalledWith(picked, { aspectRatio });
 		expect(mocks.os.launchUploader).toHaveBeenLastCalledWith([cropped], { multiple: false });
@@ -313,6 +313,70 @@ describe('アイコンとバナーのメニュー', () => {
 		expect(staged.size.value).toBe(0);
 		await action(await menu('avatar'), i18n.ts.detach)!();
 		expect(staged.valueOf(def('avatar'))).toBeNull();
+	});
+});
+
+describe('サーバーが断る画像', () => {
+	const items = async (key: string): Promise<string[]> => {
+		await def(key).run!();
+		return (mocks.os.popupMenu.mock.lastCall![0] as MenuItem[]).flatMap(item => 'text' in item && 'action' in item ? [String(item.text)] : []);
+	};
+	const choose = async (key: string, file: object) => {
+		mocks.chooseDriveFile.mockResolvedValue([{ id: 'f1', url: 'https://example.test/f1', isSensitive: false, ...file }]);
+		await def(key).run!();
+		await (mocks.os.popupMenu.mock.lastCall![0] as { text?: string; action: () => unknown }[]).find(item => item.text === i18n.ts.fromDrive)!.action();
+	};
+
+	test.each(['avatar', 'banner'])('画像でない物とセンシティブな物は、ためずに知らせる（%s）', async key => {
+		await choose(key, { type: 'video/mp4' });
+		expect(mocks.os.alert.mock.lastCall![0]).toEqual({ type: 'error', text: '画像ファイルを選んでください。' });
+		await choose(key, { type: 'image/png', isSensitive: true });
+		expect(mocks.os.alert.mock.lastCall![0]).toEqual({ type: 'error', title: i18n.ts.cannotSelectSensitiveMedia, text: i18n.ts.cannotSelectSensitiveMediaDescription });
+		expect(mocks.os.alert).toHaveBeenCalledTimes(2);
+		expect(staged.size.value).toBe(0);
+	});
+
+	test('ロールで更新を許されていなければ、外すことだけができる', async () => {
+		$i.policies = { canUpdateBioMedia: false };
+		expect(await items('avatar')).toEqual([i18n.ts.detach]);
+		expect(def('avatar').enabled!()).toBe(true);
+		// 画像が無ければ、できることが無い
+		expect(def('banner').enabled!()).toBe(false);
+		$i.policies = { canUpdateBioMedia: true };
+		expect(def('banner').enabled!()).toBe(true);
+		expect(await items('banner')).toEqual([i18n.ts.upload, i18n.ts.fromDrive]);
+	});
+
+	test('ロールで断られたら、断られうる変更の名前を示す。自己紹介は断られない', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const fail = async () => {
+			const reply = server.defer();
+			const applying = changer.applyStaged();
+			reply.reject({ code: 'RESTRICTED_BY_ROLE', message: 'This feature is restricted by your role.', id: 'x' });
+			expect(await applying).toBe(false);
+			return changer.notice.value!.message;
+		};
+		await changer.change(def('name'), '新しい名前');
+		await changer.change(def('bio'), '自己紹介');
+		await changer.change(def('avatar'), { id: 'f1', url: 'https://example.test/f1' });
+		// 外すのは断られない
+		$i.bannerId = 'b1';
+		await changer.change(def('banner'), null);
+		expect(await fail()).toBe(`アイコン画像: ${i18n.ts.permissionDeniedErrorDescription}`);
+		await changer.change(def('avatarDecoration'), [{ id: 'd1', url: 'https://example.test/d1' }]);
+		expect(await fail()).toBe(`アイコン画像 / ${def('avatarDecoration').label}: ${i18n.ts.permissionDeniedErrorDescription}`);
+	});
+
+	test('ログアウトの前に反映して失敗したときも、理由を示す', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		await changer.change(def('avatar'), { id: 'f1', url: 'https://example.test/f1' });
+		mocks.os.actions.mockResolvedValue({ canceled: false, result: 'apply' });
+		const reply = server.defer();
+		const running = def('logout').run!();
+		reply.reject({ code: 'AVATAR_NOT_AN_IMAGE', message: 'x', id: 'x' });
+		await running;
+		expect(mocks.os.alert.mock.lastCall![0]).toEqual({ type: 'error', title: '反映できませんでした', text: 'アイコン画像: 画像ファイルを選んでください。' });
+		expect(mocks.signout).not.toHaveBeenCalled();
 	});
 });
 
@@ -369,6 +433,19 @@ describe('本人確認の要る操作', () => {
 		expect(JSON.stringify(mocks.os.alert.mock.calls)).not.toMatch(/secret-pass|123456/);
 	});
 
+	test('再生成の失敗：英語のままにせず、パスワードの誤りもありうることを示す', async () => {
+		// パスワードの誤りも、サーバー内部のエラーとして届く
+		mocks.api.mockRejectedValue({ message: 'Internal error occurred.', code: 'INTERNAL_ERROR', id: 'x' });
+		await def('regenToken').run!();
+		expect(mocks.os.alert.mock.lastCall![0]).toEqual({
+			type: 'error', title: i18n.ts.internalServerError,
+			text: `${i18n.ts.internalServerErrorDescription}\nパスワードが間違っている可能性もあります。`,
+		});
+		mocks.api.mockRejectedValue({ message: 'Rate limit exceeded.', code: 'RATE_LIMIT_EXCEEDED', id: 'x' });
+		await def('regenToken').run!();
+		expect(mocks.os.alert.mock.lastCall![0]).toEqual({ type: 'error', title: i18n.ts.cannotPerformTemporary, text: i18n.ts.cannotPerformTemporaryDescription });
+	});
+
 	test('閉鎖：確認・本人確認・送信・知らせ・ログアウトの順', async () => {
 		const order: string[] = [];
 		mocks.os.confirm.mockImplementation(async () => { order.push('confirm'); return { canceled: false }; });
@@ -412,10 +489,21 @@ describe('本人確認の要る操作', () => {
 		expect(mocks[call]).toHaveBeenCalledTimes(1);
 	});
 
-	test.each([['logout', 'signout'], ['logoutAll', 'signoutAll'], ['regenToken', 'signout']] as const)('反映していない変更があれば、%s の前にどうするかを聞く', async (key, call) => {
+	test.each([['logout', 'signout'], ['logoutAll', 'signoutAll'], ['regenToken', 'signout']] as const)('反映していない変更は、%s の確認と本人確認のあと、実行の直前に片付ける', async (key, call) => {
 		await changer.change(def('name'), '新しい名前');
+		mocks.os.confirm.mockResolvedValue({ canceled: true });
+		await def(key).run!();
+		expect(mocks.os.actions).not.toHaveBeenCalled();
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
+		if (key === 'regenToken') {
+			mocks.os.authenticateDialog.mockResolvedValueOnce({ canceled: true, result: undefined });
+			await def(key).run!();
+			expect(mocks.os.actions).not.toHaveBeenCalled();
+		}
+
 		mocks.os.actions.mockResolvedValue({ canceled: false, result: 'cancel' });
 		await def(key).run!();
+		expect(mocks.os.actions).toHaveBeenCalledTimes(1);
 		expect(mocks[call]).not.toHaveBeenCalled();
 		expect(mocks.api).not.toHaveBeenCalled();
 		expect(staged.size.value).toBe(1);
