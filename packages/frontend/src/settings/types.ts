@@ -1,0 +1,49 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import type { PREF_DEF } from '@/preferences/def.js';
+
+export type PrefKey = keyof typeof PREF_DEF;
+
+// どの UI で出すか（simple = Hataskey UI、s = UI S、c = クラシック、v = UI V、misskey = Misskey 標準）
+export type UiId = 'simple' | 's' | 'c' | 'v' | 'misskey';
+
+// 段階 2 で設計書 8 の残りを足す
+export type SettingKind = 'switch' | 'segment' | 'select' | 'action';
+
+// 変更のあとにすること
+export type SettingAfter = 'reload' | 'timeline' | 'notification';
+
+export type SettingStore<T> = {
+	/** Vue の computed の中で読むと追跡される */
+	get(): T;
+	/** 保存できなかったら reject する */
+	set(value: T): Promise<void>;
+	/** set(initial()) */
+	reset(): Promise<void>;
+	initial(): T;
+	/** 同期・アカウントごとの値のメニューに使う。無ければ空 */
+	prefKeys: readonly PrefKey[];
+};
+
+export type SettingDef<T = any> = {
+	key: string;
+	page: string;
+	label: string;
+	kind: SettingKind;
+	/** action は null */
+	store: SettingStore<T> | null;
+	options?: readonly { value: T; label: string }[];
+	after?: readonly SettingAfter[];
+	uis?: readonly UiId[];
+	origin?: 'hataskey' | 'cherrypick';
+	aliases?: readonly string[];
+	/** false なら出さない */
+	when?: () => boolean;
+	/** false なら押せない */
+	enabled?: () => boolean;
+	/** action の中身 */
+	run?: () => Promise<void>;
+};

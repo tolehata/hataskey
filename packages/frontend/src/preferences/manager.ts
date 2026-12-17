@@ -22,10 +22,12 @@ import { deepEqual } from '@/utility/deep-equal.js';
 //};
 
 type PREF = typeof PREF_DEF;
-type DefaultValues = {
+// 旗鯖fork: 設定画面の定義（src/settings）が値の型を使うため export する
+export type DefaultValues = {
 	[K in keyof PREF]: PREF[K]['default'] extends (...args: any) => infer R ? R : PREF[K]['default'];
 };
-type ValueOf<K extends keyof PREF> = DefaultValues[K];
+// 旗鯖fork: 設定画面の定義（src/settings）が値の型を使うため export する
+export type ValueOf<K extends keyof PREF> = DefaultValues[K];
 
 type Scope = Partial<{
 	server: string | null; // host
