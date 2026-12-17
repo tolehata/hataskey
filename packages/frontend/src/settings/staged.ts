@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { computed, readonly, ref, shallowReactive, shallowRef } from 'vue';
+import { computed, readonly, ref, shallowReactive, shallowRef, watch } from 'vue';
 import { finishSetting } from './finish.js';
 import { isSame } from './same.js';
 import { updateAccount } from './server-stores.js';
@@ -22,12 +22,18 @@ function isChanged({ def, value }: Entry): boolean {
 	return !isSame(patch(value), patch(def.store!.get()));
 }
 
-/** ためたあとに、ほかの端末で同じ値にした物は除く */
+/** 反映の途中で元の値へ戻した物と、ほかの端末で同じ値になった物は除く */
 const changed = computed(() => new Map([...entries].filter(([, entry]) => isChanged(entry))));
 
 const applying = ref(false);
 const error = shallowRef<unknown>(null);
 let running: Promise<boolean> | null = null;
+
+// 保存されている値と同じになった物は忘れる。残しておくと、ほかの端末で別の値に変えたときに、古い値がよみがえる。
+// 反映の途中は、送っている値がこれから保存されるので、終わるまで決められない
+watch(() => applying.value ? [] : [...entries.keys()].filter(key => !changed.value.has(key)), keys => {
+	for (const key of keys) entries.delete(key);
+}, { flush: 'sync' });
 
 async function send(): Promise<boolean> {
 	error.value = null;
@@ -41,7 +47,13 @@ async function send(): Promise<boolean> {
 		// 聞いている間に変えた物は、聞いていない値なので送らない
 		const sent = asked.filter(entry => entries.get(entry.def.key) === entry);
 		if (sent.length === 0) return false;
-		await updateAccount(Object.assign({}, ...sent.map(({ def, value }) => def.federated!.patch(value))));
+		try {
+			await updateAccount(Object.assign({}, ...sent.map(({ def, value }) => def.federated!.patch(value))));
+		} catch (err) {
+			// 保存はできていて（meUpdated が先に届く）、返事だけを受け取れなかったことがある
+			if (sent.some(isChanged)) throw err;
+			console.error(err);
+		}
 		for (const entry of sent) {
 			// 通信中に変えた物は、ためたまま残す
 			if (entries.get(entry.def.key) === entry) entries.delete(entry.def.key);
@@ -79,8 +91,7 @@ export const staged = {
 	/** 保存されている値に戻したら、ためた物から外す。値を持つ項目なら、kind は問わない */
 	stage(def: SettingDef, value: unknown): void {
 		if (def.store == null || def.federated == null) throw new Error(`Cannot stage the setting: ${def.key}`);
-		const entry = { def, value };
-		if (isChanged(entry)) entries.set(def.key, entry); else entries.delete(def.key);
+		entries.set(def.key, { def, value });
 	},
 	discard: (): void => entries.clear(),
 	/** まとめて 1 回で送る。送れたら true。失敗か、確認でキャンセルしたら、全部ためたまま false */

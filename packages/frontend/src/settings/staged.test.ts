@@ -97,6 +97,14 @@ describe('ためる', () => {
 		expect(staged.size.value).toBe(0);
 	});
 
+	test('ほかの端末で同じ値になった物は忘れる。そのあとで別の値になっても、よみがえらない', () => {
+		staged.stage(name, 'はたきゅう');
+		$i.name = 'はたきゅう';
+		$i.name = 'はたぼう';
+		expect(staged.size.value).toBe(0);
+		expect(staged.valueOf(name)).toBe('はたぼう');
+	});
+
 	test('action の中からもためられる', () => {
 		const avatar: SettingDef = {
 			key: 'avatar', page: 'a/b', label: 'アイコン', kind: 'action', store: account('avatarId'),
@@ -157,6 +165,72 @@ describe('反映', () => {
 		expect($i.name).toBe('はたきゅう');
 		expect([staged.valueOf(name), staged.valueOf(isCat)]).toEqual(['はたぼう', true]);
 		expect(staged.size.value).toBe(2);
+	});
+
+	test('通信中に元の値へ戻した物は、反映できたら、まだ反映していない変更として残す', async () => {
+		staged.stage(isCat, true);
+		const reply = server.defer();
+		const applying = staged.apply();
+		await wait(0);
+		await changer.change(isCat, false);
+		expect(staged.valueOf(isCat)).toBe(false);
+		reply.resolve();
+		expect(await applying).toBe(true);
+		expect($i.isCat).toBe(true);
+		expect(staged.valueOf(isCat)).toBe(false);
+		expect(staged.size.value).toBe(1);
+		expect(await staged.apply()).toBe(true);
+		expect(server.sent).toEqual([{ isCat: true }, { isCat: false }]);
+		expect($i.isCat).toBe(false);
+	});
+
+	test('通信中に元の値へ戻した物は、反映に失敗したら数えない。あとで値が変わっても、よみがえらない', async () => {
+		muteErrors();
+		staged.stage(isCat, true);
+		const reply = server.defer();
+		const applying = changer.applyStaged();
+		await wait(0);
+		staged.stage(isCat, false);
+		reply.reject(new Error('offline'));
+		expect(await applying).toBe(false);
+		// 選んだ値は保存されている値と同じなので、知らせることも無い
+		expect(changer.notice.value).toBeNull();
+		expect(staged.size.value).toBe(0);
+		$i.isCat = true;
+		expect(staged.size.value).toBe(0);
+		expect(staged.valueOf(isCat)).toBe(true);
+	});
+
+	test('保存した値が先に届いて（meUpdated）、返事だけが失敗したら、反映できたことにする', async () => {
+		muteErrors();
+		const applied = vi.fn();
+		staged.stage(name, 'はたきゅう');
+		staged.stage({ ...isCat, applied }, true);
+		const reply = server.defer();
+		const applying = changer.applyStaged();
+		await wait(0);
+		Object.assign($i, { name: 'はたきゅう', isCat: true });
+		reply.reject(new Error('timeout'));
+		expect(await applying).toBe(true);
+		expect(staged.error.value).toBeNull();
+		expect(staged.size.value).toBe(0);
+		expect(applied.mock.calls).toEqual([[true]]);
+		expect(changer.notice.value).toMatchObject({ kind: 'saved', message: '反映しました' });
+	});
+
+	test('その場の保存と重ならない。先の通信が失敗しても、次を送る', async () => {
+		muteErrors();
+		const reply = server.defer();
+		const saving = changer.change(lang, 'en');
+		await wait(800);
+		staged.stage(name, 'はたきゅう');
+		const applying = staged.apply();
+		await wait(0);
+		expect(server.sent).toEqual([{ lang: 'en' }]);
+		reply.reject(new Error('offline'));
+		expect(await applying).toBe(true);
+		await saving;
+		expect(server.sent).toEqual([{ lang: 'en' }, { name: 'はたきゅう' }]);
 	});
 
 	test.each([

@@ -52,6 +52,7 @@ vi.mock('@/router.js', async () => {
 const { DI } = await import('@/di.js');
 const { Nirax } = await import('@/lib/nirax.js');
 const { hasShownRows, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { i18n } = await import('@/i18n.js');
 const { serverStore } = await import('@/settings/server-stores.js');
 const { staged } = await import('@/settings/staged.js');
 const { shouldSuggestReload, suggestReload } = await import('@/utility/reload-suggest.js');
@@ -276,6 +277,7 @@ describe('設定の外へ', () => {
 	test('ホームの「以前の設定画面」を押すと、切り替えを頼む', async () => {
 		await mount('/settings');
 		button('以前の設定画面').click();
+		await settle();
 		expect(openPrevious).toHaveBeenCalledTimes(1);
 	});
 });
@@ -602,6 +604,53 @@ describe('再読み込みの知らせ', () => {
 		await settle();
 		expect(reloadButtons()).toHaveLength(1);
 		reloadButtons()[0].click();
+		await settle();
+		expect(mocks.unisonReload).toHaveBeenCalledTimes(1);
+	});
+
+	test('ためた変更があれば、聞いてから再読み込みする。ブラウザーの確認は重ねない', async () => {
+		remake('imgNewTab', { federated: { patch: (value: boolean) => ({ isCat: value }) } });
+		const warned = vi.fn();
+		mocks.unisonReload.mockImplementationOnce(() => warned(!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))));
+		await mount('/settings/timeline/media', { inWindow: true });
+		toggle('imgNewTab').click();
+		suggestReload();
+		await nextTick();
+		reloadButtons()[0].click();
+		await settle();
+		expect(mocks.actions).toHaveBeenCalledTimes(1);
+		expect(mocks.unisonReload).not.toHaveBeenCalled();
+		expect(staged.size.value).toBe(1);
+		mocks.actions.mockResolvedValue({ canceled: false, result: 'discard' });
+		reloadButtons()[0].click();
+		await settle();
+		expect(warned.mock.calls).toEqual([[false]]);
+	});
+
+	test('保存の途中なら、終わってから再読み込みする。失敗したら再読み込みせず、知らせる', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const replies: PromiseWithResolvers<void>[] = [];
+		remake('imgNewTab', { store: serverStore({ read: () => false, write: () => {
+			const reply = Promise.withResolvers<void>();
+			replies.push(reply);
+			return reply.promise;
+		} }) });
+		await mount('/settings/timeline/media', { inWindow: true });
+		suggestReload();
+		await nextTick();
+		toggle('imgNewTab').click();
+		reloadButtons()[0].click();
+		await settle();
+		expect(mocks.unisonReload).not.toHaveBeenCalled();
+		replies[0].reject(new Error('offline'));
+		await settle();
+		expect(mocks.unisonReload).not.toHaveBeenCalled();
+		expect(root.querySelector('[role="alert"]')!.textContent).toContain('保存できませんでした');
+		toggle('imgNewTab').click();
+		reloadButtons()[0].click();
+		await settle();
+		replies[1].resolve();
+		await settle();
 		expect(mocks.unisonReload).toHaveBeenCalledTimes(1);
 	});
 
@@ -821,6 +870,51 @@ test('保存の途中で離れたあとに失敗したら、ダイアログで�
 	expect(mocks.alert).toHaveBeenCalledTimes(1);
 	expect(mocks.alert.mock.lastCall![0]).toMatchObject({ type: 'error', title: '保存できませんでした', text: settingDefs.get('imgNewTab')!.label });
 	unmount = () => {};
+});
+
+test('離れたあとに続けて失敗した物は、1 枚のダイアログにまとめる。開いている間に失敗した物は、閉じてから出す', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	const keys = ['imgNewTab', 'mediaGrid', 'nativePlayer'];
+	const labels = keys.map(key => settingDefs.get(key)!.label);
+	const replies = keys.map(() => Promise.withResolvers<void>());
+	keys.forEach((key, i) => remake(key, { store: serverStore({ read: () => false, write: () => replies[i].promise }) }));
+	const closed = Promise.withResolvers<void>();
+	mocks.alert.mockReturnValueOnce(closed.promise);
+	await mount('/settings/timeline/media');
+	for (const key of keys) toggle(key).click();
+	unmount();
+	unmount = () => {};
+	replies[0].reject(new Error('offline'));
+	replies[1].reject(new Error('offline'));
+	await settle();
+	expect(mocks.alert.mock.calls).toEqual([[{ type: 'error', title: '保存できませんでした', text: `${labels[0]}\n${labels[1]}` }]]);
+	replies[2].reject(new Error('offline'));
+	await settle();
+	expect(mocks.alert).toHaveBeenCalledTimes(1);
+	closed.resolve();
+	await settle();
+	expect(mocks.alert.mock.calls.slice(1)).toEqual([[{ type: 'error', title: '保存できませんでした', text: labels[2] }]]);
+});
+
+test('離れたあとに、反映とその場の保存の両方が失敗したら、どちらの理由も 1 枚に出す', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	const reply = Promise.withResolvers<void>();
+	remake('imgNewTab', { federated: { patch: (value: boolean) => ({ isCat: value }) } });
+	remake('mediaGrid', { store: serverStore({ read: () => false, write: () => reply.promise }) });
+	await mount('/settings/timeline/media');
+	mocks.misskeyApi.mockReset().mockImplementation(() => reply.promise);
+	toggle('imgNewTab').click();
+	toggle('mediaGrid').click();
+	await settle();
+	button('反映').click();
+	unmount();
+	unmount = () => {};
+	reply.reject(Object.assign(new Error(), { code: 'RATE_LIMIT_EXCEEDED' }));
+	await settle();
+	expect(mocks.alert).toHaveBeenCalledTimes(1);
+	const { title, text } = mocks.alert.mock.lastCall![0];
+	expect(title).toBe('保存できませんでした');
+	expect(text.split('\n').sort()).toEqual([settingDefs.get('mediaGrid')!.label, `反映できませんでした: ${i18n.ts.cannotPerformTemporaryDescription}`].sort());
 });
 
 test('どの UI でも、空のページと、見出しだけのまとまりを出さない', async () => {

@@ -20,7 +20,7 @@ vi.mock('@/utility/reload-suggest.js', () => ({ suggestReload: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (...args: [string, object]) => (holder.server as ReturnType<typeof createAccountServer>).api(args[0], args[1] as Record<string, unknown>) }));
 vi.mock('@/store.js', async () => (await import('./test-fixtures.js')).storeModule());
 
-const { account, accountNot, flushAccount, local, pizzax, serverSaving, serverStore } = await import('./server-stores.js');
+const { account, accountNot, finishSaving, flushAccount, local, pizzax, serverSaving, serverStore } = await import('./server-stores.js');
 const { createSettingChanger } = await import('./change.js');
 const { updateCurrentAccount } = await import('@/accounts.js');
 const { store } = await import('@/store.js');
@@ -171,6 +171,35 @@ describe('account', () => {
 		expect(server.sent).toEqual([{ lang: 'en' }, { noCrawle: true }]);
 	});
 
+	test('finishSaving は、待っている物をすぐに送り、通信中の物も終わるまで待つ', async () => {
+		expect(await finishSaving()).toBe(true);
+		const replies = [server.defer(), server.defer()];
+		account('lang').set('en');
+		flushAccount();
+		account('noCrawle').set(true);
+		const done = vi.fn();
+		finishSaving().then(done);
+		replies[0].resolve();
+		await wait(0);
+		expect(server.sent).toEqual([{ lang: 'en' }, { noCrawle: true }]);
+		expect(done).not.toHaveBeenCalled();
+		replies[1].resolve();
+		await wait(0);
+		expect(done.mock.calls).toEqual([[true]]);
+	});
+
+	test('finishSaving は、1 つでも失敗したら false。前の失敗は数えない', async () => {
+		const reply = server.defer();
+		account('lang').set('en').catch(() => {});
+		const finishing = finishSaving();
+		await wait(0);
+		reply.reject(new Error('offline'));
+		expect(await finishing).toBe(false);
+		account('noCrawle').set(true);
+		expect(await finishSaving()).toBe(true);
+		await account('lang').set('ja');
+	});
+
 	test('値が無ければ fallback を見せる', async () => {
 		expect(account('showUtageSuccessCount', true).get()).toBe(true);
 		$i.showUtageSuccessCount = false;
@@ -202,6 +231,43 @@ describe('変更の受け口を通したとき', () => {
 		expect(server.sent).toEqual([{ lang: 'en' }, { lang: 'en' }]);
 		expect(lang.store!.get()).toBe('en');
 		expect(changer.notice.value?.kind).toBe('saved');
+	});
+
+	test.each([false, true])('失敗して、戻す通信も失敗したら、サーバーの値を見せる（反転 %s）', async not => {
+		muteErrors();
+		const def = { ...item('noCrawle'), store: not ? accountNot('noCrawle') : account('noCrawle') } as SettingDef;
+		const replies = [server.defer(), server.defer()];
+		const before = def.store!.get();
+		const changing = changer.change(def, !before);
+		await wait(800);
+		// 通信の間に、ほかの端末で変えた値が届く
+		$i.noCrawle = true;
+		replies[0].reject(new Error('offline'));
+		await wait(800);
+		expect(server.sent).toHaveLength(2);
+		replies[1].reject(new Error('offline'));
+		await changing;
+		expect(def.store!.get()).toBe(!not);
+		$i.noCrawle = false;
+		expect(def.store!.get()).toBe(not);
+	});
+
+	test('戻す通信が失敗しても、その間に変えた新しい値は見せたままにする', async () => {
+		muteErrors();
+		const lang = item('lang');
+		const replies = [server.defer(), server.defer()];
+		const changes = [changer.change(lang, 'en')];
+		await wait(800);
+		$i.lang = 'de';
+		replies[0].reject(new Error('offline'));
+		await wait(800);
+		changes.push(changer.change(lang, 'fr'));
+		replies[1].reject(new Error('offline'));
+		await wait(0);
+		expect(lang.store!.get()).toBe('fr');
+		await wait(800);
+		await Promise.all(changes);
+		expect($i.lang).toBe('fr');
 	});
 
 	test('同じ項目を 2 回変え、1 回目の通信が失敗しても、あとの値が残り、失敗とは知らせない', async () => {

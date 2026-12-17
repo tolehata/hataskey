@@ -191,7 +191,10 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 				}
 				item.saved = { ...before, op, unapplied: false };
 				// 戻す書き込みも失敗することがある。端末の値はもう戻っていて、失敗も知らせるので、通知は足さない
-				const restoring = attempt(before.restore).catch(err => console.error(err));
+				const restoring = attempt(before.restore).catch(err => {
+					console.error(err);
+					store.showSaved?.();
+				});
 				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, retry: next(write, value, kind) });
 				if (before.unapplied) applied(def, before.value);
 				await restoring;
@@ -234,7 +237,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		if (ok) {
 			revision.value++;
 			showSaved(STAGED, { id, kind: 'saved', label, message: i18n.ts._hata._settingsHub._save.applied });
-		} else if (staged.error.value != null) {
+		} else if (staged.error.value != null && staged.size.value > 0) {
 			// 帯に「反映」が残るので、「再試行」は付けない
 			const reason = reasonOf(staged.error.value);
 			const failed = i18n.ts._hata._settingsHub._save.failed;

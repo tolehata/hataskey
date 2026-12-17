@@ -34,6 +34,8 @@ export type SettingStore<T> = {
 	 * 返した関数も set と同じで、端末の値は呼んだ時点で戻り、保存できなければ reject する
 	 */
 	snapshot(): () => Promise<void>;
+	/** 失敗した値を戻すこともできなかったときに、見せている値を捨てて、保存されている値を見せる。端末の値を直に見せる物には要らない */
+	showSaved?(): void;
 	/** 同期・アカウントごとの値のメニューに使う。無ければ空 */
 	prefKeys: readonly PrefKey[];
 };

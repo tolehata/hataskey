@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { isSame } from './same.js';
 import type * as Misskey from 'cherrypick-js';
 import type { AccountPatch, SettingStore } from './types.js';
@@ -20,6 +20,8 @@ type BooleanAccountKey = { [K in AccountKey]-?: Me[K] extends boolean ? K : neve
 const ACCOUNT_DELAY_MS = 800;
 
 const running = ref(0);
+/** これまでに失敗した保存の数 */
+let failed = 0;
 
 /** サーバーへの保存を待っているか、通信中 */
 export const serverSaving = computed(() => running.value > 0);
@@ -28,6 +30,9 @@ async function counted(write: () => Promise<void>): Promise<void> {
 	running.value++;
 	try {
 		await write();
+	} catch (err) {
+		failed++;
+		throw err;
 	} finally {
 		running.value--;
 	}
@@ -35,7 +40,7 @@ async function counted(write: () => Promise<void>): Promise<void> {
 
 /**
  * 保存できるまでの間も、新しい値を先に見せる保存先。その間に read の値が変わっても（meUpdated など）、見せる値は変わらない。
- * 失敗しても見せる値は残す（戻すのは呼び出し側。change.ts）。write は、read が新しい値を返すようにしてから終わる
+ * 失敗しても見せる値は残す（戻すのは呼び出し側。change.ts。戻せなければ showSaved を呼ぶ）。write は、read が新しい値を返すようにしてから終わる
  */
 function overlaid<T>({ read, write, initial }: { read: () => T; write: (value: T) => Promise<void>; initial?: () => T }): SettingStore<T> {
 	const overlay = shallowRef<{ value: T } | null>(null);
@@ -65,6 +70,8 @@ function overlaid<T>({ read, write, initial }: { read: () => T; write: (value: T
 			const before = self.get();
 			return () => self.set(before);
 		},
+		// あとから変えた値を送っている間は、そちらを見せておく
+		showSaved: () => { if (writing === 0) overlay.value = null; },
 		prefKeys: [],
 	};
 	return self;
@@ -92,8 +99,7 @@ const IMAGE_KEYS: Partial<Record<string, readonly (keyof Me)[]>> = {
 	bannerId: ['bannerUrl', 'bannerBlurhash'],
 };
 
-/** i/update を 1 回送り、送った値だけを手元のアカウントに入れる。ほかの値は、別の保存が先に変えていることがあるので触らない */
-export async function updateAccount(patch: AccountPatch): Promise<void> {
+async function sendUpdate(patch: AccountPatch): Promise<void> {
 	const me = await misskeyApi('i/update', patch) as Partial<Record<string, unknown>>;
 	// 空や既定の値は返事に載らないことがある（makeNotesHiddenBefore など）ので、そのときは送った値を使う
 	const next: Record<string, unknown> = { ...patch };
@@ -101,6 +107,21 @@ export async function updateAccount(patch: AccountPatch): Promise<void> {
 		if (key in me) next[key] = me[key];
 	}
 	updateCurrentAccount(next as Partial<Me>);
+}
+
+let lastUpdate: Promise<void> | null = null;
+
+/**
+ * i/update を 1 回送り、送った値だけを手元のアカウントに入れる。ほかの値は、別の保存が先に変えていることがあるので触らない。
+ * サーバーは、送らなかった名前や自己紹介も読んで絵文字とタグを作り直すので、重ねると古い物で上書きされうる。前の結果を待ってから送る
+ */
+export function updateAccount(patch: AccountPatch): Promise<void> {
+	const current = lastUpdate == null ? sendUpdate(patch) : lastUpdate.then(() => sendUpdate(patch));
+	const settled = current.catch(() => {}).then(() => {
+		if (lastUpdate === settled) lastUpdate = null;
+	});
+	lastUpdate = settled;
+	return current;
 }
 
 // #region アカウントの値をまとめて送る
@@ -147,6 +168,18 @@ export function flushAccount(): void {
 	due = true;
 	if (!sending) sendQueued();
 }
+
+/** 待っている変更をすぐに送り、保存が全部終わるのを待つ。その間に 1 つでも失敗したら false */
+export async function finishSaving(): Promise<boolean> {
+	const before = failed;
+	flushAccount();
+	if (serverSaving.value) {
+		await new Promise<void>(resolve => {
+			watch(serverSaving, () => resolve(), { once: true });
+		});
+	}
+	return failed === before;
+}
 // #endregion
 
 /** 自分のアカウントの値（i/update）。続けて変えた物は、ほかの項目もまとめて 1 回で送る。fallback は、値が無いときの値 */
@@ -169,6 +202,7 @@ export function accountNot(key: BooleanAccountKey): SettingStore<boolean> {
 		reset: () => self.set(self.initial()),
 		initial: () => !inner.initial(),
 		snapshot: () => inner.snapshot(),
+		showSaved: () => inner.showSaved?.(),
 		prefKeys: [],
 	};
 	return self;

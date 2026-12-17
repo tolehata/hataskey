@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
-					<button type="button" class="_button" :class="$style.reloadButton" @click="unisonReload()">
+					<button type="button" class="_button" :class="$style.reloadButton" @click="reload">
 						<i class="ti ti-refresh" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.reload }}
 					</button>
 					<button type="button" class="_button" :class="[$style.reloadButton, $style.reloadSkip]" :aria-label="i18n.ts.skip" :title="i18n.ts.skip" @click="skipReload">
@@ -50,6 +50,7 @@ import HubPage from './HubPage.vue';
 import HubSearchButton from './HubSearchButton.vue';
 import HubSearchPanel from './HubSearchPanel.vue';
 import HubTray from './HubTray.vue';
+import { alertFailure } from './failure-alert.js';
 import { HUB_HOME, hubPageAt, hubPanelAt, hubPath, isHubPath, parseHubPath } from './hub-route.js';
 import { hubScroll } from './hub-scroll.js';
 import { hubProductVars } from './product-vars.js';
@@ -64,12 +65,11 @@ import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
-import * as os from '@/os.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import { settingCategories } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
-import { flushAccount } from '@/settings/server-stores.js';
+import { finishSaving, flushAccount } from '@/settings/server-stores.js';
 import { staged } from '@/settings/staged.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
@@ -89,8 +89,8 @@ const mainEl = useTemplateRef('mainEl');
 /** この画面が見えていない */
 let away = false;
 const changer = createSettingChanger({
-	onFailed: ({ label, message }) => {
-		if (away) os.alert({ type: 'error', title: message ?? i18n.ts._hata._settingsHub._toast.failed, text: label });
+	onFailed: notice => {
+		if (away) alertFailure(notice);
 	},
 });
 provide(settingChangerKey, changer);
@@ -205,7 +205,12 @@ function exit(): void {
 const { confirmLeave } = useStagedLeave(router, changer.applyStaged);
 
 async function openPrevious(): Promise<void> {
-	if (staged.size.value === 0 || await confirmLeave()) emit('openPrevious');
+	if (await confirmLeave()) emit('openPrevious');
+}
+
+/** ためた変更と保存の途中の変更を片付けてから、読み込み直す。保存に失敗したら、知らせを見せるために残る */
+async function reload(): Promise<void> {
+	if (await confirmLeave() && await finishSaving()) unisonReload();
 }
 // #endregion
 
