@@ -16865,6 +16865,7 @@ _hata:
       elsewhereUnlinkedLead: "無法確認此操作是在此瀏覽器中開始的。請從登入畫面再次使用 Concrnt 確認。"
       openSignin: "開啟登入畫面"
       elsewhereUnlinkedNote: "如果是在其他瀏覽器中開始的，使用「在其他裝置上核准」即可在原來的畫面繼續。"
+      unavailable: "此伺服器目前無法使用 Concrnt 登入。"
       landingExpired: "該確認已過期或已被使用。請從登入重新開始。"
       accountAdded: "已新增帳號"
       # 凍結

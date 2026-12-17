@@ -349,7 +349,6 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 	test.each([
 		['通信の失敗', new TypeError('network')],
 		['回数の制限', { id: RATE_LIMIT }],
-		['許可されていない', { id: UNAVAILABLE }],
 	])('始められないとき（%s）は「確認を開始できませんでした」を出す', async (_, error) => {
 		mocks.api['signin-with-concrnt/start'] = () => { throw error; };
 		const { container } = await openConcrnt();
@@ -397,10 +396,32 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 		expect(mocks.alert).not.toHaveBeenCalled();
 	});
 
-	test.each([UNAVAILABLE])('待っている間のエラー %s も同じ画面で終わる', async id => {
-		const { container } = await openConcrnt({}, [{ id }]);
-		expect(has(container, copy.startFailed)).toBe(true);
+	test.each(['始めるとき', '待っている間', '二要素認証', 'パスキーの再試行'])('%sに許可が切られていたら、利用できないことだけを知らせ、「もう一度」は出さない', async when => {
+		const off = () => { throw apiError(UNAVAILABLE); };
+		if (when === '始めるとき') mocks.api['signin-with-concrnt/start'] = off;
+		mocks.api['signin-with-concrnt/second-factor'] = when === 'パスキーの再試行' ? () => { throw apiError(WRONG_PASSKEY); } : off;
+		mocks.api['signin-with-concrnt/second-factor-challenge'] = off;
+		mocks.webauthn.get.mockResolvedValue({ toJSON: () => ({ id: 'cred' }) });
+		const second = { status: 'second-factor', proofToken: 'SF-SECRET', returnTo: '/', mode: 'switch' };
+		const { container } = await openConcrnt({}, when === '待っている間' ? [{ id: UNAVAILABLE }] : when === '二要素認証' ? [second] : when === 'パスキーの再試行' ? [{ ...second, authRequest: { challenge: 'c' } }] : []);
+		if (when === '二要素認証') await typeAndSubmit(container, '123456');
+		if (when === 'パスキーの再試行') {
+			await settle();
+			mocks.alert.mockClear();
+			button(container, i18n.ts.retry).click();
+			await settle();
+		}
+		expect(has(container, copy.unavailable)).toBe(true);
+		expect(window.document.activeElement?.textContent).toBe(copy.unavailable);
+		expect(has(container, copy.startFailed)).toBe(false);
+		expect([...container.querySelectorAll('button')].map(b => b.textContent?.trim())).toEqual([i18n.ts.goBack]);
 		expect(mocks.alert).not.toHaveBeenCalled();
+		const polls = countOf('signin-with-concrnt/status');
+		await settle(5000);
+		expect(countOf('signin-with-concrnt/status')).toBe(polls);
+		button(container, i18n.ts.goBack).click();
+		await settle();
+		expect(container.querySelector('[data-cy-signin-page-input]')).not.toBeNull();
 	});
 
 	test('凍結されたアカウントは今の案内を出し、最初の画面に戻す', async () => {
@@ -910,6 +931,7 @@ describe('MkSignin.concrnt の画面', () => {
 		['expired', { kind: 'expired' }, copy.expiredTitle, [copy.retry, i18n.ts.goBack]],
 		['denied', { kind: 'denied' }, copy.refusedTitle, [copy.retry, i18n.ts.goBack]],
 		['start-failed', { kind: 'start-failed' }, null, [copy.retry, i18n.ts.goBack]],
+		['unavailable', { kind: 'unavailable' }, null, [i18n.ts.goBack]],
 		['trouble', { kind: 'trouble' }, copy.trouble, [copy.passwordLogin, copy.forgotPassword, i18n.ts.goBack]],
 		['unlinked application', { kind: 'unlinked', proof: handed, registration: 'application' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, copy.applyChoice + copy.applyChoiceSub, i18n.ts.goBack]],
 		['unlinked open', { kind: 'unlinked', proof: handed, registration: 'open' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, copy.registerChoice + copy.registerChoiceSub, i18n.ts.goBack]],
@@ -925,7 +947,7 @@ describe('MkSignin.concrnt の画面', () => {
 		await settle();
 		expect(container.querySelector('h2')?.textContent?.trim() ?? null).toBe(title);
 		expect([...container.querySelectorAll('button')].map(b => b.textContent?.replace(/\s+/gu, ''))).toEqual(buttons.map(b => b.replace(/\s+/gu, '')));
-		expect(window.document.activeElement?.textContent?.trim()).toBe(title ?? (view.kind === 'landing-expired' ? copy.landingExpired : copy.startFailed));
+		expect(window.document.activeElement?.textContent?.trim()).toBe(title ?? (view.kind === 'landing-expired' ? copy.landingExpired : view.kind === 'unavailable' ? copy.unavailable : copy.startFailed));
 	});
 
 	test.each([

@@ -647,7 +647,11 @@ function onConcrntError(err: unknown): void {
 			showConcrnt({ kind: 'expired' });
 			break;
 		}
-		// 回数の制限・許可されていないなど。「時間をおいて、もう一度お試しください。」で終える
+		case 'b15a57c7-50dd-474d-a475-1e964d32878b': { // CONCRNT_SIGNIN_UNAVAILABLE
+			showConcrnt({ kind: 'unavailable' });
+			break;
+		}
+		// 回数の制限など。「時間をおいて、もう一度お試しください。」で終える
 		default: showConcrnt({ kind: 'start-failed' });
 	}
 }

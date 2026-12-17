@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.content">
 				<div v-if="screen.kind === 'loading'" :class="$style.loading"><MkLoading/></div>
 				<MkSignin v-else-if="screen.kind === 'signin'" ref="signin" :concrntMode="mode" :concrntResume="screen.resume" @login="finish" @signupToAdd="signupToAdd" @signupClosed="onSignupClosed"/>
-				<!-- ここに出すのは、確かめられない・期限切れ・失敗の画面だけ。ほかの画面は MkSignin が出す -->
+				<!-- ここに出すのは、確かめられない・期限切れ・失敗・利用できない画面だけ。ほかの画面は MkSignin が出す -->
 				<XConcrnt v-else :view="screen.view" @back="leave('/')" @decline="leave('/')" @confirm="confirm" @retry="onRetry"/>
 			</div>
 		</div>
@@ -128,9 +128,12 @@ function onError(err: unknown, send: () => Promise<Result>): void {
 			break;
 		}
 		case '22d05606-fbcf-421a-a2db-b32610dcfd1b': // 回数の制限（ログインの API）
-		case 'd5826d14-3982-4d2e-8011-b9e9f02499ef': // 回数の制限（ふつうの API）
-		case 'b15a57c7-50dd-474d-a475-1e964d32878b': { // CONCRNT_SIGNIN_UNAVAILABLE
+		case 'd5826d14-3982-4d2e-8011-b9e9f02499ef': { // 回数の制限（ふつうの API）
 			offerResend(send);
+			break;
+		}
+		case 'b15a57c7-50dd-474d-a475-1e964d32878b': { // CONCRNT_SIGNIN_UNAVAILABLE
+			screen.value = { kind: 'view', view: { kind: 'unavailable' } };
 			break;
 		}
 		default: {

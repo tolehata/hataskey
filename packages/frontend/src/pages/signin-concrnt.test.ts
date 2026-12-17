@@ -610,7 +610,6 @@ describe('失敗', () => {
 	test.each([
 		['通信の失敗', new TypeError('network')],
 		['回数の制限', apiError(RATE_LIMIT)],
-		['許可されていない', apiError(UNAVAILABLE)],
 	])('%s は、もう一度確認するで同じ内容を送り直せる', async (_, error) => {
 		const container = await land(error);
 		expect(has(container, copy.startFailed)).toBe(true);
@@ -621,6 +620,17 @@ describe('失敗', () => {
 		expect(sent).toHaveLength(2);
 		expect(sent[1]).toEqual(sent[0]);
 		expect(mocks.login).toHaveBeenCalledOnce();
+	});
+
+	test('許可が切られていたら、利用できないことを知らせ、送り直しは出さない。「戻る」で / へ移る', async () => {
+		const container = await land(apiError(UNAVAILABLE));
+		expect(has(container, copy.unavailable)).toBe(true);
+		expect(has(container, copy.startFailed)).toBe(false);
+		expect([...container.querySelectorAll('button')].map(b => b.textContent?.trim()).filter(Boolean)).toEqual([i18n.ts.goBack]);
+		button(container, i18n.ts.goBack).click();
+		await settle();
+		expect(replace).toHaveBeenCalledExactlyOnceWith('/');
+		expect(callsOf('signin-with-concrnt/exchange')).toHaveLength(1);
 	});
 
 	test.each([

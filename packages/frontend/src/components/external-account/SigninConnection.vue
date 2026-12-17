@@ -92,7 +92,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button v-if="moveProof" type="button" class="hy-secondary" @click="openMove">{{ copy.moveAction }}</button>
 					</div>
 				</template>
-				<div v-else class="connection-actions">
+				<div v-else-if="linked || !unavailable" class="connection-actions">
 					<button v-if="linked" ref="mainButton" type="button" class="hy-secondary connection-danger" @click="openPassword('unlink')"><i class="ti ti-unlink" aria-hidden="true"></i>{{ copy.unlinkAction }}</button>
 					<button v-else ref="mainButton" type="button" class="hy-primary" @click="openPassword('password')"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button>
 				</div>
@@ -186,6 +186,8 @@ const handoff = shallowRef<Misskey.entities.ConcrntProof | null>(null);
 /** 連携先を変更するための引換券と、その ID */
 const moveProof = shallowRef<Misskey.entities.ConcrntProof | null>(null);
 const moveBlocked = ref(false);
+/** 開いている間に、サーバーで許可が切られた。連携はできないので「連携する」を出さない */
+const unavailable = ref(false);
 /** 承認した ID と連携するための引換券。だれの ID かを見て「連携する」を押すまで、連携しない */
 const linkProof = shallowRef<Misskey.entities.ConcrntProof | null>(null);
 let linkProofTimer: number | null = null;
@@ -268,6 +270,7 @@ function setStep(next: Step): void {
 	}
 	if (next !== 'handoff') handoff.value = null;
 	dropLinkProof();
+	unavailable.value = false;
 	backupCode.value = false;
 	busy.value = false;
 	error.value = '';
@@ -358,6 +361,14 @@ function showIdleError(message: string): void {
 	void focus(mainButton);
 }
 
+/** 許可が切られた。引き継いだ ID は、入に戻ったときのために残す */
+function showUnavailable(): void {
+	setStep('idle');
+	unavailable.value = true;
+	error.value = copy.unavailable;
+	void focus(cardTitle);
+}
+
 function cancel(): void {
 	if (step.value === 'handoff') clearPendingLink();
 	setStep('idle');
@@ -375,7 +386,6 @@ function messageOf(err: unknown, atStart: boolean): string {
 		case INCORRECT_PASSWORD: return i18n.ts.incorrectPassword;
 		case INCORRECT_TOTP: return i18n.ts.incorrectTotp;
 		case RATE_LIMIT: return i18n.ts.rateLimitExceeded;
-		case UNAVAILABLE: return copy.startFailed;
 		case undefined: return atStart ? copy.startFailed : settingsCopy.actionFailed;
 		default: return settingsCopy.actionFailed;
 	}
@@ -440,6 +450,7 @@ function onResult(result: Exclude<LinkStatus, { status: 'pending' }>): void {
 function onApprovalError(err: unknown): void {
 	const errId = errorIdOf(err);
 	if (errId === ALREADY_HAS_LINK) void showExisting();
+	else if (errId === UNAVAILABLE) showUnavailable();
 	else if (approval.request.value == null) showFormError(err, true); // link-start の失敗
 	else if (errId === REQUEST_EXPIRED) showExpired();
 	else showIdleError(messageOf(err, true));
@@ -488,8 +499,10 @@ async function linkHandoff(body: { password: string; token?: string; proofToken:
 			case INCORRECT_PASSWORD:
 			case INCORRECT_TOTP:
 			case RATE_LIMIT:
-			case UNAVAILABLE:
 				showFormError(err);
+				break;
+			case UNAVAILABLE:
+				showUnavailable();
 				break;
 			case PROOF_EXPIRED:
 				clearPendingLink();
@@ -522,6 +535,9 @@ async function decide(): Promise<void> {
 		switch (errorIdOf(err)) {
 			case MOVE_FORBIDDEN:
 				showTaken(null, true);
+				break;
+			case UNAVAILABLE:
+				showUnavailable();
 				break;
 			case PROOF_EXPIRED:
 				showIdleError(copy.applyTicketExpired);

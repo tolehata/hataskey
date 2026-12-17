@@ -477,7 +477,6 @@ describe('連携する', () => {
 
 	test.each([
 		['通信の失敗', () => { throw new TypeError('Failed to fetch'); }, copy.startFailed],
-		['許可が切られた', fail(ERR.unavailable), copy.startFailed],
 		['回数の制限', fail(ERR.rateLimit), i18n.ts.rateLimitExceeded],
 		['知らないエラー', fail('00000000-0000-0000-0000-000000000000'), i18n.ts._hata._concrnt._settings.actionFailed],
 	])('始められなければ、同じ画面で知らせる：%s', async (_, handler, message) => {
@@ -503,6 +502,30 @@ describe('連携する', () => {
 		expect(second?.textContent).toBe(first?.textContent);
 		expect(second).not.toBe(first);
 		expect(window.document.activeElement).toBe(password(root));
+	});
+
+	test.each(['始めるとき', '承認待ち', 'ID の確認', '連携先の変更', '引き継いだ ID'])('%sに許可が切られていたら、利用できないことを知らせ、できない「連携する」は出さない', async when => {
+		const off = fail(ERR.unavailable);
+		mocks.api[START] = when === '始めるとき' ? off : request;
+		mocks.api[STATUS] = when === '承認待ち' ? off : () => when === '連携先の変更' ? taken : confirm;
+		mocks.api[CONFIRM] = off;
+		mocks.api[MOVE] = off;
+		mocks.api[LINK] = off;
+		if (when === '引き継いだ ID') handOver();
+		const { root } = await mount();
+		if (when === '引き継いだ ID') await submit(root);
+		else await toWaiting(root);
+		if (when === 'ID の確認') await click(root, i18n.ts._hata._externalAccount.link);
+		if (when === '連携先の変更') {
+			await click(root, copy.moveAction);
+			await click(root, copy.moveAction);
+		}
+		expect(alerts(root)).toBe(copy.unavailable);
+		expect(buttons(root)).toEqual([]);
+		expect(password(root)).toBeNull();
+		expect(window.document.activeElement).toBe(signinCard(root)!.querySelector('h2'));
+		// 入に戻ったら続けられるように、引き継ぎは残す
+		if (when === '引き継いだ ID') expect(readPendingLink('user1')).not.toBeNull();
 	});
 
 	test('すでに連携していたら、読み直して出す', async () => {

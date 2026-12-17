@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<span v-if="icon != null" :class="['concrnt-round', { [$style.warn]: view.kind === 'denied' }]" aria-hidden="true"><i :class="icon"></i></span>
 	<!-- 画面が替わったら、ここへフォーカスを移して読み上げる -->
 	<h2 v-if="title != null" ref="headEl" :class="$style.title" tabindex="-1">{{ title }}</h2>
-	<p v-else ref="headEl" :class="[$style.lead, $style.alone]" tabindex="-1">{{ view.kind === 'landing-expired' ? copy.landingExpired : copy.startFailed }}</p>
+	<p v-else ref="headEl" :class="[$style.lead, $style.alone]" tabindex="-1">{{ view.kind === 'landing-expired' ? copy.landingExpired : view.kind === 'unavailable' ? copy.unavailable : copy.startFailed }}</p>
 
 	<template v-if="view.kind === 'waiting'">
 		<p v-if="view.approval === 'app'" :class="$style.lead">{{ copy.waitLead }}</p>
@@ -90,7 +90,8 @@ import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 
 export type ConcrntSigninView =
 	| { kind: 'waiting'; request: ConcrntApprovalRequest; remaining: number; approval: ApprovalView; allowFragment: boolean }
-	| { kind: 'expired' | 'denied' | 'trouble' | 'start-failed' }
+	/** unavailable は、このサーバーで許可が切られているとき。やり直しても変わらないので「戻る」だけ */
+	| { kind: 'expired' | 'denied' | 'trouble' | 'start-failed' | 'unavailable' }
 	| { kind: 'unlinked'; proof: HandedProof; registration: 'application' | 'open' | 'closed' }
 	| { kind: 'elsewhere'; user: { name: string | null; username: string } }
 	/** landing-expired は、着地のページで期限切れ・使用済みだったとき */
@@ -139,7 +140,7 @@ const title = computed<string | null>(() => {
 		case 'elsewhere': return copy.elsewhereTitle;
 		case 'elsewhere-unlinked': return copy.elsewhereUnlinkedTitle;
 		case 'application-pending': return copy.pendingTitle;
-		default: return null; // start-failed と landing-expired は 1 文だけなので見出しを付けない
+		default: return null; // start-failed・unavailable・landing-expired は 1 文だけなので見出しを付けない
 	}
 });
 
@@ -150,6 +151,7 @@ const icon = computed<string | null>(() => {
 		case 'expired': return 'ti ti-clock';
 		case 'denied': return 'ti ti-shield-x';
 		case 'start-failed':
+		case 'unavailable':
 		case 'elsewhere-unlinked': return 'ti ti-alert-triangle';
 		case 'application-pending': return 'ti ti-hourglass';
 		default: return null;

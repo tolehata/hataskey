@@ -17413,6 +17413,7 @@ _hata:
       elsewhereUnlinkedLead: "We could not confirm that this action was started in this browser. Please confirm with Concrnt again from the sign-in screen."
       openSignin: "Open the sign-in screen"
       elsewhereUnlinkedNote: "If you started in a different browser, use \"Approve on another device\" to continue on the original screen."
+      unavailable: "Signing in with Concrnt is currently unavailable on this server."
       landingExpired: "This confirmation has expired or has already been used. Please start again from sign-in."
       accountAdded: "The account was added"
       # 凍結

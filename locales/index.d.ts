@@ -67983,6 +67983,10 @@ export interface Locale extends ILocale {
                  */
                 "elsewhereUnlinkedNote": string;
                 /**
+                 * 現在、このサーバーではコンカレントでのログインを利用できません。
+                 */
+                "unavailable": string;
+                /**
                  * 有効期限が切れたか、すでに使用された確認です。ログインからやり直してください。
                  */
                 "landingExpired": string;
