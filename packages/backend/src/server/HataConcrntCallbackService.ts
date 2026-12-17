@@ -51,6 +51,9 @@ export class HataConcrntCallbackService {
 
 		fastify.addHook('onRequest', async (request, reply) => {
 			reply.header('Cache-Control', 'no-store');
+			// 公式アプリは WebView の fetch で送る。読み取りの許可が無いと、処理が成功してもアプリは失敗とみなす（TypeError: Load failed）。
+			// 応答に本文は無く Cookie も使わないので、どこからでも読めてよい。断るときも付け、アプリに HTTP の番号を見せる
+			reply.header('Access-Control-Allow-Origin', '*');
 			if (!this.hataConcrntSigninService.isEnabled()) return await reply.code(404).send();
 			if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== FORM) return await reply.code(415).send();
 		});

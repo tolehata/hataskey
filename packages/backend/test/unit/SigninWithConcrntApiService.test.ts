@@ -193,6 +193,9 @@ describe('SigninWithConcrntApiService', () => {
 	const callback = async (payload: string, contentType = FORM) => {
 		const res = await server.inject({ method: 'POST', url: '/signin/concrnt', payload, headers: { 'content-type': contentType } });
 		expect(res.headers['cache-control']).toBe('no-store');
+		// 公式アプリは fetch で送る。この許可が無いと、処理が成功してもアプリには「TypeError: Load failed」と出る
+		expect(res.headers['access-control-allow-origin']).toBe('*');
+		expect(res.headers['access-control-allow-credentials']).toBeUndefined();
 		expect(res.body).toBe('');
 		return res;
 	};
@@ -1147,14 +1150,13 @@ describe('SigninWithConcrntApiService', () => {
 			expect(logs.some(l => l.includes('"error"'))).toBe(true);
 		});
 
-		test('GET は今までどおり SPA が返し、フォームの解析はほかの路に広がらない。受け口に CORS は付かない', async () => {
+		test('GET は今までどおり SPA が返し、フォームの解析も受け口の CORS もほかの路に広がらない', async () => {
 			const spa = await server.inject({ method: 'GET', url: '/signin/concrnt?n=abc' });
 			expect([spa.statusCode, spa.body, spa.headers['x-frame-options']]).toEqual([200, '<html>spa</html>', 'DENY']);
 			expect(spa.headers['cache-control']).toBeUndefined();
+			expect(spa.headers['access-control-allow-origin']).toBeUndefined();
 			expect((await server.inject({ method: 'POST', url: '/other-form', payload: 'a=b', headers: { 'content-type': FORM } })).statusCode).toBe(415);
 			expect((await server.inject({ method: 'POST', url: '/other-form', payload: { a: 'b' } })).json()).toEqual({ body: { a: 'b' } });
-			const res = await callback('a=b');
-			expect(res.headers['access-control-allow-origin']).toBeUndefined();
 		});
 	});
 
