@@ -196,6 +196,7 @@ async function signupToAdd(concrnt: HandedProof | undefined): Promise<void> {
 		closed: () => {
 			// 申請に使った確認は使い終えているので、もう開かない
 			signupWindowOpen = applied;
+			if (!applied) signin.value?.leaveUnusableProof();
 			onSignupClosed(applied);
 		},
 	});
@@ -204,7 +205,7 @@ async function signupToAdd(concrnt: HandedProof | undefined): Promise<void> {
 
 /**
  * 申請を受け付けたら、完了の画面を閉じたところで、始めたページへ戻す（ログインの窓から申請したときと同じ所に戻る）。
- * 未連携の画面を残すと、使い終えた確認でまた進めてしまう。申請せずに閉じたときは、ほかの選び方ができるように残す
+ * 未連携の画面を残すと、使い終えた確認でまた進めてしまう。申請せずに閉じたときは、確認がまだ使えれば、ほかの選び方ができるように残す
  */
 function onSignupClosed(applied: boolean): void {
 	if (applied) leave(returnTo);

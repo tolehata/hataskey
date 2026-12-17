@@ -205,7 +205,7 @@ import MkCaptcha from '@/components/MkCaptcha.vue';
 import * as os from '@/os.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
 import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
-import { canUseHandedProof, discardHandedProof } from '@/utility/concrnt-signin/handed-proof.js';
+import { discardHandedProof, handedProofDeadline } from '@/utility/concrnt-signin/handed-proof.js';
 import { PROOF_LIFETIME_MS, effectiveDeadlineMs } from '@/utility/concrnt-signin/lifetime.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance, instance } from '@/instance.js';
@@ -564,8 +564,8 @@ function alertConcrntUnavailable() {
 }
 
 // 渡された確認は、受け取ってから時間がたっていることがある。時計のずれは受け取ったときの時刻で見分けるので、過ぎていれば期限切れになる
-if (props.concrnt != null && canUseHandedProof(props.concrnt) && concrntEnabled.value) {
-	concrnt.value = { proof: props.concrnt, deadline: effectiveDeadlineMs(props.concrnt.proofExpiresAt, props.concrnt.receivedAt, PROOF_LIFETIME_MS) };
+if (props.concrnt != null && props.concrnt.proofToken !== '' && concrntEnabled.value) {
+	concrnt.value = { proof: props.concrnt, deadline: handedProofDeadline(props.concrnt) };
 	checkConcrntExpiry();
 }
 

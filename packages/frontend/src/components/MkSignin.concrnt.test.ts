@@ -71,9 +71,9 @@ vi.mock('@/components/MkButton.vue', () => ({ default: defineComponent({
 	setup: (props, { slots, emit }) => () => h('button', { type: props.type ?? 'submit', disabled: props.disabled, 'data-primary': props.primary || undefined, 'data-gradate': props.gradate || undefined, onClick: () => emit('click') }, slots.default?.()),
 }) }));
 vi.mock('@/components/MkInput.vue', () => ({ default: defineComponent({
-	props: ['modelValue', 'type'],
+	props: { modelValue: null, type: String, autofocus: Boolean },
 	emits: ['update:modelValue', 'enter'],
-	setup: (props, { emit, slots }) => () => h('div', [h('input', { type: props.type ?? 'text', value: props.modelValue, onInput: (ev: Event) => emit('update:modelValue', (ev.target as HTMLInputElement).value) }), slots.caption?.()]),
+	setup: (props, { emit, slots }) => () => h('div', [h('input', { onVnodeMounted: vnode => { if (props.autofocus) (vnode.el as HTMLInputElement).focus(); }, type: props.type ?? 'text', value: props.modelValue, onInput: (ev: Event) => emit('update:modelValue', (ev.target as HTMLInputElement).value) }), slots.caption?.()]),
 }) }));
 vi.mock('@/components/MkModal.vue', () => ({ default: defineComponent({
 	emits: ['closed'],
@@ -487,6 +487,17 @@ describe('未連携の画面から続けるログイン', () => {
 	const unlinked = { status: 'unlinked', returnTo: '/', mode: 'switch', ...proof };
 	const TO = '/settings/external-account?tab=login';
 
+	/** ふつうのログイン画面。連携の案内も、引き継ぎも残っていない */
+	function expectLoginScreen(container: Element) {
+		expect(container.querySelector('[data-cy-signin-page-input]')).not.toBeNull();
+		expect(has(container, copy.unlinkedTitle)).toBe(false);
+		expect(has(container, copy.linkLoginLead)).toBe(false);
+		expect(has(container, proof.ccid)).toBe(false);
+		expect(sessionStorage.length).toBe(0);
+		expect(button(container, copy.signinButton).disabled).toBe(false);
+		expect(window.document.activeElement).toBe(container.querySelector('form input'));
+	}
+
 	async function toLinkLogin(props: Record<string, unknown> = {}, component: Component = MkSignin) {
 		mocks.api['users/show'] = () => ({ id: 'user1', username: 'fuyu', name: null, avatarUrl: '/a' });
 		mocks.api['signin-flow'] = data => data.password != null ? success : { finished: false, next: 'password' };
@@ -637,8 +648,8 @@ describe('未連携の画面から続けるログイン', () => {
 		expect(mocks.popup).toHaveBeenCalledTimes(finished ? 1 : 2);
 	});
 
-	// 登録の窓で「連携を取り消す」を押した・使い終えた引換券では、もう進めない。ふつうのログイン・申請として進む
-	test('登録の窓で引換券が捨てられたら、申請にも、アカウントがある人の連携にも、もう使わない', async () => {
+	// 未連携の画面は「ログインして、このアカウントと連携します」と案内する。できなくなった画面は残さない
+	test('登録の窓で引換券が捨てられ、申請せずに閉じたら、ログイン画面に戻し、ユーザー名の欄へフォーカスを移す', async () => {
 		const before = Date.now();
 		const { container } = await openConcrnt({}, [unlinked]);
 		const receivedAt = Date.now() - 100;
@@ -650,16 +661,63 @@ describe('未連携の画面から続けるログイン', () => {
 		// 受け取ったときの時刻。登録の窓を開いたときの時刻ではない
 		expect(props.concrnt.receivedAt).toBe(receivedAt);
 		discardHandedProof(props.concrnt);
+		await settle();
+		// 窓が開いている間は、下の画面を替えない
+		expect(has(container, copy.unlinkedTitle)).toBe(true);
 		events.closed();
+		await settle(500);
+		expectLoginScreen(container);
+		// もう一度「コンカレントでログイン」から始められる
+		button(container, copy.signinButton).click();
 		await settle();
+		expect(has(container, copy.qrTitle)).toBe(true);
+	});
+
+	test.each([
+		['期限の前', 3500, '未連携の画面に残る'],
+		['期限が過ぎた', 3600, 'ログイン画面に戻す'],
+	])('登録の窓を開いている間に%s（%s 秒）とき、申請せずに閉じたら%s', async (_, seconds, next) => {
+		// 端末の時計が 2 時間遅れていても、受け取ったときから数える
+		const { container } = await openConcrnt({}, [{ ...unlinked, proofExpiresAt: NOW + 3600 + 7200 }]);
 		button(container, copy.applyChoice).click();
+		await settle(seconds * 1000);
+		(mocks.popup.mock.calls[0][2] as Record<string, () => void>).closed();
+		await settle(500);
+		if (next === '未連携の画面に残る') expect(has(container, copy.unlinkedTitle)).toBe(true);
+		else expectLoginScreen(container);
+	});
+
+	test.each([
+		['時計が合っている', 0],
+		['時計が 2 時間遅れている', 7200],
+		['時計が 2 時間進んでいる', -7200],
+	])('未連携の画面を開いたまま期限が過ぎてから「アカウントを持っている」を押したら、連携の案内を出さず、期限切れを知らせてログイン画面に戻す（%s）', async (_, skew) => {
+		let close!: () => void;
+		mocks.alert.mockReturnValue(new Promise<void>(r => { close = r; }));
+		const { container } = await openConcrnt({}, [{ ...unlinked, proofExpiresAt: NOW + 3600 + skew }]);
+		await settle(3600_000);
+		const choice = button(container, copy.haveAccount);
+		choice.click();
+		choice.click();
 		await settle();
-		expect(mocks.popup.mock.calls[1][1]).toEqual({ autoSet: true });
+		expect(mocks.alert).toHaveBeenCalledOnce();
+		expect(mocks.alert.mock.calls[0][0]).toMatchObject({ text: copy.applyTicketExpired });
+		close();
+		await settle(500);
+		expectLoginScreen(container);
+	});
+
+	test('期限切れの案内を出している間に窓を閉じたら、画面を替えない', async () => {
+		let close!: () => void;
+		mocks.alert.mockReturnValue(new Promise<void>(r => { close = r; }));
+		const { container } = await openConcrnt({}, [unlinked], MkSigninDialog);
+		await settle(3600_000);
 		button(container, copy.haveAccount).click();
 		await settle();
-		expect(sessionStorage.length).toBe(0);
-		expect(container.querySelector('[data-cy-signin-page-input]')).not.toBeNull();
-		expect(has(container, copy.linkLoginLead)).toBe(false);
+		container.querySelector<HTMLButtonElement>('button:has(.ti-x)')!.click();
+		close();
+		await settle(500);
+		expect(has(container, copy.unlinkedTitle)).toBe(true);
 	});
 
 	test.each([

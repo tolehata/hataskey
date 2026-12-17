@@ -10,6 +10,8 @@ import SigninConcrnt from './signin-concrnt.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import { captureConcrntLanding, takeConcrntLanding } from '@/utility/concrnt-signin/landing-hash.js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
+import { discardHandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import { rememberBrowserToken } from '@/utility/concrnt-signin/browser-token.js';
 import { readPendingLink } from '@/utility/concrnt-signin/pending-link.js';
 
@@ -70,9 +72,9 @@ vi.mock('@/components/MkButton.vue', () => ({ default: defineComponent({
 	setup: (props, { slots, emit }) => () => h('button', { type: props.type ?? 'submit', disabled: props.disabled, 'data-primary': props.primary || undefined, onClick: () => emit('click') }, slots.default?.()),
 }) }));
 vi.mock('@/components/MkInput.vue', () => ({ default: defineComponent({
-	props: ['modelValue', 'type'],
+	props: { modelValue: null, type: String, autofocus: Boolean },
 	emits: ['update:modelValue', 'enter'],
-	setup: (props, { emit, slots }) => () => h('div', [h('input', { type: props.type ?? 'text', value: props.modelValue, onInput: (ev: Event) => emit('update:modelValue', (ev.target as HTMLInputElement).value) }), slots.caption?.()]),
+	setup: (props, { emit, slots }) => () => h('div', [h('input', { onVnodeMounted: vnode => { if (props.autofocus) (vnode.el as HTMLInputElement).focus(); }, type: props.type ?? 'text', value: props.modelValue, onInput: (ev: Event) => emit('update:modelValue', (ev.target as HTMLInputElement).value) }), slots.caption?.()]),
 }) }));
 
 const copy = i18n.ts._hata._concrnt._signin;
@@ -508,6 +510,37 @@ describe('ログインの窓と同じ画面', () => {
 		await settle();
 		// 申請せずに閉じたときは、もう一度開ける
 		expect(mocks.getAccountWithSignupDialog).toHaveBeenCalledTimes(applied ? 1 : 2);
+	});
+
+	// 登録の窓で取り消す・期限が過ぎるなどで使えなくなったあとは、「このアカウントと連携します」と案内する画面を残さない
+	test.each(['switch', 'add'].flatMap(mode => ['捨てられた', '期限が過ぎた', 'まだ使える'].map(state => [mode, state])))('mode: %s で引換券が%sあと、申請せずに登録の窓を閉じたとき、使えなければログイン画面に戻す', async (mode, state) => {
+		if (mode === 'add') mocks.me = { id: 'me' };
+		const container = await land({ ...unlinked, mode });
+		button(container, copy.applyChoice).click();
+		await settle();
+		const [handed, events] = mode === 'add'
+			? mocks.getAccountWithSignupDialog.mock.calls[0] as [HandedProof, Record<string, () => void>]
+			: [(mocks.popup.mock.calls[0][1] as { concrnt: HandedProof }).concrnt, mocks.popup.mock.calls[0][2] as Record<string, () => void>];
+		if (state === '捨てられた') discardHandedProof(handed);
+		if (state === '期限が過ぎた') await settle(3600_000);
+		expect(has(container, copy.unlinkedTitle)).toBe(true);
+		events.closed();
+		await settle(500);
+		expect(replace).not.toHaveBeenCalled();
+		if (state === 'まだ使える') {
+			expect(has(container, copy.unlinkedTitle)).toBe(true);
+			return;
+		}
+		expect(inputPage(container)).not.toBeNull();
+		expect(has(container, copy.unlinkedTitle)).toBe(false);
+		expect(has(container, copy.linkLoginLead)).toBe(false);
+		expect(window.document.activeElement).toBe(container.querySelector('form input'));
+		expect(sessionStorage.length).toBe(0);
+		mocks.api['signin-with-concrnt/start'] = () => ({ postUri: 'concrnt-auth://post/x', displayCode: '🐙🌵🎈🍙🚲🔔', exp: Math.floor(Date.now() / 1000) + 300, pollToken: 'POLL-SECRET' });
+		mocks.api['signin-with-concrnt/status'] = () => ({ status: 'pending' });
+		button(container, copy.signinButton).click();
+		await settle();
+		expect(callsOf('signin-with-concrnt/start')).toEqual([expect.objectContaining({ mode })]);
 	});
 
 	test('審査中を出し、「戻る」でログイン画面にする', async () => {

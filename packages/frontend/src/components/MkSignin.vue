@@ -678,15 +678,31 @@ async function submitConcrntSecondFactor(proofToken: string, answer: Pick<Misske
 	}
 }
 
-function onConcrntHaveAccount(): void {
+/**
+ * 未連携の画面は「このアカウントと連携します」と案内するので、引換券が使えなくなったら残さず、ログイン画面に戻す。
+ * 登録の窓を、申請せずに閉じたときに呼ぶ（「アカウントを追加」では、窓を開いた着地のページから）
+ */
+function leaveUnusableProof(): void {
 	const view = concrntOutcome.value;
-	if (view?.kind !== 'unlinked') return;
-	resetConcrnt();
-	// 登録の窓で連携を取り消した・確認を使い終えたあとなら、ふつうのログインとして進む
+	if (concrntCancelled || view?.kind !== 'unlinked' || canUseHandedProof(view.proof)) return;
+	backToInput();
+}
+
+/** 期限切れの案内を出している。もう一度押されても 2 つ目を出さない */
+let expiryAlertOpen = false;
+
+async function onConcrntHaveAccount(): Promise<void> {
+	const view = concrntOutcome.value;
+	if (view?.kind !== 'unlinked' || expiryAlertOpen) return;
+	// 画面を開いたままの間に期限が過ぎた。進んでも連携できないので、知らせてから戻す
 	if (!canUseHandedProof(view.proof)) {
-		page.value = 'input';
+		expiryAlertOpen = true;
+		await os.alert({ type: 'warning', text: i18n.ts._hata._concrnt._signin.applyTicketExpired }, popup);
+		expiryAlertOpen = false;
+		leaveUnusableProof();
 		return;
 	}
+	resetConcrnt();
 	// 置けなくても進む。そのときは設定のタブで、もう一度「連携する」から行う
 	savePendingLink(view.proof);
 	linkProof.value = view.proof;
@@ -713,7 +729,7 @@ let signupWindowOpen = false;
 function onConcrntRegister(): void {
 	const view = concrntOutcome.value;
 	if (view?.kind !== 'unlinked' || view.registration === 'closed') return;
-	const concrnt = view.registration === 'application' && canUseHandedProof(view.proof) ? view.proof : undefined;
+	const concrnt = view.registration === 'application' ? view.proof : undefined;
 	// 「アカウントを追加」では今のアカウントから切り替えない（getAccountWithSigninDialog が加える）
 	if (props.concrntMode === 'add') {
 		emit('signupToAdd', concrnt);
@@ -731,6 +747,7 @@ function onConcrntRegister(): void {
 			dispose();
 			// 申請に使った確認は使い終えているので、もう開かない
 			signupWindowOpen = applied;
+			if (!applied) leaveUnusableProof();
 			emit('signupClosed', applied);
 		},
 	});
@@ -744,7 +761,7 @@ function cancelConcrnt(): void {
 	dropPendingLink();
 }
 
-defineExpose({ cancelConcrnt });
+defineExpose({ cancelConcrnt, leaveUnusableProof });
 
 if (props.concrntResume != null) onConcrntResult(props.concrntResume);
 
