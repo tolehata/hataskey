@@ -61984,6 +61984,10 @@ export interface Locale extends ILocale {
                  */
                 "openPrevious": string;
                 /**
+                 * メールアドレスの設定が完了していません
+                 */
+                "emailMissing": string;
+                /**
                  * 再読み込みして反映
                  */
                 "reload": string;
@@ -62015,6 +62019,48 @@ export interface Locale extends ILocale {
                  * 保存できませんでした
                  */
                 "failed": string;
+            };
+            "_save": {
+                /**
+                 * ほかのサーバーに反映する変更
+                 */
+                "tray": string;
+                /**
+                 * {n}件の変更
+                 */
+                "count": ParameterizedString<"n">;
+                /**
+                 * 取り消す
+                 */
+                "revert": string;
+                /**
+                 * 反映
+                 */
+                "apply": string;
+                /**
+                 * 反映しました
+                 */
+                "applied": string;
+                /**
+                 * 反映できませんでした
+                 */
+                "failed": string;
+                /**
+                 * 未反映
+                 */
+                "pending": string;
+                /**
+                 * 反映していない変更があります
+                 */
+                "leaveTitle": string;
+                /**
+                 * 変更は、反映するまで保存されません。
+                 */
+                "leaveText": string;
+                /**
+                 * 破棄
+                 */
+                "discard": string;
             };
             "_sample": {
                 /**
@@ -62068,11 +62114,597 @@ export interface Locale extends ILocale {
                  */
                 "explosion": string;
             };
+            "_panel": {
+                /**
+                 * 読み込めませんでした
+                 */
+                "loadFailed": string;
+            };
+            "_words": {
+                /**
+                 * 「{word}」を削除
+                 */
+                "remove": ParameterizedString<"word">;
+                /**
+                 * すでに追加されています
+                 */
+                "duplicate": string;
+            };
             "_tools": {
                 /**
                  * 「{name}」のメニュー
                  */
                 "menu": ParameterizedString<"name">;
+            };
+            "_account": {
+                "_pages": {
+                    /**
+                     * ログインとセキュリティ
+                     */
+                    "security": string;
+                    /**
+                     * アカウントの管理
+                     */
+                    "manage": string;
+                };
+                "_groups": {
+                    /**
+                     * アカウントの種類
+                     */
+                    "kind": string;
+                    /**
+                     * 端末
+                     */
+                    "devices": string;
+                    /**
+                     * 移行
+                     */
+                    "migration": string;
+                    /**
+                     * ログアウトと閉鎖
+                     */
+                    "end": string;
+                    /**
+                     * プロフィールに表示
+                     */
+                    "shownOnProfile": string;
+                };
+                "_items": {
+                    /**
+                     * アイコン画像
+                     */
+                    "avatar": string;
+                    /**
+                     * バナー画像
+                     */
+                    "banner": string;
+                    /**
+                     * 使用する言語
+                     */
+                    "profileLang": string;
+                    /**
+                     * ノートチャーム
+                     */
+                    "noteCharm": string;
+                    /**
+                     * ネコとして設定
+                     */
+                    "isCat": string;
+                    /**
+                     * 宴の成功回数
+                     */
+                    "badgeUtageOk": string;
+                    /**
+                     * 宴の阻止回数
+                     */
+                    "badgeUtageNg": string;
+                    /**
+                     * 育てたお花の数
+                     */
+                    "badgeFlower": string;
+                    /**
+                     * コンカレントでのログイン
+                     */
+                    "concrntSignin": string;
+                    /**
+                     * アカウント情報とロール
+                     */
+                    "accountInfo": string;
+                    /**
+                     * アカウントを閉鎖
+                     */
+                    "closeAccount": string;
+                };
+                "_short": {
+                    /**
+                     * アイコンの装飾
+                     */
+                    "avatarDecoration": string;
+                    /**
+                     * フォローのお礼
+                     */
+                    "followedMessage": string;
+                    /**
+                     * ネコ
+                     */
+                    "isCat": string;
+                    /**
+                     * Bot
+                     */
+                    "isBot": string;
+                    /**
+                     * 受け取るリアクション
+                     */
+                    "reactionAcceptance": string;
+                    /**
+                     * パスキーだけでログイン
+                     */
+                    "passwordless": string;
+                    /**
+                     * トークンを再生成
+                     */
+                    "regenToken": string;
+                    /**
+                     * 情報とロール
+                     */
+                    "accountInfo": string;
+                    /**
+                     * ほかのアカウントから
+                     */
+                    "migrateIn": string;
+                    /**
+                     * 新しいアカウントへ
+                     */
+                    "migrateOut": string;
+                };
+                "_state": {
+                    /**
+                     * 確認済み
+                     */
+                    "verified": string;
+                    /**
+                     * 未確認
+                     */
+                    "unverified": string;
+                };
+                "_errors": {
+                    /**
+                     * 画像が見つかりません。もう一度選択してください。
+                     */
+                    "noSuchImage": string;
+                    /**
+                     * パスワードが間違っている可能性もあります。
+                     */
+                    "maybeWrongPassword": string;
+                };
+                "_aliases": {
+                    /**
+                     * アバター/画像/写真
+                     */
+                    "avatar": string;
+                    /**
+                     * ヘッダー/画像
+                     */
+                    "banner": string;
+                    /**
+                     * 表示名/ニックネーム
+                     */
+                    "name": string;
+                    /**
+                     * プロフィール文/説明
+                     */
+                    "bio": string;
+                    /**
+                     * リンク/項目/ウェブサイト
+                     */
+                    "profileFields": string;
+                    /**
+                     * QRコード/QR コード/共有
+                     */
+                    "qr": string;
+                    /**
+                     * フレーム/飾り/装飾/アイコン
+                     */
+                    "avatarDecoration": string;
+                    /**
+                     * 飾り/ノート/画像
+                     */
+                    "noteCharm": string;
+                    /**
+                     * 実績/バッジ/プロフィール
+                     */
+                    "badges": string;
+                    /**
+                     * 猫/にゃ
+                     */
+                    "isCat": string;
+                    /**
+                     * 二段階認証/ワンタイムパスワード
+                     */
+                    "twoFactor": string;
+                    /**
+                     * 指紋/顔認証/二段階認証
+                     */
+                    "passkey": string;
+                    /**
+                     * 端末/不正アクセス
+                     */
+                    "signins": string;
+                    /**
+                     * すべての端末からログアウト/強制ログアウト
+                     */
+                    "regenToken": string;
+                    /**
+                     * 追加/複数/サブアカウント
+                     */
+                    "accounts": string;
+                    /**
+                     * ノート数/記録
+                     */
+                    "accountStats": string;
+                    /**
+                     * ポリシー/権限/上限
+                     */
+                    "accountInfo": string;
+                    /**
+                     * 引っ越し/エイリアス
+                     */
+                    "migrateIn": string;
+                    /**
+                     * 引っ越し/転出
+                     */
+                    "migrateOut": string;
+                    /**
+                     * 端末/サインアウト/すべてのアカウントからログアウト
+                     */
+                    "logoutAll": string;
+                    /**
+                     * 退会/削除
+                     */
+                    "closeAccount": string;
+                };
+            };
+            "_privacy": {
+                "_pages": {
+                    /**
+                     * 公開する情報
+                     */
+                    "visibility": string;
+                    /**
+                     * 検索と AI
+                     */
+                    "discover": string;
+                    /**
+                     * 過去のノート
+                     */
+                    "past": string;
+                };
+                "_groups": {
+                    /**
+                     * 閲覧できる相手
+                     */
+                    "audience": string;
+                    /**
+                     * 以前のノートの公開範囲
+                     */
+                    "past": string;
+                };
+                "_items": {
+                    /**
+                     * フォロー中のユーザーを自動で承認
+                     */
+                    "autoAccept": string;
+                    /**
+                     * 新しいアカウントからのフォローを承認制にする
+                     */
+                    "lockNew": string;
+                    /**
+                     * フォロー一覧
+                     */
+                    "followingVis": string;
+                    /**
+                     * フォロワー一覧
+                     */
+                    "followersVis": string;
+                    /**
+                     * リアクション一覧
+                     */
+                    "publicReactions": string;
+                    /**
+                     * 検索エンジンによるインデックスを拒否
+                     */
+                    "noCrawle": string;
+                    /**
+                     * 生成 AI による学習を拒否
+                     */
+                    "noAi": string;
+                    /**
+                     * コンテンツの表示にログインを必須にする
+                     */
+                    "requireSignin": string;
+                    /**
+                     * 過去のノートをフォロワーのみに表示
+                     */
+                    "pastFollowers": string;
+                    /**
+                     * 過去のノートを自分のみに表示
+                     */
+                    "pastPrivate": string;
+                    /**
+                     * ノートを自動で削除するまでの日数
+                     */
+                    "autoDelete": string;
+                    /**
+                     * お気に入りのノートを自動削除から保護
+                     */
+                    "autoDeleteKeep": string;
+                    /**
+                     * アカウントの整理
+                     */
+                    "truncate": string;
+                };
+                "_short": {
+                    /**
+                     * 承認制
+                     */
+                    "locked": string;
+                    /**
+                     * フォロー中は自動で承認
+                     */
+                    "autoAccept": string;
+                    /**
+                     * オンライン表示
+                     */
+                    "online": string;
+                    /**
+                     * 新しいアカウントだけ承認制
+                     */
+                    "lockNew": string;
+                    /**
+                     * 「みつける」に表示
+                     */
+                    "explorable": string;
+                    /**
+                     * 検索エンジンを拒否
+                     */
+                    "noCrawle": string;
+                    /**
+                     * AI の学習を拒否
+                     */
+                    "noAi": string;
+                    /**
+                     * 受信する相手
+                     */
+                    "chatScope": string;
+                    /**
+                     * 送信者の名前
+                     */
+                    "chatSender": string;
+                    /**
+                     * フォロワーのみに変更
+                     */
+                    "pastFollowers": string;
+                    /**
+                     * 自分のみに変更
+                     */
+                    "pastPrivate": string;
+                    /**
+                     * ログインした人だけに表示
+                     */
+                    "requireSignin": string;
+                    /**
+                     * 自動削除までの日数
+                     */
+                    "autoDelete": string;
+                    /**
+                     * お気に入りを残す
+                     */
+                    "autoDeleteKeep": string;
+                    /**
+                     * ノートを一括削除
+                     */
+                    "truncate": string;
+                };
+                "_options": {
+                    /**
+                     * 自分
+                     */
+                    "self": string;
+                    /**
+                     * 全員
+                     */
+                    "everyone": string;
+                    /**
+                     * フォロー中
+                     */
+                    "following": string;
+                    /**
+                     * 相互
+                     */
+                    "mutual": string;
+                    /**
+                     * 許可しない
+                     */
+                    "nobody": string;
+                    /**
+                     * 月数を指定
+                     */
+                    "months": string;
+                    /**
+                     * 日付を指定
+                     */
+                    "date": string;
+                };
+                "_confirm": {
+                    /**
+                     * フォローの承認制を解除しますか？
+                     */
+                    "unlockTitle": string;
+                    /**
+                     * 承認待ちのフォローリクエストは、まとめて承認されます。
+                     */
+                    "unlock": string;
+                    /**
+                     * 承認待ちのフォローリクエストは、まとめて承認されます。ただし、新しいアカウントの承認制の対象になる相手のリクエストは、承認待ちのまま残ります。
+                     */
+                    "unlockWithPeriod": string;
+                };
+                "_autoDelete": {
+                    /**
+                     * 削除したノートは元に戻せません。
+                     */
+                    "warning": string;
+                    /**
+                     * 1 から {max} までの整数を入力してください
+                     */
+                    "invalid": ParameterizedString<"max">;
+                };
+                "_aliases": {
+                    /**
+                     * 鍵/鍵垢/非公開アカウント
+                     */
+                    "locked": string;
+                    /**
+                     * スパム/作成したばかり
+                     */
+                    "lockNew": string;
+                    /**
+                     * ログイン中/隠す
+                     */
+                    "online": string;
+                    /**
+                     * おすすめ/探す
+                     */
+                    "explorable": string;
+                    /**
+                     * Google/クローラー/noindex
+                     */
+                    "noCrawle": string;
+                    /**
+                     * 生成AI/クローラー
+                     */
+                    "noAi": string;
+                    /**
+                     * DM/チャット
+                     */
+                    "chatScope": string;
+                    /**
+                     * サインイン/非公開
+                     */
+                    "requireSignin": string;
+                    /**
+                     * 自動消去/期限
+                     */
+                    "autoDelete": string;
+                    /**
+                     * ノート/一括/削除
+                     */
+                    "truncate": string;
+                };
+            };
+            "_mute": {
+                "_pages": {
+                    /**
+                     * ワードと絵文字
+                     */
+                    "words": string;
+                    /**
+                     * ユーザーとサーバー
+                     */
+                    "users": string;
+                };
+                "_items": {
+                    /**
+                     * 一致したワードを表示
+                     */
+                    "showMutedWord": string;
+                    /**
+                     * 完全に非表示にするワード
+                     */
+                    "hardMuteWords": string;
+                    /**
+                     * ミュートする絵文字
+                     */
+                    "muteEmoji": string;
+                    /**
+                     * 絵文字のミュートをデバイス間で同期
+                     */
+                    "muteEmojiSync": string;
+                    /**
+                     * リノートをミュートしたユーザー
+                     */
+                    "renoteMuted": string;
+                    /**
+                     * Bot の投稿をタイムラインに表示しない
+                     */
+                    "hideBots": string;
+                    /**
+                     * 表示を許可する Bot
+                     */
+                    "botAllow": string;
+                    /**
+                     * ミュートしたユーザーのリアクションを表示しない
+                     */
+                    "hideMutedReactions": string;
+                    /**
+                     * 非表示にしたリアクション
+                     */
+                    "hiddenReactions": string;
+                };
+                "_short": {
+                    /**
+                     * 折りたたむ
+                     */
+                    "muteWords": string;
+                    /**
+                     * 完全に非表示
+                     */
+                    "hardMuteWords": string;
+                    /**
+                     * 絵文字ミュートを同期
+                     */
+                    "muteEmojiSync": string;
+                    /**
+                     * リノートのミュート
+                     */
+                    "renoteMuted": string;
+                    /**
+                     * ミュートしたユーザーを除外
+                     */
+                    "hideMutedReactions": string;
+                    /**
+                     * 非表示のリアクション
+                     */
+                    "hiddenReactions": string;
+                    /**
+                     * タイムラインに表示しない
+                     */
+                    "hideBots": string;
+                };
+                "_placeholders": {
+                    /**
+                     * ワードを追加
+                     */
+                    "word": string;
+                };
+                "_aliases": {
+                    /**
+                     * NG/ワード/フィルター
+                     */
+                    "muteWords": string;
+                    /**
+                     * ハードミュート/NG/フィルター
+                     */
+                    "hardMuteWords": string;
+                    /**
+                     * ドメイン/インスタンス
+                     */
+                    "muteInstances": string;
+                    /**
+                     * ボット/非表示
+                     */
+                    "bots": string;
+                };
             };
             "_timeline": {
                 /**

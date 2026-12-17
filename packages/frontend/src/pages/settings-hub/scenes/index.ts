@@ -16,6 +16,7 @@ type SceneSource = Pick<SettingScene, 'props'> & {
 };
 
 const loadNotes = () => import('./NoteScene.vue');
+const loadProfile = () => import('./ProfileScene.vue');
 
 /** ヒーローの見本。ノートの部品は大きいので、出すときに読み込む */
 export const scenes: Record<SettingSceneId, SceneSource> = {
@@ -26,4 +27,15 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	media: { load: () => import('./MediaScene.vue') },
 	arrival: { load: loadNotes, props: { samples: ['lunch', 'long'], arriving: true } },
 	reply: { load: loadNotes, props: { samples: ['reply', 'long'] } },
+	profile: { load: loadProfile },
+	badges: { load: loadProfile, props: { badges: true } },
+	security: { load: () => import('./SecurityScene.vue') },
+	accounts: { load: () => import('./AccountsScene.vue') },
+	visibility: { load: () => import('./VisibilityScene.vue') },
+	discover: { load: () => import('./DiscoverScene.vue') },
+	message: { load: () => import('./MessageScene.vue') },
+	pastNotes: { load: () => import('./PastNotesScene.vue') },
+	mutedWords: { load: () => import('./MutedWordsScene.vue') },
+	mutedUsers: { load: () => import('./MutedUsersScene.vue') },
+	mutedReactions: { load: () => import('./MutedReactionsScene.vue') },
 };

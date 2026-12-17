@@ -239,6 +239,10 @@
 		"count": 10,
 		"reason": "フォントの名前（固有名詞）と、文字の見本"
 	},
+	"settings/defs/account.ts": {
+		"count": 1,
+		"reason": "上流の実績の判定（名前の照合）"
+	},
 	"ui/_common_/hatasaba-deck.vue": {
 		"count": 9,
 		"reason": "保存されたプロファイル名（デフォルト）と、地震・津波（方針で訳さない）"

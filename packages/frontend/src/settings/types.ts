@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { Component } from 'vue';
+import type * as Misskey from 'cherrypick-js';
 import type { PREF_DEF } from '@/preferences/def.js';
+import type { Router } from '@/router.js';
 
 export type PrefKey = keyof typeof PREF_DEF;
 
@@ -11,7 +14,9 @@ export type PrefKey = keyof typeof PREF_DEF;
 export type UiId = 'simple' | 's' | 'c' | 'v' | 'misskey';
 
 // 段階 2 で設計書 8 の残りを足す
-export type SettingKind = 'switch' | 'segment' | 'select' | 'action';
+export type SettingKind = 'switch' | 'segment' | 'select' | 'action' | 'nav' | 'text' | 'area' | 'custom';
+
+export type AccountPatch = Misskey.Endpoints['i/update']['req'];
 
 // 変更のあとにすること
 export type SettingAfter = 'reload' | 'timeline' | 'notification';
@@ -30,9 +35,14 @@ export type SettingStore<T> = {
 	 * 返した関数も set と同じで、端末の値は呼んだ時点で戻り、保存できなければ reject する
 	 */
 	snapshot(): () => Promise<void>;
+	/** 失敗した値を戻すこともできなかったときに、見せている値を捨てて、保存されている値を見せる。端末の値を直に見せる物には要らない */
+	showSaved?(): void;
 	/** 同期・アカウントごとの値のメニューに使う。無ければ空 */
 	prefKeys: readonly PrefKey[];
 };
+
+/** 押した行。anchor はメニューを出すボタン、router は設定を開いている所（ウィンドウやデッキの列）のルーター */
+export type SettingRunContext = { anchor?: HTMLElement | null; router?: Router | null };
 
 export type SettingDef<T = any> = {
 	key: string;
@@ -54,5 +64,21 @@ export type SettingDef<T = any> = {
 	/** false なら押せない */
 	enabled?: () => boolean;
 	/** action の中身 */
-	run?: () => Promise<void>;
+	run?: (context?: SettingRunContext) => Promise<void>;
+	/** ほかのサーバーに送信される項目。値を i/update の引数にする。変えてもすぐには送らず、「反映」までためる（staged.ts） */
+	federated?: {
+		patch: (value: T) => AccountPatch;
+		/** ロールによっては、サーバーがその値を RESTRICTED_BY_ROLE で断る。まとめて送るので、どの項目のせいかを示すのに使う */
+		roleLimited?: (value: T) => boolean;
+	};
+	/** 保存か反映ができたあと */
+	applied?: (value: T) => void;
+	/** 変える前の確認。false なら変えない。federated の項目では、反映する前に聞く */
+	confirm?: (value: T) => Promise<boolean>;
+	/** false なら「初期値に戻す」を出さない */
+	resettable?: boolean;
+	/** kind が text か area の欄。maxLength は字数の上限、type は text の欄の種類 */
+	field?: { type?: 'text' | 'date' | 'email' | 'url'; maxLength?: number; placeholder?: string };
+	/** kind: 'nav' の開いた先 */
+	panel?: () => Promise<Component>;
 };

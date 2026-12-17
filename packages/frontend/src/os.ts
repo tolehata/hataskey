@@ -552,7 +552,8 @@ export function authenticateDialog(): Promise<{
 			done: result => {
 				resolve(result ? { canceled: false, result } : { canceled: true, result: undefined });
 			},
-			closed: () => dispose(),
+			// 旗鯖fork: × で閉じると done が来ないので、ここでキャンセルとして終える。待つ側が送信中のまま止まらないように（done のあとなら何も起きない）
+			closed: () => { resolve({ canceled: true, result: undefined }); dispose(); },
 		});
 	});
 }

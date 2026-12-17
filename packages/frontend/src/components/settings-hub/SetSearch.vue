@@ -43,10 +43,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					role="switch"
 					class="_button"
 					:class="$style.toggle"
-					:aria-checked="def.store?.get() === true"
+					:aria-checked="changer.valueOf(def) === true"
 					:aria-labelledby="`${id}-${def.key}-name ${id}-${def.key}-place`"
 					:disabled="!canChangeSetting(def)"
-					@click="changer.change(def, def.store?.get() !== true)"
+					@click="changer.change(def, changer.valueOf(def) !== true)"
 				><span :class="$style.switch"></span></button>
 			</li>
 		</ul>
@@ -134,7 +134,7 @@ prepareSettingSearch().then(async () => {
 
 /** 選択肢から選ぶ項目の、今の値の名前 */
 function valueName(def: SettingDef): string | undefined {
-	return def.options?.find(option => option.value === def.store?.get())?.label;
+	return def.options?.find(option => option.value === changer.valueOf(def))?.label;
 }
 
 async function showAll(): Promise<void> {

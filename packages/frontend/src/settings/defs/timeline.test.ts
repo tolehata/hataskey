@@ -48,7 +48,9 @@ afterEach(() => {
 	mocks.misskeyApi.mockReset();
 });
 
-const { settingCategories, settingDefs, pageOf, currentUiId, isSettingShown } = await import('../catalog.js');
+const { settingCategories, settingDefs: allDefs, pageOf, currentUiId, isSettingShown } = await import('../catalog.js');
+// このファイルは「タイムラインとノート」だけを見る
+const settingDefs = new Map([...allDefs].filter(([, d]) => d.page.startsWith('timeline/')));
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { store } = await import('@/store.js');
 const { glassUiBubbleLocal } = await import('@/utility/hatasaba-device-prefs.js');
@@ -63,10 +65,12 @@ function keysInRows(rows: readonly SettingRow[]): string[] {
 	return rows.flatMap(row => {
 		switch (row.as) {
 			case 'tiles':
-			case 'links': return row.items.map(item => item.key);
-			case 'pictures': return [row.key];
+			case 'links':
+			case 'fields':
+			case 'choices': return row.items.map(item => item.key);
 			case 'reveal':
 			case 'two': return keysInRows(row.rows);
+			default: return [row.key];
 		}
 	});
 }
@@ -75,7 +79,7 @@ function rowsDeep(rows: readonly SettingRow[]): SettingRow[] {
 	return rows.flatMap(row => [row, ...('rows' in row ? rowsDeep(row.rows) : [])]);
 }
 
-const pages = settingCategories.flatMap(c => c.pages);
+const pages = settingCategories.find(c => c.id === 'timeline')!.pages;
 const allRows = pages.flatMap(p => p.groups).flatMap(g => rowsDeep(g.rows));
 const keysOnPages = () => pages.flatMap(p => p.groups).flatMap(g => keysInRows(g.rows));
 

@@ -49,7 +49,7 @@ function columns(count: number): number {
 }
 
 function isOn(def: SettingDef): boolean {
-	return def.store?.get() === true;
+	return changer.valueOf(def) === true;
 }
 
 function toggle(def: SettingDef): Promise<void> {
@@ -181,6 +181,7 @@ function toggle(def: SettingDef): Promise<void> {
 
 .round {
 	--set-tools-inset: -8px auto auto calc(50% + 14px);
+	--set-pending-inset: -2px calc(50% + 16px) auto auto;
 	border-radius: 14px;
 
 	.toggle {

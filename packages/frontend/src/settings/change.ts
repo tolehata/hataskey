@@ -3,12 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { ref, shallowRef } from 'vue';
-import { globalEvents } from '@/events.js';
-import { deepEqual } from '@/utility/deep-equal.js';
-import { suggestReload } from '@/utility/reload-suggest.js';
+import { ref, shallowRef, watch } from 'vue';
+import { finishSetting } from './finish.js';
+import { isSame } from './same.js';
+import { isRejectedValue } from './server-stores.js';
+import { savingFailure, stagedFailure } from './staged-failure.js';
+import { staged } from './staged.js';
 import type { InjectionKey, Ref } from 'vue';
 import type { SettingDef, SettingStore } from './types.js';
+import { i18n } from '@/i18n.js';
 
 export type SettingNotice = {
 	id: number;
@@ -16,6 +19,8 @@ export type SettingNotice = {
 	/** 変えた項目の key */
 	key?: string;
 	label: string;
+	/** 「保存しました」「保存できませんでした」の代わりに出す文 */
+	message?: string;
 	undo?: () => Promise<void>;
 	retry?: () => Promise<void>;
 };
@@ -27,7 +32,12 @@ export type SettingChanger = {
 	revision: Readonly<Ref<number>>;
 	/** 保存中の項目の key。失敗して前の値を書き戻している間も含む */
 	saving: Readonly<Ref<ReadonlySet<string>>>;
+	/** 画面に出す値。反映を待っている値があればそれ、無ければ保存先の値 */
+	valueOf(def: SettingDef): any;
+	/** その場で保存する。ほかのサーバーに送信される項目は、ためるだけ */
 	change(def: SettingDef, value: unknown): Promise<void>;
+	/** ためた変更を反映して、結果を知らせる。送れたら true */
+	applyStaged(): Promise<boolean>;
 	reset(def: SettingDef): Promise<void>;
 	/** 今出ている通知だけを閉じる */
 	dismiss(): void;
@@ -36,6 +46,8 @@ export type SettingChanger = {
 export const settingChangerKey = Symbol() as InjectionKey<SettingChanger>;
 
 const SAVED_NOTICE_MS = 3200;
+/** 「反映」の結果の通知の key。項目の key とは重ならない */
+const STAGED = '(staged)';
 
 type Write = () => Promise<void>;
 
@@ -55,16 +67,13 @@ type ItemState = {
 	} | null;
 };
 
-function isSame(a: unknown, b: unknown): boolean {
-	return deepEqual(a as Parameters<typeof deepEqual>[0], b as Parameters<typeof deepEqual>[1]);
-}
-
 /** その場で投げた誤りも reject にする。write は呼んだ時点で動く */
 async function attempt(write: Write): Promise<void> {
 	await write();
 }
 
-export function createSettingChanger(): SettingChanger {
+/** onFailed は、失敗を知らせるたびに呼ぶ。画面を離れたあとは notice が見えないので、使う側が別に知らせる */
+export function createSettingChanger({ onFailed }: { onFailed?: (notice: SettingNotice) => void } = {}): SettingChanger {
 	const notice = shallowRef<SettingNotice | null>(null);
 	const revision = ref(0);
 	const saving = shallowRef<ReadonlySet<string>>(new Set());
@@ -98,6 +107,7 @@ export function createSettingChanger(): SettingChanger {
 	function showFailed(key: string, next: SettingNotice): void {
 		failures.set(key, next);
 		updateNotice();
+		onFailed?.(next);
 	}
 
 	/** この項目の前の通知を消す。「元に戻す」「再試行」は、もう効かない */
@@ -117,15 +127,9 @@ export function createSettingChanger(): SettingChanger {
 		updateNotice();
 	}
 
-	function applied(def: SettingDef): void {
+	function applied(def: SettingDef, value: unknown): void {
 		revision.value++;
-		for (const after of def.after ?? []) {
-			switch (after) {
-				case 'reload': suggestReload(); break;
-				case 'timeline': globalEvents.emit('reloadTimeline'); break;
-				case 'notification': globalEvents.emit('reloadNotification'); break;
-			}
-		}
+		finishSetting(def, value);
 	}
 
 	function updateSaving(key: string, on: boolean): void {
@@ -154,10 +158,12 @@ export function createSettingChanger(): SettingChanger {
 			const writing = attempt(write);
 			const written = store.snapshot();
 			let ok = true;
+			let reason: unknown;
 			try {
 				await writing;
 			} catch (err) {
 				ok = false;
+				reason = err;
 				console.error(err);
 			}
 
@@ -166,7 +172,7 @@ export function createSettingChanger(): SettingChanger {
 				if (op > before.op) item.saved = { op, restore: written, value, unapplied: op !== item.latest };
 				if (op === item.latest) {
 					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', key: def.key, label: def.label, undo: next(before.restore, before.value, 'undo') });
-					applied(def);
+					applied(def, value);
 				}
 			} else if (op === item.latest) {
 				// 別の画面やタブで変えたあと（プロファイルの取り込みを含む）なら、その値を残す。再試行も、その値を上書きするので出さない
@@ -177,9 +183,12 @@ export function createSettingChanger(): SettingChanger {
 				}
 				item.saved = { ...before, op, unapplied: false };
 				// 戻す書き込みも失敗することがある。端末の値はもう戻っていて、失敗も知らせるので、通知は足さない
-				const restoring = attempt(before.restore).catch(err => console.error(err));
-				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, retry: next(write, value, kind) });
-				if (before.unapplied) applied(def);
+				const restoring = attempt(before.restore).catch(err => {
+					console.error(err);
+					store.showSaved?.();
+				});
+				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, message: savingFailure(reason), retry: isRejectedValue(reason) ? undefined : next(write, value, kind) });
+				if (before.unapplied) applied(def, before.value);
 				await restoring;
 			}
 		} finally {
@@ -194,13 +203,44 @@ export function createSettingChanger(): SettingChanger {
 
 	async function change(def: SettingDef, value: unknown): Promise<void> {
 		const store: SettingStore<any> | null = def.store;
-		if (store == null || isSame(store.get(), value)) return;
+		if (store == null) return;
+		if (def.federated != null) {
+			staged.stage(def, value);
+			return;
+		}
+		if (isSame(store.get(), value)) return;
+		// 聞いている間に、ほかの所で同じ値になっていることがある
+		if (def.confirm != null && (!await def.confirm(value) || isSame(store.get(), value))) return;
 		await run(def, store, () => store.set(value), value, 'change');
+	}
+
+	function clearStagedFailure(): void {
+		if (failures.delete(STAGED)) updateNotice();
+	}
+
+	// 取り消すか元の値に戻して、反映する変更が無くなったら、失敗の通知も要らない
+	watch(staged.size, size => { if (size === 0) clearStagedFailure(); }, { flush: 'sync' });
+
+	async function applyStaged(): Promise<boolean> {
+		const label = i18n.tsx._hata._settingsHub._save.count({ n: String(staged.size.value) });
+		clearStagedFailure();
+		const ok = await staged.apply();
+		const id = ++lastOp;
+		if (ok) {
+			revision.value++;
+			showSaved(STAGED, { id, kind: 'saved', label, message: i18n.ts._hata._settingsHub._save.applied });
+		} else if (staged.error.value != null && staged.size.value > 0) {
+			// 帯に「反映」が残るので、「再試行」は付けない
+			const reason = stagedFailure(staged.error.value);
+			const failed = i18n.ts._hata._settingsHub._save.failed;
+			showFailed(STAGED, { id, kind: 'failed', label: reason == null ? label : failed, message: reason ?? failed });
+		}
+		return ok;
 	}
 
 	async function reset(def: SettingDef): Promise<void> {
 		if (def.store != null) await change(def, def.store.initial());
 	}
 
-	return { notice, revision, saving, change, reset, dismiss };
+	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, dismiss };
 }

@@ -27,7 +27,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </section>
 <!-- 旗鯖fork: 開発中の新しい設定画面。管理者が切り替えた端末だけ -->
 <section v-else-if="isHubMode" ref="hubRegion" :class="$style.settingsRegion" role="region" :aria-label="i18n.ts.settings" tabindex="-1">
-	<SettingsHub @openPrevious="closeHub"/>
+	<SettingsHub @openPrevious="closeHub">
+		<!-- まだ新しい画面に移していない設定 -->
+		<template #previous><SettingsRedesign @openLegacy="openLegacy"/></template>
+	</SettingsHub>
 </section>
 <section v-else ref="redesignedRegion" :class="$style.settingsRegion" role="region" :aria-label="copy.gateway.redesignedRegion" tabindex="-1">
 	<SettingsRedesign @openLegacy="openLegacy"/>
@@ -43,7 +46,7 @@ import { miLocalStorage } from '@/local-storage.js';
 
 const LegacySettings = defineAsyncComponent(() => import('@/pages/settings/index.vue'));
 const SettingsRedesign = defineAsyncComponent(() => import('./index.vue'));
-const SettingsHub = defineAsyncComponent(() => import('@/pages/settings-hub/index.vue'));
+const SettingsHub = defineAsyncComponent(() => import('@/pages/settings-hub/entry.vue'));
 
 // この状態は設定の親ルートが有効な間だけ保持する。設定内の子ルート遷移では維持し、
 // KeepAlive により親がキャッシュされる場合も、設定から離れた時点で保存せず初期化する。

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 import type { PreferencesManager } from '@/preferences/manager.js';
@@ -341,6 +341,22 @@ describe('項目の「…」', () => {
 		expect(texts(await openTools('fRenote'))).toEqual([i18n.ts.resetToDefaultValue]);
 	});
 
+	test('resettable が false なら「初期値に戻す」を出さない。ほかに入れる物も無ければ、「…」ごと出さず、長押しでも開かない', async () => {
+		for (const key of ['imgNewTab', 'fRenote']) {
+			def(key).resettable = false;
+			onTestFinished(() => { delete def(key).resettable; });
+		}
+		await mount([imgNewTab, { as: 'tiles', items: [{ key: 'fRenote', icon: 'ti ti-repeat' }] }]);
+		expect(texts(await openTools('imgNewTab'))).toEqual([i18n.ts.copyPreferenceId, i18n.ts.overrideByAccount, i18n.ts.syncBetweenDevices]);
+		closeMenu();
+		expect(tools('fRenote')).toBeNull();
+		mocks.popupMenu.mockClear();
+		vi.useFakeTimers();
+		toggle('fRenote').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true }));
+		vi.advanceTimersByTime(1000);
+		expect(mocks.popupMenu).not.toHaveBeenCalled();
+	});
+
 	test('2 つの鍵の組は、「初期値に戻す」を 1 つにし、残りを以前の名前の下に分ける', async () => {
 		await prefer.commit('enableAbsoluteTime', true);
 		await prefer.commit('enableMarkByDate', true);
@@ -433,6 +449,8 @@ describe('長押し', () => {
 
 describe('本物のページ', () => {
 	const pages = settingCategories.flatMap(category => category.pages);
+	/** 選択肢を並べて見せる項目。ほかの選択は、1 行の中のメニューに入る */
+	const pictures = new Set(pages.flatMap(page => page.groups).flatMap(group => group.rows).flatMap(row => row.as === 'reveal' || row.as === 'two' ? row.rows : [row]).flatMap(row => row.as === 'pictures' ? [row.key] : []));
 
 	test.each(['default', 'simple', 'hataskey3', 'code', 'virtual'].flatMap(ui => pages.map(page => [ui, page.path, page] as const)))('%s の %s は、出す項目を 1 回ずつ描く', async (ui, path, page) => {
 		setActiveUi(ui);
@@ -443,7 +461,7 @@ describe('本物のページ', () => {
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);
-			else if (d.options != null) expect(radios(d.key)).toHaveLength(d.options.length);
+			else if (d.options != null && pictures.has(d.key)) expect(radios(d.key)).toHaveLength(d.options.length);
 		}
 	});
 });

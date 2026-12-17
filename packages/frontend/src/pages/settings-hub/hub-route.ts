@@ -4,7 +4,8 @@
  */
 
 import type { SettingPage } from '@/settings/catalog.js';
-import { pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
+import type { SettingDef } from '@/settings/types.js';
+import { hasRowOf, isPageShown, isSettingShown, pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
 
 export type HubPlace = {
 	/** null ならホーム */
@@ -13,6 +14,8 @@ export type HubPlace = {
 	page: string | null;
 	/** 示す項目の key */
 	focus: string | null;
+	/** ページの中で開く項目の key */
+	panel: string | null;
 };
 
 export const HUB_HOME = '/settings';
@@ -26,17 +29,32 @@ export function isHubPath(fullPath: string): boolean {
 	return segments(fullPath)[0] === 'settings';
 }
 
+function queryOf(fullPath: string): URLSearchParams {
+	return new URLSearchParams(fullPath.split('#', 1)[0].split('?')[1]);
+}
+
+/** まだ新しい画面に移していない設定か。以前の画面で開く */
+export function isPreviousSettingsPath(fullPath: string): boolean {
+	const [root, categoryId] = segments(fullPath);
+	if (root !== 'settings') return false;
+	const focus = queryOf(fullPath).get('focusSetting');
+	if (focus != null && settingDefs.has(focus)) return false;
+	return categoryId == null ? focus != null : !settingCategories.some(c => c.id === categoryId);
+}
+
 /** 知らないカテゴリーはホーム、知らないページはカテゴリーの先頭。focusSetting があれば、その項目のあるページ */
 export function parseHubPath(fullPath: string): HubPlace {
-	const focus = new URLSearchParams(fullPath.split('#', 1)[0].split('?')[1]).get('focusSetting');
+	const query = queryOf(fullPath);
+	const focus = query.get('focusSetting');
 	const owner = focus == null ? undefined : settingDefs.get(focus)?.page;
 	const [root, categoryId, pageId] = segments(owner == null ? fullPath : `${HUB_HOME}/${owner}`);
 	const category = root === 'settings' ? settingCategories.find(c => c.id === categoryId) : undefined;
-	if (category == null) return { category: null, page: null, focus: null };
+	if (category == null) return { category: null, page: null, focus: null, panel: null };
 	return {
 		category: category.id,
 		page: pageId != null ? (pageOf(`${categoryId}/${pageId}`) ?? category.pages[0]).path.split('/')[1] : null,
 		focus: owner == null ? null : focus,
+		panel: owner == null ? query.get('open') : null,
 	};
 }
 
@@ -45,9 +63,20 @@ export function hubPageAt(fullPath: string): SettingPage | null {
 	const place = parseHubPath(fullPath);
 	const category = settingCategories.find(c => c.id === place.category);
 	if (category == null) return null;
-	return (place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined) ?? category.pages[0];
+	const page = place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined;
+	return page != null && isPageShown(page) ? page : category.pages[0];
 }
 
-export function hubPath(category: string, page?: string): string {
-	return [HUB_HOME, category, ...(page == null ? [] : [page])].join('/');
+/** ページの中で開く項目。?open= の鍵が、今そのページに出している nav の項目でなければ null で、ふつうにページを出す */
+export function hubPanelAt(fullPath: string): SettingDef | null {
+	const place = parseHubPath(fullPath);
+	const category = settingCategories.find(c => c.id === place.category);
+	const page = hubPageAt(fullPath);
+	const def = place.panel == null ? undefined : settingDefs.get(place.panel);
+	if (category == null || page == null || def?.kind !== 'nav' || def.panel == null) return null;
+	return isSettingShown(def) && hasRowOf(category, page, def.key) ? def : null;
+}
+
+export function hubPath(category: string, page?: string, panel?: string): string {
+	return [HUB_HOME, category, ...(page == null ? [] : [page])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
 }

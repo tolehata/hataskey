@@ -21,20 +21,53 @@ export async function storeModule() {
 				filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false },
 			},
 		},
+		reactionAcceptance: { where: 'account', default: null },
+		enablePreferencesAutoCloudBackup: { where: 'device', default: false },
+		accountInfos: { where: 'device', default: {} },
+		accountTokens: { where: 'device', default: {} },
 	};
-	const initial = copy(def.tl.default);
-	const s = { tl: initial };
-	const r = { tl: ref(initial) };
+	const keys = Object.keys(def) as (keyof typeof def)[];
+	const s: Record<string, unknown> = Object.fromEntries(keys.map(key => [key, copy(def[key].default)]));
+	const r = Object.fromEntries(keys.map(key => [key, ref(s[key])]));
 	return {
 		store: {
 			def,
 			s,
 			r,
-			set: async (key: 'tl', value: typeof initial) => {
+			set: async (key: keyof typeof def, value: unknown) => {
 				r[key].value = s[key] = copy(value);
 			},
 		},
 	};
+}
+
+/** i/update の代役。送った引数を控え、返事の時と結果を 1 回ずつ決められる。決めなければ、引数を入れたアカウントをすぐに返す */
+export function createAccountServer() {
+	const replies: PromiseWithResolvers<void>[] = [];
+	const server = {
+		/** サーバーにある、自分のアカウント */
+		me: {} as Record<string, unknown>,
+		sent: [] as Record<string, unknown>[],
+		reset(me: Record<string, unknown>): void {
+			server.me = copy(me);
+			server.sent.length = 0;
+			replies.length = 0;
+		},
+		/** 次の返事を、あとから成功か失敗にする */
+		defer(): PromiseWithResolvers<void> {
+			const reply = Promise.withResolvers<void>();
+			replies.push(reply);
+			return reply;
+		},
+		async api(endpoint: string, patch: Record<string, unknown>): Promise<Record<string, unknown>> {
+			if (endpoint !== 'i/update') throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' });
+			server.sent.push(copy(patch));
+			await replies.shift()?.promise;
+			server.me = { ...server.me, ...copy(patch) };
+			return copy(server.me);
+		},
+	};
+	return server;
 }
 
 /** 本物の PreferencesManager と、保存先の代役。save・cloudSet を替えると、端末への保存と同期を失敗させられる */

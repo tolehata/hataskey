@@ -8,6 +8,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.root">
 	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
 	<SetSearch :class="$style.search" @select="def => emit('select', def)"/>
+	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice @click="emit('go', hubPath('account', 'security', 'email'))">
+		<i class="ti ti-mail-exclamation" aria-hidden="true"></i><span>{{ i18n.ts._hata._settingsHub._frame.emailMissing }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i>
+	</button>
 	<div :class="$style.categories">
 		<button
 			v-for="category in settingCategories"
@@ -28,11 +31,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue';
 import HubHeading from './HubHeading.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingDef } from '@/settings/types.js';
 import SetSearch from '@/components/settings-hub/SetSearch.vue';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { instance } from '@/instance.js';
 import { settingCategories } from '@/settings/catalog.js';
 
 const emit = defineEmits<{
@@ -41,6 +47,9 @@ const emit = defineEmits<{
 	select: [def: SettingDef];
 	openPrevious: [];
 }>();
+
+/** パスワードを忘れると、メールが無ければ戻れない */
+const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.email == null || !$i.emailVerified));
 </script>
 
 <style lang="scss" module>
@@ -51,11 +60,45 @@ const emit = defineEmits<{
 	@include hub.enter;
 	@include hub.clear;
 
-	padding-bottom: hub.$page-end;
+	padding-bottom: calc(#{hub.$page-end} + var(--st-tray)); // 末尾の項目を、「反映」の帯の上まで流せるようにする
 }
 
 .search {
 	padding-top: 12px;
+}
+
+.notice {
+	@include hub.control;
+
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 52px;
+	margin-top: 12px;
+	padding: 8px 16px;
+	border-radius: 18px;
+	background: var(--hl-panel);
+	font-size: 14px;
+	font-weight: 700;
+	text-align: start;
+
+	> span {
+		flex: 1;
+		min-width: 0;
+		text-wrap: balance;
+	}
+
+	> i {
+		flex: none;
+		font-size: 20px;
+	}
+
+	> i:last-child {
+		color: var(--hl-muted);
+		font-size: 17px;
+	}
 }
 
 .categories {

@@ -7,15 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div ref="stageEl" :class="$style.stage">
 	<div :class="$style.inner">
 		<HubHero :icon="category.icon" :label="category.label" :page="page" :from="from"/>
-		<nav v-if="category.pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
+		<nav v-if="pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
 			<div ref="trackEl" :class="$style.track">
 				<span :class="$style.knob" :style="knob"></span>
 				<button
-					v-for="(item, i) in category.pages"
+					v-for="(item, i) in pages"
 					:key="item.path"
 					type="button"
 					class="_button"
-					:class="[$style.page, item.origin != null && category.pages[i - 1]?.origin == null && $style.apart]"
+					:class="[$style.page, item.origin != null && pages[i - 1]?.origin == null && $style.apart]"
 					:aria-current="item === page ? 'page' : undefined"
 					@click="emit('go', hubPath(category.id, item.path.split('/')[1]))"
 				>
@@ -25,8 +25,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</nav>
 	</div>
 </div>
-<div :key="page.path" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
-	<template v-for="(group, i) in page.groups" :key="i">
+<div :key="`${page.path}?${panel?.key ?? ''}`" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
+	<HubPanel v-if="panel != null" :def="panel" :theme="theme" @close="emit('closePanel')"/>
+	<template v-for="(group, i) in page.groups" v-else :key="i">
 		<section v-if="hasShownRows(group.rows)" :class="$style.group" data-hub-group>
 			<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
 			<SetRows :rows="group.rows"/>
@@ -36,24 +37,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
+import HubPanel from './HubPanel.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
+import type { SettingDef } from '@/settings/types.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 import SetRows from '@/components/settings-hub/SetRows.vue';
-import { hasShownRows } from '@/settings/catalog.js';
+import { hasShownRows, isPageShown } from '@/settings/catalog.js';
 
 const props = defineProps<{
 	category: SettingCategory;
 	page: SettingPage;
+	/** ページの中身の代わりに開く項目 */
+	panel: SettingDef | null;
+	theme: HataLookTheme;
 	/** 中身が現れる向き。となりのページへ移ったときは、その側から */
 	from: 'next' | 'prev' | 'below';
 }>();
 
 const emit = defineEmits<{
 	go: [path: string];
+	closePanel: [];
 }>();
 
+const pages = computed(() => props.category.pages.filter(isPageShown));
 const stageEl = useTemplateRef('stageEl');
 const pagesEl = useTemplateRef('pagesEl');
 const trackEl = useTemplateRef('trackEl');
@@ -90,6 +99,7 @@ onMounted(() => {
 	showTab('instant');
 });
 onBeforeUnmount(() => observer.disconnect());
+watch(() => props.page, page => { void page.onShown?.(); }, { immediate: true });
 watch(() => props.page, () => {
 	placeKnob();
 	showTab('smooth');
@@ -209,7 +219,7 @@ watch(() => props.page, () => {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 26px;
 	padding-top: 6px;
-	padding-bottom: hub.$page-end;
+	padding-bottom: calc(#{hub.$page-end} + var(--st-tray)); // 末尾の項目を、「反映」の帯の上まで流せるようにする
 
 	&[data-from='next'] {
 		--st-from: 40px 0;

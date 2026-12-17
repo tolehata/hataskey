@@ -3,10 +3,18 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { Component } from 'vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
+import { accountDefs } from './defs/account.js';
+import { muteDefs } from './defs/mute.js';
+import { privacyDefs } from './defs/privacy.js';
 import { timelineDefs } from './defs/timeline.js';
+import { accountCategory } from './pages/account.js';
+import { muteCategory } from './pages/mute.js';
+import { privacyCategory } from './pages/privacy.js';
 import { timelineCategory } from './pages/timeline.js';
+import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
 
 export type SettingCategory = {
@@ -19,7 +27,8 @@ export type SettingCategory = {
 };
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
-export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply';
+export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions';
 
 export type SettingPage = {
 	path: string;
@@ -29,6 +38,8 @@ export type SettingPage = {
 	groups: SettingGroup[];
 	/** ページの頭に出す見本 */
 	scene?: SettingSceneId;
+	/** ページを開くたびに呼ぶ。項目を出す条件を、サーバーに聞く所 */
+	onShown?: () => Promise<void>;
 };
 
 export type SettingGroup = {
@@ -41,10 +52,23 @@ export type SettingRow =
 	| { as: 'tiles'; items: { key: string; icon: string; label?: string }[]; small?: boolean }
 	/** art が無ければ、字だけの選択肢を並べる */
 	| { as: 'pictures'; key: string; label?: string; art?: Record<string, SettingArt> }
-	| { as: 'links'; items: { key: string; icon: string }[] }
+	/** value は、右に出す今の値。danger は、取り返しのつかない操作 */
+	| { as: 'links'; items: { key: string; icon: string; label?: string; danger?: boolean; value?: () => string }[] }
+	/** 字の入力欄。形は SettingDef の kind（text・area）と field で決まる */
+	| { as: 'fields'; items: { key: string; icon: string; label?: string }[] }
+	/** 1 行の選択。メニューから選ぶ */
+	| { as: 'select'; key: string; icon: string; label?: string }
+	/** 1 語ずつ足して消す一覧。値は MutedWords（muted-words.ts）。plain なら、字のままの string[] */
+	| { as: 'words'; key: string; icon: string; label?: string; placeholder: string; plain?: boolean }
+	/** 同じ選択肢が並ぶ項目。名前は SettingDef の options から取る。map は、選択肢の値と保存する値の対応で、無い選択肢は出さない */
+	| { as: 'choices'; options: SettingChoice[]; items: { key: string; icon: string; label?: string; map?: Record<string, unknown> }[] }
+	/** component には、def（SettingDef）と icon・label を渡す */
+	| { as: 'custom'; key: string; component: Component; icon: string; label?: string }
 	/** when のスイッチがオンの間だけ出す */
 	| { as: 'reveal'; when: string; rows: SettingRow[] }
 	| { as: 'two'; rows: SettingRow[] };
+
+export type SettingChoice = { value: string; icon: string };
 
 /** 選択肢の絵。rects は 72×46 の図 */
 export type SettingArt =
@@ -53,9 +77,9 @@ export type SettingArt =
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [timelineCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, timelineCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map(timelineDefs.map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...timelineDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 
@@ -87,18 +111,33 @@ export type SettingPlace = {
 function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<[key: string, place: SettingPlace]> {
 	for (const row of rows) {
 		switch (row.as) {
-			case 'tiles': for (const { key, label } of row.items) yield [key, { ...place, label }]; break;
-			case 'links': for (const { key } of row.items) yield [key, place]; break;
-			case 'pictures': yield [row.key, { ...place, label: row.label }]; break;
+			case 'tiles':
+			case 'links':
+			case 'fields':
+			case 'choices': for (const { key, label } of row.items) yield [key, { ...place, label }]; break;
+			case 'pictures':
+			case 'select':
+			case 'words':
+			case 'custom': yield [row.key, { ...place, label: row.label }]; break;
 			case 'reveal': yield* placesIn(row.rows, { ...place, parent: row.when }); break;
 			case 'two': yield* placesIn(row.rows, place); break;
 		}
 	}
 }
 
-/** key ごとの場所。並びは、カテゴリー・ページ・行の順 */
-export const settingPlaces: ReadonlyMap<string, SettingPlace> = new Map(settingCategories.flatMap(category =>
-	category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page })]))));
+/** key ごとの場所。ほかのページにも添えた項目は、持ち主のページ（def.page）の場所。並びは、カテゴリー・ページ・行の順 */
+export const settingPlaces: ReadonlyMap<string, SettingPlace> = collectPlaces(settingCategories, settingDefs);
+
+export function collectPlaces(categories: readonly SettingCategory[], defs: ReadonlyMap<string, Pick<SettingDef, 'page'>>): Map<string, SettingPlace> {
+	return new Map(categories.flatMap(category =>
+		category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page })]))
+			.filter(([key, { page }]) => defs.get(key)?.page === page.path)));
+}
+
+/** ページに、この項目の行があるか。ほかのページの項目を添えた行も含む */
+export function hasRowOf(category: SettingCategory, page: SettingPage, key: string): boolean {
+	return page.groups.some(group => [...placesIn(group.rows, { category, page })].some(([placed]) => placed === key));
+}
 
 /** 今、表示している UI。?ui= の指定とロールの確認を済ませた、起動（boot/main-boot.ts）の結果を見る */
 export function currentUiId(): UiId {
@@ -112,9 +151,11 @@ export function isSettingShown(def: SettingDef): boolean {
 	return (def.uis == null || def.uis.includes(currentUiId())) && (def.when == null || def.when());
 }
 
-/** reveal が開いているか。when は、親のスイッチの key */
+/** reveal が開いているか。when は、親の項目の key。数の項目（日数など）は、0 より大きければ開く */
 export function isRevealOpen(when: string): boolean {
-	return settingDefs.get(when)?.store?.get() === true;
+	const def = settingDefs.get(when);
+	const value = def == null ? undefined : staged.valueOf(def);
+	return value === true || (typeof value === 'number' && value > 0);
 }
 
 /** 今のページで切り替えられるか。閉じた reveal の中の項目は触れない */
@@ -138,10 +179,20 @@ export function hasShownRows(rows: readonly SettingRow[]): boolean {
 	return rows.some(row => {
 		switch (row.as) {
 			case 'tiles':
-			case 'links': return shownItems(row.items).length > 0;
-			case 'pictures': return shownItems([row]).length > 0;
+			case 'links':
+			case 'fields':
+			case 'choices': return shownItems(row.items).length > 0;
+			case 'pictures':
+			case 'select':
+			case 'words':
+			case 'custom': return shownItems([row]).length > 0;
 			case 'reveal':
 			case 'two': return hasShownRows(row.rows);
 		}
 	});
+}
+
+/** 出す項目が 1 つも無いページ（使えない機能だけのページ）は、タブに出さず、開かない */
+export function isPageShown(page: SettingPage): boolean {
+	return page.groups.some(group => hasShownRows(group.rows));
 }

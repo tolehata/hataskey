@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
@@ -16,7 +17,7 @@ vi.mock('@/store.js', () => ({ store: {} }));
 
 const { PREF_DEF } = await import('@/preferences/def.js');
 const { settingDefs } = await import('./catalog.js');
-const { excludedPrefKeys, pendingPrefKeys } = await import('./coverage.js');
+const { accountKeyOwners, excludedPrefKeys, pendingPrefKeys } = await import('./coverage.js');
 
 // 同じ鍵を 2 つの項目が書くのも誤りなので、重なりを消さずに数える
 const defined = [...settingDefs.values()].flatMap(d => d.store?.prefKeys ?? []);
@@ -35,4 +36,21 @@ test('PREF_DEF に無い鍵を書いていない', () => {
 
 test('除外には理由がある', () => {
 	for (const [key, reason] of Object.entries(excludedPrefKeys)) expect(reason.trim(), key).not.toBe('');
+});
+
+test('i/update の引数を変える項目が、すべて定義にある', () => {
+	const owners = Object.values(accountKeyOwners).flatMap(owner => 'by' in owner ? [owner.by] : []);
+	expect(owners.filter(key => !settingDefs.has(key))).toEqual([]);
+});
+
+test('ほかのサーバーに送信される引数は、「反映」までためる項目だけが変える', () => {
+	// backend の一覧を読み、足された列も見つける。alsoKnownAs は、パネルの「保存」で送る
+	const source = readFileSync('../backend/src/misc/profile-federation.ts', 'utf8');
+	const columns = [...source.matchAll(/export const \w+_KEYS = \[([^\]]*)\]/g)].flatMap(([, list]) => [...list.matchAll(/'(\w+)'/g)].map(([, key]) => key));
+	expect(columns).toContain('followersVisibility');
+	const wrong = Object.entries(accountKeyOwners).filter(([key, owner]) => {
+		const def = 'by' in owner ? settingDefs.get(owner.by) : null;
+		return def != null && key !== 'alsoKnownAs' && columns.includes(key) !== (def.federated != null);
+	});
+	expect(wrong).toEqual([]);
 });
