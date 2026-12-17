@@ -401,6 +401,7 @@ describe('長押し', () => {
 		['短く押した', () => { vi.advanceTimersByTime(200); point('pointerup'); }],
 		['スクロールした', () => { point('pointermove', { clientY: 30 }); }],
 		['端末がスクロールを始めた', () => { point('pointercancel'); }],
+		['2 本目の指が触れた', () => { point('pointerdown', { pointerId: 2, isPrimary: false }); }],
 	])('%sときは開かず、ふつうに押せる', (_, act) => {
 		point('pointerdown');
 		act();

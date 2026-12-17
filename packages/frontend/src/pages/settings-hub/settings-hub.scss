@@ -12,7 +12,7 @@ $spring: cubic-bezier(.3, 1.5, .5, 1);
 
 /// スマホの形。幅は、枠の入れ物（st）で見る
 @mixin phone {
-	@container st (max-width: 499px) {
+	@container st (width < 500px) {
 		@content;
 	}
 }
@@ -62,12 +62,6 @@ $spring: cubic-bezier(.3, 1.5, .5, 1);
 	line-height: 1.4;
 	font-weight: 700;
 	text-wrap: balance;
-}
-
-/// 選んだ字。差し色のままだと読みにくいテーマがあるので、地の字の色を混ぜる
-@mixin chosen-text {
-	color: color-mix(in oklab, var(--hl-accent) 70%, var(--hl-text));
-	font-weight: 700;
 }
 
 @mixin pop {

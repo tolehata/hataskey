@@ -188,7 +188,7 @@ function toggle(def: SettingDef): Promise<void> {
 	@include flat;
 }
 
-@container st (min-width: 500px) {
+@container st (width >= 500px) {
 	.pair > .tile {
 		@include flat;
 	}
@@ -250,6 +250,7 @@ function toggle(def: SettingDef): Promise<void> {
 	.name {
 		max-width: 100%;
 		overflow-wrap: anywhere;
+		text-wrap: balance;
 	}
 
 	[aria-checked="true"] {

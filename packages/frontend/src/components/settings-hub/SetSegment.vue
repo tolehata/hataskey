@@ -91,6 +91,7 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 	font-size: 12.5px;
 	font-weight: 700;
 	text-align: center;
+	text-wrap: balance;
 	transition: color .2s;
 
 	&[aria-checked="true"] {

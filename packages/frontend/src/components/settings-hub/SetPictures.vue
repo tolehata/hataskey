@@ -131,7 +131,9 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 	}
 
 	> .name {
-		@include hub.chosen-text;
+		// 差し色のままだと読みにくいテーマがあるので、地の字の色を混ぜる
+		color: color-mix(in oklab, var(--hl-accent) 70%, var(--hl-text));
+		font-weight: 700;
 	}
 }
 </style>

@@ -167,7 +167,7 @@ const kinds = ['saved', 'failed'] as const satisfies readonly SettingNotice['kin
 	from { scale: .5; }
 }
 
-@container st (max-width: 499px) {
+@container st (width < 500px) {
 	.root {
 		bottom: 20px;
 	}

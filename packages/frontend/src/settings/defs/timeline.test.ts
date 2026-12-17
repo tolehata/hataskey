@@ -110,10 +110,17 @@ describe('ページの並び', () => {
 		}
 	});
 
+	// 図を付けず、字だけの選択肢にする項目の鍵。ここに無ければ、図の書き忘れとして落とす
+	const textOnly: string[] = [];
+
 	test('絵から選ぶ項目は、選択肢の 1 つずつに図がある', () => {
 		for (const row of allRows) {
-			if (row.as !== 'pictures' || row.art == null) continue;
-			expect(Object.keys(row.art).sort(), row.key).toEqual(def(row.key).options!.map(o => String(o.value)).sort());
+			if (row.as !== 'pictures') continue;
+			if (textOnly.includes(row.key)) {
+				expect(row.art, row.key).toBeUndefined();
+				continue;
+			}
+			expect(Object.keys(row.art ?? {}).sort(), row.key).toEqual(def(row.key).options!.map(o => String(o.value)).sort());
 		}
 	});
 
