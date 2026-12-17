@@ -457,7 +457,8 @@ describe('本物のページ', () => {
 		window.localStorage.setItem('ui', ui);
 		await mount(page.groups.flatMap(group => group.rows));
 		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
-		const shown = [...settingDefs.values()].filter(d => d.page === path && isSettingShown(d));
+		// 「四角形のアイコン」は「外観」の項目で、「ノートの表示」にも添えている
+		const shown = [...settingDefs.values()].filter(d => (d.page === path || (path === 'timeline/note' && d.key === 'squareAvatars')) && isSettingShown(d));
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);

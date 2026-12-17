@@ -62730,6 +62730,308 @@ export interface Locale extends ILocale {
                     "bots": string;
                 };
             };
+            "_look": {
+                /**
+                 * 外観
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 文字とアイコン
+                     */
+                    "text": string;
+                    /**
+                     * ぼかしと演出
+                     */
+                    "effect": string;
+                };
+                "_groups": {
+                    /**
+                     * すりガラス
+                     */
+                    "glass": string;
+                    /**
+                     * ぼかし
+                     */
+                    "blur": string;
+                    /**
+                     * 演出
+                     */
+                    "effect": string;
+                };
+                "_items": {
+                    /**
+                     * 文字の大きさ
+                     */
+                    "fontSize": string;
+                    /**
+                     * フォント
+                     */
+                    "font": string;
+                    /**
+                     * フォントのアップロード
+                     */
+                    "fontUpload": string;
+                    /**
+                     * アイコンの装飾を表示
+                     */
+                    "avatarDeco": string;
+                    /**
+                     * すりガラス効果
+                     */
+                    "glass": string;
+                    /**
+                     * すりガラスの不透明度
+                     */
+                    "glassOpacity": string;
+                    /**
+                     * UI S のすりガラスの濃さ
+                     */
+                    "sGlass": string;
+                    /**
+                     * ぼかし効果
+                     */
+                    "blur": string;
+                    /**
+                     * ダイアログの背景をぼかす
+                     */
+                    "blurModal": string;
+                    /**
+                     * Hataskey オリジナルのアイコンを使用
+                     */
+                    "hatakyuIcon": string;
+                    /**
+                     * ウィジェットにテーマカラーの枠を表示
+                     */
+                    "widgetBorder": string;
+                    /**
+                     * 天気エフェクトの長さ
+                     */
+                    "weatherFxLen": string;
+                    /**
+                     * ヘッダー画像を背景に表示する場所
+                     */
+                    "bgAt": string;
+                    /**
+                     * スクロール中に非表示にする項目
+                     */
+                    "scrollHeader": string;
+                    /**
+                     * ダイアログの背景を暗くする
+                     */
+                    "modalDim": string;
+                    /**
+                     * モバイル環境で簡易ヘッダーを使用
+                     */
+                    "mobileHeader": string;
+                    /**
+                     * バナー画像の表示
+                     */
+                    "bannerDisplay": string;
+                    /**
+                     * アイコンの形をほかのサーバーにも反映
+                     */
+                    "avatarShapeFederation": string;
+                };
+                "_short": {
+                    /**
+                     * 書体
+                     */
+                    "font": string;
+                    /**
+                     * 書体を追加
+                     */
+                    "fontUpload": string;
+                    /**
+                     * 太字
+                     */
+                    "boldFont": string;
+                    /**
+                     * 四角形のアイコン
+                     */
+                    "squareAvatars": string;
+                    /**
+                     * 不透明度
+                     */
+                    "glassOpacity": string;
+                    /**
+                     * UI S の濃さ
+                     */
+                    "sGlass": string;
+                    /**
+                     * 画面
+                     */
+                    "blur": string;
+                    /**
+                     * ダイアログの背景
+                     */
+                    "blurModal": string;
+                    /**
+                     * 季節
+                     */
+                    "seasonal": string;
+                    /**
+                     * ハタキュの絵柄
+                     */
+                    "hatakyuIcon": string;
+                    /**
+                     * ウィジェットの枠
+                     */
+                    "widgetBorder": string;
+                    /**
+                     * 天気
+                     */
+                    "weatherFx": string;
+                    /**
+                     * 長さ
+                     */
+                    "weatherFxLen": string;
+                    /**
+                     * 背景にヘッダー画像
+                     */
+                    "bgAt": string;
+                    /**
+                     * スクロール中に隠す
+                     */
+                    "scrollHeader": string;
+                    /**
+                     * ダイアログの背景を暗く
+                     */
+                    "modalDim": string;
+                    /**
+                     * 簡易ヘッダー
+                     */
+                    "mobileHeader": string;
+                    /**
+                     * メニューのバナー画像
+                     */
+                    "bannerDisplay": string;
+                };
+                "_options": {
+                    /**
+                     * 端末の標準
+                     */
+                    "nativeEmoji": string;
+                    /**
+                     * 薄め
+                     */
+                    "light": string;
+                    /**
+                     * 濃いめ
+                     */
+                    "dense": string;
+                    /**
+                     * 長め
+                     */
+                    "long": string;
+                    /**
+                     * 短め
+                     */
+                    "short": string;
+                    /**
+                     * ヘッダー
+                     */
+                    "header": string;
+                    /**
+                     * ヘッダーとボタン
+                     */
+                    "headerAndButton": string;
+                    /**
+                     * ボタン
+                     */
+                    "button": string;
+                    /**
+                     * ボタンとバー
+                     */
+                    "buttonAndBar": string;
+                    /**
+                     * すべて
+                     */
+                    "everything": string;
+                };
+                "_state": {
+                    /**
+                     * 未追加
+                     */
+                    "notAdded": string;
+                };
+                "_sample": {
+                    /**
+                     * あ
+                     */
+                    "glyph": string;
+                };
+                "_aliases": {
+                    /**
+                     * 文字サイズ/大きく/小さく
+                     */
+                    "fontSize": string;
+                    /**
+                     * 書体/システムフォント
+                     */
+                    "font": string;
+                    /**
+                     * 書体/カスタムフォント
+                     */
+                    "fontUpload": string;
+                    /**
+                     * ボールド/太字
+                     */
+                    "boldFont": string;
+                    /**
+                     * 丸/四角/アバター
+                     */
+                    "squareAvatars": string;
+                    /**
+                     * フレーム/飾り/デコレーション
+                     */
+                    "avatarDeco": string;
+                    /**
+                     * 絵柄/端末
+                     */
+                    "emojiStyle": string;
+                    /**
+                     * 半透明/透過
+                     */
+                    "glass": string;
+                    /**
+                     * ブラー/重い/透過
+                     */
+                    "blur": string;
+                    /**
+                     * 雪/桜
+                     */
+                    "seasonal": string;
+                    /**
+                     * マスコット/ロゴ
+                     */
+                    "hatakyuIcon": string;
+                    /**
+                     * 雨/雪/アニメーション
+                     */
+                    "weatherFx": string;
+                    /**
+                     * 壁紙/バナー/背景
+                     */
+                    "bgAt": string;
+                    /**
+                     * ナビゲーションバー/投稿ボタン
+                     */
+                    "scrollHeader": string;
+                    /**
+                     * スマートフォン
+                     */
+                    "mobileHeader": string;
+                    /**
+                     * ナビゲーションバー/ヘッダー画像
+                     */
+                    "bannerDisplay": string;
+                    /**
+                     * 連合/丸/四角
+                     */
+                    "avatarShapeFederation": string;
+                };
+            };
             "_timeline": {
                 /**
                  * タイムラインとノート

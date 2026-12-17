@@ -38,4 +38,7 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	mutedWords: { load: () => import('./MutedWordsScene.vue') },
 	mutedUsers: { load: () => import('./MutedUsersScene.vue') },
 	mutedReactions: { load: () => import('./MutedReactionsScene.vue') },
+	text: { load: () => import('./TextScene.vue') },
+	glass: { load: () => import('./GlassScene.vue') },
+	scroll: { load: () => import('./ScrollScene.vue') },
 };

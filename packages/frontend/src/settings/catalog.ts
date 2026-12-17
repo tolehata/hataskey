@@ -4,13 +4,14 @@
  */
 
 import type { Component } from 'vue';
-import { miLocalStorage } from '@/local-storage.js';
-import { activeUi } from '@/utility/active-ui.js';
+import { currentUiId } from './current-ui.js';
 import { accountDefs } from './defs/account.js';
+import { lookDefs } from './defs/look.js';
 import { muteDefs } from './defs/mute.js';
 import { privacyDefs } from './defs/privacy.js';
 import { timelineDefs } from './defs/timeline.js';
 import { accountCategory } from './pages/account.js';
+import { lookCategory } from './pages/look.js';
 import { muteCategory } from './pages/mute.js';
 import { privacyCategory } from './pages/privacy.js';
 import { timelineCategory } from './pages/timeline.js';
@@ -18,6 +19,8 @@ import { isSame } from './same.js';
 import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
 import { $i } from '@/i.js';
+
+export { currentUiId };
 
 export type SettingCategory = {
 	id: string;
@@ -30,7 +33,7 @@ export type SettingCategory = {
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
 export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
-	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions';
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll';
 
 export type SettingPage = {
 	path: string;
@@ -54,8 +57,8 @@ export type SettingGroup = {
 /** label は画面に出す短い名前。無ければ SettingDef の label を出す */
 export type SettingRow =
 	| { as: 'tiles'; items: { key: string; icon: string; label?: string }[]; small?: boolean }
-	/** art が無ければ、字だけの選択肢を並べる */
-	| { as: 'pictures'; key: string; label?: string; art?: Record<string, SettingArt> }
+	/** art が無ければ、字だけの選択肢を並べる。fonts は、その字を見せる書体（font-family）で、選択肢の値ごと */
+	| { as: 'pictures'; key: string; label?: string; art?: Record<string, SettingArt>; fonts?: Record<string, string> }
 	/** value は、右に出す今の値。danger は、取り返しのつかない操作 */
 	| { as: 'links'; items: { key: string; icon: string; label?: string; danger?: boolean; value?: () => string }[] }
 	/** 字の入力欄。形は SettingDef の kind（text・area）と field で決まる */
@@ -90,29 +93,20 @@ export type OrderItem = { id: string; label: string; icon: string };
 export type SettingArt =
 	| { icon: string; twice?: boolean }
 	| { text: string }
+	/** 画像の URL */
+	| { image: string }
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, timelineCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, timelineCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...timelineDefs].map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...timelineDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 
 export function pageOf(path: string): SettingPage | undefined {
 	return pages.get(path);
 }
-
-const uiIds: Readonly<Record<string, UiId>> = {
-	simple: 'simple',
-	hataskey3: 's',
-	code: 'c',
-	virtual: 'v',
-	default: 'misskey',
-	deck: 'misskey',
-	// 枠だけの UI。タイムラインは Misskey UI と同じ pages/timeline.vue
-	zen: 'misskey',
-};
 
 const uiNames: Readonly<Record<UiId, string>> = {
 	simple: 'Hataskey UI',
@@ -187,13 +181,6 @@ export function collectPlaces(categories: readonly SettingCategory[], defs: Read
 /** ページに、この項目の行があるか。ほかのページの項目を添えた行も含む */
 export function hasRowOf(category: SettingCategory, page: SettingPage, key: string): boolean {
 	return page.groups.some(group => [...placesIn(group.rows, { category, page })].some(([placed]) => placed === key));
-}
-
-/** 今、表示している UI。?ui= の指定とロールの確認を済ませた、起動（boot/main-boot.ts）の結果を見る */
-export function currentUiId(): UiId {
-	const ui = activeUi ?? miLocalStorage.getItem('ui');
-	// 廃止した UI と知らない値は、起動が Hataskey UI にする
-	return (ui != null && Object.hasOwn(uiIds, ui)) ? uiIds[ui] : 'simple';
 }
 
 /**

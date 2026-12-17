@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetTiles v-if="row.as === 'tiles'" :items="shownItems(row.items, anyUi)" :small="row.small"/>
 			<SetLinks v-else-if="row.as === 'links'" :items="shownItems(row.items, anyUi)"/>
 			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="settingDefs.get(row.key)!" :label="row.label" :art="row.art"/>
-			<SetSegment v-else-if="row.as === 'pictures'" :def="settingDefs.get(row.key)!" :label="row.label"/>
+			<SetSegment v-else-if="row.as === 'pictures'" :def="settingDefs.get(row.key)!" :label="row.label" :fonts="row.fonts"/>
 			<template v-else-if="row.as === 'fields'">
 				<SetField v-for="{ def, icon, label } in shownItems(row.items, anyUi)" :key="def.key" :def="def" :icon="icon" :label="label"/>
 			</template>

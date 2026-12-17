@@ -1,0 +1,155 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { lookDefs } from '../defs/look.js';
+import type { SettingArt, SettingCategory, SettingPage } from '../catalog.js';
+import { char2fluentEmojiFilePath, char2twemojiFilePath } from '@@/js/emoji-base.js';
+import SetAvatarShape from '@/components/settings-hub/SetAvatarShape.vue';
+import { i18n } from '@/i18n.js';
+import { SYSTEM_HATA_FONT_STACK } from '@/scripts/hata-font-manager.js';
+
+// 「外観」のページの並び。項目の中身は defs/look.ts
+
+const copy = i18n.ts._hata._settingsHub._look;
+const names = copy._pages;
+const groups = copy._groups;
+const short = copy._short;
+
+function fontName(): string {
+	return (lookDefs.find(def => def.key === 'fontUpload')!.store!.get() as { name: string }).name;
+}
+
+const EMOJI = '\u{1F600}';
+
+const text: SettingPage = {
+	path: 'look/text', label: names.text, icon: 'ti ti-typography', scene: 'text',
+	groups: [{
+		rows: [{
+			as: 'range', key: 'fontSize', low: { icon: 'ti ti-text-decrease' }, high: { icon: 'ti ti-text-increase' },
+		}, {
+			// ほかの書体で名前を見せるには、選ぶ前から Google に通信することになる
+			as: 'pictures', key: 'font', label: short.font, fonts: { 'line-seed-jp': '\'LINE Seed JP\', sans-serif', system: SYSTEM_HATA_FONT_STACK },
+		}, {
+			as: 'two', rows: [
+				{ as: 'tiles', items: [{ key: 'boldFont', icon: 'ti ti-bold', label: short.boldFont }] },
+				{ as: 'links', items: [{ key: 'fontUpload', icon: 'ti ti-upload', label: short.fontUpload, value: fontName }] },
+			],
+		}],
+	}, {
+		rows: [{
+			as: 'pictures', key: 'emojiStyle', label: i18n.ts.emojis, art: {
+				twemoji: { image: char2twemojiFilePath(EMOJI) },
+				fluentEmoji: { image: char2fluentEmojiFilePath(EMOJI) },
+				native: { text: EMOJI },
+			},
+		}, {
+			as: 'tiles', items: [
+				{ key: 'squareAvatars', icon: 'ti ti-square-rounded', label: short.squareAvatars },
+				{ key: 'avatarDeco', icon: 'ti ti-flower' },
+			],
+		}],
+	}],
+};
+
+const effect: SettingPage = {
+	path: 'look/effect', label: names.effect, icon: 'ti ti-blur', scene: 'glass',
+	groups: [{
+		title: groups.glass,
+		rows: [{
+			as: 'tiles', items: [{ key: 'glass', icon: 'ti ti-droplet' }],
+		}, {
+			// ノートの札にも効くので、すりガラス効果がオフでも変えられる
+			as: 'range', key: 'glassOpacity', label: short.glassOpacity, low: { icon: 'ti ti-circle-dashed' }, high: { icon: 'ti ti-square' },
+		}, {
+			as: 'pictures', key: 'sGlass', label: short.sGlass, art: { light: { icon: 'ti ti-droplet' }, dense: { icon: 'ti ti-droplet-filled' } },
+		}],
+	}, {
+		title: groups.blur,
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'blur', icon: 'ti ti-blur', label: short.blur },
+				{ key: 'blurModal', icon: 'ti ti-square', label: short.blurModal },
+			],
+		}],
+	}, {
+		title: groups.effect,
+		rows: [{ as: 'tiles', items: [{ key: 'seasonal', icon: 'ti ti-flower', label: short.seasonal }] }],
+	}],
+};
+
+const hata: SettingPage = {
+	path: 'look/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'glass',
+	groups: [{
+		rows: [{
+			as: 'chips', key: 'bgAt', icon: 'ti ti-photo', label: short.bgAt, icons: {
+				tl: 'ti ti-home',
+				deck: 'ti ti-columns-3',
+				side: 'ti ti-layout-sidebar',
+				right: 'ti ti-layout-sidebar-right',
+				profile: 'ti ti-user',
+			},
+		}],
+	}, {
+		title: groups.effect,
+		rows: [{
+			as: 'tiles', items: [{ key: 'weatherFx', icon: 'ti ti-cloud-rain', label: short.weatherFx }],
+		}, {
+			as: 'reveal', when: 'weatherFx', rows: [{ as: 'pictures', key: 'weatherFxLen', label: short.weatherFxLen }],
+		}],
+	}, {
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'hatakyuIcon', icon: 'ti ti-ghost', label: short.hatakyuIcon },
+				{ key: 'widgetBorder', icon: 'ti ti-border-all', label: short.widgetBorder },
+			],
+		}],
+	}],
+};
+
+type Rect = Extract<SettingArt, { rects: unknown }>['rects'][number];
+
+/** スクロールしている間のスマホの画面。隠れる物は破線にする */
+function scrollArt(header: boolean, button: boolean, bar: boolean): SettingArt {
+	const tone = (hidden: boolean) => hidden ? 'dashed' : 'accent';
+	const bars: Rect[] = bar ? [[6, 35, 60, 6, 'dashed']] : [];
+	return { rects: [
+		[1, 1, 70, 44, 'panel', 6],
+		[6, 5, 60, 7, tone(header)],
+		[56, bar ? 22 : 30, 9, 9, tone(button), 5],
+		...bars,
+	] };
+}
+
+const cp: SettingPage = {
+	path: 'look/cp', label: 'CherryPick', icon: 'ti ti-cherry', origin: 'cherrypick', scene: 'scroll',
+	groups: [{
+		rows: [{
+			as: 'pictures', key: 'scrollHeader', label: short.scrollHeader, art: {
+				all: scrollArt(false, false, false),
+				hideHeaderOnly: scrollArt(true, false, false),
+				hideHeaderFloatBtn: scrollArt(true, true, false),
+				hideFloatBtnOnly: scrollArt(false, true, false),
+				hideFloatBtnNavBar: scrollArt(false, true, true),
+				hide: scrollArt(true, true, true),
+			},
+		}],
+	}, {
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'modalDim', icon: 'ti ti-shadow', label: short.modalDim },
+				{ key: 'mobileHeader', icon: 'ti ti-device-mobile', label: short.mobileHeader },
+			],
+		}, {
+			as: 'select', key: 'bannerDisplay', icon: 'ti ti-photo', label: short.bannerDisplay,
+		}, {
+			as: 'custom', key: 'avatarShapeFederation', component: SetAvatarShape, icon: 'ti ti-square-rounded',
+		}],
+	}],
+};
+
+export const lookCategory: SettingCategory = {
+	id: 'look', label: copy.title, icon: 'ti ti-palette', hue: 345,
+	pages: [text, effect, hata, cp],
+};

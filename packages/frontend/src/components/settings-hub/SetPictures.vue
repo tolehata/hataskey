@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <SetRowTools :def="def" :class="$style.root">
 	<h3 :class="$style.heading">{{ label ?? def.label }}</h3>
-	<div role="radiogroup" :aria-label="def.label" :class="$style.options" :style="{ '--n': options.length }" @keydown="onKeydown">
+	<div role="radiogroup" :aria-label="def.label" :class="[$style.options, options.length > 5 && $style.many]" :style="{ '--n': options.length }" @keydown="onKeydown">
 		<button
 			v-for="(option, i) in options"
 			:key="i"
@@ -72,6 +72,13 @@ const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSe
 	display: grid;
 	grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 	gap: 8px;
+}
+
+@include hub.phone {
+	.many {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		row-gap: 14px;
+	}
 }
 
 .option {

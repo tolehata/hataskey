@@ -62,7 +62,7 @@ const { sampleNote } = await import('./sample-notes.js');
 await Promise.all(Object.values(scenes).map(scene => scene.load()));
 
 const pages = settingCategories.flatMap(c => c.pages);
-const NOTE_SCENES: SettingPage['scene'][] = ['timeline', 'note', 'buttons', 'arrival', 'reply'];
+const NOTE_SCENES: SettingPage['scene'][] = ['timeline', 'note', 'buttons', 'arrival', 'reply', 'text'];
 const fixture = createPreferFixture();
 let changer: ReturnType<typeof createSettingChanger>;
 let state: { page: SettingPage; shown: boolean };

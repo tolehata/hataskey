@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <svg v-if="'rects' in art" viewBox="0 0 72 46" :class="$style.figure">
 	<rect v-for="([x, y, width, height, tone, radius], i) in art.rects" :key="i" :x="x" :y="y" :width="width" :height="height" :rx="radius ?? 2.5" :class="tone && $style[tone]"/>
 </svg>
+<img v-else-if="'image' in art" :src="art.image" alt="" :class="$style.image">
 <b v-else-if="'text' in art" :class="$style.text">{{ art.text }}</b>
 <span v-else :class="$style.icon"><i :class="art.icon"></i><b v-if="art.twice">2</b></span>
 </template>
@@ -51,6 +52,11 @@ defineProps<{
 		stroke-width: 1.3;
 		stroke-dasharray: 3 2.4;
 	}
+}
+
+.image {
+	width: 30px;
+	height: 30px;
 }
 
 .text {
