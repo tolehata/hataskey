@@ -112,6 +112,19 @@ export function isSettingShown(def: SettingDef): boolean {
 	return (def.uis == null || def.uis.includes(currentUiId())) && (def.when == null || def.when());
 }
 
+/** reveal が開いているか。when は、親のスイッチの key */
+export function isRevealOpen(when: string): boolean {
+	return settingDefs.get(when)?.store?.get() === true;
+}
+
+/** 今のページで切り替えられるか。閉じた reveal の中の項目は触れない */
+export function canChangeSetting(def: SettingDef): boolean {
+	for (let parent = settingPlaces.get(def.key)?.parent; parent != null; parent = settingPlaces.get(parent)?.parent) {
+		if (!isRevealOpen(parent)) return false;
+	}
+	return def.enabled?.() !== false;
+}
+
 /** 出す項目だけを、定義と一緒に返す */
 export function shownItems<T extends { key: string }>(items: readonly T[]): (T & { def: SettingDef })[] {
 	return items.flatMap(item => {

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 設定の検索の欄と結果。ホームでは本文に、ほかのページでは板の中に置く -->
 <template>
-<div role="search" :class="$style.root" @keydown="onKeydown">
+<div ref="rootEl" role="search" :class="$style.root" @keydown="onKeydown">
 	<div :class="$style.field">
 		<i class="ti ti-search" aria-hidden="true"></i>
 		<input
@@ -21,11 +21,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			spellcheck="false"
 			enterkeyhint="search"
 			@input="onInput"
-			@compositionend="read(false)"
+			@compositionend="read(null)"
 		>
 	</div>
 	<!-- 読み上げの場所は先に置いておく。件数は「すべての結果」にも出るので、読み上げだけ -->
-	<p role="status" :class="[$style.status, query === '' ? $style.empty : hits.length > 0 && $style.unseen]">{{ query === '' ? '' : hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : copy.none }}</p>
+	<p role="status" :class="[$style.status, hits.length > 0 ? $style.unseen : !missing && $style.empty]">{{ hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : missing ? copy.none : '' }}</p>
 	<div v-if="hits.length > 0" :class="[$style.results, inPanel && $style.scroll]">
 		<ul :class="$style.list">
 			<li v-for="{ def, category, page } in shown" :key="def.key" :class="$style.row" :style="{ '--st-hue': category.hue }" :data-hit="def.key">
@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:class="$style.toggle"
 					:aria-checked="def.store?.get() === true"
 					:aria-labelledby="`${id}-${def.key}-name ${id}-${def.key}-place`"
-					:disabled="def.enabled?.() === false"
+					:disabled="!canChangeSetting(def)"
 					@click="changer.change(def, def.store?.get() !== true)"
 				><span :class="$style.switch"></span></button>
 			</li>
@@ -62,6 +62,7 @@ import { computed, inject, nextTick, ref, shallowRef, useId, useTemplateRef } fr
 import type { SettingHit } from '@/settings/search.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
+import { canChangeSetting } from '@/settings/catalog.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { prepareSettingSearch, searchSettings } from '@/settings/search.js';
 
@@ -81,15 +82,20 @@ const emit = defineEmits<{
 const copy = i18n.ts._hata._settingsHub._search;
 const changer = inject(settingChangerKey)!;
 const id = useId();
+const rootEl = useTemplateRef('rootEl');
 const inputEl = useTemplateRef('inputEl');
 /** 欄の字 */
 const text = ref('');
 /** 探している字 */
 const query = ref('');
+/** 変換の途中 */
+const composing = ref(false);
 const all = ref(false);
 // 打ったときにだけ探す。切り替えた項目が条件から外れても、候補から消えたり、並びが飛んだりしない
 const hits = shallowRef<readonly SettingHit[]>([]);
 const shown = computed(() => all.value ? hits.value : hits.value.slice(0, LIMIT));
+/** 無いと伝えるか。変換の途中は、読みのままで当たらないだけのことが多いので、決まるまで待つ */
+const missing = computed(() => query.value !== '' && hits.value.length === 0 && !composing.value);
 
 function search(next: string): void {
 	query.value = next;
@@ -97,18 +103,33 @@ function search(next: string): void {
 	hits.value = searchSettings(next);
 }
 
-function read(isComposing: boolean): void {
+/** 変換の途中の「りのーt」から、まだかなになっていない字を除く。英字だけの字や、先に決めた英字は残す */
+function withoutUnconverted(value: string, converting: string): string {
+	const tail = value.match(/[a-zａ-ｚ']+$/i)?.[0] ?? '';
+	const rest = value.slice(0, value.length - tail.length);
+	return tail.length <= converting.length && /[\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Han}]$/u.test(rest) ? rest : value;
+}
+
+/** converting は、変換している字。変換していなければ null */
+function read(converting: string | null): void {
 	text.value = inputEl.value?.value ?? '';
-	// 変換の途中の「りのーt」の、まだかなになっていない字は除く
-	search((isComposing ? text.value.replace(/[a-zａ-ｚ']+$/i, '') : text.value).trim());
+	composing.value = converting != null;
+	search((converting == null ? text.value : withoutUnconverted(text.value, converting)).trim());
 }
 
 function onInput(ev: Event): void {
-	read((ev as InputEvent).isComposing);
+	const { isComposing, data } = ev as InputEvent;
+	read(isComposing ? data ?? (ev.target as HTMLInputElement).value : null);
 }
 
-prepareSettingSearch().then(() => {
-	if (!all.value) search(query.value);
+prepareSettingSearch().then(async () => {
+	const focused = window.document.activeElement;
+	const inside = focused instanceof HTMLElement && rootEl.value?.contains(focused) === true;
+	// 出している数はそのまま、結果だけを入れ直す
+	hits.value = searchSettings(query.value);
+	await nextTick();
+	// 行が並び替わると、フォーカスが外れることがある。行ごと無くなったら、入力欄へ移す
+	if (inside && window.document.activeElement !== focused) (focused.isConnected ? focused : inputEl.value)?.focus();
 }, err => console.error(err));
 
 /** 選択肢から選ぶ項目の、今の値の名前 */
@@ -116,12 +137,11 @@ function valueName(def: SettingDef): string | undefined {
 	return def.options?.find(option => option.value === def.store?.get())?.label;
 }
 
-async function showAll(ev: MouseEvent): Promise<void> {
-	const root = (ev.currentTarget as HTMLElement).closest<HTMLElement>('[role="search"]');
+async function showAll(): Promise<void> {
 	all.value = true;
 	await nextTick();
 	// 押したボタンは消えるので、続きの先頭へ移す
-	root?.querySelectorAll<HTMLElement>('[data-hit-stop]')[LIMIT]?.focus();
+	rootEl.value?.querySelectorAll<HTMLElement>('[data-hit-stop]')[LIMIT]?.focus();
 }
 
 function onKeydown(ev: KeyboardEvent): void {

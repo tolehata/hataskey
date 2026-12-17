@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetLinks v-else-if="row.as === 'links'" :items="shownItems(row.items)"/>
 			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="settingDefs.get(row.key)!" :label="row.label" :art="row.art"/>
 			<SetSegment v-else-if="row.as === 'pictures'" :def="settingDefs.get(row.key)!" :label="row.label"/>
-			<SetReveal v-else-if="row.as === 'reveal'" :expanded="settingDefs.get(row.when)?.store?.get() === true">
+			<SetReveal v-else-if="row.as === 'reveal'" :expanded="isRevealOpen(row.when)">
 				<SetRows :rows="row.rows"/>
 			</SetReveal>
 			<div v-else :class="$style.two">
@@ -30,7 +30,7 @@ import SetReveal from './SetReveal.vue';
 import SetSegment from './SetSegment.vue';
 import SetTiles from './SetTiles.vue';
 import type { SettingRow } from '@/settings/catalog.js';
-import { hasShownRows, settingDefs, shownItems } from '@/settings/catalog.js';
+import { hasShownRows, isRevealOpen, settingDefs, shownItems } from '@/settings/catalog.js';
 
 defineProps<{
 	rows: readonly SettingRow[];

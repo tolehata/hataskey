@@ -431,6 +431,21 @@ describe('検索', () => {
 		expect(root.querySelectorAll('[role="search"]')).toHaveLength(1);
 	});
 
+	test('ウィンドウの中のホームには、帯とそのボタンが無い。/ は本文の欄に移る。カテゴリーへ移ると帯とボタンが出る', async () => {
+		await mount('/settings', { inWindow: true });
+		expect(root.querySelector('[data-hub-bar]')).toBeNull();
+		expect([...root.querySelectorAll('[data-hub-search]')].filter(el => el.closest('nav') == null)).toEqual([]);
+		expect(main().contains(input())).toBe(true);
+		heading().focus();
+		expect(press('/').defaultPrevented).toBe(true);
+		await settle();
+		expect(focused()).toBe(input());
+		expect(panel()).toBeNull();
+		router.pushByPath('/settings/timeline', 'forcePage');
+		await settle();
+		expect(opener('[data-hub-bar]')).toBeDefined();
+	});
+
 	test.each(['/settings', '/settings/timeline'])('%s で候補を選ぶと、板を閉じ、渡されたルーターでそのページへ移って、項目を示す', async path => {
 		await mount(path);
 		const push = vi.spyOn(router, 'pushByPath');

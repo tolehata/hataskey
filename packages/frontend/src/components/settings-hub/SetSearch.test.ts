@@ -77,9 +77,22 @@ const status = () => root.querySelector('[role="status"]')!.textContent!.trim();
 const more = () => [...root.querySelectorAll('button')].find(button => button.textContent!.includes('すべての結果'));
 const focused = () => window.document.activeElement;
 
-async function type(text: string, isComposing = false): Promise<void> {
+async function type(text: string): Promise<void> {
 	input().value = text;
-	input().dispatchEvent(new InputEvent('input', { bubbles: true, isComposing }));
+	input().dispatchEvent(new InputEvent('input', { bubbles: true }));
+	await settle();
+}
+
+/** 決めた字のあとで、data を変換している途中 */
+async function compose(data: string, before = ''): Promise<void> {
+	input().value = before + data;
+	input().dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, inputType: 'insertCompositionText', data }));
+	await settle();
+}
+
+/** 変換を決める */
+async function commit(): Promise<void> {
+	input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
 	await settle();
 }
 
@@ -159,6 +172,24 @@ describe('その場の切り替え', () => {
 		expect(toggle('btnQuote')!.disabled).toBe(true);
 		row('btnQuote').querySelector('button')!.click();
 		expect(select).toHaveBeenCalledWith(settingDefs.get('btnQuote'));
+	});
+
+	test('閉じている中の項目は、親がオンになるまで切り替えられない。押せば移れる', async () => {
+		await type('リノート');
+		more()!.click();
+		await settle();
+		const parent = toggle('separateQuote')!, child = toggle('renoteConfirm')!;
+		expect(child.disabled).toBe(false);
+		parent.click();
+		await settle();
+		expect(child.disabled).toBe(true);
+		child.click();
+		expect(change).toHaveBeenCalledTimes(1);
+		row('renoteConfirm').querySelector('button')!.click();
+		expect(select).toHaveBeenCalledWith(settingDefs.get('renoteConfirm'));
+		parent.click();
+		await settle();
+		expect(child.disabled).toBe(false);
 	});
 
 	test('切り替えで出す条件から外れても、候補から消えず、並びも変わらない', async () => {
@@ -249,18 +280,56 @@ describe('キーの操作', () => {
 });
 
 describe('日本語の入力', () => {
-	test('変換の途中の、まだかなになっていない字は除いて探す', async () => {
-		await type('りのーt', true);
-		expect(keys()).toContain('btnRenote');
-		await type('r', true);
-		expect(status()).toBe('');
-		input().value = 'cw';
-		input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
-		await settle();
-		expect(status()).not.toBe('');
+	test('変換の途中の、かなや漢字に続く、まだかなになっていない字は除いて探す', async () => {
+		for (const [text, sought] of [['りのーt', 'りのー'], ['リノートs', 'リノート'], ['りのーとｓ', 'りのーと'], ['画像n', '画像']]) {
+			await type(sought);
+			const found = keys();
+			expect(found.length, text).toBeGreaterThan(0);
+			await compose(text);
+			expect(keys(), text).toEqual(found);
+		}
 	});
 
-	test('かなの読み替えを読み込む前に打った字も、終わると結果に反映する', async () => {
+	test('英字だけの字と、空白のあとの英字は、変換の途中でもそのまま探す', async () => {
+		for (const text of ['mfc', 'ｍｆｃ', 'MFC', '表示 mfc']) {
+			await type(text);
+			const found = keys();
+			expect(found, text).toContain('advancedMfm');
+			await type('');
+			await compose(text);
+			expect(keys(), text).toEqual(found);
+		}
+		// 当たる物が無い英字でも、決めれば、無いと分かる
+		await compose('zzz');
+		expect(status()).toBe('');
+		await commit();
+		expect(status()).toBe('一致する設定がありません');
+	});
+
+	test('決めた英字のあとで変換を始めても、その英字は消えない', async () => {
+		await compose('ひょうじ', 'MFC ');
+		expect(keys()).toEqual([]);
+		await compose('表示', 'MFC ');
+		expect(keys()).toContain('advancedMfm');
+		expect(keys()).not.toContain('gap');
+		// かなに続く英字でも、先に決めた分は残す。「表示」だけの候補には戻らない
+		await compose('t', '表示MFC');
+		expect(keys()).toEqual([]);
+	});
+
+	test('変換の途中は、1 件も無くても「一致する設定がありません」を出さず、決めたら出す', async () => {
+		await compose('ありえない語');
+		expect(rows()).toHaveLength(0);
+		expect(status()).toBe('');
+		await commit();
+		expect(status()).toBe('一致する設定がありません');
+		// 続けて変換を始めると、また消える
+		await compose('の', 'ありえない語');
+		expect(status()).toBe('');
+	});
+
+	/** かなの読み替えをまだ読み込んでいない欄を描く。返した関数で、読み込みが終わる */
+	async function mountUnloaded(): Promise<() => void> {
 		unmount();
 		vi.resetModules();
 		let loaded = () => {};
@@ -272,6 +341,8 @@ describe('日本語の入力', () => {
 		onTestFinished(() => { vi.doUnmock('wanakana'); });
 		const fresh = await import('./SetSearch.vue');
 		const { settingChangerKey: key, createSettingChanger: create } = await import('@/settings/change.js');
+		const { setActiveUi: setUi } = await import('@/utility/active-ui.js');
+		setUi('default');
 		root = window.document.createElement('div');
 		window.document.body.append(root);
 		const app = createApp({ render: () => h(fresh.default, { onSelect: select }) });
@@ -281,9 +352,48 @@ describe('日本語の入力', () => {
 			app.unmount();
 			root.remove();
 		};
+		return loaded;
+	}
+
+	test('かなの読み替えを読み込む前に打った字も、終わると結果に反映する', async () => {
+		const loaded = await mountUnloaded();
 		await type('りのーと');
 		expect(rows()).toHaveLength(0);
 		loaded();
 		await vi.waitFor(() => expect(keys()).toContain('btnRenote'));
+	});
+
+	test('読み込む前に「すべての結果」を出していても、全部を出したまま結果を入れ直し、フォーカスを失わない', async () => {
+		await type('の');
+		more()!.click();
+		await settle();
+		const expected = keys();
+		const loaded = await mountUnloaded();
+		await type('の');
+		more()!.click();
+		await settle();
+		const before = keys();
+		expect(before.length).toBeGreaterThan(5);
+		expect(before.length).toBeLessThan(expected.length);
+		const at = focused();
+		expect(rows()[5].contains(at)).toBe(true);
+		loaded();
+		await vi.waitFor(() => expect(keys()).toEqual(expected));
+		await settle();
+		expect(more()).toBeUndefined();
+		expect(focused()).toBe(at);
+	});
+
+	test('読み込みのあとで、フォーカスのある所が無くなったら、入力欄へ移す', async () => {
+		const loaded = await mountUnloaded();
+		const { settingDefs: defs } = await import('@/settings/catalog.js');
+		await type('リノート');
+		rows()[0].querySelector('button')!.focus();
+		const key = keys()[0]!;
+		defs.get(key)!.when = () => false;
+		loaded();
+		await vi.waitFor(() => expect(keys()).not.toContain(key));
+		await settle();
+		expect(focused()).toBe(input());
 	});
 });

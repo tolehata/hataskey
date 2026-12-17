@@ -9,7 +9,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<HubNav :current="category?.id ?? null" :showExit="!inWindow" :searchOpen="searchOpen" @go="go" @exit="exit" @search="toggleSearch"/>
 	<HubSearchPanel v-if="searchOpen" @select="showSetting" @close="closeSearch"/>
 	<div :class="$style.content" :style="{ '--st-hue': category?.hue }">
-		<!-- ウィンドウの中のホームでは、ウィンドウの見出しが同じ役をする -->
+		<!-- 帯は、一覧を出さない幅で見える。ウィンドウの中のホームには出さない。ウィンドウの見出しが同じ役をするため -->
+		<!-- 検索のボタンは、一覧の頭かこの帯のどちらかに、常に 1 つだけ見える。ただし、一覧を出さない幅のウィンドウの中のホームを除く。欄が本文の先頭に初めから出ていて、すぐ上に虫眼鏡だけの帯が重なるため -->
 		<div v-if="category != null || !inWindow" :class="$style.bar" data-hub-bar>
 			<button type="button" class="_button" :class="$style.back" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="category != null ? go(HUB_HOME) : exit()">
 				<i class="ti ti-arrow-left" aria-hidden="true"></i>
