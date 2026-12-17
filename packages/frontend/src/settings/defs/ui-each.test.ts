@@ -164,7 +164,8 @@ const mountRows = (ui: UiId) => mount(SetRows, { rows: groupsFor(page, ui).flatM
 describe('ページ', () => {
 	test('付表の 44 の鍵が、定義とページの両方にあり、その UI の組に入る', () => {
 		expect(Object.values(KEYS).flat()).toHaveLength(44);
-		const defs = [...settingDefs.values()].filter(d => d.page === 'ui/each');
+		// UI S の投稿フォームの位置（sFormPos）も持ち主はここだが、「投稿」にも添えるので defs/post.ts にある（post.test.ts で確かめる）
+		const defs = [...settingDefs.values()].filter(d => d.page === 'ui/each' && d.key !== 'sFormPos');
 		expect(defs.map(d => d.key).sort()).toEqual(Object.values(KEYS).flat().sort());
 		const category = settingCategories.find(c => c.id === 'ui')!;
 		for (const [ui, keys] of Object.entries(KEYS)) {

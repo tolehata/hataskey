@@ -6,6 +6,7 @@
 import { bottomBar } from '../bottom-bar.js';
 import { currentUiId } from '../current-ui.js';
 import { loadUiC } from '../v-store.js';
+import { composerPositionRow } from './post.js';
 import type { SettingCategory, SettingPage } from '../catalog.js';
 import SetFeeds from '@/components/settings-hub/SetFeeds.vue';
 import SetTimelineTabs from '@/components/settings-hub/SetTimelineTabs.vue';
@@ -154,7 +155,7 @@ const each: SettingPage = {
 		}],
 	}, {
 		ui: 's', title: i18n.ts.postForm,
-		rows: [{
+		rows: [composerPositionRow, {
 			as: 'pictures', key: 'sEmojiPos', label: short.sEmojiPos, art: {
 				afterShortcuts: { rects: [[1, 10, 70, 26, 'panel', 6], [6, 18, 10, 10], [19, 18, 10, 10], [32, 18, 10, 10, 'accent', 5], [56, 18, 10, 10]] },
 				beforeVisibility: { rects: [[1, 10, 70, 26, 'panel', 6], [6, 18, 10, 10], [19, 18, 10, 10], [43, 18, 10, 10, 'accent', 5], [56, 18, 10, 10]] },

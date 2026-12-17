@@ -64046,6 +64046,256 @@ export interface Locale extends ILocale {
                     "random": string;
                 };
             };
+            "_post": {
+                /**
+                 * 投稿
+                 */
+                "title": string;
+                "_groups": {
+                    /**
+                     * 入力
+                     */
+                    "input": string;
+                    /**
+                     * ボタン
+                     */
+                    "buttons": string;
+                    /**
+                     * 枠の色
+                     */
+                    "border": string;
+                };
+                "_items": {
+                    /**
+                     * 新しいノートの既定の公開範囲
+                     */
+                    "defaultNoteVisibility": string;
+                    /**
+                     * 連合なしを既定にする
+                     */
+                    "localOnly": string;
+                    /**
+                     * リノートの既定の公開範囲
+                     */
+                    "renoteVis": string;
+                    /**
+                     * タイムラインの投稿フォーム
+                     */
+                    "formPos": string;
+                    /**
+                     * チャンネルの上部に投稿フォームを表示
+                     */
+                    "formCh": string;
+                    /**
+                     * ノートの送信キー
+                     */
+                    "sendKey": string;
+                    /**
+                     * ダイレクトメッセージを Enter で送信
+                     */
+                    "chatEnter": string;
+                    /**
+                     * 返信で注釈を引き継ぐ
+                     */
+                    "keepCw": string;
+                    /**
+                     * 本文のプレビューを表示
+                     */
+                    "bodyPreview": string;
+                    /**
+                     * プレビューにプロフィールを表示
+                     */
+                    "profilePop": string;
+                    /**
+                     * スマートフォンでも提案
+                     */
+                    "emojiSuggestMobile": string;
+                    /**
+                     * 公開範囲ごとの枠の色
+                     */
+                    "borderColors": string;
+                    /**
+                     * 枠の太さ
+                     */
+                    "borderWidth": string;
+                    /**
+                     * 「投稿」を「にゃ！」に変更
+                     */
+                    "nya": string;
+                    /**
+                     * 「にゃ！」を手動で設定
+                     */
+                    "nyaManualSet": string;
+                };
+                "_short": {
+                    /**
+                     * 新しいノート
+                     */
+                    "defaultNoteVisibility": string;
+                    /**
+                     * リノート
+                     */
+                    "renoteVis": string;
+                    /**
+                     * 投稿フォームの位置
+                     */
+                    "sFormPos": string;
+                    /**
+                     * チャンネルにも表示
+                     */
+                    "formCh": string;
+                    /**
+                     * ノートの送信
+                     */
+                    "sendKey": string;
+                    /**
+                     * DM は Enter で送信
+                     */
+                    "chatEnter": string;
+                    /**
+                     * 本文のプレビュー
+                     */
+                    "bodyPreview": string;
+                    /**
+                     * ハッシュタグボタン
+                     */
+                    "showHashtag": string;
+                    /**
+                     * MFC ボタン
+                     */
+                    "advMfm": string;
+                    /**
+                     * プレビューにプロフィール
+                     */
+                    "profilePop": string;
+                    /**
+                     * 言葉から提案
+                     */
+                    "emojiSuggest": string;
+                    /**
+                     * スマートフォンでも
+                     */
+                    "emojiSuggestMobile": string;
+                    /**
+                     * 投稿ボタンに文字
+                     */
+                    "postLabel": string;
+                    /**
+                     * 従来のチャンネル投稿
+                     */
+                    "legacyCh": string;
+                    /**
+                     * 公開範囲で色分け
+                     */
+                    "borderEnabled": string;
+                    /**
+                     * 公開範囲のキー操作
+                     */
+                    "visHotkey": string;
+                    /**
+                     * 返信の一覧に投稿フォーム
+                     */
+                    "formReply": string;
+                    /**
+                     * 「投稿」を「にゃ！」に
+                     */
+                    "nya": string;
+                };
+                "_options": {
+                    /**
+                     * 前回と同じ
+                     */
+                    "last": string;
+                    /**
+                     * 非表示
+                     */
+                    "hidden": string;
+                };
+                "_placeholders": {
+                    /**
+                     * 言葉を追加
+                     */
+                    "word": string;
+                };
+                "_aliases": {
+                    /**
+                     * デフォルト/初期値/パブリック/ホーム/フォロワー/記憶
+                     */
+                    "defaultNoteVisibility": string;
+                    /**
+                     * ローカルのみ/連合
+                     */
+                    "localOnly": string;
+                    /**
+                     * リノート/公開範囲
+                     */
+                    "renoteVis": string;
+                    /**
+                     * 投稿欄/上部/位置
+                     */
+                    "formPos": string;
+                    /**
+                     * チャンネル/投稿欄
+                     */
+                    "formCh": string;
+                    /**
+                     * エンター/キーボード/送信
+                     */
+                    "sendKey": string;
+                    /**
+                     * 取り消し/遅延/カウントダウン
+                     */
+                    "postDelay": string;
+                    /**
+                     * チャット/DM/エンター
+                     */
+                    "chatEnter": string;
+                    /**
+                     * CW/注釈/内容を隠す
+                     */
+                    "keepCw": string;
+                    /**
+                     * プレビュー
+                     */
+                    "bodyPreview": string;
+                    /**
+                     * MFM/MFC/装飾
+                     */
+                    "advMfm": string;
+                    /**
+                     * 絵文字/候補/提案
+                     */
+                    "emojiSuggest": string;
+                    /**
+                     * 投稿ボタン/文字
+                     */
+                    "postLabel": string;
+                    /**
+                     * チャンネル/デッキ
+                     */
+                    "legacyCh": string;
+                    /**
+                     * 枠/色/アクセシビリティ
+                     */
+                    "border": string;
+                    /**
+                     * リノート/予約
+                     */
+                    "autoRenote": string;
+                    /**
+                     * ショートカット/キーボード
+                     */
+                    "visHotkey": string;
+                    /**
+                     * 返信/投稿欄
+                     */
+                    "formReply": string;
+                    /**
+                     * ネコ/にゃ
+                     */
+                    "nya": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**

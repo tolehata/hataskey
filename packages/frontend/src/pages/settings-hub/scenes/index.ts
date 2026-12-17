@@ -46,4 +46,5 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	nav: { load: loadUi, props: { page: 'nav' } },
 	rss: { load: loadUi, props: { page: 'rss' } },
 	parts: { load: loadUi, props: { page: 'parts' } },
+	postForm: { load: () => import('./PostFormScene.vue') },
 };

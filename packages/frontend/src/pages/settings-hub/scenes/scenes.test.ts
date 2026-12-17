@@ -16,16 +16,17 @@ const holder = vi.hoisted(() => ({ prefer: null as unknown }));
 const outside = vi.hoisted(() => ({ api: vi.fn(async () => []), apiGet: vi.fn(async () => []), stream: vi.fn(), fetch: vi.fn() }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', instanceName: 'Hataskey', version: 'test', lang: 'ja-JP', ui: 'simple', prefersReducedMotion: false }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn(), claimZIndex: () => 1000 }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all', iconUrl: null, enableConcrntSignin: true } }));
-vi.mock('@/i.js', async () => ({
-	$i: (await import('vue')).reactive({
+vi.mock('@/i.js', async () => {
+	const $i = (await import('vue')).reactive({
 		id: 'viewer', username: 'viewer', name: '見る人', description: '自己紹介です', host: null, mutedWords: [], hardMutedWords: [], policies: {},
 		avatarId: 'a', avatarUrl: 'https://example.test/a.png', avatarBlurhash: null, bannerId: null, bannerUrl: null, avatarDecorations: [], isCat: false, isBot: false,
 		notesCount: 1, followingCount: 2, followersCount: 3, onlineStatus: 'online', utageSuccessCount: 4, utageInterruptionCount: 5, hataskFlowerCount: 6,
-	}),
-	iAmAdmin: true,
-}));
+	});
+	// 投稿フォームの見本が読む
+	return { $i, iAmAdmin: true, ensureSignin: () => $i, notesCount: 1, incNotesCount: () => {} };
+});
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: outside.api, misskeyApiGet: outside.apiGet }));
 vi.mock('@/stream.js', () => ({ useStream: outside.stream }));
 vi.mock('broadcast-channel', () => ({
@@ -37,8 +38,10 @@ vi.mock('broadcast-channel', () => ({
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => {
 	const { store } = await (await import('@/settings/test-fixtures.js')).storeModule();
-	Object.assign(store.s, { realtimeMode: true });
-	return { store };
+	// 投稿フォームの見本が読む値（visibility・localOnly は、端末に覚えた前回の公開範囲）
+	Object.assign(store.s, { realtimeMode: true, visibility: 'public', localOnly: false, postFormWithHashtags: false, postFormHashtags: '' });
+	const makeGetterSetter = (key: string) => ({ get: () => store.s[key], set: (value: unknown) => store.set(key as never, value) });
+	return { store: Object.assign(store, { makeGetterSetter }) };
 });
 vi.mock('@/router.js', () => ({ mainRouter: { currentRoute: { value: { name: 'settings' } } }, useRouter: () => ({}) }));
 // ノートの並びの見た目（CSS）のためだけに読み込まれる
@@ -375,6 +378,36 @@ describe('プライバシーとミュートの見本', () => {
 		await set('hideBots', true);
 		await set('hideMutedReactions', true);
 		expect([all('[data-reaction]').length, all('[data-hidden-sample]').length]).toEqual([2, 1]);
+	});
+});
+
+describe('投稿フォームの見本', () => {
+	const visibilityText = () => [...sample().querySelectorAll('button')].find(button => button.querySelector(':scope > span > :is(.ti-world, .ti-home, .ti-lock, .ti-mail)'))!.textContent!.trim();
+
+	test('選んだ公開範囲で出し、「前回と同じ」なら前回の公開範囲を出す。端末に覚えた値・下書き・通信には触れない', async () => {
+		const set = vi.spyOn(store, 'set');
+		Object.assign(store.s, { visibility: 'followers', localOnly: true });
+		window.localStorage.removeItem('drafts');
+		try {
+			await mount('post/visibility');
+			expect(sample().querySelector('textarea')).not.toBeNull();
+			expect(visibilityText()).toBe('パブリック');
+			await change('defaultNoteVisibility', 'home');
+			expect(visibilityText()).toBe('ホーム');
+			await change('defaultNoteVisibility', 'last');
+			expect(visibilityText()).toBe('フォロワー');
+			expect(sample().querySelector('.ti-rocket-off')).not.toBeNull();
+			await change('defaultNoteVisibility', 'specified');
+			for (const [key, value] of [['postDelay', 5], ['borderEnabled', true], ['bodyPreview', true], ['nya', true], ['sendKey', true]] as const) await change(key, value);
+			expect(visibilityText()).toBe('指名');
+			unmount();
+			unmount = () => {};
+		} finally {
+			Object.assign(store.s, { visibility: 'public', localOnly: false });
+		}
+		expect(set.mock.calls.map(([key]) => key)).toEqual([]);
+		expect(window.localStorage.getItem('drafts')).toBeNull();
+		expectQuiet();
 	});
 });
 

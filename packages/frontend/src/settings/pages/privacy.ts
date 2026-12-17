@@ -5,6 +5,7 @@
 
 import { loadAutoDelete } from '../auto-delete.js';
 import { privacyDefs } from '../defs/privacy.js';
+import { noteVisibilityRow } from './post.js';
 import type { SettingCategory, SettingPage } from '../catalog.js';
 import type { FollowApproval } from '../defs/privacy.js';
 import SetDays from '@/components/settings-hub/SetDays.vue';
@@ -52,6 +53,10 @@ const visibility: SettingPage = {
 		}, {
 			as: 'links', items: [{ key: 'lockNew', icon: 'ti ti-seeding', label: short.lockNew, value: followApprovalState }],
 		}],
+	}, {
+		// 持ち主は「投稿」の「公開範囲」
+		title: i18n.ts.note,
+		rows: [noteVisibilityRow],
 	}],
 };
 
@@ -82,7 +87,13 @@ const dm: SettingPage = {
 		}],
 	}, {
 		title: i18n.ts.chat,
-		rows: [{ as: 'tiles', items: [{ key: 'chatSender', icon: 'ti ti-id', label: short.chatSender }] }],
+		// chatEnter の持ち主は「投稿」の「投稿フォーム」
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'chatSender', icon: 'ti ti-id', label: short.chatSender },
+				{ key: 'chatEnter', icon: 'ti ti-corner-down-left', label: i18n.ts._hata._settingsHub._post._short.chatEnter },
+			],
+		}],
 	}],
 };
 

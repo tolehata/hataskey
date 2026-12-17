@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { createApp, h, nextTick } from 'vue';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 import type { PreferencesManager } from '@/preferences/manager.js';
-import type { SettingRow } from '@/settings/catalog.js';
+import type { SettingGroup, SettingRow } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
 import type { MenuButton, MenuItem, MenuLabel, MenuSwitch } from '@/types/menu.js';
 
@@ -82,11 +82,12 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-async function mount(rows: SettingRow[]): Promise<void> {
+/** groups を渡すと、ページと同じく組ごとに並べる（UI の組の中では、項目の uis を見ない） */
+async function mount(rows: SettingRow[], groups?: readonly SettingGroup[]): Promise<void> {
 	unmount();
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(SetRows, { rows }) });
+	const app = createApp({ render: () => groups == null ? h(SetRows, { rows }) : groups.map(group => h(SetRows, { rows: group.rows, anyUi: group.ui != null })) });
 	app.provide(settingChangerKey, { ...real, change, reset });
 	app.mount(root);
 	unmount = () => {
@@ -455,11 +456,13 @@ describe('本物のページ', () => {
 	test.each(['default', 'simple', 'hataskey3', 'code', 'virtual'].flatMap(ui => pages.map(page => [ui, page.path, page] as const)))('%s の %s は、出す項目を 1 回ずつ描く', async (ui, path, page) => {
 		setActiveUi(ui);
 		window.localStorage.setItem('ui', ui);
-		await mount(page.groups.filter(group => group.ui == null || isUiAvailable(group.ui)).flatMap(group => group.rows));
+		await mount([], page.groups.filter(group => group.ui == null || isUiAvailable(group.ui)));
 		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
-		// ほかのページにも添えている項目
-		const added: Record<string, string> = { 'timeline/note': 'squareAvatars', 'ui/parts': 'rssAt' };
-		const shown = [...settingDefs.values()].filter(d => (d.page === path || d.key === added[path]) && isSettingShown(d));
+		// ほかのページにも添えている項目。添えた所では、今の UI で効くかを見る
+		const added: Record<string, string[]> = {
+			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'],
+		};
+		const shown = [...settingDefs.values()].filter(d => d.page === path ? isSettingShown(d) : added[path]?.includes(d.key) === true && isSettingShown(d, false));
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);
