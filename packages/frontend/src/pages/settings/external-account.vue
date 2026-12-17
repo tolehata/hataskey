@@ -36,6 +36,7 @@ import '@/components/concrnt/concrnt-ui.css';
 import { instance } from '@/instance.js';
 import { definePage } from '@/page.js';
 import { prefer } from '@/preferences.js';
+import { useRouter } from '@/router.js';
 import { i18n } from '@/i18n.js';
 import { instanceName } from '@@/js/config.js';
 
@@ -111,6 +112,13 @@ function showRequestedService(smooth: boolean) {
 	if (service != null) void showCard(service, { smooth });
 }
 
+/** URL に指定があれば、開いたときと同じ所を見せる。無ければ今のタブのままにする */
+function showRequested(smooth: boolean) {
+	if (props.tab == null && props.service == null) return;
+	section.value = requestedTab();
+	showRequestedService(smooth);
+}
+
 const prefersSmooth = () => prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // 「アカウント設定へ」を押した側のカードへ移る。カードが自分の手順を始めるとき（ownFocus）は、フォーカスを任せる。
@@ -142,9 +150,15 @@ onDeactivated(() => {
 onActivated(() => {
 	if (!left) return; // 初めて開いたときは onMounted が行う
 	left = false;
-	if (props.tab == null && props.service == null) return;
-	section.value = requestedTab();
-	showRequestedService(false);
+	showRequested(false);
+});
+
+// 今と同じ URL への移動（設定の検索など）。ページは作り直されず props も変わらないので、ここで URL の指定をもう一度見せる。
+// 指定のタブを開いたままなら section は変わらず、進めている手順は残る。
+const router = useRouter();
+router.useListener('same', () => {
+	if (left || router.getCurrentFullPath().split(/[?#]/u, 1)[0] !== '/settings/external-account') return;
+	showRequested(prefersSmooth());
 });
 
 definePage({

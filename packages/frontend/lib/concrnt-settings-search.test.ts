@@ -97,7 +97,9 @@ describe('external connection settings search contracts', () => {
 		expect(drafts).toHaveLength(2);
 		expect(drafts.every(entry => !entry.searchable && entry.intentionallyExcluded && entry.exclusionReason)).toBe(true);
 		expect(descriptors.filter(entry => entry.searchable).map(entry => entry.stableId)).toEqual([signinRootId]);
-		expect(descriptors.find(entry => entry.stableId === signinRootId)).toMatchObject({ isGroup: true, conditions: [], persistence: 'account', route: pageRoute, sourceFile: signinFile });
+		expect(descriptors.find(entry => entry.stableId === signinRootId)).toMatchObject({ isGroup: true, conditions: [], persistence: 'account', route: pageRoute, sourceFile: signinFile,
+			// サーバーが許可していなければカードは出ないので、検索から来た人に理由を知らせる。
+			unmet: [{ kind: 'policy', id: 'concrnt-signin', behavior: 'explain' }] });
 		const injected = injectSettingsSearchIdsV2(signinFile, source, routes, target).code;
 		expect(injected.match(/<div[^>]*data-settings-search-id="settings\.group\.concrnt-signin-settings"/gu)).toHaveLength(1);
 		expect(compileTemplate({ source: parse(injected).descriptor.template?.content ?? '', filename: signinFile, id: 'concrnt-signin-search-contract' }).errors).toEqual([]);

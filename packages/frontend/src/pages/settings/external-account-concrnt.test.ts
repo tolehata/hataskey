@@ -44,6 +44,7 @@ vi.mock('@/preferences.js', async () => {
 	return { prefer: { s: { animation: false }, model: () => ref(null), commit: vi.fn() } };
 });
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
+vi.mock('@/router.js', () => ({ useRouter: () => ({ useListener: vi.fn() }) }));
 
 let cleanup = () => {};
 

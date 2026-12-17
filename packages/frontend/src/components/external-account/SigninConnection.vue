@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <!-- 旗鯖fork: 設定の検索はこの根へ移動する。読み込みの間は中に「アカウントとセキュリティを開く」しか無く、そちらへ移ってしまうので、根がフォーカスを受ける。 -->
-<div class="hatady-scope concrnt-ui signin-connection" data-hatady-theme="hataskey" data-connection-settings role="group" :aria-label="copy.signinButton" tabindex="-1" data-settings-search-focus @keydown.esc="onEscape">
+<div class="hatady-scope concrnt-ui signin-connection" data-hatady-theme="hataskey" data-connection-settings role="group" :aria-label="showCard ? copy.signinButton : copy.othersTitle" tabindex="-1" data-settings-search-focus @keydown.esc="onEscape">
 	<!-- 許可が切のときは、連携があると分かるまでカードを出さない（使えない機能を一瞬見せない）。解除してカードが消えたあとの知らせも、ここに出す。 -->
 	<p v-if="!showCard" class="connection-live" role="status">{{ loadState === 'loading' ? settingsCopy.checking : notice }}</p>
 	<section v-else class="connection-card" :aria-labelledby="titleId">
@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<p v-else-if="step === 'idle' && error" class="connection-alert" role="alert">{{ error }}</p>
 		</div>
 
-		<div v-if="loadState === 'failed'" class="connection-actions"><button type="button" class="hy-secondary" @click="load()"><i class="ti ti-refresh" aria-hidden="true"></i>{{ i18n.ts.retry }}</button></div>
+		<div v-if="loadState === 'failed'" class="connection-actions"><button type="button" class="hy-secondary" @click="reload"><i class="ti ti-refresh" aria-hidden="true"></i>{{ i18n.ts.retry }}</button></div>
 
 		<template v-else-if="loadState === 'ready'">
 			<template v-if="linked">
@@ -49,8 +49,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" class="signin-text-button" @click="backupCode = !backupCode">{{ backupCode ? i18n.ts.useTotp : i18n.ts.useBackupCode }}</button>
 				</template>
 				<p v-if="error" :id="errorId" class="connection-error" role="alert">{{ error }}</p>
+				<!-- 空のままでも押せるようにする。どの欄が空かは、required を見てブラウザーが知らせ、その欄へ移す（Enter でも同じ）。 -->
 				<div class="connection-actions">
-					<button type="submit" class="hy-primary" :class="{ 'connection-danger-primary': step === 'unlink' }" :disabled="busy || !canSubmit">{{ form.action }}</button>
+					<button type="submit" class="hy-primary" :class="{ 'connection-danger-primary': step === 'unlink' }" :disabled="busy">{{ form.action }}</button>
 					<button type="button" class="hy-secondary" :disabled="busy && step !== 'password'" @click="cancel">{{ i18n.ts.cancel }}</button>
 				</div>
 			</form>
@@ -269,31 +270,30 @@ async function fetchInfo(): Promise<Show | null> {
 	return gen === generation ? res : null;
 }
 
-async function load(): Promise<void> {
+/** 読み込みの途中で手順が替わったり、画面を離れたりしたら false */
+async function load(): Promise<boolean> {
 	setStep('idle');
 	loadState.value = 'loading';
 	const gen = generation;
 	const res = await fetchInfo();
-	if (gen !== generation) return;
+	if (gen !== generation) return false;
 	info.value = res;
 	loadState.value = res != null ? 'ready' : 'failed';
-	if (res == null) return;
+	if (res == null) return true;
 	if (res.linked) {
 		// 1 つのアカウントに連携は 1 つ。先に連携していれば、引き継いだ ID は使えない
 		clearPendingLink();
-		return;
+		return true;
 	}
 	const pending = instance.enableConcrntSignin ? readPendingLink($i.id) : null;
-	if (pending == null) return;
+	if (pending == null) return true;
 	setStep('handoff');
 	handoff.value = pending;
+	return true;
 }
 
-/** 連携・解除が済んだあと。知らせて、見出しへ戻す */
-async function complete(res: Show, message: string): Promise<void> {
-	setStep('idle');
-	clearPendingLink();
-	info.value = res;
+/** 知らせて、見出しへ戻す */
+async function announce(message: string): Promise<void> {
 	const gen = generation;
 	// 知らせの入れ物を先に描き、あとから字を入れる（読み上げを確かにする）
 	await nextTick();
@@ -302,10 +302,27 @@ async function complete(res: Show, message: string): Promise<void> {
 	(showCard.value ? cardTitle : othersTitle).value?.focus();
 }
 
-/** 連携が済んだ。連携した日などを読み直して出す */
+/** 連携・解除が済んだあと */
+async function complete(res: Show, message: string): Promise<void> {
+	setStep('idle');
+	clearPendingLink();
+	info.value = res;
+	await announce(message);
+}
+
+/** 「再試行」。押したボタンは消えるので、見出しへ戻す */
+async function reload(): Promise<void> {
+	if (await load()) await announce('');
+}
+
+/** 連携が済んだ。連携した日などを読み直して出す。読み直せなくても、連携したことは知らせる */
 async function finishLink(): Promise<void> {
-	await load();
-	if (linked.value != null) await complete(linked.value, settingsCopy.linkedNotice);
+	if (await load()) await announce(linked.value != null || loadState.value === 'failed' ? settingsCopy.linkedNotice : '');
+}
+
+/** このアカウントは、ほかの画面などで先に連携していた。読み直して出す */
+async function showExisting(): Promise<void> {
+	if (await load()) await announce(linked.value != null ? i18n.ts._hata._customSettings._general.linked : '');
 }
 
 function openPassword(next: 'password' | 'unlink'): void {
@@ -331,8 +348,8 @@ function cancel(): void {
 }
 
 function onEscape(ev: KeyboardEvent): void {
-	// 変換中の Esc は、変換の取り消し
-	if (ev.isComposing || step.value === 'idle' || (busy.value && step.value !== 'password')) return;
+	// 変換中の Esc は、変換の取り消し。確認済みの ID は取り消すと失われるので、キャンセルのボタンでだけ捨てる
+	if (ev.isComposing || step.value === 'idle' || step.value === 'handoff' || (busy.value && step.value !== 'password')) return;
 	cancel();
 }
 
@@ -402,7 +419,7 @@ function onResult(result: Exclude<LinkStatus, { status: 'pending' }>): void {
 
 function onApprovalError(err: unknown): void {
 	const errId = errorIdOf(err);
-	if (errId === ALREADY_HAS_LINK) void load();
+	if (errId === ALREADY_HAS_LINK) void showExisting();
 	else if (approval.request.value == null) showFormError(err, true); // link-start の失敗
 	else if (errId === REQUEST_EXPIRED) showExpired();
 	else showIdleError(messageOf(err, true));
@@ -448,7 +465,7 @@ async function linkHandoff(body: { password: string; token?: string; proofToken:
 				showIdleError(copy.applyTicketExpired);
 				break;
 			case ALREADY_HAS_LINK:
-				await load();
+				await showExisting();
 				break;
 			default:
 				// 連携は済んだのに、返事だけ届かなかったことがある
@@ -476,7 +493,7 @@ async function move(): Promise<void> {
 				showIdleError(copy.applyTicketExpired);
 				break;
 			case ALREADY_HAS_LINK:
-				await load();
+				await showExisting();
 				break;
 			default:
 				if (!await finishIf(true, settingsCopy.linkedNotice) && gen === generation) showIdleError(messageOf(err, false));

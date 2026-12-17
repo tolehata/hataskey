@@ -121,6 +121,7 @@ import {
 import { isFocusable } from '@/utility/focus.js';
 import { clearCache } from '@/utility/clear-cache.js';
 import { $i } from '@/i.js';
+import { instance } from '@/instance.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { signout, signoutAll } from '@/signout.js';
@@ -980,7 +981,7 @@ function navigationPrerequisiteKinds(target: SettingsSearchNavigationTargetV2): 
 		...(descriptor?.unmet ?? []),
 		...(descriptor?.activation?.unmet ?? []),
 		...(target.activation?.unmet ?? []),
-	];
+	].filter(item => item.id !== 'concrnt-signin' || !instance.enableConcrntSignin); // コンカレントでのログインは、サーバーが許可していればカードが出るので知らせない。
 	return [...new Set(unmet.map(item => item.kind))];
 }
 

@@ -3162,6 +3162,8 @@ const STATIC_REACHABILITY_GROUP_SPECS_V2: readonly StaticReachabilityGroupSpecV2
 		labelI18nKeys: ['i18n.ts._hata._concrnt._signin.signinButton'],
 		aliases: ['ログイン 連携', 'ログインに使うアカウント', 'コンカレント', 'Concrnt', 'sign-in', 'login'],
 		sourceSemanticGroupId: 'settings.semantic.feature.concrnt-linking',
+		// 許可が切のサーバーでは連携のカードが出ない。
+		unmet: [{ kind: 'policy', id: 'concrnt-signin', behavior: 'explain' }],
 		matches: (node, isRoot) => isRoot && node.tag === 'div',
 	},
 	{

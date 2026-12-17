@@ -145,6 +145,19 @@ function handOver(userId = 'user1') {
 	bindPendingLink(userId);
 }
 
+/** 先に連携していたことを知らせ、見出しにフォーカスを置いている */
+function expectAlreadyLinked(root: Element) {
+	expect(notice(root)).toBe(i18n.ts._hata._customSettings._general.linked);
+	expect(window.document.activeElement).toBe(signinCard(root)!.querySelector('h2'));
+}
+
+/** 連携は済んだが、読み直しに失敗したとき */
+function expectLinkedButUnread(root: Element) {
+	expect(alerts(root)).toBe(i18n.ts._hata._concrnt._settings.loadFailed);
+	expect(notice(root)).toBe(i18n.ts._hata._concrnt._settings.linkedNotice);
+	expect(window.document.activeElement).toBe(signinCard(root)!.querySelector('h2'));
+}
+
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(NOW * 1000);
@@ -233,6 +246,34 @@ describe('「ログイン」タブの表示', () => {
 		await click(root, i18n.ts.retry);
 		expect(alerts(root)).toBe('');
 		expect(hasButton(root, copy.unlinkAction)).toBe(true);
+		expect(window.document.activeElement).toBe(signinCard(root)!.querySelector('h2'));
+	});
+
+	test('再試行でまた読み込めなくても、連携が無いと分かってカードが消えても、フォーカスを見出しに置く', async () => {
+		instance.enableConcrntSignin = false;
+		mocks.api[SHOW] = () => { throw new TypeError('network'); };
+		const { root } = await mount();
+		expect(window.document.activeElement).toBe(window.document.body);
+		await click(root, i18n.ts.retry);
+		expect(alerts(root)).toBe(i18n.ts._hata._concrnt._settings.loadFailed);
+		expect(window.document.activeElement).toBe(signinCard(root)!.querySelector('h2'));
+		mocks.api[SHOW] = () => ({ linked: false });
+		await click(root, i18n.ts.retry);
+		expect(signinCard(root)).toBeUndefined();
+		expect(window.document.activeElement).toBe(othersCard(root)!.querySelector('h2'));
+	});
+
+	test('再試行の返事を待つ間に離れたら、フォーカスを動かさない', async () => {
+		mocks.api[SHOW] = () => { throw new TypeError('network'); };
+		const { root, view } = await mount();
+		const answer = deferred<unknown>();
+		mocks.api[SHOW] = () => answer.promise;
+		await click(root, i18n.ts.retry);
+		view.shown = false;
+		await settle();
+		answer.resolve({ linked: false });
+		await settle();
+		expect(window.document.activeElement).toBe(window.document.body);
 	});
 
 	test('連携済み：ID・日付・最後の使用を、表示の言語の書き方で出す', async () => {
@@ -286,6 +327,12 @@ describe('「ログイン」タブの表示', () => {
 		expect(tab.getAttribute('role')).toBe('group');
 		expect(tab.getAttribute('aria-label')).toBe(copy.signinButton);
 	});
+
+	test('根の名前は、出しているカードに合わせる（許可が切で連携も無ければ、ログインの名前を付けない）', async () => {
+		instance.enableConcrntSignin = false;
+		const { root } = await mount();
+		expect(root.querySelector('.signin-connection')!.getAttribute('aria-label')).toBe(copy.othersTitle);
+	});
 });
 
 describe('連携する', () => {
@@ -333,6 +380,34 @@ describe('連携する', () => {
 		expect(countOf(START)).toBe(0);
 		await submit(root, 'PASSWORD-SECRET', '123456');
 		expect(lastOf(START)).toEqual({ password: 'PASSWORD-SECRET', token: '123456' });
+	});
+
+	// 送るボタンが押せないと、Enter でも何も起きない。空の欄を知らせてそこへ移すのは、required を見るブラウザーに任せる。
+	test.each([
+		['連携', START, copy.continue],
+		['解除', UNLINK, copy.unlinkAction],
+		['確認済みの ID との連携', LINK, i18n.ts._hata._externalAccount.link],
+	])('確認コードを間違えたあとも、送るボタンは押せて、空の欄は必須のまま（%s）', async (how, endpoint, action) => {
+		me.twoFactorEnabled = true;
+		mocks.api[endpoint] = fail(ERR.wrongTotp);
+		if (how === '解除') mocks.api[SHOW] = () => linkedInfo;
+		if (how === '確認済みの ID との連携') handOver();
+		const { root } = await mount();
+		if (how === '連携') await click(root, i18n.ts._hata._externalAccount.link);
+		if (how === '解除') await click(root, copy.unlinkAction);
+		await submit(root, 'PASSWORD-SECRET', '000000');
+		expect(alerts(root)).toBe(i18n.ts.incorrectTotp);
+		expect(window.document.activeElement).toBe(code(root));
+		const form = root.querySelector('form')!;
+		expect(form.noValidate).toBe(false);
+		expect(password(root)).toMatchObject({ value: '', required: true, disabled: false });
+		expect(code(root)).toMatchObject({ value: '', required: true, disabled: false });
+		const send = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+		expect(send.textContent?.trim()).toBe(action);
+		expect(send.disabled).toBe(false);
+		// ブラウザーが止めなくても、空のままでは送らない
+		await submit(root, '', '123456');
+		expect(countOf(endpoint)).toBe(1);
 	});
 
 	test('確認コードの代わりにバックアップコードを入れられる', async () => {
@@ -410,6 +485,7 @@ describe('連携する', () => {
 		await toWaiting(root);
 		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
 		expect(password(root)).toBeNull();
+		expectAlreadyLinked(root);
 	});
 
 	test('承認待ちのキャンセルで取得をやめ、遅れて届いた結果も使わない', async () => {
@@ -453,6 +529,19 @@ describe('連携する', () => {
 		const { root } = await mount();
 		mocks.api[SHOW] = () => linkedInfo;
 		await toWaiting(root);
+		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
+		expectAlreadyLinked(root);
+	});
+
+	test('連携は済んだのに読み直せなかったら、読み込みの失敗と並べて、連携したことを知らせる', async () => {
+		mocks.api[STATUS] = () => ({ status: 'linked' });
+		const { root } = await mount();
+		mocks.api[SHOW] = () => { throw new TypeError('network'); };
+		await toWaiting(root);
+		expectLinkedButUnread(root);
+		mocks.api[SHOW] = () => linkedInfo;
+		await click(root, i18n.ts.retry);
+		expect(alerts(root)).toBe('');
 		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
 	});
 
@@ -538,6 +627,24 @@ describe('すでに使用中のアカウント', () => {
 		await click(root, copy.moveAction);
 		expect(status(root)).toBe(i18n.ts._hata._externalAccount.statusLinked);
 		expect(alerts(root)).toBe('');
+	});
+
+	test('変更は済んだのに読み直せなかったら、読み込みの失敗と並べて、連携したことを知らせる', async () => {
+		const { root } = await toTaken();
+		await click(root, copy.moveAction);
+		mocks.api[MOVE] = () => ({ status: 'linked' });
+		mocks.api[SHOW] = () => { throw new TypeError('network'); };
+		await click(root, copy.moveAction);
+		expectLinkedButUnread(root);
+	});
+
+	test('変更する前にほかの画面で連携されていたら、読み直して知らせる', async () => {
+		const { root } = await toTaken();
+		await click(root, copy.moveAction);
+		mocks.api[MOVE] = fail(ERR.hasLink);
+		mocks.api[SHOW] = () => linkedInfo;
+		await click(root, copy.moveAction);
+		expectAlreadyLinked(root);
 	});
 
 	test('変更する直前に凍結されていたら、凍結の文言を出す', async () => {
@@ -654,6 +761,25 @@ describe('未連携の画面から来たとき', () => {
 		await click(root, i18n.ts.cancel);
 		expect(readPendingLink('user1')).toBeNull();
 		expect(hasButton(root, i18n.ts._hata._externalAccount.link)).toBe(true);
+	});
+
+	test('Esc では取り消さない（確認した ID を、1 回のキーで失わせない）', async () => {
+		handOver();
+		const { root } = await mount();
+		password(root)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await settle();
+		expect(has(root, copy.linkConfirmTitle)).toBe(true);
+		expect(readPendingLink('user1')).not.toBeNull();
+	});
+
+	test('ほかの画面で先に連携されていたら、読み直して知らせる', async () => {
+		handOver();
+		mocks.api[LINK] = fail(ERR.hasLink);
+		const { root } = await mount();
+		mocks.api[SHOW] = () => linkedInfo;
+		await submit(root);
+		expectAlreadyLinked(root);
+		expect(readPendingLink('user1')).toBeNull();
 	});
 
 	test('パスワードが違えば同じ画面に残り、引き継ぎも残す', async () => {
