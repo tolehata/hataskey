@@ -15,13 +15,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 			<span :class="$style.barTitle" aria-hidden="true">{{ category?.label ?? i18n.ts.settings }}</span>
 		</div>
-		<main ref="mainEl" :class="$style.main">
+		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]">
 			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :from="from" @go="go"/>
 			<HubHome v-else @go="go" @openPrevious="emit('openPrevious')"/>
 			<div role="status" :class="$style.reload">
-				<button v-if="reloadNeeded" type="button" class="_button" :class="$style.reloadButton" @click="unisonReload()">
-					<i class="ti ti-refresh" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.reload }}
-				</button>
+				<div v-if="reloadNeeded" :class="$style.reloadPill">
+					<button type="button" class="_button" :class="$style.reloadButton" @click="unisonReload()">
+						<i class="ti ti-refresh" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.reload }}
+					</button>
+					<button type="button" class="_button" :class="[$style.reloadButton, $style.reloadSkip]" :aria-label="i18n.ts.skip" :title="i18n.ts.skip" @click="skipReload">
+						<i class="ti ti-x" aria-hidden="true"></i>
+					</button>
+				</div>
 			</div>
 		</main>
 		<div :class="[$style.toast, reloadNeeded && $style.lifted]">
@@ -36,15 +41,15 @@ import { computed, inject, nextTick, onActivated, onMounted, provide, ref, shall
 import HubHome from './HubHome.vue';
 import HubNav from './HubNav.vue';
 import HubPage from './HubPage.vue';
-import { HUB_HOME, isHubPath, parseHubPath } from './hub-route.js';
-import type { SettingPage } from '@/settings/catalog.js';
+import { HUB_HOME, hubPageAt, isHubPath } from './hub-route.js';
+import { hubScroll } from './hub-scroll.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
-import { pageOf, settingCategories } from '@/settings/catalog.js';
+import { settingCategories } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
@@ -72,51 +77,43 @@ onMounted(() => look.load());
 const uiShowsReload = ['default', 'deck'].includes(activeUi ?? miLocalStorage.getItem('ui') ?? '');
 const reloadNeeded = computed(() => shouldSuggestReload.value && !uiShowsReload);
 
-// #region 場所とスクロール
-/** ホームなら null */
-function pageAt(fullPath: string): SettingPage | null {
-	const place = parseHubPath(fullPath);
-	const category = settingCategories.find(c => c.id === place.category);
-	if (category == null) return null;
-	return (place.page != null ? pageOf(`${category.id}/${place.page}`) : undefined) ?? category.pages[0];
+function skipReload(): void {
+	shouldSuggestReload.value = false;
+	// 押したボタンは消えるので、先に移しておく
+	focusHeading();
 }
 
-const page = shallowRef(pageAt(router.getCurrentFullPath()));
+// #region 場所とスクロール
+const page = shallowRef(hubPageAt(router.getCurrentFullPath()));
 const category = computed(() => settingCategories.find(c => page.value != null && c.pages.includes(page.value)) ?? null);
 const from = ref<'next' | 'prev' | 'below'>('below');
-/** ページごとの、本文のスクロールの位置。ホームは '' */
-const positions = new Map<string, number>();
-const positionKey = () => page.value?.path ?? '';
+const scroll = hubScroll(router);
 
-// 描き直す前に呼ばれるので、移る前の位置がまだ読める。設定の外での移りは、隠れている間（KeepAlive）にも届くので、触らない
+// 描き直す前に呼ばれるので、移る前の位置がまだ読める。隠れている画面（KeepAlive）にも届くが、その本文の位置は 0 なので記録しない
 router.useListener('change', ({ beforeFullPath, fullPath }) => {
-	if (isHubPath(beforeFullPath)) positions.set(positionKey(), mainEl.value?.scrollTop ?? 0);
+	if (isHubPath(beforeFullPath) && mainEl.value?.isConnected) scroll.save(beforeFullPath, mainEl.value.scrollTop);
 	if (!isHubPath(fullPath)) return;
 	const before = page.value;
-	const after = pageAt(fullPath);
+	const after = hubPageAt(fullPath);
 	const pages = settingCategories.find(c => before != null && after != null && c.pages.includes(before) && c.pages.includes(after))?.pages;
 	from.value = pages == null ? 'below' : pages.indexOf(after!) > pages.indexOf(before!) ? 'next' : 'prev';
 	page.value = after;
 });
 
-// change のすぐあとに出る。戻る（replace）ではなく進んだときは、先頭から見せる
-router.useListener('push', ({ fullPath }) => {
-	if (isHubPath(fullPath)) positions.delete(positionKey());
-});
-
-function restorePosition(): void {
-	if (mainEl.value != null) mainEl.value.scrollTop = positions.get(positionKey()) ?? 0;
+function restoreScroll(): void {
+	if (mainEl.value != null) mainEl.value.scrollTop = scroll.read(router.getCurrentFullPath());
 }
 
 watch(page, () => {
-	restorePosition();
+	restoreScroll();
 	focusHeading();
 }, { flush: 'post' });
-// 隠れていた本文は、位置が 0 になっている
-onActivated(restorePosition);
+// 設定の外から戻ると、画面は作り直されるか、残してあった物が位置 0 で現れる
+onMounted(restoreScroll);
+onActivated(restoreScroll);
 
 function go(path: string): void {
-	if (pageAt(path) === page.value) mainEl.value?.scrollTo({ top: 0, behavior: 'smooth' });
+	if (hubPageAt(path) === page.value) mainEl.value?.scrollTo({ top: 0, behavior: 'smooth' });
 	else router.pushByPath(path, 'forcePage');
 }
 
@@ -139,9 +136,13 @@ async function focusSetting(key: string | undefined): Promise<void> {
 	const control = key == null ? null : main.querySelector<HTMLElement>(`[data-setting="${key}"] button:not([tabindex="-1"])`);
 	control?.focus({ preventScroll: true });
 	if (control == null || window.document.activeElement !== control) return focusHeading();
+	// 上の見出しと下の知らせに隠れない範囲（settings-hub.scss の clear）
+	const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(control);
 	const shown = main.getBoundingClientRect();
+	const top = shown.top + (Number.parseFloat(scrollMarginTop) || 0);
+	const bottom = shown.bottom - (Number.parseFloat(scrollMarginBottom) || 0);
 	const box = control.getBoundingClientRect();
-	if (box.top < shown.top || box.bottom > shown.bottom) main.scrollTop += (box.top + box.bottom - shown.top - shown.bottom) / 2;
+	if (box.top < top || box.bottom > bottom) main.scrollTop += (box.top + box.bottom - top - bottom) / 2;
 }
 
 function dismiss(): void {
@@ -215,9 +216,15 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	position: relative;
 	flex: 1;
 	min-height: 0;
+	--st-below: 88px; // 下に重なる通知の分
+
 	overflow-x: clip;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+}
+
+.reloading {
+	--st-below: 144px; // 再読み込みの知らせも重なる
 }
 
 // 変えた所から離れていても見えるように、本文の下の端に残す
@@ -230,28 +237,53 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	pointer-events: none;
 }
 
+.reloadPill {
+	@include hub.pop;
+
+	display: flex;
+	height: 46px;
+	border-radius: 23px;
+	background: var(--hl-accent);
+	color: var(--hl-on-accent);
+	pointer-events: auto;
+}
+
 .reloadButton {
 	@include hub.control;
-	@include hub.pop;
 
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	height: 46px;
-	padding: 0 22px;
+	height: 100%;
+	padding: 0 16px 0 20px;
 	border-radius: 23px;
-	background: var(--hl-accent);
-	color: var(--hl-on-accent);
 	font-size: 14px;
 	font-weight: 700;
-	pointer-events: auto;
 
 	&:focus-visible {
-		outline-color: var(--hl-text);
+		outline-color: currentColor;
+		outline-offset: -5px;
 	}
 
 	> i {
 		font-size: 18px;
+	}
+}
+
+.reloadSkip {
+	position: relative;
+	width: 48px;
+	justify-content: center;
+	padding: 0 4px 0 0;
+
+	&::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		width: 1px;
+		height: 20px;
+		background: currentColor;
+		opacity: .35;
 	}
 }
 

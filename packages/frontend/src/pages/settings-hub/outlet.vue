@@ -14,5 +14,8 @@ import { useRouter } from '@/router.js';
 
 const router = useRouter();
 
-onMounted(() => router.replaceByPath('/settings'));
+onMounted(() => {
+	// 読み込んでいる間に、ほかの所へ移っていることがある
+	if (router.current.child?.route.path === '/:category/:page') router.replaceByPath('/settings');
+});
 </script>

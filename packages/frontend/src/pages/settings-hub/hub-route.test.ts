@@ -47,6 +47,11 @@ describe('parseHubPath', () => {
 		['/settings?focusSetting=__proto__', { category: null, page: null, focus: null }],
 		['/settings/timeline/note?focusSetting=nope', { category: 'timeline', page: 'note', focus: null }],
 		['/settings/timeline/nope', { category: 'timeline', page: 'timeline', focus: null }],
+		// ルーターと同じく、空の段は無いものとして読む
+		['/settings//timeline', { category: 'timeline', page: null, focus: null }],
+		['/settings/timeline//note/', { category: 'timeline', page: 'note', focus: null }],
+		['//settings/timeline/note', { category: 'timeline', page: 'note', focus: null }],
+		['/users/timeline', { category: null, page: null, focus: null }],
 		['/settings/nope/note', { category: null, page: null, focus: null }],
 		['/settings/__proto__', { category: null, page: null, focus: null }],
 	])('%s', (path, place) => {
@@ -61,7 +66,7 @@ test('hubPath の道筋は、読み直すと同じ場所になる', () => {
 });
 
 test.each([
-	['/settings', true], ['/settings?x=1', true], ['/settings#x', true], ['/settings/timeline', true],
+	['/settings', true], ['/settings?x=1', true], ['/settings#x', true], ['/settings/timeline', true], ['//settings//timeline', true],
 	['/', false], ['/settingsx', false], ['/admin/settings', false], ['/notes/settings', false],
 ])('isHubPath(%s) は %s', (path, expected) => {
 	expect(isHubPath(path)).toBe(expected);
@@ -80,6 +85,8 @@ describe('道筋の定義', () => {
 		expect(leaf('/settings/timeline/note')).toBe('/:category/:page');
 		expect(leaf('/settings/timeline')).toBe('/timeline');
 		expect(leaf('/settings')).toBe('/');
+		expect(leaf('/settings//timeline')).toBe('/timeline');
+		expect(leaf('/settings/timeline//note/')).toBe('/:category/:page');
 		// 2 つの段でできている今の道筋は、今の画面のまま
 		for (const path of children.slice(0, -2).filter(p => /^\/[^/:]+\/[^/:]+$/.test(p))) expect(leaf(`/settings${path}`)).toBe(path);
 	});

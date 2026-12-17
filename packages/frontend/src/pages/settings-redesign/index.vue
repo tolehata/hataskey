@@ -25,7 +25,8 @@
 						<button v-for="item in destructiveItems" :key="item.id" type="button" :data-settings-search-id="item.searchId" data-settings-search-destructive="true" @click="runShellAction(item.id)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button>
 					</div>
 					<button type="button" :class="$style.legacyMenu" @click="requestOpenLegacy"><i class="ti ti-history" aria-hidden="true"></i>{{ copy.legacySettings }}</button>
-					<button v-if="openSettingsHub != null" type="button" :class="$style.legacyMenu" @click="requestOpenHub"><i class="ti ti-flask" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.openNew }}</button>
+					<!-- 旗鯖fork: 開発中の新しい設定画面への入口。管理者にだけ出る -->
+					<SettingsHubSwitch :class="$style.legacyMenu" :confirm="confirmLeaveForHub"/>
 				</footer>
 			</aside>
 			<main v-show="!showOverview" id="settings-redesign-main" ref="mainEl" :class="$style.main" :aria-label="activeBentoCategory?.label ?? i18n.ts.settings" tabindex="-1">
@@ -78,6 +79,7 @@ import SettingsSearchPanel from './SettingsSearchPanel.vue';
 import SettingsNavigationNotice from './SettingsNavigationNotice.vue';
 import SettingsRelatedLinks from './SettingsRelatedLinks.vue';
 import SettingsBentoNavigation from './SettingsBentoNavigation.vue';
+import SettingsHubSwitch from './SettingsHubSwitch.vue';
 import SettingsSectionNavigation from './SettingsSectionNavigation.vue';
 import { useSettingsSectionNavigation } from './use-settings-section-navigation.js';
 import SettingsCategorySurface from './SettingsCategorySurface.vue';
@@ -192,9 +194,6 @@ const settingsCatalogPresentation: SettingsCatalogPresentationV2 = {
 const emit = defineEmits<{
 	openLegacy: [];
 }>();
-
-// 旗鯖fork: 開発中の新しい設定画面へ切り替える。gateway.vue が、管理者にだけ渡す
-const openSettingsHub = inject<(() => void) | null>('openSettingsHub', null);
 
 const router = useRouter();
 const rootEl = useTemplateRef('rootEl');
@@ -1150,10 +1149,9 @@ async function requestOpenLegacy() {
 	emit('openLegacy');
 }
 
-async function requestOpenHub() {
+function confirmLeaveForHub() {
 	cancelBentoNavigation();
-	if (!await requestSurfaceDiscard()) return;
-	openSettingsHub?.();
+	return requestSurfaceDiscard();
 }
 
 async function onSurfaceClose() {

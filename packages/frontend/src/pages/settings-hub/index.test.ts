@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
 import type { Component } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
@@ -21,7 +21,7 @@ vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang:
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N' }));
 vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
-vi.mock('@/i.js', () => ({ $i: null }));
+vi.mock('@/i.js', () => ({ $i: null, iAmAdmin: true }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn(async () => { throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' }); }) }));
 vi.mock('@/utility/idb-proxy.js', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => undefined) }));
 vi.mock('@/utility/unison-reload.js', () => ({ unisonReload: mocks.unisonReload }));
@@ -33,6 +33,7 @@ vi.mock('broadcast-channel', () => ({
 }));
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
+vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/router.js', async () => {
 	const { inject } = await import('vue');
 	const { DI } = await import('@/di.js');
@@ -41,17 +42,19 @@ vi.mock('@/router.js', async () => {
 
 const { DI } = await import('@/di.js');
 const { Nirax } = await import('@/lib/nirax.js');
-const { hasShownRows, settingCategories } = await import('@/settings/catalog.js');
+const { hasShownRows, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { shouldSuggestReload, suggestReload } = await import('@/utility/reload-suggest.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { default: Hub } = await import('./index.vue');
 const { default: Outlet } = await import('./outlet.vue');
+const { default: Gateway } = await import('@/pages/settings-redesign/gateway.vue');
+const { default: RouterView } = await import('@/components/global/RouterView.vue');
 
 const empty = { render: () => null };
 const routes: RouteDef[] = [
 	{ path: '/', component: empty },
 	{ path: '/notes', component: empty },
-	{ path: '/settings', component: empty, children: [
+	{ path: '/settings', component: Gateway, children: [
 		{ path: '/timeline', component: empty },
 		{ path: '/:category/:page', component: empty },
 		{ path: '/', component: empty },
@@ -84,6 +87,7 @@ async function mount(path: string, { component = Hub as Component, inWindow = fa
 	root = window.document.createElement('div');
 	window.document.body.append(root);
 	const app = createApp(component, { onOpenPrevious: openPrevious });
+	app.component('MkLoading', empty);
 	app.provide(DI.router, router);
 	if (inWindow) app.provide(DI.pageWindowClose, () => {});
 	app.mount(root);
@@ -144,22 +148,6 @@ describe('移動', () => {
 		expect(main().scrollTop).toBe(0);
 	});
 
-	test('設定の外へ移っても、ページと位置を覚えている', async () => {
-		await mount('/settings/timeline/note');
-		main().scrollTop = 300;
-		router.pushByPath('/');
-		// 隠れている間の本文は、位置が 0 になる
-		main().scrollTop = 0;
-		router.pushByPath('/notes');
-		await settle();
-		expect(currentPage()).toBe('ノートの表示');
-		router.replaceByPath('/settings/timeline/media');
-		await settle();
-		router.replaceByPath('/settings/timeline/note');
-		await settle();
-		expect(main().scrollTop).toBe(300);
-	});
-
 	test('開いているページをもう一度押しても、履歴を増やさない', async () => {
 		await mount('/settings/timeline');
 		const push = vi.spyOn(router, 'pushByPath');
@@ -171,6 +159,70 @@ describe('移動', () => {
 	test('focusSetting だけの道筋は、その項目のあるページを開く', async () => {
 		await mount('/settings?focusSetting=gap');
 		expect(currentPage()).toBe('ノートの表示');
+	});
+});
+
+// 本物の RouterView と門に載せる。RouterView は、設定に入った時点の URL ごとに、画面の実体を分けて残す
+describe('設定の外から戻る', () => {
+	beforeEach(() => window.localStorage.setItem('settingsHub', 'true'));
+	afterEach(() => window.localStorage.removeItem('settingsHub'));
+
+	const back = (path: string) => router.replaceByPath(path);
+	const push = (path: string) => router.pushByPath(path, 'forcePage');
+	const go = async (move: () => void) => {
+		const leaving = root.querySelector('main');
+		move();
+		await settle();
+		// ブラウザーでは、隠れた本文の位置は 0 になる
+		if (leaving != null && !leaving.isConnected) leaving.scrollTop = 0;
+	};
+
+	test('入ったときと違う URL へ戻っても、前の位置に戻る', async () => {
+		await mount('/settings', { component: RouterView });
+		const entered = main();
+		await go(() => push('/settings/timeline/note'));
+		main().scrollTop = 300;
+		await go(() => push('/notes'));
+		expect(main()).toBeNull();
+		await go(() => back('/settings/timeline/note'));
+		expect(main()).not.toBe(entered);
+		expect(currentPage()).toBe('ノートの表示');
+		expect(main().scrollTop).toBe(300);
+	});
+
+	test('隠れている画面は、位置を書き換えない', async () => {
+		await mount('/settings', { component: RouterView });
+		const first = main();
+		await go(() => push('/settings/timeline/note'));
+		await go(() => push('/notes'));
+		await go(() => back('/settings/timeline/note'));
+		const second = main();
+		// 先に作った画面が隠れている間と、あとから作った画面が隠れている間の、両方を見る
+		for (const shown of [second, first]) {
+			if (shown === first) {
+				await go(() => push('/notes'));
+				await go(() => back('/settings'));
+				await go(() => push('/settings/timeline/note'));
+			}
+			expect(main()).toBe(shown);
+			main().scrollTop = 200;
+			await go(() => push('/settings/timeline/media'));
+			await go(() => back('/settings/timeline/note'));
+			expect(main().scrollTop).toBe(200);
+		}
+	});
+
+	test('戻るではなく、外から新しく開いたときは、先頭から始まる', async () => {
+		await mount('/settings/timeline/note', { component: RouterView });
+		main().scrollTop = 300;
+		await go(() => push('/notes'));
+		// 残してある画面でも、新しく作る画面でも
+		await go(() => push('/settings/timeline/note'));
+		expect(main().scrollTop).toBe(0);
+		main().scrollTop = 300;
+		await go(() => push('/notes'));
+		await go(() => push('/settings/timeline/note?focusSetting=gap'));
+		expect(main().scrollTop).toBe(0);
 	});
 });
 
@@ -210,6 +262,28 @@ describe('再読み込みの知らせ', () => {
 		expect(reloadButtons()).toHaveLength(1);
 		reloadButtons()[0].click();
 		expect(mocks.unisonReload).toHaveBeenCalledTimes(1);
+	});
+
+	test('「スキップ」で閉じるとフォーカスは見出しに移り、再読み込みの要る設定を変えるとまた出る', async () => {
+		await mount('/settings/timeline/media');
+		// 再読み込みの要る項目はまだ無いので、あとのカテゴリーの項目の代わりにする
+		const def = settingDefs.get('imgNewTab')!;
+		const after = def.after;
+		onTestFinished(() => { def.after = after; });
+		def.after = ['reload'];
+		toggle('imgNewTab').click();
+		await settle();
+		expect(reloadButtons()).toHaveLength(1);
+		button('スキップ').focus();
+		button('スキップ').click();
+		await settle();
+		expect(shouldSuggestReload.value).toBe(false);
+		expect(mocks.unisonReload).not.toHaveBeenCalled();
+		expect(reloadButtons()).toHaveLength(0);
+		expect(window.document.activeElement).toBe(heading());
+		toggle('imgNewTab').click();
+		await settle();
+		expect(reloadButtons()).toHaveLength(1);
 	});
 
 	// この 2 つは、画面の上に今の知らせがある
@@ -266,8 +340,9 @@ describe('通知のボタンを押したあとのフォーカス', () => {
 		heading().focus();
 		button('閉じる').click();
 		await settle();
-		expect(button('再試行', root.querySelector('[role="alert"]')!)).toBeUndefined();
 		expect(window.document.activeElement).toBe(toggle('imgNewTab'));
+		// 通知は、消える動きが終わってから無くなる
+		await vi.waitFor(() => expect(button('再試行', root.querySelector('[role="alert"]')!)).toBeUndefined());
 	});
 
 	test('その項目がもう画面に無ければ、ページの見出しへ移す', async () => {
@@ -304,4 +379,14 @@ test('新しい画面の外で outlet を描くと、そのルーターだけを
 	expect(replace.mock.calls).toEqual([['/settings']]);
 	expect(router.getCurrentFullPath()).toBe('/settings');
 	expect(mocks.mainRouter.replaceByPath).not.toHaveBeenCalled();
+});
+
+test('outlet は、読み込んでいる間にほかの所へ移っていたら、何もしない', async () => {
+	const replace = vi.spyOn(Nirax.prototype, 'replaceByPath');
+	for (const path of ['/notes', '/settings/timeline', '/settings']) {
+		await mount(path, { component: Outlet });
+		unmount();
+	}
+	unmount = () => {};
+	expect(replace).not.toHaveBeenCalled();
 });

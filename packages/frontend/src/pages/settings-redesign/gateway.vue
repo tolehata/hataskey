@@ -96,7 +96,7 @@ function openHub() {
 	focusSettingsContext('hub');
 }
 
-// 今の画面（index.vue）の切り替えるボタンは、これがあるときだけ出る
+// 今の画面の切り替えるボタン（SettingsHubSwitch.vue）は、これがあるときだけ出る
 provide('openSettingsHub', iAmAdmin === true ? openHub : null);
 
 function closeHub() {

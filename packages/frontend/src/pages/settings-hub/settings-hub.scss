@@ -118,6 +118,15 @@ $phone: 700px;
 	}
 }
 
+/// 本文の中の操作にフォーカスしたとき、上に残る見出しと下に重なる知らせに隠れない所まで流す。
+/// 器の scroll-padding にすると、上に残るタブ自体へのフォーカスでも本文が動くので、操作の側に付ける
+@mixin clear {
+	:where(button, input, select, textarea, a, [tabindex]) {
+		scroll-margin-top: calc(var(--st-above, 0px) + 10px);
+		scroll-margin-bottom: var(--st-below);
+	}
+}
+
 /// 移った先の中身が現れる動き。--st-from で向きを変える
 @mixin enter {
 	animation: enter .32s $ease .06s backwards;

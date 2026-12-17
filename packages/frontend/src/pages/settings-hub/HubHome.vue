@@ -44,6 +44,7 @@ const emit = defineEmits<{
 .root {
 	@include hub.column;
 	@include hub.enter;
+	@include hub.clear;
 
 	padding-bottom: hub.$page-end;
 }

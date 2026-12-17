@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.stage">
+<div ref="stageEl" :class="$style.stage">
 	<div :class="$style.inner">
 		<HubHeading :icon="category.icon" :label="category.label" :page="page.label"/>
 		<nav v-if="category.pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					class="_button"
 					:class="[$style.page, item.origin != null && category.pages[i - 1]?.origin == null && $style.apart]"
 					:aria-current="item === page ? 'page' : undefined"
-					@click="emit('go', `${HUB_HOME}/${item.path}`)"
+					@click="emit('go', hubPath(category.id, item.path.split('/')[1]))"
 				>
 					<i :class="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span>
 				</button>
@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</nav>
 	</div>
 </div>
-<div :key="page.path" :class="$style.body" :data-from="from">
+<div :key="page.path" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
 	<template v-for="(group, i) in page.groups" :key="i">
 		<section v-if="hasShownRows(group.rows)" :class="$style.group" data-hub-group>
 			<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import HubHeading from './HubHeading.vue';
-import { HUB_HOME } from './hub-route.js';
+import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
 import SetRows from '@/components/settings-hub/SetRows.vue';
 import { hasShownRows } from '@/settings/catalog.js';
@@ -54,8 +54,11 @@ const emit = defineEmits<{
 	go: [path: string];
 }>();
 
+const stageEl = useTemplateRef('stageEl');
 const pagesEl = useTemplateRef('pagesEl');
 const trackEl = useTemplateRef('trackEl');
+/** 本文の上に残る見出しとタブの高さ */
+const stageHeight = ref(0);
 const knob = ref<{ width: string; translate: string }>();
 
 /** 選んでいるページの下の色を、そのタブの場所に合わせる */
@@ -72,10 +75,14 @@ function showTab(behavior: ScrollBehavior): void {
 }
 
 // 字の幅は、フォントが届くと変わる
-const observer = new ResizeObserver(placeKnob);
+const observer = new ResizeObserver(() => {
+	placeKnob();
+	stageHeight.value = stageEl.value?.offsetHeight ?? 0;
+});
 
 onMounted(() => {
 	if (trackEl.value != null) observer.observe(trackEl.value);
+	if (stageEl.value != null) observer.observe(stageEl.value);
 	placeKnob();
 	showTab('instant');
 });
@@ -191,6 +198,9 @@ watch(() => props.page, () => {
 .body {
 	@include hub.column;
 	@include hub.enter;
+	@include hub.clear;
+
+	--st-above: var(--st-stage);
 
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -259,6 +269,10 @@ watch(() => props.page, () => {
 		&::before {
 			display: none;
 		}
+	}
+
+	.body {
+		--st-above: 0px;
 	}
 }
 </style>

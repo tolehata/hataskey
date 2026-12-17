@@ -7,18 +7,22 @@ import { createApp, defineComponent, nextTick } from 'vue';
 import type { App } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ admin: false, hubLoaded: false }));
+const state = vi.hoisted(() => ({ admin: false, hubLoaded: false, confirm: vi.fn(async () => true) }));
 
 vi.mock('@/i.js', () => ({ get iAmAdmin() { return state.admin; } }));
 
 vi.mock('@/pages/settings-hub/index.vue', () => {
-	state.hubLoaded = true;
+	const hub = defineComponent({
+		emits: ['openPrevious'],
+		template: '<button type="button" data-open-previous @click="$emit(\'openPrevious\')">以前の設定画面</button>',
+	});
 	return {
 		__esModule: true,
-		default: defineComponent({
-			emits: ['openPrevious'],
-			template: '<button type="button" data-open-previous @click="$emit(\'openPrevious\')">以前の設定画面</button>',
-		}),
+		// 部品を取り出すのは、門が読み込んだときだけ。試しごとに数え直せるように、読み込みではなく取り出しを見る
+		get default() {
+			state.hubLoaded = true;
+			return hub;
+		},
 	};
 });
 
@@ -36,17 +40,20 @@ vi.mock('@/pages/settings/index.vue', () => ({
 	default: defineComponent({ template: '<h1>旧設定の見出し</h1>' }),
 }));
 
-vi.mock('./index.vue', () => ({
-	__esModule: true,
-	default: defineComponent({
-		inject: ['openSettingsHub'],
-		emits: ['openLegacy'],
-		template: '<button type="button" data-open-legacy @click="$emit(\'openLegacy\')">旧設定へ</button><button v-if="openSettingsHub" type="button" data-open-hub @click="openSettingsHub">新しい設定画面へ</button>',
-	}),
-}));
+vi.mock('./index.vue', async () => {
+	const { default: SettingsHubSwitch } = await import('./SettingsHubSwitch.vue');
+	return {
+		__esModule: true,
+		default: defineComponent({
+			components: { SettingsHubSwitch },
+			emits: ['openLegacy'],
+			setup: () => ({ confirm: state.confirm }),
+			template: '<button type="button" data-open-legacy @click="$emit(\'openLegacy\')">旧設定へ</button><SettingsHubSwitch :confirm="confirm"/>',
+		}),
+	};
+});
 
 import SettingsGateway from './gateway.vue';
-import shellSource from './index.vue?raw';
 
 const mounted: Array<{ app: App<Element>; container: HTMLDivElement }> = [];
 
@@ -66,6 +73,8 @@ afterEach(() => {
 	window.document.querySelectorAll('[aria-label="新しい設定画面に戻る"]').forEach(element => element.remove());
 	vi.restoreAllMocks();
 	state.admin = false;
+	state.hubLoaded = false;
+	state.confirm.mockReset().mockResolvedValue(true);
 	window.localStorage.removeItem('settingsHub');
 });
 
@@ -107,15 +116,22 @@ describe('新しい設定画面への門', () => {
 		return container;
 	}
 
-	// この 2 つは、新しい画面を読み込む試しより前に置く
+	/** Vue は、要素を作ったのと同じミリ秒の click を捨てるので、少し間を空ける */
+	async function press(button: HTMLButtonElement): Promise<void> {
+		await new Promise(resolve => window.setTimeout(resolve, 3));
+		button.click();
+		await settle();
+	}
+
+	const switchButton = (container: HTMLElement) => [...container.querySelectorAll('button')].find(button => button.textContent!.trim() === '新しい設定画面（開発中）');
+
 	test('管理者でない人は、有効にしてあっても今の画面のままで、新しい画面を読み込まない', async () => {
 		window.localStorage.setItem('settingsHub', 'true');
 		const container = await mount();
 		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
 		expect(container.querySelector('[data-open-previous]')).toBeNull();
 		expect(state.hubLoaded).toBe(false);
-		// 切り替える手段も渡さない
-		expect(container.querySelector('[data-open-hub]')).toBeNull();
+		expect(switchButton(container)).toBeUndefined();
 	});
 
 	test.each([null, 'false', '1'])('管理者でも、値が %s なら今の画面', async value => {
@@ -133,9 +149,9 @@ describe('新しい設定画面への門', () => {
 		});
 		state.admin = true;
 		const container = await mount();
-		container.querySelector<HTMLButtonElement>('[data-open-hub]')!.click();
+		await press(switchButton(container)!);
 		expect(window.localStorage.getItem('settingsHub')).toBe('true');
-		await settle();
+		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
 		expect(container.querySelector('[data-open-legacy]')).toBeNull();
 		expect(window.document.activeElement).toBe(container.querySelector('[role="region"][aria-label="設定"]'));
 
@@ -154,8 +170,14 @@ describe('新しい設定画面への門', () => {
 		expect(container.querySelector('[data-open-legacy]')).toBeNull();
 	});
 
-	test('今の画面の切り替えるボタンは、切り替える手段を渡されたときだけ出す', () => {
-		expect(shellSource).toMatch(/<button v-if="openSettingsHub != null"[^>]*@click="requestOpenHub">/);
-		expect(shellSource).toContain("inject<(() => void) | null>('openSettingsHub', null)");
+	test('書きかけを捨てないと答えたら、切り替えない', async () => {
+		state.admin = true;
+		state.confirm.mockResolvedValue(false);
+		const container = await mount();
+		await press(switchButton(container)!);
+		expect(state.confirm).toHaveBeenCalledTimes(1);
+		expect(window.localStorage.getItem('settingsHub')).toBeNull();
+		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
+		expect(state.hubLoaded).toBe(false);
 	});
 });
