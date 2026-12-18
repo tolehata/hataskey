@@ -18,7 +18,7 @@ import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from '@/utility/hata-season-ar
 import { hataPatternFill, hataPatternImage, isHataLookPattern } from '@/theme/hata-pattern.js';
 import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
 import { parseColor, toCss } from '@/theme/hata-color.js';
-import { themeMovedView } from '@/theme/theme-moved.js';
+import { themeMoved, themeMovedView } from '@/theme/theme-moved.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
@@ -409,6 +409,17 @@ export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 		if (!isHataLookTheme(next)) throw new TypeError('unknown theme');
 		if (saving.value) throw new Error('Theme save in progress');
 		const value: HataLookChoice = { theme: next, chosenAt: now.toISOString() };
+		// 2026-12-19: テーマを引き継いだアカウントでは、Hatask などで選んだテーマを適用中のテーマ（その明暗の側）にする。registry の look には書かない。
+		// 入口（theme-entry.ts）は theme.ts を読むので、ここでは使うときに読む（読み込みの輪を作らない）
+		if (themeMoved.value) {
+			const [{ commitSchemeTheme }, { hataBuiltinTheme }] = await Promise.all([import('@/theme/theme-entry.js'), import('@/theme/hata-builtin-themes.js')]);
+			commitSchemeTheme(isLightHataLook(next) ? 'light' : 'dark', hataBuiltinTheme(next));
+			savedRevision++;
+			ready.value = true;
+			choice.value = value;
+			error.value = false;
+			return;
+		}
 		saving.value = true;
 		try {
 			await misskeyApi('i/registry/set', { scope, key, value });
@@ -447,8 +458,8 @@ export function hataLookView(look: Pick<ReturnType<typeof useHataLook>, 'choice'
 		/** 2026-12-19: 描く配色（差し込みがあればその id、無ければ look.current()） */
 		look: (): HataLookInput => override?.theme ?? look.current(),
 		/** 選び済みか（アプリのペインの lookChosen） */
-		chosen: (): boolean => override?.chosen === true || ownChosen(),
-		/** 最初のテーマ選択が要るか（読めて、まだ選んでいない。差し込みで選び済みなら要らない） */
-		needsChoice: (): boolean => override?.chosen !== true && look.ready.value && look.choice.value === null,
+		chosen: (): boolean => override?.chosen === true || themeMoved.value || ownChosen(),
+		/** 最初のテーマ選択が要るか（読めて、まだ選んでいない。差し込みで選び済み・テーマを引き継いだあとなら要らない） */
+		needsChoice: (): boolean => override?.chosen !== true && !themeMoved.value && look.ready.value && look.choice.value === null,
 	};
 }

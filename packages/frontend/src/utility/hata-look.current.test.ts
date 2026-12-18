@@ -13,6 +13,8 @@ const trial = vi.hoisted(() => ({ value: null as { light: unknown; dark: unknown
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, themeMovedView: { get value() { return moved.value || trial.value != null; } } }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
+const commitScheme = vi.hoisted(() => vi.fn());
+vi.mock('@/theme/theme-entry.js', () => ({ commitSchemeTheme: commitScheme }));
 
 const { hataLookView, setHataLookThemeSource, toHataLook, useHataLook, HATA_LOOK_TOKENS } = await import('./hata-look.js');
 const { effectiveTheme } = await import('@/theme/theme-defaults.js');
@@ -37,6 +39,7 @@ async function lookWith(theme: string) {
 
 beforeEach(() => {
 	api.mockReset();
+	commitScheme.mockReset();
 	moved.value = false;
 	trial.value = null;
 	Object.assign(fake, { dark: false, lightTheme: null, darkTheme: null });
@@ -94,5 +97,45 @@ describe('hataLookView().look', () => {
 		expect(hataLookView(look, { theme: 'night', chosen: true }).look()).toBe('night');
 		expect(hataLookView(look, null).theme()).toBe('koke');
 		expect(toHataLook(hataLookView(look, null).look()).look).toBe('sprout');
+	});
+});
+
+describe('useHataLook().save after moving', () => {
+	test('save writes the theme after moving', async () => {
+		const look = await lookWith('koke');
+		api.mockClear();
+		moved.value = true;
+		await look.save('sakura');
+		expect(api).not.toHaveBeenCalled();
+		expect(commitScheme).toHaveBeenCalledTimes(1);
+		const [scheme, theme] = commitScheme.mock.calls[0];
+		expect(scheme).toBe('light');
+		expect(theme.id).toBe('hata-sakura');
+		expect(look.choice.value?.theme).toBe('sakura');
+		await look.save('neon');
+		expect(commitScheme.mock.calls[1][0]).toBe('dark');
+		expect(commitScheme.mock.calls[1][1].id).toBe('hata-neon');
+	});
+
+	test('save keeps the registry before moving', async () => {
+		const look = await lookWith('koke');
+		api.mockClear();
+		api.mockResolvedValueOnce(undefined);
+		await look.save('sakura');
+		expect(api).toHaveBeenCalledWith('i/registry/set', expect.objectContaining({ key: 'look' }));
+		expect(commitScheme).not.toHaveBeenCalled();
+	});
+});
+
+describe('hataLookView after moving', () => {
+	test('no welcome after moving', async () => {
+		api.mockRejectedValueOnce({ code: 'NO_SUCH_KEY' });
+		const look = useHataLook({ prefersDark: () => true });
+		await look.load();
+		expect(hataLookView(look, null).needsChoice()).toBe(true);
+		expect(hataLookView(look, null).chosen()).toBe(false);
+		moved.value = true;
+		expect(hataLookView(look, null).needsChoice()).toBe(false);
+		expect(hataLookView(look, null).chosen()).toBe(true);
 	});
 });
