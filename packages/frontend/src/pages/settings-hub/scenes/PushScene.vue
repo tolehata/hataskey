@@ -81,7 +81,9 @@ const total = computed(() => chips.value.reduce((sum, chip) => sum + chip.count,
 <style lang="scss" module>
 .root {
 	display: flex;
-	flex-wrap: wrap;
+	// 折り返すとスマホの絵とメールが 2 段になり、見出しの枠（高さが決まっている）からはみ出す。
+	// 1 段のまま、メールの側（時刻と見本）の中で折り返す
+	flex-wrap: nowrap;
 	align-items: center;
 	justify-content: center;
 	gap: 20px 28px;
