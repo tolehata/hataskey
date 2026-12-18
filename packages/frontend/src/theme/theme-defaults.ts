@@ -13,8 +13,8 @@ import defaultDarkTheme from '@@/themes/d-cherrypick.json5';
 import { validateTheme } from '@/theme.js';
 import type { Theme } from '@/theme.js';
 import { instance } from '@/instance.js';
-import { findHataBuiltinTheme, hataBuiltinTheme } from './hata-builtin-themes.js';
-import { convertToHataTheme, hataReplacementId, isHataTheme } from './hata-theme.js';
+import { hataBuiltinTheme } from './hata-builtin-themes.js';
+import { toMovedTheme } from './theme-admit.js';
 
 export type ThemeScheme = 'light' | 'dark';
 
@@ -66,23 +66,6 @@ export function serverDefaultTheme(scheme: ThemeScheme): Theme | null {
 	return theme;
 }
 
-// 同じテーマを何度も変換しない（prefer の値は変わるまで同じもの）
-const converted = new WeakMap<Theme, Theme>();
-
-/** 引き継いだ人に見せる形にする。Hataskey のテーマはそのまま、芽吹きは組み込みに置き換え、ほかは変換する */
-function asMoved(theme: Theme): Theme {
-	if (isHataTheme(theme)) return theme;
-	const replacement = hataReplacementId(theme.id);
-	const builtin = replacement ? findHataBuiltinTheme(replacement) : null;
-	if (builtin) return builtin;
-	let t = converted.get(theme);
-	if (t == null) {
-		t = convertToHataTheme(theme);
-		converted.set(theme, t);
-	}
-	return t;
-}
-
 /**
  * 今の明暗で当てるテーマ。セーフモード → 自分のテーマ → （引き継いだ人だけ）サーバーの既定 → 組み込みの既定 の順。
  * 引き継ぐ前の人は今までどおり、サーバーの既定は prefer に保存されてから当たる（boot/common.ts）
@@ -92,5 +75,5 @@ export function effectiveTheme(scheme: ThemeScheme, opts: { safeMode: boolean; m
 	if (!opts.moved) return opts.own ?? misskeyDefault(scheme);
 	const chosen = opts.own ?? serverDefaultTheme(scheme);
 	if (chosen == null) return builtinDefaultTheme(scheme, opts.moved);
-	return asMoved(chosen);
+	return toMovedTheme(chosen);
 }

@@ -74,7 +74,7 @@ describe('effectiveTheme', () => {
 	test('moved user gets own Misskey theme converted', () => {
 		const t = effectiveTheme('dark', { safeMode: false, moved: true, own: someTheme });
 		expect(isHataTheme(t)).toBe(true);
-		expect(t.id).toBe('mine');
+		expect(t.id).toBe('moved-mine');
 		// 同じテーマなら同じものを返す（作り直さない）
 		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: someTheme })).toBe(t);
 	});
@@ -94,12 +94,12 @@ describe('effectiveTheme', () => {
 		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: null })).toBe(a);
 		expect(serverDefaultTheme('dark')).toBe(serverDefaultTheme('dark'));
 		inst.defaultDarkTheme = JSON.stringify({ ...rosepineMoon, id: 'other' });
-		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: null }).id).toBe('other');
+		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: null }).id).toBe('moved-other');
 	});
 	test('moved user gets converted server default', () => {
 		inst.defaultDarkTheme = JSON.stringify(rosepineMoon);
 		const t = effectiveTheme('dark', { safeMode: false, moved: true, own: null });
-		expect(t.id).toBe((rosepineMoon as Theme).id);
+		expect(t.id).toBe('moved-' + (rosepineMoon as Theme).id);
 		expect(isHataTheme(t)).toBe(true);
 	});
 	test('broken server default falls back', () => {
