@@ -123,6 +123,19 @@
 				}
 			}
 		}
+
+		// 旗鯖fork(2026-12-19): テーマを引き継いだアカウントの Hataskey の配色（--hl-*）。Hatask などの画面が最初の 1 枚から同じ配色で描けるよう、
+		// frontend の applyTheme（theme.ts）が控えた値を書く。引き継ぐ前の人には控えが無い
+		const hataLookVars = localStorage.getItem('hataLookVars');
+		if (hataLookVars) {
+			try {
+				for (const [k, v] of Object.entries(JSON.parse(hataLookVars))) {
+					if (k.startsWith('--hl-')) document.documentElement.style.setProperty(k, String(v));
+				}
+			} catch {
+				localStorage.removeItem('hataLookVars');
+			}
+		}
 	}
 
 	const colorScheme = localStorage.getItem('colorScheme');
