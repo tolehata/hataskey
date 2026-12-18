@@ -58,3 +58,26 @@ describe('Hata Look input', () => {
 		expect((hataLookVars(hataLookFromTheme(t)) as Record<string, string>)['--hl-bg-image']).toContain('repeating-linear-gradient');
 	});
 });
+
+// 見直しの指摘（2026-12-19）：ファイルの hataLook の look・pattern・11 色は確かめてから使う
+describe('hataLookFromTheme with odd files', () => {
+	const tokens = { ...HATA_LOOK_TOKENS.night };
+	const file = (hataLook: Record<string, unknown>, id = 'mine') => ({ id, name: 'mine', author: 'x', base: 'dark', props: {}, hataLook: { version: 1, tokens, ...hataLook } }) as never;
+	test('unknown look and non-string pattern do not break the vars', () => {
+		const l = hataLookFromTheme(file({ look: 'abc', pattern: 1 }));
+		expect(l.look).toBeNull();
+		expect(l.pattern).toBe('none');
+		expect(() => hataLookVars(l)).not.toThrow();
+		expect(() => hataLookControlVars(l)).not.toThrow();
+	});
+	test('a built-in look name in someone else\'s file gives no season', () => {
+		expect(hataLookFromTheme(file({ look: 'holly' })).look).toBeNull();
+		expect(hataLookSeason(hataLookFromTheme(file({ look: 'holly' })))).toBeNull();
+		expect(hataLookFromTheme(hataBuiltinTheme('holly')).look).toBe('holly');
+	});
+	test('colours are rewritten to plain CSS colours', () => {
+		const l = hataLookFromTheme(file({ tokens: { ...tokens, accent: 'rgb(1,2,3;}a{b:c)', bg: 'rgb(1, 2, 3px)' } }));
+		expect(l.tokens.accent).toMatch(/^(#[0-9a-f]{6}|rgba\([0-9., ]+\))$/);
+		expect(l.tokens.bg).toMatch(/^(#[0-9a-f]{6}|rgba\([0-9., ]+\))$/);
+	});
+});

@@ -15,8 +15,9 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from '@/utility/hata-season-art.js';
 // 2026-12-19: 組み込みの 24 種のほか、Hataskey のテーマ（変換したもの・ファイルから読んだもの）の配色も受け取る
-import { hataPatternFill, hataPatternImage } from '@/theme/hata-pattern.js';
+import { hataPatternFill, hataPatternImage, isHataLookPattern } from '@/theme/hata-pattern.js';
 import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
+import { parseColor, toCss } from '@/theme/hata-color.js';
 import { themeMoved } from '@/theme/theme-moved.js';
 
 export const HATA_LOOK_THEMES = [
@@ -238,7 +239,16 @@ export function toHataLook(input: HataLookInput): HataLook {
 /** Hataskey のテーマ（hataLook を持つテーマ）の配色 */
 export function hataLookFromTheme(theme: HataTheme): HataLook {
 	const l = theme.hataLook;
-	return { look: l.look ?? null, light: theme.base === 'light', tokens: l.tokens, pattern: l.pattern ?? 'none', name: theme.name };
+	// 2026-12-19（見直しの指摘）：ファイルの中身は確かめてから使う。look は組み込みのテーマ（id が hata-<look>）のときだけ、
+	// pattern は知っている名前だけ、11 色は CSS の色として書き直す（isHataTheme で読めることは確かめてある）
+	const look = isHataLookTheme(l.look) && theme.id === `hata-${l.look}` ? l.look : null;
+	const tokens = Object.fromEntries(Object.entries(l.tokens).map(([k, v]) => {
+		// 素直な hex・rgb(a) はそのまま（組み込みの見た目を変えない）。ほかは読んだ色で書き直す
+		if (typeof v === 'string' && /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\))$/i.test(v)) return [k, v];
+		const c = typeof v === 'string' ? parseColor(v) : null;
+		return [k, c ? toCss(c) : v];
+	})) as HataLookTokens;
+	return { look, light: theme.base === 'light', tokens, pattern: isHataLookPattern(l.pattern) ? l.pattern : 'none', name: typeof theme.name === 'string' ? theme.name : undefined };
 }
 
 /** 配色の名前。組み込みなら表示言語の名前、ほかはテーマの名前 */

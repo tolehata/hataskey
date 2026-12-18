@@ -13,7 +13,7 @@ import directives from '@/directives/index.js';
 import components from '@/components/index.js';
 import { applyTheme } from '@/theme.js';
 // 旗鯖fork(2026-12-19): 既定のテーマは theme/theme-defaults.ts の 1 か所で決める。引き継ぎの印は読むだけ
-import { effectiveTheme, serverDefaultTheme } from '@/theme/theme-defaults.js';
+import { effectiveTheme, legacyServerDefaultTheme } from '@/theme/theme-defaults.js';
 import { refreshThemeMoved, themeMoved } from '@/theme/theme-moved.js';
 import { isHataTheme } from '@/theme/hata-theme.js';
 import { setHataLookThemeSource } from '@/utility/hata-look.js';
@@ -571,14 +571,14 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		void refreshThemeMoved();
 
 		fetchInstanceMetaPromise.then(() => {
-			// 旗鯖fork(2026-12-19): サーバーの既定は壊れていれば使わない（serverDefaultTheme）。
-			// 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）
+			// 旗鯖fork(2026-12-19): 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）。
+			// 引き継ぐ前の人には、今までと同じ値（JSON.parse）を保存する。読めなければ保存しない（legacyServerDefaultTheme）
 			if (themeMoved.value) {
 				applyTheme(themeFor(store.s.darkMode));
 				return;
 			}
-			const light = serverDefaultTheme('light');
-			const dark = serverDefaultTheme('dark');
+			const light = legacyServerDefaultTheme('light');
+			const dark = legacyServerDefaultTheme('dark');
 			if (prefer.s.lightTheme == null && light != null) prefer.commit('lightTheme', light);
 			if (prefer.s.darkTheme == null && dark != null) prefer.commit('darkTheme', dark);
 		});

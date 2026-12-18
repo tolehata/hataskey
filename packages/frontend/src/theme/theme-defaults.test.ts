@@ -14,7 +14,7 @@ const inst = vi.hoisted(() => ({ defaultLightTheme: null as string | null, defau
 vi.mock('@/instance.js', () => ({ instance: inst }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
-const { builtinDefaultTheme, effectiveTheme, serverDefaultTheme } = await import('./theme-defaults.js');
+const { builtinDefaultTheme, effectiveTheme, legacyServerDefaultTheme, serverDefaultTheme } = await import('./theme-defaults.js');
 const { isHataTheme } = await import('./hata-theme.js');
 
 beforeEach(() => {
@@ -47,6 +47,22 @@ describe('serverDefaultTheme', () => {
 	});
 });
 
+describe('legacyServerDefaultTheme', () => {
+	// 引き継ぐ前の人に保存する値は、変更前（JSON.parse）と同じ
+	test('reads the code with JSON.parse, as before', () => {
+		inst.defaultDarkTheme = JSON.stringify(rosepineMoon);
+		expect(legacyServerDefaultTheme('dark')).toEqual(rosepineMoon);
+		inst.defaultLightTheme = JSON.stringify({ id: 'no-base', name: 'x', kind: 'light', props: {} });
+		expect(legacyServerDefaultTheme('light')).toEqual({ id: 'no-base', name: 'x', kind: 'light', props: {} });
+	});
+	test('JSON5-only or broken codes are not saved, as before', () => {
+		for (const v of ["{ id: 'a', name: 'b', base: 'light', props: {} }", '{', '']) {
+			inst.defaultLightTheme = v;
+			expect(legacyServerDefaultTheme('light')).toBeNull();
+		}
+	});
+});
+
 describe('effectiveTheme', () => {
 	test('safe mode ignores own theme', () => {
 		expect(effectiveTheme('dark', { safeMode: true, moved: true, own: someTheme }).id).toBe((dCherrypick as Theme).id);
@@ -65,11 +81,20 @@ describe('effectiveTheme', () => {
 	test('moved user with the old sprout theme gets the Hataskey sprout', () => {
 		expect(effectiveTheme('light', { safeMode: false, moved: true, own: lSprout as Theme }).id).toBe('hata-sprout');
 	});
-	test('server default before moving', () => {
+	// 見直しの指摘（2026-12-19）：引き継ぐ前の人は今までどおり。サーバーの既定は、読み込んだあとに保存されて（legacyServerDefaultTheme）から当たる
+	test('before moving, the server default is not applied until it is saved', () => {
 		inst.defaultDarkTheme = JSON.stringify(rosepineMoon);
 		const t = effectiveTheme('dark', { safeMode: false, moved: false, own: null });
-		expect(t.id).toBe((rosepineMoon as Theme).id);
+		expect(t.id).toBe((dCherrypick as Theme).id);
 		expect(isHataTheme(t)).toBe(false);
+	});
+	test('moved user: the converted server default is made once per code', () => {
+		inst.defaultDarkTheme = JSON.stringify(rosepineMoon);
+		const a = effectiveTheme('dark', { safeMode: false, moved: true, own: null });
+		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: null })).toBe(a);
+		expect(serverDefaultTheme('dark')).toBe(serverDefaultTheme('dark'));
+		inst.defaultDarkTheme = JSON.stringify({ ...rosepineMoon, id: 'other' });
+		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: null }).id).toBe('other');
 	});
 	test('moved user gets converted server default', () => {
 		inst.defaultDarkTheme = JSON.stringify(rosepineMoon);

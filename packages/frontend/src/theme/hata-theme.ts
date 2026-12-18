@@ -12,8 +12,12 @@ import { compileSafe } from '@/theme.js';
 import type { Theme } from '@/theme.js';
 import { isHataLookTheme } from '@/utility/hata-look.js';
 import type { HataLookTheme, HataLookTokens } from '@/utility/hata-look.js';
+// 模様の名前の確かめは hata-pattern.ts に置く（hata-look.ts から theme.ts を読み込まないため）
+import { isHataLookPattern } from './hata-pattern.js';
 import { contrast, labDistance, mix, over, parseColor, readable, toCss, toHex } from './hata-color.js';
 import type { Rgba } from './hata-color.js';
+
+export { isHataLookPattern };
 
 export const HATA_LOOK_TOKEN_KEYS = ['bg', 'panel', 'panel2', 'line', 'line2', 'text', 'sub', 'muted', 'accent', 'onAccent', 'accentSoft'] as const;
 /** 11 色のほかに、Misskey UI の文字の色として作る 7 色 */
@@ -22,8 +26,6 @@ export type HataExtraKey = typeof HATA_EXTRA_KEYS[number];
 
 /** 地の模様。`hatask:<id>` は Hata Look のそのテーマの模様（HATA_LOOK_BLENDS）、ほかはテーマの色から作る（hata-pattern.ts） */
 export type HataLookPattern = 'none' | 'blend' | 'grid' | 'rule' | 'dots' | 'snow' | `hatask:${HataLookTheme}`;
-const PATTERN_NAMES: readonly string[] = ['none', 'blend', 'grid', 'rule', 'dots', 'snow'];
-
 export type HataThemeLook = {
 	version: 1;
 	/** 組み込みの Hata Look から作ったテーマならその id。変換したテーマや、ファイルから読んだテーマは null */
@@ -36,12 +38,6 @@ export type HataTheme = Theme & {
 	base: 'light' | 'dark';
 	hataLook: HataThemeLook;
 };
-
-export function isHataLookPattern(v: unknown): v is HataLookPattern {
-	if (typeof v !== 'string') return false;
-	if (PATTERN_NAMES.includes(v)) return true;
-	return v.startsWith('hatask:') && isHataLookTheme(v.slice(7));
-}
 
 /** `hataLook` を持ち、11 色がすべて色として読めるテーマか。 */
 export function isHataTheme(t: Theme | null | undefined): t is HataTheme {

@@ -27,16 +27,43 @@ export function builtinDefaultTheme(scheme: ThemeScheme, moved: boolean): Theme 
 	return misskeyDefault(scheme);
 }
 
-/** サーバーの既定のテーマ（コントロールパネルで決めたもの）。無い・壊れていれば null */
-export function serverDefaultTheme(scheme: ThemeScheme): Theme | null {
+function serverDefaultCode(scheme: ThemeScheme): string | null {
 	const code = scheme === 'dark' ? instance.defaultDarkTheme : instance.defaultLightTheme;
-	if (typeof code !== 'string' || code === '') return null;
+	return typeof code === 'string' && code !== '' ? code : null;
+}
+
+/**
+ * 引き継ぐ前の人の prefer に保存するサーバーの既定。変更前と同じく JSON.parse で読み、読めなければ null（保存しない）。
+ * 中身は確かめない（変更前と同じ値を保存するため）
+ */
+export function legacyServerDefaultTheme(scheme: ThemeScheme): Theme | null {
+	const code = serverDefaultCode(scheme);
+	if (code == null) return null;
 	try {
-		const theme = JSON5.parse(code);
-		return theme != null && typeof theme === 'object' && validateTheme(theme) ? theme as Theme : null;
+		return JSON.parse(code) as Theme;
 	} catch {
 		return null;
 	}
+}
+
+// 同じコードからは同じものを返す（引き継いだ人は描くたびに読むので、変換の控え（WeakMap）が当たるように）
+const serverDefaults: Record<ThemeScheme, { code: string; theme: Theme | null } | null> = { light: null, dark: null };
+
+/** 引き継いだ人に当てるサーバーの既定（コントロールパネルで決めたもの）。JSON5 で読み、テーマとして正しくなければ null */
+export function serverDefaultTheme(scheme: ThemeScheme): Theme | null {
+	const code = serverDefaultCode(scheme);
+	if (code == null) return null;
+	const cached = serverDefaults[scheme];
+	if (cached?.code === code) return cached.theme;
+	let theme: Theme | null = null;
+	try {
+		const parsed = JSON5.parse(code);
+		theme = parsed != null && typeof parsed === 'object' && validateTheme(parsed) ? parsed as Theme : null;
+	} catch {
+		theme = null;
+	}
+	serverDefaults[scheme] = { code, theme };
+	return theme;
 }
 
 // 同じテーマを何度も変換しない（prefer の値は変わるまで同じもの）
@@ -56,10 +83,14 @@ function asMoved(theme: Theme): Theme {
 	return t;
 }
 
-/** 今の明暗で当てるテーマ。セーフモード → 自分のテーマ → サーバーの既定 → 組み込みの既定 の順 */
+/**
+ * 今の明暗で当てるテーマ。セーフモード → 自分のテーマ → （引き継いだ人だけ）サーバーの既定 → 組み込みの既定 の順。
+ * 引き継ぐ前の人は今までどおり、サーバーの既定は prefer に保存されてから当たる（boot/common.ts）
+ */
 export function effectiveTheme(scheme: ThemeScheme, opts: { safeMode: boolean; moved: boolean; own: Theme | null }): Theme {
 	if (opts.safeMode) return misskeyDefault(scheme);
+	if (!opts.moved) return opts.own ?? misskeyDefault(scheme);
 	const chosen = opts.own ?? serverDefaultTheme(scheme);
 	if (chosen == null) return builtinDefaultTheme(scheme, opts.moved);
-	return opts.moved ? asMoved(chosen) : chosen;
+	return asMoved(chosen);
 }

@@ -39,6 +39,14 @@ function hataskLook(pattern: HataLookPattern): HataLookTheme | null {
 }
 
 /** 地の模様（`--hl-bg-image` の値）。模様が無ければ 'none'。 */
+const PATTERN_NAMES: readonly string[] = ['none', 'blend', 'grid', 'rule', 'dots', 'snow'];
+
+export function isHataLookPattern(v: unknown): v is HataLookPattern {
+	if (typeof v !== 'string') return false;
+	if (PATTERN_NAMES.includes(v)) return true;
+	return v.startsWith('hatask:') && isHataLookTheme(v.slice(7));
+}
+
 export function hataPatternImage(pattern: HataLookPattern, tokens: HataLookTokens, light: boolean): string {
 	const look = hataskLook(pattern);
 	if (look != null) return HATA_LOOK_BLENDS[look]?.bgImage ?? 'none';
