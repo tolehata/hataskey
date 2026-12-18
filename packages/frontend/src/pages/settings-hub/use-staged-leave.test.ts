@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { createApp } from 'vue';
 import type { RouteDef, RouterFlag } from '@/lib/nirax.js';
 import type { Router } from '@/router.js';
@@ -34,6 +34,7 @@ const { Nirax } = await import('@/lib/nirax.js');
 const { account, finishSaving } = await import('@/settings/server-stores.js');
 const { staged } = await import('@/settings/staged.js');
 const { useStagedLeave } = await import('./use-staged-leave.js');
+const { addLeaveBlocker } = await import('./leave-blockers.js');
 const { isPopstateHeld } = await import('@/utility/popstate-hold.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, unknown>;
 
@@ -168,6 +169,55 @@ describe('設定の外へ移るとき', () => {
 		await go('/notes');
 		expect(here()).toBe('/notes');
 		expect(actions).not.toHaveBeenCalled();
+	});
+});
+
+describe('離れる前に聞く物（テーマの引き継ぎの途中など）', () => {
+	test('その道筋へ移ると離れるなら聞き、続けるなら移らない。離れてよければ移る', async () => {
+		mount();
+		const confirm = vi.fn(async () => false);
+		const remove = addLeaveBlocker({ leaves: path => path !== '/settings/look', confirm });
+		onTestFinished(remove);
+		await go('/settings/look');
+		expect(here()).toBe('/settings/look');
+		expect(confirm).not.toHaveBeenCalled();
+		await go('/settings/privacy');
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(here()).toBe('/settings/look');
+		confirm.mockResolvedValue(true);
+		await go('/notes');
+		expect(here()).toBe('/notes');
+		expect(actions).not.toHaveBeenCalled();
+	});
+
+	test('本体では「戻る」も止めて聞く', async () => {
+		mount();
+		const confirm = vi.fn(async () => false);
+		onTestFinished(addLeaveBlocker({ leaves: () => true, confirm }));
+		expect(back('/notes')).toBe(false);
+		await settle();
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(here()).toBe('/settings/account');
+	});
+
+	test('離れてよくても、ためた変更があれば続けて聞く', async () => {
+		mount();
+		staged.stage(isCat, true);
+		const confirm = vi.fn(async () => true);
+		onTestFinished(addLeaveBlocker({ leaves: () => true, confirm }));
+		await go('/');
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(actions).toHaveBeenCalledTimes(1);
+		expect(here()).toBe('/settings/account');
+	});
+
+	test('外したら、もう聞かない', async () => {
+		mount();
+		const confirm = vi.fn(async () => false);
+		addLeaveBlocker({ leaves: () => true, confirm })();
+		await go('/notes');
+		expect(here()).toBe('/notes');
+		expect(confirm).not.toHaveBeenCalled();
 	});
 });
 

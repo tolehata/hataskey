@@ -60,7 +60,7 @@ import { useHubPanel } from './use-hub-panel.js';
 import { useStagedLeave } from './use-staged-leave.js';
 import type { SettingPage } from '@/settings/catalog.js';
 import type { SettingDef, UiId } from '@/settings/types.js';
-import { openPanelKey } from '@/components/settings-hub/open-panel.js';
+import { closePanelKey, openPanelKey } from '@/components/settings-hub/open-panel.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
@@ -230,6 +230,9 @@ provide(openPanelKey, def => {
 function closePanel(): void {
 	if (page.value != null) hubPanel.close(pathOf(page.value.path));
 }
+
+// パネルの中から閉じる（テーマの引き継ぎの「中断」と「完了」）
+provide(closePanelKey, closePanel);
 
 function exit(): void {
 	router.pushByPath('/', 'forcePage');

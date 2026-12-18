@@ -993,7 +993,7 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'hataFormDrafts:' + dynamicKey, 'hataLookVars', 'hatalyzeCooldownV1:' + dynamicKey,
 		'hatasabaLastAntennaId', 'hatasabaLastListId', 'hatasabaUiLastTab', 'idbfallback::' + dynamicKey,
 		'instance', 'instanceCachedAt', 'lastUsed', 'latestPreferencesUpdate', 'loginBonusLastShown', 'preferences',
-		'scratchpad', 'theme', 'themeCachedVersion', 'themeId', 'themeMoved', 'ui:folder:' + dynamicKey,
+		'scratchpad', 'theme', 'themeCachedVersion', 'themeId', 'themeMoveDraft', 'themeMoved', 'ui:folder:' + dynamicKey,
 	], 'cache',
 		'editor/history/cacheなどの実行時データ', ['src/local-storage.ts', 'src/utility/hata-form-draft.ts']);
 	return dispositions;

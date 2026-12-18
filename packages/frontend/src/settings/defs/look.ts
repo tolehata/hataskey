@@ -25,6 +25,7 @@ import { DEFAULT_HATA_FONT_ID, resolveHataFontId } from '@/scripts/hata-font-man
 import { federationAvatarShapeUpdate } from '@/utility/federation-avatar-shape.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
 import { commitSchemeTheme } from '@/theme/theme-entry.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
 // 「外観」の項目。ページの中の並びと絵は pages/look.ts
 
@@ -90,6 +91,13 @@ async function openPath(path: string, context?: SettingRunContext): Promise<void
 const themeSync = prefSync('themes');
 
 const theme: SettingDef[] = [
+	setting({
+		// 引き継いだら出さない。開いている間に引き継ぎ終わっても、完了の画面は閉じない（pages/settings-hub/index.vue）
+		key: 'themeMove', page: 'look/theme', label: themeCopy._move.label, kind: 'nav', store: null, origin: 'hataskey',
+		when: () => !themeMoved.value,
+		aliases: words(themeCopy._move.aliases, 'theme move migrate convert'),
+		panel: panel(() => import('@/pages/settings-hub/panels/ThemeMovePanel.vue')),
+	}),
 	setting<DarkModeChoice>({
 		key: 'darkMode', page: 'look/theme', label: themeCopy.darkMode, kind: 'segment',
 		store: darkMode,

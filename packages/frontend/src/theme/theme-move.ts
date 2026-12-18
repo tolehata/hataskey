@@ -19,6 +19,8 @@ import { effectiveTheme } from './theme-defaults.js';
 import { THEME_MOVED_SCOPE, writeThemeMoved } from './theme-moved.js';
 
 export const THEME_BEFORE_MOVE_KEY = 'themeBeforeMove';
+/** 引き継いでいない人のテーマを、自動で引き継ぐ版。画面の案内に出す */
+export const THEME_AUTO_MOVE_VERSION = '14.3';
 const LOOK_SCOPE = ['client', 'hatagoes'];
 const LOOK_KEY = 'look';
 

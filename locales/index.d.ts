@@ -63615,6 +63615,300 @@ export interface Locale extends ILocale {
                  * 追加したテーマはありません
                  */
                 "noAdded": string;
+                "_move": {
+                    /**
+                     * 以前のテーマの引き継ぎ
+                     */
+                    "label": string;
+                    /**
+                     * 以前のテーマを引き継ぐ
+                     */
+                    "card": string;
+                    /**
+                     * {version} で自動統合予定
+                     */
+                    "cardAuto": ParameterizedString<"version">;
+                    /**
+                     * 移行/変換/統合/Misskey のテーマ
+                     */
+                    "aliases": string;
+                    /**
+                     * はじめに
+                     */
+                    "stepIntro": string;
+                    /**
+                     * ライト
+                     */
+                    "stepLight": string;
+                    /**
+                     * ダーク
+                     */
+                    "stepDark": string;
+                    /**
+                     * ほかのテーマ
+                     */
+                    "stepMore": string;
+                    /**
+                     * 外観
+                     */
+                    "stepLook": string;
+                    /**
+                     * 確認
+                     */
+                    "stepAsk": string;
+                    /**
+                     * {i} / {n}
+                     */
+                    "stepCount": ParameterizedString<"i" | "n">;
+                    /**
+                     * 引き継ぎの段
+                     */
+                    "steps": string;
+                    /**
+                     * 引き継ぎを中断
+                     */
+                    "abort": string;
+                    /**
+                     * はじめる
+                     */
+                    "start": string;
+                    /**
+                     * 次へ
+                     */
+                    "next": string;
+                    /**
+                     * 引き継ぐ
+                     */
+                    "move": string;
+                    /**
+                     * テーマを 1 つに統合します
+                     */
+                    "introTitle": string;
+                    /**
+                     * 画面とアプリで別々に選んでいたテーマを、1 つにまとめます。
+                     */
+                    "introText": string;
+                    /**
+                     * 画面
+                     */
+                    "introScreen": string;
+                    /**
+                     * アプリ
+                     */
+                    "introApp": string;
+                    /**
+                     * Hataskey のテーマ
+                     */
+                    "introHataskey": string;
+                    /**
+                     * すること
+                     */
+                    "doTitle": string;
+                    /**
+                     * 使うテーマを選び、確認して引き継ぎます。
+                     */
+                    "doText": string;
+                    /**
+                     * できること
+                     */
+                    "canTitle": string;
+                    /**
+                     * 今の配色をそのまま使えます。ほかのテーマも選んで残せます。
+                     */
+                    "canText": string;
+                    /**
+                     * どうなるか
+                     */
+                    "resultTitle": string;
+                    /**
+                     * 画面とアプリが同じテーマになり、Misskey のテーマは使用できなくなります。
+                     */
+                    "resultText": string;
+                    /**
+                     * バージョン {version} で自動的に統合される予定です。自動統合では、現在のテーマのみ引き継がれます。
+                     */
+                    "autoNote": ParameterizedString<"version">;
+                    /**
+                     * ライトで使うテーマを選択
+                     */
+                    "pickLight": string;
+                    /**
+                     * ダークで使うテーマを選択
+                     */
+                    "pickDark": string;
+                    /**
+                     * ライトで引き継ぐテーマ
+                     */
+                    "pickLightGroup": string;
+                    /**
+                     * ダークで引き継ぐテーマ
+                     */
+                    "pickDarkGroup": string;
+                    /**
+                     * これまでの配色
+                     */
+                    "tagCurrent": string;
+                    /**
+                     * Hatask で使用中
+                     */
+                    "tagHatask": string;
+                    /**
+                     * 近い配色
+                     */
+                    "tagNear": string;
+                    /**
+                     * これらのテーマも引き継げます
+                     */
+                    "moreTitle": string;
+                    /**
+                     * 選択しなかったテーマは、統合後に使用できなくなります。
+                     */
+                    "moreText": string;
+                    /**
+                     * {n}件を選択中
+                     */
+                    "moreSelected": ParameterizedString<"n">;
+                    /**
+                     * 未選択
+                     */
+                    "moreNone": string;
+                    /**
+                     * すべて選択
+                     */
+                    "selectAll": string;
+                    /**
+                     * 選択を解除
+                     */
+                    "selectNone": string;
+                    /**
+                     * すべて表示（{n}件）
+                     */
+                    "showAll": ParameterizedString<"n">;
+                    /**
+                     * 一部だけ表示
+                     */
+                    "showSome": string;
+                    /**
+                     * 引き継ぐテーマ
+                     */
+                    "moreGroup": string;
+                    /**
+                     * 追加したテーマ{n}件は、すべて引き継がれます。
+                     */
+                    "addedAll": ParameterizedString<"n">;
+                    /**
+                     * 引き継ぎ後の外観を確認
+                     */
+                    "lookTitle": string;
+                    /**
+                     * 現在
+                     */
+                    "lookNow": string;
+                    /**
+                     * 引き継ぎ後
+                     */
+                    "lookAfter": string;
+                    /**
+                     * 画面全体で確認
+                     */
+                    "tryOn": string;
+                    /**
+                     * 引き継ぐ内容を確認
+                     */
+                    "askTitle": string;
+                    /**
+                     * {label}：{name}を変更
+                     */
+                    "askChange": ParameterizedString<"label" | "name">;
+                    /**
+                     * ほかのテーマ
+                     */
+                    "askMore": string;
+                    /**
+                     * ほかのテーマを変更
+                     */
+                    "askMoreChange": string;
+                    /**
+                     * {n}件
+                     */
+                    "count": ParameterizedString<"n">;
+                    /**
+                     * 引き継ぐと、Misskey のテーマは使用できなくなります
+                     */
+                    "warnTitle": string;
+                    /**
+                     * Hataskey のテーマに統合するためです。引き継いだ配色は、これまでどおり使用できます。すべての端末で、Misskey UI にも適用されます。
+                     */
+                    "warnText": string;
+                    /**
+                     * Misskey のテーマ {n}種
+                     */
+                    "lostMisskey": ParameterizedString<"n">;
+                    /**
+                     * 使用できなくなる
+                     */
+                    "unusable": string;
+                    /**
+                     * 使用できる
+                     */
+                    "usable": string;
+                    /**
+                     * 引き継いだ配色
+                     */
+                    "keptColors": string;
+                    /**
+                     * テーマのインストール
+                     */
+                    "keptInstall": string;
+                    /**
+                     * カスタマイズ
+                     */
+                    "keptCustomize": string;
+                    /**
+                     * この操作は取り消せません
+                     */
+                    "irreversible": string;
+                    /**
+                     * 元に戻せないことを確認しました
+                     */
+                    "confirmCheck": string;
+                    /**
+                     * テーマを引き継げませんでした。もう一度お試しください。
+                     */
+                    "failed": string;
+                    /**
+                     * テーマを統合しました
+                     */
+                    "doneTitle": string;
+                    /**
+                     * {n}件のテーマを引き継ぎました。画面とアプリに同じテーマが適用されています。
+                     */
+                    "doneText": ParameterizedString<"n">;
+                    /**
+                     * テーマを追加
+                     */
+                    "addTheme": string;
+                    /**
+                     * 完了
+                     */
+                    "done": string;
+                    /**
+                     * 引き継ぎを中断しますか？
+                     */
+                    "leaveTitle": string;
+                    /**
+                     * 選択した内容は残り、続きから再開できます。
+                     */
+                    "leaveText": string;
+                    /**
+                     * 中断して移動
+                     */
+                    "leaveOk": string;
+                    /**
+                     * 引き継ぎを続ける
+                     */
+                    "leaveCancel": string;
+                };
                 "_aliases": {
                     /**
                      * ダークモード/ライトモード/明暗/端末に合わせる

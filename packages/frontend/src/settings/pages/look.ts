@@ -9,6 +9,7 @@ import { char2fluentEmojiFilePath, char2twemojiFilePath } from '@@/js/emoji-base
 import { resetThemeSource } from '../theme-source.js';
 import SetAvatarShape from '@/components/settings-hub/SetAvatarShape.vue';
 import SetThemeList from '@/components/settings-hub/SetThemeList.vue';
+import SetThemeMoveCard from '@/components/settings-hub/SetThemeMoveCard.vue';
 import SetThemeSource from '@/components/settings-hub/SetThemeSource.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
@@ -35,6 +36,8 @@ const theme: SettingPage = {
 	// 開くたびに、今のテーマの種類のタブから見せる
 	onShown: async () => { resetThemeSource(); },
 	groups: [{
+		rows: [{ as: 'custom', key: 'themeMove', component: SetThemeMoveCard, icon: 'ti ti-arrow-right' }],
+	}, {
 		rows: [{
 			as: 'pictures', key: 'darkMode', art: { light: { icon: 'ti ti-sun' }, dark: { icon: 'ti ti-moon' }, auto: { icon: 'ti ti-wand' } },
 		}],
