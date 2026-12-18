@@ -64496,6 +64496,66 @@ export interface Locale extends ILocale {
                     "picker": string;
                 };
             };
+            "_notify": {
+                "_whom": {
+                    /**
+                     * 受け取らない
+                     */
+                    "never": string;
+                    /**
+                     * リストが見つかりません
+                     */
+                    "listMissing": string;
+                    /**
+                     * {name}のリスト
+                     */
+                    "listOf": ParameterizedString<"name">;
+                };
+                "_sound": {
+                    /**
+                     * サウンドがオフです
+                     */
+                    "off": string;
+                    /**
+                     * 音量が 0 です
+                     */
+                    "muted": string;
+                    /**
+                     * {name}の音量
+                     */
+                    "volumeOf": ParameterizedString<"name">;
+                };
+                "_sounds": {
+                    /**
+                     * Hataskey ノート
+                     */
+                    "note": string;
+                    /**
+                     * Hataskey 自分のノート
+                     */
+                    "noteMy": string;
+                    /**
+                     * Hataskey 通知
+                     */
+                    "notification": string;
+                    /**
+                     * Hataskey リアクション
+                     */
+                    "reaction": string;
+                    /**
+                     * Hataskey 編集
+                     */
+                    "noteEdited": string;
+                    /**
+                     * Hataskey 予約投稿
+                     */
+                    "noteSchedulePost": string;
+                    /**
+                     * Hataskey メッセージ
+                     */
+                    "chatMessage": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**

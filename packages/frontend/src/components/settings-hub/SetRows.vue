@@ -8,22 +8,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div v-if="hasShownRows(rows, anyUi)" :class="$style.rows">
 	<template v-for="(row, i) in rows" :key="i">
 		<template v-if="hasShownRows([row], anyUi)">
-			<SetTiles v-if="row.as === 'tiles'" :items="shownItems(row.items, anyUi)" :small="row.small"/>
-			<SetLinks v-else-if="row.as === 'links'" :items="shownItems(row.items, anyUi)"/>
-			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="settingDefs.get(row.key)!" :label="row.label" :art="row.art"/>
-			<SetSegment v-else-if="row.as === 'pictures'" :def="settingDefs.get(row.key)!" :label="row.label" :fonts="row.fonts"/>
+			<SetTiles v-if="row.as === 'tiles'" :items="itemsOf(row.items)" :small="row.small"/>
+			<SetLinks v-else-if="row.as === 'links'" :items="itemsOf(row.items)"/>
+			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="defOf(row.key)" :label="row.label" :art="row.art"/>
+			<SetSegment v-else-if="row.as === 'pictures'" :def="defOf(row.key)" :label="row.label" :fonts="row.fonts"/>
 			<template v-else-if="row.as === 'fields'">
-				<SetField v-for="{ def, icon, label } in shownItems(row.items, anyUi)" :key="def.key" :def="def" :icon="icon" :label="label"/>
+				<SetField v-for="{ def, icon, label } in itemsOf(row.items)" :key="def.key" :def="def" :icon="icon" :label="label"/>
 			</template>
-			<SetSelect v-else-if="row.as === 'select'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label"/>
-			<SetWords v-else-if="row.as === 'words'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label" :placeholder="row.placeholder" :plain="row.plain"/>
-			<SetChoices v-else-if="row.as === 'choices'" :options="row.options" :items="shownItems(row.items, anyUi)"/>
-			<SetRange v-else-if="row.as === 'range'" :key="row.key" :def="settingDefs.get(row.key)!" :label="row.label" :low="row.low" :high="row.high"/>
-			<SetChips v-else-if="row.as === 'chips'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label" :icons="row.icons"/>
-			<SetOrder v-else-if="row.as === 'order'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label" :max="row.max" :fixed="row.fixed" :items="row.items"/>
-			<SetColors v-else-if="row.as === 'colors'" :key="row.key" :def="settingDefs.get(row.key)!" :icons="row.icons" :labels="row.labels"/>
-			<SetUis v-else-if="row.as === 'uis'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label" :single="row.single" :art="row.art" :part="row.part"/>
-			<component :is="row.component" v-else-if="row.as === 'custom'" :key="row.key" :def="settingDefs.get(row.key)!" :icon="row.icon" :label="row.label"/>
+			<SetSelect v-else-if="row.as === 'select'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label"/>
+			<SetWords v-else-if="row.as === 'words'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :placeholder="row.placeholder" :plain="row.plain"/>
+			<SetChoices v-else-if="row.as === 'choices'" :options="row.options" :items="itemsOf(row.items)"/>
+			<SetRange v-else-if="row.as === 'range'" :key="row.key" :def="defOf(row.key)" :label="row.label" :low="row.low" :high="row.high"/>
+			<SetChips v-else-if="row.as === 'chips'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :icons="row.icons"/>
+			<SetOrder v-else-if="row.as === 'order'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :max="row.max" :fixed="row.fixed" :items="row.items"/>
+			<SetColors v-else-if="row.as === 'colors'" :key="row.key" :def="defOf(row.key)" :icons="row.icons" :labels="row.labels"/>
+			<SetUis v-else-if="row.as === 'uis'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :single="row.single" :art="row.art" :part="row.part"/>
+			<SetWhom v-else-if="row.as === 'whom'" :title="row.title" :items="itemsOf(row.items)"/>
+			<SetSound v-else-if="row.as === 'sound'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label"/>
+			<component :is="row.component" v-else-if="row.as === 'custom'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label"/>
 			<SetReveal v-else-if="row.as === 'reveal'" :expanded="isRevealOpen(row.when, row.equals)">
 				<SetRows :rows="row.rows" :anyUi="anyUi"/>
 			</SetReveal>
@@ -47,17 +49,30 @@ import SetRange from './SetRange.vue';
 import SetReveal from './SetReveal.vue';
 import SetSegment from './SetSegment.vue';
 import SetSelect from './SetSelect.vue';
+import SetSound from './SetSound.vue';
 import SetTiles from './SetTiles.vue';
 import SetUis from './SetUis.vue';
+import SetWhom from './SetWhom.vue';
 import SetWords from './SetWords.vue';
 import type { SettingRow } from '@/settings/catalog.js';
+import type { SettingDef } from '@/settings/types.js';
+import { whenReady } from '@/settings/async-store.js';
 import { hasShownRows, isRevealOpen, settingDefs, shownItems } from '@/settings/catalog.js';
 
-defineProps<{
+const props = defineProps<{
 	rows: readonly SettingRow[];
 	/** 項目の uis を見ない（SettingGroup の ui の中） */
 	anyUi?: boolean;
 }>();
+
+// 読み込みを待つ保存先の項目は、読み込むまで押せない形で渡す（whenReady）
+function defOf(key: string): SettingDef {
+	return whenReady(settingDefs.get(key)!);
+}
+
+function itemsOf<T extends { key: string }>(items: readonly T[]): (T & { def: SettingDef })[] {
+	return shownItems(items, props.anyUi).map(item => ({ ...item, def: whenReady(item.def) }));
+}
 </script>
 
 <style lang="scss" module>

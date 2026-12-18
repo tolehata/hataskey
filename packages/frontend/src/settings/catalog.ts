@@ -4,6 +4,7 @@
  */
 
 import type { Component } from 'vue';
+import { isStoreReady } from './async-store.js';
 import { allUis, currentUiId, isUiAvailable, uiName } from './current-ui.js';
 import { accountDefs } from './defs/account.js';
 import { lookDefs } from './defs/look.js';
@@ -88,6 +89,10 @@ export type SettingRow =
 	/** UI を画面の縮図で選ぶ。値は UiId[]。single なら 1 つだけ選び、値は UiId。art には ui（UiId）と part を渡す。無ければアイコンを出す */
 	| { as: 'uis'; key: string; icon: string; label?: string; single?: true; art?: Component; part?: string }
 	/** when のスイッチがオンの間だけ出す。equals があれば、when の値がそれと同じ間だけ */
+	/** 通知を受け取る相手。値は NotificationRecieve（{ type } か { type: 'list', userListId }）。title は、行のまとまりの見出し */
+	| { as: 'whom'; title?: string; items: { key: string; icon: string; label?: string }[] }
+	/** 音。値は SoundStore（{ type, volume } か、ドライブの音声） */
+	| { as: 'sound'; key: string; icon: string; label?: string }
 	| { as: 'reveal'; when: string; equals?: unknown; rows: SettingRow[] }
 	| { as: 'two'; rows: SettingRow[] };
 
@@ -139,6 +144,7 @@ function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<
 			case 'tiles':
 			case 'links':
 			case 'fields':
+			case 'whom':
 			case 'choices': for (const { key, label } of row.items) yield [key, { ...place, label }]; break;
 			case 'pictures':
 			case 'select':
@@ -147,6 +153,7 @@ function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<
 			case 'chips':
 			case 'order':
 			case 'uis':
+			case 'sound':
 			case 'custom': yield [row.key, { ...place, label: row.label }]; break;
 			case 'colors': yield [row.key, place]; break;
 			case 'reveal': yield* placesIn(row.rows, { ...place, parent: row.when, equals: row.equals }); break;
@@ -187,12 +194,12 @@ export function isRevealOpen(when: string, equals?: unknown): boolean {
 	return value === true || (typeof value === 'number' && value > 0);
 }
 
-/** 今のページで切り替えられるか。閉じた reveal の中の項目は触れない */
+/** 今のページで切り替えられるか。閉じた reveal の中の項目と、読み込みを待っている項目は触れない */
 export function canChangeSetting(def: SettingDef): boolean {
 	for (let place = settingPlaces.get(def.key); place?.parent != null; place = settingPlaces.get(place.parent)) {
 		if (!isRevealOpen(place.parent, place.equals)) return false;
 	}
-	return def.enabled?.() !== false;
+	return def.enabled?.() !== false && isStoreReady(def.store);
 }
 
 /** 出す項目だけを、定義と一緒に返す。anyUi は isSettingShown と同じ */
@@ -210,6 +217,7 @@ export function hasShownRows(rows: readonly SettingRow[], anyUi = false): boolea
 			case 'tiles':
 			case 'links':
 			case 'fields':
+			case 'whom':
 			case 'choices': return shownItems(row.items, anyUi).length > 0;
 			case 'pictures':
 			case 'select':
@@ -219,6 +227,7 @@ export function hasShownRows(rows: readonly SettingRow[], anyUi = false): boolea
 			case 'order':
 			case 'colors':
 			case 'uis':
+			case 'sound':
 			case 'custom': return shownItems([row], anyUi).length > 0;
 			case 'reveal':
 			case 'two': return hasShownRows(row.rows, anyUi);

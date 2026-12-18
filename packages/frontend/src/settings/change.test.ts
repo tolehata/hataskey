@@ -771,3 +771,24 @@ describe('まとめて初期値に戻す', () => {
 		expect(c.notice.value).toBeNull();
 	});
 });
+
+describe('まとめて変える', () => {
+	test('5 つを変えると知らせは 1 つで、「元に戻す」で 5 つとも前の値に戻る。同じ値の物は書かない', async () => {
+		const items = ['a', 'b', 'd', 'e', 'f'].map(key => fakeItem(key, false));
+		const same = fakeItem('same', true);
+		await c.changeAll([...items.map(item => [item.def, true] as const), [same.def, true]]);
+		expect(items.map(item => item.get())).toEqual([true, true, true, true, true]);
+		expect(same.writes).toEqual([]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: '5件の変更' });
+		await c.notice.value!.undo!();
+		expect(items.map(item => item.get())).toEqual([false, false, false, false, false]);
+	});
+
+	test('1 つが失敗したら、それだけを前の値に戻して知らせる', async () => {
+		const [a, b] = [fakeItem('a', false), fakeItem('b', false)];
+		b.failOnce();
+		await c.changeAll([[a.def, true], [b.def, true]]);
+		expect([a.get(), b.get()]).toEqual([true, false]);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+	});
+});

@@ -41,6 +41,8 @@ export type SettingChanger = {
 	reset(def: SettingDef): Promise<void>;
 	/** まとめて初期値に戻す。知らせと「元に戻す」は 1 つ。失敗した物だけを、前の値に戻す */
 	resetAll(defs: readonly SettingDef[]): Promise<void>;
+	/** まとめて変える。知らせと「元に戻す」は 1 つ。失敗した物だけを、前の値に戻す */
+	changeAll(entries: readonly (readonly [SettingDef, unknown])[]): Promise<void>;
 	/** 今出ている通知だけを閉じる */
 	dismiss(): void;
 };
@@ -306,18 +308,26 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		if (def.store != null) await change(def, def.store.initial());
 	}
 
-	async function resetAll(defs: readonly SettingDef[]): Promise<void> {
+	async function changeAll(entries: readonly (readonly [SettingDef, unknown])[]): Promise<void> {
 		const steps: Step[] = [];
-		for (const def of defs) {
+		for (const [def, value] of entries) {
 			const store: SettingStore<any> | null = def.store;
-			// ほかのサーバーに送信される項目は、「反映」を押すまで変えない
-			if (store == null || def.federated != null || def.resettable === false) continue;
-			const value = store.initial();
+			if (store == null) continue;
+			// ほかのサーバーに送信される項目は、change と同じく、ためるだけ
+			if (def.federated != null) {
+				staged.stage(def, value);
+				continue;
+			}
 			if (isSame(store.get(), value) || (def.confirm != null && !await def.confirm(value))) continue;
 			steps.push(report => run(def, store, () => store.set(value), value, 'change', report));
 		}
 		if (steps.length > 0) await runTogether(steps);
 	}
 
-	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, resetAll, dismiss };
+	async function resetAll(defs: readonly SettingDef[]): Promise<void> {
+		// ほかのサーバーに送信される項目は、「反映」を押すまで変えない
+		await changeAll(defs.flatMap(def => def.store == null || def.federated != null || def.resettable === false ? [] : [[def, def.store.initial()] as const]));
+	}
+
+	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, resetAll, changeAll, dismiss };
 }

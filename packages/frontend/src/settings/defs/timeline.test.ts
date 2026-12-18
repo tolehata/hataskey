@@ -67,6 +67,7 @@ function keysInRows(rows: readonly SettingRow[]): string[] {
 			case 'tiles':
 			case 'links':
 			case 'fields':
+			case 'whom':
 			case 'choices': return row.items.map(item => item.key);
 			case 'reveal':
 			case 'two': return keysInRows(row.rows);

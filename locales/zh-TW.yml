@@ -16090,6 +16090,23 @@ _hata:
         paletteSync: "同步/裝置"
         emojiDict: "辭典/搜尋/平假名"
         picker: "表情符號選擇器/選擇器"
+    _notify:
+      _whom:
+        never: "不接收"
+        listMissing: "找不到清單"
+        listOf: "{name}的清單"
+      _sound:
+        off: "聲音已關閉"
+        muted: "音量為 0"
+        volumeOf: "{name}的音量"
+      _sounds:
+        note: "Hataskey 貼文"
+        noteMy: "Hataskey 自己的貼文"
+        notification: "Hataskey 通知"
+        reaction: "Hataskey 反應"
+        noteEdited: "Hataskey 編輯"
+        noteSchedulePost: "Hataskey 預約發文"
+        chatMessage: "Hataskey 訊息"
   _settingsRedesign:
     skipToContent: "跳到設定內容"
     searchTrigger: "搜尋設定（透明度、貼文間距、bot…）"

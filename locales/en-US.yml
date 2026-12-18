@@ -16557,6 +16557,23 @@ _hata:
         paletteSync: "sync/device"
         emojiDict: "dictionary/search/hiragana"
         picker: "emoji picker/picker"
+    _notify:
+      _whom:
+        never: "Don't receive"
+        listMissing: "List not found"
+        listOf: "List for {name}"
+      _sound:
+        off: "Sound is off"
+        muted: "Volume is 0"
+        volumeOf: "{name} volume"
+      _sounds:
+        note: "Hataskey note"
+        noteMy: "Hataskey own note"
+        notification: "Hataskey notification"
+        reaction: "Hataskey reaction"
+        noteEdited: "Hataskey edit"
+        noteSchedulePost: "Hataskey scheduled post"
+        chatMessage: "Hataskey message"
   _settingsRedesign:
     skipToContent: "Skip to settings content"
     searchTrigger: "Search settings (opacity, note spacing, bots… )"

@@ -16003,6 +16003,23 @@ _hata:
         paletteSync: "同步/设备"
         emojiDict: "字典/搜索/平假名"
         picker: "表情符号选择器/选择器"
+    _notify:
+      _whom:
+        never: "不接收"
+        listMissing: "找不到列表"
+        listOf: "{name}的列表"
+      _sound:
+        off: "声音已关闭"
+        muted: "音量为 0"
+        volumeOf: "{name}的音量"
+      _sounds:
+        note: "Hataskey 帖子"
+        noteMy: "Hataskey 自己的帖子"
+        notification: "Hataskey 通知"
+        reaction: "Hataskey 回应"
+        noteEdited: "Hataskey 编辑"
+        noteSchedulePost: "Hataskey 定时发布"
+        chatMessage: "Hataskey 消息"
   _settingsRedesign:
     skipToContent: "跳到设置内容"
     searchTrigger: "搜索设置（透明度、帖子间距、bot…）"

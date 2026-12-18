@@ -16708,6 +16708,23 @@ _hata:
         paletteSync: "同期/デバイス"
         emojiDict: "辞書/検索/ひらがな"
         picker: "絵文字ピッカー/ピッカー"
+    _notify:
+      _whom:
+        never: "受け取らない"
+        listMissing: "リストが見つかりません"
+        listOf: "{name}のリスト"
+      _sound:
+        off: "サウンドがオフです"
+        muted: "音量が 0 です"
+        volumeOf: "{name}の音量"
+      _sounds:
+        note: "Hataskey ノート"
+        noteMy: "Hataskey 自分のノート"
+        notification: "Hataskey 通知"
+        reaction: "Hataskey リアクション"
+        noteEdited: "Hataskey 編集"
+        noteSchedulePost: "Hataskey 予約投稿"
+        chatMessage: "Hataskey メッセージ"
   _settingsRedesign:
     skipToContent: "設定の内容へ移動"
     searchTrigger: "お困りでしょうか？"

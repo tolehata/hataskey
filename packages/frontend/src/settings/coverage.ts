@@ -5,6 +5,7 @@
 
 import type * as Misskey from 'cherrypick-js';
 import type { Keys } from '@/local-storage.js';
+import type { store } from '@/store.js';
 import type { PrefKey } from './types.js';
 
 // prefer の値が、新しい設定画面から漏れていないかを coverage.test.ts で確かめるための一覧。
@@ -309,4 +310,102 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'settingsHub': { excluded: 'Developer and safe mode flags' },
 	'hataGlassUi': { excluded: 'Forced on, no control (utility/hatasaba-device-prefs.ts)' },
 	'hatafeedTheme': { excluded: 'Retired, nothing reads or writes it' },
+};
+
+/** 以前からの保存先（store.ts）の、この端末だけの鍵 */
+export type DeviceStoreKey = { [K in keyof typeof store.def]: (typeof store.def)[K]['where'] extends 'device' ? K : never }[keyof typeof store.def];
+
+/** by は変える項目の key、excluded は設定画面に出さない理由、pending は移す段階 */
+export type StoreKeyOwner = { by: string } | { excluded: string } | { pending: 3 | 4 };
+
+/** store.ts の端末の鍵を、どの項目で変えるか。store.ts に鍵を足すと、型の確認と試しで分かる */
+export const storeKeyOwners: Readonly<Record<DeviceStoreKey, StoreKeyOwner>> = {
+	// 新しい画面の項目が変える物（③の各作業で足す項目の key）
+	'realtimeMode': { by: 'realtime' },
+	'searchEngine': { by: 'searchEngine' },
+	'searchEngineUrl': { by: 'searchUrl' },
+	'searchEngineUrlQuery': { by: 'searchQuery' },
+	'enablePreferencesAutoCloudBackup': { by: 'autoBackup' },
+	'tips': { by: 'tips' },
+	'menuDisplay': { by: 'menuDisplay' },
+	'additionalUnicodeEmojiIndexes': { by: 'emojiDict' },
+
+	// テーマ
+	'darkMode': { pending: 3 },
+
+	// 設定画面に出さない物
+	'showPreferencesAutoCloudBackupSuggestion': { excluded: 'Marks that a guide or notice was shown' },
+	'recentlyUsedEmojis': { excluded: 'History, not a setting' },
+	'recentlyUsedUsers': { excluded: 'History, not a setting' },
+	'postFormWithHashtags': { excluded: 'Post form state, changed in the post form' },
+	'postFormHashtags': { excluded: 'Post form state, changed in the post form' },
+	'accountTokens': { excluded: 'Signed-in accounts, not a setting' },
+	'accountInfos': { excluded: 'Signed-in accounts, not a setting' },
+	'showMenuButtonInNavbar': { excluded: 'No control in the product (read by the old mobile footer)' },
+	'showHomeButtonInNavbar': { excluded: 'No control in the product (read by the old mobile footer)' },
+	'showExploreButtonInNavbar': { excluded: 'No control in the product (read by the old mobile footer)' },
+	'showSearchButtonInNavbar': { excluded: 'No control in the product (read by the old mobile footer)' },
+	'showNotificationButtonInNavbar': { excluded: 'No control in the product (read by the old mobile footer)' },
+	'showChatButtonInNavbar': { excluded: 'No control in the product (read by the old mobile footer)' },
+	'showWidgetButtonInNavbar': { excluded: 'Nothing reads it' },
+	'showPostButtonInNavbar': { excluded: 'Nothing reads it' },
+
+	// 以前の形。同じ名前の値が prefer にあり、こちらは読まれない
+	'fontSize': { excluded: 'Moved to preferences, nothing reads it' },
+	'filesGridLayoutInUserPage': { excluded: 'Moved to preferences, nothing reads it' },
+	'allMediaNoteCollapse': { excluded: 'Moved to preferences, nothing reads it' },
+	'showSubNoteFooterButton': { excluded: 'Moved to preferences, nothing reads it' },
+	'showGapBodyOfTheNote': { excluded: 'Moved to preferences, nothing reads it' },
+	'showReplyButtonInNoteFooter': { excluded: 'Moved to preferences, nothing reads it' },
+	'showRenoteButtonInNoteFooter': { excluded: 'Moved to preferences, nothing reads it' },
+	'showLikeButtonInNoteFooter': { excluded: 'Moved to preferences, nothing reads it' },
+	'showDoReactionButtonInNoteFooter': { excluded: 'Moved to preferences, nothing reads it' },
+	'showQuoteButtonInNoteFooter': { excluded: 'Moved to preferences, nothing reads it' },
+	'showMoreButtonInNoteFooter': { excluded: 'Moved to preferences, nothing reads it' },
+	'selectReaction': { excluded: 'Moved to preferences, nothing reads it' },
+	'showReplyInNotification': { excluded: 'Moved to preferences, nothing reads it' },
+	'renoteQuoteButtonSeparation': { excluded: 'Moved to preferences, nothing reads it' },
+	'renoteVisibilitySelection': { excluded: 'Moved to preferences, nothing reads it' },
+	'forceRenoteVisibilitySelection': { excluded: 'Moved to preferences, nothing reads it' },
+	'showFixedPostFormInReplies': { excluded: 'Moved to preferences, nothing reads it' },
+	'showNoAltTextWarning': { excluded: 'Moved to preferences, nothing reads it' },
+	'alwaysShowCw': { excluded: 'Moved to preferences, nothing reads it' },
+	'hideAvatarsInNote': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableAbsoluteTime': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableMarkByDate': { excluded: 'Moved to preferences, nothing reads it' },
+	'showReplyTargetNote': { excluded: 'Moved to preferences, nothing reads it' },
+	'showReplyTargetNoteInSemiTransparent': { excluded: 'Moved to preferences, nothing reads it' },
+	'nsfwOpenBehavior': { excluded: 'Moved to preferences, nothing reads it' },
+	'showPreview': { excluded: 'Moved to preferences, nothing reads it' },
+	'showProfilePreview': { excluded: 'Moved to preferences, nothing reads it' },
+	'externalNavigationWarning': { excluded: 'Moved to preferences, nothing reads it' },
+	'trustedDomains': { excluded: 'Moved to preferences, nothing reads it' },
+	'showingAnimatedImages': { excluded: 'Moved to preferences, nothing reads it' },
+	'removeModalBgColorForBlur': { excluded: 'Moved to preferences, nothing reads it' },
+	'smoothTransitionAnimations': { excluded: 'Moved to preferences, nothing reads it' },
+	'autoLoadMoreReplies': { excluded: 'Moved to preferences, nothing reads it' },
+	'autoLoadMoreConversation': { excluded: 'Moved to preferences, nothing reads it' },
+	'welcomeBackToast': { excluded: 'Moved to preferences, nothing reads it' },
+	'disableNyaize': { excluded: 'Moved to preferences, nothing reads it' },
+	'requireRefreshBehavior': { excluded: 'Moved to preferences, nothing reads it' },
+	'newNoteReceivedNotificationBehavior': { excluded: 'Moved to preferences, nothing reads it' },
+	'bannerDisplay': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableHomeTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableLocalTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableSocialTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableGlobalTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableMediaTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableBubbleTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableListTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableAntennaTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableChannelTimeline': { excluded: 'Moved to preferences, nothing reads it' },
+	'useEnterToSend': { excluded: 'Moved to preferences, nothing reads it' },
+	'postFormVisibilityHotkey': { excluded: 'Moved to preferences, nothing reads it' },
+	'showRenoteConfirmPopup': { excluded: 'Moved to preferences, nothing reads it' },
+	'expandOnNoteClick': { excluded: 'Moved to preferences, nothing reads it' },
+	'expandOnNoteClickBehavior': { excluded: 'Moved to preferences, nothing reads it' },
+	'displayHeaderNavBarWhenScroll': { excluded: 'Moved to preferences, nothing reads it' },
+	'mobileHeaderChange': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableWidgetsArea': { excluded: 'Moved to preferences, nothing reads it' },
+	'enableLongPressOpenAccountMenu': { excluded: 'Moved to preferences, nothing reads it' },
 };
