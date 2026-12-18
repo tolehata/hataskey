@@ -26,6 +26,8 @@ function entriesOf({ deck, s }: Sides): Entry[] {
 			const entry = entries.get(own.url);
 			if (entry != null) {
 				entry[side] ??= own;
+				// 見せる側に名前が無ければ、もう片方の名前を補う
+				if (entry.feed.name == null && own.name != null) entry.feed = { ...entry.feed, name: own.name };
 				continue;
 			}
 			// 片方だけ URL を変えると、違うフィードが同じ id になる
@@ -45,15 +47,16 @@ export function mergeFeeds(deck: readonly Feed[], s: readonly Feed[]): Feed[] {
 
 /**
  * まとめた一覧を変えた next を、それぞれに保存する形に分ける。
- * 両方に入りきるなら、同じ一覧にする。入りきらなければ、それぞれにある物だけを変え、ほかは残す
+ * 両方に入りきるなら、並びと足した物をそろえる。どちらでも、変えていない物はそれぞれの写しのまま残し、変えた物だけを当てる
  */
 export function splitFeeds(before: Sides, next: readonly Feed[]): { deck: Feed[]; s: Feed[] } {
-	if (next.length <= MAX_FEEDS) return { deck: next.map(feed => ({ ...feed })), s: next.map(feed => ({ ...feed })) };
 	const entries = new Map(entriesOf(before).map(entry => [entry.feed.id, entry]));
+	const fits = next.length <= MAX_FEEDS;
 	const pick = (side: keyof Sides) => next.flatMap(feed => {
 		const entry = entries.get(feed.id);
 		const own = entry?.[side];
-		if (own == null) return [];
+		// 片側にしか無い物は、入りきるなら足し、入りきらなければ足さない
+		if (own == null) return fits ? [{ ...feed }] : [];
 		return [isSame(feed, entry!.feed) ? { ...own } : { ...feed, id: own.id }];
 	});
 	return { deck: pick('deck'), s: pick('s') };

@@ -53,6 +53,23 @@ describe('分ける', () => {
 		expect([urls(split.deck), urls(split.s)]).toEqual([['b', 'c', 'd'], ['e', 'f', 'g']]);
 	});
 
+	test('同じ URL で名前と色が違う 2 件があり、別の 1 件の名前を変えても、両側の X は前のまま', () => {
+		const x = { ...feed('x'), id: 'dx', name: 'ニュース', color: '#ff0000' };
+		const sx = { ...feed('x'), id: 'sx', name: undefined, color: '#0000ff' };
+		const before = { deck: [x, feed('y', 'deck-')], s: [sx, feed('y', 's-')] };
+		const next = mergeFeeds(before.deck, before.s).map(other => urls([other])[0] === 'y' ? { ...other, name: '別の名前' } : other);
+		const split = splitFeeds(before, next);
+		expect(split.deck[0]).toEqual(x);
+		expect(split.s[0]).toEqual(sx);
+		expect(split.deck[1].name).toBe('別の名前');
+		expect(split.s[1].name).toBe('別の名前');
+	});
+
+	test('見せる側に名前が無ければ、もう片方の名前を補う', () => {
+		const merged = mergeFeeds([{ ...feed('x'), name: 'ニュース' }], [{ ...feed('x'), name: undefined }]);
+		expect(merged[0].name).toBe('ニュース');
+	});
+
 	test('合わせて 3 件なら、足した物が両方に入る', () => {
 		const before = { deck: [feed('a')], s: [feed('b')] };
 		const split = splitFeeds(before, [...mergeFeeds(before.deck, before.s), feed('c')]);
