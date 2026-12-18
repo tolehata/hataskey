@@ -8,6 +8,7 @@ import { account, local } from '../server-stores.js';
 import { staged } from '../staged.js';
 import { pref, prefNot, prefPair } from '../stores.js';
 import { applyTextLook, saveFontSize } from '../text-look.js';
+import { withCaution } from '../caution.js';
 import { panel, setting, words } from './define.js';
 import type { PrefKey, SettingDef, SettingStore } from '../types.js';
 import type { DefaultValues } from '@/preferences/manager.js';
@@ -272,6 +273,8 @@ const hata: SettingDef[] = [
 	setting({
 		key: 'weatherFx', page: 'look/hata', label: custom._other.weatherEffects, kind: 'switch', origin: 'hataskey',
 		store: pref('weatherEffect.enabled'),
+		// 光過敏への配慮。以前の設定画面の注意を削らず、オンにする前にも出す
+		...withCaution(custom._other.enableWeatherEffects, [custom._other.weatherEffectsCaption, custom._other.safetyNote]),
 		aliases: words(aliases.weatherFx, custom._other.enableWeatherEffects, 'weather effect'),
 	}),
 	setting({

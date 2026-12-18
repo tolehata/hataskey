@@ -80,6 +80,8 @@ export type SettingDef<T = any> = {
 	};
 	/** 保存か反映ができたあと */
 	applied?: (value: T) => void;
+	/** 体・安全にかかわる注意（光や動き など）。札に警告の印を付ける。オンにする前の確認は confirm で出す（settings/caution.ts の withCaution で両方付ける） */
+	caution?: readonly string[];
 	/** 変える前の確認。false なら変えない。federated の項目では、反映する前に聞く */
 	confirm?: (value: T) => Promise<boolean>;
 	/** 1 つだけ選ぶ UI の項目（SettingRow の uis）で、保存の代わりにすること。画面ごと移る項目に使う。選んでいる物をもう一度押したときも呼ぶ */

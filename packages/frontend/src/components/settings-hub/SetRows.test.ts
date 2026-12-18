@@ -239,6 +239,43 @@ describe('1 つを選ぶ項目', () => {
 });
 
 describe('行', () => {
+	test('caution は、警告の絵と注意の文を、読み上げにも注記として出す。注意だけの並びは描かない', async () => {
+		const caution: SettingRow = { as: 'caution', lines: ['注意その 1', '注意その 2'] };
+		await mount([caution]);
+		expect(root.querySelector('[role="note"]')).toBeNull();
+		await mount([imgNewTab, caution]);
+		const note = root.querySelector('[role="note"]')!;
+		expect(note.querySelector('.ti-alert-triangle')?.getAttribute('aria-hidden')).toBe('true');
+		expect([...note.querySelectorAll('p')].map(p => p.textContent)).toEqual(['注意その 1', '注意その 2']);
+	});
+
+	test('note は、出ている項目の説明だけを、控えめな枠に出す。同じ文は 1 行にまとめ、文が 2 つ以上なら名前を添える', async () => {
+		const lines = () => [...root.querySelectorAll('[data-tone="note"] p')].map(p => [p.querySelector('b')?.textContent ?? null, p.textContent]);
+		await mount([imgNewTab, { as: 'note', items: [{ key: 'imgNewTab', text: '同じ文' }, { key: 'rawThumb', text: '同じ文' }, { key: 'noSuchKey', text: '出ない文' }] }]);
+		expect(root.querySelector('[data-tone="note"] .ti-info-circle')).not.toBeNull();
+		expect(lines()).toEqual([[null, '同じ文']]);
+		await mount([imgNewTab, { as: 'note', items: [{ key: 'imgNewTab', text: '文 1' }, { key: 'rawThumb', label: '短い名前', text: '文 2' }] }]);
+		expect(lines()).toEqual([[def('imgNewTab').label, `${def('imgNewTab').label}文 1`], ['短い名前', '短い名前文 2']]);
+		await mount([imgNewTab, { as: 'note', items: [{ key: 'noSuchKey', text: '出ない文' }] }]);
+		expect(root.querySelector('[role="note"]')).toBeNull();
+	});
+
+	test('以前の設定画面の負荷・通信・公開範囲の説明を、ページに戻している', () => {
+		const notes = (rows: readonly SettingRow[]): string[] => rows.flatMap(row => row.as === 'note' ? row.items.map(item => item.key) : 'rows' in row ? notes(row.rows) : []);
+		const keys = settingCategories.flatMap(c => c.pages).flatMap(p => p.groups).flatMap(g => notes(g.rows));
+		expect(new Set(keys)).toEqual(new Set(['animation', 'realtime', 'hqPlaceholder', 'stickyIcons', 'pageCache', 'blur', 'blurModal', 'pushClear', 'publicReactions', 'locked', 'online', 'noCrawle', 'noAi']));
+		for (const key of keys) expect(settingDefs.has(key), key).toBe(true);
+	});
+
+	test('注意を持つ札にだけ警告の印を付ける', async () => {
+		await mount([{ as: 'tiles', items: [{ key: 'weatherFx', icon: 'ti ti-cloud-rain' }, { key: 'imgNewTab', icon: 'ti ti-external-link' }] }]);
+		expect(item('weatherFx').querySelector('[data-set-caution]')).not.toBeNull();
+		expect(item('imgNewTab').querySelector('[data-set-caution]')).toBeNull();
+		await mount([{ as: 'pictures', key: 'animImages', art: { always: { icon: 'ti ti-player-play' } } }, absTime]);
+		expect(item('animImages').querySelector('h3 [data-set-caution]')).not.toBeNull();
+		expect(item('absTimeMode').querySelector('[data-set-caution]')).toBeNull();
+	});
+
 	test('reveal は、親がオフの間だけ inert', async () => {
 		await mount([{ as: 'reveal', when: 'imgNewTab', rows: [{ as: 'tiles', items: [{ key: 'rawThumb', icon: 'ti ti-photo' }] }] }]);
 		const reveal = () => {

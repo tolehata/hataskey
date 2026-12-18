@@ -118,7 +118,7 @@ async function change(key: string, value: unknown): Promise<void> {
 const valueOf = (key: string) => changer.valueOf(def(key));
 
 function keysInRows(rows: readonly SettingRow[]): string[] {
-	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key, ...'volume' in row && row.volume != null ? [row.volume] : []] : []);
+	return rows.flatMap(row => row.as === 'note' ? [] : 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key, ...'volume' in row && row.volume != null ? [row.volume] : []] : []);
 }
 
 describe('項目の並び', () => {

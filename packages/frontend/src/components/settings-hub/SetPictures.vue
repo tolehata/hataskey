@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 小さな絵から 1 つを選ぶ -->
 <template>
 <SetRowTools :def="def" :class="$style.root">
-	<h3 :class="$style.heading">{{ label ?? def.label }}</h3>
+	<h3 :class="$style.heading">{{ label ?? def.label }}<i v-if="def.caution != null" class="ti ti-alert-triangle" :class="$style.caution" aria-hidden="true" data-set-caution></i></h3>
 	<div role="radiogroup" :aria-label="def.label" :class="[$style.options, options.length > 5 && $style.many]" :style="{ '--n': options.length }" @keydown="onKeydown">
 		<button
 			v-for="(option, i) in options"
@@ -63,6 +63,13 @@ const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSe
 	font-size: 13px;
 	line-height: 1.5;
 	font-weight: 700;
+}
+
+// 体・安全にかかわる注意がある項目の印。注意書きは行の下の枠に出す
+.caution {
+	margin-left: 5px;
+	color: var(--st-warn);
+	vertical-align: -1px;
 }
 
 @include hub.hover {

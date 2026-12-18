@@ -155,6 +155,8 @@ const push: SettingPage = {
 		}, {
 			as: 'tiles', items: [{ key: 'pushClear', icon: 'ti ti-checks', label: short.pushClear }],
 		}, {
+			as: 'note', items: [{ key: 'pushClear', text: i18n.ts.sendPushNotificationReadMessageCaption }],
+		}, {
 			as: 'links', items: [{ key: 'pushTest', icon: 'ti ti-bell-ringing', label: short.pushTest }],
 		}],
 	}, {

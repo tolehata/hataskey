@@ -124,7 +124,7 @@ const undo = async () => {
 };
 
 function keysInRows(rows: readonly SettingRow[]): string[] {
-	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
+	return rows.flatMap(row => row.as === 'note' ? [] : 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
 }
 
 const mountRows = (path: string) => mount(SetRows, { rows: pageOf(path)!.groups.flatMap(group => group.rows) });

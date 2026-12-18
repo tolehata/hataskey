@@ -7,7 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="hasShownRows(rows, anyUi)" :class="$style.rows">
 	<template v-for="(row, i) in rows" :key="i">
-		<template v-if="hasShownRows([row], anyUi)">
+		<!-- 注意書きは、同じ並びに出す項目があるときだけ（外の v-if）、その項目に添えて出す -->
+		<template v-if="row.as === 'caution' || (row.as === 'note' ? noteLines(row.items).length > 0 : hasShownRows([row], anyUi))">
 			<SetTiles v-if="row.as === 'tiles'" :items="itemsOf(row.items)" :small="row.small"/>
 			<SetLinks v-else-if="row.as === 'links'" :items="itemsOf(row.items)"/>
 			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="defOf(row.key)" :label="row.label" :art="row.art" :hint="row.hint"/>
@@ -26,6 +27,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetWhom v-else-if="row.as === 'whom'" :title="row.title" :items="itemsOf(row.items)"/>
 			<SetSound v-else-if="row.as === 'sound'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :volumeDef="row.volume == null ? undefined : defOf(row.volume)"/>
 			<component :is="row.component" v-else-if="row.as === 'custom'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label"/>
+			<SetCaution v-else-if="row.as === 'caution'" :lines="row.lines"/>
+			<SetCaution v-else-if="row.as === 'note'" tone="note" :lines="noteLines(row.items)"/>
 			<SetReveal v-else-if="row.as === 'reveal'" :expanded="isRevealOpen(row.when, row.equals)">
 				<SetRows :rows="row.rows" :anyUi="anyUi"/>
 			</SetReveal>
@@ -38,6 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import SetCaution from './SetCaution.vue';
 import SetChips from './SetChips.vue';
 import SetChoices from './SetChoices.vue';
 import SetColors from './SetColors.vue';
@@ -68,6 +72,14 @@ const props = defineProps<{
 // 読み込みを待つ保存先の項目は、読み込むまで押せない形で渡す（whenReady）
 function defOf(key: string): SettingDef {
 	return whenReady(settingDefs.get(key)!);
+}
+
+/** 出ている項目の説明。同じ文は 1 行にまとめ、文が 2 つ以上あるときだけ、どの項目の説明かを名前で示す */
+function noteLines(items: readonly { key: string; text: string; label?: string }[]): { label?: string; text: string }[] {
+	const lines = new Map<string, string[]>();
+	for (const { def, text, label } of shownItems(items, props.anyUi)) lines.set(text, [...lines.get(text) ?? [], label ?? def.label]);
+	if (lines.size < 2) return [...lines.keys()].map(text => ({ text }));
+	return [...lines].map(([text, labels]) => ({ label: labels.join('・'), text }));
 }
 
 function itemsOf<T extends { key: string }>(items: readonly T[]): (T & { def: SettingDef })[] {

@@ -40,6 +40,8 @@ const visibility: SettingPage = {
 				{ key: 'followersVis', icon: 'ti ti-users' },
 				{ key: 'publicReactions', icon: 'ti ti-heart', map: { private: false, public: true } },
 			],
+		}, {
+			as: 'note', items: [{ key: 'publicReactions', text: i18n.ts.makeReactionsPublicDescription }],
 		}],
 	}, {
 		title: i18n.ts.follow,
@@ -49,6 +51,11 @@ const visibility: SettingPage = {
 				{ key: 'locked', icon: 'ti ti-lock', label: short.locked },
 				{ key: 'autoAccept', icon: 'ti ti-user-check', label: short.autoAccept },
 				{ key: 'online', icon: 'ti ti-circle-dot', label: short.online },
+			],
+		}, {
+			as: 'note', items: [
+				{ key: 'locked', label: short.locked, text: i18n.ts.lockedAccountInfo },
+				{ key: 'online', label: short.online, text: i18n.ts.hideOnlineStatusDescription },
 			],
 		}, {
 			as: 'links', items: [{ key: 'lockNew', icon: 'ti ti-seeding', label: short.lockNew, value: followApprovalState }],
@@ -68,6 +75,11 @@ const discover: SettingPage = {
 				{ key: 'explorable', icon: 'ti ti-compass', label: short.explorable },
 				{ key: 'noCrawle', icon: 'ti ti-search', label: short.noCrawle },
 				{ key: 'noAi', icon: 'ti ti-robot', label: short.noAi },
+			],
+		}, {
+			as: 'note', items: [
+				{ key: 'noCrawle', label: short.noCrawle, text: i18n.ts.noCrawleDescription },
+				{ key: 'noAi', label: short.noAi, text: i18n.ts.preventAiLearningDescription },
 			],
 		}],
 	}],

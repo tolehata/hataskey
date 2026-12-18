@@ -45,6 +45,7 @@ const { hasRowOf, isSettingShown, pageOf, settingCategories, settingDefs } = awa
 const { createSettingChanger, settingChangerKey } = await import('../change.js');
 const { staged } = await import('../staged.js');
 const { applyTextLook } = await import('../text-look.js');
+const { i18n } = await import('@/i18n.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
 
 const server = createAccountServer();
@@ -94,7 +95,7 @@ const change = (key: string, value: unknown) => changer.change(def(key), value);
 const valueOf = (key: string) => changer.valueOf(def(key));
 
 function keysInRows(rows: readonly SettingRow[]): string[] {
-	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
+	return rows.flatMap(row => row.as === 'note' ? [] : 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
 }
 
 describe('項目の並び', () => {
@@ -335,5 +336,38 @@ describe('アイコンの形', () => {
 		expect(isSettingShown(def('avatarShapeFederation'))).toBe(false);
 		await change('squareAvatars', true);
 		expect(staged.size.value).toBe(0);
+	});
+});
+
+describe('天気のエフェクトの注意', () => {
+	const other = i18n.ts._hata._customSettings._other;
+	const cautionLines = (rows: readonly SettingRow[]): string[] => rows.flatMap(row => row.as === 'caution' ? [...row.lines] : 'rows' in row ? cautionLines(row.rows) : []);
+
+	test('以前の設定画面の注意を 4 つとも出す。説明はいつも、ほかはオンの間だけ', () => {
+		const group = pageOf('look/hata')!.groups.find(g => keysInRows(g.rows).includes('weatherFx'))!;
+		const reveal = group.rows.find(row => row.as === 'reveal' && row.when === 'weatherFx');
+		expect(cautionLines(group.rows)).toEqual([other.weatherEffectsCaption, other.weatherWordNote, other.greetingNote, other.safetyNote]);
+		expect(cautionLines(reveal != null && 'rows' in reveal ? reveal.rows : [])).toEqual([other.weatherWordNote, other.greetingNote, other.safetyNote]);
+	});
+
+	test('札に警告の印を付ける注意を持つ', () => {
+		expect(def('weatherFx').caution).toEqual([other.weatherEffectsCaption, other.safetyNote]);
+	});
+
+	test('オンにする前に注意を出し、キャンセルすれば変えない', async () => {
+		mocks.os.confirm.mockResolvedValue({ canceled: true });
+		await change('weatherFx', true);
+		expect(mocks.os.confirm).toHaveBeenCalledWith({ type: 'warning', title: other.enableWeatherEffects, text: `${other.weatherEffectsCaption}\n\n${other.safetyNote}` });
+		expect(valueOf('weatherFx')).toBe(false);
+	});
+
+	test('注意に同意すればオンになり、オフにするときは聞かない', async () => {
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
+		await change('weatherFx', true);
+		expect(valueOf('weatherFx')).toBe(true);
+		mocks.os.confirm.mockClear();
+		await change('weatherFx', false);
+		expect(mocks.os.confirm).not.toHaveBeenCalled();
+		expect(valueOf('weatherFx')).toBe(false);
 	});
 });

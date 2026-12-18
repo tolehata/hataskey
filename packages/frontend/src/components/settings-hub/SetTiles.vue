@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		>
 			<!-- 押したあとだけ、変わるたびに絵を弾ませる。開いたときは動かさない -->
 			<span :class="$style.icon"><i :key="String(isOn(def))" :class="[icon, touched.has(def.key) && $style.pop]" aria-hidden="true"></i></span>
-			<span :class="$style.name"><span>{{ label ?? def.label }}</span><small v-if="reasonOf(def) != null" :id="`${id}-${def.key}`" :class="$style.lock" data-set-lock>{{ reasonOf(def) }}</small></span>
+			<span :class="$style.name"><span>{{ label ?? def.label }}<i v-if="def.caution != null" class="ti ti-alert-triangle" :class="$style.caution" aria-hidden="true" data-set-caution></i></span><small v-if="reasonOf(def) != null" :id="`${id}-${def.key}`" :class="$style.lock" data-set-lock>{{ reasonOf(def) }}</small></span>
 			<span v-if="!small" :class="$style.switch"></span>
 		</button>
 	</SetRowTools>
@@ -137,6 +137,14 @@ function toggle(def: SettingDef): Promise<void> {
 	.tile .name {
 		padding-right: 26px;
 	}
+}
+
+// 体・安全にかかわる注意がある札の印。注意書きは札の下の枠に出す
+.caution {
+	margin-left: 5px;
+	color: var(--st-warn);
+	font-size: .92em;
+	vertical-align: -1px;
 }
 
 .switch {

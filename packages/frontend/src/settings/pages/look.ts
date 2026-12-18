@@ -16,6 +16,7 @@ const copy = i18n.ts._hata._settingsHub._look;
 const names = copy._pages;
 const groups = copy._groups;
 const short = copy._short;
+const custom = i18n.ts._hata._customSettings;
 
 function fontName(): string {
 	return (lookDefs.find(def => def.key === 'fontUpload')!.store!.get() as { name: string }).name;
@@ -72,6 +73,11 @@ const effect: SettingPage = {
 				{ key: 'blur', icon: 'ti ti-blur', label: short.blur },
 				{ key: 'blurModal', icon: 'ti ti-square', label: short.blurModal },
 			],
+		}, {
+			as: 'note', items: [
+				{ key: 'blur', text: i18n.ts.turnOffToImprovePerformance },
+				{ key: 'blurModal', text: i18n.ts.turnOffToImprovePerformance },
+			],
 		}],
 	}, {
 		title: groups.effect,
@@ -96,7 +102,13 @@ const hata: SettingPage = {
 		rows: [{
 			as: 'tiles', items: [{ key: 'weatherFx', icon: 'ti ti-cloud-rain', label: short.weatherFx }],
 		}, {
-			as: 'reveal', when: 'weatherFx', rows: [{ as: 'pictures', key: 'weatherFxLen', label: short.weatherFxLen }],
+			// 以前の設定画面の注意。説明はいつも、単語・あいさつ・安全の注意はオンの間に出す（以前と同じ）
+			as: 'caution', lines: [custom._other.weatherEffectsCaption],
+		}, {
+			as: 'reveal', when: 'weatherFx', rows: [
+				{ as: 'pictures', key: 'weatherFxLen', label: short.weatherFxLen },
+				{ as: 'caution', lines: [custom._other.weatherWordNote, custom._other.greetingNote, custom._other.safetyNote] },
+			],
 		}],
 	}, {
 		rows: [{
