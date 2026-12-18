@@ -68,6 +68,7 @@ vi.mock('@/utility/hata-look.js', async importOriginal => {
 			return {
 				choice, ready: ref(true), error: ref(false), saving: ref(false),
 				theme: () => choice.value?.theme ?? 'sakura',
+				current: () => choice.value?.theme ?? 'sakura',
 				load: vi.fn(async () => {}),
 				save: vi.fn(async (theme: string) => {
 					fixture.lookSaves.push(theme);
