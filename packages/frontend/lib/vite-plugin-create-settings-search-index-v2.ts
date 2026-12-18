@@ -969,6 +969,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	// 旗鯖fork(2026-12-13): Hatask Recap（1 年のふり返り）のはじめての案内を見たか
 	add('local', ['hatask-recap-guide-v1'], 'runtime',
 		'Hatask Recap のはじめての案内を見たかを保持する端末ローカルの表示状態', ['src/components/hatask/recap/HataskRecapReel.vue']);
+	// 旗鯖fork(2026-12-19): 設定のホームのテーマの統合の案内を小さくしたか
+	add('local', ['themeMoveNoticeFolded'], 'runtime',
+		'設定のホームのテーマの統合の案内を小さくしたかを保持する端末ローカルの表示状態', ['src/pages/settings-hub/HubHome.vue']);
 	add('local', ['hataMascotPosition:' + dynamicKey], 'runtime',
 		'ドラッグしたマスコットの位置を端末・アカウントごとに保持する表示状態', ['src/utility/hatasaba-device-prefs.ts']);
 	// 旗鯖fork(2026-12-17): 開発中の新しい設定画面を使うか（管理者だけ）。今の画面の検索には出さない

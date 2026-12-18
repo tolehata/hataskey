@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 	suggest: { value: false },
 	enableAutoBackup: vi.fn(async () => undefined),
 	set: vi.fn(),
+	moved: { value: false },
 }));
 
 vi.mock('@/i.js', () => ({ get $i() { return state.me; } }));
@@ -34,6 +35,11 @@ vi.mock('@/store.js', async () => {
 		},
 	};
 });
+vi.mock('@/theme/theme-moved.js', async () => {
+	const { ref } = await import('vue');
+	state.moved = ref(false);
+	return { themeMoved: state.moved };
+});
 vi.mock('@/components/settings-hub/SetSearch.vue', () => ({ default: { render: () => null } }));
 vi.mock('./HubHeading.vue', () => ({ default: { render: () => null } }));
 vi.mock('./hub-route.js', () => ({ hubPath: (...parts: string[]) => parts.join('/') }));
@@ -41,8 +47,9 @@ vi.mock('./hub-route.js', () => ({ hubPath: (...parts: string[]) => parts.join('
 const { default: HubHome } = await import('./HubHome.vue');
 
 /** backup: on は有効、suggest は無効で案内を出す、skipped は無効でスキップ済み */
-function mount(me: typeof state.me, enableEmail = true, backup: 'on' | 'suggest' | 'skipped' = 'on') {
+function mount(me: typeof state.me, enableEmail = true, backup: 'on' | 'suggest' | 'skipped' = 'on', moved = true) {
 	Object.assign(state, { me, enableEmail });
+	state.moved.value = moved;
 	state.backupOn.value = backup === 'on';
 	state.suggest.value = backup === 'suggest';
 	const onGo = vi.fn();
@@ -88,4 +95,35 @@ test('自動バックアップの案内の「有効にする」は、名前を�
 	expect(state.enableAutoBackup).toHaveBeenCalledOnce();
 	expect(mount({ email: 'a@example.test', emailVerified: true }).notices()).toHaveLength(0);
 	expect(mount({ email: 'a@example.test', emailVerified: true }, true, 'skipped').notices()).toHaveLength(0);
+});
+
+test('theme notice until moved', async () => {
+	const me = { email: 'a@example.test', emailVerified: true };
+	const { notices, root, onGo } = mount(me, true, 'on', false);
+	expect([...notices()].map(el => (el as HTMLElement).dataset.hubNotice)).toEqual(['theme']);
+	const notice = root.querySelector<HTMLElement>('[data-hub-notice="theme"]')!;
+	expect(notice.textContent).toContain('テーマの統合がまもなく実施されます');
+	expect(notice.textContent).toContain('バージョン 14.3 で自動的に統合される予定です。');
+	// 詳しくは、今すぐと 14.3 の自動統合で、何が引き継がれるかを比べる
+	expect(notice.querySelectorAll('[data-move-compare] > section')).toHaveLength(2);
+	notice.querySelector<HTMLButtonElement>('[data-move-begin]')!.click();
+	expect(onGo.mock.calls).toEqual([['look/theme/themeMove']]);
+	// 小さくしたまま、この端末に残る。消すことはできない
+	const fold = notice.querySelector<HTMLButtonElement>('[data-notice-fold]')!;
+	expect(fold.getAttribute('aria-expanded')).toBe('true');
+	fold.click();
+	await nextTick();
+	expect(fold.getAttribute('aria-expanded')).toBe('false');
+	expect(notice.querySelector('[data-move-compare]')).toBeNull();
+	expect(mount(me, true, 'on', false).root.querySelector('[data-hub-notice="theme"] [data-move-compare]')).toBeNull();
+	window.localStorage.clear();
+	state.moved.value = true;
+	await nextTick();
+	expect(root.querySelector('[data-hub-notice="theme"]')).toBeNull();
+	expect(mount(null, true, 'on', false).notices()).toHaveLength(0);
+});
+
+test('案内の帯は、メール・自動バックアップ・テーマの統合の 3 つまで', () => {
+	const { notices } = mount({ email: null, emailVerified: false }, true, 'suggest', false);
+	expect([...notices()].map(el => (el as HTMLElement).dataset.hubNotice)).toEqual(['email', 'backup', 'theme']);
 });

@@ -111,7 +111,8 @@ export type Keys = (
 	'showPushNotificationDialog' |
 	'themeMoved' | // 旗鯖fork: テーマの引き継ぎの印の控え（アカウントの id 付き。theme/theme-moved.ts）
 	'hataLookVars' | // 旗鯖fork: 起動の最初に <html> に書く --hl-*（引き継いだアカウントだけ。theme.ts の applyTheme が書く）
-	'themeMoveDraft' // 旗鯖fork: テーマの引き継ぎのウィザードで選んだ内容と段（続きから再開する。pages/settings-hub/panels/theme-move-steps.ts）
+	'themeMoveDraft' | // 旗鯖fork: テーマの引き継ぎのウィザードで選んだ内容と段（続きから再開する。pages/settings-hub/panels/theme-move-steps.ts）
+	'themeMoveNoticeFolded' // 旗鯖fork: 設定のホームのテーマの統合の案内を小さくしたか（pages/settings-hub/HubHome.vue）
 	| `hataFormDrafts:${string}` // 旗鯖fork: HataFeed/Hatady 独自フォームの端末・アカウント別下書き
 	| `hataskAkatsukiUsage:${string}` // 暁ホームのツール利用頻度（端末・アカウント別）
 	| `hatagoes:${'state' | 'create' | 'scroll'}:${string}` // HataGoes の端末・アカウント別画面キャッシュ

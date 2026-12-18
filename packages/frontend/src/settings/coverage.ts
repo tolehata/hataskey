@@ -215,6 +215,8 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'showPushNotificationDialog': { excluded: 'Marks that a guide or notice was shown' },
 	'hataWhatsNewShownVersion': { excluded: 'Marks that a guide or notice was shown' },
 	'hataUpdateCelebrate': { excluded: 'Marks that a guide or notice was shown' },
+	// 旗鯖fork(2026-12-19): 設定のホームのテーマの統合の案内を小さくしたか
+	'themeMoveNoticeFolded': { excluded: 'Marks that a guide or notice was shown' },
 	'loginBonusLastShown': { excluded: 'Marks that a guide or notice was shown' },
 	'hata_ui_migrated': { excluded: 'Marks that a migration ran' },
 	'hata_gap_body_migrated': { excluded: 'Marks that a migration ran' },

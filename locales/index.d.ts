@@ -63908,6 +63908,54 @@ export interface Locale extends ILocale {
                      * 引き継ぎを続ける
                      */
                     "leaveCancel": string;
+                    /**
+                     * テーマの統合がまもなく実施されます
+                     */
+                    "noticeTitle": string;
+                    /**
+                     * バージョン {version} で自動的に統合される予定です。
+                     */
+                    "noticeText": ParameterizedString<"version">;
+                    /**
+                     * 小さく表示
+                     */
+                    "fold": string;
+                    /**
+                     * 詳細を表示
+                     */
+                    "unfold": string;
+                    /**
+                     * 今すぐ引き継ぐ
+                     */
+                    "nowTitle": string;
+                    /**
+                     * {version} の自動統合
+                     */
+                    "autoTitle": ParameterizedString<"version">;
+                    /**
+                     * 現在のテーマ
+                     */
+                    "rowCurrent": string;
+                    /**
+                     * 追加したテーマ
+                     */
+                    "rowAdded": string;
+                    /**
+                     * ほかのテーマ
+                     */
+                    "rowOther": string;
+                    /**
+                     * 引き継がれます
+                     */
+                    "kept": string;
+                    /**
+                     * 引き継がれません
+                     */
+                    "notKept": string;
+                    /**
+                     * 引き継ぎを始める
+                     */
+                    "begin": string;
                 };
                 "_aliases": {
                     /**

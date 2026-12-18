@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.root">
 	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
 	<SetSearch :class="$style.search" @select="def => emit('select', def)"/>
-	<!-- 案内の帯は、メールと自動バックアップの 2 つまで -->
+	<!-- 案内の帯は、メール・自動バックアップ・テーマの統合の 3 つまで -->
 	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice="email" @click="emit('go', hubPath('account', 'security', 'email'))">
 		<i class="ti ti-mail-exclamation" aria-hidden="true"></i><span>{{ i18n.ts._hata._settingsHub._frame.emailMissing }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i>
 	</button>
@@ -19,6 +19,35 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
 		</div>
 	</div>
+	<!-- テーマの統合。引き継ぐまで出し、消せない（小さくはできる） -->
+	<section v-if="themeNotice" :class="[$style.notice, $style.theme]" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
+		<div :class="$style.themeHead">
+			<i class="ti ti-palette" aria-hidden="true"></i>
+			<span :class="$style.themeText">
+				<b :id="themeNoticeId">{{ moveCopy.noticeTitle }}</b>
+				<small>{{ moveCopy.noticeText.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</small>
+			</span>
+			<button type="button" class="_button" :class="$style.fold" :aria-expanded="!themeNoticeFolded" :aria-controls="themeNoticeBodyId" data-notice-fold @click="toggleThemeNotice">
+				{{ themeNoticeFolded ? moveCopy.unfold : moveCopy.fold }}<i :class="themeNoticeFolded ? 'ti ti-chevron-down' : 'ti ti-chevron-up'" aria-hidden="true"></i>
+			</button>
+		</div>
+		<div v-if="!themeNoticeFolded" :id="themeNoticeBodyId" :class="$style.themeBody">
+			<div :class="$style.compare" data-move-compare>
+				<section v-for="plan in THEME_MOVE_PLANS" :key="plan.title" :class="$style.plan">
+					<h3>{{ plan.title }}</h3>
+					<ul>
+						<li v-for="row in plan.rows" :key="row.label" :data-kept="row.kept">
+							<span>{{ row.label }}</span>
+							<small><i :class="row.kept ? 'ti ti-check' : 'ti ti-x'" aria-hidden="true"></i>{{ row.kept ? moveCopy.kept : moveCopy.notKept }}</small>
+						</li>
+					</ul>
+				</section>
+			</div>
+			<button type="button" class="_button" :class="$style.begin" data-move-begin @click="emit('go', hubPath('look', 'theme', 'themeMove'))">
+				{{ moveCopy.begin }}<i class="ti ti-arrow-right" aria-hidden="true"></i>
+			</button>
+		</div>
+	</section>
 	<div :class="$style.categories">
 		<button
 			v-for="category in settingCategories"
@@ -39,7 +68,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref, useId } from 'vue';
 import HubHeading from './HubHeading.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingDef } from '@/settings/types.js';
@@ -50,6 +79,9 @@ import { instance } from '@/instance.js';
 import { enableAutoBackup } from '@/preferences/utility.js';
 import { settingCategories } from '@/settings/catalog.js';
 import { store } from '@/store.js';
+import { miLocalStorage } from '@/local-storage.js';
+import { THEME_AUTO_MOVE_VERSION } from '@/theme/theme-move-version.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
 const emit = defineEmits<{
 	go: [path: string];
@@ -63,6 +95,27 @@ const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.em
 
 /** この端末で設定の自動バックアップが無効で、案内をスキップしていないとき */
 const backupSuggested = computed(() => $i != null && !store.r.enablePreferencesAutoCloudBackup.value && store.r.showPreferencesAutoCloudBackupSuggestion.value);
+
+const moveCopy = i18n.ts._hata._settingsHub._theme._move;
+const themeNoticeId = useId();
+const themeNoticeBodyId = useId();
+
+/** テーマをまだ引き継いでいないとき。引き継ぐまで消せない */
+const themeNotice = computed(() => $i != null && !themeMoved.value);
+/** 小さくしたかは、この端末に控える */
+const themeNoticeFolded = ref(miLocalStorage.getItem('themeMoveNoticeFolded') === '1');
+
+function toggleThemeNotice(): void {
+	themeNoticeFolded.value = !themeNoticeFolded.value;
+	if (themeNoticeFolded.value) miLocalStorage.setItem('themeMoveNoticeFolded', '1');
+	else miLocalStorage.removeItem('themeMoveNoticeFolded');
+}
+
+/** 今すぐ引き継ぐときと、自動で統合されるときに、何が引き継がれるか */
+const THEME_MOVE_PLANS = [
+	{ title: moveCopy.nowTitle, rows: [{ label: moveCopy.rowCurrent, kept: true }, { label: moveCopy.rowAdded, kept: true }, { label: moveCopy.rowOther, kept: true }] },
+	{ title: moveCopy.autoTitle.replace('{version}', THEME_AUTO_MOVE_VERSION), rows: [{ label: moveCopy.rowCurrent, kept: true }, { label: moveCopy.rowAdded, kept: false }, { label: moveCopy.rowOther, kept: false }] },
+];
 
 /** 案内を、この端末では二度と出さない（自動バックアップは、設定から手動でオンにできる） */
 function skipAutoBackup(): void {
@@ -147,6 +200,135 @@ function skipAutoBackup(): void {
 		color: var(--hl-accent);
 		font-size: 13px;
 		font-weight: 700;
+	}
+}
+
+.theme {
+	display: block;
+	padding: 12px 16px;
+	cursor: default;
+}
+
+.themeHead {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+
+	> i {
+		flex: none;
+		color: var(--hl-accent);
+		font-size: 20px;
+	}
+}
+
+.themeText {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	word-break: auto-phrase;
+	line-break: strict;
+
+	> small {
+		color: var(--hl-sub);
+		font-size: 12.5px;
+		font-weight: 600;
+		text-wrap: pretty;
+	}
+}
+
+.fold {
+	@include hub.control;
+
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	min-height: 32px;
+	padding: 0 10px;
+	border-radius: 16px;
+	color: var(--hl-sub);
+	font-size: 12.5px;
+	font-weight: 700;
+}
+
+.themeBody {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding-top: 12px;
+}
+
+.compare {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.plan {
+	padding: 10px 12px;
+	border: 1px solid var(--hl-line);
+	border-radius: 14px;
+
+	h3 {
+		margin: 0 0 6px;
+		font-size: 13px;
+		font-weight: 800;
+	}
+
+	ul {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 12.5px;
+		font-weight: 600;
+
+		small {
+			display: inline-flex;
+			flex: none;
+			align-items: center;
+			gap: 3px;
+			color: var(--hl-accent);
+			font-size: 12px;
+			font-weight: 700;
+		}
+
+		&[data-kept="false"] small {
+			color: var(--hl-muted);
+		}
+	}
+}
+
+.begin {
+	@include hub.control;
+
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-end;
+	gap: 6px;
+	min-height: 38px;
+	padding: 0 16px;
+	border-radius: 19px;
+	background: var(--hl-accent);
+	color: var(--hl-on-accent);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+@include hub.phone {
+	.compare {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
