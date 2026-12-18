@@ -260,6 +260,7 @@ import MkModal from '@/components/MkModal.vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { switchUi } from '@/utility/switch-ui.js';
+import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
@@ -356,6 +357,8 @@ async function choose(type: Ui) {
 	}
 	busy.value = true;
 	try {
+		// 旗鯖fork: 設定画面でためた変更が残っていれば、反映／破棄／キャンセルを聞いてから移る（キャンセルなら移らない）
+		if (!await settleBeforeReload() || disposed) return;
 		if (!await playExit() || disposed) return;
 		navigating = true;
 		switchUi(type, currentUi);

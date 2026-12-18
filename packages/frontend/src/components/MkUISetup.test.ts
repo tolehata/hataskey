@@ -9,6 +9,7 @@ import type { App } from 'vue';
 import MkUISetup from './MkUISetup.vue';
 import { setActiveUi } from '@/utility/active-ui.js';
 
+const leave = vi.hoisted(() => ({ before: vi.fn(async () => true) }));
 const state = vi.hoisted(() => ({
 	policies: { canUseUiC: true },
 	storage: new Map<string, string>(),
@@ -20,6 +21,7 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 	getItem: (key: string) => state.storage.get(key) ?? null,
 	setItem: (key: string, value: string) => state.storage.set(key, value),
 } }));
+vi.mock('@/settings/settle-staged.js', () => ({ settleBeforeReload: leave.before }));
 vi.mock('@/preferences.js', () => ({ prefer: state.prefer }));
 vi.mock('@/i18n.js', () => ({ i18n: {
 	ts: {
@@ -83,6 +85,8 @@ describe('UI切り替えモーダル', () => {
 	}
 
 	beforeEach(() => {
+		leave.before.mockReset();
+		leave.before.mockResolvedValue(true);
 		state.storage.clear();
 		state.storage.set('ui', 'simple');
 		state.storage.set('ui_setup_completed', 'true');
@@ -130,12 +134,38 @@ describe('UI切り替えモーダル', () => {
 		}
 	});
 
+	test('ためた変更の片付けをキャンセルしたら、UI を切り替えず、また選べる', async () => {
+		leave.before.mockResolvedValue(false);
+		await mount();
+		const card = host.querySelector<HTMLButtonElement>('[data-ui="hataskey3"]')!;
+		card.click();
+		await settle();
+		expect(leave.before).toHaveBeenCalledTimes(1);
+		expect(state.storage.get('ui')).toBe('simple');
+		expect(animate).not.toHaveBeenCalled();
+		expect([assign, reload].map(spy => spy.mock.calls.length)).toEqual([0, 0]);
+		expect(card.disabled).toBe(false);
+	});
+
+	test('片付いたら、切り替える', async () => {
+		await mount();
+		host.querySelector<HTMLButtonElement>('[data-ui="hataskey3"]')!.click();
+		await settle();
+		await settle();
+		finishExit();
+		await settle();
+		expect(leave.before).toHaveBeenCalledTimes(1);
+		expect(state.storage.get('ui')).toBe('hataskey3');
+		expect(assign).toHaveBeenCalledWith('/');
+	});
+
 	test.each(['simple', 'code'])('一時指定の UI C から %s を選ぶと URL 指定を外して選択を保存する', async type => {
 		setActiveUi('code');
 		try {
 			await mount();
 			expect(host.querySelector('[data-ui="code"]')?.getAttribute('aria-pressed')).toBe('true');
 			host.querySelector<HTMLButtonElement>('[data-ui="' + type + '"]')!.click();
+			await settle();
 			finishExit();
 			await settle();
 			expect(state.storage.get('ui')).toBe(type);
@@ -241,6 +271,7 @@ describe('UI切り替えモーダル', () => {
 	test('UI C を選んだ場合は専用の画面を保存してホームから開く', async () => {
 		await mount();
 		button('Hataskey UI C').click();
+		await settle();
 		finishExit();
 		await settle();
 		expect(state.storage.get('ui')).toBe('code');
@@ -251,9 +282,11 @@ describe('UI切り替えモーダル', () => {
 		await mount();
 		button('Hataskey UI S').click();
 		button('Hataskey UI S').click();
+		await settle();
 		expect(animate).toHaveBeenCalledTimes(1);
 		expect(state.storage.get('ui')).toBe('simple');
 		expect(assign).not.toHaveBeenCalled();
+		await settle();
 		finishExit();
 		await settle();
 		expect(state.storage.get('ui')).toBe('hataskey3');
@@ -282,6 +315,7 @@ describe('UI切り替えモーダル', () => {
 		button('切り替える').click();
 		// 既存の choose の流れどおり、退出の動きが終わってから保存する
 		expect(state.storage.get('ui')).toBe('simple');
+		await settle();
 		finishExit();
 		await settle();
 		expect(state.storage.get('ui')).toBe('virtual');
@@ -379,6 +413,7 @@ describe('UI切り替えモーダル', () => {
 		await settle();
 		button('切り替える').click();
 		expect(reload).not.toHaveBeenCalled();
+		await settle();
 		finishExit();
 		await settle();
 		expect(state.storage.get('ui')).toBe('default');
@@ -408,6 +443,7 @@ describe('UI切り替えモーダル', () => {
 	test('退出中にアンマウントされたら保存やナビゲーションを中止する', async () => {
 		await mount();
 		button('Hataskey UI S').click();
+		await settle();
 		app?.unmount();
 		app = undefined;
 		await settle();
@@ -420,6 +456,7 @@ describe('UI切り替えモーダル', () => {
 		await mount(true);
 		button('Hataskey UI S').click();
 		expect(closed).not.toHaveBeenCalled();
+		await settle();
 		finishExit();
 		await settle();
 		expect(assign).toHaveBeenCalledTimes(1);
