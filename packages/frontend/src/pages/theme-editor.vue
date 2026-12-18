@@ -86,13 +86,13 @@ import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import { ensureSignin } from '@/i.js';
-import { addTheme, applyTheme } from '@/theme.js';
+import { applyTheme } from '@/theme.js';
+import { saveNewTheme } from '@/theme/theme-entry.js'; // 旗鯖fork(2026-12-19)
 import * as os from '@/os.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { useLeaveGuard } from '@/composables/use-leave-guard.js';
 import { definePage } from '@/page.js';
-import { prefer } from '@/preferences.js';
 
 const $i = ensureSignin();
 
@@ -200,13 +200,9 @@ async function saveAs() {
 	theme.value.id = genId();
 	theme.value.name = name;
 	if (description.value) theme.value.desc = description.value;
-	await addTheme(theme.value);
-	applyTheme(theme.value);
-	if (store.s.darkMode) {
-		prefer.commit('darkTheme', theme.value);
-	} else {
-		prefer.commit('lightTheme', theme.value);
-	}
+	// 旗鯖fork(2026-12-19): 保存は入口（theme-entry.ts）を通す。引き継いだアカウントでは変換したテーマを入れて使う
+	const saved = await saveNewTheme(theme.value, store.s.darkMode ? 'dark' : 'light');
+	applyTheme(saved);
 	changed.value = false;
 	os.alert({
 		type: 'success',

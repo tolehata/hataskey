@@ -25,6 +25,7 @@ import { hataMisskeyProps } from '@/theme/hata-misskey.js';
 import type { HataTheme } from '@/theme/hata-theme.js';
 import { themeMoved, themeMovedView } from '@/theme/theme-moved.js';
 import { hataLookFromTheme, hataLookVars } from '@/utility/hata-look.js';
+import { admitTheme, installThemeCode } from '@/theme/theme-entry.js';
 
 export type Theme = {
 	id: string;
@@ -99,8 +100,10 @@ export function getThemesRef(): Ref<Theme[]> {
 	return prefer.r.themes;
 }
 
-export async function addTheme(theme: Theme): Promise<void> {
+export async function addTheme(input: Theme): Promise<void> {
 	if ($i == null) return;
+	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは Hataskey のテーマに変換してから入れる（theme-entry.ts）
+	const theme = admitTheme(input);
 	const builtinThemes = await getBuiltinThemes();
 	if (builtinThemes.some(t => t.id === theme.id)) {
 		throw new Error('builtin theme');
@@ -356,13 +359,13 @@ export function parseThemeCode(code: string): Theme {
 
 export function previewTheme(code: string): void {
 	const theme = parseThemeCode(code);
-	if (theme) applyTheme(theme, false);
+	if (theme) applyTheme(admitTheme(theme), false); // 旗鯖fork(2026-12-19): 引き継いだアカウントでは、入れたあとと同じ変換した形で見せる
 }
 
 export async function installTheme(code: string): Promise<void> {
-	const theme = parseThemeCode(code);
-	if (!theme) return;
-	await addTheme(theme);
+	// 旗鯖fork(2026-12-19): 入れる処理は theme-entry.ts の 1 か所にまとめる（引き継いだアカウントでは変換して、同じ id は置き換える）
+	if ($i == null) return;
+	await installThemeCode(code);
 }
 
 export function clearAppliedThemeCache() {
