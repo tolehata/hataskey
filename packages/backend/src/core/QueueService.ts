@@ -65,7 +65,8 @@ export const QUEUE_TYPES = [
 	'hataskReminder',
 ] as const;
 
-const REPEATABLE_SYSTEM_JOB_DEF = [{
+// 旗鯖fork: 通知のメールのため、日本時間で決める定義に任意の tz を持たせる
+const REPEATABLE_SYSTEM_JOB_DEF: { name: string; pattern: string; tz?: string }[] = [{
 	name: 'tickCharts',
 	pattern: '55 * * * *',
 }, {
@@ -111,6 +112,11 @@ const REPEATABLE_SYSTEM_JOB_DEF = [{
 	name: 'autoDeleteNotes',
 	// 매일 오전 3시에 실행
 	pattern: '0 3 * * *',
+}, {
+	// 旗鯖fork: 通知のメールのため。未読の通知を日本時間の 8・12・20 時にまとめて送る
+	name: 'sendNotificationEmailDigest',
+	pattern: '0 8,12,20 * * *',
+	tz: 'Asia/Tokyo',
 }];
 
 @Injectable()
@@ -142,6 +148,8 @@ export class QueueService implements OnModuleInit {
 				const result = await this.systemQueue.upsertJobScheduler(def.name, {
 					pattern: def.pattern,
 					immediately: false,
+					// 旗鯖fork: 通知のメールのため。tz のある定義だけに渡す
+					...(def.tz ? { tz: def.tz } : {}),
 				}, {
 					name: def.name,
 					opts: {
