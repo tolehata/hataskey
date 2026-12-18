@@ -107,3 +107,10 @@ export async function refreshThemeMoved(): Promise<boolean> {
 	themeMoved.value = moved != null;
 	return themeMoved.value;
 }
+
+/** 起動の main の stream の registryUpdated を受ける。ほかの端末で引き継いだら、開いている画面もすぐ合わせる */
+export function onThemeRegistryUpdated(ev: { scope?: string[]; key: string; value: unknown }): void {
+	const scope = ev.scope ?? [];
+	if (ev.key !== THEME_MOVED_KEY || scope.length !== THEME_MOVED_SCOPE.length || scope.some((s, i) => s !== THEME_MOVED_SCOPE[i])) return;
+	void refreshThemeMoved();
+}

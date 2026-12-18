@@ -141,3 +141,16 @@ describe('themeMovedView', () => {
 		expect(themeMovedView.value).toBe(true);
 	});
 });
+
+describe('onThemeRegistryUpdated', () => {
+	test('refreshes on registryUpdated', async () => {
+		api.mockResolvedValue({ version: 1, at: 'z' });
+		const { onThemeRegistryUpdated, themeMoved } = await load();
+		onThemeRegistryUpdated({ scope: ['client', 'hatagoes'], key: 'themeMoved', value: null });
+		onThemeRegistryUpdated({ scope: ['client', 'hataskey'], key: 'other', value: null });
+		expect(api).not.toHaveBeenCalled();
+		onThemeRegistryUpdated({ scope: ['client', 'hataskey'], key: 'themeMoved', value: { version: 1, at: 'z' } });
+		await vi.waitFor(() => expect(themeMoved.value).toBe(true));
+		expect(api).toHaveBeenCalledTimes(1);
+	});
+});

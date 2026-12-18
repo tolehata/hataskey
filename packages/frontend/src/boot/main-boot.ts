@@ -48,6 +48,7 @@ import { migrateWelcomeBackToast } from '@/utility/welcome-back-toast-migration.
 import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
 import { welcomeBackMessage } from '@/utility/welcome-back-message.js';
 import { startAutoRenoteActivityTracker } from '@/utility/auto-renote-activity.js';
+import { onThemeRegistryUpdated } from '@/theme/theme-moved.js'; // 旗鯖fork(2026-12-19)
 
 export async function mainBoot() {
 	// Hataskey fork(2026-11-30): 起動の間は案内の待ち行列を止める（新しい版ならキャッシュを消す前に何も開かないように）。
@@ -542,6 +543,9 @@ export async function mainBoot() {
 			main.on('announcementCreated', onAnnouncementCreated);
 
 			// 非同期のミュート取込が本当に完了した時点で、表示用一覧を取り直す。
+			// 旗鯖fork(2026-12-19): ほかの端末でテーマを引き継いだら、この画面もすぐ合わせる
+			main.on('registryUpdated', onThemeRegistryUpdated);
+
 			main.on('mutingImportCompleted', () => {
 				refreshMutedUsers();
 			});

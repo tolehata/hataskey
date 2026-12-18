@@ -90,3 +90,34 @@ export async function saveNewTheme(theme: Theme, scheme: 'light' | 'dark'): Prom
 	commitSchemeTheme(scheme, saved);
 	return saved;
 }
+
+/**
+ * 引き継いだアカウントの端末で、変換していないテーマ（同期・設定の復元・引き継ぐ前の端末から入ったもの）を変換して保存し直す。
+ * 一覧は元の位置で置き換え、同じテーマは 1 つにする。変えたら true。引き継いでいなければ何もしない。
+ */
+export function convertDeviceThemes(): boolean {
+	if (!themeMoved.value) return false;
+	let changed = false;
+	const themes = prefer.s.themes;
+	const seen = new Set<string>();
+	const next: Theme[] = [];
+	for (const t of themes) {
+		const m = toMovedTheme(t);
+		if (m !== t) changed = true;
+		if (seen.has(m.id)) {
+			changed = true;
+			continue;
+		}
+		seen.add(m.id);
+		next.push(m);
+	}
+	if (changed) prefer.commit('themes', next);
+	for (const scheme of ['light', 'dark'] as const) {
+		const t = scheme === 'light' ? prefer.s.lightTheme : prefer.s.darkTheme;
+		if (t != null && !isHataTheme(t)) {
+			commitSchemeTheme(scheme, t);
+			changed = true;
+		}
+	}
+	return changed;
+}

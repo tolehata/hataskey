@@ -15,6 +15,7 @@ import { applyTheme } from '@/theme.js';
 // 旗鯖fork(2026-12-19): 既定のテーマは theme/theme-defaults.ts の 1 か所で決める。引き継ぎの印は読むだけ
 import { effectiveTheme, legacyServerDefaultTheme } from '@/theme/theme-defaults.js';
 import { refreshThemeMoved, themeMoved, themeMovedTrial } from '@/theme/theme-moved.js';
+import { convertDeviceThemes } from '@/theme/theme-entry.js';
 import { isHataTheme } from '@/theme/hata-theme.js';
 import { setHataLookThemeSource } from '@/utility/hata-look.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
@@ -574,6 +575,12 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		watch([themeMoved, themeMovedTrial], () => {
 			applyThemeNow(store.s.darkMode);
 		});
+
+		// 旗鯖fork(2026-12-19): 引き継いだアカウントの端末では、同期・設定の復元・引き継ぐ前の端末から入った Misskey のテーマも変換して保存し直す。
+		// 変えた値でもう一度呼ばれても、2 回目は何も変えない
+		watch([themeMoved, prefer.r.themes, lightTheme, darkTheme], () => {
+			convertDeviceThemes();
+		}, { immediate: true });
 		void refreshThemeMoved();
 
 		fetchInstanceMetaPromise.then(() => {

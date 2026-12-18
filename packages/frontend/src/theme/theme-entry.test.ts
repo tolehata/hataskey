@@ -136,3 +136,50 @@ describe('previewTheme', () => {
 		expect(window.document.documentElement.style.getPropertyValue('--hl-bg')).not.toBe('');
 	});
 });
+
+describe('convertDeviceThemes', () => {
+	test('converts synced and restored Misskey themes on a moved device', async () => {
+		const { convertDeviceThemes } = await import('./theme-entry.js');
+		const { getBuiltinThemes } = await import('@/theme.js');
+		const { hataBuiltinTheme } = await import('./hata-builtin-themes.js');
+		const dawn = (await getBuiltinThemes()).find(t => t.id !== moon.id && t.base === 'light')!;
+		const night = hataBuiltinTheme('night');
+		Object.assign(store, { themes: [someTheme, night], lightTheme: dawn, darkTheme: someTheme });
+		moved.value = true;
+		expect(convertDeviceThemes()).toBe(true);
+		expect((store.lightTheme as Theme).id).toBe('moved-' + dawn.id);
+		expect((store.darkTheme as Theme).id).toBe('moved-mine');
+		// 一覧の元の位置を置き換え、一覧に無かった明るい側のテーマは足す
+		expect((store.themes as Theme[]).map(t => t.id)).toEqual(['moved-mine', 'hata-night', 'moved-' + dawn.id]);
+		expect((store.themes as Theme[]).every(t => isHataTheme(t))).toBe(true);
+		expect(store.themes[1]).toBe(night);
+	});
+
+	test('does nothing before moving', async () => {
+		const { convertDeviceThemes } = await import('./theme-entry.js');
+		Object.assign(store, { themes: [someTheme], lightTheme: null, darkTheme: someTheme });
+		expect(convertDeviceThemes()).toBe(false);
+		expect(store.darkTheme).toBe(someTheme);
+		expect(store.themes).toEqual([someTheme]);
+	});
+
+	test('second call changes nothing', async () => {
+		const { convertDeviceThemes } = await import('./theme-entry.js');
+		Object.assign(store, { themes: [someTheme, { ...someTheme, id: 'two' }], lightTheme: null, darkTheme: someTheme });
+		moved.value = true;
+		expect(convertDeviceThemes()).toBe(true);
+		const after = { themes: store.themes, darkTheme: store.darkTheme };
+		expect(convertDeviceThemes()).toBe(false);
+		expect(store.themes).toBe(after.themes);
+		expect(store.darkTheme).toBe(after.darkTheme);
+	});
+
+	test('two copies of the same theme become one', async () => {
+		const { convertDeviceThemes } = await import('./theme-entry.js');
+		const { toMovedTheme } = await import('./theme-admit.js');
+		Object.assign(store, { themes: [someTheme, toMovedTheme(someTheme)], lightTheme: null, darkTheme: null });
+		moved.value = true;
+		convertDeviceThemes();
+		expect((store.themes as Theme[]).map(t => t.id)).toEqual(['moved-mine']);
+	});
+});
