@@ -8,7 +8,7 @@ import { createApp, h, nextTick } from 'vue';
 import type { SettingDef } from '@/settings/types.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 
-const holder = vi.hoisted(() => ({ prefer: null as unknown }));
+const holder = vi.hoisted(() => ({ prefer: null as unknown, loadUiC: vi.fn(async () => {}) }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
@@ -25,6 +25,7 @@ vi.mock('broadcast-channel', () => ({
 	},
 }));
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
+vi.mock('@/settings/v-store.js', async importOriginal => ({ ...await importOriginal<typeof import('@/settings/v-store.js')>(), loadUiC: (...args: []) => holder.loadUiC(...args) }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
 
 const { settingDefs } = await import('@/settings/catalog.js');
@@ -101,6 +102,10 @@ function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
 	focused()!.dispatchEvent(ev);
 	return ev;
 }
+
+test('開いたときに UI C のサーバーの値を読み込む', () => {
+	expect(holder.loadUiC).toHaveBeenCalled();
+});
 
 describe('結果の一覧', () => {
 	test('名前と場所を出し、スイッチは切り替え、選ぶ項目は今の値の名前を添える', async () => {

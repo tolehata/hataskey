@@ -65,6 +65,7 @@ import { i18n } from '@/i18n.js';
 import { canChangeSetting, uiName } from '@/settings/catalog.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { prepareSettingSearch, searchSettings } from '@/settings/search.js';
+import { loadUiC } from '@/settings/v-store.js';
 
 /** 入力中に出す候補の数 */
 const LIMIT = 5;
@@ -121,6 +122,9 @@ function onInput(ev: Event): void {
 	const { isComposing, data } = ev as InputEvent;
 	read(isComposing ? data ?? (ev.target as HTMLInputElement).value : null);
 }
+
+// UI C の項目も探せるので、読み込む前の既定値で見せないよう、サーバーの値を先に読む（失敗しても投げない）
+void loadUiC();
 
 prepareSettingSearch().then(async () => {
 	const focused = window.document.activeElement;
