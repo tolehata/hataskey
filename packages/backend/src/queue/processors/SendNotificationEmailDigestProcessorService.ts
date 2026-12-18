@@ -100,8 +100,8 @@ export class SendNotificationEmailDigestProcessorService {
 					await this.sendDigest(target, slot);
 				} catch (err) {
 					failures++;
-					// メールアドレスと投稿の本文はログに残さない。userId と SMTP の応答コードだけ
-					this.queueLoggerService.logger.error('Notification email digest failed', { userId: target.userId, code: smtpResponseCode(err) });
+					// メールアドレスと投稿の本文はログに残さない。userId・SMTP の応答コード・誤りの名前だけ（文はアドレスを含みうるので残さない）
+					this.queueLoggerService.logger.error('Notification email digest failed', { userId: target.userId, code: smtpResponseCode(err), error: errorName(err) });
 				}
 			}
 			cursor = targets[targets.length - 1].userId;
@@ -144,4 +144,9 @@ function smtpResponseCode(err: unknown): number | null {
 	if (typeof err !== 'object' || err == null) return null;
 	const code = (err as { responseCode?: unknown }).responseCode;
 	return typeof code === 'number' ? code : null;
+}
+
+/** 例外の名前（TypeError など）。Error でなければ null。文（message）はアドレスを含みうるので使わない */
+function errorName(err: unknown): string | null {
+	return err instanceof Error ? err.name : null;
 }

@@ -239,7 +239,7 @@ describe('SendNotificationEmailDigestProcessorService', () => {
 		expect(redis.get(key)).toBe(String(jst('2026-12-19T08:00:00')));
 	});
 
-	test('one failing user does not stop the others and logs only userId and code', async () => {
+	test('one failing user does not stop the others and logs only userId, code and the error name', async () => {
 		const { service, email, logger, redis } = fixture([row('u1'), row('u2', { lang: 'en-US' })]);
 		email.sendTemplateEmailOrThrow.mockImplementation(async (to: string) => {
 			if (to === 'u1@example.invalid') throw Object.assign(new Error('550 5.1.1 <u1@example.invalid>: Recipient address rejected'), { responseCode: 550 });
@@ -250,16 +250,24 @@ describe('SendNotificationEmailDigestProcessorService', () => {
 		expect(redis.get('notificationEmailDigest:lastSlot:u1')).toBe(String(jst('2026-12-18T12:00:00')));
 		expect(redis.get('notificationEmailDigest:lastSlot:u2')).toBe(String(slot));
 		expect(logger.error).toHaveBeenCalledTimes(1);
-		expect(logger.error).toHaveBeenCalledWith(expect.any(String), { userId: 'u1', code: 550 });
+		expect(logger.error).toHaveBeenCalledWith(expect.any(String), { userId: 'u1', code: 550, error: 'Error' });
 		expect(JSON.stringify(logger.error.mock.calls)).not.toContain('@');
 		expect(JSON.stringify(logger.error.mock.calls)).not.toContain('こんにちは');
 	});
 
-	test('a failure without an SMTP code logs code null', async () => {
+	test('a failure without an SMTP code logs code null and the error name, not the message', async () => {
 		const { service, roleService, logger } = fixture([row('u1')]);
-		roleService.getUserPolicies.mockRejectedValueOnce(new Error('db down'));
+		roleService.getUserPolicies.mockRejectedValueOnce(new TypeError('db down for u1@example.invalid'));
 		await expect(service.process(now)).rejects.toThrow('Notification email digest failed for 1 users');
-		expect(logger.error).toHaveBeenCalledWith(expect.any(String), { userId: 'u1', code: null });
+		expect(logger.error).toHaveBeenCalledWith(expect.any(String), { userId: 'u1', code: null, error: 'TypeError' });
+		expect(JSON.stringify(logger.error.mock.calls)).not.toContain('db down');
+	});
+
+	test('a thrown value that is not an Error logs error null', async () => {
+		const { service, roleService, logger } = fixture([row('u1')]);
+		roleService.getUserPolicies.mockRejectedValueOnce('boom');
+		await expect(service.process(now)).rejects.toThrow('Notification email digest failed for 1 users');
+		expect(logger.error).toHaveBeenCalledWith(expect.any(String), { userId: 'u1', code: null, error: null });
 	});
 
 	test('pages through users 100 at a time', async () => {
