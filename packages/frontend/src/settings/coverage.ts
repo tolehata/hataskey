@@ -132,7 +132,7 @@ export const accountKeyOwners: Readonly<Record<keyof Misskey.Endpoints['i/update
 	isBot: { by: 'isBot' },
 	isCat: { by: 'isCat' },
 	injectFeaturedNote: { excluded: 'Nothing reads it' },
-	receiveAnnouncementEmail: { by: 'mailNews' },
+	receiveAnnouncementEmail: { excluded: 'Announcement mail is not part of the digest, and stays on the old email page' },
 	alwaysMarkNsfw: { by: 'alwaysSensitive' },
 	autoSensitive: { by: 'autoSensitive' },
 	followingVisibility: { by: 'followingVis' },

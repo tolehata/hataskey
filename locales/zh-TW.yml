@@ -16150,7 +16150,6 @@ _hata:
         push: "推播通知"
         pushClear: "已讀後清除"
         pushTest: "測試通知"
-        mailNews: "公告"
         soundOn: "聲音"
         soundActive: "僅在顯示時播放"
         soundReset: "恢復預設聲音"
@@ -16197,7 +16196,6 @@ _hata:
         pushClear: "已讀/刪除/電量"
         pushTest: "測試/確認"
         mail: "郵件/郵件通知"
-        mailNews: "公告/通知/郵件"
         soundOn: "聲音/音效/靜音"
         soundVol: "音量"
         soundActive: "活動/顯示中/背景"
@@ -16211,6 +16209,7 @@ _hata:
         loadFailed: "無法讀取推播通知的狀態"
       _mail:
         register: "註冊電子郵件地址後即可收到"
+        verify: "確認電子郵件地址後即可收到"
       _whom:
         never: "不接收"
         listMissing: "找不到清單"

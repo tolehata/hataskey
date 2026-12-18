@@ -24,7 +24,7 @@ const listed = [
 	'rcv_scheduled', 'rcv_achievement', 'rcv_app', 'readAll', 'resetNotif', 'rcv_chatInvite', 'rcv_schedFail', 'rcv_login',
 	'rcv_token', 'rcv_group', 'grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis',
 	'toastTest', 'welcomeBack', 'push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote',
-	'mailFollow', 'mailFollowReq', 'mailGroup', 'mailNews', 'soundOn', 'soundVol', 'soundActive', 'snd_notification',
+	'mailFollow', 'mailFollowReq', 'mailGroup', 'soundOn', 'soundVol', 'soundActive', 'snd_notification',
 	'snd_reaction', 'snd_chat', 'snd_note', 'snd_noteMy', 'snd_scheduled', 'snd_edited', 'soundReset', 'svol_notification',
 	'svol_reaction', 'svol_chat', 'svol_note', 'svol_noteMy', 'svol_scheduled', 'svol_edited', 'rcv_autoRenote', 'htTodo',
 	'htShared', 'htMood', 'htMoodTime', 'htUtage', 'rcv_flower', 'rcv_hatady', 'rcv_hatafeed', 'eqNotify',
@@ -48,7 +48,7 @@ const listed = [
 const added = ['dsAll', 'searchQuery', 'extUnlink', 'extNotify', 'ccOpen', 'concrntSignin'];
 
 test('付表の通知・動作・連携・データの項目が、すべて項目の一覧にある', () => {
-	expect(listed).toHaveLength(171);
+	expect(listed).toHaveLength(170);
 	expect(listed.filter(key => !settingDefs.has(key))).toEqual([]);
 });
 

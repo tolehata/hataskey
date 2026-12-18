@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { concrntLinked, concrntNotifyStore, concrntToastStore, hataskValue, mailNews, mailType, mascotNotifyStore, mascotReplaceStore, MOOD_TIMES_DEFAULT, pushClearStore, pushStore, pushSubscription, quakeMinStore, quakeModeStore, quakeNotifyStore, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
+import { concrntLinked, concrntNotifyStore, concrntToastStore, hataskValue, mailType, mascotNotifyStore, mascotReplaceStore, MOOD_TIMES_DEFAULT, pushClearStore, pushStore, pushSubscription, quakeMinStore, quakeModeStore, quakeNotifyStore, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
 import { pref, prefNot } from '../stores.js';
 import { once, setting, words } from './define.js';
 import type { SettingDef, SettingRunContext } from '../types.js';
@@ -15,6 +15,8 @@ import { instance } from '@/instance.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { claimAchievement } from '@/utility/achievements.js';
+import type { EmailNotificationType } from '@/utility/email-notification-policy.js';
+import { isEmailNotificationAllowed } from '@/utility/email-notification-policy.js';
 import { earthquakePref } from '@/utility/hatasaba-device-prefs.js';
 import { HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
 import { genId } from '@/utility/id.js';
@@ -236,7 +238,10 @@ async function sendTestNotification(): Promise<void> {
 
 const emailSupported = (): boolean => instance.enableEmail === true;
 
-/** メールで受け取る種類。保存だけで、送る処理は別の設計 */
+/** この種類のメールを、ロールで使えるか */
+const emailAllowed = (type: EmailNotificationType): boolean => isEmailNotificationAllowed($i?.policies, type);
+
+/** メールで受け取る種類。未読の通知を、1 日 3 回まとめて送る */
 const MAILS = [
 	{ key: 'mailMention', type: 'mention', label: types.mention },
 	{ key: 'mailReply', type: 'reply', label: types.reply },
@@ -268,17 +273,16 @@ const push: SettingDef[] = [
 		aliases: words(aliases.pushTest, 'push test notification'),
 		run: once(sendTestNotification),
 	}),
-	...MAILS.map(({ key, type, label }) => setting<boolean>({
-		key, page: pushPage, label, kind: 'switch', store: mailType(type),
-		enabled: emailSupported,
-		reason: () => emailSupported() ? null : i18n.ts.emailNotSupported,
-		aliases: words(aliases.mail, 'email notification'),
-	})),
-	setting<boolean>({
-		key: 'mailNews', page: pushPage, label: i18n.ts.receiveAnnouncementFromInstance, kind: 'switch', store: mailNews(),
-		enabled: emailSupported,
-		reason: () => emailSupported() ? null : i18n.ts.emailNotSupported,
-		aliases: words(aliases.mailNews, 'email announcement'),
+	...MAILS.map(({ key, type, label }) => {
+		const stored = mailType(type);
+		// ロールで使えない種類は、見せる値だけオフにする。保存の値は変えない
+		const store: typeof stored = { ...stored, get: () => emailAllowed(type) && stored.get() };
+		return setting<boolean>({
+			key, page: pushPage, label, kind: 'switch', store,
+			enabled: () => emailSupported() && emailAllowed(type),
+			reason: () => !emailSupported() ? i18n.ts.emailNotSupported : emailAllowed(type) ? null : i18n.ts._hata._emailDigest.lockedByRole,
+			aliases: words(aliases.mail, 'email notification'),
+		});
 	}),
 ];
 // #endregion

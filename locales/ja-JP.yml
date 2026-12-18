@@ -16768,7 +16768,6 @@ _hata:
         push: "プッシュ通知"
         pushClear: "既読になったら消す"
         pushTest: "テスト通知"
-        mailNews: "お知らせ"
         soundOn: "サウンド"
         soundActive: "表示中だけ再生"
         soundReset: "既定の音に戻す"
@@ -16815,7 +16814,6 @@ _hata:
         pushClear: "既読/削除/電池"
         pushTest: "テスト/確認"
         mail: "メール/メール通知"
-        mailNews: "お知らせ/アナウンス/メール"
         soundOn: "音/効果音/ミュート/消音"
         soundVol: "音量/ボリューム"
         soundActive: "アクティブ/表示中/バックグラウンド"
@@ -16829,6 +16827,7 @@ _hata:
         loadFailed: "プッシュ通知の状態を読み込めませんでした"
       _mail:
         register: "メールアドレスを登録すると届きます"
+        verify: "メールアドレスを確認すると届きます"
       _whom:
         never: "受け取らない"
         listMissing: "リストが見つかりません"

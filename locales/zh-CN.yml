@@ -16063,7 +16063,6 @@ _hata:
         push: "推送通知"
         pushClear: "已读后清除"
         pushTest: "测试通知"
-        mailNews: "公告"
         soundOn: "声音"
         soundActive: "仅在显示时播放"
         soundReset: "恢复默认声音"
@@ -16110,7 +16109,6 @@ _hata:
         pushClear: "已读/删除/电量"
         pushTest: "测试/确认"
         mail: "邮件/邮件通知"
-        mailNews: "公告/通知/邮件"
         soundOn: "声音/音效/静音"
         soundVol: "音量"
         soundActive: "活动/显示中/后台"
@@ -16124,6 +16122,7 @@ _hata:
         loadFailed: "无法读取推送通知的状态"
       _mail:
         register: "注册邮箱地址后即可收到"
+        verify: "确认邮箱地址后即可收到"
       _whom:
         never: "不接收"
         listMissing: "找不到列表"

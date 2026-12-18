@@ -60,7 +60,7 @@ const KEYS: Record<string, string[]> = {
 		'readAll', 'resetNotif',
 	],
 	'notify/display': ['grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis', 'toastTest', 'welcomeBack', 'emojiAdd', 'hourly', 'loginBonus'],
-	'notify/push': ['push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup', 'mailNews'],
+	'notify/push': ['push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup'],
 	'notify/sound': [
 		'soundOn', 'soundVol', 'soundActive',
 		'snd_notification', 'snd_reaction', 'snd_chat', 'snd_note', 'snd_noteMy', 'snd_scheduled', 'snd_edited',
@@ -127,7 +127,7 @@ describe('項目の並び', () => {
 	test('通知のカテゴリーは hue 48・絵は ti-bell で、付表の鍵が、定義とページの両方にある', () => {
 		expect(category).toMatchObject({ hue: 48, icon: 'ti ti-bell' });
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
-		expect(Object.values(KEYS).flat()).toHaveLength(83);
+		expect(Object.values(KEYS).flat()).toHaveLength(82);
 		for (const [path, keys] of Object.entries(KEYS)) {
 			// vFloat・vSound・vVol は UI V の組に添え、email は案内のために添える。持ち主は別のページ
 			const placed = pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).filter(key => !['vFloat', 'vSound', 'vVol', 'email'].includes(key));

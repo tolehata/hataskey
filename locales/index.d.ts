@@ -64723,10 +64723,6 @@ export interface Locale extends ILocale {
                      */
                     "pushTest": string;
                     /**
-                     * お知らせ
-                     */
-                    "mailNews": string;
-                    /**
                      * サウンド
                      */
                     "soundOn": string;
@@ -64905,10 +64901,6 @@ export interface Locale extends ILocale {
                      */
                     "mail": string;
                     /**
-                     * お知らせ/アナウンス/メール
-                     */
-                    "mailNews": string;
-                    /**
                      * 音/効果音/ミュート/消音
                      */
                     "soundOn": string;
@@ -64956,6 +64948,10 @@ export interface Locale extends ILocale {
                      * メールアドレスを登録すると届きます
                      */
                     "register": string;
+                    /**
+                     * メールアドレスを確認すると届きます
+                     */
+                    "verify": string;
                 };
                 "_whom": {
                     /**

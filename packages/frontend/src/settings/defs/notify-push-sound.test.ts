@@ -217,11 +217,23 @@ describe('プッシュ通知', () => {
 });
 
 describe('メール通知', () => {
-	test('サーバーの既定は、フォロー・フォロー申請・グループへの招待と、お知らせ', () => {
-		expect(['mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup', 'mailNews'].map(valueOf)).toEqual([false, false, false, true, true, true, true]);
+	const MAILS = ['mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup'];
+
+	/** 保存の値を入れ替えたアカウントに替える */
+	function become(me: Record<string, unknown>): void {
+		for (const key of Object.keys($i)) delete $i[key];
+		Object.assign($i, copy(me));
+		server.reset(me);
+	}
+
+	test('サーバーの既定はすべて受け取らない。お知らせの札は無い', () => {
+		expect(MAILS.map(valueOf)).toEqual([false, false, false, false, false, false]);
+		expect(settingDefs.get('mailNews')).toBeUndefined();
+		expect(def('mailMention').store!.initial()).toBe(false);
 	});
 
 	test('続けて 2 つ変えても、1 回で送り、両方が入る。送る配列には、ほかの種類が残る', async () => {
+		become({ id: 'me', username: 'hata', token: 'tok', policies: { emailNotifyMention: true, emailNotifyFollow: true }, emailNotificationTypes: ['follow', 'receiveFollowRequest', 'groupInvited'] });
 		const a = changer.change(def('mailMention'), true);
 		const b = changer.change(def('mailFollow'), false);
 		await vi.advanceTimersByTimeAsync(900);
@@ -232,23 +244,41 @@ describe('メール通知', () => {
 		expect(valueOf('mailFollow')).toBe(false);
 	});
 
-	test('お知らせは receiveAnnouncementEmail に保存し、初期値に戻すとオンになる', async () => {
-		await change('mailNews', false);
-		expect(server.sent.at(-1)).toEqual({ receiveAnnouncementEmail: false });
-		expect(def('mailNews').store!.initial()).toBe(true);
-		const resetting = changer.reset(def('mailNews'));
+	test('初期値に戻すと、空の配列を送る', async () => {
+		become({ id: 'me', username: 'hata', token: 'tok', policies: { emailNotifyFollow: true }, emailNotificationTypes: ['follow'] });
+		const resetting = changer.reset(def('mailFollow'));
 		await vi.advanceTimersByTimeAsync(900);
 		await resetting;
-		expect(server.sent.at(-1)).toEqual({ receiveAnnouncementEmail: true });
+		expect(server.sent.at(-1)).toEqual({ emailNotificationTypes: [] });
 	});
 
-	test('メールが使えないサーバーでは、7 つとも押せず、理由を出す', () => {
-		for (const key of ['mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup', 'mailNews']) {
+	test('ロールで使える種類は押せて、使えない種類は押せず、理由は lockedByRole', () => {
+		become({ id: 'me', username: 'hata', token: 'tok', policies: { emailNotifyMention: true }, emailNotificationTypes: [] });
+		expect(def('mailMention').enabled!()).toBe(true);
+		expect(def('mailMention').reason!()).toBeNull();
+		for (const key of MAILS.filter(k => k !== 'mailMention')) {
+			expect(def(key).enabled!(), key).toBe(false);
+			expect(def(key).reason!(), key).toBe('この種類のメールは、ロールで使えません');
+		}
+	});
+
+	test('押せない札の見える値はオフで、保存の値は変えない', async () => {
+		become({ id: 'me', username: 'hata', token: 'tok', policies: { emailNotifyMention: true }, emailNotificationTypes: ['mention', 'reply'] });
+		expect(valueOf('mailMention')).toBe(true);
+		expect(valueOf('mailReply')).toBe(false);
+		// 別の種類を変えて送っても、使えない種類の保存の値は残る
+		await change('mailMention', false);
+		expect(server.sent.at(-1)).toEqual({ emailNotificationTypes: ['reply'] });
+	});
+
+	test('メールが使えないサーバーでは、6 つとも押せず、サーバーの理由を出す', () => {
+		become({ id: 'me', username: 'hata', token: 'tok', policies: { emailNotifyMention: true, emailNotifyReply: true, emailNotifyQuote: true, emailNotifyFollow: true, emailNotifyFollowRequest: true, emailNotifyGroupInvited: true }, emailNotificationTypes: [] });
+		for (const key of MAILS) {
 			expect(def(key).enabled!(), key).toBe(true);
 			expect(def(key).reason!(), key).toBeNull();
 		}
 		mocks.instance.enableEmail = false;
-		for (const key of ['mailMention', 'mailNews']) {
+		for (const key of MAILS) {
 			expect(def(key).enabled!(), key).toBe(false);
 			expect(def(key).reason!(), key).toBe('このサーバーではメール配信はサポートされていません');
 		}

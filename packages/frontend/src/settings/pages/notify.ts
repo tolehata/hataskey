@@ -137,9 +137,11 @@ async function loadPush(): Promise<void> {
 	}
 }
 
-/** メールアドレスが無いか、確かめていないとき、その案内。メールが使えないサーバーでは、理由を別に出す */
+/** メールアドレスが無いとき（登録）と、確かめていないとき（確認）の案内。メールが使えないサーバーでは、理由を別に出す */
 function emailHint(): string {
-	return instance.enableEmail === true && ($i?.email == null || !$i.emailVerified) ? copy._mail.register : '';
+	if (instance.enableEmail !== true) return '';
+	if ($i?.email == null) return copy._mail.register;
+	return $i.emailVerified ? '' : copy._mail.verify;
 }
 
 const push: SettingPage = {
@@ -165,7 +167,6 @@ const push: SettingPage = {
 				{ key: 'mailFollow', icon: 'ti ti-user-plus' },
 				{ key: 'mailFollowReq', icon: 'ti ti-user-question' },
 				{ key: 'mailGroup', icon: 'ti ti-users-group' },
-				{ key: 'mailNews', icon: 'ti ti-speakerphone', label: short.mailNews },
 			],
 		}, {
 			as: 'links', items: [{ key: 'email', icon: 'ti ti-mail', value: emailHint }],

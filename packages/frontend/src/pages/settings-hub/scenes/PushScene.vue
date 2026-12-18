@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- スマホの画面に届くプッシュ通知と、メールで受け取る種類の数。オフなら通知は薄くなり、止まる -->
+<!-- スマホの画面に届くプッシュ通知と、メールが届く時刻、メールで受け取る種類の数。オフなら通知は薄くなり、止まる -->
 <template>
 <div :class="$style.root">
 	<div :class="$style.phone">
@@ -14,8 +14,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 	<div :class="$style.mail" :data-off="mails === 0">
-		<i class="ti ti-mail" aria-hidden="true"></i>
-		<b>{{ mails }}</b>
+		<div :class="$style.times" role="img" :aria-label="i18n.ts._hata._emailDigest.schedule">
+			<span v-for="slot in SLOTS" :key="slot" :data-now="slot === nowSlot ? '' : undefined"><i class="ti ti-clock" aria-hidden="true"></i>{{ slot }}:00</span>
+		</div>
+		<div :class="$style.count">
+			<i class="ti ti-mail" aria-hidden="true"></i>
+			<b>{{ mails }}</b>
+		</div>
 	</div>
 </div>
 </template>
@@ -23,9 +28,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useSampleValue } from './use-sample-value.js';
+import { i18n } from '@/i18n.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
 
-const MAIL_KEYS = ['mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup', 'mailNews'];
+const MAIL_KEYS = ['mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup'];
+
+// 送る時刻（日本時間）。今の回に当たる時刻を目立たせる
+const SLOTS = [8, 12, 20];
+const jstHour = (new Date().getUTCHours() + 9) % 24;
+const nowSlot = SLOTS.findLast(hour => hour <= jstHour) ?? SLOTS[SLOTS.length - 1];
 
 const valueOf = useSampleValue();
 const push = computed(() => valueOf<boolean>('push'));
@@ -104,9 +115,9 @@ const mails = computed(() => MAIL_KEYS.filter(key => valueOf<boolean>(key)).leng
 }
 
 .mail {
-	display: grid;
-	justify-items: center;
-	gap: 4px;
+	display: flex;
+	align-items: center;
+	gap: 18px;
 	color: var(--st-color);
 	transition: opacity .2s;
 
@@ -114,6 +125,39 @@ const mails = computed(() => MAIL_KEYS.filter(key => valueOf<boolean>(key)).leng
 		opacity: .35;
 		color: var(--hl-muted);
 	}
+}
+
+.times {
+	display: grid;
+	gap: 6px;
+
+	> span {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 10px 4px 8px;
+		border-radius: 999px;
+		background: var(--hl-panel);
+		color: var(--hl-sub);
+		font-size: 12px;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+
+		&[data-now] {
+			background: var(--hl-accent-soft);
+			color: var(--hl-accent);
+		}
+
+		> i {
+			font-size: 14px;
+		}
+	}
+}
+
+.count {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
 
 	> i {
 		font-size: 44px;

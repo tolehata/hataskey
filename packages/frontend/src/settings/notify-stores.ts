@@ -6,7 +6,6 @@
 import { shallowRef } from 'vue';
 import { asyncStore } from './async-store.js';
 import { accountObject, accountSet, registryObject } from './object-store.js';
-import { account } from './server-stores.js';
 import { pref } from './stores.js';
 import type { AsyncStore } from './async-store.js';
 import type { ObjectStore } from './object-store.js';
@@ -15,6 +14,7 @@ import type { SoundStore } from '@/preferences/def.js';
 import type * as MascotStore from '@/utility/mascot-store.js';
 import type * as ConcrntRuntime from '@/utility/concrnt/runtime.js';
 import { createHataskMoodReminderPatch, HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
+import type { EmailNotificationType } from '@/utility/email-notification-policy.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { usePushSubscription } from '@/utility/push-subscription.js';
 import { earthquakePref } from '@/utility/hatasaba-device-prefs.js';
@@ -100,25 +100,14 @@ export const pushClearStore = asyncStore<boolean>({
 });
 // #endregion
 
-// #region メール通知。保存だけで、送る処理とロールでの使えるかどうかは別の設計
+// #region メール通知。サーバーの既定はすべて受け取らない（値はサーバーから読む）
 /** サーバーの既定（メールで受け取る種類） */
-const MAIL_DEFAULT = ['follow', 'receiveFollowRequest', 'groupInvited'] as const;
+const MAIL_DEFAULT: readonly EmailNotificationType[] = [];
 const mailTypes = accountSet('emailNotificationTypes', MAIL_DEFAULT);
 
 /** 1 つの種類を、メールで受け取るか */
-export function mailType(type: (typeof MAIL_DEFAULT)[number] | 'mention' | 'reply' | 'quote'): SettingStore<boolean> {
+export function mailType(type: EmailNotificationType): SettingStore<boolean> {
 	return mailTypes.has(type);
-}
-
-/** サーバーからのお知らせをメールで受け取るか。既定はオン */
-export function mailNews(): SettingStore<boolean> {
-	const inner = account('receiveAnnouncementEmail', true) as SettingStore<boolean>;
-	const self: SettingStore<boolean> = {
-		...inner,
-		reset: () => inner.set(true),
-		initial: () => true,
-	};
-	return self;
 }
 // #endregion
 

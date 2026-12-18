@@ -16617,7 +16617,6 @@ _hata:
         push: "Push notifications"
         pushClear: "Clear when read"
         pushTest: "Test notification"
-        mailNews: "Announcements"
         soundOn: "Sound"
         soundActive: "Only while visible"
         soundReset: "Reset to default sounds"
@@ -16664,7 +16663,6 @@ _hata:
         pushClear: "read/delete/battery"
         pushTest: "test/check"
         mail: "email/email notification"
-        mailNews: "announcement/email"
         soundOn: "sound/effect/mute"
         soundVol: "volume"
         soundActive: "active/visible/background"
@@ -16678,6 +16676,7 @@ _hata:
         loadFailed: "Could not load the push notification status"
       _mail:
         register: "Register an email address to receive them"
+        verify: "Verify your email address to receive them"
       _whom:
         never: "Don't receive"
         listMissing: "List not found"
