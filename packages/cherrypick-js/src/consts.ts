@@ -277,6 +277,13 @@ export const rolePolicies = [
 	'canImportMuting',
 	'canImportUserLists',
 	'chatAvailability',
+	// 旗鯖fork: 通知のメールのため
+	'emailNotifyMention',
+	'emailNotifyReply',
+	'emailNotifyQuote',
+	'emailNotifyFollow',
+	'emailNotifyFollowRequest',
+	'emailNotifyGroupInvited',
 	'uploadableFileTypes',
 	'noteDraftLimit',
 	'scheduledNoteLimit',

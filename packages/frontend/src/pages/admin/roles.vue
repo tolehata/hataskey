@@ -88,6 +88,55 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkSelect>
 					</MkFolder>
 
+					<!-- 旗鯖fork: 通知のメールのため -->
+					<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyMention, 'emailNotifyMention', i18n.ts.email, 'email'])">
+						<template #label>{{ i18n.ts._role._options.emailNotifyMention }}</template>
+						<template #suffix>{{ policies.emailNotifyMention ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.emailNotifyMention">
+							<template #label>{{ i18n.ts.enable }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyReply, 'emailNotifyReply', i18n.ts.email, 'email'])">
+						<template #label>{{ i18n.ts._role._options.emailNotifyReply }}</template>
+						<template #suffix>{{ policies.emailNotifyReply ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.emailNotifyReply">
+							<template #label>{{ i18n.ts.enable }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyQuote, 'emailNotifyQuote', i18n.ts.email, 'email'])">
+						<template #label>{{ i18n.ts._role._options.emailNotifyQuote }}</template>
+						<template #suffix>{{ policies.emailNotifyQuote ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.emailNotifyQuote">
+							<template #label>{{ i18n.ts.enable }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyFollow, 'emailNotifyFollow', i18n.ts.email, 'email'])">
+						<template #label>{{ i18n.ts._role._options.emailNotifyFollow }}</template>
+						<template #suffix>{{ policies.emailNotifyFollow ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.emailNotifyFollow">
+							<template #label>{{ i18n.ts.enable }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyFollowRequest, 'emailNotifyFollowRequest', i18n.ts.email, 'email'])">
+						<template #label>{{ i18n.ts._role._options.emailNotifyFollowRequest }}</template>
+						<template #suffix>{{ policies.emailNotifyFollowRequest ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.emailNotifyFollowRequest">
+							<template #label>{{ i18n.ts.enable }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyGroupInvited, 'emailNotifyGroupInvited', i18n.ts.email, 'email'])">
+						<template #label>{{ i18n.ts._role._options.emailNotifyGroupInvited }}</template>
+						<template #suffix>{{ policies.emailNotifyGroupInvited ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.emailNotifyGroupInvited">
+							<template #label>{{ i18n.ts.enable }}</template>
+						</MkSwitch>
+					</MkFolder>
+
 					<MkFolder v-if="matchQuery([i18n.ts._role._options.mentionMax, 'mentionLimit'])">
 						<template #label>{{ i18n.ts._role._options.mentionMax }}</template>
 						<template #suffix>{{ policies.mentionLimit }}</template>

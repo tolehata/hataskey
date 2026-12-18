@@ -230,6 +230,127 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<!-- 旗鯖fork: 通知のメールのため -->
+			<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyMention, 'emailNotifyMention', i18n.ts.email, 'email'])">
+				<template #label>{{ i18n.ts._role._options.emailNotifyMention }}</template>
+				<template #suffix>
+					<span v-if="role.policies.emailNotifyMention.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.emailNotifyMention.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.emailNotifyMention)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.emailNotifyMention.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.emailNotifyMention.value" :disabled="role.policies.emailNotifyMention.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts.enable }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.emailNotifyMention.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyReply, 'emailNotifyReply', i18n.ts.email, 'email'])">
+				<template #label>{{ i18n.ts._role._options.emailNotifyReply }}</template>
+				<template #suffix>
+					<span v-if="role.policies.emailNotifyReply.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.emailNotifyReply.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.emailNotifyReply)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.emailNotifyReply.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.emailNotifyReply.value" :disabled="role.policies.emailNotifyReply.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts.enable }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.emailNotifyReply.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyQuote, 'emailNotifyQuote', i18n.ts.email, 'email'])">
+				<template #label>{{ i18n.ts._role._options.emailNotifyQuote }}</template>
+				<template #suffix>
+					<span v-if="role.policies.emailNotifyQuote.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.emailNotifyQuote.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.emailNotifyQuote)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.emailNotifyQuote.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.emailNotifyQuote.value" :disabled="role.policies.emailNotifyQuote.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts.enable }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.emailNotifyQuote.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyFollow, 'emailNotifyFollow', i18n.ts.email, 'email'])">
+				<template #label>{{ i18n.ts._role._options.emailNotifyFollow }}</template>
+				<template #suffix>
+					<span v-if="role.policies.emailNotifyFollow.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.emailNotifyFollow.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.emailNotifyFollow)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.emailNotifyFollow.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.emailNotifyFollow.value" :disabled="role.policies.emailNotifyFollow.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts.enable }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.emailNotifyFollow.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyFollowRequest, 'emailNotifyFollowRequest', i18n.ts.email, 'email'])">
+				<template #label>{{ i18n.ts._role._options.emailNotifyFollowRequest }}</template>
+				<template #suffix>
+					<span v-if="role.policies.emailNotifyFollowRequest.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.emailNotifyFollowRequest.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.emailNotifyFollowRequest)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.emailNotifyFollowRequest.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.emailNotifyFollowRequest.value" :disabled="role.policies.emailNotifyFollowRequest.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts.enable }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.emailNotifyFollowRequest.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="matchQuery([i18n.ts._role._options.emailNotifyGroupInvited, 'emailNotifyGroupInvited', i18n.ts.email, 'email'])">
+				<template #label>{{ i18n.ts._role._options.emailNotifyGroupInvited }}</template>
+				<template #suffix>
+					<span v-if="role.policies.emailNotifyGroupInvited.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.emailNotifyGroupInvited.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.emailNotifyGroupInvited)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.emailNotifyGroupInvited.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.emailNotifyGroupInvited.value" :disabled="role.policies.emailNotifyGroupInvited.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts.enable }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.emailNotifyGroupInvited.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
 			<MkFolder v-if="matchQuery([i18n.ts._role._options.mentionMax, 'mentionLimit'])">
 				<template #label>{{ i18n.ts._role._options.mentionMax }}</template>
 				<template #suffix>
@@ -1439,6 +1560,13 @@ for (const ROLE_POLICY of Misskey.rolePolicies) {
 // 旗鯖fork: SDK(cherrypick-js)の rolePolicies 一覧へ未反映でも、fork独自ポリシーを確実に補完する。
 //   (SDK未再ビルドでも設定項目が出るようにするための保険。value は instance.policies 優先・無ければ既定値)
 const HATA_FORK_POLICY_DEFAULTS: Record<string, boolean | number> = {
+	// 旗鯖fork: 通知のメールのため
+	emailNotifyMention: false,
+	emailNotifyReply: false,
+	emailNotifyQuote: false,
+	emailNotifyFollow: false,
+	emailNotifyFollowRequest: false,
+	emailNotifyGroupInvited: false,
 	canUseNoteCharm: false,
 	favoriteFolderLimit: 2,
 	canCreateFavoriteSubfolders: false,

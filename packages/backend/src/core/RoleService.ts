@@ -104,6 +104,13 @@ export type RolePolicies = {
 	canImportMuting: boolean;
 	canImportUserLists: boolean;
 	chatAvailability: 'available' | 'readonly' | 'unavailable';
+	// 旗鯖fork: 通知のメールのため
+	emailNotifyMention: boolean;
+	emailNotifyReply: boolean;
+	emailNotifyQuote: boolean;
+	emailNotifyFollow: boolean;
+	emailNotifyFollowRequest: boolean;
+	emailNotifyGroupInvited: boolean;
 	uploadableFileTypes: string[];
 	noteDraftLimit: number;
 	scheduledNoteLimit: number;
@@ -172,6 +179,13 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	canImportMuting: false,
 	canImportUserLists: false,
 	chatAvailability: 'available',
+	// 旗鯖fork: 通知のメールのため
+	emailNotifyMention: false,
+	emailNotifyReply: false,
+	emailNotifyQuote: false,
+	emailNotifyFollow: false,
+	emailNotifyFollowRequest: false,
+	emailNotifyGroupInvited: false,
 	uploadableFileTypes: [
 		'text/*',
 		'application/json',
@@ -469,6 +483,13 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 		basePolicies.canUseNoteCharm = basePolicies.canUseNoteCharm === true;
 		basePolicies.canAutoRenote = basePolicies.canAutoRenote === true;
 		basePolicies.autoRenoteMonthlyLimit = normalizeAutoRenoteMonthlyLimit([basePolicies.autoRenoteMonthlyLimit]);
+		// 旗鯖fork: 通知のメールのため
+		basePolicies.emailNotifyMention = basePolicies.emailNotifyMention === true;
+		basePolicies.emailNotifyReply = basePolicies.emailNotifyReply === true;
+		basePolicies.emailNotifyQuote = basePolicies.emailNotifyQuote === true;
+		basePolicies.emailNotifyFollow = basePolicies.emailNotifyFollow === true;
+		basePolicies.emailNotifyFollowRequest = basePolicies.emailNotifyFollowRequest === true;
+		basePolicies.emailNotifyGroupInvited = basePolicies.emailNotifyGroupInvited === true;
 		if (userId == null) return basePolicies;
 
 		const roles = await this.getUserRoles(userId);
@@ -558,6 +579,13 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			canImportMuting: calc('canImportMuting', vs => vs.some(v => v === true)),
 			canImportUserLists: calc('canImportUserLists', vs => vs.some(v => v === true)),
 			chatAvailability: calc('chatAvailability', aggregateChatAvailability),
+			// 旗鯖fork: 通知のメールのため
+			emailNotifyMention: calc('emailNotifyMention', vs => vs.some(v => v === true)),
+			emailNotifyReply: calc('emailNotifyReply', vs => vs.some(v => v === true)),
+			emailNotifyQuote: calc('emailNotifyQuote', vs => vs.some(v => v === true)),
+			emailNotifyFollow: calc('emailNotifyFollow', vs => vs.some(v => v === true)),
+			emailNotifyFollowRequest: calc('emailNotifyFollowRequest', vs => vs.some(v => v === true)),
+			emailNotifyGroupInvited: calc('emailNotifyGroupInvited', vs => vs.some(v => v === true)),
 			uploadableFileTypes: calc('uploadableFileTypes', vs => {
 				const set = new Set<string>();
 				for (const v of vs) {

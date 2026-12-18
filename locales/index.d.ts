@@ -9848,6 +9848,30 @@ export interface Locale extends ILocale {
              */
             "chatAvailability": string;
             /**
+             * 通知のメール（メンション）
+             */
+            "emailNotifyMention": string;
+            /**
+             * 通知のメール（リプライ）
+             */
+            "emailNotifyReply": string;
+            /**
+             * 通知のメール（引用）
+             */
+            "emailNotifyQuote": string;
+            /**
+             * 通知のメール（フォロー）
+             */
+            "emailNotifyFollow": string;
+            /**
+             * 通知のメール（フォロー申請を受け取った）
+             */
+            "emailNotifyFollowRequest": string;
+            /**
+             * 通知のメール（グループに招待された）
+             */
+            "emailNotifyGroupInvited": string;
+            /**
              * アップロード可能なファイル種別
              */
             "uploadableFileTypes": string;

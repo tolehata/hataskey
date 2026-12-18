@@ -405,6 +405,31 @@ export const packedRolePoliciesSchema = {
 			optional: false, nullable: false,
 			enum: ['available', 'readonly', 'unavailable'],
 		},
+		// 旗鯖fork: 通知のメールのため
+		emailNotifyMention: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		emailNotifyReply: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		emailNotifyQuote: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		emailNotifyFollow: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		emailNotifyFollowRequest: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		emailNotifyGroupInvited: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		noteDraftLimit: {
 			type: 'integer',
 			optional: false, nullable: false,
