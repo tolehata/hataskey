@@ -103,6 +103,8 @@ export type SettingRow =
 	/** when のスイッチがオンの間だけ出す。equals があれば、when の値がそれと同じ間だけ */
 	/** 注意書きの枠。警告の印を付けて、以前の設定画面の注意をそのまま出す */
 	| { as: 'caution'; lines: readonly string[] }
+	/** 控えめな説明の枠。以前の設定画面にあった、負荷・通信・公開範囲などの説明を、出ている項目の分だけ出す。label が無ければ項目の名前 */
+	| { as: 'note'; items: readonly { key: string; text: string; label?: string }[] }
 	| { as: 'reveal'; when: string; equals?: unknown; rows: SettingRow[] }
 	| { as: 'two'; rows: SettingRow[] };
 
@@ -171,7 +173,8 @@ function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<
 			case 'colors': yield [row.key, place]; break;
 			case 'reveal': yield* placesIn(row.rows, { ...place, parent: row.when, equals: row.equals }); break;
 			case 'two': yield* placesIn(row.rows, place); break;
-			case 'caution': break;
+			case 'caution':
+			case 'note': break;
 		}
 	}
 }
@@ -249,7 +252,8 @@ export function hasShownRows(rows: readonly SettingRow[], anyUi = false): boolea
 			case 'custom': return shownItems([row], anyUi).length > 0;
 			case 'reveal':
 			case 'two': return hasShownRows(row.rows, anyUi);
-			case 'caution': return false; // 注意書きだけの組は出さない
+			case 'caution':
+			case 'note': return false; // 注意書きと説明だけの組は出さない
 		}
 	});
 }

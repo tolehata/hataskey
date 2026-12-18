@@ -73,6 +73,11 @@ const effect: SettingPage = {
 				{ key: 'blur', icon: 'ti ti-blur', label: short.blur },
 				{ key: 'blurModal', icon: 'ti ti-square', label: short.blurModal },
 			],
+		}, {
+			as: 'note', items: [
+				{ key: 'blur', text: i18n.ts.turnOffToImprovePerformance },
+				{ key: 'blurModal', text: i18n.ts.turnOffToImprovePerformance },
+			],
 		}],
 	}, {
 		title: groups.effect,

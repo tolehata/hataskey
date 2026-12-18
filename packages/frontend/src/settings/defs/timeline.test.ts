@@ -71,7 +71,8 @@ function keysInRows(rows: readonly SettingRow[]): string[] {
 			case 'choices': return row.items.map(item => item.key);
 			case 'reveal':
 			case 'two': return keysInRows(row.rows);
-			case 'caution': return [];
+			case 'caution':
+			case 'note': return [];
 			default: return [row.key];
 		}
 	});

@@ -16,7 +16,10 @@ const short = copy._short;
 const motion: SettingPage = {
 	path: 'system/motion', label: copy._pages.motion, icon: 'ti ti-transform', scene: 'motion',
 	groups: [{
-		rows: [{ as: 'tiles', items: [{ key: 'animation', icon: 'ti ti-transform' }] }],
+		rows: [
+			{ as: 'tiles', items: [{ key: 'animation', icon: 'ti ti-transform' }] },
+			{ as: 'note', items: [{ key: 'animation', text: i18n.ts.turnOffToImprovePerformance }] },
+		],
 	}, {
 		rows: [{ as: 'tiles', items: [{ key: 'animMfm', icon: 'ti ti-palette', label: short.animMfm }] }],
 	}, {
@@ -68,6 +71,8 @@ const perf: SettingPage = {
 		rows: [{
 			as: 'tiles', items: [{ key: 'realtime', icon: 'ti ti-bolt', label: short.realtime }],
 		}, {
+			as: 'note', items: [{ key: 'realtime', text: i18n.ts._settings.realtimeMode_description }],
+		}, {
 			as: 'reveal', when: 'realtime', equals: false, rows: [{
 				as: 'range', key: 'poll', low: { icon: 'ti ti-player-play' }, high: { icon: 'ti ti-player-track-next' },
 			}],
@@ -92,10 +97,17 @@ const perf: SettingPage = {
 				{ key: 'hqPlaceholder', icon: 'ti ti-photo', label: short.hqPlaceholder },
 				{ key: 'stickyIcons', icon: 'ti ti-pin', label: short.stickyIcons },
 			],
+		}, {
+			as: 'note', items: [
+				{ key: 'hqPlaceholder', text: i18n.ts.turnOffToImprovePerformance },
+				{ key: 'stickyIcons', text: i18n.ts.turnOffToImprovePerformance },
+			],
 		}],
 	}, {
 		rows: [{
 			as: 'range', key: 'pageCache', low: { icon: 'ti ti-file' }, high: { icon: 'ti ti-stack-2' },
+		}, {
+			as: 'note', items: [{ key: 'pageCache', text: i18n.ts.numberOfPageCacheDescription }],
 		}],
 	}],
 };
