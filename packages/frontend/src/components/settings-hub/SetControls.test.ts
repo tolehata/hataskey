@@ -31,6 +31,7 @@ vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).
 const { settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { default: SetRows } = await import('./SetRows.vue');
+const { default: SetChips } = await import('./SetChips.vue');
 
 const defs = settingDefs as Map<string, SettingDef>;
 const own = new Set<string>();
@@ -241,6 +242,29 @@ describe('いくつでも選べる札', () => {
 		await settle();
 		expect(sets).toEqual([['a', 'c', 'old'], ['a', 'old'], ['old']]);
 		expect(pressed('places')).toEqual(['false', 'false', 'false']);
+	});
+
+	test('keepOne では、残りが 1 つのとき、その札は外せない', async () => {
+		const def = add({ key: 'places', kind: 'chips', store: memory(['a', 'b']), options });
+		root = window.document.createElement('div');
+		window.document.body.append(root);
+		const app = createApp({ render: () => h(SetChips, { def, icon: 'ti ti-photo', icons: row.icons, keepOne: true }) });
+		changer = createSettingChanger();
+		app.provide(settingChangerKey, changer);
+		app.mount(root);
+		unmount = () => {
+			app.unmount();
+			root.remove();
+		};
+		await new Promise(resolve => window.setTimeout(resolve, 2));
+		button('A').click();
+		await settle();
+		expect(sets).toEqual([['b']]);
+		expect(pressed('places')).toEqual(['false', 'true', 'false']);
+		expect(button('B').disabled).toBe(true);
+		button('B').click();
+		await settle();
+		expect(sets).toEqual([['b']]);
 	});
 
 	test('locked の選択肢は押せず、理由を見せる', async () => {

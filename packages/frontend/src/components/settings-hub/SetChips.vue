@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			class="_button"
 			:class="$style.chip"
 			:aria-pressed="value.includes(option.value)"
-			:disabled="disabled || option.lock != null"
+			:disabled="disabled || option.lock != null || isLast(option.value)"
 			@click="toggle(option.value)"
 		>
 			<i :class="icons[option.value]" aria-hidden="true"></i>
@@ -38,6 +38,8 @@ const props = defineProps<{
 	label?: string;
 	/** 選択肢の値ごとの絵 */
 	icons: Record<string, string>;
+	/** 最後の 1 つは外せない */
+	keepOne?: boolean;
 }>();
 
 const changer = inject(settingChangerKey)!;
@@ -45,7 +47,12 @@ const value = computed<readonly string[]>(() => changer.valueOf(props.def) ?? []
 const options = computed(() => (props.def.options ?? []).map(option => ({ value: option.value as string, label: option.label, lock: props.def.locked?.(option.value) })));
 const disabled = computed(() => props.def.enabled?.() === false);
 
+function isLast(id: string): boolean {
+	return props.keepOne === true && value.value.length === 1 && value.value[0] === id;
+}
+
 function toggle(id: string): void {
+	if (isLast(id)) return;
 	void changer.change(props.def, toggled(value.value, id, options.value.map(option => option.value)));
 }
 </script>
@@ -72,7 +79,7 @@ function toggle(id: string): void {
 
 .chips {
 	display: grid;
-	grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+	grid-template-columns: repeat(min(var(--n), 6), minmax(0, 1fr));
 	gap: 8px;
 }
 
@@ -106,8 +113,13 @@ function toggle(id: string): void {
 
 	> span {
 		max-width: 100%;
-		overflow-wrap: anywhere;
+		// 語の途中では折らない。auto-phrase が効かない所では、語のまとまりをそのまま残す
+		word-break: auto-phrase;
 		text-wrap: balance;
+
+		@supports not (word-break: auto-phrase) {
+			word-break: keep-all;
+		}
 	}
 
 	&[aria-pressed="true"] {
@@ -126,7 +138,7 @@ function toggle(id: string): void {
 
 @include hub.phone {
 	.chips {
-		grid-template-columns: repeat(min(var(--n), 4), minmax(0, 1fr));
+		grid-template-columns: repeat(min(var(--n), 3), minmax(0, 1fr));
 	}
 }
 </style>

@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- タイムラインのタブ。今の UI のタブを並べる。順番を変えられない UI（Misskey UI）では、出すかだけを選ぶ -->
 <template>
 <SetOrder v-if="tabs.ordered" :def="def" :icon="icon" :label="label" :items="tabs.items"/>
-<SetChips v-else :def="{ ...def, options }" :icon="icon" :label="label" :icons="icons"/>
+<SetChips v-else :def="{ ...def, options }" :icon="icon" :label="label" :icons="icons" keepOne/>
 </template>
 
 <script lang="ts" setup>
