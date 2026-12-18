@@ -15875,7 +15875,6 @@ _hata:
         stepAsk: "確認"
         stepCount: "{i} / {n}"
         steps: "繼承的步驟"
-        abort: "中斷繼承"
         start: "開始"
         next: "下一步"
         move: "繼承"

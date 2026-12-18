@@ -63665,10 +63665,6 @@ export interface Locale extends ILocale {
                      */
                     "steps": string;
                     /**
-                     * 引き継ぎを中断
-                     */
-                    "abort": string;
-                    /**
                      * はじめる
                      */
                     "start": string;
@@ -63681,11 +63677,11 @@ export interface Locale extends ILocale {
                      */
                     "move": string;
                     /**
-                     * テーマを 1 つに統合します
+                     * テーマを 1 つに統合します
                      */
                     "introTitle": string;
                     /**
-                     * 画面とアプリで別々に選んでいたテーマを、1 つにまとめます。
+                     * 画面とアプリで別々に選んでいたテーマを、1 つにまとめます。
                      */
                     "introText": string;
                     /**

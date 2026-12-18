@@ -15788,7 +15788,6 @@ _hata:
         stepAsk: "确认"
         stepCount: "{i} / {n}"
         steps: "继承的步骤"
-        abort: "中断继承"
         start: "开始"
         next: "下一步"
         move: "继承"

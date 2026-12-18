@@ -16342,7 +16342,6 @@ _hata:
         stepAsk: "Confirm"
         stepCount: "{i} / {n}"
         steps: "Steps"
-        abort: "Stop bringing over"
         start: "Start"
         next: "Next"
         move: "Bring over"

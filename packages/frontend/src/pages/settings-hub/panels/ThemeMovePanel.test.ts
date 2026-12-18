@@ -126,15 +126,13 @@ describe('テーマの引き継ぎ', () => {
 		expect(go().disabled).toBe(true);
 	});
 
-	test('cancel changes nothing', async () => {
+	test('cancel changes nothing (closing the panel midway)', async () => {
 		const before = snapshot();
 		await mount();
 		await click('[data-move-next]');
 		await click('[data-pick="rakugaki"]');
 		await click('[data-move-next]');
 		await click('[data-pick="yofukashi"]');
-		await click('[data-move-abort]');
-		expect(closePanel).toHaveBeenCalledTimes(1);
 		unmount();
 		expect(snapshot()).toBe(before);
 		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'i/registry/set')).toEqual([]);
@@ -153,9 +151,6 @@ describe('テーマの引き継ぎ', () => {
 		await click('[data-move-next]');
 		expect(themeMovedTrial.value).toBeNull();
 		await click('[data-move-back]');
-		await tryOn();
-		await click('[data-move-abort]');
-		expect(themeMovedTrial.value).toBeNull();
 		await tryOn();
 		unmount();
 		expect(themeMovedTrial.value).toBeNull();
@@ -184,6 +179,9 @@ describe('テーマの引き継ぎ', () => {
 		await click('[data-move-go]');
 		expect($('[data-move-done]')!.textContent).toContain('4件のテーマを引き継ぎました');
 		expect(window.localStorage.getItem('themeMoveDraft')).toBeNull();
+		// 「完了」で、テーマのページに戻る
+		[...$('[data-move-done]')!.querySelectorAll('button')].find(b => b.textContent?.includes('完了'))!.click();
+		expect(closePanel).toHaveBeenCalledTimes(1);
 	});
 
 	test('引き継ぎに渡すのは、選んだライト・ダーク・ほかのテーマと読みやすさの調整', async () => {

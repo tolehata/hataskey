@@ -26,7 +26,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <div v-else :class="$style.root" data-theme-move :data-step="steps.id.value">
 	<header :class="$style.head">
-		<button type="button" class="_button" :class="$style.abort" :aria-label="copy.abort" :title="copy.abort" data-move-abort @click="abort"><i class="ti ti-x" aria-hidden="true"></i></button>
 		<ol :class="$style.steps" :aria-label="copy.steps">
 			<li v-for="(name, i) in STEP_NAMES" :key="name">
 				<button
@@ -347,7 +346,8 @@ watch(() => steps.state.step, async (now, before) => {
 	stopTrying();
 	await nextTick();
 	bodyEl.value?.animate?.([{ opacity: 0, translate: `${now > before ? 56 : -56}px 0` }, {}], { duration: 380, easing: 'cubic-bezier(.3, .7, .2, 1)' });
-	headingEl.value?.focus({ preventScroll: true });
+	// 見出しが上に残るタブの下に隠れないよう、scroll-margin（hub.clear）の分まで流して見せる
+	headingEl.value?.focus();
 });
 
 watch(() => steps.toDraft(), draft => {
@@ -367,11 +367,6 @@ onBeforeUnmount(() => {
 	removeBlocker();
 	stopTrying();
 });
-
-function abort(): void {
-	stopTrying();
-	closePanel();
-}
 
 function close(): void {
 	closePanel();
@@ -416,6 +411,8 @@ function install(): void {
 @use '../settings-hub.scss' as hub;
 
 .root {
+	@include hub.clear;
+
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
@@ -427,19 +424,6 @@ function install(): void {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-}
-
-.abort {
-	@include hub.control;
-
-	flex: none;
-	display: grid;
-	place-items: center;
-	width: 38px;
-	height: 38px;
-	border-radius: 19px;
-	background: var(--hl-panel2);
-	font-size: 18px;
 }
 
 .steps {
@@ -462,10 +446,10 @@ function install(): void {
 
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 5px;
 	width: 100%;
 	min-height: 36px;
-	padding: 0 8px;
+	padding: 0 6px;
 	border-radius: 18px;
 	color: var(--hl-sub);
 	font-size: 12px;
@@ -577,13 +561,15 @@ function install(): void {
 	background: var(--hl-panel);
 
 	.face {
-		width: 120px;
+		flex: 0 1 120px;
 	}
 }
 
 .introPair {
 	display: flex;
+	flex: 0 2 250px;
 	gap: 10px;
+	min-width: 0;
 }
 
 .introArrow {
@@ -1076,6 +1062,15 @@ function install(): void {
 	.stepCount {
 		display: block;
 		margin-left: auto;
+	}
+
+	.introFaces {
+		gap: 8px;
+		padding: 14px 12px;
+	}
+
+	.introPair {
+		gap: 6px;
 	}
 
 	.cards,
