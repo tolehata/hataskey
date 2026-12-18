@@ -77,7 +77,7 @@ describe('convertToHataTheme', () => {
 	});
 
 	test('converts odd themes without NaN', () => {
-		for (const props of [{}, { accent: '@missing' }, { a: '@b', b: '@a', accent: '@a' }, { bg: 'transparent' }, { fg: '"Hello' }, { accent: '#ff000080' }, { accent: 'not-a-color' }]) {
+		for (const props of [{}, { accent: '@missing' }, { a: '@b', b: '@a', accent: '@a' }, { bg: 'transparent' }, { fg: '"Hello' }, { accent: '#ff000080' }, { accent: 'not-a-color' }] as Record<string, string>[]) {
 			for (const base of ['light', 'dark'] as const) {
 				const t = convertToHataTheme({ id: 'x', name: 'x', author: 'x', base, props });
 				expect(JSON.stringify(t.hataLook.tokens)).not.toMatch(/NaN|undefined|null/);

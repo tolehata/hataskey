@@ -817,8 +817,8 @@ import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
 import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { fallbackHataLook, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import { fallbackHataLook, hataLookVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import type * as Misskey from 'cherrypick-js';
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
@@ -1225,7 +1225,8 @@ function playBoot(){
 }
 
 // 旗鯖fork(2026-11-19 利用者の選択「まず新テーマの色を当てる」): シェルの中では新しいテーマ（18種）の色を使う。旧テーマの飾り（ハタキュの紙の模様など）も使わない
-const shellLook = computed<HataLookTheme | null>(() => props.embedded ? hataGoesHost?.newLook?.value ?? null : null);
+// 旗鯖fork(2026-12-19): シェルの描く配色（組み込みの id か、当てているテーマの配色）
+const shellLook = computed<HataLookInput | null>(() => props.embedded ? hataGoesHost?.newLook?.value ?? null : null);
 const isHatakyu = computed(() => !shellLook.value && settings.value.theme === 'hatakyu');
 const isAkatsuki = computed(() => (settings.value.theme || 'akatsuki') === 'akatsuki');
 const hatakyuThemeStyle = computed(() => isHatakyu.value ? getHataskHatakyuStyle() : undefined);
@@ -4753,7 +4754,7 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 	},
 	// Recap は外枠の Apps のタイルから。テーマは外枠の見た目（UI V の臨時のページでは night）。無ければ端末の明暗から決める
 	openTool: tool => tool === 'recap'
-		? openHataskRecap({ popup, theme: shellLook.value ?? fallbackHataLook(prefersDark.value), motion: settings.value.animations !== false && prefer.r.animation.value })
+		? openHataskRecap({ popup, theme: (shellLook.value ? toHataLook(shellLook.value).look : null) ?? fallbackHataLook(prefersDark.value), motion: settings.value.animations !== false && prefer.r.animation.value })
 		: openHataWhatsNew(),
 	create: openGoesCapture,
 	// This owner already applies its own writes; do not rehydrate mutable arrays

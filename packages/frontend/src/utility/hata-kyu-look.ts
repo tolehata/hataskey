@@ -11,7 +11,7 @@
 
 import { computed, inject, provide } from 'vue';
 import type { ComputedRef, InjectionKey } from 'vue';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { HataLookInput, HataLookTheme } from '@/utility/hata-look.js';
 import type { HatakyuAssetKey } from '@/utility/hatakyu-asset-table.js';
 
 export const HATA_KYU_LOOKS = ['rakugaki', 'yofukashi'] as const satisfies readonly HataLookTheme[];
@@ -55,8 +55,10 @@ export function hataKyuTileArt(en: string): HatakyuAssetKey | null {
 }
 
 /** テーマがハタキュ系統ならその名前、ほかのテーマ・未選択なら null。 */
-export function hataKyuLook(theme: HataLookTheme | null | undefined): HataKyuLook | null {
-	return theme === 'rakugaki' || theme === 'yofukashi' ? theme : null;
+// 2026-12-19: 当てているテーマの配色（HataLook）なら、組み込みの id（look）で決める。変換したテーマ（look が null）はハタキュではない
+export function hataKyuLook(theme: HataLookInput | null | undefined): HataKyuLook | null {
+	const id = typeof theme === 'string' || theme == null ? theme : theme.look;
+	return id === 'rakugaki' || id === 'yofukashi' ? id : null;
 }
 
 type HataKyuContext = {
@@ -84,7 +86,7 @@ const NO_KYU: HataKyuContext = {
  * 絵を出すか、動かすかを配る。設定（@/preferences.js）は呼ぶ側が読んで渡す
  * （このモジュールと HataKyuArt は設定のモジュールを読み込まない。テストで読み込みの循環を起こさないため）。
  */
-export function provideHataKyuLook(theme: () => HataLookTheme | null, options: HataKyuLookOptions): ComputedRef<HataKyuLook | null> {
+export function provideHataKyuLook(theme: () => HataLookInput | null, options: HataKyuLookOptions): ComputedRef<HataKyuLook | null> {
 	const look = computed(() => hataKyuLook(theme()));
 	provide(HATA_KYU, {
 		look,

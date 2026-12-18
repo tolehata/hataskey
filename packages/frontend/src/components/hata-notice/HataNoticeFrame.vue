@@ -26,7 +26,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { claimZIndex } from '@/os.js';
 import { focusTrap } from '@/utility/focus-trap.js';
 import { hataLookVars } from '@/utility/hata-look.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import { HATA_NOTICE_MOTION, hataNoticeReducedMotion } from '@/utility/hata-notice.js';
 import './hata-notice.css';
 import { i18n } from '@/i18n.js';
@@ -34,7 +34,7 @@ import { i18n } from '@/i18n.js';
 const props = withDefaults(defineProps<{
 	layout: 'dialog' | 'sheet';
 	label: string;
-	theme: HataLookTheme;
+	theme: HataLookInput;
 	width?: number;
 	closeLabel?: string;
 }>(), { width: 460, closeLabel: i18n.ts._hata._hatask._misc.closeLater });

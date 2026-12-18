@@ -15,6 +15,8 @@ import { applyTheme } from '@/theme.js';
 // 旗鯖fork(2026-12-19): 既定のテーマは theme/theme-defaults.ts の 1 か所で決める。引き継ぎの印は読むだけ
 import { effectiveTheme, serverDefaultTheme } from '@/theme/theme-defaults.js';
 import { refreshThemeMoved, themeMoved } from '@/theme/theme-moved.js';
+import { isHataTheme } from '@/theme/hata-theme.js';
+import { setHataLookThemeSource } from '@/utility/hata-look.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
 import { updateI18n, i18n } from '@/i18n.js';
 import { refreshCurrentAccount, login } from '@/accounts.js';
@@ -537,6 +539,12 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	watch(store.r.darkMode, (darkMode) => {
 		applyTheme(themeFor(darkMode));
 	}, { immediate: true });
+
+	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは、Hatask などの画面も当てているテーマの配色で描く（useHataLook().current）
+	setHataLookThemeSource(() => {
+		const theme = themeFor(store.s.darkMode);
+		return isHataTheme(theme) ? theme : null;
+	});
 
 	window.document.documentElement.dataset.colorScheme = store.s.darkMode ? 'dark' : 'light';
 

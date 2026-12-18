@@ -28,7 +28,9 @@ export const layoutError = ref('');
 export const layoutSaving = ref(false);
 const look = useHataLook({ prefersDark: () => store.s.darkMode });
 export const chatTheme = computed(look.theme);
-export const themeVars = computed(() => hataLookVars(chatTheme.value));
+// 旗鯖fork(2026-12-19): 描く配色。テーマを引き継いだアカウントでは、当てているテーマの配色（chatTheme は保存した id のまま、選ぶ画面に使う）
+export const chatLook = computed(look.current);
+export const themeVars = computed(() => hataLookVars(chatLook.value));
 export const saveTheme = look.save;
 export const themeSaving = look.saving;
 export const loadTheme = () => look.ready.value ? Promise.resolve() : look.load();

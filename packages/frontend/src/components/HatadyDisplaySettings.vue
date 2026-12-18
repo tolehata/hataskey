@@ -15,7 +15,7 @@
 		<h2 v-if="embedded" :class="$style.embeddedTitle">{{ title }}</h2>
 		<section :class="$style.themeGroup" aria-labelledby="hatady-theme-label" data-hatagoes-setting="theme">
 			<h2 id="hatady-theme-label" :class="$style.title">{{ copy.theme }}</h2>
-			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ hataLookLocalName(theme) }}</b><small>{{ hdDispCopy.hataskTheme }}</small></span><span :class="$style.themeGo">{{ hdDispCopy.hataskSettings }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
+			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ hataLookName(theme) }}</b><small>{{ hdDispCopy.hataskTheme }}</small></span><span :class="$style.themeGo">{{ hdDispCopy.hataskSettings }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
 		</section>
 		<section :class="[$style.group, $style.divided]" aria-labelledby="hatady-records-label" data-hatagoes-setting="manage">
 			<h2 id="hatady-records-label" :class="$style.title">{{ hdDispCopy.records }}</h2>
@@ -57,7 +57,7 @@ import MkWindow from '@/components/MkWindow.vue';
 import { revealHatagoesSetting } from '@/utility/hatagoes-setting-section.js';
 import { showHatadyTutorial } from '@/utility/hatady-tutorial-launcher.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { HATA_LOOK_TOKENS, hataLookLocalName } from '@/utility/hata-look.js';
+import { hataLookName, toHataLook } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 当てているテーマの配色も受け取る
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { useRouter } from '@/router.js';
@@ -81,7 +81,7 @@ watch(() => props.initialSection, section => revealHatagoesSetting(settingsRoot.
 
 // 配色は Hatask のテーマ（Hatady の画面と同じ。シェルの中ではシェルのテーマ、外では保存されている Hatask のテーマ）
 const { attrs: dyScope, theme } = useHataFeedScope();
-const swatch = computed(() => ({ background: `linear-gradient(135deg, ${HATA_LOOK_TOKENS[theme.value].bg} 0 50%, ${HATA_LOOK_TOKENS[theme.value].accent} 50% 100%)` }));
+const swatch = computed(() => ({ background: `linear-gradient(135deg, ${toHataLook(theme.value).tokens.bg} 0 50%, ${toHataLook(theme.value).tokens.accent} 50% 100%)` }));
 const canSync = computed(() => ($i?.policies as Record<string, unknown> | undefined)?.canUseHatadySync !== false);
 // 「テーマなどの表示設定」は Hatask のテーマになったので外した
 const syncItems = [copy.syncItemTimeline, copy.syncItemShelf, copy.syncItemProfile];

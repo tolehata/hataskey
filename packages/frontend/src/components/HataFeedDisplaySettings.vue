@@ -10,7 +10,7 @@
 		<!-- 旗鯖fork(2026-11-25 段階7): HataFeed 専用のテーマと若葉のアニメーションはやめた。テーマは Hatask の設定で選ぶ（設定の画面に埋め込むときは、その画面の色） -->
 		<section :class="$style.themeGroup" aria-labelledby="hatafeed-theme-label" data-settings-search-group-id="settings.group.hatafeed-theme" data-hatagoes-setting="theme">
 			<h2 id="hatafeed-theme-label" :class="$style.title">{{ displayCopy.theme }}</h2>
-			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ hataLookLocalName(theme) }}</b><small>{{ dispCopy.hataskTheme }}</small></span><span :class="$style.themeGo">{{ dispCopy.hataskSettings }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
+			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ hataLookName(theme) }}</b><small>{{ dispCopy.hataskTheme }}</small></span><span :class="$style.themeGo">{{ dispCopy.hataskSettings }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
 		</section>
 		<div data-hatagoes-setting="projects"><HataFeedProjectSettings @changed="emit('projectsChanged')"/></div>
 		<section :class="$style.tutorials" :aria-label="displayCopy.tutorial" data-hatagoes-setting="tutorials">
@@ -32,7 +32,7 @@ import type { HataFeedTutorialKind } from '@/utility/hatafeed-tutorial-content.j
 import MkWindow from '@/components/MkWindow.vue';
 import HataFeedProjectSettings from '@/components/HataFeedProjectSettings.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { HATA_LOOK_TOKENS, hataLookLocalName } from '@/utility/hata-look.js';
+import { hataLookName, toHataLook } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 当てているテーマの配色も受け取る
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { useRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
@@ -55,7 +55,7 @@ const { attrs: feedScope, theme } = useHataFeedScope();
 const host = inject(HATA_GOES_HOST, null);
 const router = useRouter();
 const windowRef = useTemplateRef<{ close?: () => void }>('windowRef');
-const swatch = computed(() => ({ background: `linear-gradient(135deg, ${HATA_LOOK_TOKENS[theme.value].bg} 0 50%, ${HATA_LOOK_TOKENS[theme.value].accent} 50% 100%)` }));
+const swatch = computed(() => ({ background: `linear-gradient(135deg, ${toHataLook(theme.value).tokens.bg} 0 50%, ${toHataLook(theme.value).tokens.accent} 50% 100%)` }));
 
 /**
  * Hatask の設定（テーマ）を開く。シェルの中ではこの窓を閉じて、シェルの設定の画面へ。

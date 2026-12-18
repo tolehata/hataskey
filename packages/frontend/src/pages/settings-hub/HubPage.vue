@@ -52,7 +52,7 @@ import UiArt from './UiArt.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
 import type { SettingDef, UiId } from '@/settings/types.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import SetRows from '@/components/settings-hub/SetRows.vue';
 import SetUiCards from '@/components/settings-hub/SetUiCards.vue';
 import { i18n } from '@/i18n.js';
@@ -64,7 +64,7 @@ const props = defineProps<{
 	page: SettingPage;
 	/** ページの中身の代わりに開く項目 */
 	panel: SettingDef | null;
-	theme: HataLookTheme;
+	theme: HataLookInput;
 	/** 「設定する UI」で選んでいる UI */
 	viewedUi: UiId;
 	/** 中身が現れる向き。となりのページへ移ったときは、その側から */

@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
 		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
-			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.theme()" :viewedUi="viewedUi" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }"/>
+			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.look()" :viewedUi="viewedUi" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }"/>
 			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
@@ -109,10 +109,10 @@ onBeforeUnmount(onLeave);
 const look = useHataLook();
 const lookView = hataLookView(look, inject(hataLookOverrideKey, null));
 const rootStyle = computed(() => ({
-	...hataLookVars(lookView.theme()),
-	'--st-error': hubProductVars(lookView.theme())['--MI_THEME-error'], // Hata Look には、誤りと危険な操作の色が無い
-	'--st-warn': hubProductVars(lookView.theme())['--MI_THEME-warn'], // 注意書きと警告の印
-	colorScheme: isLightHataLook(lookView.theme()) ? 'light' : 'dark',
+	...hataLookVars(lookView.look()),
+	'--st-error': hubProductVars(lookView.look())['--MI_THEME-error'], // Hata Look には、誤りと危険な操作の色が無い
+	'--st-warn': hubProductVars(lookView.look())['--MI_THEME-warn'], // 注意書きと警告の印
+	colorScheme: isLightHataLook(lookView.look()) ? 'light' : 'dark',
 }));
 onMounted(() => look.load());
 
