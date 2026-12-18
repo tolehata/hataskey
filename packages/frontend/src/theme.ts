@@ -254,6 +254,32 @@ export function compile(theme: Theme): Record<string, string> {
 	return props;
 }
 
+/**
+ * 旗鯖fork(2026-12-19): テーマの変換（theme/hata-theme.ts）が読むための compile。土台（base の _light / _dark）を混ぜたうえで、
+ * 1 つの鍵の失敗（参照先が無い・循環・色でない値）で全体を落とさず、その鍵だけを飛ばす。読めた鍵の値は resolveThemeProps と同じ。
+ */
+export function compileSafe(theme: Theme): Record<string, string> {
+	const _theme = deepClone(theme);
+	const base = [lightTheme, darkTheme].find(x => x.id === (_theme.base ?? _theme.kind));
+	_theme.props = Object.assign({}, base?.props ?? {}, _theme.props ?? {});
+
+	const props: Record<string, string> = {};
+	for (const [k, v] of Object.entries(_theme.props)) {
+		if (k.startsWith('$') || typeof v !== 'string') continue;
+		if (v.startsWith('"')) {
+			props[k] = v.replace(/^"\s*/, '');
+			continue;
+		}
+		try {
+			const c = getColor(_theme, v);
+			if (c.isValid()) props[k] = genValue(c);
+		} catch {
+			// 読めない鍵は飛ばす（変換の側が土台から補う）
+		}
+	}
+	return props;
+}
+
 function genValue(c: tinycolor.Instance): string {
 	return c.toRgbString();
 }
