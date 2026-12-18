@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- オンとオフの札。small は、1 枚の中に並べる小さな丸いボタン -->
 <template>
-<div :class="small ? $style.buttons : [$style.tiles, items.length === 1 && $style.one, items.length === 2 && $style.pair]" :style="{ '--k': small ? items.length : columns(items.length) }">
+<div :class="small ? $style.buttons : [$style.tiles, items.length === 1 && $style.one, items.length === 2 && $style.pair]" :style="{ '--k': small ? items.length : columns(items.length), '--k-narrow': Math.min(columns(items.length), 3) }">
 	<SetRowTools v-for="{ def, icon, label } in items" :key="def.key" :def="def" :class="small ? $style.round : $style.tile">
 		<button
 			type="button"
@@ -14,12 +14,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.toggle"
 			:aria-checked="isOn(def)"
 			:aria-label="def.label"
+			:aria-describedby="reasonOf(def) != null ? `${id}-${def.key}` : undefined"
 			:disabled="def.enabled?.() === false"
 			@click="toggle(def)"
 		>
 			<!-- 押したあとだけ、変わるたびに絵を弾ませる。開いたときは動かさない -->
 			<span :class="$style.icon"><i :key="String(isOn(def))" :class="[icon, touched.has(def.key) && $style.pop]" aria-hidden="true"></i></span>
-			<span :class="$style.name">{{ label ?? def.label }}</span>
+			<span :class="$style.name"><span>{{ label ?? def.label }}</span><small v-if="reasonOf(def) != null" :id="`${id}-${def.key}`" :class="$style.lock" data-set-lock>{{ reasonOf(def) }}</small></span>
 			<span v-if="!small" :class="$style.switch"></span>
 		</button>
 	</SetRowTools>
@@ -27,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject, reactive } from 'vue';
+import { inject, reactive, useId } from 'vue';
 import SetRowTools from './SetRowTools.vue';
 import type { SettingDef } from '@/settings/types.js';
 import { settingChangerKey } from '@/settings/change.js';
@@ -40,12 +41,18 @@ defineProps<{
 
 const changer = inject(settingChangerKey)!;
 const touched = reactive(new Set<string>());
+const id = useId();
 
 /** 1 行の枚数 */
 function columns(count: number): number {
 	if (count < 6) return count;
 	if (count === 6 || count === 9) return 3;
 	return count < 9 ? 4 : 5;
+}
+
+/** 押せない理由。押せる札には出さない */
+function reasonOf(def: SettingDef): string | null {
+	return def.enabled?.() === false ? def.reason?.() ?? null : null;
 }
 
 function isOn(def: SettingDef): boolean {
@@ -109,6 +116,15 @@ function toggle(def: SettingDef): Promise<void> {
 	color: var(--hl-accent);
 }
 
+.lock {
+	@include hub.lock;
+
+	margin-top: 4px;
+	// 名前の overflow-wrap: anywhere を受け継がず、語の途中で折らない
+	overflow-wrap: normal;
+	text-wrap: pretty;
+}
+
 .tile .name {
 	@include hub.name;
 
@@ -157,6 +173,13 @@ function toggle(def: SettingDef): Promise<void> {
 @include hub.wide {
 	.pair > .tile {
 		@include flat;
+	}
+}
+
+// 枠が細いときは 1 行を 3 枚までにして、名前と押せない理由が細く折れないようにする
+@include hub.narrow {
+	.tiles {
+		grid-template-columns: repeat(var(--k-narrow), minmax(0, 1fr));
 	}
 }
 

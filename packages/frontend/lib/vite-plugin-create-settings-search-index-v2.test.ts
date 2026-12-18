@@ -240,7 +240,7 @@ async function buildRealCatalogFromVirtualModule() {
 		targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 		mainVirtualModule: 'search-index-v2:settings-real-catalog',
 		routerDefinitionPath: 'src/router.definition.ts',
-		expectedControlCount: 566,
+		expectedControlCount: 565,
 	});
 	const load = typeof plugin.load === 'function' ? plugin.load : undefined;
 	if (load == null) throw new Error('settings V2 plugin did not expose virtual loader');
@@ -660,10 +660,11 @@ describe('settings control search index V2', () => {
 		// 2026-12-16: 外部アカウント連携の接続先の選択を「連携する」で開く形にし、未連携のタブに「アカウント設定へ」を足して移動 +4
 		//（MisskeyConnection.vue +3・ConcrntSettings.vue +1）。
 		// 2026-12-17: 外部アカウント連携の「ログイン」のタブで +15（SigninConnection.vue だけ。手順を進めるボタンとパスワード・確認コードの欄で移動 +10、保存/取消 +4、送るボタンで表示のみ +1）。
+		// 2026-12-18: 連携を始める処理を utility に移し、MisskeyConnection.vue の「連携する」ボタンが保存を変える操作として数えられなくなって設定 -1・移動 +1（検索に載る数は 1 減る）。
 		expect(inventory.items).toHaveLength(785);
 		expect(Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.classification === classification).length]))).toEqual({
-			'user-facing-setting': 477,
-			'navigation-action': 196,
+			'user-facing-setting': 476,
+			'navigation-action': 197,
 			'save-cancel': 41,
 			'disabled-display-only': 20,
 			'runtime-collection': 50,
@@ -1269,7 +1270,8 @@ describe('settings control search index V2', () => {
 		if (payload == null) throw new Error('virtual catalog missing');
 		const descriptors = JSON.parse(payload);
 		// 2026-12-17: 外部アカウント連携の「ログイン」のタブ（SigninConnection.vue）で 566 → 569
-		expect(descriptors).toHaveLength(569);
+		// 2026-12-18: 連携を始める処理を utility に移したので、MisskeyConnection.vue の「連携する」ボタンが外れて 569 → 568
+		expect(descriptors).toHaveLength(568);
 		expect(descriptors).toContainEqual(expect.objectContaining({
 			sourceFile: 'src/components/MkUISetup.vue',
 			labelI18nKeys: expect.arrayContaining(['i18n.ts._hata._uiSetup.uiCDescription']),
@@ -1563,7 +1565,7 @@ describe('settings control search index V2', () => {
 		expect(settingsFiles).toHaveLength(50);
 		expect(inventory.files).toHaveLength(64);
 		expect(legacy).toHaveLength(285);
-		validateSettingsControlDescriptorsV2(inventory.descriptors, 566);
+		validateSettingsControlDescriptorsV2(inventory.descriptors, 565);
 		expect(inventory.descriptors.filter(entry => entry.activation?.kind === 'popup' && entry.route === '/settings/hata-custom').length).toBeGreaterThan(15);
 		expect(inventory.results.reduce((count, result) => count + (result.injected.code.match(/data-settings-search-id=/gu)?.length ?? 0), 0)).toBeGreaterThan(0);
 		expect(inventory.results.flatMap(result => parseSfc(result.injected.code).errors)).toHaveLength(0);
@@ -1599,12 +1601,12 @@ describe('settings control search index V2', () => {
 		await expect(load!.call({}, '\0search-index-v2:missing')).rejects.toThrow('target matched no SFC');
 	});
 
-	test('新しい仮想モジュールは64 source SFC・566項目とactivationを配信する', async () => {
+	test('新しい仮想モジュールは64 source SFC・565項目とactivationを配信する', async () => {
 		const plugin = pluginCreateSettingsSearchIndexV2({
 			targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 			mainVirtualModule: 'search-index-v2:settings',
 			routerDefinitionPath: 'src/router.definition.ts',
-			expectedControlCount: 566,
+			expectedControlCount: 565,
 			modulesToHmrOnUpdate: ['src/pages/settings-redesign/index.vue'],
 		});
 		const load = typeof plugin.load === 'function' ? plugin.load : undefined;
@@ -1615,7 +1617,7 @@ describe('settings control search index V2', () => {
 		const inventoryJson = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		expect(inventoryJson).toBeDefined();
 		const inventory = JSON.parse(inventoryJson!) as Array<{ sourceFile: string; route: string; activation?: { kind: string; popup?: string } }>;
-		expect(inventory).toHaveLength(566);
+		expect(inventory).toHaveLength(565);
 		// Safe `editor.copy` controls stay individual; only the three dynamic
 		// runtime/value areas become semantic groups.
 		expect(inventory.filter(entry => entry.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue' && entry.activation?.popup === 'hatasaba-ui2')).toHaveLength(16);
@@ -1873,7 +1875,7 @@ describe('settings control search index V2', () => {
 		}
 		expect(relationSuspects).toHaveLength(0);
 		expect(labelAuditIssues).toHaveLength(0);
-		expect(descriptors).toHaveLength(566);
+		expect(descriptors).toHaveLength(565);
 		expect(legacy).toHaveLength(285);
 		expect(catalog.byLegacyId.size).toBe(285);
 		expect(controls).toHaveLength(descriptors.filter((descriptor: { searchable: boolean }) => descriptor.searchable).length);

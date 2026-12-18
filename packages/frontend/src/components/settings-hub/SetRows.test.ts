@@ -457,12 +457,15 @@ describe('本物のページ', () => {
 		setActiveUi(ui);
 		window.localStorage.setItem('ui', ui);
 		await mount([], page.groups.filter(group => group.ui == null || isUiAvailable(group.ui)));
-		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
+		// tabSwipe は、Hataskey UI と UI S の組の両方に置く。1 つの UI では片方しか見えないので、数は 1 つに数える
+		const drawn = [...new Set([...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting))];
 		// ほかのページにも添えている項目。添えた所では、今の UI で効くかを見る
 		const added: Record<string, string[]> = {
-			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'],
+			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'], 'notify/display': ['vFloat'], 'notify/push': ['email'], 'notify/sound': ['vSound', 'vVol'], 'data/backup': ['watermarkSync'],
 		};
-		const shown = [...settingDefs.values()].filter(d => d.page === path ? isSettingShown(d) : added[path]?.includes(d.key) === true && isSettingShown(d, false));
+		// 保存せず、書き出し・読み込みの確認の中で聞くスイッチは、ページに行が無い
+		const asked = ['impReplies', 'expNoMute', 'expNoIdle'];
+		const shown = [...settingDefs.values()].filter(d => asked.includes(d.key) ? false : d.page === path ? isSettingShown(d) : added[path]?.includes(d.key) === true && isSettingShown(d, false));
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);

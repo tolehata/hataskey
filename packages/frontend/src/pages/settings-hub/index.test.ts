@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, toast: vi.fn(), actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all', policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } } }));
 vi.mock('@/i.js', () => ({ $i: null, iAmAdmin: true }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.misskeyApi }));
@@ -40,7 +40,7 @@ vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).
 // 見本は scenes/scenes.test.ts で、本物の部品を描いて確かめる
 vi.mock('./scenes/index.js', () => {
 	const scene = { load: async () => ({ default: { render: () => null } }) };
-	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene, profile: scene, badges: scene, security: scene, accounts: scene, visibility: scene, discover: scene, message: scene, pastNotes: scene, mutedWords: scene, mutedUsers: scene, mutedReactions: scene } };
+	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene, profile: scene, badges: scene, security: scene, accounts: scene, visibility: scene, discover: scene, message: scene, pastNotes: scene, mutedWords: scene, mutedUsers: scene, mutedReactions: scene, text: scene, glass: scene, scroll: scene, ui: scene, nav: scene, rss: scene, parts: scene, postForm: scene, picker: scene, receive: scene, toast: scene, push: scene, sound: scene, hata: scene, motion: scene, control: scene, lang: scene, data: scene, linkApi: scene, linkExt: scene, linkHata: scene, dataDrive: scene, dataBackup: scene, dataExport: scene, dataCache: scene } };
 });
 vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/router.js', async () => {

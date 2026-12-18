@@ -46,7 +46,7 @@ vi.mock('@/ui/chat/workspace.js', async () => {
 	const { shallowRef: shallow } = await import('vue');
 	const workspace = shallow<Record<string, unknown> | null>(null);
 	return { workspace, editWorkspace: vi.fn(async (edit: (next: Record<string, unknown>) => void) => {
-		const next = { showWidgets: true, showProgress: true, showExamples: true, ...workspace.value };
+		const next = { showWidgets: true, showProgress: true, showExamples: true, motion: true, ...workspace.value };
 		edit(next);
 		await mocks.api('hata/ui-c/save', next);
 		workspace.value = next;
@@ -72,7 +72,7 @@ const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
 const KEYS: Record<UiId, string[]> = {
 	simple: ['deckForce', 'deckSimple', 'hdLock', 'hdBar', 'topMenu', 'tabSwipe', 'pageHeader', 'deckTutorial', 'hReset'],
 	s: ['sSize', 'sMode', 'sLive', 'sEmojiPos', 'sShort1', 'sShort2', 'sReset'],
-	c: ['cProgress', 'cExample'],
+	c: ['cProgress', 'cExample', 'cMotion'],
 	v: ['vTime', 'vHour', 'vWeather', 'vOlive', 'vSource', 'vMascot', 'vFloat', 'vInvisible', 'vSound', 'vVol', 'vQuality', 'vDetail', 'vRing'],
 	misskey: ['menuDisplay', 'navbarSub', 'titlebar', 'statusbar', 'dkWall', 'dkAlign', 'dkNav', 'dkMenu', 'dkGap', 'dkMain', 'dkWindow', 'dkSimple', 'dkSync'],
 };
@@ -181,8 +181,8 @@ describe('初期値', () => {
 });
 
 describe('ページ', () => {
-	test('付表の 44 の鍵が、定義とページの両方にあり、その UI の組に入る', () => {
-		expect(Object.values(KEYS).flat()).toHaveLength(44);
+	test('付表の 45 の鍵が、定義とページの両方にあり、その UI の組に入る', () => {
+		expect(Object.values(KEYS).flat()).toHaveLength(45);
 		// UI S の投稿フォームの位置（sFormPos）も持ち主はここだが、「投稿」にも添えるので defs/post.ts にある（post.test.ts で確かめる）
 		const defs = [...settingDefs.values()].filter(d => d.page === 'ui/each' && d.key !== 'sFormPos');
 		expect(defs.map(d => d.key).sort()).toEqual(Object.values(KEYS).flat().sort());
@@ -206,6 +206,26 @@ describe('ページ', () => {
 		await change('cExample', false);
 		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/ui-c/save')).toHaveLength(1);
 		expect([valueOf('cProgress'), valueOf('cExample')]).toEqual([true, false]);
+	});
+
+	test('UI S の組にも、Hataskey UI と共通の tabSwipe がある。UI S の初期値に戻すで一緒に戻る', async () => {
+		const sRows = JSON.stringify(groupsFor(page, 's').map(group => group.rows));
+		expect(sRows).toContain('"tabSwipe"');
+		const root = await mountRows('s');
+		expect(root.querySelector('[data-setting="tabSwipe"]')).not.toBeNull();
+		await change('tabSwipe', false);
+		await def('sReset').run!({ changer });
+		expect(mocks.os.confirm.mock.calls[0][0].text).toContain('1 件');
+		expect(valueOf('tabSwipe')).toBe(true);
+	});
+
+	test('UI C の「アニメーションを使う」は、ワークスペースの motion を保存する', async () => {
+		await page.onShown!('c');
+		await mountRows('c');
+		expect(valueOf('cMotion')).toBe(true);
+		await change('cMotion', false);
+		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/ui-c/save').map(([, body]) => body.motion)).toEqual([false]);
+		expect(valueOf('cMotion')).toBe(false);
 	});
 
 	test('どの UI の行も描ける', async () => {

@@ -18,7 +18,7 @@ vi.mock('@/store.js', () => ({ store: {} }));
 const { PREF_DEF } = await import('@/preferences/def.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { settingDefs } = await import('./catalog.js');
-const { accountKeyOwners, excludedPrefKeys, localKeyOwners, pendingPrefKeys } = await import('./coverage.js');
+const { accountKeyOwners, excludedPrefKeys, localKeyOwners, pendingPrefKeys, storeKeyOwners } = await import('./coverage.js');
 
 // 今の UI で保存先が違う項目は、UI を替えて全部の鍵を集める
 const defined = [...settingDefs.values()].flatMap(d => [...new Set(['simple', 'hataskey3', 'code', 'virtual', 'default'].flatMap(ui => {
@@ -84,4 +84,32 @@ test('端末の保存の鍵は、local-storage.ts の Keys と同じ', () => {
 test('移す予定の値に、外観・画面の構成・投稿・リアクションの値が残っていない', () => {
 	const moved = ['fontSize', 'hataFont.', 'emojiStyle', 'squareAvatars', 'showAvatarDecorations', 'simpleUi.glass', 'hataskeyUi3', 'useBlurEffect', 'weatherEffect.enabled', 'hataBranding', 'bannerDisplay', 'useEnterToSend', 'showFixedPostForm', 'keepCw', 'showPreview', 'enableQuickAddMfmFunction', 'emojiWordSuggest', 'reactionPicker', 'emojiPalettes', 'reactionsDisplaySize', 'simpleUi.topNav'];
 	expect(Object.keys(pendingPrefKeys).filter(key => moved.some(m => key.startsWith(m)))).toEqual([]);
+});
+
+/** store.ts の文から、この端末だけの鍵を読む（試しでは store.ts を読み込まないので、文で確かめる） */
+function deviceStoreKeys(source: string): string[] {
+	return [...source.matchAll(/^\t(\w+): \{\n\t\twhere: '(\w+)'/gm)].flatMap(([, key, where]) => where === 'device' ? [key] : []);
+}
+
+test('store.ts の端末の鍵は、storeKeyOwners と同じ。鍵を足せば、この試しが落ちる', () => {
+	const source = readFileSync('src/store.ts', 'utf8');
+	const keys = deviceStoreKeys(source);
+	expect(keys).toContain('realtimeMode');
+	expect(keys.filter(key => !(key in storeKeyOwners))).toEqual([]);
+	expect(Object.keys(storeKeyOwners).filter(key => !keys.includes(key))).toEqual([]);
+	// 足された鍵を見つけられること
+	const added = source.replace('\trealtimeMode: {', '\taddedForTest: {\n\t\twhere: \'device\',\n\t\tdefault: 0,\n\t},\n\trealtimeMode: {');
+	expect(deviceStoreKeys(added).filter(key => !(key in storeKeyOwners))).toEqual(['addedForTest']);
+});
+
+test('store.ts の端末の鍵の除外には理由があり、移す予定は 3 か 4 の段階を持つ', () => {
+	for (const [key, owner] of Object.entries(storeKeyOwners)) {
+		if ('excluded' in owner) expect(owner.excluded.trim(), key).not.toBe('');
+		if ('pending' in owner) expect([3, 4], key).toContain(owner.pending);
+	}
+});
+
+test('store.ts の端末の鍵を変える項目が、すべて定義にある', () => {
+	const owners = Object.values(storeKeyOwners).flatMap(owner => 'by' in owner ? [owner.by] : []);
+	expect(owners.filter(key => !settingDefs.has(key))).toEqual([]);
 });

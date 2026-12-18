@@ -41,6 +41,8 @@ export type SettingChanger = {
 	reset(def: SettingDef): Promise<void>;
 	/** まとめて初期値に戻す。知らせと「元に戻す」は 1 つ。失敗した物だけを、前の値に戻す */
 	resetAll(defs: readonly SettingDef[]): Promise<void>;
+	/** まとめて変える。知らせと「元に戻す」は 1 つ。失敗した物だけを、前の値に戻す。savedNotice は、保存できたときの知らせの名前と文（無ければ件数） */
+	changeAll(entries: readonly (readonly [SettingDef, unknown])[], savedNotice?: { label: string; message: string }): Promise<void>;
 	/** 今出ている通知だけを閉じる */
 	dismiss(): void;
 };
@@ -227,7 +229,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 	}
 
 	/** いくつもの項目の操作を続けて始めて、結果を 1 つの通知にまとめる */
-	async function runTogether(steps: readonly Step[]): Promise<void> {
+	async function runTogether(steps: readonly Step[], savedNotice?: { label: string; message: string }): Promise<void> {
 		clearItem(TOGETHER);
 		const id = ++lastOp;
 		const saves = new Map<number, { notice: SettingNotice; undo: Step }>();
@@ -256,8 +258,8 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 			remake = failure;
 			showFailed(TOGETHER, failed);
 		} else if (saves.size > 0) {
-			const label = saves.size === 1 ? [...saves.values()][0].notice.label : i18n.tsx._hata._settingsHub._save.count({ n: String(saves.size) });
-			showSaved(TOGETHER, { id, kind: 'saved', label, undo });
+			const label = savedNotice?.label ?? (saves.size === 1 ? [...saves.values()][0].notice.label : i18n.tsx._hata._settingsHub._save.count({ n: String(saves.size) }));
+			showSaved(TOGETHER, { id, kind: 'saved', label, message: savedNotice?.message, undo });
 		}
 		// 保存のあとの処理（applied）が投げた誤り。結果の知らせは、それと関わりなく出す
 		for (const result of results) {
@@ -306,18 +308,26 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		if (def.store != null) await change(def, def.store.initial());
 	}
 
-	async function resetAll(defs: readonly SettingDef[]): Promise<void> {
+	async function changeAll(entries: readonly (readonly [SettingDef, unknown])[], savedNotice?: { label: string; message: string }): Promise<void> {
 		const steps: Step[] = [];
-		for (const def of defs) {
+		for (const [def, value] of entries) {
 			const store: SettingStore<any> | null = def.store;
-			// ほかのサーバーに送信される項目は、「反映」を押すまで変えない
-			if (store == null || def.federated != null || def.resettable === false) continue;
-			const value = store.initial();
+			if (store == null) continue;
+			// ほかのサーバーに送信される項目は、change と同じく、ためるだけ
+			if (def.federated != null) {
+				staged.stage(def, value);
+				continue;
+			}
 			if (isSame(store.get(), value) || (def.confirm != null && !await def.confirm(value))) continue;
 			steps.push(report => run(def, store, () => store.set(value), value, 'change', report));
 		}
-		if (steps.length > 0) await runTogether(steps);
+		if (steps.length > 0) await runTogether(steps, savedNotice);
 	}
 
-	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, resetAll, dismiss };
+	async function resetAll(defs: readonly SettingDef[]): Promise<void> {
+		// ほかのサーバーに送信される項目は、「反映」を押すまで変えない
+		await changeAll(defs.flatMap(def => def.store == null || def.federated != null || def.resettable === false ? [] : [[def, def.store.initial()] as const]));
+	}
+
+	return { notice, revision, saving, valueOf: staged.valueOf, change, applyStaged, reset, resetAll, changeAll, dismiss };
 }

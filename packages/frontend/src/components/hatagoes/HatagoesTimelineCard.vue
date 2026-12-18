@@ -65,7 +65,7 @@ import HatagoesProfilePanel from '@/components/hatagoes/HatagoesProfilePanel.vue
 import { basicTimelineIconClass } from '@/timelines.js';
 import { DI } from '@/di.js';
 import { $i } from '@/i.js';
-import { prefer } from '@/preferences.js';
+import { horizontalSwipeEnabled } from '@/utility/horizontal-swipe-preference.js';
 import { useRouter } from '@/router.js';
 import type { Router } from '@/router.js';
 import { hataProfileAcctFromPath } from '@/utility/hatask-home-layout.js';
@@ -181,7 +181,8 @@ provide(DI.router, columnRouter);
 let swipeOrigin: { x: number; y: number } | null = null;
 
 function swipeStart(event: PointerEvent): void {
-	swipeOrigin = prefer.s.enableHorizontalSwipe && event.pointerType !== 'mouse' ? { x: event.clientX, y: event.clientY } : null;
+	// 旗鯖fork: Hataskey UI と UI S は、この端末の値（設定の「スワイプでタブを切り替え」）を見る
+	swipeOrigin = horizontalSwipeEnabled.value && event.pointerType !== 'mouse' ? { x: event.clientX, y: event.clientY } : null;
 }
 
 function cancelSwipe(): void { swipeOrigin = null; }

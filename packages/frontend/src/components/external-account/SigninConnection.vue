@@ -107,7 +107,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<section class="connection-card" :aria-labelledby="othersTitleId">
 		<h2 :id="othersTitleId" ref="othersTitle" class="connection-section" tabindex="-1"><i class="ti ti-key" aria-hidden="true"></i>{{ copy.othersTitle }}</h2>
 		<div v-for="item in others" :key="item.label" class="connection-row"><span><strong>{{ item.label }}</strong><small>{{ item.sub }}</small></span><span class="connection-value">{{ item.value }}</span></div>
-		<div class="connection-actions"><MkA class="hy-secondary" to="/settings/security">{{ copy.openSecurity }}<i class="ti ti-arrow-right" aria-hidden="true"></i></MkA></div>
+		<div class="connection-actions"><MkA class="hy-secondary" :to="securityPath">{{ copy.openSecurity }}<i class="ti ti-arrow-right" aria-hidden="true"></i></MkA></div>
 	</section>
 </div>
 </template>
@@ -137,6 +137,13 @@ type Show = Misskey.Endpoints['hata/concrnt/signin/show']['res'];
 type LinkStatus = Misskey.Endpoints['hata/concrnt/signin/link-status']['res'];
 type Step = 'idle' | 'password' | 'waiting' | 'expired' | 'denied' | 'confirm' | 'taken' | 'move' | 'handoff' | 'unlink';
 type FormStep = Extract<Step, 'password' | 'handoff' | 'unlink'>;
+
+// 旗鯖fork: 「セキュリティを開く」の行き先。新しい設定画面のパネルは、新しい画面のページを渡す
+withDefaults(defineProps<{
+	securityPath?: string;
+}>(), {
+	securityPath: '/settings/security',
+});
 
 const INCORRECT_PASSWORD = '932c904e-9460-45b7-9ce6-7ed33be7eb2c';
 const INCORRECT_TOTP = 'cdf1235b-ac71-46d4-a3a6-84ccce48df6f';

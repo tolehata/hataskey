@@ -26,7 +26,8 @@ let failed = 0;
 /** サーバーへの保存を待っているか、通信中 */
 export const serverSaving = computed(() => running.value > 0);
 
-async function counted(write: () => Promise<void>): Promise<void> {
+/** サーバーへの保存を数える（serverSaving・finishSaving）。数えたい書き込みを包む */
+export async function counted(write: () => Promise<void>): Promise<void> {
 	running.value++;
 	try {
 		await write();

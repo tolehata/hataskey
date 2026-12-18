@@ -108,8 +108,11 @@ describe('searchSettings', () => {
 	});
 });
 
-test('どの項目にも、ページの中の場所がある', () => {
-	expect([...settingPlaces.keys()].sort()).toEqual([...settingDefs.keys()].sort());
+/** 保存せず、書き出し・読み込みの確認の中で聞くスイッチ。ページに行が無いので、場所も無い */
+const ASKED_IN_DIALOG = ['impReplies', 'expNoMute', 'expNoIdle'];
+
+test('どの項目にも、ページの中の場所がある（確認の中で聞く 3 つを除く）', () => {
+	expect([...settingPlaces.keys()].sort()).toEqual([...settingDefs.keys()].filter(key => !ASKED_IN_DIALOG.includes(key)).sort());
 	for (const [key, { page, category }] of settingPlaces) {
 		expect(page.path, key).toBe(settingDefs.get(key)!.page);
 		expect(category.pages).toContain(page);

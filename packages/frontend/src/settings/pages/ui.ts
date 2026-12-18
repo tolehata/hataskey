@@ -154,7 +154,11 @@ const each: SettingPage = {
 				},
 			}],
 		}, {
-			as: 'tiles', items: [{ key: 'sLive', icon: 'ti ti-bolt', label: i18n.ts._hata._hataskeyUi3.realtime }],
+			as: 'tiles', items: [
+				{ key: 'sLive', icon: 'ti ti-bolt', label: i18n.ts._hata._hataskeyUi3.realtime },
+				// Hataskey UI の組にもある、この端末の値
+				{ key: 'tabSwipe', icon: 'ti ti-arrows-horizontal', label: short.tabSwipe },
+			],
 		}],
 	}, {
 		ui: 's', title: i18n.ts.postForm,
@@ -177,6 +181,7 @@ const each: SettingPage = {
 			as: 'tiles', items: [
 				{ key: 'cProgress', icon: 'ti ti-progress', label: short.cProgress },
 				{ key: 'cExample', icon: 'ti ti-bulb', label: short.cExample },
+				{ key: 'cMotion', icon: 'ti ti-transform' },
 			],
 		}],
 	}, {

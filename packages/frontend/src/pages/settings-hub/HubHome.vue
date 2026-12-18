@@ -8,9 +8,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.root">
 	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
 	<SetSearch :class="$style.search" @select="def => emit('select', def)"/>
-	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice @click="emit('go', hubPath('account', 'security', 'email'))">
+	<!-- 案内の帯は、メールと自動バックアップの 2 つまで -->
+	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice="email" @click="emit('go', hubPath('account', 'security', 'email'))">
 		<i class="ti ti-mail-exclamation" aria-hidden="true"></i><span>{{ i18n.ts._hata._settingsHub._frame.emailMissing }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i>
 	</button>
+	<div v-if="backupSuggested" :class="[$style.notice, $style.backup]" role="group" data-hub-notice="backup">
+		<i class="ti ti-cloud-upload" aria-hidden="true"></i><span>{{ i18n.ts._preferencesBackup.autoPreferencesBackupIsNotEnabledForThisDevice }}</span>
+		<div :class="$style.actions">
+			<button type="button" class="_button" :class="$style.action" data-backup-enable @click="enableAutoBackup()">{{ i18n.ts.enable }}</button>
+			<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
+		</div>
+	</div>
 	<div :class="$style.categories">
 		<button
 			v-for="category in settingCategories"
@@ -39,7 +47,9 @@ import SetSearch from '@/components/settings-hub/SetSearch.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
+import { enableAutoBackup } from '@/preferences/utility.js';
 import { settingCategories } from '@/settings/catalog.js';
+import { store } from '@/store.js';
 
 const emit = defineEmits<{
 	go: [path: string];
@@ -50,6 +60,14 @@ const emit = defineEmits<{
 
 /** パスワードを忘れると、メールが無ければ戻れない */
 const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.email == null || !$i.emailVerified));
+
+/** この端末で設定の自動バックアップが無効で、案内をスキップしていないとき */
+const backupSuggested = computed(() => $i != null && !store.r.enablePreferencesAutoCloudBackup.value && store.r.showPreferencesAutoCloudBackupSuggestion.value);
+
+/** 案内を、この端末では二度と出さない（自動バックアップは、設定から手動でオンにできる） */
+function skipAutoBackup(): void {
+	void store.set('showPreferencesAutoCloudBackupSuggestion', false);
+}
 </script>
 
 <style lang="scss" module>
@@ -98,6 +116,37 @@ const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.em
 	> i:last-child {
 		color: var(--hl-muted);
 		font-size: 17px;
+	}
+}
+
+.backup {
+	flex-wrap: wrap;
+	cursor: default;
+
+	// 文が細くなるときは、ボタンを文の下に回す。文は語の途中で折らない
+	> span {
+		flex: 1 1 16em;
+		overflow-wrap: normal;
+		text-wrap: pretty;
+	}
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	gap: 4px;
+	margin-left: auto;
+
+	> .action {
+		@include hub.control;
+
+		flex: none;
+		min-height: 32px;
+		padding: 0 12px;
+		border-radius: 16px;
+		color: var(--hl-accent);
+		font-size: 13px;
+		font-weight: 700;
 	}
 }
 

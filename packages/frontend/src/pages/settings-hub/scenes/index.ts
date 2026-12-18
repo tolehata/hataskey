@@ -18,6 +18,9 @@ type SceneSource = Pick<SettingScene, 'props'> & {
 const loadNotes = () => import('./NoteScene.vue');
 const loadProfile = () => import('./ProfileScene.vue');
 const loadUi = () => import('./UiScene.vue');
+const loadMotion = () => import('./MotionScene.vue');
+const loadLink = () => import('./LinkScene.vue');
+const loadStorage = () => import('./StorageScene.vue');
 
 /** ヒーローの見本。ノートの部品は大きいので、出すときに読み込む */
 export const scenes: Record<SettingSceneId, SceneSource> = {
@@ -48,4 +51,20 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	parts: { load: loadUi, props: { page: 'parts' } },
 	postForm: { load: () => import('./PostFormScene.vue') },
 	picker: { load: () => import('./PickerScene.vue') },
+	receive: { load: () => import('./ReceiveScene.vue') },
+	toast: { load: () => import('./ToastScene.vue') },
+	push: { load: () => import('./PushScene.vue') },
+	sound: { load: () => import('./SoundScene.vue') },
+	hata: { load: () => import('./HataScene.vue') },
+	motion: { load: loadMotion, props: { part: 'motion' } },
+	control: { load: loadMotion, props: { part: 'control' } },
+	lang: { load: loadMotion, props: { part: 'lang' } },
+	data: { load: () => import('./DataScene.vue') },
+	linkApi: { load: loadLink, props: { part: 'api' } },
+	linkExt: { load: loadLink, props: { part: 'ext' } },
+	linkHata: { load: loadLink, props: { part: 'hata' } },
+	dataDrive: { load: loadStorage, props: { part: 'drive' } },
+	dataBackup: { load: loadStorage, props: { part: 'backup' } },
+	dataExport: { load: loadStorage, props: { part: 'export' } },
+	dataCache: { load: loadStorage, props: { part: 'cache' } },
 };

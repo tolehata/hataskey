@@ -42,7 +42,7 @@ export async function loadUiC(): Promise<void> {
 }
 
 /** 使えるときだけ変えられる。ワークスペースがまだ無い間は、既定のオン */
-export function uiC(field: 'showWidgets' | 'showProgress' | 'showExamples'): SettingStore<boolean> {
+export function uiC(field: 'showWidgets' | 'showProgress' | 'showExamples' | 'motion'): SettingStore<boolean> {
 	const store = serverStore<boolean>({
 		read: () => (uiCModule.value?.workspace.value ?? saved.value)?.[field] ?? true,
 		write: async value => {

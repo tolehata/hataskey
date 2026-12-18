@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 			<template v-else-if="choosing">
 				<p class="connection-description">{{ accountCopy.introduction }}</p>
-				<fieldset ref="serverChoices" class="connection-servers" :disabled="linking">
+				<fieldset ref="serverChoices" class="connection-servers" :disabled="linking || starting">
 					<legend class="connection-field">{{ accountCopy.destination }}</legend>
 					<label v-for="option in hostOptions" :key="option.value" class="connection-server-choice" :data-active="selectedHost === option.value || undefined">
 						<input v-model="selectedHost" type="radio" :name="serverGroup" :value="option.value"/>
@@ -40,8 +40,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</fieldset>
 				<p class="connection-description">{{ accountCopy.chooseServer }}</p>
 				<div class="connection-actions">
-					<button type="button" class="hy-primary" :disabled="linking || !selectedHost" @click="startMiAuth"><i class="ti ti-link" aria-hidden="true"></i>{{ linking ? accountCopy.linking : accountCopy.linkAction }}</button>
-					<button type="button" class="hy-secondary" :disabled="linking" @click="choosing = false">{{ accountCopy.cancel }}</button>
+					<button type="button" class="hy-primary" :disabled="linking || starting || !selectedHost" @click="onStartMiAuth"><i class="ti ti-link" aria-hidden="true"></i>{{ linking ? accountCopy.linking : accountCopy.linkAction }}</button>
+					<button type="button" class="hy-secondary" :disabled="linking || starting" @click="choosing = false">{{ accountCopy.cancel }}</button>
 				</div>
 			</template>
 			<div v-else class="connection-actions"><button ref="linkButton" type="button" class="hy-primary" @click="choosing = true"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
@@ -103,9 +103,10 @@ import type { ExternalServerInfo } from '@/utility/external-server-info.js';
 import { prefer } from '@/preferences.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import * as os from '@/os.js';
-import { genId } from '@/utility/id.js';
 import { hostname } from '@@/js/config.js';
-import { getExternalFavoriteEmojis, setExternalFavoriteEmojis, removeExternalFavoriteEmoji, getExternalCustomEmojis, clearExternalEmojiCache, isAllowedExternalHost } from '@/utility/external-api.js';
+import { getExternalFavoriteEmojis, setExternalFavoriteEmojis, removeExternalFavoriteEmoji, getExternalCustomEmojis, clearExternalEmojiCache } from '@/utility/external-api.js';
+// 旗鯖fork: 連携を始める処理と戻りの処理は、新しい設定画面からも使うので utility に移した
+import { completeMiAuth, HATASABA_HOST, MIAUTH_CALLBACK_DEFAULT, startMiAuth } from '@/utility/external-miauth.js';
 import type { ExternalCustomEmoji } from '@/utility/external-api.js';
 import { i18n } from '@/i18n.js';
 import '@/components/concrnt/concrnt-ui.css';
@@ -113,6 +114,9 @@ import '@/components/concrnt/concrnt-ui.css';
 // 旗鯖fork: Misskey との連携の設定を 1 枚のカードにした。処理は外部アカウント連携のページにあったものをそのまま移している。
 const props = defineProps<{
 	section: ConnectionTab;
+	// 旗鯖fork: 連携のあとに戻ってくる道筋と、相手のサーバーへ移る前に片付けること（新しい設定画面が渡す）
+	callbackPath?: string;
+	beforeLeave?: () => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -122,7 +126,6 @@ const emit = defineEmits<{
 const accountCopyX = i18n.tsx._hata._externalAccount;
 const MkExternalReactionPicker = defineAsyncComponent(() => import('@/components/MkExternalReactionPicker.vue'));
 const accountCopy = i18n.ts._hata._externalAccount;
-const accountCopyx = i18n.tsx._hata._externalAccount;
 const id = useId();
 const titleId = `${id}-title`;
 const serverGroup = `${id}-server`;
@@ -160,6 +163,8 @@ async function onDisableNotifToastChange() {
 }
 
 const linking = ref(false);
+// 旗鯖fork: 押してから移ると決まるまで（免責の確認と、新しい設定画面の beforeLeave の間）、もう一度押せないようにする
+const starting = ref(false);
 // 旗鯖fork: 「連携する」を押したときだけ接続先の選択を開く。
 const choosing = ref(false);
 
@@ -184,7 +189,7 @@ const headSub = computed(() => {
 
 // ===== 接続先候補 =====
 // 現在のインスタンスに応じて、接続先候補を動的に生成
-const HATACHI_2 = 'misskey.hatachanoima.net';
+const HATACHI_2 = HATASABA_HOST;
 // 旗鯖fork: 外部サーバー(旗鯖以外。接続先の規約が適用される)
 const LES_REQUIN = 'mi.les-requin.net';
 const KIGOTEI = 'ddoskey.com';
@@ -251,11 +256,6 @@ watch(choosing, open => {
 	else linkButton.value?.focus();
 }, { flush: 'post' });
 
-// 選択中のホストが旗鯖かどうか
-function isHataSaba(host: string): boolean {
-	return host === HATACHI_2;
-}
-
 // ===== 有効化トグル =====
 async function onToggleEnabled(newValue: boolean) {
 	if (newValue) {
@@ -266,55 +266,13 @@ async function onToggleEnabled(newValue: boolean) {
 }
 
 // ===== MiAuth =====
-async function startMiAuth() {
-	const host = selectedHost.value;
-	if (!host || !isAllowedExternalHost(host)) return;
-
-	// 接続先に応じた免責事項ポップアップを表示
-	if (isHataSaba(host)) {
-		// 旗鯖同士の場合
-		const { canceled, result } = await os.actions({
-			type: 'info',
-			title: accountCopy.hataLinkTitle,
-			text: accountCopy.hataLinkDescription,
-			actions: [
-				{ value: 'ok', text: accountCopy.startLink, primary: true },
-				{ value: 'cancel', text: accountCopy.cancel },
-			],
-		});
-		if (canceled || result === 'cancel') return;
-	} else {
-		// 旗鯖以外の外部サーバーの場合
-		const { canceled, result } = await os.actions({
-			type: 'warning',
-			title: accountCopy.externalDisclaimerTitle,
-			text: accountCopyx.externalDisclaimer({ host }),
-			actions: [
-				{ value: 'ok', text: accountCopy.understoodStart, primary: true },
-				{ value: 'cancel', text: accountCopy.notNow },
-			],
-		});
-		if (canceled || result === 'cancel') return;
-	}
-
-	linking.value = true;
-
+async function onStartMiAuth() {
+	if (starting.value) return;
+	starting.value = true;
 	try {
-		const sessionId = genId();
-		const callbackUrl = `${window.location.origin}/settings/external-account?miauth=${sessionId}`;
-		const permissions = ['read:account', 'read:following', 'write:notes', 'write:reactions', 'read:notifications'].join(',');
-
-		const miAuthUrl = `https://${host}/miauth/${sessionId}?name=${encodeURIComponent(accountCopy.miAuthApplicationName)}&callback=${encodeURIComponent(callbackUrl)}&permission=${permissions}`;
-
-		localStorage.setItem('miauth_session', sessionId);
-		localStorage.setItem('miauth_host', host);
-
-		externalHost.value = host;
-		window.location.href = miAuthUrl;
-	} catch (err) {
-		console.error('MiAuth error:', err);
-		os.alert({ type: 'error', text: accountCopy.startFailed });
-		linking.value = false;
+		if (await startMiAuth(selectedHost.value, props.callbackPath ?? MIAUTH_CALLBACK_DEFAULT, props.beforeLeave)) linking.value = true;
+	} finally {
+		starting.value = false;
 	}
 }
 
@@ -400,59 +358,13 @@ function addExtFavEmojiFromPicker(ev: MouseEvent) {
 // MiAuthコールバック処理
 async function handleMiAuthCallback() {
 	const url = new URL(window.location.href);
-	const sessionParam = url.searchParams.get('miauth');
-
-	if (!sessionParam) return;
-
-	const savedSession = localStorage.getItem('miauth_session');
-	const savedHost = localStorage.getItem('miauth_host');
-
-	if (!savedSession || !savedHost || sessionParam !== savedSession || !isAllowedExternalHost(savedHost)) {
-		console.error('Invalid MiAuth session');
-		localStorage.removeItem('miauth_session');
-		localStorage.removeItem('miauth_host');
-		return;
-	}
+	if (!url.searchParams.has('miauth')) return;
+	const query = new URLSearchParams(url.search);
 
 	url.searchParams.delete('miauth');
 	window.history.replaceState({}, '', url.toString());
 
-	try {
-		const res = await window.fetch(`https://${savedHost}/api/miauth/${savedSession}/check`, {
-			method: 'POST',
-		});
-
-		if (!res.ok) {
-			throw new Error('Failed to verify MiAuth');
-		}
-
-		const data = await res.json();
-
-		if (!data.ok || !data.token || !data.user) {
-			throw new Error('Invalid MiAuth response');
-		}
-
-		externalHost.value = savedHost;
-		externalToken.value = data.token;
-		externalUserId.value = data.user.id;
-		externalUsername.value = data.user.username;
-		externalAvatarUrl.value = data.user.avatarUrl ?? null;
-		// 旗鯖fork: 連携が済んだので、利用もオンにする（失敗・途中でやめたときは変えない）。
-		externalEnabled.value = true;
-
-		localStorage.removeItem('miauth_session');
-		localStorage.removeItem('miauth_host');
-
-		// 外部TL同意をサーバーに記録
-		prefer.commit('hataConsent.externalTl', true);
-		prefer.commit('hataConsent.externalTlDate', new Date().toISOString());
-		misskeyApi('hata/consent/update', { type: 'externalTl', agree: true }).catch(console.error);
-
-		os.success();
-	} catch (err) {
-		console.error('MiAuth callback error:', err);
-		os.alert({ type: 'error', text: accountCopy.completeFailed });
-	}
+	await completeMiAuth(query);
 }
 
 // 旗鯖fork: どのタブでも置き続けるので、MiAuth の受け取りと同意の記録はここで行う。
