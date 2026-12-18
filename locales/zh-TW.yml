@@ -3494,6 +3494,9 @@ _qr:
   raw: "文字"
   mfm: "MFC"
 _hata:
+  _emailDigest:
+    lockedByRole: "您的角色無法使用此類郵件。"
+    schedule: "未讀通知將於 8:00、12:00、20:00（日本時間）彙整寄送"
   _hatabo:
     privateNoteUnavailable: "HATabo 不支援僅自己可見的貼文或轉發。未變更可見範圍，也未送出。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"

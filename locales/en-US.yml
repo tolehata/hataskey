@@ -4064,6 +4064,9 @@ _deliveryTargetControl:
 
 # Hataskey-specific features. Hanaawase and earthquake/tsunami features are intentionally excluded.
 _hata:
+  _emailDigest:
+    lockedByRole: "Your role does not allow this kind of email."
+    schedule: "Unread notifications are sent together at 8:00, 12:00 and 20:00 (JST)."
   _hatabo:
     privateNoteUnavailable: "HATabo cannot post or renote for your eyes only. Nothing was sent and the audience was not changed."
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"

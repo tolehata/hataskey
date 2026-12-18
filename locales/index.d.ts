@@ -15682,6 +15682,16 @@ export interface Locale extends ILocale {
         "hasDeliveryTargets": string;
     };
     "_hata": {
+        "_emailDigest": {
+            /**
+             * この種類のメールは、ロールで使えません
+             */
+            "lockedByRole": string;
+            /**
+             * 未読の通知を 8:00・12:00・20:00（日本時間）にまとめて送ります
+             */
+            "schedule": string;
+        };
         "_hatabo": {
             /**
              * HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。

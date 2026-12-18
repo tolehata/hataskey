@@ -4215,6 +4215,9 @@ _deliveryTargetControl:
 
 # 旗鯖独自機能の翻訳。地震津波機能は翻訳対象外。
 _hata:
+  _emailDigest:
+    lockedByRole: "この種類のメールは、ロールで使えません"
+    schedule: "未読の通知を 8:00・12:00・20:00（日本時間）にまとめて送ります"
   _hatabo:
     privateNoteUnavailable: "HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"
