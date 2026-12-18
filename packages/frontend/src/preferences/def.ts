@@ -169,6 +169,10 @@ export const PREF_DEF = definePreferences({
 	syncDeviceDarkMode: {
 		default: true,
 	},
+	// 旗鯖fork(2026-12-19): Misskey のテーマを Hataskey のテーマに変換するとき、読みやすさ（文字と背景の差）を自動で調整する
+	themeReadableFix: {
+		default: true,
+	},
 	defaultNoteVisibility: {
 		default: 'public' as (typeof Misskey.noteVisibilities)[number],
 	},

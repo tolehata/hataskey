@@ -4,21 +4,27 @@
  */
 
 import { currentUiId } from '../current-ui.js';
-import { account, local } from '../server-stores.js';
+import { account, local, pizzax } from '../server-stores.js';
+import { prefSync } from '../pref-sync.js';
+import { themeMisskeyLocked, themeSource } from '../theme-source.js';
+import type { ThemeSource } from '../theme-source.js';
 import { staged } from '../staged.js';
 import { pref, prefNot, prefPair } from '../stores.js';
 import { applyTextLook, saveFontSize } from '../text-look.js';
 import { withCaution } from '../caution.js';
 import { panel, setting, words } from './define.js';
-import type { PrefKey, SettingDef, SettingStore } from '../types.js';
+import type { PrefKey, SettingDef, SettingRunContext, SettingStore } from '../types.js';
 import type { DefaultValues } from '@/preferences/manager.js';
 import type { HataFontId } from '@/scripts/hata-font-manager.js';
+import type { Theme } from '@/theme.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
 import { DEFAULT_HATA_FONT_ID, resolveHataFontId } from '@/scripts/hata-font-manager.js';
 import { federationAvatarShapeUpdate } from '@/utility/federation-avatar-shape.js';
+import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
+import { commitSchemeTheme } from '@/theme/theme-entry.js';
 
 // 「外観」の項目。ページの中の並びと絵は pages/look.ts
 
@@ -27,6 +33,123 @@ const names = copy._items;
 const options = copy._options;
 const aliases = copy._aliases;
 const custom = i18n.ts._hata._customSettings;
+
+// #region テーマ
+const themeCopy = i18n.ts._hata._settingsHub._theme;
+
+export type DarkModeChoice = 'light' | 'dark' | 'auto';
+
+const deviceSync = pref('syncDeviceDarkMode');
+const darkModeOn = pizzax('darkMode');
+
+/** 明るさ。「自動」は以前の「デバイスのダークモードと同期する」 */
+const darkMode: SettingStore<DarkModeChoice> = {
+	get: () => deviceSync.get() ? 'auto' : darkModeOn.get() ? 'dark' : 'light',
+	set: async value => {
+		await deviceSync.set(value === 'auto');
+		await darkModeOn.set(value === 'auto' ? isDeviceDarkmode() : value === 'dark');
+	},
+	reset: () => darkMode.set(darkMode.initial()),
+	initial: () => 'auto',
+	snapshot: () => {
+		const restores = [deviceSync.snapshot(), darkModeOn.snapshot()];
+		return async () => {
+			for (const restore of restores) await restore();
+		};
+	},
+	prefKeys: deviceSync.prefKeys,
+};
+
+/** ライト・ダークで使うテーマ。選ぶのは、引き継いだかどうかで変換する入口（theme-entry.ts）を通す */
+function schemeTheme(scheme: 'light' | 'dark'): SettingStore<Theme | null> {
+	const key = scheme === 'light' ? 'lightTheme' : 'darkTheme';
+	const self: SettingStore<Theme | null> = {
+		get: () => prefer.r[key].value,
+		set: async theme => { commitSchemeTheme(scheme, theme); },
+		reset: () => self.set(null),
+		initial: () => null,
+		snapshot: () => {
+			const before = prefer.s[key];
+			return async () => { prefer.commit(key, before); };
+		},
+		prefKeys: [key],
+	};
+	return self;
+}
+
+const themeSourceStore = local<ThemeSource>({
+	read: () => themeSource.value,
+	write: value => { themeSource.value = value; },
+	initial: 'hataskey',
+});
+
+async function openPath(path: string, context?: SettingRunContext): Promise<void> {
+	(context?.router ?? (await import('@/router.js')).mainRouter).pushByPath(path);
+}
+
+const themeSync = prefSync('themes');
+
+const theme: SettingDef[] = [
+	setting<DarkModeChoice>({
+		key: 'darkMode', page: 'look/theme', label: themeCopy.darkMode, kind: 'segment',
+		store: darkMode,
+		options: [{ value: 'light', label: i18n.ts.light }, { value: 'dark', label: i18n.ts.dark }, { value: 'auto', label: i18n.ts.auto }],
+		aliases: words(themeCopy._aliases.darkMode, i18n.ts.syncDeviceDarkMode, 'dark mode light brightness'),
+	}),
+	setting<ThemeSource>({
+		// どの一覧を見るかのタブ。保存しない
+		key: 'themeSource', page: 'look/theme', label: themeCopy.source, kind: 'custom', origin: 'hataskey', resettable: false,
+		store: themeSourceStore,
+		aliases: words(themeCopy._aliases.source, 'theme type source'),
+	}),
+	setting<Theme | null>({
+		key: 'themeLight', page: 'look/theme', label: themeCopy.lightList, kind: 'custom',
+		store: schemeTheme('light'),
+		when: () => !themeMisskeyLocked.value,
+		aliases: words(themeCopy._aliases.light, i18n.ts.themeForLightMode, 'light theme'),
+	}),
+	setting<Theme | null>({
+		key: 'themeDark', page: 'look/theme', label: themeCopy.darkList, kind: 'custom',
+		store: schemeTheme('dark'),
+		when: () => !themeMisskeyLocked.value,
+		aliases: words(themeCopy._aliases.dark, i18n.ts.themeForDarkMode, 'dark theme'),
+	}),
+	setting<boolean>({
+		// Hataskey のテーマは変換しないので、ほかのタブでだけ出す
+		key: 'themeFix', page: 'look/theme', label: themeCopy.readableFix, kind: 'switch', origin: 'hataskey',
+		store: pref('themeReadableFix'),
+		when: () => themeSource.value !== 'hataskey' && !themeMisskeyLocked.value,
+		aliases: words(themeCopy._aliases.readableFix, 'contrast readable'),
+	}),
+	setting({
+		key: 'themeMake', page: 'look/theme', label: themeCopy.make, kind: 'action', store: null, resettable: false,
+		aliases: words(themeCopy._aliases.make, i18n.ts._theme.make, 'theme editor make'),
+		run: context => openPath('/theme-editor', context),
+	}),
+	setting({
+		key: 'themeInstall', page: 'look/theme', label: themeCopy.install, kind: 'nav', store: null,
+		aliases: words(themeCopy._aliases.install, i18n.ts._theme.install, 'theme install code'),
+		panel: panel(() => import('@/pages/settings-hub/panels/ThemeInstallPanel.vue')),
+	}),
+	setting({
+		// 消すのはパネルの中で 1 つずつ。初期値に戻す（すべて消す）は出さない
+		key: 'themeManage', page: 'look/theme', label: themeCopy.manage, kind: 'nav', resettable: false,
+		store: pref('themes'),
+		aliases: words(themeCopy._aliases.manage, i18n.ts._theme.manage, 'theme manage'),
+		panel: panel(() => import('@/pages/settings-hub/panels/ThemeManagePanel.vue')),
+	}),
+	setting({
+		key: 'themeExplore', page: 'look/theme', label: themeCopy.explore, kind: 'action', store: null, resettable: false,
+		aliases: words(themeCopy._aliases.explore, i18n.ts._theme.explore, 'theme explore find'),
+		run: async () => { window.open('https://assets.misskey.io/theme/list', '_blank', 'noopener,noreferrer'); },
+	}),
+	setting<boolean>({
+		key: 'themeSync', page: 'look/theme', label: themeCopy.sync, kind: 'switch', resettable: false,
+		...themeSync,
+		aliases: words(themeCopy._aliases.sync, i18n.ts.syncBetweenDevices, 'sync devices theme'),
+	}),
+];
+// #endregion
 
 // #region 文字とアイコン
 /** フォントの「システム」は、端末だけの値（以前の「システムのデフォルトのフォントを使う」）と、フォントの選択の 2 か所にある */
@@ -333,4 +456,4 @@ const cp: SettingDef[] = [
 ];
 // #endregion
 
-export const lookDefs: readonly SettingDef[] = [...text, ...effect, ...hata, ...cp];
+export const lookDefs: readonly SettingDef[] = [...theme, ...text, ...effect, ...hata, ...cp];

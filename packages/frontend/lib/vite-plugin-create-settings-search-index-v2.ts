@@ -841,6 +841,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'旧preferenceから端末local keyへ移行済みの互換フラグ', ['src/boot/common.ts']);
 	add('preference', keys('enableLongPressOpenAccountMenu'), 'deprecated',
 		'現行UI・runtime参照がない旧表示操作の互換値', ['src/preferences/def.ts']);
+	// 旗鯖fork(2026-12-19): 新しい設定画面（外観 › テーマ）だけで変える値。以前の設定画面には出さない
+	add('preference', keys('themeReadableFix'), 'runtime',
+		'テーマの引き継ぎで Misskey のテーマを変換するときの読みやすさの調整。新しい設定画面の外観 › テーマで変える', ['src/theme/theme-entry.ts', 'src/settings/defs/look.ts']);
 	add('preference', keys('enableWidgetsArea'), 'runtime',
 		'設定画面からは廃止されたが、通常UIのwidget領域表示を決めるruntime値', ['src/ui/universal.vue']);
 	add('preference', keys('deck.profile'), 'runtime',

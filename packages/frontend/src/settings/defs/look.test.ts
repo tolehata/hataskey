@@ -46,6 +46,10 @@ const { createSettingChanger, settingChangerKey } = await import('../change.js')
 const { staged } = await import('../staged.js');
 const { applyTextLook } = await import('../text-look.js');
 const { i18n } = await import('@/i18n.js');
+const { store } = await import('@/store.js');
+const { themeMoved } = await import('@/theme/theme-moved.js');
+const { resetThemeSource, themeSource } = await import('../theme-source.js');
+const { hataBuiltinTheme } = await import('@/theme/hata-builtin-themes.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
 
 const server = createAccountServer();
@@ -53,6 +57,7 @@ holder.server = server;
 
 // 付表の「外観」（テーマを除く）
 const KEYS: Record<string, string[]> = {
+	'look/theme': ['darkMode', 'themeSource', 'themeLight', 'themeDark', 'themeFix', 'themeMake', 'themeInstall', 'themeManage', 'themeExplore', 'themeSync'],
 	'look/text': ['fontSize', 'font', 'fontUpload', 'boldFont', 'squareAvatars', 'avatarDeco', 'emojiStyle'],
 	'look/effect': ['blur', 'blurModal', 'glass', 'glassOpacity', 'sGlass', 'seasonal'],
 	'look/hata': ['hatakyuIcon', 'widgetBorder', 'weatherFx', 'weatherFxLen', 'bgAt'],
@@ -101,14 +106,14 @@ function keysInRows(rows: readonly SettingRow[]): string[] {
 describe('項目の並び', () => {
 	const category = settingCategories.find(c => c.id === 'look')!;
 
-	test('付表の外観（テーマを除く）の 23 の鍵が、定義とページの両方にある', () => {
+	test('付表の外観の 33 の鍵が、定義とページの両方にある', () => {
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
 		for (const [path, keys] of Object.entries(KEYS)) {
 			expect([...settingDefs.values()].filter(d => d.page === path).map(d => d.key).sort(), path).toEqual([...keys].sort());
 			expect(pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).sort(), path).toEqual([...keys].sort());
 			for (const key of keys) expect(hasRowOf(category, pageOf(path)!, key), key).toBe(true);
 		}
-		expect(Object.values(KEYS).flat()).toHaveLength(23);
+		expect(Object.values(KEYS).flat()).toHaveLength(33);
 	});
 
 	test('四角形のアイコンは、「ノートの表示」にも添える', () => {
@@ -124,6 +129,73 @@ describe('項目の並び', () => {
 		await change('blurModal', true);
 		await change('blur', false);
 		expect(isSettingShown(def('modalDim'))).toBe(false);
+	});
+});
+
+describe('テーマ', () => {
+	const misskeyDark = { id: 'mine-dark', name: 'mine', author: 'x', base: 'dark' as const, props: { accent: '#ff8800' } };
+
+	afterEach(() => {
+		themeMoved.value = false;
+		resetThemeSource();
+	});
+
+	test('明るさの「自動」は端末に合わせ、ライト・ダークを選ぶと合わせない', async () => {
+		await change('darkMode', 'dark');
+		expect(prefer.s.syncDeviceDarkMode).toBe(false);
+		expect(store.s.darkMode).toBe(true);
+		expect(valueOf('darkMode')).toBe('dark');
+		await change('darkMode', 'auto');
+		expect(prefer.s.syncDeviceDarkMode).toBe(true);
+		expect(valueOf('darkMode')).toBe('auto');
+		await change('darkMode', 'light');
+		expect(prefer.s.syncDeviceDarkMode).toBe(false);
+		expect(store.s.darkMode).toBe(false);
+	});
+
+	test('picking a theme goes through the entry', async () => {
+		await change('themeDark', misskeyDark);
+		expect(prefer.s.darkTheme).toEqual(misskeyDark);
+		themeMoved.value = true;
+		await change('themeDark', { ...misskeyDark, id: 'other-dark' });
+		expect(prefer.s.darkTheme!.id).toBe('moved-other-dark');
+		expect(prefer.s.themes.map(t => t.id)).toContain('moved-other-dark');
+	});
+
+	test('readable fix only outside Hataskey', () => {
+		themeSource.value = 'hataskey';
+		expect(isSettingShown(def('themeFix'))).toBe(false);
+		themeSource.value = 'misskey';
+		expect(isSettingShown(def('themeFix'))).toBe(true);
+		themeSource.value = 'user';
+		expect(isSettingShown(def('themeFix'))).toBe(true);
+		themeMoved.value = true;
+		themeSource.value = 'misskey';
+		expect(isSettingShown(def('themeFix'))).toBe(false);
+		expect(isSettingShown(def('themeLight'))).toBe(false);
+		expect(isSettingShown(def('themeDark'))).toBe(false);
+	});
+
+	test('読みやすさの調整は、引き継いだあとに入るテーマの変換に使う', async () => {
+		themeMoved.value = true;
+		await change('themeFix', false);
+		await change('themeDark', misskeyDark);
+		const raw = prefer.s.darkTheme!;
+		await change('themeFix', true);
+		await change('themeDark', { ...misskeyDark });
+		expect(prefer.s.darkTheme).not.toEqual(raw);
+	});
+
+	test('タブは、今のテーマの種類から開く', async () => {
+		await change('darkMode', 'dark');
+		expect(themeSource.value).toBe('misskey');
+		await prefer.commit('themes', [misskeyDark]);
+		await prefer.commit('darkTheme', misskeyDark);
+		resetThemeSource();
+		expect(themeSource.value).toBe('user');
+		await change('themeDark', hataBuiltinTheme('night'));
+		resetThemeSource();
+		expect(themeSource.value).toBe('hataskey');
 	});
 });
 

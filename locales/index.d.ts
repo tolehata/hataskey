@@ -63558,6 +63558,106 @@ export interface Locale extends ILocale {
                     "avatarShapeFederation": string;
                 };
             };
+            "_theme": {
+                /**
+                 * テーマ
+                 */
+                "page": string;
+                /**
+                 * 明るさ
+                 */
+                "darkMode": string;
+                /**
+                 * テーマの種類
+                 */
+                "source": string;
+                /**
+                 * 追加
+                 */
+                "added": string;
+                /**
+                 * ライトのテーマ
+                 */
+                "lightList": string;
+                /**
+                 * ダークのテーマ
+                 */
+                "darkList": string;
+                /**
+                 * Misskey のテーマは使用できません
+                 */
+                "misskeyLocked": string;
+                /**
+                 * 読みやすさを自動で調整
+                 */
+                "readableFix": string;
+                /**
+                 * カスタマイズ
+                 */
+                "make": string;
+                /**
+                 * ファイルから追加
+                 */
+                "install": string;
+                /**
+                 * 追加したテーマ
+                 */
+                "manage": string;
+                /**
+                 * 探す
+                 */
+                "explore": string;
+                /**
+                 * 追加したテーマを端末間で同期
+                 */
+                "sync": string;
+                /**
+                 * 追加したテーマはありません
+                 */
+                "noAdded": string;
+                "_aliases": {
+                    /**
+                     * ダークモード/ライトモード/明暗/端末に合わせる
+                     */
+                    "darkMode": string;
+                    /**
+                     * Hataskey/Misskey/テーマの種類
+                     */
+                    "source": string;
+                    /**
+                     * ライトテーマ
+                     */
+                    "light": string;
+                    /**
+                     * ダークテーマ
+                     */
+                    "dark": string;
+                    /**
+                     * コントラスト/文字/変換
+                     */
+                    "readableFix": string;
+                    /**
+                     * テーマの作成/テーマエディター
+                     */
+                    "make": string;
+                    /**
+                     * テーマのインストール/テーマコード
+                     */
+                    "install": string;
+                    /**
+                     * テーマの管理
+                     */
+                    "manage": string;
+                    /**
+                     * テーマを探す
+                     */
+                    "explore": string;
+                    /**
+                     * 同期/デバイス間
+                     */
+                    "sync": string;
+                };
+            };
             "_timeline": {
                 /**
                  * タイムラインとノート

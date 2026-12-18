@@ -6,8 +6,12 @@
 import { lookDefs } from '../defs/look.js';
 import type { SettingArt, SettingCategory, SettingPage } from '../catalog.js';
 import { char2fluentEmojiFilePath, char2twemojiFilePath } from '@@/js/emoji-base.js';
+import { resetThemeSource } from '../theme-source.js';
 import SetAvatarShape from '@/components/settings-hub/SetAvatarShape.vue';
+import SetThemeList from '@/components/settings-hub/SetThemeList.vue';
+import SetThemeSource from '@/components/settings-hub/SetThemeSource.vue';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
 import { SYSTEM_HATA_FONT_STACK } from '@/scripts/hata-font-manager.js';
 
 // 「外観」のページの並び。項目の中身は defs/look.ts
@@ -23,6 +27,41 @@ function fontName(): string {
 }
 
 const EMOJI = '\u{1F600}';
+
+const themeCopy = i18n.ts._hata._settingsHub._theme;
+
+const theme: SettingPage = {
+	path: 'look/theme', label: themeCopy.page, icon: 'ti ti-palette', scene: 'timeline',
+	// 開くたびに、今のテーマの種類のタブから見せる
+	onShown: async () => { resetThemeSource(); },
+	groups: [{
+		rows: [{
+			as: 'pictures', key: 'darkMode', art: { light: { icon: 'ti ti-sun' }, dark: { icon: 'ti ti-moon' }, auto: { icon: 'ti ti-wand' } },
+		}],
+	}, {
+		rows: [{
+			as: 'custom', key: 'themeSource', component: SetThemeSource, icon: 'ti ti-palette',
+		}, {
+			as: 'two', rows: [
+				{ as: 'custom', key: 'themeLight', component: SetThemeList, icon: 'ti ti-sun', label: i18n.ts.light },
+				{ as: 'custom', key: 'themeDark', component: SetThemeList, icon: 'ti ti-moon', label: i18n.ts.dark },
+			],
+		}, {
+			as: 'tiles', items: [{ key: 'themeFix', icon: 'ti ti-contrast' }],
+		}],
+	}, {
+		rows: [{
+			as: 'links', items: [
+				{ key: 'themeMake', icon: 'ti ti-brush' },
+				{ key: 'themeInstall', icon: 'ti ti-file-import' },
+				{ key: 'themeManage', icon: 'ti ti-folder', value: () => i18n.tsx._hata._settingsHub._search.count({ n: String(prefer.r.themes.value.length) }) },
+				{ key: 'themeExplore', icon: 'ti ti-compass' },
+			],
+		}, {
+			as: 'tiles', items: [{ key: 'themeSync', icon: 'ti ti-refresh' }],
+		}],
+	}],
+};
 
 const text: SettingPage = {
 	path: 'look/text', label: names.text, icon: 'ti ti-typography', scene: 'text',
@@ -163,5 +202,5 @@ const cp: SettingPage = {
 
 export const lookCategory: SettingCategory = {
 	id: 'look', label: copy.title, icon: 'ti ti-palette', hue: 345,
-	pages: [text, effect, hata, cp],
+	pages: [theme, text, effect, hata, cp],
 };

@@ -89,11 +89,6 @@ export const excludedPrefKeys: Readonly<Partial<Record<PrefKey, string>>> = {
 
 /** まだ新しい形に移していない値と、移す段階 */
 export const pendingPrefKeys: Readonly<Partial<Record<PrefKey, 2 | 3 | 4>>> = {
-	// テーマ
-	'themes': 3,
-	'lightTheme': 3,
-	'darkTheme': 3,
-	'syncDeviceDarkMode': 3,
 };
 
 /** by は変える項目の key、excluded は設定画面に出さない理由、pending は移す段階 */
@@ -274,8 +269,7 @@ export const storeKeyOwners: Readonly<Record<DeviceStoreKey, StoreKeyOwner>> = {
 	'menuDisplay': { by: 'menuDisplay' },
 	'additionalUnicodeEmojiIndexes': { by: 'emojiDict' },
 
-	// テーマ
-	'darkMode': { pending: 3 },
+	'darkMode': { by: 'darkMode' },
 
 	// 設定画面に出さない物
 	'showPreferencesAutoCloudBackupSuggestion': { excluded: 'Marks that a guide or notice was shown' },

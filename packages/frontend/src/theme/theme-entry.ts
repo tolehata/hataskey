@@ -19,7 +19,7 @@ import { themeMoved } from './theme-moved.js';
 
 /** 引き継いでいなければそのまま、引き継いでいれば Hataskey のテーマにしたもの */
 export function admitTheme(theme: Theme): Theme {
-	return themeMoved.value ? toMovedTheme(theme) : theme;
+	return themeMoved.value ? toMovedTheme(theme, { fix: prefer.s.themeReadableFix }) : theme;
 }
 
 /** 追加したテーマの一覧に入れる。同じ id があればその位置で置き換える */
