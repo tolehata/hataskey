@@ -25,7 +25,8 @@ const pinned = (main == null ? prefer.s.emojiPalettes[0] : prefer.s.emojiPalette
 <style lang="scss" module>
 // ピッカーは地の色を持たないので、開いたときと同じく、テーマのポップアップの色の上に置く
 .root {
-	align-self: center;
+	// 見本の枠より背が高いので、上（投稿で使うパレットの行）から見せる
+	align-self: start;
 	border-radius: 16px;
 	background: var(--MI_THEME-popup);
 	color: var(--MI_THEME-fg);
