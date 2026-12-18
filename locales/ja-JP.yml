@@ -2038,6 +2038,7 @@ _serverSettings:
     description: "指定した期間中は、しずく1つで花壇の合計が倍率ぶん進みます。使うしずくは1つです。日時はこの端末の現地時間です。"
     seasonPeriod: "今季の開催期間　{start} ～ {end}"
     schedule: "設定済みのブースト　{multiplier}倍（{start} ～ {end}）"
+    sampleSubject: "未読の通知（{n}件）"
     unset: "今季のブーストは未設定です。"
     closed: "この花まつりの受付は終了しました。"
     multiplier: "倍率（2～100,000の整数）"

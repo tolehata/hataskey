@@ -271,6 +271,31 @@ describe('メール通知', () => {
 		expect(server.sent.at(-1)).toEqual({ emailNotificationTypes: ['reply'] });
 	});
 
+	test('メールアドレスの案内は、未登録と未確認で分かれ、確認済みと、メールが使えないサーバーでは出さない', () => {
+		const hint = (): string => {
+			for (const group of pageOf('notify/push')!.groups) {
+				for (const row of group.rows) {
+					for (const item of (row as { items?: { key: string; value?: unknown }[] }).items ?? []) {
+						if (item.key === 'email') return typeof item.value === 'function' ? item.value() as string : '';
+					}
+				}
+			}
+			throw new Error('no email row');
+		};
+		const base = { id: 'me', username: 'hata', token: 'tok', policies: {}, emailNotificationTypes: [] };
+		become({ ...base, email: null, emailVerified: false });
+		expect(hint()).toBe('メールアドレスを登録すると届きます');
+		become({ ...base, email: 'hata@example.test', emailVerified: false });
+		expect(hint()).toBe('メールアドレスを確認すると届きます');
+		become({ ...base, email: 'hata@example.test', emailVerified: true });
+		expect(hint()).toBe('');
+		mocks.instance.enableEmail = false;
+		become({ ...base, email: null, emailVerified: false });
+		expect(hint()).toBe('');
+		become({ ...base, email: 'hata@example.test', emailVerified: false });
+		expect(hint()).toBe('');
+	});
+
 	test('メールが使えないサーバーでは、6 つとも押せず、サーバーの理由を出す', () => {
 		become({ id: 'me', username: 'hata', token: 'tok', policies: { emailNotifyMention: true, emailNotifyReply: true, emailNotifyQuote: true, emailNotifyFollow: true, emailNotifyFollowRequest: true, emailNotifyGroupInvited: true }, emailNotificationTypes: [] });
 		for (const key of MAILS) {

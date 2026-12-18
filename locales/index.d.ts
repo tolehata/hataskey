@@ -7962,6 +7962,10 @@ export interface Locale extends ILocale {
              */
             "schedule": ParameterizedString<"multiplier" | "start" | "end">;
             /**
+             * 未読の通知（{n}件）
+             */
+            "sampleSubject": ParameterizedString<"n">;
+            /**
              * 今季のブーストは未設定です。
              */
             "unset": string;

@@ -1736,6 +1736,7 @@ _serverSettings:
     description: "加成期间，每投入一滴水，公共花坛的进度就按设定的倍数增加，仍只消耗一滴水。日期和时间使用本设备的本地时间。"
     seasonPeriod: "本季活动时间　{start} 至 {end}"
     schedule: "已保存的设置　{multiplier} 倍（{start} 至 {end}）"
+    sampleSubject: "{n} 条未读通知"
     unset: "本季尚未设置加成。"
     closed: "本季花祭已停止接受浇水。"
     multiplier: "倍率（2 至 100,000 的整数）"
