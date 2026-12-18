@@ -67,6 +67,8 @@ export type SettingDef<T = any> = {
 	when?: () => boolean;
 	/** false なら押せない */
 	enabled?: () => boolean;
+	/** 押せないときに、札の下に出す理由。押せるときや、理由が無いときは null */
+	reason?: () => string | null;
 	/** action の中身 */
 	run?: (context?: SettingRunContext) => Promise<void>;
 	/** ほかのサーバーに送信される項目。値を i/update の引数にする。変えてもすぐには送らず、「反映」までためる（staged.ts） */

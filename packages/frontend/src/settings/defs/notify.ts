@@ -3,19 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { receiveSwitch, receiveWhom } from '../notify-stores.js';
+import { mailNews, mailType, pushClearStore, pushStore, pushSubscription, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
 import { pref, prefNot } from '../stores.js';
 import { once, setting, words } from './define.js';
-import type { SettingDef } from '../types.js';
+import type { SettingDef, SettingRunContext } from '../types.js';
+import type { SoundStore } from '@/preferences/def.js';
 import { globalEvents } from '@/events.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { instance } from '@/instance.js';
 import * as os from '@/os.js';
+import { prefer } from '@/preferences.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { genId } from '@/utility/id.js';
 import { refreshNotificationUnreadState } from '@/utility/notification-unread-sync.js';
 
-// 「通知とサウンド」のうち、受け取る通知と通知の表示の項目。ページの中の並びと絵は pages/notify.ts
+// 「通知とサウンド」の項目。ページの中の並びと絵は pages/notify.ts
 
 const copy = i18n.ts._hata._settingsHub._notify;
 const types = i18n.ts._notification._types;
@@ -216,4 +219,120 @@ const notices: SettingDef[] = [
 ];
 // #endregion
 
-export const notifyDefs: readonly SettingDef[] = [...receive, ...actions, ...display, ...notices];
+// #region プッシュ通知とメール
+/** この端末で、プッシュ通知を受け取れるか（購読の状態を調べたあと） */
+const pushSupported = (): boolean => pushSubscription().supported.value;
+
+async function sendTestNotification(): Promise<void> {
+	try {
+		await os.apiWithDialog('notifications/test-notification', {});
+	} catch {
+		// 失敗は apiWithDialog が知らせる
+	}
+}
+
+const emailSupported = (): boolean => instance.enableEmail === true;
+
+/** メールで受け取る種類。保存だけで、送る処理は別の設計 */
+const MAILS = [
+	{ key: 'mailMention', type: 'mention', label: types.mention },
+	{ key: 'mailReply', type: 'reply', label: types.reply },
+	{ key: 'mailQuote', type: 'quote', label: types.quote },
+	{ key: 'mailFollow', type: 'follow', label: types.follow },
+	{ key: 'mailFollowReq', type: 'receiveFollowRequest', label: types.receiveFollowRequest },
+	{ key: 'mailGroup', type: 'groupInvited', label: types.groupInvited },
+] as const;
+
+const pushPage = 'notify/push';
+
+const push: SettingDef[] = [
+	setting({
+		key: 'push', page: pushPage, label: copy._items.push, kind: 'switch', store: pushStore,
+		// 購読を外しても、初期値に戻す意味はない
+		resettable: false,
+		enabled: pushSupported,
+		reason: () => pushStore.loaded.value && !pushSupported() ? i18n.ts.pushNotificationNotSupported : null,
+		aliases: words(aliases.push, 'push notification subscribe'),
+	}),
+	setting({
+		key: 'pushClear', page: pushPage, label: i18n.ts.sendPushNotificationReadMessage, kind: 'switch', store: pushClearStore,
+		// 購読ごとの値なので、購読している間だけ変えられる
+		enabled: () => pushSubscription().registered.value != null,
+		aliases: words(aliases.pushClear, 'push clear read battery'),
+	}),
+	setting({
+		key: 'pushTest', page: pushPage, label: i18n.ts._notification.sendTestNotification, kind: 'action', store: null,
+		aliases: words(aliases.pushTest, 'push test notification'),
+		run: once(sendTestNotification),
+	}),
+	...MAILS.map(({ key, type, label }) => setting<boolean>({
+		key, page: pushPage, label, kind: 'switch', store: mailType(type),
+		enabled: emailSupported,
+		reason: () => emailSupported() ? null : i18n.ts.emailNotSupported,
+		aliases: words(aliases.mail, 'email notification'),
+	})),
+	setting<boolean>({
+		key: 'mailNews', page: pushPage, label: i18n.ts.receiveAnnouncementFromInstance, kind: 'switch', store: mailNews(),
+		enabled: emailSupported,
+		reason: () => emailSupported() ? null : i18n.ts.emailNotSupported,
+		aliases: words(aliases.mailNews, 'email announcement'),
+	}),
+];
+// #endregion
+
+// #region サウンド
+const soundOff = (): boolean => prefer.r['sound.notUseSound'].value === true;
+const percent = (value: number): string => `${Math.floor(value * 100)}%`;
+const sfx = i18n.ts._sfx;
+
+const sound: SettingDef[] = [
+	setting({
+		key: 'soundOn', page: 'notify/sound', label: copy._items.soundOn, kind: 'switch',
+		// 保存先は「出力しない」の向き。オンで再生する
+		store: prefNot('sound.notUseSound'),
+		aliases: words(aliases.soundOn, 'sound mute volume'),
+	}),
+	setting({
+		key: 'soundVol', page: 'notify/sound', label: i18n.ts.masterVolume, kind: 'range',
+		store: pref('sound.masterVolume'), range: { min: 0, max: 1, step: 0.05, format: percent },
+		enabled: () => !soundOff(),
+		aliases: words(aliases.soundVol, 'master volume'),
+	}),
+	setting({
+		key: 'soundActive', page: 'notify/sound', label: i18n.ts.useSoundOnlyWhenActive, kind: 'switch',
+		store: pref('sound.useSoundOnlyWhenActive'),
+		enabled: () => !soundOff(),
+		reason: () => soundOff() ? copy._sound.off : null,
+		aliases: words(aliases.soundActive, 'only when active background'),
+	}),
+	...SOUNDS.flatMap(({ key, sfx: name, snd, svol }) => [
+		// 種類の項目が、音の行（SetSound）の値を持つ。音量は、音量の項目が持つ
+		setting<SoundStore>({
+			key: snd, page: 'notify/sound', label: sfx[name], kind: 'custom', store: soundType(key),
+			aliases: words(aliases.sounds, 'sound effect type'),
+		}),
+		setting<number>({
+			key: svol, page: 'notify/sound', label: i18n.tsx._hata._settingsHub._notify._sound.volumeOf({ name: sfx[name] }), kind: 'range',
+			store: soundVolume(key), range: { min: 0, max: 1, step: 0.05, format: percent },
+			aliases: words(aliases.soundVol, 'sound effect volume'),
+		}),
+	]),
+];
+
+const soundDefs = new Map(sound.map(def => [def.key, def]));
+
+/** 7 つの音の、種類と音量を、既定に戻す。「元に戻す」で、押す前に戻る */
+async function resetSounds({ changer }: SettingRunContext = {}): Promise<void> {
+	if (changer == null) return;
+	const entries = SOUNDS.flatMap(({ snd, svol }) => [snd, svol].map(key => [soundDefs.get(key)!, soundDefs.get(key)!.store!.initial()] as const));
+	await changer.changeAll(entries, { label: copy._items.soundReset, message: copy._sound.resetDone });
+}
+
+sound.push(setting({
+	key: 'soundReset', page: 'notify/sound', label: copy._items.soundReset, kind: 'action', store: null,
+	aliases: words(aliases.soundReset, 'reset default sound'),
+	run: once(resetSounds),
+}));
+// #endregion
+
+export const notifyDefs: readonly SettingDef[] = [...receive, ...actions, ...display, ...notices, ...push, ...sound];

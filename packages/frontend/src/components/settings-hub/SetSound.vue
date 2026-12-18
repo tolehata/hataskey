@@ -23,6 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span>{{ typeName(sound.type) }}</span>
 			<i :class="opened ? 'ti ti-chevron-up' : 'ti ti-selector'" aria-hidden="true"></i>
 		</button>
+		<span :class="$style.volume" :data-setting="volumeDef?.key">
 		<input
 			ref="inputEl"
 			type="range"
@@ -34,7 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:style="{ '--p': `${volume * 100}%` }"
 			:aria-label="i18n.tsx._hata._settingsHub._notify._sound.volumeOf({ name: def.label })"
 			:aria-valuetext="percent(volume)"
-			:disabled="disabled"
+			:disabled="volumeDisabled"
 			@input="onInput"
 			@change="onChange"
 			@keydown="onKeydown"
@@ -44,6 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@blur="onBlur"
 		>
 		<span :class="$style.percent" aria-hidden="true">{{ percent(volume) }}</span>
+		</span>
 		<!-- 鳴らない理由があるときは、押せないことを読み上げにも伝えるため、disabled にせず aria-disabled にして理由の文につなぐ -->
 		<button
 			type="button"
@@ -59,12 +61,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i class="ti ti-player-play" aria-hidden="true"></i>
 		</button>
 	</span>
+	<small v-if="driveNote != null" :class="[$style.reason, driveFailed && $style.failed]">{{ driveNote }}</small>
 	<small v-if="silent != null" :id="reasonId" :class="$style.reason">{{ silent }}</small>
 </SetRowTools>
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
 import SetRowTools from './SetRowTools.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { SoundStore } from '@/preferences/def.js';
@@ -75,12 +78,15 @@ import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { selectFile } from '@/utility/drive.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { getSoundDuration, playMisskeySfxFile, soundsTypes } from '@/utility/sound.js';
 
 const props = defineProps<{
 	def: SettingDef;
 	icon: string;
 	label?: string;
+	/** 音量の項目。あれば、音量はこの項目で読み書きする（種類の項目は、音量を変えない） */
+	volumeDef?: SettingDef;
 }>();
 
 /** つまみを動かすキー */
@@ -96,8 +102,29 @@ const reasonId = useId();
 const sound = computed(() => changer.valueOf(props.def) as SoundStore);
 /** 動かしている間の音量。離したら null */
 const draft = ref<number | null>(null);
-const volume = computed(() => draft.value ?? clamp(sound.value.volume));
+/** 保存されている音量 */
+const savedVolume = computed(() => props.volumeDef == null ? sound.value.volume : changer.valueOf(props.volumeDef) as number);
+const volume = computed(() => draft.value ?? clamp(savedVolume.value));
 const disabled = computed(() => props.def.enabled?.() === false);
+const volumeDisabled = computed(() => disabled.value || props.volumeDef?.enabled?.() === false);
+// #region ドライブの音声のファイル名。引けなければ、読み込めないと知らせる
+const driveFileId = computed(() => sound.value.type === '_driveFile_' ? sound.value.fileId : null);
+const driveName = ref<string | null>(null);
+const driveFailed = ref(false);
+const driveNote = computed(() => driveFileId.value == null ? null : driveFailed.value ? i18n.ts._soundSettings.driveFileError : driveName.value);
+
+watch(driveFileId, async fileId => {
+	driveName.value = null;
+	driveFailed.value = false;
+	if (fileId == null) return;
+	try {
+		const file = await misskeyApi('drive/files/show', { fileId });
+		if (driveFileId.value === fileId) driveName.value = file.name;
+	} catch {
+		if (driveFileId.value === fileId) driveFailed.value = true;
+	}
+}, { immediate: true });
+// #endregion
 /** 試聴しても鳴らない理由 */
 const silent = computed(() => {
 	if (prefer.r['sound.notUseSound'].value) return i18n.ts._hata._settingsHub._notify._sound.off;
@@ -155,7 +182,7 @@ async function chooseDriveFile(): Promise<void> {
 		});
 		if (canceled) return;
 	}
-	save({ type: '_driveFile_', fileId: file.id, fileUrl: file.url, volume: sound.value.volume });
+	save({ type: '_driveFile_', fileId: file.id, fileUrl: file.url, volume: savedVolume.value });
 }
 
 async function openType(): Promise<void> {
@@ -167,7 +194,7 @@ async function openType(): Promise<void> {
 			active: type === now.type,
 			action: () => {
 				if (type === '_driveFile_') void chooseDriveFile();
-				else if (type !== now.type) save({ type, volume: now.volume });
+				else if (type !== now.type) save({ type, volume: savedVolume.value });
 			},
 		})), typeEl.value);
 	} finally {
@@ -189,7 +216,9 @@ function commit(): void {
 	if (draft.value == null) return;
 	const next = draft.value;
 	draft.value = null;
-	if (next !== sound.value.volume) save({ ...sound.value, volume: next });
+	if (next === savedVolume.value) return;
+	if (props.volumeDef != null) void changer.change(props.volumeDef, next);
+	else save({ ...sound.value, volume: next });
 }
 
 /** 動かした分を捨てて、保存先の値に戻す。遅れて change が来ても保存しないように、つまみの値もその場で戻す */
@@ -260,6 +289,13 @@ onBeforeUnmount(release);
 	word-break: auto-phrase;
 	line-break: strict;
 	text-wrap: balance;
+}
+
+.volume {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
 }
 
 .controls {
@@ -392,12 +428,17 @@ onBeforeUnmount(release);
 	}
 }
 
-// 試聴しても鳴らない理由。行の下に小さく出す
+// 試聴しても鳴らない理由と、ドライブの音声のファイル名。行の下に小さく出す
 .reason {
 	@include hub.lock;
 
 	flex: 1 1 100%;
 	text-align: end;
+	overflow-wrap: anywhere;
+}
+
+.failed {
+	color: var(--st-error);
 }
 
 @include hub.hover {

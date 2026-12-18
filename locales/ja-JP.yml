@@ -16713,14 +16713,22 @@ _hata:
       _pages:
         receive: "受け取る通知"
         display: "通知の表示"
+        push: "プッシュ通知とメール"
+        sound: "サウンド"
       _groups:
         whom: "通知を受け取る相手"
         noteWhom: "ノートへの反応"
         followWhom: "フォローと招待"
         others: "そのほかの通知"
         notices: "お知らせ"
+        push: "プッシュ通知"
+        mail: "メール通知"
+        sounds: "音の種類"
       _items:
         followBtn: "フォロー済みの相手にフォローボタンを表示"
+        push: "この端末でプッシュ通知を受け取る"
+        soundOn: "サウンドを再生"
+        soundReset: "音の種類を既定値に戻す"
       _short:
         chatInvite: "DM グループへの招待"
         group: "グループへの招待"
@@ -16741,6 +16749,13 @@ _hata:
         followBtn: "フォローボタン"
         welcomeBack: "再接続時のメッセージ"
         toastTest: "表示を確かめる"
+        push: "プッシュ通知"
+        pushClear: "既読になったら消す"
+        pushTest: "テスト通知"
+        mailNews: "お知らせ"
+        soundOn: "サウンド"
+        soundActive: "表示中だけ再生"
+        soundReset: "既定の音に戻す"
       _confirm:
         appOff: "連携アプリからの通知を受け取らないと、Hatask のリマインドも届かなくなります。"
       _hint:
@@ -16771,6 +16786,20 @@ _hata:
         emojiAdd: "絵文字/追加/ナビバー"
         hourly: "時報/時計/毎時"
         loginBonus: "ログイン日数/ボーナス/ポップアップ"
+        push: "プッシュ/スマホ/ブラウザ"
+        pushClear: "既読/削除/電池"
+        pushTest: "テスト/確認"
+        mail: "メール/メール通知"
+        mailNews: "お知らせ/アナウンス/メール"
+        soundOn: "音/効果音/ミュート/消音"
+        soundVol: "音量/ボリューム"
+        soundActive: "アクティブ/表示中/バックグラウンド"
+        sounds: "通知音/効果音/音の種類"
+        soundReset: "既定/デフォルト/リセット"
+      _push:
+        loadFailed: "プッシュ通知の状態を読み込めませんでした"
+      _mail:
+        register: "メールアドレスを登録すると届きます"
       _whom:
         never: "受け取らない"
         listMissing: "リストが見つかりません"
@@ -16779,6 +16808,7 @@ _hata:
         off: "サウンドがオフです"
         muted: "音量が 0 です"
         volumeOf: "{name}の音量"
+        resetDone: "音の種類と音量を既定値に戻しました"
       _sounds:
         note: "Hataskey ノート"
         noteMy: "Hataskey 自分のノート"

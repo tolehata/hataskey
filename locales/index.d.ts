@@ -64510,6 +64510,14 @@ export interface Locale extends ILocale {
                      * 通知の表示
                      */
                     "display": string;
+                    /**
+                     * プッシュ通知とメール
+                     */
+                    "push": string;
+                    /**
+                     * サウンド
+                     */
+                    "sound": string;
                 };
                 "_groups": {
                     /**
@@ -64532,12 +64540,36 @@ export interface Locale extends ILocale {
                      * お知らせ
                      */
                     "notices": string;
+                    /**
+                     * プッシュ通知
+                     */
+                    "push": string;
+                    /**
+                     * メール通知
+                     */
+                    "mail": string;
+                    /**
+                     * 音の種類
+                     */
+                    "sounds": string;
                 };
                 "_items": {
                     /**
                      * フォロー済みの相手にフォローボタンを表示
                      */
                     "followBtn": string;
+                    /**
+                     * この端末でプッシュ通知を受け取る
+                     */
+                    "push": string;
+                    /**
+                     * サウンドを再生
+                     */
+                    "soundOn": string;
+                    /**
+                     * 音の種類を既定値に戻す
+                     */
+                    "soundReset": string;
                 };
                 "_short": {
                     /**
@@ -64616,6 +64648,34 @@ export interface Locale extends ILocale {
                      * 表示を確かめる
                      */
                     "toastTest": string;
+                    /**
+                     * プッシュ通知
+                     */
+                    "push": string;
+                    /**
+                     * 既読になったら消す
+                     */
+                    "pushClear": string;
+                    /**
+                     * テスト通知
+                     */
+                    "pushTest": string;
+                    /**
+                     * お知らせ
+                     */
+                    "mailNews": string;
+                    /**
+                     * サウンド
+                     */
+                    "soundOn": string;
+                    /**
+                     * 表示中だけ再生
+                     */
+                    "soundActive": string;
+                    /**
+                     * 既定の音に戻す
+                     */
+                    "soundReset": string;
                 };
                 "_confirm": {
                     /**
@@ -64730,6 +64790,58 @@ export interface Locale extends ILocale {
                      * ログイン日数/ボーナス/ポップアップ
                      */
                     "loginBonus": string;
+                    /**
+                     * プッシュ/スマホ/ブラウザ
+                     */
+                    "push": string;
+                    /**
+                     * 既読/削除/電池
+                     */
+                    "pushClear": string;
+                    /**
+                     * テスト/確認
+                     */
+                    "pushTest": string;
+                    /**
+                     * メール/メール通知
+                     */
+                    "mail": string;
+                    /**
+                     * お知らせ/アナウンス/メール
+                     */
+                    "mailNews": string;
+                    /**
+                     * 音/効果音/ミュート/消音
+                     */
+                    "soundOn": string;
+                    /**
+                     * 音量/ボリューム
+                     */
+                    "soundVol": string;
+                    /**
+                     * アクティブ/表示中/バックグラウンド
+                     */
+                    "soundActive": string;
+                    /**
+                     * 通知音/効果音/音の種類
+                     */
+                    "sounds": string;
+                    /**
+                     * 既定/デフォルト/リセット
+                     */
+                    "soundReset": string;
+                };
+                "_push": {
+                    /**
+                     * プッシュ通知の状態を読み込めませんでした
+                     */
+                    "loadFailed": string;
+                };
+                "_mail": {
+                    /**
+                     * メールアドレスを登録すると届きます
+                     */
+                    "register": string;
                 };
                 "_whom": {
                     /**
@@ -64758,6 +64870,10 @@ export interface Locale extends ILocale {
                      * {name}の音量
                      */
                     "volumeOf": ParameterizedString<"name">;
+                    /**
+                     * 音の種類と音量を既定値に戻しました
+                     */
+                    "resetDone": string;
                 };
                 "_sounds": {
                     /**

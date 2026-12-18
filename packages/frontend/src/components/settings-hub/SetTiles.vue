@@ -14,12 +14,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.toggle"
 			:aria-checked="isOn(def)"
 			:aria-label="def.label"
+			:aria-describedby="reasonOf(def) != null ? `${id}-${def.key}` : undefined"
 			:disabled="def.enabled?.() === false"
 			@click="toggle(def)"
 		>
 			<!-- 押したあとだけ、変わるたびに絵を弾ませる。開いたときは動かさない -->
 			<span :class="$style.icon"><i :key="String(isOn(def))" :class="[icon, touched.has(def.key) && $style.pop]" aria-hidden="true"></i></span>
-			<span :class="$style.name">{{ label ?? def.label }}</span>
+			<span :class="$style.name"><span>{{ label ?? def.label }}</span><small v-if="reasonOf(def) != null" :id="`${id}-${def.key}`" :class="$style.lock" data-set-lock>{{ reasonOf(def) }}</small></span>
 			<span v-if="!small" :class="$style.switch"></span>
 		</button>
 	</SetRowTools>
@@ -27,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject, reactive } from 'vue';
+import { inject, reactive, useId } from 'vue';
 import SetRowTools from './SetRowTools.vue';
 import type { SettingDef } from '@/settings/types.js';
 import { settingChangerKey } from '@/settings/change.js';
@@ -40,12 +41,18 @@ defineProps<{
 
 const changer = inject(settingChangerKey)!;
 const touched = reactive(new Set<string>());
+const id = useId();
 
 /** 1 行の枚数 */
 function columns(count: number): number {
 	if (count < 6) return count;
 	if (count === 6 || count === 9) return 3;
 	return count < 9 ? 4 : 5;
+}
+
+/** 押せない理由。押せる札には出さない */
+function reasonOf(def: SettingDef): string | null {
+	return def.enabled?.() === false ? def.reason?.() ?? null : null;
 }
 
 function isOn(def: SettingDef): boolean {
@@ -107,6 +114,12 @@ function toggle(def: SettingDef): Promise<void> {
 .tile [aria-checked="true"] > .icon {
 	background: var(--hl-accent-soft);
 	color: var(--hl-accent);
+}
+
+.lock {
+	@include hub.lock;
+
+	margin-top: 4px;
 }
 
 .tile .name {

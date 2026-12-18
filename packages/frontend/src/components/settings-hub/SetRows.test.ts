@@ -460,7 +460,7 @@ describe('本物のページ', () => {
 		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
 		// ほかのページにも添えている項目。添えた所では、今の UI で効くかを見る
 		const added: Record<string, string[]> = {
-			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'], 'notify/display': ['vFloat'],
+			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'], 'notify/display': ['vFloat'], 'notify/push': ['email'], 'notify/sound': ['vSound', 'vVol'],
 		};
 		const shown = [...settingDefs.values()].filter(d => d.page === path ? isSettingShown(d) : added[path]?.includes(d.key) === true && isSettingShown(d, false));
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());

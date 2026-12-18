@@ -16008,14 +16008,22 @@ _hata:
       _pages:
         receive: "接收的通知"
         display: "通知的显示"
+        push: "推送通知和邮件"
+        sound: "声音"
       _groups:
         whom: "接收通知的对象"
         noteWhom: "对帖子的互动"
         followWhom: "关注和邀请"
         others: "其他通知"
         notices: "通知栏提示"
+        push: "推送通知"
+        mail: "邮件通知"
+        sounds: "声音类型"
       _items:
         followBtn: "对已关注的用户也显示关注按钮"
+        push: "在此设备上接收推送通知"
+        soundOn: "播放声音"
+        soundReset: "将声音类型恢复为默认"
       _short:
         chatInvite: "私信群组邀请"
         group: "群组邀请"
@@ -16036,6 +16044,13 @@ _hata:
         followBtn: "关注按钮"
         welcomeBack: "重新连接时的消息"
         toastTest: "确认显示效果"
+        push: "推送通知"
+        pushClear: "已读后清除"
+        pushTest: "测试通知"
+        mailNews: "公告"
+        soundOn: "声音"
+        soundActive: "仅在显示时播放"
+        soundReset: "恢复默认声音"
       _confirm:
         appOff: "不接收关联应用的通知后，Hatask 的提醒也将不再送达。"
       _hint:
@@ -16066,6 +16081,20 @@ _hata:
         emojiAdd: "表情符号/添加/导航栏"
         hourly: "报时/时钟/每小时"
         loginBonus: "登录天数/奖励/弹窗"
+        push: "推送/手机/浏览器"
+        pushClear: "已读/删除/电量"
+        pushTest: "测试/确认"
+        mail: "邮件/邮件通知"
+        mailNews: "公告/通知/邮件"
+        soundOn: "声音/音效/静音"
+        soundVol: "音量"
+        soundActive: "活动/显示中/后台"
+        sounds: "通知音/音效/声音类型"
+        soundReset: "默认/重置"
+      _push:
+        loadFailed: "无法读取推送通知的状态"
+      _mail:
+        register: "注册邮箱地址后即可收到"
       _whom:
         never: "不接收"
         listMissing: "找不到列表"
@@ -16074,6 +16103,7 @@ _hata:
         off: "声音已关闭"
         muted: "音量为 0"
         volumeOf: "{name}的音量"
+        resetDone: "已将声音类型和音量恢复为默认"
       _sounds:
         note: "Hataskey 帖子"
         noteMy: "Hataskey 自己的帖子"

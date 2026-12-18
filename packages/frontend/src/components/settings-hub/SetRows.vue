@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetColors v-else-if="row.as === 'colors'" :key="row.key" :def="defOf(row.key)" :icons="row.icons" :labels="row.labels"/>
 			<SetUis v-else-if="row.as === 'uis'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :single="row.single" :art="row.art" :part="row.part"/>
 			<SetWhom v-else-if="row.as === 'whom'" :title="row.title" :items="itemsOf(row.items)"/>
-			<SetSound v-else-if="row.as === 'sound'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label"/>
+			<SetSound v-else-if="row.as === 'sound'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label" :volumeDef="row.volume == null ? undefined : defOf(row.volume)"/>
 			<component :is="row.component" v-else-if="row.as === 'custom'" :key="row.key" :def="defOf(row.key)" :icon="row.icon" :label="row.label"/>
 			<SetReveal v-else-if="row.as === 'reveal'" :expanded="isRevealOpen(row.when, row.equals)">
 				<SetRows :rows="row.rows" :anyUi="anyUi"/>

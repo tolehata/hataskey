@@ -44,6 +44,7 @@ vi.mock('@/utility/sound.js', async importOriginal => ({ ...await importOriginal
 const { settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { asyncStore } = await import('@/settings/async-store.js');
+const { misskeyApi } = await import('@/utility/misskey-api.js');
 const { default: SetRows } = await import('./SetRows.vue');
 
 const defs = settingDefs as Map<string, SettingDef>;
@@ -86,6 +87,7 @@ beforeEach(async () => {
 	sets = [];
 	for (const mock of Object.values(mocks)) mock.mockReset();
 	mocks.popupMenu.mockResolvedValue(undefined);
+	vi.mocked(misskeyApi).mockReset();
 });
 afterEach(() => {
 	unmount();
@@ -265,6 +267,70 @@ describe('音の行', () => {
 		await settle();
 		expect(reason()).toBe('音量が 0 です');
 	});
+});
+
+describe('音の行：音量の項目とドライブの音声', () => {
+	const driveSound = { type: '_driveFile_', fileId: 'f1', fileUrl: 'https://example.test/ring.mp3', volume: 0.5 };
+	const add2 = (value: unknown) => {
+		add({ key: 'snd', kind: 'custom', store: memory<unknown>(value) });
+		add({ key: 'svol', kind: 'range', store: memory<unknown>(0.4) });
+	};
+
+	test('音量の項目があれば、つまみはそれを読み書きし、種類の項目は書かない', async () => {
+		add2({ type: 'hataskey-sound/note', volume: 0.9 });
+		await mount({ as: 'sound', key: 'snd', icon: 'ti ti-bell', volume: 'svol' });
+		const input = item('snd').querySelector('input')!;
+		expect(input.value).toBe('0.4');
+		expect(item('svol')).not.toBeNull();
+		input.value = '0.7';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		await settle();
+		expect(sets).toEqual([0.7]);
+		item('snd').querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
+		await settle();
+		choose(mocks.popupMenu.mock.calls.at(-1)![0] as MenuItem[], 'syuilo/pope1');
+		await settle();
+		expect(sets.at(-1)).toEqual({ type: 'syuilo/pope1', volume: 0.7 });
+	});
+
+	test('ドライブの音声を選んでいるときは、ファイル名を出す', async () => {
+		vi.mocked(misskeyApi).mockResolvedValue({ name: 'ring.mp3' } as never);
+		add2(driveSound);
+		await mount({ as: 'sound', key: 'snd', icon: 'ti ti-bell', volume: 'svol' });
+		await settle();
+		expect(misskeyApi).toHaveBeenCalledWith('drive/files/show', { fileId: 'f1' });
+		expect(item('snd').textContent).toContain('ring.mp3');
+	});
+
+	test('ファイルが引けないときは「音声が読み込めませんでした」と出す', async () => {
+		vi.mocked(misskeyApi).mockRejectedValue(new Error('gone'));
+		add2(driveSound);
+		await mount({ as: 'sound', key: 'snd', icon: 'ti ti-bell', volume: 'svol' });
+		await settle();
+		expect(item('snd').textContent).toContain('音声が読み込めませんでした');
+	});
+
+	test('同梱の音のときは、ファイルを引かない', async () => {
+		add2({ type: 'hataskey-sound/note', volume: 0.9 });
+		await mount({ as: 'sound', key: 'snd', icon: 'ti ti-bell', volume: 'svol' });
+		expect(misskeyApi).not.toHaveBeenCalled();
+	});
+});
+
+test('押せない札には、理由を札の下に出し、読み上げにもつなぐ。押せる札には出さない', async () => {
+	const on = shallowRef(false);
+	add({ key: 'push', kind: 'switch', store: memory(false), enabled: () => on.value, reason: () => 'このブラウザでは使えません' });
+	await mount({ as: 'tiles', items: [{ key: 'push', icon: 'ti ti-bell' }] });
+	const tile = () => root.querySelector<HTMLButtonElement>('[role="switch"]')!;
+	expect(tile().disabled).toBe(true);
+	const id = tile().getAttribute('aria-describedby');
+	expect(window.document.getElementById(id!)?.textContent).toBe('このブラウザでは使えません');
+	on.value = true;
+	await settle();
+	expect(tile().disabled).toBe(false);
+	expect(tile().getAttribute('aria-describedby')).toBeNull();
+	expect(root.textContent).not.toContain('このブラウザでは使えません');
 });
 
 test('読み込みを待つ保存先の行は、読み込むまで押せない', async () => {

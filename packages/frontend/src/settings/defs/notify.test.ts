@@ -60,6 +60,13 @@ const KEYS: Record<string, string[]> = {
 		'readAll', 'resetNotif',
 	],
 	'notify/display': ['grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis', 'toastTest', 'welcomeBack', 'emojiAdd', 'hourly', 'loginBonus'],
+	'notify/push': ['push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup', 'mailNews'],
+	'notify/sound': [
+		'soundOn', 'soundVol', 'soundActive',
+		'snd_notification', 'snd_reaction', 'snd_chat', 'snd_note', 'snd_noteMy', 'snd_scheduled', 'snd_edited',
+		'svol_notification', 'svol_reaction', 'svol_chat', 'svol_note', 'svol_noteMy', 'svol_scheduled', 'svol_edited',
+		'soundReset',
+	],
 };
 // Hataskey の通知。行は、Hataskey の通知のページを足すときに置く
 const HATA_KEYS = [
@@ -109,7 +116,7 @@ async function change(key: string, value: unknown): Promise<void> {
 const valueOf = (key: string) => changer.valueOf(def(key));
 
 function keysInRows(rows: readonly SettingRow[]): string[] {
-	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
+	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key, ...'volume' in row && row.volume != null ? [row.volume] : []] : []);
 }
 
 describe('項目の並び', () => {
@@ -118,15 +125,17 @@ describe('項目の並び', () => {
 	test('通知のカテゴリーは hue 48・絵は ti-bell で、付表の鍵が、定義とページの両方にある', () => {
 		expect(category).toMatchObject({ hue: 48, icon: 'ti ti-bell' });
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
-		expect(Object.values(KEYS).flat()).toHaveLength(29);
+		expect(Object.values(KEYS).flat()).toHaveLength(57);
 		for (const [path, keys] of Object.entries(KEYS)) {
-			// vFloat は UI V の組に添える。持ち主は「UI ごとの設定」
-			const placed = pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).filter(key => key !== 'vFloat');
+			// vFloat・vSound・vVol は UI V の組に添え、email は案内のために添える。持ち主は別のページ
+			const placed = pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).filter(key => !['vFloat', 'vSound', 'vVol', 'email'].includes(key));
 			expect([...settingDefs.values()].filter(d => d.page === path).map(d => d.key).sort(), path).toEqual([...keys].sort());
 			expect(placed.sort(), path).toEqual([...keys].sort());
 			for (const key of keys) expect(hasRowOf(category, pageOf(path)!, key), key).toBe(true);
 		}
 		expect(hasRowOf(category, pageOf('notify/display')!, 'vFloat')).toBe(true);
+		for (const key of ['vSound', 'vVol']) expect(hasRowOf(category, pageOf('notify/sound')!, key), key).toBe(true);
+		expect(hasRowOf(category, pageOf('notify/push')!, 'email')).toBe(true);
 	});
 
 	test('Hataskey の通知は定義だけがあり、page は notify/hata', () => {
@@ -143,7 +152,7 @@ describe('項目の並び', () => {
 	});
 
 	test('行の種類と項目の種類が合い、開く先か、すること、保存先のどれかがある', () => {
-		const kinds: Partial<Record<SettingRow['as'], string[]>> = { tiles: ['switch'], links: ['action'], pictures: ['segment'], whom: ['select'] };
+		const kinds: Partial<Record<SettingRow['as'], string[]>> = { tiles: ['switch'], links: ['action', 'nav'], pictures: ['segment'], whom: ['select'], range: ['range'], sound: ['custom', 'range'] };
 		const check = (rows: readonly SettingRow[]) => {
 			for (const row of rows) {
 				if ('rows' in row) check(row.rows);
@@ -161,7 +170,9 @@ describe('項目の並び', () => {
 		const keys = [...settingDefs.values()].filter(d => d.page.startsWith('notify/')).flatMap(d => d.store?.prefKeys ?? []);
 		expect(keys.sort()).toEqual([
 			'emojiAdditionNotice', 'hourlyTimeNotice', 'notificationPosition', 'notificationStackAxis', 'showFollowingMessageInsteadOfButtonEnabled',
-			'showLoginBonusPopup', 'showReplyInNotification', 'showUnreadNotificationsCount', 'useGroupedNotifications', 'welcomeBackToast',
+			'showLoginBonusPopup', 'showReplyInNotification', 'showUnreadNotificationsCount', 'sound.masterVolume', 'sound.notUseSound',
+			'sound.on.chatMessage', 'sound.on.note', 'sound.on.noteEdited', 'sound.on.noteMy', 'sound.on.noteSchedulePost', 'sound.on.notification', 'sound.on.reaction',
+			'sound.useSoundOnlyWhenActive', 'useGroupedNotifications', 'welcomeBackToast',
 		]);
 		for (const key of keys) {
 			expect(pendingPrefKeys, key).not.toHaveProperty([key]);

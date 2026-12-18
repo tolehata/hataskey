@@ -50,4 +50,6 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	picker: { load: () => import('./PickerScene.vue') },
 	receive: { load: () => import('./ReceiveScene.vue') },
 	toast: { load: () => import('./ToastScene.vue') },
+	push: { load: () => import('./PushScene.vue') },
+	sound: { load: () => import('./SoundScene.vue') },
 };

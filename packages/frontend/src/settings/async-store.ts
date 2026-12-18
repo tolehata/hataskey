@@ -22,19 +22,24 @@ export type AsyncStore<T> = SettingStore<T> & {
 
 /**
  * 読み込みを待つ保存先（プッシュの購読・地震・コンカレントなど）。load が終わるまでは initial を見せ、行は押せない。
- * 書くのは serverStore と同じで、続けて変えたら前の結果を待ってから write を呼ぶ
+ * 書くのは serverStore と同じで、続けて変えたら前の結果を待ってから write を呼ぶ。
+ * read があれば、読み込んだあとの値はそれで見せる（write が別の所の値を変えるとき）。
+ * defaultValue があれば、それが初期値（初期値に戻すと、それに変わる）。無ければ、初期値に戻しても何も変わらない
  */
-export function asyncStore<T>(o: { load: () => Promise<T>; write: (value: T) => Promise<void>; initial: T; busy?: () => boolean }): AsyncStore<T> {
+export function asyncStore<T>(o: { load: () => Promise<T>; write: (value: T) => Promise<void>; initial: T; read?: () => T; defaultValue?: T; busy?: () => boolean }): AsyncStore<T> {
 	const value = shallowRef<T>(o.initial);
 	const loaded = ref(false);
 	let loading: Promise<void> | null = null;
 	const inner = serverStore<T>({
-		read: () => loaded.value ? value.value : o.initial,
+		read: () => loaded.value ? (o.read?.() ?? value.value) : o.initial,
 		write: async next => {
 			await o.write(next);
 			value.value = next;
 		},
 	});
+	const self: SettingStore<T> = 'defaultValue' in o
+		? { ...inner, initial: () => o.defaultValue as T, reset: () => inner.set(o.defaultValue as T) }
+		: inner;
 
 	function load(): Promise<void> {
 		loading ??= o.load().then(next => {
@@ -44,7 +49,7 @@ export function asyncStore<T>(o: { load: () => Promise<T>; write: (value: T) => 
 		return loading;
 	}
 
-	return { ...inner, load, loaded, busy: o.busy };
+	return { ...self, load, loaded, busy: o.busy };
 }
 
 /** 押せる保存先か。読み込みを待つ物は、読み込むまでと、busy の間は押せない */

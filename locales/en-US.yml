@@ -16562,14 +16562,22 @@ _hata:
       _pages:
         receive: "Notifications to receive"
         display: "Notification display"
+        push: "Push notifications and email"
+        sound: "Sound"
       _groups:
         whom: "Who to receive notifications from"
         noteWhom: "Reactions to notes"
         followWhom: "Follows and invitations"
         others: "Other notifications"
         notices: "Notices"
+        push: "Push notifications"
+        mail: "Email notifications"
+        sounds: "Sound types"
       _items:
         followBtn: "Show the follow button for people you already follow"
+        push: "Receive push notifications on this device"
+        soundOn: "Play sounds"
+        soundReset: "Reset sound types to default"
       _short:
         chatInvite: "Direct message group invitations"
         group: "Group invitations"
@@ -16590,6 +16598,13 @@ _hata:
         followBtn: "Follow button"
         welcomeBack: "Message when reconnecting"
         toastTest: "Check the display"
+        push: "Push notifications"
+        pushClear: "Clear when read"
+        pushTest: "Test notification"
+        mailNews: "Announcements"
+        soundOn: "Sound"
+        soundActive: "Only while visible"
+        soundReset: "Reset to default sounds"
       _confirm:
         appOff: "If you stop receiving notifications from connected apps, Hatask reminders will no longer arrive."
       _hint:
@@ -16620,6 +16635,20 @@ _hata:
         emojiAdd: "emoji/added/navbar"
         hourly: "hourly/time signal/clock"
         loginBonus: "login days/bonus/popup"
+        push: "push/phone/browser"
+        pushClear: "read/delete/battery"
+        pushTest: "test/check"
+        mail: "email/email notification"
+        mailNews: "announcement/email"
+        soundOn: "sound/effect/mute"
+        soundVol: "volume"
+        soundActive: "active/visible/background"
+        sounds: "notification sound/effect/sound type"
+        soundReset: "default/reset"
+      _push:
+        loadFailed: "Could not load the push notification status"
+      _mail:
+        register: "Register an email address to receive them"
       _whom:
         never: "Don't receive"
         listMissing: "List not found"
@@ -16628,6 +16657,7 @@ _hata:
         off: "Sound is off"
         muted: "Volume is 0"
         volumeOf: "{name} volume"
+        resetDone: "Sound types and volumes were reset to default"
       _sounds:
         note: "Hataskey note"
         noteMy: "Hataskey own note"

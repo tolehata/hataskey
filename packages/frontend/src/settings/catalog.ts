@@ -42,7 +42,7 @@ export type SettingCategory = {
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
 export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
-	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast';
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound';
 
 export type SettingPage = {
 	path: string;
@@ -92,8 +92,8 @@ export type SettingRow =
 	| { as: 'uis'; key: string; icon: string; label?: string; single?: true; art?: Component; part?: string }
 	/** 通知を受け取る相手。値は NotificationRecieve（{ type } か { type: 'list', userListId }）。title は、行のまとまりの見出し */
 	| { as: 'whom'; title?: string; items: { key: string; icon: string; label?: string }[] }
-	/** 音。値は SoundStore（{ type, volume } か、ドライブの音声） */
-	| { as: 'sound'; key: string; icon: string; label?: string }
+	/** 音。値は SoundStore（{ type, volume } か、ドライブの音声）。volume は、音量だけを持つ別の項目の key */
+	| { as: 'sound'; key: string; icon: string; label?: string; volume?: string }
 	/** when のスイッチがオンの間だけ出す。equals があれば、when の値がそれと同じ間だけ */
 	| { as: 'reveal'; when: string; equals?: unknown; rows: SettingRow[] }
 	| { as: 'two'; rows: SettingRow[] };
@@ -155,8 +155,11 @@ function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<
 			case 'chips':
 			case 'order':
 			case 'uis':
-			case 'sound':
 			case 'custom': yield [row.key, { ...place, label: row.label }]; break;
+			case 'sound':
+				yield [row.key, { ...place, label: row.label }];
+				if (row.volume != null) yield [row.volume, place];
+				break;
 			case 'colors': yield [row.key, place]; break;
 			case 'reveal': yield* placesIn(row.rows, { ...place, parent: row.when, equals: row.equals }); break;
 			case 'two': yield* placesIn(row.rows, place); break;

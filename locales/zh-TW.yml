@@ -16095,14 +16095,22 @@ _hata:
       _pages:
         receive: "接收的通知"
         display: "通知的顯示"
+        push: "推播通知與郵件"
+        sound: "聲音"
       _groups:
         whom: "接收通知的對象"
         noteWhom: "對貼文的互動"
         followWhom: "追蹤與邀請"
         others: "其他通知"
         notices: "通知列提示"
+        push: "推播通知"
+        mail: "郵件通知"
+        sounds: "聲音類型"
       _items:
         followBtn: "對已追蹤的使用者也顯示追蹤按鈕"
+        push: "在此裝置上接收推播通知"
+        soundOn: "播放聲音"
+        soundReset: "將聲音類型恢復為預設"
       _short:
         chatInvite: "私訊群組邀請"
         group: "群組邀請"
@@ -16123,6 +16131,13 @@ _hata:
         followBtn: "追蹤按鈕"
         welcomeBack: "重新連線時的訊息"
         toastTest: "確認顯示效果"
+        push: "推播通知"
+        pushClear: "已讀後清除"
+        pushTest: "測試通知"
+        mailNews: "公告"
+        soundOn: "聲音"
+        soundActive: "僅在顯示時播放"
+        soundReset: "恢復預設聲音"
       _confirm:
         appOff: "不接收連動應用程式的通知後，Hatask 的提醒也將不再送達。"
       _hint:
@@ -16153,6 +16168,20 @@ _hata:
         emojiAdd: "表情符號/新增/導覽列"
         hourly: "報時/時鐘/每小時"
         loginBonus: "登入天數/獎勵/彈出視窗"
+        push: "推播/手機/瀏覽器"
+        pushClear: "已讀/刪除/電量"
+        pushTest: "測試/確認"
+        mail: "郵件/郵件通知"
+        mailNews: "公告/通知/郵件"
+        soundOn: "聲音/音效/靜音"
+        soundVol: "音量"
+        soundActive: "活動/顯示中/背景"
+        sounds: "通知音/音效/聲音類型"
+        soundReset: "預設/重設"
+      _push:
+        loadFailed: "無法讀取推播通知的狀態"
+      _mail:
+        register: "註冊電子郵件地址後即可收到"
       _whom:
         never: "不接收"
         listMissing: "找不到清單"
@@ -16161,6 +16190,7 @@ _hata:
         off: "聲音已關閉"
         muted: "音量為 0"
         volumeOf: "{name}的音量"
+        resetDone: "已將聲音類型和音量恢復為預設"
       _sounds:
         note: "Hataskey 貼文"
         noteMy: "Hataskey 自己的貼文"
