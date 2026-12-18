@@ -16567,6 +16567,7 @@ _hata:
         noteWhom: "Reactions to notes"
         followWhom: "Follows and invitations"
         others: "Other notifications"
+        notices: "Notices"
       _items:
         followBtn: "Show the follow button for people you already follow"
       _short:

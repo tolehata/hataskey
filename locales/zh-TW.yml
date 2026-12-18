@@ -16100,6 +16100,7 @@ _hata:
         noteWhom: "對貼文的互動"
         followWhom: "追蹤與邀請"
         others: "其他通知"
+        notices: "通知列提示"
       _items:
         followBtn: "對已追蹤的使用者也顯示追蹤按鈕"
       _short:

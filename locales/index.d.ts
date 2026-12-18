@@ -64528,6 +64528,10 @@ export interface Locale extends ILocale {
                      * そのほかの通知
                      */
                     "others": string;
+                    /**
+                     * お知らせ
+                     */
+                    "notices": string;
                 };
                 "_items": {
                     /**

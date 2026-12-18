@@ -199,17 +199,17 @@ const display: SettingDef[] = [
 // #region お知らせ（通知一覧には残らず、プッシュも送らない）
 const notices: SettingDef[] = [
 	setting({
-		key: 'emojiAdd', page: 'notify/hata', label: i18n.ts._hata._navbarNotice.emojiSetting, kind: 'switch', origin: 'hataskey',
+		key: 'emojiAdd', page: 'notify/display', label: i18n.ts._hata._navbarNotice.emojiSetting, kind: 'switch', origin: 'hataskey',
 		store: pref('emojiAdditionNotice'), uis: ['simple', 's', 'c'],
 		aliases: words(aliases.emojiAdd, 'emoji added navbar notice'),
 	}),
 	setting({
-		key: 'hourly', page: 'notify/hata', label: i18n.ts._hata._navbarNotice.timeSetting, kind: 'switch', origin: 'hataskey',
+		key: 'hourly', page: 'notify/display', label: i18n.ts._hata._navbarNotice.timeSetting, kind: 'switch', origin: 'hataskey',
 		store: pref('hourlyTimeNotice'), uis: ['simple', 's', 'c'],
 		aliases: words(aliases.hourly, 'hourly time signal clock'),
 	}),
 	setting({
-		key: 'loginBonus', page: 'notify/hata', label: i18n.ts._hata._customSettings._general.showLoginDaysPopup, kind: 'switch', origin: 'hataskey',
+		key: 'loginBonus', page: 'notify/display', label: i18n.ts._hata._customSettings._general.showLoginDaysPopup, kind: 'switch', origin: 'hataskey',
 		store: pref('showLoginBonusPopup'), uis: ['simple', 'misskey'],
 		aliases: words(aliases.loginBonus, 'login bonus days popup'),
 	}),

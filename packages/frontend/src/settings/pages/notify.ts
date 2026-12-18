@@ -99,6 +99,15 @@ const display: SettingPage = {
 	}, {
 		rows: [{ as: 'tiles', items: [{ key: 'welcomeBack', icon: 'ti ti-hand-stop', label: short.welcomeBack }] }],
 	}, {
+		title: groups.notices,
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'emojiAdd', icon: 'ti ti-mood-plus' },
+				{ key: 'hourly', icon: 'ti ti-clock' },
+				{ key: 'loginBonus', icon: 'ti ti-calendar-star' },
+			],
+		}],
+	}, {
 		rows: [{
 			as: 'links', items: [{
 				key: 'toastTest', icon: 'ti ti-bell-ringing', label: short.toastTest,

@@ -16718,6 +16718,7 @@ _hata:
         noteWhom: "ノートへの反応"
         followWhom: "フォローと招待"
         others: "そのほかの通知"
+        notices: "お知らせ"
       _items:
         followBtn: "フォロー済みの相手にフォローボタンを表示"
       _short:

@@ -59,12 +59,11 @@ const KEYS: Record<string, string[]> = {
 		'rcv_poll', 'rcv_scheduled', 'rcv_schedFail', 'rcv_achievement', 'rcv_app', 'rcv_login', 'rcv_token',
 		'readAll', 'resetNotif',
 	],
-	'notify/display': ['grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis', 'toastTest', 'welcomeBack'],
+	'notify/display': ['grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis', 'toastTest', 'welcomeBack', 'emojiAdd', 'hourly', 'loginBonus'],
 };
 // Hataskey の通知。行は、Hataskey の通知のページを足すときに置く
 const HATA_KEYS = [
 	'rcv_hatady', 'rcv_chAdd', 'rcv_chDel', 'rcv_autoRenote', 'rcv_flower', 'rcv_bloom', 'rcv_zukan', 'rcv_fest', 'rcv_hatafeed', 'rcv_quake',
-	'emojiAdd', 'hourly', 'loginBonus',
 ];
 
 const fixture = createPreferFixture();
@@ -119,7 +118,7 @@ describe('項目の並び', () => {
 	test('通知のカテゴリーは hue 48・絵は ti-bell で、付表の鍵が、定義とページの両方にある', () => {
 		expect(category).toMatchObject({ hue: 48, icon: 'ti ti-bell' });
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
-		expect(Object.values(KEYS).flat()).toHaveLength(26);
+		expect(Object.values(KEYS).flat()).toHaveLength(29);
 		for (const [path, keys] of Object.entries(KEYS)) {
 			// vFloat は UI V の組に添える。持ち主は「UI ごとの設定」
 			const placed = pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).filter(key => key !== 'vFloat');
