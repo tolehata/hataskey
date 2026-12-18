@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createApp, h, nextTick } from 'vue';
+import { KeepAlive, createApp, h, nextTick, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 import type { PreferencesManager } from '@/preferences/manager.js';
@@ -45,11 +45,15 @@ async function settle(): Promise<void> {
 	}
 }
 
-async function mount(): Promise<void> {
+/** KeepAlive に入れて開くときの、見せる・隠す */
+const shown = ref(true);
+
+async function mount(opts: { keepAlive?: boolean } = {}): Promise<void> {
 	unmount();
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(ThemeMovePanel) });
+	shown.value = true;
+	const app = createApp({ render: () => opts.keepAlive ? h(KeepAlive, null, [shown.value ? h(ThemeMovePanel) : h('p')]) : h(ThemeMovePanel) });
 	app.provide(closePanelKey, closePanel);
 	app.provide(openPanelKey, openPanel);
 	app.mount(root);
@@ -154,6 +158,24 @@ describe('テーマの引き継ぎ', () => {
 		await tryOn();
 		unmount();
 		expect(themeMovedTrial.value).toBeNull();
+	});
+
+	test('restores the screen and stops asking when the cached page is hidden', async () => {
+		// 設定のページは RouterView の KeepAlive に残る。隠れても外さないので、試着と離れる確認が残っていた
+		await mount({ keepAlive: true });
+		await goTo('look');
+		await click('[data-move-try]');
+		expect(themeMovedTrial.value).not.toBeNull();
+		expect(leaveBlockersFor('/settings/timeline')).toHaveLength(1);
+		shown.value = false;
+		await settle();
+		expect(themeMovedTrial.value).toBeNull();
+		expect(leaveBlockersFor(null)).toHaveLength(0);
+		shown.value = true;
+		await settle();
+		expect(step()).toBe('look');
+		expect($('[data-move-try]')!.getAttribute('aria-pressed')).toBe('false');
+		expect(leaveBlockersFor('/settings/timeline')).toHaveLength(1);
 	});
 
 	test('試すのは、選んだライトとダークを変換した物', async () => {

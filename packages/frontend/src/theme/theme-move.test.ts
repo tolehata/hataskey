@@ -11,7 +11,7 @@ import type { Theme } from '@/theme.js';
 
 const calls = vi.hoisted(() => [] as string[]);
 const registry = vi.hoisted(() => ({ values: {} as Record<string, unknown>, failSet: null as string | null }));
-const store = vi.hoisted(() => ({ themes: [] as unknown[], lightTheme: null as unknown, darkTheme: null as unknown, failCommit: null as string | null }));
+const store = vi.hoisted(() => ({ themes: [] as unknown[], lightTheme: null as unknown, darkTheme: null as unknown, themeReadableFix: true, failCommit: null as string | null, failCloud: null as string | null }));
 vi.mock('@/i.js', () => ({ $i: { id: 'u1' } }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({
@@ -31,10 +31,13 @@ vi.mock('@/preferences.js', () => ({
 	prefer: {
 		s: store,
 		r: { themes: { value: [] } },
-		commit: (k: 'themes' | 'lightTheme' | 'darkTheme', v: never) => {
+		commit: (k: 'themes' | 'lightTheme' | 'darkTheme' | 'themeReadableFix', v: never) => {
 			calls.push(`commit ${k}`);
 			if (store.failCommit === k) { store.failCommit = null; throw new Error('quota'); }
 			store[k] = v;
+			// 端末間で同期する設定は、クラウドへの書き込みの Promise を返す
+			if (store.failCloud === k) { store.failCloud = null; return Promise.reject(new Error('cloud')); }
+			return k === 'themes' ? Promise.resolve() : undefined;
 		},
 	},
 }));
@@ -54,7 +57,7 @@ beforeEach(() => {
 	calls.length = 0;
 	registry.values = { 'client/hatagoes:look': { theme: 'koke', chosenAt: 'x' } };
 	registry.failSet = null;
-	Object.assign(store, { themes: [mine, hataBuiltinTheme('night')], lightTheme: dawn, darkTheme: moon, failCommit: null });
+	Object.assign(store, { themes: [mine, hataBuiltinTheme('night')], lightTheme: dawn, darkTheme: moon, themeReadableFix: true, failCommit: null, failCloud: null });
 	themeMoved.value = false;
 	window.localStorage.clear();
 });
@@ -112,14 +115,34 @@ describe('runThemeMove', () => {
 		expect(themeMoved.value).toBe(false);
 	});
 
-	test('does not lock when the flag write fails', async () => {
+	test('does not lock and rolls back when the flag write fails', async () => {
 		registry.failSet = 'client/hataskey:themeMoved';
 		await expect(runThemeMove(sel())).rejects.toThrow('network');
-		expect((store.darkTheme as Theme).id).toBe('moved-' + moon.id);
+		// テーマは引き継ぐ前と同じに戻る（元の Misskey のテーマが一覧から消えない）
+		expect(store.themes).toEqual([mine, hataBuiltinTheme('night')]);
+		expect(store.darkTheme).toBe(moon);
 		expect(themeMoved.value).toBe(false);
 		registry.failSet = null;
 		await runThemeMove(sel());
 		expect(themeMoved.value).toBe(true);
+	});
+
+	test('rolls back when the synced write fails, and does not write the flag', async () => {
+		store.failCloud = 'themes';
+		await expect(runThemeMove(sel())).rejects.toThrow('cloud');
+		expect(store.themes).toEqual([mine, hataBuiltinTheme('night')]);
+		expect(store.lightTheme).toBe(dawn);
+		expect(registry.values['client/hataskey:themeMoved']).toBeUndefined();
+		expect(themeMoved.value).toBe(false);
+	});
+
+	test('saves the readable fix chosen in the wizard', async () => {
+		await runThemeMove({ ...sel(), fix: false });
+		expect(store.themeReadableFix).toBe(false);
+		registry.failSet = 'client/hataskey:themeMoved';
+		store.themeReadableFix = true;
+		await expect(runThemeMove({ ...sel(), fix: false })).rejects.toThrow('network');
+		expect(store.themeReadableFix).toBe(true);
 	});
 
 	test('running twice adds nothing', async () => {

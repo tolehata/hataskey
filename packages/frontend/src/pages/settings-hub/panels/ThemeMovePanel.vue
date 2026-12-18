@@ -193,7 +193,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, useId, useTemplateRef, watch } from 'vue';
 import { addLeaveBlocker } from '../leave-blockers.js';
 import { hubPageAt, isHubPath } from '../hub-route.js';
 import { THEME_MOVE_STEPS, clearThemeMoveDraft, createThemeMoveSteps, readThemeMoveDraft, writeThemeMoveDraft } from './theme-move-steps.js';
@@ -355,17 +355,26 @@ watch(() => steps.toDraft(), draft => {
 }, { deep: true });
 
 // 2 段目からは、ほかの所へ移る前に聞く。テーマのページへ閉じるのは「中断」なので聞かない
-const removeBlocker = addLeaveBlocker({
-	leaves: fullPath => steps.state.step >= 1 && done.value == null && !(isHubPath(fullPath) && hubPageAt(fullPath)?.path === 'look/theme'),
+const blocker = {
+	leaves: (fullPath: string) => steps.state.step >= 1 && done.value == null && !(isHubPath(fullPath) && hubPageAt(fullPath)?.path === 'look/theme'),
 	confirm: async () => {
 		const { canceled } = await os.confirm({ type: 'warning', title: copy.leaveTitle, text: copy.leaveText, okText: copy.leaveOk, cancelText: copy.leaveCancel });
 		return !canceled;
 	},
-});
+};
+let removeBlocker: (() => void) | null = addLeaveBlocker(blocker);
 
-onBeforeUnmount(() => {
-	removeBlocker();
+// 設定のページは RouterView の KeepAlive に残るので、外すときだけでなく隠れるときも、試すのをやめて聞くのをやめる
+function pause(): void {
+	removeBlocker?.();
+	removeBlocker = null;
 	stopTrying();
+}
+
+onDeactivated(pause);
+onBeforeUnmount(pause);
+onActivated(() => {
+	removeBlocker ??= addLeaveBlocker(blocker);
 });
 
 function close(): void {

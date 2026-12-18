@@ -86,7 +86,7 @@ import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import { ensureSignin } from '@/i.js';
-import { applyTheme } from '@/theme.js';
+import { applyTheme, previewEditingTheme } from '@/theme.js';
 import { saveNewTheme } from '@/theme/theme-entry.js'; // 旗鯖fork(2026-12-19)
 import * as os from '@/os.js';
 import { store } from '@/store.js';
@@ -170,7 +170,8 @@ function setFgColor(color) {
 
 function apply() {
 	themeCode.value = JSON5.stringify(theme.value, null, '\t');
-	applyTheme(theme.value, false);
+	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは、保存したあとと同じ変換した形で見せる（Misskey のテーマを当てない）
+	previewEditingTheme(theme.value);
 	changed.value = true;
 }
 

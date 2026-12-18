@@ -102,7 +102,7 @@ export function convertDeviceThemes(): boolean {
 	const seen = new Set<string>();
 	const next: Theme[] = [];
 	for (const t of themes) {
-		const m = toMovedTheme(t);
+		const m = toMovedTheme(t, { fix: prefer.s.themeReadableFix });
 		if (m !== t) changed = true;
 		if (seen.has(m.id)) {
 			changed = true;

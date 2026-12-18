@@ -9,7 +9,7 @@ import rosepineMoon from '@@/themes/d-rosepinemoon.json5';
 import type { Theme } from '@/theme.js';
 
 const moved = vi.hoisted(() => ({ value: false }));
-const store = vi.hoisted(() => ({ themes: [] as unknown[], lightTheme: null as unknown, darkTheme: null as unknown }));
+const store = vi.hoisted(() => ({ themes: [] as unknown[], lightTheme: null as unknown, darkTheme: null as unknown, themeReadableFix: true }));
 vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, themeMovedView: { get value() { return moved.value; } } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'u1' } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: () => new Promise(() => undefined) }));
@@ -32,7 +32,7 @@ const code = JSON5.stringify(moon);
 
 beforeEach(() => {
 	moved.value = false;
-	Object.assign(store, { themes: [], lightTheme: null, darkTheme: null });
+	Object.assign(store, { themes: [], lightTheme: null, darkTheme: null, themeReadableFix: true });
 });
 
 describe('before moving', () => {
@@ -137,6 +137,24 @@ describe('previewTheme', () => {
 	});
 });
 
+describe('the theme editor preview', () => {
+	test('after moving, the theme being edited is shown converted', async () => {
+		const { previewEditingTheme } = await import('@/theme.js');
+		window.document.documentElement.removeAttribute('style');
+		moved.value = true;
+		previewEditingTheme({ ...someTheme, id: 'e1' });
+		expect(window.document.documentElement.style.getPropertyValue('--hl-bg')).not.toBe('');
+	});
+
+	test('the editor previews through it', async () => {
+		const { readFileSync } = await import('node:fs');
+		const { resolve } = await import('node:path');
+		const source = readFileSync(resolve('src/pages/theme-editor.vue'), 'utf8');
+		expect(source).toContain('previewEditingTheme(theme.value)');
+		expect(source).not.toMatch(/applyTheme\(theme\.value/);
+	});
+});
+
 describe('convertDeviceThemes', () => {
 	test('converts synced and restored Misskey themes on a moved device', async () => {
 		const { convertDeviceThemes } = await import('./theme-entry.js');
@@ -172,6 +190,15 @@ describe('convertDeviceThemes', () => {
 		expect(convertDeviceThemes()).toBe(false);
 		expect(store.themes).toBe(after.themes);
 		expect(store.darkTheme).toBe(after.darkTheme);
+	});
+
+	test('converts with the readable fix setting', async () => {
+		const { convertDeviceThemes } = await import('./theme-entry.js');
+		const { toMovedTheme } = await import('./theme-admit.js');
+		Object.assign(store, { themes: [someTheme], lightTheme: null, darkTheme: null, themeReadableFix: false });
+		moved.value = true;
+		convertDeviceThemes();
+		expect(store.themes[0]).toBe(toMovedTheme(someTheme, { fix: false }));
 	});
 
 	test('two copies of the same theme become one', async () => {

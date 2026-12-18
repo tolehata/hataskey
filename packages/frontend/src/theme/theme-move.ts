@@ -53,7 +53,7 @@ async function writeBackup(now: string): Promise<void> {
 
 /**
  * テーマを引き継ぐ。count は引き継いだテーマの数（ライト・ダーク・選んだほかのテーマ・追加済みのテーマの、重ならない数）。
- * 失敗したら投げる（控えと印のどちらで失敗したかに関わらず、ロックはされていない）。
+ * 失敗したら投げる（控えと印のどちらで失敗したかに関わらず、ロックはされておらず、テーマは引き継ぐ前に戻っている）。
  */
 export async function runThemeMove(sel: ThemeMoveSelection, now = new Date()): Promise<{ count: number; light: HataTheme; dark: HataTheme }> {
 	const at = now.toISOString();
@@ -74,19 +74,28 @@ export async function runThemeMove(sel: ThemeMoveSelection, now = new Date()): P
 	for (const t of [light, dark]) if (findHataBuiltinTheme(t.id) == null) push(t);
 	const count = new Set([...list.map(t => t.id), light.id, dark.id]).size;
 
-	const before = { themes: prefer.s.themes, lightTheme: prefer.s.lightTheme, darkTheme: prefer.s.darkTheme };
+	// 印を書き終えるまでのどこで失敗しても（端末への保存・端末間の同期・印）、テーマを引き継ぐ前に戻す。
+	// 読みやすさの調整も、ウィザードで選んだ値をテーマのページと同じ設定に残す
+	const before = { themes: prefer.s.themes, lightTheme: prefer.s.lightTheme, darkTheme: prefer.s.darkTheme, themeReadableFix: prefer.s.themeReadableFix };
 	try {
-		prefer.commit('themes', list);
-		prefer.commit('lightTheme', light);
-		prefer.commit('darkTheme', dark);
+		await Promise.all([
+			prefer.commit('themes', list),
+			prefer.commit('lightTheme', light),
+			prefer.commit('darkTheme', dark),
+			prefer.commit('themeReadableFix', sel.fix),
+		]);
+		await writeThemeMoved({ version: 1, at });
 	} catch (err) {
-		prefer.commit('themes', before.themes);
-		prefer.commit('lightTheme', before.lightTheme);
-		prefer.commit('darkTheme', before.darkTheme);
+		const undo = (Object.keys(before) as (keyof typeof before)[]).map(key => {
+			try {
+				return Promise.resolve(prefer.commit(key, before[key] as never)).catch(() => {});
+			} catch {
+				return Promise.resolve();
+			}
+		});
+		await Promise.all(undo);
 		throw err;
 	}
-
-	await writeThemeMoved({ version: 1, at });
 	return { count, light, dark };
 }
 

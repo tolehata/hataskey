@@ -40,6 +40,7 @@ import type { SettingDef } from '@/settings/types.js';
 import type { Theme } from '@/theme.js';
 import MkThemePreview from '@/components/MkThemePreview.vue';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { themeSource, themesOf } from '@/settings/theme-source.js';
 import { getBuiltinThemesRef } from '@/theme.js';
@@ -59,7 +60,7 @@ const scheme = computed(() => props.def.key === 'themeDark' ? 'dark' as const : 
 
 const themes = computed(() => themesOf(themeSource.value, scheme.value, misskey.value));
 /** 選んでいなければ既定のテーマ。引き継いだ人には、変換したあとの物 */
-const current = computed(() => effectiveTheme(scheme.value, { safeMode: false, moved: themeMoved.value, own: changer.valueOf(props.def) as Theme | null }));
+const current = computed(() => effectiveTheme(scheme.value, { safeMode: false, moved: themeMoved.value, own: changer.valueOf(props.def) as Theme | null, fix: prefer.s.themeReadableFix }));
 const selected = computed(() => themes.value.findIndex(theme => theme.id === current.value.id));
 const tabStop = computed(() => Math.max(0, selected.value));
 const disabled = computed(() => props.def.enabled?.() === false);

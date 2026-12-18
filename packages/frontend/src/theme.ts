@@ -359,7 +359,12 @@ export function parseThemeCode(code: string): Theme {
 
 export function previewTheme(code: string): void {
 	const theme = parseThemeCode(code);
-	if (theme) applyTheme(admitTheme(theme), false); // 旗鯖fork(2026-12-19): 引き継いだアカウントでは、入れたあとと同じ変換した形で見せる
+	if (theme) previewEditingTheme(theme); // 旗鯖fork(2026-12-19): 引き継いだアカウントでは、入れたあとと同じ変換した形で見せる
+}
+
+// 旗鯖fork(2026-12-19): 保存せずに当てて見せる（テーマのコードの試し・テーマエディタ）。引き継いだアカウントでは、保存したあとと同じ変換した形で見せる
+export function previewEditingTheme(theme: Theme): void {
+	applyTheme(admitTheme(theme), false);
 }
 
 export async function installTheme(code: string): Promise<void> {

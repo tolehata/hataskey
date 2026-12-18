@@ -26,7 +26,7 @@ export async function getTheme(mode: 'light' | 'dark', getName: true): Promise<s
 export async function getTheme(mode: 'light' | 'dark', getName?: false): Promise<ThemeRegistration | ThemeRegistrationRaw>;
 export async function getTheme(mode: 'light' | 'dark', getName = false): Promise<ThemeRegistration | ThemeRegistrationRaw | string | null> {
 	// 旗鯖fork(2026-12-19): 当てているテーマと同じものを、theme/theme-defaults.ts の 1 つの関数で決める
-	const theme = deepClone(effectiveTheme(mode, { safeMode: isSafeMode, moved: themeMoved.value, own: (mode === 'light' ? prefer.s.lightTheme : prefer.s.darkTheme) ?? null }));
+	const theme = deepClone(effectiveTheme(mode, { safeMode: isSafeMode, moved: themeMoved.value, own: (mode === 'light' ? prefer.s.lightTheme : prefer.s.darkTheme) ?? null, fix: prefer.s.themeReadableFix }));
 
 	if (theme.base) {
 		const base = [lightTheme, darkTheme].find(x => x.id === theme.base);

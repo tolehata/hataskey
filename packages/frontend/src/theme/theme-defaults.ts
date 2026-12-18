@@ -68,12 +68,13 @@ export function serverDefaultTheme(scheme: ThemeScheme): Theme | null {
 
 /**
  * 今の明暗で当てるテーマ。セーフモード → 自分のテーマ → （引き継いだ人だけ）サーバーの既定 → 組み込みの既定 の順。
- * 引き継ぐ前の人は今までどおり、サーバーの既定は prefer に保存されてから当たる（boot/common.ts）
+ * 引き継ぐ前の人は今までどおり、サーバーの既定は prefer に保存されてから当たる（boot/common.ts）。
+ * fix は読みやすさの調整（prefer の themeReadableFix。既定はする）で、引き継いだ人に変換して見せるときに使う
  */
-export function effectiveTheme(scheme: ThemeScheme, opts: { safeMode: boolean; moved: boolean; own: Theme | null }): Theme {
+export function effectiveTheme(scheme: ThemeScheme, opts: { safeMode: boolean; moved: boolean; own: Theme | null; fix?: boolean }): Theme {
 	if (opts.safeMode) return misskeyDefault(scheme);
 	if (!opts.moved) return opts.own ?? misskeyDefault(scheme);
 	const chosen = opts.own ?? serverDefaultTheme(scheme);
 	if (chosen == null) return builtinDefaultTheme(scheme, opts.moved);
-	return toMovedTheme(chosen);
+	return toMovedTheme(chosen, { fix: opts.fix });
 }

@@ -538,6 +538,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 			safeMode: isSafeMode,
 			moved: themeMoved.value,
 			own: (darkMode ? prefer.s.darkTheme : prefer.s.lightTheme) ?? null,
+			fix: prefer.s.themeReadableFix,
 		});
 	};
 	// 試している間は端末に控えない（読み込み直したら元のテーマで始まる）

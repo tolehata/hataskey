@@ -16,6 +16,7 @@ vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
 const { builtinDefaultTheme, effectiveTheme, legacyServerDefaultTheme, serverDefaultTheme } = await import('./theme-defaults.js');
 const { isHataTheme } = await import('./hata-theme.js');
+const imports = { toMovedTheme: (await import('./theme-admit.js')).toMovedTheme };
 
 beforeEach(() => {
 	inst.defaultLightTheme = null;
@@ -77,6 +78,11 @@ describe('effectiveTheme', () => {
 		expect(t.id).toBe('moved-mine');
 		// 同じテーマなら同じものを返す（作り直さない）
 		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: someTheme })).toBe(t);
+	});
+	test('moved user: the converted theme follows the readable fix setting', () => {
+		const { toMovedTheme } = imports;
+		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: someTheme, fix: false })).toBe(toMovedTheme(someTheme, { fix: false }));
+		expect(effectiveTheme('dark', { safeMode: false, moved: true, own: someTheme, fix: true })).toBe(toMovedTheme(someTheme, { fix: true }));
 	});
 	test('moved user with the old sprout theme gets the Hataskey sprout', () => {
 		expect(effectiveTheme('light', { safeMode: false, moved: true, own: lSprout as Theme }).id).toBe('hata-sprout');
