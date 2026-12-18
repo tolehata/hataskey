@@ -243,7 +243,7 @@ const PINNED_LANGS = ['ja-JP', 'en-US', 'zh-CN', 'zh-TW'];
 
 function langOptions(): { value: string; label: string; group?: string }[] {
 	// 試しで config を代役にしたとき、langs が無い場合は空にする
-	let all: readonly (readonly [string, string])[] = [];
+	let all: readonly (readonly string[])[] = [];
 	try {
 		all = langs;
 	} catch {
