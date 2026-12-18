@@ -111,6 +111,7 @@ const lookView = hataLookView(look, inject(hataLookOverrideKey, null));
 const rootStyle = computed(() => ({
 	...hataLookVars(lookView.theme()),
 	'--st-error': hubProductVars(lookView.theme())['--MI_THEME-error'], // Hata Look には、誤りと危険な操作の色が無い
+	'--st-warn': hubProductVars(lookView.theme())['--MI_THEME-warn'], // 注意書きと警告の印
 	colorScheme: isLightHataLook(lookView.theme()) ? 'light' : 'dark',
 }));
 onMounted(() => look.load());

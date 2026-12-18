@@ -6,6 +6,7 @@
 import { prefObject } from '../object-store.js';
 import { local, pizzax } from '../server-stores.js';
 import { pref, prefPair } from '../stores.js';
+import { withCaution } from '../caution.js';
 import { once, panel, setting, words } from './define.js';
 import type { SettingDef, SettingRunContext, SettingStore } from '../types.js';
 import { lang, langs } from '@@/js/config.js';
@@ -34,6 +35,9 @@ const animImagesStore: SettingStore<AnimImages> = prefPair(
 		: { disableShowingAnimatedImages: false, showingAnimatedImages: value },
 );
 
+/** 動く画像の注意。ページの注意書きの枠と、確認の両方に出す */
+export const animImagesCaution = [i18n.ts.photosensitiveSeizuresWarning, i18n.ts.disableShowingAnimatedImages_caption];
+
 // #region 動き
 const motion: SettingDef[] = [
 	setting({
@@ -52,6 +56,8 @@ const motion: SettingDef[] = [
 	setting<AnimImages>({
 		key: 'animImages', page: 'system/motion', label: names.animImages, kind: 'segment', origin: 'cherrypick',
 		store: animImagesStore, after: ['reload'],
+		// 以前の設定画面の注意（光敏感性発作）。再生しない設定から、再生する設定に変えるときに出す
+		...withCaution<AnimImages>(names.animImages, animImagesCaution, value => value !== 'never' && animImagesStore.get() === 'never'),
 		prefNames: { disableShowingAnimatedImages: i18n.ts.disableShowingAnimatedImages, showingAnimatedImages: names.animImages },
 		options: [
 			{ value: 'always', label: copy._animImages.always },

@@ -222,6 +222,7 @@ describe('データの節約', () => {
 
 describe('動き', () => {
 	test('アニメーション画像は、再生しないなら disable だけを書く。再生するなら disable を外して見せ方を書く', async () => {
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
 		await change('animImages', 'inactive');
 		expect([prefer.s.disableShowingAnimatedImages, prefer.s.showingAnimatedImages]).toEqual([false, 'inactive']);
 		await change('animImages', 'never');
@@ -231,6 +232,28 @@ describe('動き', () => {
 		expect([prefer.s.disableShowingAnimatedImages, prefer.s.showingAnimatedImages]).toEqual([false, 'always']);
 		expect(valueOf('animImages')).toBe('always');
 		expect(mocks.suggestReload).toHaveBeenCalled();
+	});
+
+	test('アニメーション画像は、以前の設定画面の光敏感性発作の注意をページに出し、項目にも印を付ける', async () => {
+		const { i18n } = await import('@/i18n.js');
+		const lines = [i18n.ts.photosensitiveSeizuresWarning, i18n.ts.disableShowingAnimatedImages_caption];
+		expect(def('animImages').caution).toEqual(lines);
+		const rows = settingCategories.find(c => c.id === 'system')!.pages.find(p => p.path === 'system/motion')!.groups.flatMap(g => g.rows);
+		expect(rows).toContainEqual({ as: 'caution', lines });
+	});
+
+	test('再生しない設定から再生する設定に変える前に注意を出し、キャンセルすれば変えない。再生する設定の間で変えるときは聞かない', async () => {
+		mocks.os.confirm.mockReset();
+		await change('animImages', 'interaction');
+		expect(mocks.os.confirm).not.toHaveBeenCalled();
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
+		await change('animImages', 'never');
+		expect(mocks.os.confirm).not.toHaveBeenCalled();
+		mocks.os.confirm.mockResolvedValue({ canceled: true });
+		await change('animImages', 'always');
+		expect(mocks.os.confirm).toHaveBeenCalledTimes(1);
+		expect(mocks.os.confirm.mock.calls[0][0]).toMatchObject({ type: 'warning', title: def('animImages').label });
+		expect(valueOf('animImages')).toBe('never');
 	});
 
 	test('動きのある MFC は、高度な MFC がオフの間、押せず、理由を出す', async () => {

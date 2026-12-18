@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { animImagesCaution } from '../defs/system.js';
 import type { SettingCategory, SettingPage } from '../catalog.js';
 import { i18n } from '@/i18n.js';
 
@@ -26,6 +27,8 @@ const motion: SettingPage = {
 				inactive: { icon: 'ti ti-clock-play' },
 				never: { icon: 'ti ti-player-pause' },
 			},
+		}, {
+			as: 'caution', lines: animImagesCaution,
 		}],
 	}],
 };

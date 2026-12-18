@@ -239,6 +239,25 @@ describe('1 つを選ぶ項目', () => {
 });
 
 describe('行', () => {
+	test('caution は、警告の絵と注意の文を、読み上げにも注記として出す。注意だけの並びは描かない', async () => {
+		const caution: SettingRow = { as: 'caution', lines: ['注意その 1', '注意その 2'] };
+		await mount([caution]);
+		expect(root.querySelector('[role="note"]')).toBeNull();
+		await mount([imgNewTab, caution]);
+		const note = root.querySelector('[role="note"]')!;
+		expect(note.querySelector('.ti-alert-triangle')?.getAttribute('aria-hidden')).toBe('true');
+		expect([...note.querySelectorAll('p')].map(p => p.textContent)).toEqual(['注意その 1', '注意その 2']);
+	});
+
+	test('注意を持つ札にだけ警告の印を付ける', async () => {
+		await mount([{ as: 'tiles', items: [{ key: 'weatherFx', icon: 'ti ti-cloud-rain' }, { key: 'imgNewTab', icon: 'ti ti-external-link' }] }]);
+		expect(item('weatherFx').querySelector('[data-set-caution]')).not.toBeNull();
+		expect(item('imgNewTab').querySelector('[data-set-caution]')).toBeNull();
+		await mount([{ as: 'pictures', key: 'animImages', art: { always: { icon: 'ti ti-player-play' } } }, absTime]);
+		expect(item('animImages').querySelector('h3 [data-set-caution]')).not.toBeNull();
+		expect(item('absTimeMode').querySelector('[data-set-caution]')).toBeNull();
+	});
+
 	test('reveal は、親がオフの間だけ inert', async () => {
 		await mount([{ as: 'reveal', when: 'imgNewTab', rows: [{ as: 'tiles', items: [{ key: 'rawThumb', icon: 'ti ti-photo' }] }] }]);
 		const reveal = () => {
