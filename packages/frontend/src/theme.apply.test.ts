@@ -11,6 +11,8 @@ const moved = vi.hoisted(() => ({ value: false }));
 const trial = vi.hoisted(() => ({ value: null as object | null }));
 vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, themeMovedView: { get value() { return moved.value || trial.value != null; } } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'u1' } }));
+// ログインしている形にすると設定の同期が registry を読みに行くので、通信は返さないままにする
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: () => new Promise(() => undefined) }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
 const html = window.document.documentElement;
