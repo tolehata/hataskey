@@ -231,6 +231,9 @@ describe('設定する UI', () => {
 		const panel = root.querySelector('[role="tabpanel"]')!;
 		expect(panel.id).not.toBe('');
 		expect([...root.querySelectorAll('[role="tab"]')].map(el => el.getAttribute('aria-controls'))).toEqual(Array(5).fill(panel.id));
+		// 中身の名前は、選んでいるタブの名前
+		const labelledby = panel.getAttribute('aria-labelledby')!;
+		expect(root.querySelector(`#${CSS.escape(labelledby)}`)).toBe(root.querySelector('[role="tab"][aria-selected="true"]'));
 	});
 
 	test('矢印キーで隣の UI に移る。使えない UI C は選べず、飛ばす', async () => {

@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :controls="panelId" :options="uiTabs" :selected="[viewedUi]" :art="UiArt" @select="ui => emit('viewUi', ui)"/>
 		</div>
 		<!-- 「設定する UI」を切り替えたら、操作の途中の状態を持ち越さないように作り直す -->
-		<div :id="hasUis ? panelId : undefined" :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-label="hasUis ? uiName(viewedUi) : undefined">
+		<div :id="hasUis ? panelId : undefined" :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-labelledby="hasUis ? `${panelId}-tab-${viewedUi}` : undefined">
 			<template v-for="(group, i) in groupsFor(page, viewedUi)" :key="i">
 				<section v-if="hasShownRows(group.rows, group.ui != null)" :class="$style.group" data-hub-group>
 					<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>

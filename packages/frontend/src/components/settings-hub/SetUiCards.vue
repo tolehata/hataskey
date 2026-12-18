@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :role="roles[mode].group" :aria-label="label" :class="$style.cards" @keydown="onKeydown">
 	<button
 		v-for="(option, i) in options"
+		:id="mode === 'tab' && controls != null ? `${controls}-tab-${option.value}` : undefined"
 		:key="option.value"
 		type="button"
 		class="_button"
