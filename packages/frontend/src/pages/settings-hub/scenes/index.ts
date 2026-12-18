@@ -48,4 +48,6 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	parts: { load: loadUi, props: { page: 'parts' } },
 	postForm: { load: () => import('./PostFormScene.vue') },
 	picker: { load: () => import('./PickerScene.vue') },
+	receive: { load: () => import('./ReceiveScene.vue') },
+	toast: { load: () => import('./ToastScene.vue') },
 };

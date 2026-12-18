@@ -64497,6 +64497,236 @@ export interface Locale extends ILocale {
                 };
             };
             "_notify": {
+                /**
+                 * 通知とサウンド
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 受け取る通知
+                     */
+                    "receive": string;
+                    /**
+                     * 通知の表示
+                     */
+                    "display": string;
+                };
+                "_groups": {
+                    /**
+                     * 通知を受け取る相手
+                     */
+                    "whom": string;
+                    /**
+                     * ノートへの反応
+                     */
+                    "noteWhom": string;
+                    /**
+                     * フォローと招待
+                     */
+                    "followWhom": string;
+                    /**
+                     * そのほかの通知
+                     */
+                    "others": string;
+                };
+                "_items": {
+                    /**
+                     * フォロー済みの相手にフォローボタンを表示
+                     */
+                    "followBtn": string;
+                };
+                "_short": {
+                    /**
+                     * DM グループへの招待
+                     */
+                    "chatInvite": string;
+                    /**
+                     * グループへの招待
+                     */
+                    "group": string;
+                    /**
+                     * アンケート
+                     */
+                    "poll": string;
+                    /**
+                     * 予約投稿
+                     */
+                    "scheduled": string;
+                    /**
+                     * 予約投稿の失敗
+                     */
+                    "schedFail": string;
+                    /**
+                     * 実績
+                     */
+                    "achievement": string;
+                    /**
+                     * 連携アプリ
+                     */
+                    "app": string;
+                    /**
+                     * ログイン
+                     */
+                    "login": string;
+                    /**
+                     * トークンの作成
+                     */
+                    "token": string;
+                    /**
+                     * すべて既読
+                     */
+                    "readAll": string;
+                    /**
+                     * 履歴を削除
+                     */
+                    "resetNotif": string;
+                    /**
+                     * 位置
+                     */
+                    "toastPos": string;
+                    /**
+                     * 並べる方向
+                     */
+                    "toastAxis": string;
+                    /**
+                     * 同じ種類をまとめる
+                     */
+                    "grouped": string;
+                    /**
+                     * 未読の件数
+                     */
+                    "unreadCount": string;
+                    /**
+                     * 返信先を表示
+                     */
+                    "replyParent": string;
+                    /**
+                     * フォローボタン
+                     */
+                    "followBtn": string;
+                    /**
+                     * 再接続時のメッセージ
+                     */
+                    "welcomeBack": string;
+                    /**
+                     * 表示を確かめる
+                     */
+                    "toastTest": string;
+                };
+                "_confirm": {
+                    /**
+                     * 連携アプリからの通知を受け取らないと、Hatask のリマインドも届かなくなります。
+                     */
+                    "appOff": string;
+                };
+                "_hint": {
+                    /**
+                     * この UI では通知は鐘に入ります
+                     */
+                    "bell": string;
+                };
+                "_aliases": {
+                    /**
+                     * フォロー申請/フォローリクエスト/承認
+                     */
+                    "followReq": string;
+                    /**
+                     * DM/チャット/招待
+                     */
+                    "chatInvite": string;
+                    /**
+                     * グループ/招待
+                     */
+                    "group": string;
+                    /**
+                     * チャンネル/プライベート/メンバー
+                     */
+                    "channel": string;
+                    /**
+                     * アンケート/投票/結果
+                     */
+                    "poll": string;
+                    /**
+                     * 予約投稿/予約ノート
+                     */
+                    "scheduled": string;
+                    /**
+                     * 実績/トロフィー
+                     */
+                    "achievement": string;
+                    /**
+                     * 連携アプリ/リマインド/Hatask
+                     */
+                    "app": string;
+                    /**
+                     * ログイン/サインイン/セキュリティ
+                     */
+                    "login": string;
+                    /**
+                     * アクセストークン/API/セキュリティ
+                     */
+                    "token": string;
+                    /**
+                     * 自動リノート/停止
+                     */
+                    "autoRenote": string;
+                    /**
+                     * お花/花/Hatask
+                     */
+                    "flower": string;
+                    /**
+                     * 地震/津波/防災
+                     */
+                    "quake": string;
+                    /**
+                     * 既読/すべて/未読
+                     */
+                    "readAll": string;
+                    /**
+                     * 履歴/リセット/削除/消去
+                     */
+                    "resetNotif": string;
+                    /**
+                     * まとめる/グループ化
+                     */
+                    "grouped": string;
+                    /**
+                     * 未読/バッジ/数
+                     */
+                    "unreadCount": string;
+                    /**
+                     * 返信先/親ノート
+                     */
+                    "replyParent": string;
+                    /**
+                     * フォロー/ボタン
+                     */
+                    "followBtn": string;
+                    /**
+                     * ポップアップ/トースト/位置/並び
+                     */
+                    "toast": string;
+                    /**
+                     * テスト/確認/試す
+                     */
+                    "toastTest": string;
+                    /**
+                     * 歓迎/再接続/おかえり
+                     */
+                    "welcomeBack": string;
+                    /**
+                     * 絵文字/追加/ナビバー
+                     */
+                    "emojiAdd": string;
+                    /**
+                     * 時報/時計/毎時
+                     */
+                    "hourly": string;
+                    /**
+                     * ログイン日数/ボーナス/ポップアップ
+                     */
+                    "loginBonus": string;
+                };
                 "_whom": {
                     /**
                      * 受け取らない

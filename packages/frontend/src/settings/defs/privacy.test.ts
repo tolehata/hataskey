@@ -119,7 +119,7 @@ describe('項目の並び', () => {
 	const category = settingCategories.find(c => c.id === 'privacy')!;
 
 	test('付表のプライバシーの 18 の鍵が、定義とページの両方にある', () => {
-		expect(settingCategories.map(c => c.id)).toEqual(['account', 'privacy', 'mute', 'look', 'ui', 'timeline', 'post', 'reaction']);
+		expect(settingCategories.map(c => c.id)).toEqual(['account', 'privacy', 'mute', 'look', 'ui', 'timeline', 'post', 'reaction', 'notify']);
 		// 「投稿」の項目を添えた行
 		const guests: Record<string, string[]> = { 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'] };
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
