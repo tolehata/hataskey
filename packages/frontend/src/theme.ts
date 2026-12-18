@@ -23,7 +23,7 @@ import { deepEqual } from '@/utility/deep-equal.js';
 import { isHataTheme } from '@/theme/hata-theme.js';
 import { hataMisskeyProps } from '@/theme/hata-misskey.js';
 import type { HataTheme } from '@/theme/hata-theme.js';
-import { themeMoved } from '@/theme/theme-moved.js';
+import { themeMoved, themeMovedView } from '@/theme/theme-moved.js';
 import { hataLookFromTheme, hataLookVars } from '@/utility/hata-look.js';
 
 export type Theme = {
@@ -139,10 +139,10 @@ export function resolveThemeProps(theme: Theme): Record<string, string> {
 
 /**
  * 旗鯖fork(2026-12-19): 引き継いだアカウントで Hataskey のテーマを当てるときに、<html> に書く --hl-*（Hatask などの画面の配色）。
- * 引き継ぐ前の人には書かない（var(--hl-*, 既定) で描いている所の色が変わらないように）。
+ * 引き継ぐ前の人には書かない（var(--hl-*, 既定) で描いている所の色が変わらないように）。引き継ぎの「画面全体で確認」の間は書く。
  */
 function hlVarsFor(theme: Theme): Record<string, string> | null {
-	if (!isHataTheme(theme) || !themeMoved.value) return null;
+	if (!isHataTheme(theme) || !themeMovedView.value) return null;
 	return Object.fromEntries(Object.entries(hataLookVars(hataLookFromTheme(theme as HataTheme))).map(([k, v]) => [k, String(v)]));
 }
 
@@ -178,8 +178,8 @@ function applyThemeInternal(theme: Theme, persist: boolean, props: Record<string
 		miLocalStorage.setItem('themeId', theme.id);
 		miLocalStorage.setItem('themeCachedVersion', version);
 		miLocalStorage.setItem('colorScheme', colorScheme);
-		// 旗鯖fork(2026-12-19): 起動の最初（boot.js）に書けるよう控える
-		if (hlVars != null) miLocalStorage.setItem('hataLookVars', JSON.stringify(hlVars));
+		// 旗鯖fork(2026-12-19): 起動の最初（boot.js）に書けるよう、アカウントの id と控える。試している間（引き継ぐ前）は控えない
+		if (hlVars != null && themeMoved.value && $i != null) miLocalStorage.setItem('hataLookVars', JSON.stringify({ userId: $i.id, vars: hlVars }));
 		else miLocalStorage.removeItem('hataLookVars');
 	}
 
@@ -190,7 +190,18 @@ function applyThemeInternal(theme: Theme, persist: boolean, props: Record<string
 let timeout: number | null = null;
 // 旗鯖fork(2026-12-19): 当てたかどうかは id ではなく、作った変数の中身で比べる（同じ id のテーマを上書き保存しても反映する）
 const appliedKey = (propsJson: string | null, hlJson: string | null) => `${propsJson ?? ''}\n${hlJson ?? ''}`;
-let currentThemeKey = appliedKey(miLocalStorage.getItem('theme'), miLocalStorage.getItem('hataLookVars'));
+
+/** 前回に控えた --hl-*（今のアカウントのものだけ）を、appliedKey と同じ形の JSON で返す */
+function storedHlJson(): string | null {
+	try {
+		const copy = JSON.parse(miLocalStorage.getItem('hataLookVars') ?? 'null') as { userId?: unknown; vars?: unknown } | null;
+		return copy != null && $i != null && copy.userId === $i.id && copy.vars != null ? JSON.stringify(copy.vars) : null;
+	} catch {
+		return null;
+	}
+}
+
+let currentThemeKey = appliedKey(miLocalStorage.getItem('theme'), storedHlJson());
 
 export function applyTheme(theme: Theme, persist = true) {
 	if (timeout) {

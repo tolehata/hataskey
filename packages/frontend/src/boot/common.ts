@@ -14,7 +14,7 @@ import components from '@/components/index.js';
 import { applyTheme } from '@/theme.js';
 // 旗鯖fork(2026-12-19): 既定のテーマは theme/theme-defaults.ts の 1 か所で決める。引き継ぎの印は読むだけ
 import { effectiveTheme, legacyServerDefaultTheme } from '@/theme/theme-defaults.js';
-import { refreshThemeMoved, themeMoved } from '@/theme/theme-moved.js';
+import { refreshThemeMoved, themeMoved, themeMovedTrial } from '@/theme/theme-moved.js';
 import { isHataTheme } from '@/theme/hata-theme.js';
 import { setHataLookThemeSource } from '@/utility/hata-look.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
@@ -529,15 +529,21 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// NOTE: この処理は必ずクライアント更新チェック処理より後に来ること(テーマ再構築のため)
 	// NOTE: この処理は必ずダークモード判定処理より後に来ること(初回のテーマ適用のため)
 	// see: https://github.com/misskey-dev/misskey/issues/16562
-	// 旗鯖fork(2026-12-19): 今の明暗で当てるテーマを 1 つの関数で決める（セーフモード → 自分のテーマ → サーバーの既定 → 組み込みの既定）
-	const themeFor = (darkMode: boolean) => effectiveTheme(darkMode ? 'dark' : 'light', {
-		safeMode: isSafeMode,
-		moved: themeMoved.value,
-		own: (darkMode ? prefer.s.darkTheme : prefer.s.lightTheme) ?? null,
-	});
+	// 旗鯖fork(2026-12-19): 今の明暗で当てるテーマを 1 つの関数で決める（引き継ぎを試している間はそのテーマ → セーフモード → 自分のテーマ → サーバーの既定 → 組み込みの既定）
+	const themeFor = (darkMode: boolean) => {
+		const trial = isSafeMode ? null : themeMovedTrial.value;
+		if (trial != null) return darkMode ? trial.dark : trial.light;
+		return effectiveTheme(darkMode ? 'dark' : 'light', {
+			safeMode: isSafeMode,
+			moved: themeMoved.value,
+			own: (darkMode ? prefer.s.darkTheme : prefer.s.lightTheme) ?? null,
+		});
+	};
+	// 試している間は端末に控えない（読み込み直したら元のテーマで始まる）
+	const applyThemeNow = (darkMode: boolean) => applyTheme(themeFor(darkMode), themeMovedTrial.value == null);
 
 	watch(store.r.darkMode, (darkMode) => {
-		applyTheme(themeFor(darkMode));
+		applyThemeNow(darkMode);
 	}, { immediate: true });
 
 	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは、Hatask などの画面も当てているテーマの配色で描く（useHataLook().current）
@@ -554,19 +560,19 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 		watch(darkTheme, () => {
 			if (store.s.darkMode) {
-				applyTheme(themeFor(true));
+				applyThemeNow(true);
 			}
 		});
 
 		watch(lightTheme, () => {
 			if (!store.s.darkMode) {
-				applyTheme(themeFor(false));
+				applyThemeNow(false);
 			}
 		});
 
-		// 旗鯖fork(2026-12-19): 引き継ぎの印が変われば（端末の控えと registry が違ったとき）当て直す
-		watch(themeMoved, () => {
-			applyTheme(themeFor(store.s.darkMode));
+		// 旗鯖fork(2026-12-19): 引き継ぎの印が変われば（端末の控えと registry が違ったとき）・引き継ぎを試す間と終えたときに当て直す
+		watch([themeMoved, themeMovedTrial], () => {
+			applyThemeNow(store.s.darkMode);
 		});
 		void refreshThemeMoved();
 
@@ -574,7 +580,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 			// 旗鯖fork(2026-12-19): 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）。
 			// 引き継ぐ前の人には、今までと同じ値（JSON.parse）を保存する。読めなければ保存しない（legacyServerDefaultTheme）
 			if (themeMoved.value) {
-				applyTheme(themeFor(store.s.darkMode));
+				applyThemeNow(store.s.darkMode);
 				return;
 			}
 			const light = legacyServerDefaultTheme('light');

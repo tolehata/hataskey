@@ -8,7 +8,9 @@ import dCherrypick from '@@/themes/d-cherrypick.json5';
 import type { Theme } from '@/theme.js';
 
 const moved = vi.hoisted(() => ({ value: false }));
-vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved }));
+const trial = vi.hoisted(() => ({ value: null as object | null }));
+vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, themeMovedView: { get value() { return moved.value || trial.value != null; } } }));
+vi.mock('@/i.js', () => ({ $i: { id: 'u1' } }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
 const html = window.document.documentElement;
@@ -25,6 +27,7 @@ beforeEach(() => {
 	window.localStorage.clear();
 	html.removeAttribute('style');
 	moved.value = false;
+	trial.value = null;
 	(window.document as { startViewTransition?: unknown }).startViewTransition = undefined;
 });
 afterEach(() => {
@@ -67,7 +70,9 @@ describe('applyTheme', () => {
 
 		moved.value = true;
 		applyTheme(hataBuiltinTheme('nebula'));
-		const kept = JSON.parse(window.localStorage.getItem('hataLookVars')!);
+		const copy = JSON.parse(window.localStorage.getItem('hataLookVars')!);
+		expect(copy.userId).toBe('u1');
+		const kept = copy.vars;
 		expect(kept['--hl-bg']).toBe('#140F24');
 		expect(kept['--hl-bg-image']).toContain('radial-gradient');
 		expect(kept['--hl-accent-fill']).toContain('linear-gradient');
@@ -83,6 +88,17 @@ describe('applyTheme', () => {
 		expect(html.style.getPropertyValue('--hl-bg')).toBe('#0E1117');
 		expect(window.localStorage.getItem('hataLookVars')).toBeNull();
 		expect(window.localStorage.getItem('theme')).toBeNull();
+	});
+
+	test('trial writes hl vars without the flag', async () => {
+		trial.value = {};
+		const { applyTheme, hataBuiltinTheme } = await load();
+		applyTheme(hataBuiltinTheme('night'));
+		expect(html.style.getPropertyValue('--hl-bg')).toBe('#0E1117');
+		expect(window.localStorage.getItem('hataLookVars')).toBeNull();
+		trial.value = null;
+		applyTheme(hataBuiltinTheme('night'));
+		expect(html.style.getPropertyValue('--hl-bg')).toBe('');
 	});
 
 	test('switching back to a Misskey theme removes hl vars', async () => {
@@ -102,5 +118,18 @@ describe('applyTheme', () => {
 		clearAppliedThemeCache();
 		expect(window.localStorage.getItem('hataLookVars')).toBeNull();
 		expect(window.localStorage.getItem('theme')).toBeNull();
+	});
+});
+
+describe('applyTheme after a reload', () => {
+	test('a moved theme cached from the last visit is not applied again', async () => {
+		moved.value = true;
+		const first = await load();
+		first.applyTheme(first.hataBuiltinTheme('night'));
+		const spy = vi.fn((cb: () => Promise<void>) => { void cb(); return { ready: Promise.resolve(), finished: Promise.resolve() }; });
+		(window.document as { startViewTransition?: unknown }).startViewTransition = spy;
+		const second = await load();
+		second.applyTheme(second.hataBuiltinTheme('night'));
+		expect(spy).not.toHaveBeenCalled();
 	});
 });

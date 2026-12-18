@@ -67,7 +67,7 @@ describe('refreshThemeMoved', () => {
 		expect(await refreshThemeMoved()).toBe(true);
 		expect(api).toHaveBeenCalledWith('i/registry/get', { scope: [...THEME_MOVED_SCOPE], key: THEME_MOVED_KEY });
 		expect(themeMoved.value).toBe(true);
-		expect(JSON.parse(window.localStorage.getItem('themeMoved')!)).toEqual({ userId: 'u1', version: 1, at: '2026-12-19T00:00:00.000Z' });
+		expect(JSON.parse(window.localStorage.getItem('themeMoved')!)).toEqual({ u1: { version: 1, at: '2026-12-19T00:00:00.000Z' } });
 	});
 	test('network error keeps the local copy', async () => {
 		window.localStorage.setItem('themeMoved', JSON.stringify({ userId: 'u1', version: 1, at: 'x' }));
@@ -90,5 +90,54 @@ describe('refreshThemeMoved', () => {
 		const { themeMoved, refreshThemeMoved } = await load();
 		expect(await refreshThemeMoved()).toBe(false);
 		expect(themeMoved.value).toBe(false);
+	});
+});
+
+describe('writeThemeMoved', () => {
+	test('keeps copies per account', async () => {
+		api.mockResolvedValue(undefined);
+		const first = await load();
+		await first.writeThemeMoved({ version: 1, at: 'a' });
+		expect(api).toHaveBeenCalledWith('i/registry/set', { scope: [...first.THEME_MOVED_SCOPE], key: first.THEME_MOVED_KEY, value: { version: 1, at: 'a' } });
+		expect(first.themeMoved.value).toBe(true);
+
+		me.value = { id: 'u2' };
+		const second = await load();
+		expect(second.themeMoved.value).toBe(false);
+
+		me.value = { id: 'u1' };
+		const third = await load();
+		expect(third.themeMoved.value).toBe(true);
+	});
+
+	test('reads the old single copy', async () => {
+		window.localStorage.setItem('themeMoved', JSON.stringify({ userId: 'u1', version: 1, at: 'x' }));
+		api.mockResolvedValue(undefined);
+		const first = await load();
+		expect(first.themeMoved.value).toBe(true);
+		me.value = { id: 'u2' };
+		await (await load()).writeThemeMoved({ version: 1, at: 'b' });
+		me.value = { id: 'u1' };
+		expect((await load()).themeMoved.value).toBe(true);
+	});
+
+	test('does not write the flag when registry fails', async () => {
+		api.mockRejectedValue(new Error('network'));
+		const { writeThemeMoved, themeMoved } = await load();
+		await expect(writeThemeMoved({ version: 1, at: 'a' })).rejects.toThrow('network');
+		expect(themeMoved.value).toBe(false);
+		expect(window.localStorage.getItem('themeMoved')).toBeNull();
+	});
+});
+
+describe('themeMovedView', () => {
+	test('is moved or trial', async () => {
+		const { themeMovedView, themeMovedTrial, themeMoved } = await load();
+		expect(themeMovedView.value).toBe(false);
+		themeMovedTrial.value = { light: {} as never, dark: {} as never };
+		expect(themeMovedView.value).toBe(true);
+		themeMovedTrial.value = null;
+		themeMoved.value = true;
+		expect(themeMovedView.value).toBe(true);
 	});
 });

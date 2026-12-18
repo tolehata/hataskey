@@ -125,12 +125,22 @@
 		}
 
 		// 旗鯖fork(2026-12-19): テーマを引き継いだアカウントの Hataskey の配色（--hl-*）。Hatask などの画面が最初の 1 枚から同じ配色で描けるよう、
-		// frontend の applyTheme（theme.ts）が控えた値を書く。引き継ぐ前の人には控えが無い
+		// frontend の applyTheme（theme.ts）が { userId, vars } の形で控えた値を書く。引き継ぐ前の人には控えが無い。
+		// 今のアカウント（account）の控えだけを書く。前の形（vars だけ）と壊れた控えは消す
 		const hataLookVars = localStorage.getItem('hataLookVars');
 		if (hataLookVars) {
 			try {
-				for (const [k, v] of Object.entries(JSON.parse(hataLookVars))) {
-					if (k.startsWith('--hl-')) document.documentElement.style.setProperty(k, String(v));
+				const copy = JSON.parse(hataLookVars);
+				if (copy == null || typeof copy.userId !== 'string' || copy.vars == null || typeof copy.vars !== 'object') {
+					localStorage.removeItem('hataLookVars');
+				} else {
+					const account = localStorage.getItem('account');
+					const accountId = account ? JSON.parse(account).id : null;
+					if (accountId === copy.userId) {
+						for (const [k, v] of Object.entries(copy.vars)) {
+							if (k.startsWith('--hl-')) document.documentElement.style.setProperty(k, String(v));
+						}
+					}
 				}
 			} catch {
 				localStorage.removeItem('hataLookVars');

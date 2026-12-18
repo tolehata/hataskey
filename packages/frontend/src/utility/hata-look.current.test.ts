@@ -9,8 +9,9 @@ import type { Theme } from '@/theme.js';
 
 const api = vi.hoisted(() => vi.fn());
 const moved = vi.hoisted(() => ({ value: false }));
+const trial = vi.hoisted(() => ({ value: null as { light: unknown; dark: unknown } | null }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
-vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved }));
+vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, themeMovedView: { get value() { return moved.value || trial.value != null; } } }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
 const { hataLookView, setHataLookThemeSource, toHataLook, useHataLook, HATA_LOOK_TOKENS } = await import('./hata-look.js');
@@ -22,6 +23,7 @@ const { hataBuiltinTheme } = await import('@/theme/hata-builtin-themes.js');
 const fake = { dark: false, lightTheme: null as Theme | null, darkTheme: null as Theme | null };
 
 function source() {
+	if (trial.value != null) return (fake.dark ? trial.value.dark : trial.value.light) as ReturnType<typeof hataBuiltinTheme>;
 	const t = effectiveTheme(fake.dark ? 'dark' : 'light', { safeMode: false, moved: moved.value, own: fake.dark ? fake.darkTheme : fake.lightTheme });
 	return isHataTheme(t) ? t : null;
 }
@@ -36,6 +38,7 @@ async function lookWith(theme: string) {
 beforeEach(() => {
 	api.mockReset();
 	moved.value = false;
+	trial.value = null;
 	Object.assign(fake, { dark: false, lightTheme: null, darkTheme: null });
 	setHataLookThemeSource(source);
 });
@@ -66,6 +69,14 @@ describe('useHataLook().current', () => {
 		expect(l.look).toBeNull();
 		expect(l.light).toBe(true);
 		expect(l.tokens.bg).toMatch(/^#[0-9a-f]{6}$/);
+	});
+
+	test('while trying the move, current() follows the tried theme', async () => {
+		const look = await lookWith('koke');
+		trial.value = { light: hataBuiltinTheme('sakura'), dark: hataBuiltinTheme('neon') };
+		expect(toHataLook(look.current()).look).toBe('sakura');
+		trial.value = null;
+		expect(look.current()).toBe('koke');
 	});
 
 	test('without a source, current() stays the registry choice', async () => {

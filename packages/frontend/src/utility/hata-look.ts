@@ -18,7 +18,7 @@ import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from '@/utility/hata-season-ar
 import { hataPatternFill, hataPatternImage, isHataLookPattern } from '@/theme/hata-pattern.js';
 import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
 import { parseColor, toCss } from '@/theme/hata-color.js';
-import { themeMoved } from '@/theme/theme-moved.js';
+import { themeMovedView } from '@/theme/theme-moved.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
@@ -377,10 +377,11 @@ export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 	}
 
 	/**
-	 * 2026-12-19: 画面を描く配色。引き継ぐ前は theme() と同じ。引き継いだアカウントでは、今当てているテーマ（明暗に合わせたもの）の配色
+	 * 2026-12-19: 画面を描く配色。引き継ぐ前は theme() と同じ。引き継いだアカウントと、引き継ぎを画面全体で試している間は、
+	 * 今当てているテーマ（明暗に合わせたもの）の配色
 	 */
 	function current(): HataLookInput {
-		if (themeMoved.value && appliedThemeSource != null) {
+		if (themeMovedView.value && appliedThemeSource != null) {
 			const applied = appliedThemeSource();
 			if (applied != null) return hataLookFromTheme(applied);
 		}
