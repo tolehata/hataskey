@@ -457,7 +457,8 @@ describe('本物のページ', () => {
 		setActiveUi(ui);
 		window.localStorage.setItem('ui', ui);
 		await mount([], page.groups.filter(group => group.ui == null || isUiAvailable(group.ui)));
-		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
+		// tabSwipe は、Hataskey UI と UI S の組の両方に置く。1 つの UI では片方しか見えないので、数は 1 つに数える
+		const drawn = [...new Set([...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting))];
 		// ほかのページにも添えている項目。添えた所では、今の UI で効くかを見る
 		const added: Record<string, string[]> = {
 			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'], 'notify/display': ['vFloat'], 'notify/push': ['email'], 'notify/sound': ['vSound', 'vVol'],

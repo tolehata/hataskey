@@ -200,6 +200,12 @@ const c: SettingDef[] = [
 		store: uiC('showExamples'),
 		aliases: ['example prompt'],
 	}),
+	setting({
+		// 画面全体のアニメーション（system の animation）がオフなら、これがオンでも動かない
+		key: 'cMotion', page, label: i18n.ts._hata._uiC.motion, kind: 'switch', origin: 'hataskey',
+		store: uiC('motion'),
+		aliases: ['animation motion'],
+	}),
 ];
 // #endregion
 
@@ -404,6 +410,7 @@ const misskey: SettingDef[] = [
 export const uiEachDefs: readonly SettingDef[] = [
 	...simple, resetOf('hReset', 'simple', simple),
 	// 投稿フォームの位置（sFormPos）は「投稿」にも添えるので defs/post.ts にあるが、UI S の項目として一緒に戻す
-	...s, resetOf('sReset', 's', [...s, postDefs.find(d => d.key === 'sFormPos')!]),
+	// スワイプでタブを切り替える（tabSwipe）は Hataskey UI と共通の、この端末の値。UI S の組にも出す
+	...s, resetOf('sReset', 's', [...s, simple.find(d => d.key === 'tabSwipe')!, postDefs.find(d => d.key === 'sFormPos')!]),
 	...c, ...v, ...misskey,
 ];

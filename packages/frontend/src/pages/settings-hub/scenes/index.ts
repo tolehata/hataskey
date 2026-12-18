@@ -18,6 +18,7 @@ type SceneSource = Pick<SettingScene, 'props'> & {
 const loadNotes = () => import('./NoteScene.vue');
 const loadProfile = () => import('./ProfileScene.vue');
 const loadUi = () => import('./UiScene.vue');
+const loadMotion = () => import('./MotionScene.vue');
 
 /** ヒーローの見本。ノートの部品は大きいので、出すときに読み込む */
 export const scenes: Record<SettingSceneId, SceneSource> = {
@@ -53,4 +54,8 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	push: { load: () => import('./PushScene.vue') },
 	sound: { load: () => import('./SoundScene.vue') },
 	hata: { load: () => import('./HataScene.vue') },
+	motion: { load: loadMotion, props: { part: 'motion' } },
+	control: { load: loadMotion, props: { part: 'control' } },
+	lang: { load: loadMotion, props: { part: 'lang' } },
+	data: { load: () => import('./DataScene.vue') },
 };

@@ -7,7 +7,7 @@ import type { Component } from 'vue';
 import type { SettingDef, SettingRunContext } from '../types.js';
 
 /** 選択肢の値を、保存先の型と比べる */
-export function setting<T>(def: Omit<SettingDef<T>, 'options'> & { options?: readonly { value: NoInfer<T>; label: string }[] }): SettingDef {
+export function setting<T>(def: Omit<SettingDef<T>, 'options'> & { options?: readonly { value: NoInfer<T>; label: string; group?: string }[] }): SettingDef {
 	return def;
 }
 

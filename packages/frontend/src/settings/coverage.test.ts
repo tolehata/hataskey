@@ -111,7 +111,7 @@ test('store.ts の端末の鍵の除外には理由があり、移す予定は 3
 
 test('store.ts の端末の鍵を変える項目が、すべて定義にある（③のこのあとの作業で足す項目を除く）', () => {
 	// ③の作業で足す。足したら、ここから外す
-	const later = ['realtime', 'searchEngine', 'searchUrl', 'searchQuery', 'autoBackup', 'tips'];
+	const later = ['autoBackup', 'tips'];
 	const owners = Object.values(storeKeyOwners).flatMap(owner => 'by' in owner ? [owner.by] : []);
 	expect(owners.filter(key => !settingDefs.has(key) && !later.includes(key))).toEqual([]);
 });

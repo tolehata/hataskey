@@ -65057,6 +65057,310 @@ export interface Locale extends ILocale {
                     "failed": string;
                 };
             };
+            "_system": {
+                /**
+                 * 動作とアクセシビリティ
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 動き
+                     */
+                    "motion": string;
+                    /**
+                     * 操作
+                     */
+                    "control": string;
+                    /**
+                     * 通信と動作の軽さ
+                     */
+                    "perf": string;
+                    /**
+                     * 言語と地域
+                     */
+                    "lang": string;
+                };
+                "_groups": {
+                    /**
+                     * タッチ
+                     */
+                    "touch": string;
+                    /**
+                     * 更新
+                     */
+                    "update": string;
+                    /**
+                     * 読み込まない
+                     */
+                    "noLoad": string;
+                    /**
+                     * 描画
+                     */
+                    "draw": string;
+                    /**
+                     * 外部サイト
+                     */
+                    "external": string;
+                    /**
+                     * 検索
+                     */
+                    "search": string;
+                    /**
+                     * 接続
+                     */
+                    "connection": string;
+                };
+                "_items": {
+                    /**
+                     * 画面のアニメーション
+                     */
+                    "animation": string;
+                    /**
+                     * アニメーション画像の再生
+                     */
+                    "animImages": string;
+                    /**
+                     * 触覚フィードバック
+                     */
+                    "haptic": string;
+                    /**
+                     * 右クリックメニュー
+                     */
+                    "contextMenu": string;
+                    /**
+                     * データの節約をまとめて切り替え
+                     */
+                    "dsAll": string;
+                    /**
+                     * 表示言語
+                     */
+                    "lang": string;
+                };
+                "_short": {
+                    /**
+                     * 動く MFC
+                     */
+                    "animMfm": string;
+                    /**
+                     * スワイプで切り替え
+                     */
+                    "swipe": string;
+                    /**
+                     * 引っ張って更新
+                     */
+                    "pull": string;
+                    /**
+                     * 振動
+                     */
+                    "haptic": string;
+                    /**
+                     * 画面を常にオン
+                     */
+                    "keepOn": string;
+                    /**
+                     * 文字を選択可能に
+                     */
+                    "selectable": string;
+                    /**
+                     * フォロー前に確認
+                     */
+                    "followConfirm": string;
+                    /**
+                     * フォローした相手の返信を表示
+                     */
+                    "followReplies": string;
+                    /**
+                     * リアルタイム
+                     */
+                    "realtime": string;
+                    /**
+                     * 画像と動画
+                     */
+                    "dsMedia": string;
+                    /**
+                     * 動くアイコン
+                     */
+                    "dsAvatar": string;
+                    /**
+                     * リンク
+                     */
+                    "dsUrl": string;
+                    /**
+                     * リンクの画像
+                     */
+                    "dsThumb": string;
+                    /**
+                     * コードの色分け
+                     */
+                    "dsCode": string;
+                    /**
+                     * まとめて切り替え
+                     */
+                    "dsAll": string;
+                    /**
+                     * 高品質な仮画像
+                     */
+                    "hqPlaceholder": string;
+                    /**
+                     * アイコンを追従
+                     */
+                    "stickyIcons": string;
+                    /**
+                     * 開く前に確認
+                     */
+                    "extWarn": string;
+                };
+                "_animImages": {
+                    /**
+                     * 常に
+                     */
+                    "always": string;
+                    /**
+                     * 触れたとき
+                     */
+                    "interaction": string;
+                    /**
+                     * しばらくしてから
+                     */
+                    "inactive": string;
+                    /**
+                     * 再生しない
+                     */
+                    "never": string;
+                };
+                "_dsAll": {
+                    /**
+                     * すべて節約する
+                     */
+                    "on": string;
+                    /**
+                     * すべて元に戻す
+                     */
+                    "off": string;
+                    /**
+                     * データの節約をすべてオンにしました
+                     */
+                    "doneOn": string;
+                    /**
+                     * データの節約をすべてオフにしました
+                     */
+                    "doneOff": string;
+                };
+                "_reason": {
+                    /**
+                     * 「高度な MFC」がオフです
+                     */
+                    "advancedMfmOff": string;
+                    /**
+                     * このブラウザでは使えません
+                     */
+                    "noWakeLock": string;
+                    /**
+                     * URL プレビューを読み込まない設定です
+                     */
+                    "urlPreviewOff": string;
+                };
+                "_lang": {
+                    /**
+                     * その他の言語
+                     */
+                    "others": string;
+                };
+                "_aliases": {
+                    /**
+                     * アニメーション/動き/視差効果/動きを減らす
+                     */
+                    "animation": string;
+                    /**
+                     * 動くMFC/MFC/アニメ
+                     */
+                    "animMfm": string;
+                    /**
+                     * 動く画像/GIF/アニメーション画像/再生
+                     */
+                    "animImages": string;
+                    /**
+                     * スワイプ/タブ/切り替え
+                     */
+                    "swipe": string;
+                    /**
+                     * 引っ張って更新/プルダウン/リフレッシュ
+                     */
+                    "pull": string;
+                    /**
+                     * スリープ/画面オン/常時点灯
+                     */
+                    "keepOn": string;
+                    /**
+                     * 振動/バイブ/触覚
+                     */
+                    "haptic": string;
+                    /**
+                     * 文字選択/テキスト選択
+                     */
+                    "selectable": string;
+                    /**
+                     * フォロー/確認/返信
+                     */
+                    "follow": string;
+                    /**
+                     * 右クリック/コンテキストメニュー
+                     */
+                    "contextMenu": string;
+                    /**
+                     * メニュー/ポップアップ/ドロワー
+                     */
+                    "menuStyle": string;
+                    /**
+                     * リアルタイム/更新頻度/ポーリング
+                     */
+                    "realtime": string;
+                    /**
+                     * データセーバー/通信量/節約/データ節約
+                     */
+                    "dataSaver": string;
+                    /**
+                     * プレースホルダー/仮画像/ぼかし
+                     */
+                    "hqPlaceholder": string;
+                    /**
+                     * アイコン/追従/スティッキー
+                     */
+                    "stickyIcons": string;
+                    /**
+                     * ページキャッシュ/保持/戻る
+                     */
+                    "pageCache": string;
+                    /**
+                     * 言語/日本語/翻訳
+                     */
+                    "lang": string;
+                    /**
+                     * 地域/半球/南半球/北半球
+                     */
+                    "region": string;
+                    /**
+                     * 広告/アド
+                     */
+                    "ads": string;
+                    /**
+                     * 外部サイト/警告/リンク確認
+                     */
+                    "extWarn": string;
+                    /**
+                     * 信頼/ドメイン/ホワイトリスト
+                     */
+                    "trusted": string;
+                    /**
+                     * 切断/接続/再接続
+                     */
+                    "disconnected": string;
+                    /**
+                     * 検索エンジン/検索サイト
+                     */
+                    "searchEngine": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**

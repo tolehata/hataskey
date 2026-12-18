@@ -51,7 +51,8 @@ export type SettingDef<T = any> = {
 	kind: SettingKind;
 	/** action は null */
 	store: SettingStore<T> | null;
-	options?: readonly { value: T; label: string }[];
+	/** group は、select のメニューで、同じ group の選択肢の前に出す見出し */
+	options?: readonly { value: T; label: string; group?: string }[];
 	/** 選べない選択肢の理由（「常に表示」など）。選択肢の値を渡し、選べるなら null */
 	locked?: (value: unknown) => string | null;
 	/** kind: 'range' */

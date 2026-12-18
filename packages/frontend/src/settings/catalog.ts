@@ -13,6 +13,7 @@ import { notifyDefs } from './defs/notify.js';
 import { postDefs } from './defs/post.js';
 import { privacyDefs } from './defs/privacy.js';
 import { reactionDefs } from './defs/reaction.js';
+import { systemDefs } from './defs/system.js';
 import { timelineDefs } from './defs/timeline.js';
 import { uiDefs } from './defs/ui.js';
 import { uiEachDefs } from './defs/ui-each.js';
@@ -23,6 +24,7 @@ import { notifyCategory } from './pages/notify.js';
 import { postCategory } from './pages/post.js';
 import { privacyCategory } from './pages/privacy.js';
 import { reactionCategory } from './pages/reaction.js';
+import { systemCategory } from './pages/system.js';
 import { timelineCategory } from './pages/timeline.js';
 import { uiCategory } from './pages/ui.js';
 import { isSame } from './same.js';
@@ -42,7 +44,7 @@ export type SettingCategory = {
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
 export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
-	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound' | 'hata';
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound' | 'hata' | 'motion' | 'control' | 'lang' | 'data';
 
 export type SettingPage = {
 	path: string;
@@ -111,9 +113,9 @@ export type SettingArt =
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory, postCategory, reactionCategory, notifyCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory, postCategory, reactionCategory, notifyCategory, systemCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs, ...postDefs, ...reactionDefs, ...notifyDefs].map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs, ...postDefs, ...reactionDefs, ...notifyDefs, ...systemDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 
@@ -171,9 +173,13 @@ function* placesIn(rows: readonly SettingRow[], place: SettingPlace): Generator<
 export const settingPlaces: ReadonlyMap<string, SettingPlace> = collectPlaces(settingCategories, settingDefs);
 
 export function collectPlaces(categories: readonly SettingCategory[], defs: ReadonlyMap<string, Pick<SettingDef, 'page'>>): Map<string, SettingPlace> {
-	return new Map(categories.flatMap(category =>
+	const places = new Map<string, SettingPlace>();
+	const entries = categories.flatMap(category =>
 		category.pages.flatMap(page => page.groups.flatMap(group => [...placesIn(group.rows, { category, page, ui: group.ui })]))
-			.filter(([key, { page }]) => defs.get(key)?.page === page.path)));
+			.filter(([key, { page }]) => defs.get(key)?.page === page.path));
+	// 同じページに 2 つの UI の組で出る項目（tabSwipe）は、先に出る組の場所にする
+	for (const [key, place] of entries) if (!places.has(key)) places.set(key, place);
+	return places;
 }
 
 /** ページに、この項目の行があるか。ほかのページの項目を添えた行も含む */
