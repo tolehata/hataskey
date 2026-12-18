@@ -438,7 +438,8 @@ export class NotificationService implements OnApplicationShutdown {
 			return range.since < createdAt && createdAt <= range.until;
 		});
 		if (unread.length === 0) return [];
-		return await this.notificationEntityService.packMany(unread, userId);
+		// packMany は型の宣言が MiNotification[] だが、実際には詰めた通知（Packed）を返す。
+		return await this.notificationEntityService.packMany(unread, userId) as unknown as Packed<'Notification'>[];
 	}
 
 	/** 通知タイムラインのうち未読のもの（既読の目印・1件ずつの既読・各アプリ側の既読で判定）。 */
