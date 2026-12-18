@@ -9852,7 +9852,7 @@ export interface Locale extends ILocale {
              */
             "emailNotifyMention": string;
             /**
-             * 通知のメール（リプライ）
+             * 通知のメール（返信）
              */
             "emailNotifyReply": string;
             /**
@@ -9864,11 +9864,11 @@ export interface Locale extends ILocale {
              */
             "emailNotifyFollow": string;
             /**
-             * 通知のメール（フォロー申請を受け取った）
+             * 通知のメール（フォロー申請）
              */
             "emailNotifyFollowRequest": string;
             /**
-             * 通知のメール（グループに招待された）
+             * 通知のメール（グループへの招待）
              */
             "emailNotifyGroupInvited": string;
             /**
