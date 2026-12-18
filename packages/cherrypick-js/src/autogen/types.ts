@@ -8354,6 +8354,12 @@ export type components = {
             canSetFederationAvatarShape: boolean;
             /** @enum {string} */
             chatAvailability: 'available' | 'readonly' | 'unavailable';
+            emailNotifyMention: boolean;
+            emailNotifyReply: boolean;
+            emailNotifyQuote: boolean;
+            emailNotifyFollow: boolean;
+            emailNotifyFollowRequest: boolean;
+            emailNotifyGroupInvited: boolean;
             noteDraftLimit: number;
             canAutoRenote: boolean;
             autoRenoteMonthlyLimit: number;
@@ -17927,6 +17933,60 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
+                        emailNotifyMention?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyReply?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyQuote?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyFollow?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyFollowRequest?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyGroupInvited?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         canUseUiC?: {
                             value: boolean;
                             /** @default 0 */
@@ -18345,6 +18405,60 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
+                        emailNotifyMention?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyReply?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyQuote?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyFollow?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyFollowRequest?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        emailNotifyGroupInvited?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         canUseUiC?: {
                             value: boolean;
                             /** @default 0 */
@@ -18459,6 +18573,12 @@ export interface operations {
                         canCreateFavoriteSubfolders?: boolean;
                         canUseNoteCharm?: boolean;
                         canAutoRenote?: boolean;
+                        emailNotifyMention?: boolean;
+                        emailNotifyReply?: boolean;
+                        emailNotifyQuote?: boolean;
+                        emailNotifyFollow?: boolean;
+                        emailNotifyFollowRequest?: boolean;
+                        emailNotifyGroupInvited?: boolean;
                         canUseUiC?: boolean;
                         canUseHatabo?: boolean;
                         hataboLimit?: number;
