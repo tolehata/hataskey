@@ -19,6 +19,9 @@ import { miLocalStorage } from '@/local-storage.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import { deepEqual } from '@/utility/deep-equal.js';
+// 旗鯖fork(2026-12-19): Hataskey のテーマ（hataLook を持つテーマ）は、11 色から Misskey UI の色に読み替える
+import { isHataTheme } from '@/theme/hata-theme.js';
+import { hataMisskeyProps } from '@/theme/hata-misskey.js';
 
 export type Theme = {
 	id: string;
@@ -117,6 +120,9 @@ export async function removeTheme(theme: Theme): Promise<void> {
  * applyTheme が `--MI_THEME-*` に書く値と同じもの。DOM は読まない・書かない。
  */
 export function resolveThemeProps(theme: Theme): Record<string, string> {
+	// 旗鯖fork(2026-12-19): hataLook を持つテーマだけ読み替える。持たないテーマは下の今までの処理のまま
+	if (isHataTheme(theme)) return hataMisskeyProps(theme);
+
 	// Deep copy
 	const _theme = deepClone(theme);
 
