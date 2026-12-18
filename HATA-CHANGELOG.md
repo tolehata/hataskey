@@ -288,6 +288,11 @@ Misskey 2026.11.1と2026.12.0の変更を、Hataskey向けに取り込みまし�
 - システムのジョブ `sendNotificationEmailDigest` を追加しました。`0 8,12,20 * * *`（Asia/Tokyo）で動き、対象のユーザーを100人ずつ処理します。
 - Redis のキー `notificationEmailDigest:lastSlot:<userId>`（7日で消えます）に、最後に送った回の時刻を置きます。二重に送らないよう送る前に進め、失敗したら戻します。
 - cherrypick-js の autogen は、ポリシーの型を手で足しました。生成器が TypeScript 6.0.2 で落ちるためです。直ったら作り直してください。
+- 新しい設定画面の「外観」に「テーマ」のページを追加しました。ライト・ダーク・自動の切り替え、Hataskey・Misskey・追加したテーマからの選択、テーマの作成・インストール・管理を行えます。
+- 新しい設定画面で、これまでのテーマを Hataskey のテーマに引き継げるようにしました（設定のホームの案内、または「外観」→「テーマ」の「以前のテーマを引き継ぐ」から）。引き継ぐと、画面と Hatask などのアプリが同じテーマになり、Misskey のテーマは使用できなくなります。この操作は取り消せません。バージョン 14.3 で、引き継いでいないアカウントも自動で統合する予定です。
+- テーマの引き継ぎの印として、アカウントの registry（scope `['client', 'hataskey']`）に `themeMoved`（`{ version: 1, at }`）を置きます。引き継ぐ前のテーマの控えとして、同じ scope に `themeBeforeMove`（`{ version: 1, at, lightTheme, darkTheme, themes, look }`。`look` は scope `['client', 'hatagoes']` の `look` の写し）を、最初の 1 回だけ置きます。控え → テーマの変換と保存 → 印、の順に書き、途中で失敗したらテーマを元に戻して印は書きません。
+- 端末の localStorage に、`themeMoved`（アカウントごとの印の写し）・`hataLookVars`（引き継いだアカウントで、起動の最初に `<html>` へ書く `--hl-*`）・`themeMoveDraft`（引き継ぎのウィザードの途中の選択）・`themeMoveNoticeFolded`（設定のホームの案内を小さくしたか）を置きます。どれも設定値ではありません。`themeMoved` と `hataLookVars` は、消しても registry の印と適用中のテーマから作り直されます。
+- 設定（preferences）に `themeReadableFix`（既定 true）を追加しました。引き継いだアカウントで、Misskey の配色を Hataskey のテーマに変換するときに、読みにくい文字の色を自動で調整するかです。
 
 ## hata-14.1
 
