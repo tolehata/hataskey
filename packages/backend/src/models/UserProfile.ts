@@ -91,8 +91,9 @@ export class MiUserProfile {
 	})
 	public emailVerified: boolean;
 
+	// 旗鯖fork: 通知のメールはすべてオフから始める
 	@Column('jsonb', {
-		default: ['follow', 'receiveFollowRequest', 'groupInvited'],
+		default: [],
 	})
 	public emailNotificationTypes: string[];
 
