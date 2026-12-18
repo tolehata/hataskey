@@ -1993,7 +1993,6 @@ _serverSettings:
     description: "During the boost, each drop advances the community garden by the multiplier and still costs one drop. Times use this device’s local time."
     seasonPeriod: "Season dates: {start} – {end}"
     schedule: "Saved boost: {multiplier}× from {start} to {end}"
-    sampleSubject: "{n} unread notifications"
     unset: "No boost is set for this season."
     closed: "This festival is closed."
     multiplier: "Multiplier (whole number from 2 to 100,000)"
@@ -4068,6 +4067,7 @@ _hata:
   _emailDigest:
     lockedByRole: "Your role does not allow this kind of email."
     schedule: "Unread notifications are sent together at 8:00, 12:00 and 20:00 (JST)."
+    sampleSubject: "{n} unread notifications"
   _hatabo:
     privateNoteUnavailable: "HATabo cannot post or renote for your eyes only. Nothing was sent and the audience was not changed."
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"

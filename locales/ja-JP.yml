@@ -2038,7 +2038,6 @@ _serverSettings:
     description: "指定した期間中は、しずく1つで花壇の合計が倍率ぶん進みます。使うしずくは1つです。日時はこの端末の現地時間です。"
     seasonPeriod: "今季の開催期間　{start} ～ {end}"
     schedule: "設定済みのブースト　{multiplier}倍（{start} ～ {end}）"
-    sampleSubject: "未読の通知（{n}件）"
     unset: "今季のブーストは未設定です。"
     closed: "この花まつりの受付は終了しました。"
     multiplier: "倍率（2～100,000の整数）"
@@ -4219,6 +4218,7 @@ _hata:
   _emailDigest:
     lockedByRole: "この種類のメールは、ロールで使えません"
     schedule: "未読の通知を 8:00・12:00・20:00（日本時間）にまとめて送ります"
+    sampleSubject: "未読の通知（{n}件）"
   _hatabo:
     privateNoteUnavailable: "HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"

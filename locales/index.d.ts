@@ -7962,10 +7962,6 @@ export interface Locale extends ILocale {
              */
             "schedule": ParameterizedString<"multiplier" | "start" | "end">;
             /**
-             * 未読の通知（{n}件）
-             */
-            "sampleSubject": ParameterizedString<"n">;
-            /**
              * 今季のブーストは未設定です。
              */
             "unset": string;
@@ -15695,6 +15691,10 @@ export interface Locale extends ILocale {
              * 未読の通知を 8:00・12:00・20:00（日本時間）にまとめて送ります
              */
             "schedule": string;
+            /**
+             * 未読の通知（{n}件）
+             */
+            "sampleSubject": ParameterizedString<"n">;
         };
         "_hatabo": {
             /**
