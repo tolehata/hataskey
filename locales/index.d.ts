@@ -65453,10 +65453,6 @@ export interface Locale extends ILocale {
                      * 開発者向け
                      */
                     "dev": string;
-                    /**
-                     * 外部アカウント
-                     */
-                    "external": string;
                 };
                 "_items": {
                     /**

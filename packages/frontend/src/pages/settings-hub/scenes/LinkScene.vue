@@ -3,14 +3,14 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- 連携と拡張の見本。part で出す物が変わる。hata は、外部アカウントとコンカレントの線が、利用している間だけつながる -->
+<!-- 連携と拡張の見本。part で出す物が変わる。hata は外部アカウント連携で、Misskey とコンカレントの線が、連携して利用している間だけつながる -->
 <template>
 <div v-if="part === 'hata'" :class="$style.root" data-part="hata">
 	<span :class="$style.service" :data-on="externalOn" data-service="external"><b>Mi</b></span>
 	<span :class="$style.wire" :data-on="externalOn"></span>
 	<img :src="hatakyuAssetUrl('waving')" alt="" :class="$style.me">
 	<span :class="$style.wire" :data-on="concrntOn"></span>
-	<span :class="$style.service" :data-on="concrntOn" data-service="concrnt"><img src="/client-assets/concrnt/mark.svg" alt=""></span>
+	<span :class="$style.service" :data-on="concrntOn" data-service="concrnt"><i class="concrnt-icon" aria-hidden="true"></i></span>
 </div>
 <div v-else-if="part === 'api'" :class="$style.root" data-part="api">
 	<img :src="hatakyuAssetUrl('computerChat')" alt="" :class="$style.me">
@@ -30,7 +30,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useSampleValue } from './use-sample-value.js';
+import { externalLinked } from '@/settings/defs/link.js';
+import { concrntLinked } from '@/settings/notify-stores.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
+import '@/components/concrnt/concrnt-icon.css';
 
 defineProps<{
 	part: 'api' | 'ext' | 'hata';
@@ -39,8 +42,8 @@ defineProps<{
 const API_ICONS = ['ti ti-apps', 'ti ti-key', 'ti ti-webhook'];
 
 const valueOf = useSampleValue();
-const externalOn = computed(() => valueOf<boolean>('extOn'));
-const concrntOn = computed(() => valueOf<boolean>('ccOn'));
+const externalOn = computed(() => externalLinked() && valueOf<boolean>('extOn'));
+const concrntOn = computed(() => concrntLinked() && valueOf<boolean>('ccOn'));
 const devMode = computed(() => valueOf<boolean>('devMode'));
 </script>
 
@@ -79,19 +82,13 @@ const devMode = computed(() => valueOf<boolean>('devMode'));
 		font-size: 17px;
 	}
 
-	> img {
-		width: 26px;
-		height: 26px;
-		opacity: .5;
+	> i {
+		font-size: 22px;
 	}
 
 	&[data-on='true'] {
 		border-color: var(--st-color);
 		color: var(--st-color);
-
-		> img {
-			opacity: 1;
-		}
 	}
 }
 

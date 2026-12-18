@@ -16962,7 +16962,6 @@ _hata:
         ext: "プラグインと開発者向け"
       _groups:
         dev: "開発者向け"
-        external: "外部アカウント"
       _items:
         apiConsole: "API コンソール"
         expRender: "ノートの描画を省略して高速化"

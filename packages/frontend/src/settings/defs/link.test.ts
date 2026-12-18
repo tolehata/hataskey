@@ -109,11 +109,11 @@ async function link(): Promise<void> {
 }
 
 describe('定義とページ', () => {
-	test('付表の link の鍵と extUnlink・extNotify・ccOpen が、定義とページの両方にある。concrntSignin の行が link/hata にもある', () => {
+	test('付表の link の鍵と extUnlink・extNotify・ccOpen が、定義とページの両方にある。concrntSignin の行が link/external にもある', () => {
 		const category = settingCategories.find(c => c.id === 'link')!;
 		expect(category.hue).toBe(280);
 		expect(category.icon).toBe('ti ti-plug-connected');
-		expect(category.pages.map(p => p.path)).toEqual(['link/api', 'link/ext', 'link/hata']);
+		expect(category.pages.map(p => p.path)).toEqual(['link/external', 'link/api', 'link/ext']);
 		for (const key of KEYS) {
 			const owner = def(key);
 			const page = category.pages.find(p => p.path === owner.page);
@@ -125,7 +125,7 @@ describe('定義とページ', () => {
 		// 持ち主は「ログインとセキュリティ」のまま、連携のページにも行がある
 		expect(def('concrntSignin').page).toBe('account/security');
 		expect(settingPlaces.get('concrntSignin')?.page.path).toBe('account/security');
-		expect(hasRowOf(category, pageOf('link/hata')!, 'concrntSignin')).toBe(true);
+		expect(hasRowOf(category, pageOf('link/external')!, 'concrntSignin')).toBe(true);
 	});
 
 	test('どの項目にも、名前と検索の語がある', () => {
@@ -217,25 +217,25 @@ describe('外部アカウント', () => {
 	});
 
 	test('連携の画面から戻ってきたら（?miauth=）、連携のページを開いたときに連携を終え、URL から消す', async () => {
-		window.history.replaceState({}, '', '/settings/link/hata?miauth=s1');
+		window.history.replaceState({}, '', '/settings/link/external?miauth=s1');
 		window.localStorage.setItem('miauth_session', 's1');
 		window.localStorage.setItem('miauth_host', 'misskey.hatachanoima.net');
 		const fetcher = vi.fn(async () => new Response(JSON.stringify({ ok: true, token: 'new-token', user: { id: 'u2', username: 'bob' } })));
 		vi.stubGlobal('fetch', fetcher);
 		mocks.api.mockResolvedValue(undefined);
-		await pageOf('link/hata')!.onShown!();
-		expect(window.location.pathname + window.location.search).toBe('/settings/link/hata');
+		await pageOf('link/external')!.onShown!();
+		expect(window.location.pathname + window.location.search).toBe('/settings/link/external');
 		expect(fetcher).toHaveBeenCalledWith('https://misskey.hatachanoima.net/api/miauth/s1/check', { method: 'POST' });
 		expect([prefer.s['external.token'], prefer.s['external.userId'], prefer.s['external.enabled']]).toEqual(['new-token', 'u2', true]);
 		expect(canChangeSetting(def('extOn'))).toBe(true);
 	});
 
 	test('この端末で始めていない連携の ?miauth= は受けない', async () => {
-		window.history.replaceState({}, '', '/settings/link/hata?miauth=s1');
+		window.history.replaceState({}, '', '/settings/link/external?miauth=s1');
 		const fetcher = vi.fn();
 		vi.stubGlobal('fetch', fetcher);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		await pageOf('link/hata')!.onShown!();
+		await pageOf('link/external')!.onShown!();
 		expect(fetcher).not.toHaveBeenCalled();
 		expect(prefer.s['external.token']).toBeNull();
 		expect(window.location.search).toBe('');
@@ -244,14 +244,14 @@ describe('外部アカウント', () => {
 
 describe('コンカレント', () => {
 	test('連携していなければ、ccOn・ccCheck・ccCache・ccOpen は出ない。手順のパネル（ccProfile）は出る', async () => {
-		await pageOf('link/hata')!.onShown!();
+		await pageOf('link/external')!.onShown!();
 		for (const key of ['ccOn', 'ccCheck', 'ccCache', 'ccOpen']) expect(isSettingShown(def(key)), key).toBe(false);
 		expect(isSettingShown(def('ccProfile'))).toBe(true);
 	});
 
 	test('ccOn は、接続の確認中は押せない。変えると端末のストレージに保存する', async () => {
 		concrntState.connection = { domain: 'concrnt.example', ccid: 'cc1', ckid: 'ck1' };
-		await pageOf('link/hata')!.onShown!();
+		await pageOf('link/external')!.onShown!();
 		expect(isSettingShown(def('ccOn'))).toBe(true);
 		expect(canChangeSetting(def('ccOn'))).toBe(true);
 		concrntState.busy = true;

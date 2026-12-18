@@ -58,12 +58,24 @@ export type SettingPage = {
 	groups: SettingGroup[];
 	/** ページの頭に出す見本 */
 	scene?: SettingSceneId;
+	/** ページの中の切り替え。選んでいる間だけ、同じ tab の組を出す。開いたときは先頭 */
+	tabs?: readonly SettingTab[];
 	/** ページを開くたびと、「設定する UI」（viewed）を切り替えるたびに呼ぶ。項目を出す条件や値を、サーバーに聞く所 */
 	onShown?: (viewed?: UiId) => Promise<void>;
 };
 
+export type SettingTab = {
+	value: string;
+	label: string;
+	icon: string;
+	/** 名前の下に出す今の状態。分かるまでは null */
+	status?: () => { label: string; on: boolean } | null;
+};
+
 export type SettingGroup = {
 	title?: string;
+	/** SettingPage の tabs の value。この切り替えを選んでいる間だけ出す */
+	tab?: string;
 	/** この UI の物。「設定する UI」で選んでいる間だけ出す。この中では項目の uis を見ない */
 	ui?: UiId;
 	rows: SettingRow[];
@@ -131,9 +143,9 @@ export function pageOf(path: string): SettingPage | undefined {
 	return pages.get(path);
 }
 
-/** 「設定する UI」で viewed を選んでいるときに出す組 */
-export function groupsFor(page: SettingPage, viewed: UiId): SettingGroup[] {
-	return page.groups.filter(group => group.ui == null || group.ui === viewed);
+/** 「設定する UI」で viewed を、ページの中の切り替えで tab を選んでいるときに出す組 */
+export function groupsFor(page: SettingPage, viewed: UiId, tab: string | undefined = page.tabs?.[0].value): SettingGroup[] {
+	return page.groups.filter(group => (group.ui == null || group.ui === viewed) && (group.tab == null || group.tab === tab));
 }
 
 /** 項目が、どのページのどこに出るか */
@@ -194,7 +206,12 @@ export function collectPlaces(categories: readonly SettingCategory[], defs: Read
 
 /** ページに、この項目の行があるか。ほかのページの項目を添えた行も含む */
 export function hasRowOf(category: SettingCategory, page: SettingPage, key: string): boolean {
-	return page.groups.some(group => [...placesIn(group.rows, { category, page })].some(([placed]) => placed === key));
+	return groupOf(category, page, key) != null;
+}
+
+/** ページの中で、この項目の行がある組。ほかのページの項目を添えた行も含む */
+export function groupOf(category: SettingCategory, page: SettingPage, key: string): SettingGroup | undefined {
+	return page.groups.find(group => [...placesIn(group.rows, { category, page })].some(([placed]) => placed === key));
 }
 
 /**
