@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 			<template v-else-if="choosing">
 				<p class="connection-description">{{ accountCopy.introduction }}</p>
-				<fieldset ref="serverChoices" class="connection-servers" :disabled="linking">
+				<fieldset ref="serverChoices" class="connection-servers" :disabled="linking || starting">
 					<legend class="connection-field">{{ accountCopy.destination }}</legend>
 					<label v-for="option in hostOptions" :key="option.value" class="connection-server-choice" :data-active="selectedHost === option.value || undefined">
 						<input v-model="selectedHost" type="radio" :name="serverGroup" :value="option.value"/>
@@ -40,8 +40,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</fieldset>
 				<p class="connection-description">{{ accountCopy.chooseServer }}</p>
 				<div class="connection-actions">
-					<button type="button" class="hy-primary" :disabled="linking || !selectedHost" @click="onStartMiAuth"><i class="ti ti-link" aria-hidden="true"></i>{{ linking ? accountCopy.linking : accountCopy.linkAction }}</button>
-					<button type="button" class="hy-secondary" :disabled="linking" @click="choosing = false">{{ accountCopy.cancel }}</button>
+					<button type="button" class="hy-primary" :disabled="linking || starting || !selectedHost" @click="onStartMiAuth"><i class="ti ti-link" aria-hidden="true"></i>{{ linking ? accountCopy.linking : accountCopy.linkAction }}</button>
+					<button type="button" class="hy-secondary" :disabled="linking || starting" @click="choosing = false">{{ accountCopy.cancel }}</button>
 				</div>
 			</template>
 			<div v-else class="connection-actions"><button ref="linkButton" type="button" class="hy-primary" @click="choosing = true"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
@@ -163,6 +163,8 @@ async function onDisableNotifToastChange() {
 }
 
 const linking = ref(false);
+// 旗鯖fork: 押してから移ると決まるまで（免責の確認と、新しい設定画面の beforeLeave の間）、もう一度押せないようにする
+const starting = ref(false);
 // 旗鯖fork: 「連携する」を押したときだけ接続先の選択を開く。
 const choosing = ref(false);
 
@@ -265,7 +267,13 @@ async function onToggleEnabled(newValue: boolean) {
 
 // ===== MiAuth =====
 async function onStartMiAuth() {
-	if (await startMiAuth(selectedHost.value, props.callbackPath ?? MIAUTH_CALLBACK_DEFAULT, props.beforeLeave)) linking.value = true;
+	if (starting.value) return;
+	starting.value = true;
+	try {
+		if (await startMiAuth(selectedHost.value, props.callbackPath ?? MIAUTH_CALLBACK_DEFAULT, props.beforeLeave)) linking.value = true;
+	} finally {
+		starting.value = false;
+	}
 }
 
 async function unlinkAccount() {

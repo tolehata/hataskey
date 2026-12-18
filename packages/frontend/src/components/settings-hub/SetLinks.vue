@@ -12,11 +12,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			class="_button"
 			:class="$style.link"
 			:aria-label="label == null ? undefined : [def.label, value?.()].filter(Boolean).join(': ')"
+			:aria-describedby="reasonOf(def) != null ? `${id}-${def.key}` : undefined"
 			:disabled="def.enabled?.() === false"
 			@click="ev => def.kind === 'nav' ? openPanel?.(def) : def.run?.({ anchor: ev.currentTarget as HTMLElement, router, changer })"
 		>
 			<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
-			<span :class="$style.name">{{ label ?? def.label }}<span v-if="value != null" :class="$style.value">{{ value() }}</span></span>
+			<span :class="$style.name">{{ label ?? def.label }}<span v-if="value != null" :class="$style.value">{{ value() }}</span><small v-if="reasonOf(def) != null" :id="`${id}-${def.key}`" :class="$style.lock" data-set-lock>{{ reasonOf(def) }}</small></span>
 			<i class="ti ti-chevron-right" :class="$style.arrow" aria-hidden="true"></i>
 		</button>
 		<SetPending :def="def"/>
@@ -25,7 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject } from 'vue';
+import { inject, useId } from 'vue';
 import SetPending from './SetPending.vue';
 import { openPanelKey } from './open-panel.js';
 import type { SettingDef } from '@/settings/types.js';
@@ -40,6 +41,12 @@ defineProps<{
 const changer = inject(settingChangerKey, undefined);
 const openPanel = inject(openPanelKey, undefined);
 const router = inject(DI.router, null);
+const id = useId();
+
+/** 押せない理由。押せる行には出さない */
+function reasonOf(def: SettingDef): string | null {
+	return def.enabled?.() === false ? def.reason?.() ?? null : null;
+}
 
 /** 1 行の枚数 */
 function columns(count: number): number {
@@ -105,6 +112,12 @@ function columns(count: number): number {
 	&:empty {
 		display: none;
 	}
+}
+
+.lock {
+	@include hub.lock;
+
+	margin-top: 4px;
 }
 
 .item[data-danger] :is(.icon, .name) {

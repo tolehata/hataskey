@@ -158,6 +158,33 @@ describe('外部アカウント', () => {
 		expect(canChangeSetting(def('extHost'))).toBe(true);
 	});
 
+	test('未連携のとき extUnlink の行に「外部アカウントと連携すると設定できます」が出て、aria-describedby でつながる', async () => {
+		const { createApp, h } = await import('vue');
+		const { settingChangerKey } = await import('../change.js');
+		const { default: SetRows } = await import('@/components/settings-hub/SetRows.vue');
+		const root = window.document.createElement('div');
+		window.document.body.append(root);
+		const app = createApp({ render: () => h(SetRows, { rows: [{ as: 'links', items: [{ key: 'extUnlink', icon: 'ti ti-unlink', danger: true }] }] }) });
+		app.provide(settingChangerKey, changer);
+		app.mount(root);
+		try {
+			const row = () => root.querySelector<HTMLButtonElement>('[data-setting="extUnlink"] button')!;
+			expect(row().disabled).toBe(true);
+			const id = row().getAttribute('aria-describedby');
+			expect(id).not.toBeNull();
+			expect(window.document.getElementById(id!)?.textContent).toBe('外部アカウントと連携すると設定できます');
+			// 連携すると押せるようになり、理由は消える
+			await link();
+			await new Promise(resolve => window.setTimeout(resolve, 3));
+			expect(row().disabled).toBe(false);
+			expect(row().getAttribute('aria-describedby')).toBeNull();
+			expect(root.textContent).not.toContain('外部アカウントと連携すると設定できます');
+		} finally {
+			app.unmount();
+			root.remove();
+		}
+	});
+
 	test('連携していて、extOn がオフなら、extHome・extLocal だけが押せない', async () => {
 		await link();
 		await prefer.commit('external.enabled', true);

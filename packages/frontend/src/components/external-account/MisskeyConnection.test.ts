@@ -47,9 +47,9 @@ function button(target: HTMLElement, label: string) {
 	return found!;
 }
 
-async function mountCard(section: ConnectionTab = 'account') {
+async function mountCard(section: ConnectionTab = 'account', props: Record<string, unknown> = {}) {
 	const target = window.document.createElement('main'); window.document.body.append(target);
-	const app = createApp({ render: () => h(MisskeyConnection, { section, onOpenAccount: calls.openAccount }) });
+	const app = createApp({ render: () => h(MisskeyConnection, { section, onOpenAccount: calls.openAccount, ...props }) });
 	app.component('MkA', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 	app.mount(target); cleanups.push(() => { app.unmount(); target.remove(); });
 	await flush(); return target;
@@ -158,6 +158,26 @@ describe('Misskey connection card', () => {
 		expect(window.document.activeElement).toBe(selected);
 		button(target, copy.cancel).click(); await flush();
 		expect(window.document.activeElement).toBe(button(target, copy.link));
+	});
+	test('while a link is starting (the disclaimer and beforeLeave), the link action cannot be pressed again', async () => {
+		unlink();
+		calls.actions.mockResolvedValue({ canceled: false, result: 'ok' });
+		const leaving = Promise.withResolvers<boolean>();
+		const beforeLeave = vi.fn(() => leaving.promise);
+		const target = await mountCard('account', { beforeLeave });
+		button(target, copy.link).click(); await flush();
+		const start = button(target, copy.linkAction);
+		start.click(); await flush();
+		expect(beforeLeave).toHaveBeenCalledOnce();
+		expect(start.disabled).toBe(true);
+		expect(button(target, copy.cancel).disabled).toBe(true);
+		start.click(); await flush();
+		expect(calls.actions).toHaveBeenCalledOnce();
+		expect(beforeLeave).toHaveBeenCalledOnce();
+		leaving.resolve(false); await flush();
+		expect(start.disabled).toBe(false);
+		expect(start.textContent?.trim()).toBe(copy.linkAction);
+		expect(localStorage.getItem('miauth_session')).toBeNull();
 	});
 	test('two cards on one page share neither ids nor the radio group', async () => {
 		unlink();
