@@ -65475,6 +65475,244 @@ export interface Locale extends ILocale {
                     "concrnt": string;
                 };
             };
+            "_data": {
+                /**
+                 * ドライブとデータ
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * ドライブ
+                     */
+                    "drive": string;
+                    /**
+                     * バックアップ
+                     */
+                    "backup": string;
+                    /**
+                     * アカウントデータ
+                     */
+                    "export": string;
+                    /**
+                     * キャッシュと初期化
+                     */
+                    "cache": string;
+                };
+                "_groups": {
+                    /**
+                     * 圧縮
+                     */
+                    "compression": string;
+                    /**
+                     * アップロード
+                     */
+                    "upload": string;
+                    /**
+                     * ウォーターマーク
+                     */
+                    "watermark": string;
+                    /**
+                     * 端末間で同期
+                     */
+                    "sync": string;
+                    /**
+                     * 書き出し
+                     */
+                    "exportTitle": string;
+                    /**
+                     * 読み込み
+                     */
+                    "importTitle": string;
+                };
+                "_items": {
+                    /**
+                     * 保存先のフォルダー
+                     */
+                    "uploadFolder": string;
+                    /**
+                     * 画像の圧縮
+                     */
+                    "imgQ": string;
+                    /**
+                     * 動画の圧縮
+                     */
+                    "movQ": string;
+                    /**
+                     * 使用するウォーターマーク
+                     */
+                    "watermarkDefault": string;
+                    /**
+                     * ウォーターマークをデバイス間で同期
+                     */
+                    "watermarkSync": string;
+                    /**
+                     * 使用中のプロファイル
+                     */
+                    "profileNow": string;
+                    /**
+                     * 保存したプロファイル
+                     */
+                    "profilesList": string;
+                    /**
+                     * 今すぐバックアップ
+                     */
+                    "cloudBackup": string;
+                    /**
+                     * Hataskey 独自設定の書き出しと読み込み
+                     */
+                    "hataTransfer": string;
+                    /**
+                     * すべてのメッセージを既読にする
+                     */
+                    "readChats": string;
+                };
+                "_short": {
+                    /**
+                     * ファイル名を保持
+                     */
+                    "keepFilename": string;
+                    /**
+                     * 常にセンシティブ
+                     */
+                    "alwaysSensitive": string;
+                    /**
+                     * 自動で判定
+                     */
+                    "autoSensitive": string;
+                    /**
+                     * 同期
+                     */
+                    "watermarkSync": string;
+                    /**
+                     * ウォーターマークのプリセット
+                     */
+                    "watermarkPresets": string;
+                };
+                "_hint": {
+                    /**
+                     * 画質優先〜容量優先
+                     */
+                    "compression": string;
+                };
+                "_reason": {
+                    /**
+                     * ロールで設定されています
+                     */
+                    "role": string;
+                };
+                "_export": {
+                    /**
+                     * 依頼しました
+                     */
+                    "requested": string;
+                    /**
+                     * {name}を書き出す
+                     */
+                    "exportOf": ParameterizedString<"name">;
+                    /**
+                     * {name}を読み込む
+                     */
+                    "importOf": ParameterizedString<"name">;
+                    /**
+                     * {name}を読み込みますか？
+                     */
+                    "importConfirm": ParameterizedString<"name">;
+                    /**
+                     * フォローの申請やブロックは、ほかのサーバーへも送られます。
+                     */
+                    "importFederated": string;
+                };
+                "_profile": {
+                    /**
+                     * クラウドのバックアップから復元すると、この端末の設定がすべて置き換わります。
+                     */
+                    "restoreConfirm": string;
+                    /**
+                     * ファイルから読み込むと、この端末の設定がすべて置き換わります。
+                     */
+                    "importConfirm": string;
+                    /**
+                     * 設定のファイルとして読み込めませんでした
+                     */
+                    "importInvalid": string;
+                    /**
+                     * 「{name}」を削除しますか？
+                     */
+                    "deleteConfirm": ParameterizedString<"name">;
+                    /**
+                     * テキストでコピー
+                     */
+                    "copyText": string;
+                };
+                "_cache": {
+                    /**
+                     * キャッシュを削除して、再読み込みします。設定と下書きは消えません。
+                     */
+                    "clearConfirm": string;
+                };
+                "_aliases": {
+                    /**
+                     * ドライブ/ストレージ/容量/使用量
+                     */
+                    "drive": string;
+                    /**
+                     * ドライブクリーナー/整理/大きいファイル
+                     */
+                    "clean": string;
+                    /**
+                     * アップロード先/フォルダー/保存先
+                     */
+                    "uploadFolder": string;
+                    /**
+                     * ファイル名/オリジナル
+                     */
+                    "keepFilename": string;
+                    /**
+                     * センシティブ/メディア/NSFW
+                     */
+                    "sensitive": string;
+                    /**
+                     * 圧縮/画質/サイズ/容量
+                     */
+                    "compress": string;
+                    /**
+                     * ウォーターマーク/透かし/クレジット
+                     */
+                    "watermark": string;
+                    /**
+                     * バックアップ/自動/クラウド
+                     */
+                    "backup": string;
+                    /**
+                     * プロファイル/復元/書き出し/読み込み
+                     */
+                    "profile": string;
+                    /**
+                     * Hataskey/独自設定/書き出し/読み込み
+                     */
+                    "transfer": string;
+                    /**
+                     * 書き出し/エクスポート/アーカイブ
+                     */
+                    "export": string;
+                    /**
+                     * 読み込み/インポート
+                     */
+                    "import": string;
+                    /**
+                     * キャッシュ/再読み込み/初期化
+                     */
+                    "cache": string;
+                    /**
+                     * ヒント/ヒントとコツ
+                     */
+                    "tips": string;
+                    /**
+                     * 既読/メッセージ/チャット
+                     */
+                    "chat": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**

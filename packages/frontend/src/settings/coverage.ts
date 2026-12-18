@@ -94,13 +94,6 @@ export const pendingPrefKeys: Readonly<Partial<Record<PrefKey, 2 | 3 | 4>>> = {
 	'lightTheme': 3,
 	'darkTheme': 3,
 	'syncDeviceDarkMode': 3,
-
-	'uploadFolder': 2,
-	'keepOriginalFilename': 2,
-	'watermarkPresets': 2,
-	'defaultWatermarkPresetId': 2,
-	'defaultImageCompressionLevel': 2,
-	'defaultVideoCompressionLevel': 2,
 };
 
 /** by は変える項目の key、excluded は設定画面に出さない理由、pending は移す段階 */
@@ -140,8 +133,8 @@ export const accountKeyOwners: Readonly<Record<keyof Misskey.Endpoints['i/update
 	isCat: { by: 'isCat' },
 	injectFeaturedNote: { excluded: 'Nothing reads it' },
 	receiveAnnouncementEmail: { by: 'mailNews' },
-	alwaysMarkNsfw: { pending: 2 },
-	autoSensitive: { pending: 2 },
+	alwaysMarkNsfw: { by: 'alwaysSensitive' },
+	autoSensitive: { by: 'autoSensitive' },
 	followingVisibility: { by: 'followingVis' },
 	followersVisibility: { by: 'followersVis' },
 	chatScope: { by: 'chatScope' },

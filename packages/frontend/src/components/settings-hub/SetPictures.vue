@@ -24,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span :class="$style.name"><span>{{ option.label }}</span><small v-if="locks[i] != null" :class="$style.lock" data-set-lock>{{ locks[i] }}</small></span>
 		</button>
 	</div>
+	<small v-if="hint != null" :class="$style.hint" data-set-hint>{{ hint }}</small>
 </SetRowTools>
 </template>
 
@@ -39,6 +40,8 @@ const props = defineProps<{
 	label?: string;
 	/** 選択肢の値ごとの絵 */
 	art: Record<string, SettingArt>;
+	/** 選択肢の下に添える一言 */
+	hint?: string;
 }>();
 
 const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
@@ -79,6 +82,16 @@ const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSe
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		row-gap: 14px;
 	}
+}
+
+.hint {
+	display: block;
+	margin-top: 10px;
+	color: var(--hl-muted);
+	font-size: 12px;
+	line-height: 1.5;
+	text-align: center;
+	text-wrap: balance;
 }
 
 .option {

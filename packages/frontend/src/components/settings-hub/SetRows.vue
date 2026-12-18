@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-if="hasShownRows([row], anyUi)">
 			<SetTiles v-if="row.as === 'tiles'" :items="itemsOf(row.items)" :small="row.small"/>
 			<SetLinks v-else-if="row.as === 'links'" :items="itemsOf(row.items)"/>
-			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="defOf(row.key)" :label="row.label" :art="row.art"/>
+			<SetPictures v-else-if="row.as === 'pictures' && row.art != null" :def="defOf(row.key)" :label="row.label" :art="row.art" :hint="row.hint"/>
 			<SetSegment v-else-if="row.as === 'pictures'" :def="defOf(row.key)" :label="row.label" :fonts="row.fonts"/>
 			<template v-else-if="row.as === 'fields'">
 				<SetField v-for="{ def, icon, label } in itemsOf(row.items)" :key="def.key" :def="def" :icon="icon" :label="label"/>
