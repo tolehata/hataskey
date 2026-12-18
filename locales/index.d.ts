@@ -15695,6 +15695,44 @@ export interface Locale extends ILocale {
              * 未読の通知（{n}件）
              */
             "sampleSubject": ParameterizedString<"n">;
+            /**
+             * この時刻（日本時間）に、
+             */
+            "sceneScheduleA": string;
+            /**
+             * 未読の通知を
+             */
+            "sceneScheduleB": string;
+            /**
+             * まとめて送ります
+             */
+            "sceneScheduleC": string;
+            "_types": {
+                /**
+                 * メンション
+                 */
+                "mention": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 引用
+                 */
+                "quote": string;
+                /**
+                 * フォロー
+                 */
+                "follow": string;
+                /**
+                 * フォロー申請
+                 */
+                "receiveFollowRequest": string;
+                /**
+                 * グループへの招待
+                 */
+                "groupInvited": string;
+            };
         };
         "_hatabo": {
             /**

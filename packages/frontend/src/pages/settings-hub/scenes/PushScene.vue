@@ -18,7 +18,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.times">
 				<span v-for="slot in SLOTS" :key="slot" :data-now="slot === nowSlot ? '' : undefined"><i class="ti ti-clock" aria-hidden="true"></i>{{ slot }}:00</span>
 			</div>
-			<small :class="$style.schedule">{{ i18n.ts._hata._emailDigest.schedule }}</small>
+			<!-- 文節の塊ごとに折り返す（塊の中では割らない） -->
+			<small :class="$style.schedule"><template v-for="(p, i) in schedule" :key="i">{{ p.gap ? ' ' : '' }}<span>{{ p.text }}</span></template></small>
 		</div>
 		<div :class="$style.card" :data-off="chips.length === 0">
 			<div :class="$style.head">
@@ -43,7 +44,8 @@ import { useSampleValue } from './use-sample-value.js';
 import { i18n } from '@/i18n.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
 
-const types = i18n.ts._notification._types;
+// 名前はメールの見出しやロールの設定と同じ（返信・フォロー申請・グループへの招待）
+const types = i18n.ts._hata._emailDigest._types;
 // 見本の件数。オンにした種類だけが、まとめのメールの見本に並ぶ
 const MAILS = [
 	{ key: 'mailMention', label: types.mention, count: 2 },
@@ -54,6 +56,16 @@ const MAILS = [
 	{ key: 'mailGroup', label: types.groupInvited, count: 1 },
 ];
 const AVATARS = ['readingBook', 'wateringFlower'] as const;
+
+/** 英字どうしが隣り合う境目（英語などの語の間） */
+const LATIN_END = /[A-Za-z0-9.,!?'")]$/;
+const LATIN_START = /^[A-Za-z0-9'"(]/;
+
+/** 時刻の説明の文節の塊。gap は前の塊との間に空白を置くか */
+const schedule = (() => {
+	const parts = [i18n.ts._hata._emailDigest.sceneScheduleA, i18n.ts._hata._emailDigest.sceneScheduleB, i18n.ts._hata._emailDigest.sceneScheduleC];
+	return parts.map((text, i) => ({ text, gap: i > 0 && LATIN_END.test(parts[i - 1]) && LATIN_START.test(text) }));
+})();
 
 // 送る時刻（日本時間）。今の回に当たる時刻を目立たせる
 const SLOTS = [8, 12, 20];
@@ -157,8 +169,10 @@ const total = computed(() => chips.value.reduce((sum, chip) => sum + chip.count,
 	color: var(--hl-muted);
 	font-size: 11px;
 	line-height: 1.5;
-	text-wrap: pretty;
-	word-break: auto-phrase;
+
+	> span {
+		display: inline-block;
+	}
 }
 
 .times {

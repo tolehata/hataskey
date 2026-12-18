@@ -241,14 +241,17 @@ const emailSupported = (): boolean => instance.enableEmail === true;
 /** この種類のメールを、ロールで使えるか */
 const emailAllowed = (type: EmailNotificationType): boolean => isEmailNotificationAllowed($i?.policies, type);
 
+/** メールの種類の名前。メールの見出しやロールの設定と同じ（返信・フォロー申請・グループへの招待） */
+const mailTypes = i18n.ts._hata._emailDigest._types;
+
 /** メールで受け取る種類。未読の通知を、1 日 3 回まとめて送る */
 const MAILS = [
-	{ key: 'mailMention', type: 'mention', label: types.mention },
-	{ key: 'mailReply', type: 'reply', label: types.reply },
-	{ key: 'mailQuote', type: 'quote', label: types.quote },
-	{ key: 'mailFollow', type: 'follow', label: types.follow },
-	{ key: 'mailFollowReq', type: 'receiveFollowRequest', label: types.receiveFollowRequest },
-	{ key: 'mailGroup', type: 'groupInvited', label: types.groupInvited },
+	{ key: 'mailMention', type: 'mention', label: mailTypes.mention },
+	{ key: 'mailReply', type: 'reply', label: mailTypes.reply },
+	{ key: 'mailQuote', type: 'quote', label: mailTypes.quote },
+	{ key: 'mailFollow', type: 'follow', label: mailTypes.follow },
+	{ key: 'mailFollowReq', type: 'receiveFollowRequest', label: mailTypes.receiveFollowRequest },
+	{ key: 'mailGroup', type: 'groupInvited', label: mailTypes.groupInvited },
 ] as const;
 
 const pushPage = 'notify/push';

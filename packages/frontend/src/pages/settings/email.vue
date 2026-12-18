@@ -34,34 +34,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #label><SearchLabel>{{ i18n.ts.emailNotification }}</SearchLabel></template>
 
 						<div class="_gaps_s">
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない） -->
+							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
 							<MkSwitch v-model="emailNotificationShown.mention.value" :disabled="!isAllowed('mention')">
-								{{ i18n.ts._notification._types.mention }}
+								{{ i18n.ts._hata._emailDigest._types.mention }}
 								<template v-if="!isAllowed('mention')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない） -->
+							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
 							<MkSwitch v-model="emailNotificationShown.reply.value" :disabled="!isAllowed('reply')">
-								{{ i18n.ts._notification._types.reply }}
+								{{ i18n.ts._hata._emailDigest._types.reply }}
 								<template v-if="!isAllowed('reply')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない） -->
+							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
 							<MkSwitch v-model="emailNotificationShown.quote.value" :disabled="!isAllowed('quote')">
-								{{ i18n.ts._notification._types.quote }}
+								{{ i18n.ts._hata._emailDigest._types.quote }}
 								<template v-if="!isAllowed('quote')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない） -->
+							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
 							<MkSwitch v-model="emailNotificationShown.follow.value" :disabled="!isAllowed('follow')">
-								{{ i18n.ts._notification._types.follow }}
+								{{ i18n.ts._hata._emailDigest._types.follow }}
 								<template v-if="!isAllowed('follow')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない） -->
+							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
 							<MkSwitch v-model="emailNotificationShown.receiveFollowRequest.value" :disabled="!isAllowed('receiveFollowRequest')">
-								{{ i18n.ts._notification._types.receiveFollowRequest }}
+								{{ i18n.ts._hata._emailDigest._types.receiveFollowRequest }}
 								<template v-if="!isAllowed('receiveFollowRequest')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない） -->
+							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
 							<MkSwitch v-model="emailNotificationShown.groupInvited.value" :disabled="!isAllowed('groupInvited')">
-								{{ i18n.ts._notification._types.groupInvited }}
+								{{ i18n.ts._hata._emailDigest._types.groupInvited }}
 								<template v-if="!isAllowed('groupInvited')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
 

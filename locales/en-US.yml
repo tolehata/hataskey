@@ -4068,6 +4068,16 @@ _hata:
     lockedByRole: "Your role does not allow this kind of email."
     schedule: "Unread notifications are sent together at 8:00, 12:00 and 20:00 (JST)."
     sampleSubject: "{n} unread notifications"
+    sceneScheduleA: "Unread notifications"
+    sceneScheduleB: "are sent together"
+    sceneScheduleC: "at these times (JST)."
+    _types:
+      mention: "Mentions"
+      reply: "Replies"
+      quote: "Quotes"
+      follow: "New followers"
+      receiveFollowRequest: "Follow requests"
+      groupInvited: "Group invitations"
   _hatabo:
     privateNoteUnavailable: "HATabo cannot post or renote for your eyes only. Nothing was sent and the audience was not changed."
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"

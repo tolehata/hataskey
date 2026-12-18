@@ -3498,6 +3498,16 @@ _hata:
     lockedByRole: "您的角色無法使用此類郵件。"
     schedule: "未讀通知將於 8:00、12:00、20:00（日本時間）彙整寄送"
     sampleSubject: "{n} 則未讀通知"
+    sceneScheduleA: "未讀通知會在"
+    sceneScheduleB: "這些時間（日本時間）"
+    sceneScheduleC: "彙整寄送"
+    _types:
+      mention: "提及"
+      reply: "回覆"
+      quote: "引用"
+      follow: "追隨中"
+      receiveFollowRequest: "追隨請求"
+      groupInvited: "社群邀請"
   _hatabo:
     privateNoteUnavailable: "HATabo 不支援僅自己可見的貼文或轉發。未變更可見範圍，也未送出。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"

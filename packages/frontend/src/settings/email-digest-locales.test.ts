@@ -28,7 +28,26 @@ describe.each(['ja-JP', 'en-US', 'zh-CN', 'zh-TW'])('%s', lang => {
 		expect(typeof mail.verify).toBe('string');
 	});
 
+	test('メールの 6 種類の名前と、場面の時刻の説明の文節 3 つがある', () => {
+		const digest = tree._hata._emailDigest ?? {};
+		for (const key of ['sceneScheduleA', 'sceneScheduleB', 'sceneScheduleC']) {
+			expect(typeof digest[key], key).toBe('string');
+		}
+		const types = (digest._types ?? {}) as Record<string, unknown>;
+		for (const key of ['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest', 'groupInvited']) {
+			expect(typeof types[key], key).toBe('string');
+		}
+	});
+
 	test('別の組（_hataskFestivalBoost）に、見本の件名が紛れていない', () => {
 		expect(tree._serverSettings?._hataskFestivalBoost ?? {}).not.toHaveProperty('sampleSubject');
+	});
+});
+
+// 利用者の決め（2026-12-19）：メールの種類の名前は、メールの見出しやロールの設定と同じ「返信」「フォロー申請」「グループへの招待」
+test('日本語のメールの種類の名前は、返信・フォロー申請・グループへの招待', () => {
+	const tree = load(readFileSync(`${process.cwd()}/../../locales/ja-JP.yml`, 'utf8')) as Tree;
+	expect(tree._hata._emailDigest?._types).toEqual({
+		mention: 'メンション', reply: '返信', quote: '引用', follow: 'フォロー', receiveFollowRequest: 'フォロー申請', groupInvited: 'グループへの招待',
 	});
 });

@@ -4219,6 +4219,16 @@ _hata:
     lockedByRole: "この種類のメールは、ロールで使えません"
     schedule: "未読の通知を 8:00・12:00・20:00（日本時間）にまとめて送ります"
     sampleSubject: "未読の通知（{n}件）"
+    sceneScheduleA: "この時刻（日本時間）に、"
+    sceneScheduleB: "未読の通知を"
+    sceneScheduleC: "まとめて送ります"
+    _types:
+      mention: "メンション"
+      reply: "返信"
+      quote: "引用"
+      follow: "フォロー"
+      receiveFollowRequest: "フォロー申請"
+      groupInvited: "グループへの招待"
   _hatabo:
     privateNoteUnavailable: "HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"
