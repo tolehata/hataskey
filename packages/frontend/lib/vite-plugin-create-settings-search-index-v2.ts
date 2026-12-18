@@ -950,7 +950,8 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	add('local', keys('hataSideStudio hataSideStudioUiS'), 'runtime',
 		'独立feature内の実行時設定で、settings catalog target外', ['src/local-storage.ts']);
 	add('local', [...keys('hataskeyUi3Tab hataskeyUi3Live hataskeyUi3DeckMode hataskeyUi3PaneTab hataskeyUi3MobileOrder'), 'hataskeyUi3MobileGuideShown:' + dynamicKey], 'runtime',
-		'Hataskey UI S の画面内操作(タブ・LIVE・デッキ表示・右ペイン・モバイルTLの並びと初回案内)が更新する端末ローカルの表示状態', ['src/components/hataskey3/Hk3Timeline.vue', 'src/components/hataskey3/Hk3App.vue', 'src/components/hataskey3/Hk3RightPane.vue']);
+		// 旗鯖fork(2026-12-18): LIVE とデッキ表示は、設定画面からも変えられるよう hatasaba-device-prefs.ts の共有の ref に移した
+		'Hataskey UI S の画面内操作(タブ・LIVE・デッキ表示・右ペイン・モバイルTLの並びと初回案内)が更新する端末ローカルの表示状態', ['src/components/hataskey3/Hk3Timeline.vue', 'src/components/hataskey3/Hk3App.vue', 'src/components/hataskey3/Hk3RightPane.vue', 'src/utility/hatasaba-device-prefs.ts']);
 	// 旗鯖fork(2026-12-08): Hataskey UI V の端末の保存（ui/virtual/data/prefs.ts の vStorage が鍵の頭 hataUiV: を付ける）
 	add('local', ['hataUiV:' + dynamicKey], 'runtime',
 		'Hataskey UI V の画面内操作(メニューの選択・画質・低スペックの覚え・お知らせの既読・案内の表示済み・中のTLの選択・お気に入りの板の値)が更新する端末ローカルの状態で、設定画面の固定controlではない', ['src/ui/virtual/data/prefs.ts']);
