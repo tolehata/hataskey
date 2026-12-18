@@ -64552,6 +64552,30 @@ export interface Locale extends ILocale {
                      * 音の種類
                      */
                     "sounds": string;
+                    /**
+                     * Hataskey の通知を受け取る相手
+                     */
+                    "hataWhom": string;
+                    /**
+                     * Hataskey のそのほかの通知
+                     */
+                    "hataOthers": string;
+                    /**
+                     * Hatask のリマインド
+                     */
+                    "hatask": string;
+                    /**
+                     * 地震・津波
+                     */
+                    "quake": string;
+                    /**
+                     * マスコット
+                     */
+                    "mascot": string;
+                    /**
+                     * 外部サービス
+                     */
+                    "external": string;
                 };
                 "_items": {
                     /**
@@ -64570,6 +64594,10 @@ export interface Locale extends ILocale {
                      * 音の種類を既定値に戻す
                      */
                     "soundReset": string;
+                    /**
+                     * 外部アカウントの通知をポップアップで表示
+                     */
+                    "extToast": string;
                 };
                 "_short": {
                     /**
@@ -64676,6 +64704,42 @@ export interface Locale extends ILocale {
                      * 既定の音に戻す
                      */
                     "soundReset": string;
+                    /**
+                     * チャンネルへ追加
+                     */
+                    "chAdd": string;
+                    /**
+                     * チャンネルから除外
+                     */
+                    "chDel": string;
+                    /**
+                     * ToDoの期日
+                     */
+                    "htTodo": string;
+                    /**
+                     * 参加する予定
+                     */
+                    "htShared": string;
+                    /**
+                     * 記録のリマインド
+                     */
+                    "htMood": string;
+                    /**
+                     * 宴の実績通知
+                     */
+                    "htUtage": string;
+                    /**
+                     * 地震・津波
+                     */
+                    "eqNotify": string;
+                    /**
+                     * 標準の通知を隠す
+                     */
+                    "msReplaceToast": string;
+                    /**
+                     * 外部のポップアップ
+                     */
+                    "extToast": string;
                 };
                 "_confirm": {
                     /**
@@ -64830,6 +64894,22 @@ export interface Locale extends ILocale {
                      * 既定/デフォルト/リセット
                      */
                     "soundReset": string;
+                    /**
+                     * Hatask/リマインド/予定/ToDo/きもち/宴/実績/ランキング
+                     */
+                    "hatask": string;
+                    /**
+                     * マスコット/ハタキュ/通知を伝える
+                     */
+                    "mascot": string;
+                    /**
+                     * 外部アカウント/連携/ポップアップ/トースト
+                     */
+                    "external": string;
+                    /**
+                     * コンカレント/連携/ポップアップ/トースト
+                     */
+                    "concrnt": string;
                 };
                 "_push": {
                     /**
@@ -64904,6 +64984,77 @@ export interface Locale extends ILocale {
                      * Hataskey メッセージ
                      */
                     "chatMessage": string;
+                };
+                "_quake": {
+                    /**
+                     * 地震・津波の通知を受け取る
+                     */
+                    "notify": string;
+                    /**
+                     * 通知の条件
+                     */
+                    "mode": string;
+                    /**
+                     * 一定の震度以上
+                     */
+                    "modeIntensity": string;
+                    /**
+                     * お住まいの都道府県で揺れたら
+                     */
+                    "modePref": string;
+                    /**
+                     * 通知する最小の震度
+                     */
+                    "min": string;
+                    /**
+                     * お住まいの都道府県を地震ビューアの設定で選ぶと使えます
+                     */
+                    "needPref": string;
+                    /**
+                     * 震度3以上
+                     */
+                    "s3": string;
+                    /**
+                     * 震度4以上
+                     */
+                    "s4": string;
+                    /**
+                     * 震度5弱以上
+                     */
+                    "s5l": string;
+                    /**
+                     * 震度5強以上
+                     */
+                    "s5h": string;
+                    /**
+                     * 震度6弱以上
+                     */
+                    "s6l": string;
+                    /**
+                     * 震度6強以上
+                     */
+                    "s6h": string;
+                    /**
+                     * 震度7
+                     */
+                    "s7": string;
+                    /**
+                     * お住まいの都道府県の取り扱い
+                     */
+                    "privacyLabel": string;
+                    /**
+                     * 送信先：お使いのサーバーだけです。P2PQuake などの外部サービスには送られません。
+                     * 送る内容：都道府県名（例：東京都）だけです。市区町村・住所・GPS などの位置情報は送りません。
+                     * 用途：地震が起きたとき、お住まいの都道府県で震度が観測されたかをサーバーで判定し、通知を送るためだけに使います。
+                     * 保存と削除：このモードがオンの間だけ保存されます。別のモードに変える・通知をオフにする・お住まいの都道府県の設定を外すと、サーバーから削除されます。
+                     */
+                    "privacy": string;
+                };
+                "_load": {
+                    /**
+                     * Hataskey の通知の設定を読み込めませんでした
+                     */
+                    "failed": string;
                 };
             };
         };

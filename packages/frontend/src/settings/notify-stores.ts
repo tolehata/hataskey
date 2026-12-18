@@ -3,14 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { shallowRef } from 'vue';
 import { asyncStore } from './async-store.js';
-import { accountObject, accountSet } from './object-store.js';
+import { accountObject, accountSet, registryObject } from './object-store.js';
 import { account } from './server-stores.js';
 import { pref } from './stores.js';
+import type { AsyncStore } from './async-store.js';
 import type { ObjectStore } from './object-store.js';
 import type { SettingStore } from './types.js';
 import type { SoundStore } from '@/preferences/def.js';
+import type * as MascotStore from '@/utility/mascot-store.js';
+import type * as ConcrntRuntime from '@/utility/concrnt/runtime.js';
+import { createHataskMoodReminderPatch, HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { usePushSubscription } from '@/utility/push-subscription.js';
+import { earthquakePref } from '@/utility/hatasaba-device-prefs.js';
+import { isSame } from './same.js';
 
 // 通知の受信設定（notificationRecieveConfig）の、種類ごとの保存先。
 // 全体を 1 つの保存先で持つので、続けて 2 つの種類を変えても、前の変更を古い全体で消さない
@@ -152,4 +160,147 @@ export function soundVolume(key: SoundPrefKey): SettingStore<number> {
 	};
 	return self;
 }
+// #endregion
+
+// #region Hatask の通知。registry の ['client','hatask'] の settings は Hatask 本体の設定と同じ 1 つの値なので、ほかの鍵は消さずに重ねて送る
+type HataskSettings = Record<string, unknown>;
+
+/** 時刻の基準の地域を記録する鍵。これらを変えたら、端末の地域がまだ記録されていなければ一緒に書く（createHataskMoodReminderPatch） */
+const MOOD_KEYS = ['todoRemind', 'moodRemind', 'moodRemindTimes', 'moodRemindTimeZone'] as const;
+
+const hataskSettings = registryObject<HataskSettings>(['client', 'hatask'], 'settings', {
+	initial: {},
+	beforeSave: (next, prev) => {
+		const changed: HataskSettings = {};
+		for (const key of MOOD_KEYS) {
+			if (Object.hasOwn(next, key) && !isSame(next[key], prev[key])) changed[key] = next[key];
+		}
+		return { ...next, ...createHataskMoodReminderPatch(prev, changed) };
+	},
+});
+
+/** 読み込むまでは押せない。開くたびに読み直す */
+export const loadHataskSettings = (): Promise<void> => hataskSettings.load();
+
+/** Hatask の設定の 1 つの値。鍵が無いときは fallback */
+export function hataskValue<V>(key: string, fallback: V): SettingStore<V> {
+	return hataskSettings.field(key, fallback) as unknown as SettingStore<V>;
+}
+
+/** Hatask の通知の、時刻の選択の初期値（保存の前に Hatask が見せる値と同じ。昼と寝る前） */
+export const MOOD_TIMES_DEFAULT: readonly string[] = [HATASK_MOOD_REMINDER_TIMES[1], HATASK_MOOD_REMINDER_TIMES[3]];
+// #endregion
+
+// #region 地震・津波の通知。サーバーに 1 件ずつ持つ専用の API。変えた物だけ送る
+export type QuakeMode = 'intensity' | 'pref';
+type Quake = { enabled: boolean; mode: QuakeMode; threshold: number };
+
+const QUAKE_DEFAULT: Quake = { enabled: false, mode: 'intensity', threshold: 40 };
+const quake = shallowRef<Quake>(QUAKE_DEFAULT);
+let quakeLoading: Promise<void> | null = null;
+
+function toQuake(value: { enabled: boolean; mode: string; threshold: number }): Quake {
+	return { enabled: value.enabled, mode: value.mode === 'pref' ? 'pref' : 'intensity', threshold: value.threshold };
+}
+
+function loadQuake(): Promise<void> {
+	quakeLoading ??= misskeyApi('hata/earthquake/notification-settings', {}).then(value => {
+		quake.value = toQuake(value);
+	}).finally(() => { quakeLoading = null; });
+	return quakeLoading;
+}
+
+/** 都道府県は、通知がオンで居住地モードのときだけサーバーに送られる（サーバーはそれ以外では消す）。端末の都道府県を読むだけで、書かない */
+function quakeParams<K extends keyof Quake>(key: K, value: Quake[K]): { enabled?: boolean; mode?: QuakeMode; threshold?: number; pref?: string | null } {
+	const next = { ...quake.value, [key]: value };
+	const params: { enabled?: boolean; mode?: QuakeMode; threshold?: number; pref?: string | null } = { [key]: value };
+	if (key !== 'threshold' && next.enabled && next.mode === 'pref') params.pref = earthquakePref.value || null;
+	return params;
+}
+
+function quakeStore<K extends keyof Quake>(key: K): AsyncStore<Quake[K]> {
+	return asyncStore<Quake[K]>({
+		load: async () => {
+			await loadQuake();
+			return quake.value[key];
+		},
+		read: () => quake.value[key],
+		write: async value => {
+			quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', quakeParams(key, value)));
+		},
+		initial: QUAKE_DEFAULT[key],
+		defaultValue: QUAKE_DEFAULT[key],
+	});
+}
+
+export const quakeNotifyStore = quakeStore('enabled');
+export const quakeModeStore = quakeStore('mode');
+export const quakeMinStore = quakeStore('threshold');
+// #endregion
+
+// #region マスコットの通知。registry の ['client','hataMascot'] の displaySettings を、保存できてから画面にも入れる
+type MascotKey = 'tellNotifications' | 'suppressStandardToast';
+
+const mascotModule = shallowRef<typeof MascotStore | null>(null);
+const mascotShared = shallowRef<Partial<MascotStore.MascotDisplaySettings>>({});
+let mascotQueue: Promise<unknown> = Promise.resolve();
+
+function mascotStore(key: MascotKey): AsyncStore<boolean> {
+	return asyncStore<boolean>({
+		load: async () => {
+			const module = await import('@/utility/mascot-store.js');
+			mascotModule.value = module;
+			mascotShared.value = await module.readSharedMascotDisplaySettings();
+			return (mascotShared.value[key] ?? module.defaultDisplaySettings[key]) as boolean;
+		},
+		read: () => (mascotShared.value[key] ?? mascotModule.value?.defaultDisplaySettings[key] ?? true) as boolean,
+		// 別の鍵の保存と重ならないよう、列で順に。送る直前にサーバーの全体を読み直して、ほかの鍵を消さない
+		write: value => {
+			const run = async () => {
+				const module = mascotModule.value ?? await import('@/utility/mascot-store.js');
+				const shared = await module.readSharedMascotDisplaySettings();
+				await module.saveDisplaySettingsOrThrow({ ...module.displaySettings.value, ...shared, [key]: value });
+				mascotShared.value = { ...shared, [key]: value };
+			};
+			const result = mascotQueue.then(run, run);
+			mascotQueue = result.catch(() => {});
+			return result;
+		},
+		initial: true,
+		defaultValue: true,
+	});
+}
+
+export const mascotNotifyStore = mascotStore('tellNotifications');
+export const mascotReplaceStore = mascotStore('suppressStandardToast');
+// #endregion
+
+// #region コンカレントの通知。端末のストレージに持ち、接続中は変えられない
+type ConcrntKey = 'notifications' | 'popups';
+
+const concrntModule = shallowRef<typeof ConcrntRuntime | null>(null);
+
+/** コンカレントを連携しているか。読み込むまでは false */
+export const concrntLinked = (): boolean => concrntModule.value?.concrntState.connection != null;
+
+function concrntStore(key: ConcrntKey): AsyncStore<boolean> {
+	return asyncStore<boolean>({
+		load: async () => {
+			const module = await import('@/utility/concrnt/runtime.js');
+			concrntModule.value = module;
+			await module.initializeConcrnt();
+			return module.concrntState.settings[key];
+		},
+		read: () => concrntModule.value?.concrntState.settings[key] ?? true,
+		write: async value => {
+			await (concrntModule.value ?? await import('@/utility/concrnt/runtime.js')).updateConcrntSettings({ [key]: value });
+		},
+		initial: true,
+		defaultValue: true,
+		busy: () => concrntModule.value?.concrntState.busy === true,
+	});
+}
+
+export const concrntNotifyStore = concrntStore('notifications');
+export const concrntToastStore = concrntStore('popups');
 // #endregion

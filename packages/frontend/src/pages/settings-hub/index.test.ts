@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, toast: vi.fn(), actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all', policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } } }));
 vi.mock('@/i.js', () => ({ $i: null, iAmAdmin: true }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.misskeyApi }));

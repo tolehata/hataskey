@@ -4,15 +4,15 @@
  */
 
 import { currentUiId } from '../current-ui.js';
-import { forgetPushSubscription, pushClearStore, pushStore, SOUNDS } from '../notify-stores.js';
+import { concrntNotifyStore, concrntToastStore, forgetPushSubscription, loadHataskSettings, mascotNotifyStore, mascotReplaceStore, pushClearStore, pushStore, quakeMinStore, quakeModeStore, quakeNotifyStore, SOUNDS } from '../notify-stores.js';
 import type { SettingArt, SettingCategory, SettingPage } from '../catalog.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import * as os from '@/os.js';
+import { HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
 
-// 「通知とサウンド」のページの並び。項目の中身は defs/notify.ts。
-// Hataskey の通知（notify/hata）のページは、ほかの作業で足す
+// 「通知とサウンド」のページの並び。項目の中身は defs/notify.ts
 
 const copy = i18n.ts._hata._settingsHub._notify;
 const groups = copy._groups;
@@ -200,7 +200,106 @@ const sound: SettingPage = {
 	}],
 };
 
+/** Hataskey の通知の設定を読む。読めなかった物があれば 1 回だけ知らせ、次に開いたときにもう一度読む */
+async function loadHata(): Promise<void> {
+	const results = await Promise.allSettled([
+		loadHataskSettings(),
+		quakeNotifyStore.load(), quakeModeStore.load(), quakeMinStore.load(),
+		mascotNotifyStore.load(), mascotReplaceStore.load(),
+		concrntNotifyStore.load(), concrntToastStore.load(),
+	]);
+	const failed = results.filter(result => result.status === 'rejected');
+	if (failed.length > 0) {
+		for (const { reason } of failed) console.error(reason);
+		os.toast(copy._load.failed);
+	}
+}
+
+/** 時刻の札の絵。HATASK_MOOD_REMINDER_TIMES の順（朝・昼・夜・寝る前） */
+const MOOD_ICONS = Object.fromEntries(HATASK_MOOD_REMINDER_TIMES.map((time, i) => [time, ['ti ti-sunrise', 'ti ti-sun', 'ti ti-sunset-2', 'ti ti-moon'][i]]));
+
+const hata: SettingPage = {
+	path: 'notify/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'hata',
+	// Hatask・地震・マスコット・コンカレントの設定は、サーバーや端末のストレージに聞く
+	onShown: loadHata,
+	groups: [{
+		title: groups.hataWhom,
+		rows: [{
+			as: 'whom', items: [
+				{ key: 'rcv_hatady', icon: 'ti ti-heart-handshake' },
+				{ key: 'rcv_chAdd', icon: 'ti ti-user-plus', label: short.chAdd },
+				{ key: 'rcv_chDel', icon: 'ti ti-user-minus', label: short.chDel },
+			],
+		}],
+	}, {
+		title: groups.hataOthers,
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'rcv_autoRenote', icon: 'ti ti-repeat' },
+				{ key: 'rcv_flower', icon: 'ti ti-flower' },
+				{ key: 'rcv_bloom', icon: 'ti ti-plant-2' },
+				{ key: 'rcv_zukan', icon: 'ti ti-book' },
+				{ key: 'rcv_fest', icon: 'ti ti-confetti' },
+				{ key: 'rcv_hatafeed', icon: 'ti ti-rss' },
+				{ key: 'rcv_quake', icon: 'ti ti-wave-sine' },
+			],
+		}],
+	}, {
+		title: groups.hatask,
+		rows: [{
+			as: 'links', items: [{ key: 'htAppOff', icon: 'ti ti-bell-off' }],
+		}, {
+			as: 'tiles', items: [
+				{ key: 'htTodo', icon: 'ti ti-checkbox', label: short.htTodo },
+				{ key: 'htShared', icon: 'ti ti-calendar-event', label: short.htShared },
+				{ key: 'htMood', icon: 'ti ti-mood-smile', label: short.htMood },
+			],
+		}, {
+			as: 'reveal', when: 'htMood', rows: [{
+				as: 'chips', key: 'htMoodTime', icon: 'ti ti-clock',
+				icons: MOOD_ICONS,
+			}],
+		}, {
+			as: 'tiles', items: [{ key: 'htUtage', icon: 'ti ti-trophy', label: short.htUtage }],
+		}, {
+			as: 'links', items: [{ key: 'htTest', icon: 'ti ti-bell-ringing', label: short.pushTest }],
+		}],
+	}, {
+		title: groups.quake,
+		rows: [{
+			as: 'tiles', items: [{ key: 'eqNotify', icon: 'ti ti-wave-sine', label: short.eqNotify }],
+		}, {
+			as: 'reveal', when: 'eqNotify', rows: [
+				{ as: 'pictures', key: 'eqMode' },
+				{ as: 'reveal', when: 'eqMode', equals: 'intensity', rows: [{ as: 'select', key: 'eqMin', icon: 'ti ti-chart-bar' }] },
+				{ as: 'links', items: [{ key: 'eqPrivacy', icon: 'ti ti-shield-lock' }] },
+			],
+		}],
+	}, {
+		title: groups.mascot,
+		rows: [{
+			as: 'tiles', items: [{ key: 'msNotify', icon: 'ti ti-message-circle' }],
+		}, {
+			as: 'reveal', when: 'msNotify', rows: [{
+				as: 'tiles', items: [{ key: 'msReplaceToast', icon: 'ti ti-bell-off', label: short.msReplaceToast }],
+			}],
+		}],
+	}, {
+		title: groups.external,
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'extToast', icon: 'ti ti-message-2', label: short.extToast },
+				{ key: 'ccNotify', icon: 'ti ti-bell' },
+			],
+		}, {
+			as: 'reveal', when: 'ccNotify', rows: [{
+				as: 'tiles', items: [{ key: 'ccToast', icon: 'ti ti-message-2' }],
+			}],
+		}],
+	}],
+};
+
 export const notifyCategory: SettingCategory = {
 	id: 'notify', label: copy.title, icon: 'ti ti-bell', hue: 48,
-	pages: [receive, display, push, sound],
+	pages: [receive, display, push, sound, hata],
 };

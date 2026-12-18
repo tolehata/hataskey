@@ -109,9 +109,7 @@ describe('searchSettings', () => {
 });
 
 test('どの項目にも、ページの中の場所がある', () => {
-	// Hataskey の通知のページ（notify/hata）は、③のあとの作業で足す。足したら、この除外を外す
-	const later = [...settingDefs.values()].filter(d => d.page === 'notify/hata').map(d => d.key);
-	expect([...settingPlaces.keys()].sort()).toEqual([...settingDefs.keys()].filter(key => !later.includes(key)).sort());
+	expect([...settingPlaces.keys()].sort()).toEqual([...settingDefs.keys()].sort());
 	for (const [key, { page, category }] of settingPlaces) {
 		expect(page.path, key).toBe(settingDefs.get(key)!.page);
 		expect(category.pages).toContain(page);

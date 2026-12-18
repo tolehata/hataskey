@@ -67,11 +67,13 @@ const KEYS: Record<string, string[]> = {
 		'svol_notification', 'svol_reaction', 'svol_chat', 'svol_note', 'svol_noteMy', 'svol_scheduled', 'svol_edited',
 		'soundReset',
 	],
+	'notify/hata': [
+		'rcv_hatady', 'rcv_chAdd', 'rcv_chDel', 'rcv_autoRenote', 'rcv_flower', 'rcv_bloom', 'rcv_zukan', 'rcv_fest', 'rcv_hatafeed', 'rcv_quake',
+		'htAppOff', 'htTodo', 'htShared', 'htMood', 'htMoodTime', 'htUtage', 'htTest',
+		'eqNotify', 'eqMode', 'eqMin', 'eqPrivacy', 'msNotify', 'msReplaceToast', 'extToast', 'ccNotify', 'ccToast',
+	],
 };
-// Hataskey の通知。行は、Hataskey の通知のページを足すときに置く
-const HATA_KEYS = [
-	'rcv_hatady', 'rcv_chAdd', 'rcv_chDel', 'rcv_autoRenote', 'rcv_flower', 'rcv_bloom', 'rcv_zukan', 'rcv_fest', 'rcv_hatafeed', 'rcv_quake',
-];
+const HATA_KEYS = KEYS['notify/hata'];
 
 const fixture = createPreferFixture();
 const server = createAccountServer();
@@ -125,7 +127,7 @@ describe('項目の並び', () => {
 	test('通知のカテゴリーは hue 48・絵は ti-bell で、付表の鍵が、定義とページの両方にある', () => {
 		expect(category).toMatchObject({ hue: 48, icon: 'ti ti-bell' });
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
-		expect(Object.values(KEYS).flat()).toHaveLength(57);
+		expect(Object.values(KEYS).flat()).toHaveLength(83);
 		for (const [path, keys] of Object.entries(KEYS)) {
 			// vFloat・vSound・vVol は UI V の組に添え、email は案内のために添える。持ち主は別のページ
 			const placed = pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).filter(key => !['vFloat', 'vSound', 'vVol', 'email'].includes(key));
@@ -138,7 +140,7 @@ describe('項目の並び', () => {
 		expect(hasRowOf(category, pageOf('notify/push')!, 'email')).toBe(true);
 	});
 
-	test('Hataskey の通知は定義だけがあり、page は notify/hata', () => {
+	test('Hataskey の通知は notify/hata に置く。rcv_ は 10 種類', () => {
 		for (const key of HATA_KEYS) expect(def(key).page, key).toBe('notify/hata');
 		expect(HATA_KEYS.filter(key => key.startsWith('rcv_'))).toHaveLength(10);
 	});
@@ -152,7 +154,7 @@ describe('項目の並び', () => {
 	});
 
 	test('行の種類と項目の種類が合い、開く先か、すること、保存先のどれかがある', () => {
-		const kinds: Partial<Record<SettingRow['as'], string[]>> = { tiles: ['switch'], links: ['action', 'nav'], pictures: ['segment'], whom: ['select'], range: ['range'], sound: ['custom', 'range'] };
+		const kinds: Partial<Record<SettingRow['as'], string[]>> = { tiles: ['switch'], links: ['action', 'nav'], pictures: ['segment'], whom: ['select'], select: ['select'], chips: ['chips'], range: ['range'], sound: ['custom', 'range'] };
 		const check = (rows: readonly SettingRow[]) => {
 			for (const row of rows) {
 				if ('rows' in row) check(row.rows);
@@ -160,7 +162,7 @@ describe('項目の並び', () => {
 			}
 		};
 		for (const page of category.pages) check(page.groups.flatMap(group => group.rows));
-		for (const key of [...Object.values(KEYS).flat(), ...HATA_KEYS]) {
+		for (const key of Object.values(KEYS).flat()) {
 			const d = def(key);
 			expect(d.kind === 'action' ? d.run : d.store, key).toBeTruthy();
 		}
@@ -169,7 +171,7 @@ describe('項目の並び', () => {
 	test('移した鍵は、移す予定と除外から外れ、保存先の鍵は定義が持つ', () => {
 		const keys = [...settingDefs.values()].filter(d => d.page.startsWith('notify/')).flatMap(d => d.store?.prefKeys ?? []);
 		expect(keys.sort()).toEqual([
-			'emojiAdditionNotice', 'hourlyTimeNotice', 'notificationPosition', 'notificationStackAxis', 'showFollowingMessageInsteadOfButtonEnabled',
+			'emojiAdditionNotice', 'external.disableNotificationToast', 'hourlyTimeNotice', 'notificationPosition', 'notificationStackAxis', 'showFollowingMessageInsteadOfButtonEnabled',
 			'showLoginBonusPopup', 'showReplyInNotification', 'showUnreadNotificationsCount', 'sound.masterVolume', 'sound.notUseSound',
 			'sound.on.chatMessage', 'sound.on.note', 'sound.on.noteEdited', 'sound.on.noteMy', 'sound.on.noteSchedulePost', 'sound.on.notification', 'sound.on.reaction',
 			'sound.useSoundOnlyWhenActive', 'useGroupedNotifications', 'welcomeBackToast',

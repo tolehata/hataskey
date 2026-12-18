@@ -52,4 +52,5 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	toast: { load: () => import('./ToastScene.vue') },
 	push: { load: () => import('./PushScene.vue') },
 	sound: { load: () => import('./SoundScene.vue') },
+	hata: { load: () => import('./HataScene.vue') },
 };

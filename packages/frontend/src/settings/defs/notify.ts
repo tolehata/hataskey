@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { mailNews, mailType, pushClearStore, pushStore, pushSubscription, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
+import { concrntLinked, concrntNotifyStore, concrntToastStore, hataskValue, mailNews, mailType, mascotNotifyStore, mascotReplaceStore, MOOD_TIMES_DEFAULT, pushClearStore, pushStore, pushSubscription, quakeMinStore, quakeModeStore, quakeNotifyStore, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
 import { pref, prefNot } from '../stores.js';
 import { once, setting, words } from './define.js';
 import type { SettingDef, SettingRunContext } from '../types.js';
@@ -15,7 +15,10 @@ import { instance } from '@/instance.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { claimAchievement } from '@/utility/achievements.js';
+import { earthquakePref } from '@/utility/hatasaba-device-prefs.js';
+import { HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
 import { genId } from '@/utility/id.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { refreshNotificationUnreadState } from '@/utility/notification-unread-sync.js';
 
 // 「通知とサウンド」の項目。ページの中の並びと絵は pages/notify.ts
@@ -335,4 +338,162 @@ sound.push(setting({
 }));
 // #endregion
 
-export const notifyDefs: readonly SettingDef[] = [...receive, ...actions, ...display, ...notices, ...push, ...sound];
+// #region Hataskey の通知（notify/hata）。受け取る相手の 10 種類は receive に定義がある
+const hataPage = 'notify/hata';
+const hatask = i18n.ts._hata._hatask._settings;
+const quakeCopy = copy._quake;
+
+/** 連携アプリからの通知を受け取らない設定か。切っていると、Hatask のリマインドは届かない */
+const appOff = (): boolean => receiveWhom('app').get().type === 'never';
+
+async function openReceive({ router }: SettingRunContext = {}): Promise<void> {
+	(router ?? (await import('@/router.js')).mainRouter).pushByPath('/settings/notify/receive');
+}
+
+async function sendHataskTest(): Promise<void> {
+	try {
+		await misskeyApi('notifications/test-notification', {});
+		os.toast(hatask.testNotificationSent);
+	} catch {
+		os.toast(hatask.testNotificationFailed);
+	}
+}
+
+const moodSlots = i18n.ts._hata._hatask._main;
+// 保存する値は HATASK_MOOD_REMINDER_TIMES の 4 つ（朝・昼・夜・寝る前の順）。名前は同じ順
+const MOOD_LABELS = [moodSlots.moodReminderMorning, moodSlots.moodReminderNoon, moodSlots.moodReminderEvening, moodSlots.moodReminderBedtime];
+
+const hatasks: SettingDef[] = [
+	setting({
+		key: 'htAppOff', page: hataPage, label: hatask.moodReminderAppNotificationsOff, kind: 'action', store: null, origin: 'hataskey',
+		when: appOff,
+		aliases: words(aliases.hatask, 'hatask reminder app notification'),
+		run: openReceive,
+	}),
+	setting<boolean>({
+		key: 'htTodo', page: hataPage, label: hatask.todoReminderToggle, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('todoRemind', false),
+		aliases: words(aliases.hatask, 'hatask todo reminder due'),
+	}),
+	setting<boolean>({
+		key: 'htShared', page: hataPage, label: hatask.rsvpReminderToggle, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('rsvpRemind', true),
+		aliases: words(aliases.hatask, 'hatask shared event reminder'),
+	}),
+	setting<boolean>({
+		key: 'htMood', page: hataPage, label: hatask.moodReminderToggle, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('moodRemind', false),
+		aliases: words(aliases.hatask, 'hatask mood reminder'),
+	}),
+	// 値は選んだ時刻の配列。サーバーは 4 つの文字列だけを受け取る
+	setting<any>({
+		key: 'htMoodTime', page: hataPage, label: hatask.moodReminderTimes, kind: 'chips', origin: 'hataskey',
+		store: hataskValue<string[]>('moodRemindTimes', [...MOOD_TIMES_DEFAULT]),
+		options: HATASK_MOOD_REMINDER_TIMES.map((value, i) => ({ value, label: MOOD_LABELS[i] })),
+		aliases: words(aliases.hatask, 'hatask mood reminder time'),
+	}),
+	setting<boolean>({
+		key: 'htUtage', page: hataPage, label: i18n.ts._hata._hatask._ranking.showAchievementNotice, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('showRankingAchievementNotice', true),
+		aliases: words(aliases.hatask, 'hatask ranking utage achievement'),
+	}),
+	setting({
+		key: 'htTest', page: hataPage, label: i18n.ts._notification.sendTestNotification, kind: 'action', store: null, origin: 'hataskey',
+		aliases: words(aliases.hatask, 'hatask test notification'),
+		run: once(sendHataskTest),
+	}),
+];
+
+const QUAKE_LEVELS = [
+	{ value: 30, label: quakeCopy.s3 },
+	{ value: 40, label: quakeCopy.s4 },
+	{ value: 45, label: quakeCopy.s5l },
+	{ value: 50, label: quakeCopy.s5h },
+	{ value: 55, label: quakeCopy.s6l },
+	{ value: 60, label: quakeCopy.s6h },
+	{ value: 70, label: quakeCopy.s7 },
+];
+
+const quakeOn = (): boolean => quakeNotifyStore.get();
+
+const quakes: SettingDef[] = [
+	setting<boolean>({
+		key: 'eqNotify', page: hataPage, label: quakeCopy.notify, kind: 'switch', origin: 'hataskey',
+		store: quakeNotifyStore,
+		aliases: words(aliases.quake, 'earthquake tsunami notification'),
+	}),
+	setting<string>({
+		key: 'eqMode', page: hataPage, label: quakeCopy.mode, kind: 'segment', origin: 'hataskey',
+		store: quakeModeStore,
+		options: [
+			{ value: 'intensity', label: quakeCopy.modeIntensity },
+			{ value: 'pref', label: quakeCopy.modePref },
+		],
+		// 都道府県は、この端末に保存した物を読むだけ。地震ビューアの設定で選ぶ
+		locked: value => value === 'pref' && !earthquakePref.value ? quakeCopy.needPref : null,
+		enabled: quakeOn,
+		aliases: words(aliases.quake, 'earthquake prefecture residence'),
+	}),
+	setting<number>({
+		key: 'eqMin', page: hataPage, label: quakeCopy.min, kind: 'select', origin: 'hataskey',
+		store: quakeMinStore, options: QUAKE_LEVELS,
+		enabled: quakeOn,
+		aliases: words(aliases.quake, 'earthquake intensity threshold'),
+	}),
+	// 居住地モードでは、都道府県がサーバーに送られる。送る内容を、選ぶ前に読めるようにする
+	setting({
+		key: 'eqPrivacy', page: hataPage, label: quakeCopy.privacyLabel, kind: 'action', store: null, origin: 'hataskey',
+		when: () => quakeNotifyStore.get() && quakeModeStore.get() === 'pref',
+		aliases: words(aliases.quake, 'earthquake prefecture privacy'),
+		run: async () => {
+			await os.alert({ type: 'info', title: quakeCopy.privacyLabel, text: quakeCopy.privacy });
+		},
+	}),
+];
+
+const canUseMascot = (): boolean => $i?.policies.canUseMascot === true;
+const mascotOn = (): boolean => mascotNotifyStore.get();
+
+const mascots: SettingDef[] = [
+	setting<boolean>({
+		key: 'msNotify', page: hataPage, label: i18n.ts._hata._mascotSettings.tellNotifications, kind: 'switch', origin: 'hataskey',
+		store: mascotNotifyStore, when: canUseMascot,
+		aliases: words(aliases.mascot, 'mascot notification'),
+	}),
+	setting<boolean>({
+		key: 'msReplaceToast', page: hataPage, label: i18n.ts._hata._mascotSettings.suppressStandardToast, kind: 'switch', origin: 'hataskey',
+		store: mascotReplaceStore, when: canUseMascot, enabled: mascotOn,
+		aliases: words(aliases.mascot, 'mascot replace standard toast'),
+	}),
+];
+
+/** 外部アカウントを連携して、利用している間だけ */
+const externalUsable = (): boolean => {
+	const { r } = prefer;
+	return r['external.token'].value != null && r['external.userId'].value != null && r['external.enabled'].value === true;
+};
+
+const externals: SettingDef[] = [
+	setting<boolean>({
+		key: 'extToast', page: hataPage, label: copy._items.extToast, kind: 'switch', origin: 'hataskey',
+		// 保存先は「出さない」の向き。オンで出す。切ると、外部の通知を受ける接続も止まる
+		store: prefNot('external.disableNotificationToast'), when: externalUsable,
+		applied: () => {
+			void import('@/utility/external-notification-stream.js').then(module => module.restartExternalNotificationStream());
+		},
+		aliases: words(aliases.external, 'external account popup toast'),
+	}),
+	setting<boolean>({
+		key: 'ccNotify', page: hataPage, label: i18n.ts._hata._concrnt._settings.showNotifications, kind: 'switch', origin: 'hataskey',
+		store: concrntNotifyStore, when: concrntLinked,
+		aliases: words(aliases.concrnt, 'concrnt notification'),
+	}),
+	setting<boolean>({
+		key: 'ccToast', page: hataPage, label: i18n.ts._hata._concrnt._settings.popup, kind: 'switch', origin: 'hataskey',
+		store: concrntToastStore, when: concrntLinked, enabled: () => concrntNotifyStore.get(),
+		aliases: words(aliases.concrnt, 'concrnt popup toast'),
+	}),
+];
+// #endregion
+
+export const notifyDefs: readonly SettingDef[] = [...receive, ...actions, ...display, ...notices, ...push, ...sound, ...hatasks, ...quakes, ...mascots, ...externals];

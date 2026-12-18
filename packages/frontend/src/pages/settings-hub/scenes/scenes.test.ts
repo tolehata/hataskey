@@ -16,7 +16,7 @@ const holder = vi.hoisted(() => ({ prefer: null as unknown }));
 const outside = vi.hoisted(() => ({ api: vi.fn(async () => []), apiGet: vi.fn(async () => []), stream: vi.fn(), fetch: vi.fn() }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', instanceName: 'Hataskey', version: 'test', lang: 'ja-JP', ui: 'simple', prefersReducedMotion: false }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn(), claimZIndex: () => 1000 }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), toast: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn(), claimZIndex: () => 1000 }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all', iconUrl: null, enableConcrntSignin: true } }));
 vi.mock('@/i.js', async () => {
 	const $i = (await import('vue')).reactive({
@@ -95,9 +95,11 @@ const icons = (name: string) => sample().querySelectorAll(`footer .ti-${name}`).
 const heading = () => root.querySelector('h1')!;
 const toggle = (key: string) => root.querySelector<HTMLButtonElement>(`[data-setting="${key}"] [role="switch"]`)!;
 
-/** 見本は外に出ない。自動削除の日数は、見本ではなくページが、開いたときに聞く */
+/** 見本は外に出ない。自動削除の日数と、Hataskey の通知の設定は、見本ではなくページが、開いたときに聞く */
+const PAGE_ASKS = ['i/auto-delete-settings', 'i/registry/get', 'hata/earthquake/notification-settings'];
+
 function expectQuiet(): void {
-	expect(outside.api.mock.calls.filter(([endpoint]: string[]) => endpoint !== 'i/auto-delete-settings')).toEqual([]);
+	expect(outside.api.mock.calls.filter(([endpoint]: string[]) => !PAGE_ASKS.includes(endpoint))).toEqual([]);
 	for (const name of ['apiGet', 'stream', 'fetch'] as const) expect(outside[name], name).not.toHaveBeenCalled();
 }
 

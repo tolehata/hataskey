@@ -128,7 +128,6 @@ export const pendingPrefKeys: Readonly<Partial<Record<PrefKey, 2 | 3 | 4>>> = {
 	'external.host': 2,
 	'external.enableOHTL': 2,
 	'external.enableOLTL': 2,
-	'external.disableNotificationToast': 2,
 	'experimental.stackingRouterView': 2,
 	'experimental.enableFolderPageView': 2,
 	'experimental.enableHapticFeedback': 2,
