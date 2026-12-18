@@ -180,7 +180,7 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	// まだ新しい画面に無い設定
 	'colorScheme': { pending: 3 },
 	'customCss': { pending: 3 },
-	'noteCharmDisplay': { pending: 2 },
+	'noteCharmDisplay': { by: 'noteCharm' },
 	'hataNotificationView': { excluded: 'Filter of the notification page itself, not a setting' },
 	'hatadyTheme': { pending: 4 },
 	'hatadyLang': { pending: 4 },

@@ -289,9 +289,19 @@ async function runImport({ key, name, federated, send }: ImportDef, { anchor }: 
 	const text = [exportTsx.importConfirm({ name }), federated ? exportCopy.importFederated : null].filter(Boolean).join('\n');
 	const { canceled } = await os.confirm({ type: 'warning', text });
 	if (canceled) return;
+	// ファイル選びをやめると答えが返らないので、ここまでは once で包まない。送る所だけ二重にしない
 	const file = await selectFile({ anchorElement: anchor ?? null, multiple: false });
-	await request(key, () => send(file.id, { withReplies }), i18n.ts.importRequested);
+	if (sendingImports.has(key)) return;
+	sendingImports.add(key);
+	try {
+		await request(key, () => send(file.id, { withReplies }), i18n.ts.importRequested);
+	} finally {
+		sendingImports.delete(key);
+	}
 }
+
+/** ファイルが決まって、送っている間の読み込み */
+const sendingImports = new Set<string>();
 
 const canImport = (policy: ImportDef['policy']) => (): boolean => $i != null && !$i.movedTo && $i.policies[policy] === true;
 
@@ -307,7 +317,7 @@ const exportDefs: SettingDef[] = [
 		when: canImport(item.policy),
 		enabled: () => !requestedJobs.has(item.key), reason: () => requestedLabel(item.key),
 		aliases: words(aliases.import, item.name, 'import'),
-		run: once(context => runImport(item, context)),
+		run: context => runImport(item, context),
 	})),
 	// 保存しない 3 つ。書き出し・読み込みの前に聞く（ページには行が無い）
 	setting<boolean>({

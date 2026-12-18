@@ -55,7 +55,7 @@ vi.mock('@/store.js', async () => (await import('../test-fixtures.js')).storeMod
 const { canChangeSetting, hasRowOf, isSettingShown, pageOf, settingCategories, settingDefs } = await import('../catalog.js');
 const { createSettingChanger } = await import('../change.js');
 const { driveSummary, requestedJobs } = await import('../drive-summary.js');
-const { importProfileFile, removeCloudBackup, restoreFromCloud } = await import('../profile-actions.js');
+const { importProfileFile, isProfileShape, removeCloudBackup, restoreFromCloud } = await import('../profile-actions.js');
 const { flushAccount } = await import('../server-stores.js');
 const { store } = await import('@/store.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
@@ -327,6 +327,41 @@ describe('アカウントデータ', () => {
 		mocks.os.confirm.mockResolvedValueOnce({ canceled: true });
 		await def('impList').run!({});
 		expect(mocks.os.confirm.mock.calls.at(-1)![0].text).not.toContain('ほかのサーバー');
+	});
+
+	test('ファイル選びをやめたあとも、もう一度押すとまた選べる', async () => {
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
+		mocks.file.mockReturnValueOnce(new Promise(() => {}));
+		void def('impAnt').run!({});
+		await vi.waitFor(() => expect(mocks.file).toHaveBeenCalledTimes(1));
+		mocks.file.mockResolvedValueOnce({ id: 'file2' });
+		await def('impAnt').run!({});
+		expect(mocks.file).toHaveBeenCalledTimes(2);
+		expect(mocks.api).toHaveBeenCalledWith('i/import-antennas', { fileId: 'file2' });
+		mocks.os.confirm.mockReset();
+	});
+
+	test('ファイルが決まって送っている間は、2 度目を送らない', async () => {
+		mocks.os.confirm.mockResolvedValue({ canceled: false });
+		let finish!: () => void;
+		mocks.api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+		mocks.file.mockResolvedValue({ id: 'file3' });
+		const first = def('impAnt').run!({});
+		await vi.waitFor(() => expect(mocks.api).toHaveBeenCalledTimes(1));
+		await def('impAnt').run!({});
+		expect(mocks.api).toHaveBeenCalledTimes(1);
+		finish();
+		await first;
+		mocks.os.confirm.mockReset();
+		mocks.file.mockReset();
+	});
+
+	test('プロファイルの形でないファイルは読み込まない', () => {
+		expect(isProfileShape({})).toBe(false);
+		expect(isProfileShape({ preferences: [] })).toBe(false);
+		expect(isProfileShape({ preferences: { a: 1 } })).toBe(false);
+		expect(isProfileShape(null)).toBe(false);
+		expect(isProfileShape({ preferences: { a: [], b: [1] } })).toBe(true);
 	});
 
 	test('ミュートの読み込みのあとは、ミュートした人の一覧を段階的に取り直す', async () => {

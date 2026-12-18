@@ -93,6 +93,14 @@ function pickProfileFile(): Promise<string | null> {
 	});
 }
 
+/** preferences がオブジェクトで、値がどれも配列のものだけを、プロファイルとみなす */
+export function isProfileShape(value: unknown): value is PreferencesProfile {
+	if (value == null || typeof value !== 'object' || Array.isArray(value)) return false;
+	const preferences = (value as { preferences?: unknown }).preferences;
+	if (preferences == null || typeof preferences !== 'object' || Array.isArray(preferences)) return false;
+	return Object.values(preferences).every(Array.isArray);
+}
+
 /** ファイルから読み込む。確認してから、ためた変更を片付け、ファイルを選んで置き換える */
 export async function importProfileFile(): Promise<void> {
 	if (!await confirmReplace(copy.importConfirm)) return;
@@ -101,7 +109,7 @@ export async function importProfileFile(): Promise<void> {
 	let profile: PreferencesProfile;
 	try {
 		profile = JSON.parse(text) as PreferencesProfile;
-		if (profile == null || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Not a profile');
+		if (!isProfileShape(profile)) throw new Error('Not a profile');
 	} catch {
 		void os.alert({ type: 'error', text: copy.importInvalid });
 		return;
