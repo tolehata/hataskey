@@ -65361,6 +65361,120 @@ export interface Locale extends ILocale {
                     "searchEngine": string;
                 };
             };
+            "_link": {
+                /**
+                 * 連携と拡張
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * アプリと API
+                     */
+                    "api": string;
+                    /**
+                     * プラグインと開発者向け
+                     */
+                    "ext": string;
+                };
+                "_groups": {
+                    /**
+                     * 開発者向け
+                     */
+                    "dev": string;
+                    /**
+                     * 外部アカウント
+                     */
+                    "external": string;
+                };
+                "_items": {
+                    /**
+                     * API コンソール
+                     */
+                    "apiConsole": string;
+                    /**
+                     * ノートの描画を省略して高速化
+                     */
+                    "expRender": string;
+                    /**
+                     * ページを重ねて表示
+                     */
+                    "expStack": string;
+                    /**
+                     * フォルダーをページで表示
+                     */
+                    "expFolder": string;
+                    /**
+                     * お気に入りの絵文字とキャッシュ
+                     */
+                    "extEmoji": string;
+                    /**
+                     * 外部アカウントとの連携を解除
+                     */
+                    "extUnlink": string;
+                    /**
+                     * プロフィールと接続情報
+                     */
+                    "ccProfile": string;
+                };
+                "_short": {
+                    /**
+                     * 描画を高速化
+                     */
+                    "expRender": string;
+                    /**
+                     * ページを重ねる
+                     */
+                    "expStack": string;
+                    /**
+                     * フォルダーをページで（スマホの幅）
+                     */
+                    "expFolder": string;
+                };
+                "_reason": {
+                    /**
+                     * 外部アカウントと連携すると設定できます
+                     */
+                    "notLinked": string;
+                };
+                "_aliases": {
+                    /**
+                     * 連携アプリ/アクセストークン/アプリ/権限
+                     */
+                    "apps": string;
+                    /**
+                     * アクセストークン/トークン/API キー
+                     */
+                    "token": string;
+                    /**
+                     * Webhook/ウェブフック
+                     */
+                    "webhook": string;
+                    /**
+                     * API/コンソール
+                     */
+                    "apiConsole": string;
+                    /**
+                     * プラグイン/AiScript/拡張
+                     */
+                    "plugins": string;
+                    /**
+                     * 開発者/実験的/デバッグ
+                     */
+                    "dev": string;
+                    /**
+                     * レジストリ/サーバーの設定
+                     */
+                    "registry": string;
+                    /**
+                     * 外部アカウント/Misskey/連携/OHTL/OLTL/MiAuth
+                     */
+                    "external": string;
+                    /**
+                     * コンカレント/Concrnt/連携
+                     */
+                    "concrnt": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**

@@ -19,6 +19,7 @@ const loadNotes = () => import('./NoteScene.vue');
 const loadProfile = () => import('./ProfileScene.vue');
 const loadUi = () => import('./UiScene.vue');
 const loadMotion = () => import('./MotionScene.vue');
+const loadLink = () => import('./LinkScene.vue');
 
 /** ヒーローの見本。ノートの部品は大きいので、出すときに読み込む */
 export const scenes: Record<SettingSceneId, SceneSource> = {
@@ -58,4 +59,7 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	control: { load: loadMotion, props: { part: 'control' } },
 	lang: { load: loadMotion, props: { part: 'lang' } },
 	data: { load: () => import('./DataScene.vue') },
+	linkApi: { load: loadLink, props: { part: 'api' } },
+	linkExt: { load: loadLink, props: { part: 'ext' } },
+	linkHata: { load: loadLink, props: { part: 'hata' } },
 };

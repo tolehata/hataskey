@@ -16785,6 +16785,38 @@ _hata:
         trusted: "trusted/domain/whitelist"
         disconnected: "disconnected/connection/reconnect"
         searchEngine: "search engine/search site"
+    _link:
+      title: "Integrations and extensions"
+      _pages:
+        api: "Apps and API"
+        ext: "Plugins and developer options"
+      _groups:
+        dev: "For developers"
+        external: "External account"
+      _items:
+        apiConsole: "API console"
+        expRender: "Skip note rendering for speed"
+        expStack: "Stack pages"
+        expFolder: "Show folders as pages"
+        extEmoji: "Favorite emojis and cache"
+        extUnlink: "Unlink the external account"
+        ccProfile: "Profile and connection info"
+      _short:
+        expRender: "Faster rendering"
+        expStack: "Stack pages"
+        expFolder: "Folders as pages (phone width)"
+      _reason:
+        notLinked: "Link an external account to change this"
+      _aliases:
+        apps: "Connected apps/Access token/Apps/Permissions"
+        token: "Access token/Token/API key"
+        webhook: "Webhook"
+        apiConsole: "API/Console"
+        plugins: "Plugins/AiScript/Extensions"
+        dev: "Developer/Experimental/Debug"
+        registry: "Registry/Server-side settings"
+        external: "External account/Misskey/Link/OHTL/OLTL/MiAuth"
+        concrnt: "Concrnt/Link"
   _settingsRedesign:
     skipToContent: "Skip to settings content"
     searchTrigger: "Search settings (opacity, note spacing, bots… )"

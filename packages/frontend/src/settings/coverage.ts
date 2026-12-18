@@ -75,6 +75,7 @@ export const excludedPrefKeys: Readonly<Partial<Record<PrefKey, string>>> = {
 	'weatherEffect.firstTipShown.shootingStar': 'Marks that a guide was shown',
 
 	// つないだときや、同意したときに保存する値
+	'external.host': 'Chosen when an external account is connected (the extHost panel)',
 	'external.token': 'Saved when an external account is connected',
 	'external.userId': 'Saved when an external account is connected',
 	'external.username': 'Saved when an external account is connected',
@@ -95,20 +96,11 @@ export const pendingPrefKeys: Readonly<Partial<Record<PrefKey, 2 | 3 | 4>>> = {
 	'syncDeviceDarkMode': 3,
 
 	'uploadFolder': 2,
-	'devMode': 2,
 	'keepOriginalFilename': 2,
-	'skipNoteRender': 2,
-	'plugins': 2,
 	'watermarkPresets': 2,
 	'defaultWatermarkPresetId': 2,
 	'defaultImageCompressionLevel': 2,
 	'defaultVideoCompressionLevel': 2,
-	'external.enabled': 2,
-	'external.host': 2,
-	'external.enableOHTL': 2,
-	'external.enableOLTL': 2,
-	'experimental.stackingRouterView': 2,
-	'experimental.enableFolderPageView': 2,
 };
 
 /** by は変える項目の key、excluded は設定画面に出さない理由、pending は移す段階 */

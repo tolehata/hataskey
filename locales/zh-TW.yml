@@ -16318,6 +16318,38 @@ _hata:
         trusted: "信任/網域/白名單"
         disconnected: "中斷/連線/重新連線"
         searchEngine: "搜尋引擎/搜尋網站"
+    _link:
+      title: "連結與擴充"
+      _pages:
+        api: "應用程式與 API"
+        ext: "外掛與開發者選項"
+      _groups:
+        dev: "開發者選項"
+        external: "外部帳號"
+      _items:
+        apiConsole: "API 主控台"
+        expRender: "略過貼文渲染以加速"
+        expStack: "堆疊顯示頁面"
+        expFolder: "以頁面顯示資料夾"
+        extEmoji: "最愛的表情符號與快取"
+        extUnlink: "解除與外部帳號的連結"
+        ccProfile: "個人資料與連線資訊"
+      _short:
+        expRender: "加速渲染"
+        expStack: "堆疊頁面"
+        expFolder: "資料夾以頁面顯示（手機寬度）"
+      _reason:
+        notLinked: "連結外部帳號後即可設定"
+      _aliases:
+        apps: "已連結的應用程式/存取權杖/應用程式/權限"
+        token: "存取權杖/權杖/API 金鑰"
+        webhook: "Webhook"
+        apiConsole: "API/主控台"
+        plugins: "外掛/AiScript/擴充"
+        dev: "開發者/實驗性/除錯"
+        registry: "登錄檔/伺服器上的設定"
+        external: "外部帳號/Misskey/連結/OHTL/OLTL/MiAuth"
+        concrnt: "Concrnt/連結"
   _settingsRedesign:
     skipToContent: "跳到設定內容"
     searchTrigger: "搜尋設定（透明度、貼文間距、bot…）"

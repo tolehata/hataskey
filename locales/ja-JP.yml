@@ -16936,6 +16936,38 @@ _hata:
         trusted: "信頼/ドメイン/ホワイトリスト"
         disconnected: "切断/接続/再接続"
         searchEngine: "検索エンジン/検索サイト"
+    _link:
+      title: "連携と拡張"
+      _pages:
+        api: "アプリと API"
+        ext: "プラグインと開発者向け"
+      _groups:
+        dev: "開発者向け"
+        external: "外部アカウント"
+      _items:
+        apiConsole: "API コンソール"
+        expRender: "ノートの描画を省略して高速化"
+        expStack: "ページを重ねて表示"
+        expFolder: "フォルダーをページで表示"
+        extEmoji: "お気に入りの絵文字とキャッシュ"
+        extUnlink: "外部アカウントとの連携を解除"
+        ccProfile: "プロフィールと接続情報"
+      _short:
+        expRender: "描画を高速化"
+        expStack: "ページを重ねる"
+        expFolder: "フォルダーをページで（スマホの幅）"
+      _reason:
+        notLinked: "外部アカウントと連携すると設定できます"
+      _aliases:
+        apps: "連携アプリ/アクセストークン/アプリ/権限"
+        token: "アクセストークン/トークン/API キー"
+        webhook: "Webhook/ウェブフック"
+        apiConsole: "API/コンソール"
+        plugins: "プラグイン/AiScript/拡張"
+        dev: "開発者/実験的/デバッグ"
+        registry: "レジストリ/サーバーの設定"
+        external: "外部アカウント/Misskey/連携/OHTL/OLTL/MiAuth"
+        concrnt: "コンカレント/Concrnt/連携"
   _settingsRedesign:
     skipToContent: "設定の内容へ移動"
     searchTrigger: "お困りでしょうか？"

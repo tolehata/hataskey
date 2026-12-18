@@ -82,11 +82,11 @@ const logs: unknown[][] = [];
 
 async function settle(ms = 50) { await vi.advanceTimersByTimeAsync(ms); await nextTick(); }
 
-async function mount() {
+async function mount(props: Record<string, unknown> = {}) {
 	const root = window.document.createElement('div');
 	window.document.body.append(root);
 	const view = reactive({ shown: true });
-	const app = createApp({ render: () => h(KeepAlive, null, { default: () => view.shown ? h(SigninConnection) : h('p') }) });
+	const app = createApp({ render: () => h(KeepAlive, null, { default: () => view.shown ? h(SigninConnection, props) : h('p') }) });
 	app.component('MkA', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 	app.config.errorHandler = err => { throw err; };
 	app.config.warnHandler = message => { logs.push([message]); };
@@ -311,6 +311,11 @@ describe('「ログイン」タブの表示', () => {
 		const link = othersCard(root)!.querySelector('a');
 		expect(link?.getAttribute('href')).toBe('/settings/security');
 		expect(link?.textContent?.trim()).toBe(copy.openSecurity);
+	});
+
+	test('新しい設定画面では、「セキュリティを開く」は新しい画面の「ログインとセキュリティ」へ', async () => {
+		const { root } = await mount({ securityPath: '/settings/account/security' });
+		expect(othersCard(root)!.querySelector('a')?.getAttribute('href')).toBe('/settings/account/security');
 	});
 
 	test('見出しは「カードの名前」が h2、連携先の名前はその下の h3', async () => {

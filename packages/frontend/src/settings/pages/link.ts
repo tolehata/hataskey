@@ -1,0 +1,128 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { externalLinked, linkCounts, loadLinkCounts } from '../defs/link.js';
+import { askConcrntLink } from '../link-concrnt.js';
+import { concrntOnStore } from '../notify-stores.js';
+import type { SettingCategory, SettingPage } from '../catalog.js';
+import { i18n } from '@/i18n.js';
+import * as os from '@/os.js';
+import { prefer } from '@/preferences.js';
+
+// 「連携と拡張」のページの並び。項目の中身は defs/link.ts
+
+const copy = i18n.ts._hata._settingsHub._link;
+const groups = copy._groups;
+const short = copy._short;
+
+/** 取れるまでは空 */
+function count(n: number | null): string {
+	return n == null ? '' : i18n.tsx._hata._settingsHub._search.count({ n: String(n) });
+}
+
+const api: SettingPage = {
+	path: 'link/api', label: copy._pages.api, icon: 'ti ti-api', scene: 'linkApi',
+	// 件数は、サーバーに聞く
+	onShown: loadLinkCounts,
+	groups: [{
+		rows: [{
+			as: 'links', items: [
+				{ key: 'appsList', icon: 'ti ti-apps', value: () => count(linkCounts.value.apps) },
+				{ key: 'tokenNew', icon: 'ti ti-key' },
+				{ key: 'webhook', icon: 'ti ti-webhook', value: () => count(linkCounts.value.webhooks) },
+				{ key: 'apiConsole', icon: 'ti ti-terminal-2' },
+			],
+		}],
+	}],
+};
+
+const ext: SettingPage = {
+	path: 'link/ext', label: copy._pages.ext, icon: 'ti ti-puzzle', scene: 'linkExt',
+	groups: [{
+		rows: [{
+			as: 'links', items: [{ key: 'plugins', icon: 'ti ti-puzzle', value: () => count(prefer.r.plugins.value.length) }],
+		}],
+	}, {
+		title: groups.dev,
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'devMode', icon: 'ti ti-code' },
+				{ key: 'expRender', icon: 'ti ti-gauge', label: short.expRender },
+				{ key: 'expStack', icon: 'ti ti-stack-2', label: short.expStack },
+				{ key: 'expFolder', icon: 'ti ti-folder', label: short.expFolder },
+			],
+		}, {
+			as: 'links', items: [{ key: 'registry', icon: 'ti ti-database' }],
+		}],
+	}],
+};
+
+/** 連携の画面から戻ってきたら（?miauth=）、連携を終える。URL からは先に消し、読み込み直しても 2 回は受けない */
+async function finishMiAuth(): Promise<void> {
+	const url = new URL(window.location.href);
+	if (!url.searchParams.has('miauth')) return;
+	const query = new URLSearchParams(url.search);
+	url.searchParams.delete('miauth');
+	window.history.replaceState(window.history.state, '', url.toString());
+	const { completeMiAuth } = await import('@/utility/external-miauth.js');
+	await completeMiAuth(query);
+}
+
+/** コンカレントの連携は端末のストレージに、コンカレントでのログインはサーバーに聞く */
+async function loadHata(): Promise<void> {
+	const [, concrnt] = await Promise.allSettled([finishMiAuth(), concrntOnStore.load(), askConcrntLink()]);
+	if (concrnt.status === 'rejected') {
+		console.error(concrnt.reason);
+		os.toast(i18n.ts._hata._concrnt._settings.loadFailed);
+	}
+}
+
+const hata: SettingPage = {
+	path: 'link/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'linkHata',
+	onShown: loadHata,
+	groups: [{
+		title: groups.external,
+		rows: [{
+			as: 'links', items: [{
+				key: 'extHost', icon: 'ti ti-server',
+				value: () => externalLinked() ? prefer.r['external.host'].value : i18n.ts._hata._externalAccount.statusUnlinked,
+			}],
+		}, {
+			as: 'tiles', items: [
+				{ key: 'extOn', icon: 'ti ti-plug-connected', label: i18n.ts._hata._externalAccount.useConnection },
+				{ key: 'extHome', icon: 'ti ti-home', label: i18n.ts._timelines.home },
+				{ key: 'extLocal', icon: 'ti ti-planet', label: i18n.ts._timelines.local },
+			],
+		}, {
+			as: 'links', items: [
+				{ key: 'extEmoji', icon: 'ti ti-mood-happy' },
+				{ key: 'extNotify', icon: 'ti ti-bell' },
+				{ key: 'extUnlink', icon: 'ti ti-unlink', label: i18n.ts._hata._externalAccount.unlink, danger: true },
+			],
+		}],
+	}, {
+		title: i18n.ts._hata._externalAccount.serviceConcrnt,
+		rows: [{
+			as: 'links', items: [{ key: 'ccProfile', icon: 'ti ti-user' }],
+		}, {
+			as: 'tiles', items: [{ key: 'ccOn', icon: 'ti ti-plug-connected', label: i18n.ts._hata._externalAccount.useConnection }],
+		}, {
+			as: 'reveal', when: 'ccOn', rows: [{ as: 'links', items: [{ key: 'ccCheck', icon: 'ti ti-refresh' }] }],
+		}, {
+			as: 'links', items: [
+				{ key: 'ccOpen', icon: 'ti ti-arrow-right' },
+				{ key: 'ccCache', icon: 'ti ti-eraser' },
+			],
+		}, {
+			// 持ち主は「ログインとセキュリティ」。ここにも添える
+			as: 'links', items: [{ key: 'concrntSignin', icon: 'ti ti-login-2' }],
+		}],
+	}],
+};
+
+export const linkCategory: SettingCategory = {
+	id: 'link', label: copy.title, icon: 'ti ti-plug-connected', hue: 280,
+	pages: [api, ext, hata],
+};

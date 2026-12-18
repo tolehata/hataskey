@@ -275,13 +275,16 @@ export const mascotNotifyStore = mascotStore('tellNotifications');
 export const mascotReplaceStore = mascotStore('suppressStandardToast');
 // #endregion
 
-// #region コンカレントの通知。端末のストレージに持ち、接続中は変えられない
-type ConcrntKey = 'notifications' | 'popups';
+// #region コンカレントの通知と利用。端末のストレージに持ち、接続中は変えられない
+type ConcrntKey = 'enabled' | 'notifications' | 'popups';
 
 const concrntModule = shallowRef<typeof ConcrntRuntime | null>(null);
 
 /** コンカレントを連携しているか。読み込むまでは false */
 export const concrntLinked = (): boolean => concrntModule.value?.concrntState.connection != null;
+
+/** 接続の確認や設定の保存の途中か */
+export const concrntBusy = (): boolean => concrntModule.value?.concrntState.busy === true;
 
 function concrntStore(key: ConcrntKey): AsyncStore<boolean> {
 	return asyncStore<boolean>({
@@ -297,10 +300,15 @@ function concrntStore(key: ConcrntKey): AsyncStore<boolean> {
 		},
 		initial: true,
 		defaultValue: true,
-		busy: () => concrntModule.value?.concrntState.busy === true,
+		busy: concrntBusy,
 	});
 }
 
 export const concrntNotifyStore = concrntStore('notifications');
 export const concrntToastStore = concrntStore('popups');
+/** 連携を利用するか。オンにすると、コンカレントのサーバーに接続を確かめる（updateConcrntSettings） */
+export const concrntOnStore = concrntStore('enabled');
+
+/** コンカレントの連携を利用しているか。読み込むまでは false */
+export const concrntEnabled = (): boolean => concrntLinked() && concrntModule.value?.concrntState.settings.enabled === true;
 // #endregion

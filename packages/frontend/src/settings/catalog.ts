@@ -7,6 +7,7 @@ import type { Component } from 'vue';
 import { isStoreReady } from './async-store.js';
 import { allUis, currentUiId, isUiAvailable, uiName } from './current-ui.js';
 import { accountDefs } from './defs/account.js';
+import { linkDefs } from './defs/link.js';
 import { lookDefs } from './defs/look.js';
 import { muteDefs } from './defs/mute.js';
 import { notifyDefs } from './defs/notify.js';
@@ -18,6 +19,7 @@ import { timelineDefs } from './defs/timeline.js';
 import { uiDefs } from './defs/ui.js';
 import { uiEachDefs } from './defs/ui-each.js';
 import { accountCategory } from './pages/account.js';
+import { linkCategory } from './pages/link.js';
 import { lookCategory } from './pages/look.js';
 import { muteCategory } from './pages/mute.js';
 import { notifyCategory } from './pages/notify.js';
@@ -44,7 +46,7 @@ export type SettingCategory = {
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
 export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
-	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound' | 'hata' | 'motion' | 'control' | 'lang' | 'data';
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound' | 'hata' | 'motion' | 'control' | 'lang' | 'data' | 'linkApi' | 'linkExt' | 'linkHata';
 
 export type SettingPage = {
 	path: string;
@@ -113,9 +115,9 @@ export type SettingArt =
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory, postCategory, reactionCategory, notifyCategory, systemCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory, postCategory, reactionCategory, notifyCategory, systemCategory, linkCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs, ...postDefs, ...reactionDefs, ...notifyDefs, ...systemDefs].map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs, ...postDefs, ...reactionDefs, ...notifyDefs, ...systemDefs, ...linkDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 

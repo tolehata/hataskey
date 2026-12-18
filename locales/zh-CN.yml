@@ -16231,6 +16231,38 @@ _hata:
         trusted: "信任/域名/白名单"
         disconnected: "断开/连接/重连"
         searchEngine: "搜索引擎/搜索站点"
+    _link:
+      title: "连接与扩展"
+      _pages:
+        api: "应用与 API"
+        ext: "插件与开发者选项"
+      _groups:
+        dev: "开发者选项"
+        external: "外部账户"
+      _items:
+        apiConsole: "API 控制台"
+        expRender: "跳过帖子渲染以加速"
+        expStack: "叠加显示页面"
+        expFolder: "以页面显示文件夹"
+        extEmoji: "收藏的表情符号与缓存"
+        extUnlink: "解除与外部账户的连接"
+        ccProfile: "个人资料与连接信息"
+      _short:
+        expRender: "加速渲染"
+        expStack: "叠加页面"
+        expFolder: "文件夹显示为页面（手机宽度）"
+      _reason:
+        notLinked: "连接外部账户后即可设置"
+      _aliases:
+        apps: "已连接的应用/访问令牌/应用/权限"
+        token: "访问令牌/令牌/API 密钥"
+        webhook: "Webhook"
+        apiConsole: "API/控制台"
+        plugins: "插件/AiScript/扩展"
+        dev: "开发者/实验性/调试"
+        registry: "注册表/服务器上的设置"
+        external: "外部账户/Misskey/连接/OHTL/OLTL/MiAuth"
+        concrnt: "Concrnt/连接"
   _settingsRedesign:
     skipToContent: "跳到设置内容"
     searchTrigger: "搜索设置（透明度、帖子间距、bot…）"

@@ -95,8 +95,8 @@ const icons = (name: string) => sample().querySelectorAll(`footer .ti-${name}`).
 const heading = () => root.querySelector('h1')!;
 const toggle = (key: string) => root.querySelector<HTMLButtonElement>(`[data-setting="${key}"] [role="switch"]`)!;
 
-/** 見本は外に出ない。自動削除の日数と、Hataskey の通知の設定は、見本ではなくページが、開いたときに聞く */
-const PAGE_ASKS = ['i/auto-delete-settings', 'i/registry/get', 'hata/earthquake/notification-settings'];
+/** 見本は外に出ない。自動削除の日数と、Hataskey の通知の設定と、連携アプリと Webhook の件数は、見本ではなくページが、開いたときに聞く */
+const PAGE_ASKS = ['i/auto-delete-settings', 'i/registry/get', 'hata/earthquake/notification-settings', 'i/apps', 'i/webhooks/list'];
 
 function expectQuiet(): void {
 	expect(outside.api.mock.calls.filter(([endpoint]: string[]) => !PAGE_ASKS.includes(endpoint))).toEqual([]);

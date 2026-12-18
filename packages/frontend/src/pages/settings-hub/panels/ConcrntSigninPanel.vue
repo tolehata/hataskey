@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<SigninConnection/>
+<SigninConnection securityPath="/settings/account/security"/>
 </template>
 
 <script lang="ts" setup>
