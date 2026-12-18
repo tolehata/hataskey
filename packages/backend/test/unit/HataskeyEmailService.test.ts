@@ -111,4 +111,19 @@ describe('Hataskey email delivery', () => {
 		expect(logger.error).toHaveBeenCalledWith(error);
 		expect(logger.info).not.toHaveBeenCalled();
 	});
+
+	// 旗鯖fork: 通知のメールのため
+	test('the throwing entry point propagates SMTP failures without logging the address', async () => {
+		const { service, logger } = setup();
+		smtp.send.mockRejectedValueOnce(Object.assign(new Error('550 recipient@example.invalid rejected'), { responseCode: 550 }));
+		await expect(service.sendTemplateEmailOrThrow('recipient@example.invalid', { kind: 'login' })).rejects.toMatchObject({ responseCode: 550 });
+		expect(logger.error).not.toHaveBeenCalled();
+		expect(logger.info).not.toHaveBeenCalled();
+	});
+
+	test('the throwing entry point is silent and sends nothing when email is disabled', async () => {
+		const { service } = setup({ enableEmail: false });
+		await service.sendTemplateEmailOrThrow('recipient@example.invalid', { kind: 'login' });
+		expect(smtp.create).not.toHaveBeenCalled();
+	});
 });
