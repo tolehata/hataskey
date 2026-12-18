@@ -241,20 +241,29 @@ describe('音の行', () => {
 		expect(sets).toEqual([{ type: 'hataskey-sound/notification', volume: 0.8 }]);
 	});
 
-	test('試聴は、サウンドがオフか音量が 0 のとき押せず、理由を出す', async () => {
+	test('試聴は、サウンドがオフか音量が 0 のとき押しても鳴らさず、理由の文を見せて、ボタンに aria-describedby でつなぐ', async () => {
 		sound();
 		await mount(row);
-		expect(listenButton().disabled).toBe(false);
+		const reason = () => {
+			const id = listenButton().getAttribute('aria-describedby');
+			return id == null ? null : window.document.getElementById(id)?.textContent ?? null;
+		};
+		expect(listenButton().getAttribute('aria-disabled')).toBeNull();
+		expect(reason()).toBeNull();
 		listenButton().click();
+		expect(mocks.play).toHaveBeenCalledTimes(1);
 		expect(mocks.play).toHaveBeenCalledWith({ type: 'hataskey-sound/notification', volume: 0.5 });
 		prefer.commit('sound.notUseSound', true);
 		await settle();
-		expect(listenButton().disabled).toBe(true);
-		expect(listenButton().title).toBe('サウンドがオフです');
+		expect(listenButton().getAttribute('aria-disabled')).toBe('true');
+		expect(reason()).toBe('サウンドがオフです');
+		expect(item('snd').textContent).toContain('サウンドがオフです');
+		listenButton().click();
+		expect(mocks.play).toHaveBeenCalledTimes(1);
 		prefer.commit('sound.notUseSound', false);
 		prefer.commit('sound.masterVolume', 0);
 		await settle();
-		expect(listenButton().title).toBe('音量が 0 です');
+		expect(reason()).toBe('音量が 0 です');
 	});
 });
 

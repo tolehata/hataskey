@@ -88,11 +88,11 @@ export type SettingRow =
 	| { as: 'colors'; key: string; icons: readonly string[]; labels: readonly string[] }
 	/** UI を画面の縮図で選ぶ。値は UiId[]。single なら 1 つだけ選び、値は UiId。art には ui（UiId）と part を渡す。無ければアイコンを出す */
 	| { as: 'uis'; key: string; icon: string; label?: string; single?: true; art?: Component; part?: string }
-	/** when のスイッチがオンの間だけ出す。equals があれば、when の値がそれと同じ間だけ */
 	/** 通知を受け取る相手。値は NotificationRecieve（{ type } か { type: 'list', userListId }）。title は、行のまとまりの見出し */
 	| { as: 'whom'; title?: string; items: { key: string; icon: string; label?: string }[] }
 	/** 音。値は SoundStore（{ type, volume } か、ドライブの音声） */
 	| { as: 'sound'; key: string; icon: string; label?: string }
+	/** when のスイッチがオンの間だけ出す。equals があれば、when の値がそれと同じ間だけ */
 	| { as: 'reveal'; when: string; equals?: unknown; rows: SettingRow[] }
 	| { as: 'two'; rows: SettingRow[] };
 

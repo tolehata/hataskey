@@ -213,6 +213,27 @@ describe('registryObject', () => {
 		expect(registry.sets.at(-1)).toEqual({ a: false, b: true, c: 'kept' });
 	});
 
+	test('失敗を戻したとき、同じ値の i/registry/set を余分に送らない', async () => {
+		muteErrors();
+		registry.value = { a: false, b: false, c: 'kept' };
+		const s = open();
+		await s.load();
+		const changer = createSettingChanger();
+		const [a, b] = [item('a', s.field('a', false)), item('b', s.field('b', false))];
+		const first = registry.defer();
+		const second = registry.defer();
+		const changes = [changer.change(a, true), changer.change(b, true)];
+		// 1 回目が失敗し、その戻しは、2 回目の通信中に列に入る
+		first.reject(new Error('offline'));
+		await vi.advanceTimersByTimeAsync(0);
+		second.resolve();
+		await Promise.all(changes);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(a.store!.get()).toBe(false);
+		expect(registry.sets).toEqual([{ a: true, b: false, c: 'kept' }, { a: false, b: true, c: 'kept' }]);
+		expect(registry.value).toEqual({ a: false, b: true, c: 'kept' });
+	});
+
 	test('無ければ initial を読む。読むまでは loaded が false', async () => {
 		const s = open();
 		expect(s.loaded.value).toBe(false);

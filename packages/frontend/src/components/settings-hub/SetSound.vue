@@ -44,23 +44,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@blur="onBlur"
 		>
 		<span :class="$style.percent" aria-hidden="true">{{ percent(volume) }}</span>
+		<!-- 鳴らない理由があるときは、押せないことを読み上げにも伝えるため、disabled にせず aria-disabled にして理由の文につなぐ -->
 		<button
 			type="button"
 			class="_button"
 			:class="$style.listen"
 			:aria-label="i18n.ts.listen"
-			:title="silent ?? i18n.ts.listen"
-			:disabled="disabled || silent != null || sound.type == null"
+			:title="i18n.ts.listen"
+			:aria-disabled="silent != null ? 'true' : undefined"
+			:aria-describedby="silent != null ? reasonId : undefined"
+			:disabled="disabled || sound.type == null"
 			@click="listen"
 		>
 			<i class="ti ti-player-play" aria-hidden="true"></i>
 		</button>
 	</span>
+	<small v-if="silent != null" :id="reasonId" :class="$style.reason">{{ silent }}</small>
 </SetRowTools>
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue';
 import SetRowTools from './SetRowTools.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { SoundStore } from '@/preferences/def.js';
@@ -88,6 +92,7 @@ const changer = inject(settingChangerKey)!;
 const typeEl = useTemplateRef('typeEl');
 const inputEl = useTemplateRef('inputEl');
 const opened = ref(false);
+const reasonId = useId();
 const sound = computed(() => changer.valueOf(props.def) as SoundStore);
 /** 動かしている間の音量。離したら null */
 const draft = ref<number | null>(null);
@@ -171,6 +176,7 @@ async function openType(): Promise<void> {
 }
 
 function listen(): void {
+	if (silent.value != null) return;
 	void playMisskeySfxFile({ ...sound.value, volume: volume.value });
 }
 
@@ -377,6 +383,21 @@ onBeforeUnmount(release);
 	&:disabled {
 		color: var(--hl-muted);
 	}
+
+	// 押せないが、フォーカスは残す（理由を読み上げるため）
+	&[aria-disabled="true"] {
+		color: var(--hl-muted);
+		opacity: .45;
+		cursor: default;
+	}
+}
+
+// 試聴しても鳴らない理由。行の下に小さく出す
+.reason {
+	@include hub.lock;
+
+	flex: 1 1 100%;
+	text-align: end;
 }
 
 @include hub.hover {

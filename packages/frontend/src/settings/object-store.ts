@@ -275,6 +275,8 @@ export function registryObject<T extends object>(scope: string[], key: string, o
 							included = changes.waiting();
 							const prev = saved.value;
 							const next = changes.pending();
+							// 失敗を戻したときなど、保存されている値と同じなら送らない
+							if (isSame(next, prev)) return;
 							const value = opts.beforeSave?.(next, prev) ?? next;
 							await misskeyApi('i/registry/set', { scope, key, value });
 							saved.value = value;
