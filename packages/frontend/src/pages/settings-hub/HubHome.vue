@@ -14,8 +14,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</button>
 	<div v-if="backupSuggested" :class="[$style.notice, $style.backup]" role="group" data-hub-notice="backup">
 		<i class="ti ti-cloud-upload" aria-hidden="true"></i><span>{{ i18n.ts._preferencesBackup.autoPreferencesBackupIsNotEnabledForThisDevice }}</span>
-		<button type="button" class="_button" :class="$style.action" data-backup-enable @click="enableAutoBackup()">{{ i18n.ts.enable }}</button>
-		<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
+		<div :class="$style.actions">
+			<button type="button" class="_button" :class="$style.action" data-backup-enable @click="enableAutoBackup()">{{ i18n.ts.enable }}</button>
+			<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
+		</div>
 	</div>
 	<div :class="$style.categories">
 		<button
@@ -118,7 +120,22 @@ function skipAutoBackup(): void {
 }
 
 .backup {
+	flex-wrap: wrap;
 	cursor: default;
+
+	// 文が細くなるときは、ボタンを文の下に回す。文は語の途中で折らない
+	> span {
+		flex: 1 1 16em;
+		overflow-wrap: normal;
+		text-wrap: pretty;
+	}
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	gap: 4px;
+	margin-left: auto;
 
 	> .action {
 		@include hub.control;

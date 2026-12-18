@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 値を持たず、押すと次の操作を開く項目 -->
 <template>
-<div :class="$style.links" :style="{ '--k': columns(items.length) }">
+<div :class="$style.links" :style="{ '--k': columns(items.length), '--k-narrow': Math.min(columns(items.length), 2) }">
 	<div v-for="{ def, icon, label, danger, value } in items" :key="def.key" :class="$style.item" :data-setting="def.key" :data-danger="danger ? '' : undefined">
 		<button
 			type="button"
@@ -118,6 +118,7 @@ function columns(count: number): number {
 	@include hub.lock;
 
 	margin-top: 4px;
+	text-wrap: pretty;
 }
 
 .item[data-danger] :is(.icon, .name) {
@@ -133,6 +134,13 @@ function columns(count: number): number {
 @include hub.hover {
 	.link:hover > .arrow {
 		translate: 3px 0;
+	}
+}
+
+// 枠が細いときは 1 行を 2 つまでにして、名前と押せない理由が細く折れないようにする
+@include hub.narrow {
+	.links {
+		grid-template-columns: repeat(var(--k-narrow), minmax(0, 1fr));
 	}
 }
 

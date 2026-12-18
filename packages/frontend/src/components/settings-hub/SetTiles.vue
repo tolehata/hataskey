@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- オンとオフの札。small は、1 枚の中に並べる小さな丸いボタン -->
 <template>
-<div :class="small ? $style.buttons : [$style.tiles, items.length === 1 && $style.one, items.length === 2 && $style.pair]" :style="{ '--k': small ? items.length : columns(items.length) }">
+<div :class="small ? $style.buttons : [$style.tiles, items.length === 1 && $style.one, items.length === 2 && $style.pair]" :style="{ '--k': small ? items.length : columns(items.length), '--k-narrow': Math.min(columns(items.length), 3) }">
 	<SetRowTools v-for="{ def, icon, label } in items" :key="def.key" :def="def" :class="small ? $style.round : $style.tile">
 		<button
 			type="button"
@@ -120,6 +120,9 @@ function toggle(def: SettingDef): Promise<void> {
 	@include hub.lock;
 
 	margin-top: 4px;
+	// 名前の overflow-wrap: anywhere を受け継がず、語の途中で折らない
+	overflow-wrap: normal;
+	text-wrap: pretty;
 }
 
 .tile .name {
@@ -170,6 +173,13 @@ function toggle(def: SettingDef): Promise<void> {
 @include hub.wide {
 	.pair > .tile {
 		@include flat;
+	}
+}
+
+// 枠が細いときは 1 行を 3 枚までにして、名前と押せない理由が細く折れないようにする
+@include hub.narrow {
+	.tiles {
+		grid-template-columns: repeat(var(--k-narrow), minmax(0, 1fr));
 	}
 }
 
