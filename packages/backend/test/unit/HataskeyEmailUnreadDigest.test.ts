@@ -75,3 +75,15 @@ test('drops avatar urls that are not absolute http(s)', () => {
 	const sections = toUnreadDigestSections([{ id: '1', type: 'follow', createdAt: '2026-12-18T10:00:00.000Z', user: { username: 'u', host: 'r.invalid', name: 'ユー', avatarUrl: '/identicon/u' } }] as never, ['follow']);
 	expect(sections[0].items[0]).toEqual({ name: 'ユー', account: '@u@r.invalid', createdAt: Date.parse('2026-12-18T10:00:00.000Z'), avatarUrl: undefined, excerpt: undefined });
 });
+
+test('drops only the avatar that the template would reject, keeping the row', () => {
+	const avatarOf = (avatarUrl: string) => {
+		const items = toUnreadDigestSections([{ id: '1', type: 'follow', createdAt: '2026-12-18T10:00:00.000Z', user: { username: 'u', host: null, name: null, avatarUrl } }] as never, ['follow'])[0].items;
+		expect(items).toHaveLength(1);
+		return items[0].avatarUrl;
+	};
+	for (const bad of ['https://example.invalid/a b.webp', 'https://example.invalid/a\u0000.webp', 'https://example.invalid/a\n.webp', 'https://user:pass@example.invalid/a.webp', 'https://user@example.invalid/a.webp', 'ftp://example.invalid/a.webp']) {
+		expect(avatarOf(bad)).toBeUndefined();
+	}
+	expect(avatarOf('https://example.invalid/ok.webp')).toBe('https://example.invalid/ok.webp');
+});

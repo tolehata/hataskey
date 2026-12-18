@@ -34,12 +34,11 @@ function fakeRedis() {
 		get: (key: string) => store.get(key)?.value ?? null,
 		eval: vi.fn(async (script: string, _numKeys: number, key: string, ...args: string[]) => {
 			const prev = store.get(key)?.value ?? null;
-			if (script.includes('\'DEL\'')) {
-				// 戻す：印がまだ今回の回のときだけ、前の値に戻す（前が無ければ消す）
+			if (script.includes('current ~=')) {
+				// 戻す：印がまだ今回の回のときだけ、前の値に戻す
 				const [current, previous, ttl] = args;
 				if (prev !== current) return 0;
-				if (previous === '') store.delete(key);
-				else store.set(key, { value: previous, ttl: Number(ttl) });
+				store.set(key, { value: previous, ttl: Number(ttl) });
 				return 1;
 			}
 			// 取る：もう slot 以上なら nil、そうでなければ進めて前の値（無ければ空文字）を返す
@@ -189,11 +188,43 @@ describe('SendNotificationEmailDigestProcessorService', () => {
 		expect(redis.get(key)).toBe(String(slot));
 	});
 
-	test('a failure with no earlier mark removes the mark again', async () => {
-		const { service, email, redis } = fixture([row('u1')]);
+	test('a failure with no earlier mark writes back the since it used, so the next run resends that slot', async () => {
+		const { service, email, notifications, redis } = fixture([row('u1')]);
+		const key = 'notificationEmailDigest:lastSlot:u1';
 		email.sendTemplateEmailOrThrow.mockRejectedValueOnce(new Error('connection refused'));
 		await expect(service.process(now)).rejects.toThrow('Notification email digest failed for 1 users');
-		expect(redis.get('notificationEmailDigest:lastSlot:u1')).toBeNull();
+		// 印は消さず、使った since（前の回の 12:00）に戻す
+		expect(redis.get(key)).toBe(String(jst('2026-12-18T12:00:00')));
+
+		// 翌日 8:00 の回は、前日 12:00 から（失敗した 20:00 の回の分も含めて）送り直す
+		await service.process(jst('2026-12-19T08:02:00'));
+		expect(notifications.getUnreadNotificationsForEmail).toHaveBeenLastCalledWith('u1', { since: jst('2026-12-18T12:00:00'), until: jst('2026-12-19T08:00:00'), types: ['mention'] });
+		expect(redis.get(key)).toBe(String(jst('2026-12-19T08:00:00')));
+	});
+
+	test('a failure while fetching the notifications rolls the mark back', async () => {
+		const { service, email, notifications, redis } = fixture([row('u1')]);
+		const key = 'notificationEmailDigest:lastSlot:u1';
+		redis.store.set(key, { value: String(jst('2026-12-18T08:00:00')), ttl: TTL });
+		notifications.getUnreadNotificationsForEmail.mockRejectedValueOnce(new Error('redis down'));
+		await expect(service.process(jst('2026-12-18T12:01:00'))).rejects.toThrow('Notification email digest failed for 1 users');
+		expect(email.sendTemplateEmailOrThrow).not.toHaveBeenCalled();
+		expect(redis.get(key)).toBe(String(jst('2026-12-18T08:00:00')));
+	});
+
+	test('since is never older than 7 days before the slot, however long failures kept the mark', async () => {
+		const { service, notifications, redis } = fixture([row('u1')]);
+		const key = 'notificationEmailDigest:lastSlot:u1';
+		redis.store.set(key, { value: String(jst('2026-12-01T08:00:00')), ttl: TTL });
+		await service.process(now);
+		expect(notifications.getUnreadNotificationsForEmail).toHaveBeenCalledWith('u1', { since: slot - 7 * 24 * 60 * 60 * 1000, until: slot, types: ['mention'] });
+	});
+
+	test('a worker clock a few seconds behind still resolves to the slot that just began', async () => {
+		const { service, notifications, redis } = fixture([row('u1')]);
+		await service.process(jst('2026-12-19T07:59:58'));
+		expect(notifications.getUnreadNotificationsForEmail).toHaveBeenCalledWith('u1', { since: jst('2026-12-18T20:00:00'), until: jst('2026-12-19T08:00:00'), types: ['mention'] });
+		expect(redis.get('notificationEmailDigest:lastSlot:u1')).toBe(String(jst('2026-12-19T08:00:00')));
 	});
 
 	test('rollback leaves the mark alone when another run has already moved it', async () => {
@@ -216,7 +247,7 @@ describe('SendNotificationEmailDigestProcessorService', () => {
 		await expect(service.process(now)).rejects.toThrow('Notification email digest failed for 1 users');
 		expect(email.sendTemplateEmailOrThrow).toHaveBeenCalledTimes(2);
 		expect(email.sendTemplateEmailOrThrow).toHaveBeenLastCalledWith('u2@example.invalid', expect.objectContaining({ kind: 'unread-digest' }), 'en-US');
-		expect(redis.get('notificationEmailDigest:lastSlot:u1')).toBeNull();
+		expect(redis.get('notificationEmailDigest:lastSlot:u1')).toBe(String(jst('2026-12-18T12:00:00')));
 		expect(redis.get('notificationEmailDigest:lastSlot:u2')).toBe(String(slot));
 		expect(logger.error).toHaveBeenCalledTimes(1);
 		expect(logger.error).toHaveBeenCalledWith(expect.any(String), { userId: 'u1', code: 550 });

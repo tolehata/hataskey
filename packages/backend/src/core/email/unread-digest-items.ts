@@ -57,12 +57,16 @@ export function noteExcerpt(note: Packed<'Note'> | null | undefined): UnreadDige
 	return text === '' ? undefined : { kind: 'text', text };
 }
 
-/** http・https の絶対 URL だけを通す。雛形は壊れた URL で投げるので、ここで落とす */
+/** 雛形（render-hataskey-email の absoluteHttpUrl）と同じ条件を通る URL だけを返す。雛形は通らない URL で投げ、その人のメールが全部失敗するので、ここで落とす */
 function safeAvatarUrl(url: string | null | undefined): string | undefined {
 	if (!url) return undefined;
+	// 制御文字を弾くのが目的なので、雛形と同じ正規表現のまま通す
+	// eslint-disable-next-line no-control-regex
+	if (/[\s\u0000-\u001f\u007f]/u.test(url) || !/^https?:\/\//i.test(url)) return undefined;
 	try {
 		const parsed = new URL(url);
-		return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? url : undefined;
+		if (!parsed.hostname || parsed.username || parsed.password) return undefined;
+		return url;
 	} catch {
 		return undefined;
 	}

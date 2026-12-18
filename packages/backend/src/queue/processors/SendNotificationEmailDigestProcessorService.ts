@@ -24,6 +24,11 @@ const PAGE_SIZE = 100;
 const SLOT_KEY_PREFIX = 'notificationEmailDigest:lastSlot:';
 // 回の印は 7 日で消える
 const SLOT_TTL_SECONDS = 604800;
+// 失敗が続いて印の期限が延び続けても、さかのぼるのは 7 日まで
+const MAX_LOOKBACK_MS = SLOT_TTL_SECONDS * 1000;
+// ワーカーの時計が数秒遅れていると、回の始まりの直前に起きて前の回に解決され、全員が飛ばされる。
+// 回の境目の少し先で数えて、始まったばかりの回として扱う
+const CLOCK_SKEW_MS = 60_000;
 
 // 回の印を原子的に取る。前の値を返し、前が無ければ空文字、もう slot 以上なら nil
 const CLAIM_SLOT_SCRIPT = `
@@ -33,16 +38,13 @@ redis.call('SET', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]))
 return prev or ''
 `;
 
-// 送信に失敗したとき、印がまだ今回の slot なら前の値に戻す（前が無ければ消す）。
+// 送信に失敗したとき、印がまだ今回の slot なら、今回使った since に戻す。
+// 前の印が無かった人も消さずに since を書くので、次の回はその since からまとめて送り直せる。
 // ほかの処理が先に進めていたら触らない。
 const RELEASE_SLOT_SCRIPT = `
 local current = redis.call('GET', KEYS[1])
 if current ~= ARGV[1] then return 0 end
-if ARGV[2] == '' then
-	redis.call('DEL', KEYS[1])
-else
-	redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3]))
-end
+redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3]))
 return 1
 `;
 
@@ -71,7 +73,7 @@ export class SendNotificationEmailDigestProcessorService {
 	public async process(now: number = Date.now()): Promise<void> {
 		if (!this.meta.enableEmail) return;
 		// ジョブが遅れて起きても、その時点で最新の回として扱う
-		const slot = notificationEmailSlot(now);
+		const slot = notificationEmailSlot(now + CLOCK_SKEW_MS);
 		let cursor = '';
 		let failures = 0;
 		while (true) {
@@ -120,8 +122,8 @@ export class SendNotificationEmailDigestProcessorService {
 		// もうこの回は済み（やり直しのジョブなど）
 		if (prev == null) return;
 
-		// 前の回の送信が失敗して戻した場合は、前の印からまとめて送る
-		const since = prev === '' ? previousNotificationEmailSlot(slot) : Number(prev);
+		// 前の回の送信が失敗して戻した場合は、前の印からまとめて送る（さかのぼるのは 7 日まで）
+		const since = prev === '' ? previousNotificationEmailSlot(slot) : Math.max(Number(prev), slot - MAX_LOOKBACK_MS);
 		try {
 			const notifications = await this.notificationService.getUnreadNotificationsForEmail(userId, { since, until: slot, types });
 			const sections = toUnreadDigestSections(notifications, types);
@@ -129,9 +131,9 @@ export class SendNotificationEmailDigestProcessorService {
 			if (sections.length === 0) return;
 			await this.emailService.sendTemplateEmailOrThrow(target.email, { kind: 'unread-digest', since, slot, sections }, target.lang);
 		} catch (err) {
-			// 送れなかったので印を戻し、次の回でまとめて送り直す。
+			// 送れなかったので印を今回の since に戻し、次の回でまとめて送り直す。
 			// 戻すのに失敗しても、元の失敗を投げ返す（印が進んだままなら、二重には送らない）
-			await this.redisClient.eval(RELEASE_SLOT_SCRIPT, 1, key, String(slot), prev, String(SLOT_TTL_SECONDS)).catch(() => undefined);
+			await this.redisClient.eval(RELEASE_SLOT_SCRIPT, 1, key, String(slot), String(since), String(SLOT_TTL_SECONDS)).catch(() => undefined);
 			throw err;
 		}
 	}

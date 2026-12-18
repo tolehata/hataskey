@@ -1,4 +1,8 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 import { describe, expect, test, vi } from 'vitest';
 import { DEFAULT_POLICIES, RoleService } from '@/core/RoleService.js';
 import UpdateRoleEndpoint from '@/server/api/endpoints/admin/roles/update.js';
