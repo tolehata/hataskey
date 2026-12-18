@@ -4,8 +4,8 @@
  */
 
 import tinycolor from 'tinycolor2';
-import type { HataLookTheme } from '@/utility/hata-look.js';
-import { HATA_LOOK_TOKENS, hataLookControlVars, isLightHataLook } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js';
+import { hataLookControlVars, toHataLook } from '@/utility/hata-look.js';
 
 /** 読むための字に要る明暗差 */
 const READABLE = 4.5;
@@ -33,22 +33,26 @@ function readable(color: string, grounds: readonly string[]): string {
 
 type ProductVars = Record<`--MI_THEME-${string}`, string>;
 
-// 読める明るさを探すのは軽くないので、テーマごとに 1 回だけにする
-const made = new Map<HataLookTheme, ProductVars>();
+// 読める明るさを探すのは軽くないので、テーマごとに 1 回だけにする。組み込みの id はその id で、ほかの配色は色の中身で覚える
+const made = new Map<string, ProductVars>();
+const MADE_LIMIT = 64;
 
 /**
  * 設定画面のテーマを、製品の部品が読む --MI_THEME-* にする。パネルの中身にだけ付ける。
  * 1 つでも欠けると、そこだけ外側のテーマの色になるので、土台のテーマ（_light・_dark）の物はすべて決める
  */
-export function hubProductVars(theme: HataLookTheme): ProductVars {
-	const vars = made.get(theme) ?? makeVars(theme);
-	made.set(theme, vars);
+export function hubProductVars(theme: HataLookInput): ProductVars {
+	const look = toHataLook(theme);
+	const key = typeof theme === 'string' ? theme : JSON.stringify([look.light, look.tokens]);
+	const vars = made.get(key) ?? makeVars(theme);
+	if (!made.has(key) && made.size >= MADE_LIMIT) made.clear();
+	made.set(key, vars);
 	return vars;
 }
 
-function makeVars(theme: HataLookTheme): ProductVars {
-	const t = HATA_LOOK_TOKENS[theme];
-	const light = isLightHataLook(theme);
+function makeVars(theme: HataLookInput): ProductVars {
+	const t = toHataLook(theme).tokens;
+	const light = toHataLook(theme).light;
 	const hover = alpha(t.text, .1);
 	const surfaces = [t.panel, t.bg];
 	// 薄い地の上にも字を置く部品がある

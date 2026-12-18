@@ -14,6 +14,9 @@ import type { CSSProperties, InjectionKey } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from '@/utility/hata-season-art.js';
+// 2026-12-19: 組み込みの 24 種のほか、Hataskey のテーマ（変換したもの・ファイルから読んだもの）の配色も受け取る
+import { hataPatternFill, hataPatternImage } from '@/theme/hata-pattern.js';
+import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
@@ -198,16 +201,41 @@ export type HataSeason = 'holly' | 'shogatsu';
  * 季節テーマ（クリスマス・お正月）かどうか。季節の景色とあしらい（data-season）を出すかは、ここだけで決める。
  * 期間ではなく、利用者が選んだテーマで決める（おすすめのバッジの期間は hataLookSeasonPick）。
  */
-export function hataLookSeason(theme: HataLookTheme): HataSeason | null {
-	return theme === 'holly' || theme === 'shogatsu' ? theme : null;
+export function hataLookSeason(theme: HataLookInput): HataSeason | null {
+	const look = typeof theme === 'string' ? theme : theme.look;
+	return look === 'holly' || look === 'shogatsu' ? look : null;
 }
 
 export function isHataLookTheme(value: unknown): value is HataLookTheme {
 	return typeof value === 'string' && (HATA_LOOK_THEMES as readonly string[]).includes(value);
 }
 
-export function isLightHataLook(theme: HataLookTheme): boolean {
-	return LIGHT_THEMES.has(theme);
+export function isLightHataLook(theme: HataLookInput): boolean {
+	return typeof theme === 'string' ? LIGHT_THEMES.has(theme) : theme.light;
+}
+
+/**
+ * 2026-12-19: 画面を描く配色。組み込みの 24 種は look にその id が入り、変換したテーマなどは look が null（季節の飾りは出さない）。
+ * pattern は地の模様（theme/hata-pattern.ts）。
+ */
+export type HataLook = {
+	look: HataLookTheme | null;
+	light: boolean;
+	tokens: HataLookTokens;
+	pattern: HataLookPattern;
+};
+/** 関数が受け取る配色。組み込みの id か、HataLook */
+export type HataLookInput = HataLookTheme | HataLook;
+
+export function toHataLook(input: HataLookInput): HataLook {
+	if (typeof input !== 'string') return input;
+	return { look: input, light: LIGHT_THEMES.has(input), tokens: HATA_LOOK_TOKENS[input], pattern: HATA_LOOK_BLENDS[input] ? `hatask:${input}` : 'none' };
+}
+
+/** Hataskey のテーマ（hataLook を持つテーマ）の配色 */
+export function hataLookFromTheme(theme: HataTheme): HataLook {
+	const l = theme.hataLook;
+	return { look: l.look ?? null, light: theme.base === 'light', tokens: l.tokens, pattern: l.pattern ?? 'none' };
 }
 
 /** テーマを選んでいない人の仮の表示。端末の明暗に合わせる。 */
@@ -216,8 +244,9 @@ export function fallbackHataLook(prefersDark: boolean): HataLookTheme {
 }
 
 /** トークンを `--hl-*` の CSS 変数にする。新画面のルートにだけ付ける。 */
-export function hataLookVars(theme: HataLookTheme): CSSProperties {
-	const t = HATA_LOOK_TOKENS[theme];
+export function hataLookVars(theme: HataLookInput): CSSProperties {
+	const look = toHataLook(theme);
+	const t = look.tokens;
 	return {
 		'--hl-bg': t.bg,
 		'--hl-panel': t.panel,
@@ -231,14 +260,15 @@ export function hataLookVars(theme: HataLookTheme): CSSProperties {
 		'--hl-on-accent': t.onAccent,
 		'--hl-accent-soft': t.accentSoft,
 		// 段階⑤: にじみ・地の模様（オーロラ・芽吹き・ハタキュ・季節の明るい2種）と、選択中のピル・＋の塗り（ほかのテーマはにじみ・模様なし・アクセントの単色）
-		'--hl-bg-image': HATA_LOOK_BLENDS[theme]?.bgImage ?? 'none',
-		'--hl-accent-fill': HATA_LOOK_BLENDS[theme]?.fill ?? t.accent,
+		// 2026-12-19: 模様は theme/hata-pattern.ts が決める（組み込みの id なら、上の HATA_LOOK_BLENDS のまま）
+		'--hl-bg-image': hataPatternImage(look.pattern, t, look.light),
+		'--hl-accent-fill': hataPatternFill(look.pattern, t),
 	} as CSSProperties;
 }
 
 // 共通のピル・ボタンでも、アクセントとその上に載せる文字を同じテーマの組で渡す。
-export function hataLookControlVars(theme: HataLookTheme): Record<string, string> {
-	const t = HATA_LOOK_TOKENS[theme];
+export function hataLookControlVars(theme: HataLookInput): Record<string, string> {
+	const t = toHataLook(theme).tokens;
 	return {
 		'--MI_THEME-accent': t.accent,
 		'--MI_THEME-fgOnAccent': t.onAccent,
@@ -257,7 +287,7 @@ export type HataTodayWindowLayout = 'desktop' | 'mobile';
  * 今日の窓のフェード。暗いテーマは地の色へしっかり溶かし、ライトテーマも端は消し切ったうえで幅を短くする
  * （端を残すと白い地との境目が線になって見えるため）。
  */
-export function hataTodayWindowMask(theme: HataLookTheme, layout: HataTodayWindowLayout): string {
+export function hataTodayWindowMask(theme: HataLookInput, layout: HataTodayWindowLayout): string {
 	const light = isLightHataLook(theme);
 	if (layout === 'desktop') {
 		return light
