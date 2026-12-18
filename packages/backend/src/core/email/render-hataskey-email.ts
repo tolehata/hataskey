@@ -22,7 +22,17 @@ export type EmailDocument = {
 	closing?: string;
 	showSettings?: boolean;
 	lang?: 'ja' | 'en';
+	/** 未読の通知のまとめ。summary は種類ごとの件数、sections は種類ごとの上から 3 件 */
+	digest?: {
+		summary: { label: string; count: string }[];
+		sections: { label: string; count: string; items: DigestItem[]; more?: string }[];
+	};
+	/** 主のボタンの下に並べる、枠線だけのボタン */
+	secondaryAction?: { label: string; url: string };
 };
+
+/** まとめの 1 件。text は投稿の冒頭（サーバーで切り詰め済み）、textLabel は注釈（「注釈」など） */
+export type DigestItem = { avatarUrl?: string; name: string; account: string; time: string; text?: string; textLabel?: string };
 
 export type EmailBrand = { name: string; url: string; iconUrl?: string; logoUrl?: string };
 
@@ -55,7 +65,13 @@ const htmlEntities: Record<string, string> = {
 };
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, char => htmlEntities[char]!);
 
-const htmlLines = (value: string): string => escapeHtml(value).replace(/\r\n?|\n/g, '<br>');
+/** 文節の区切り（U+2063）。こちらで書く定型の文にだけ入れ、区切りの間でだけ折り返す。テキスト版では消す */
+export const PHRASE = '\u2063';
+const htmlLines = (value: string): string => {
+	const html = escapeHtml(value).replace(/\r\n?|\n/g, '<br>');
+	if (!html.includes(PHRASE)) return html;
+	return html.split(PHRASE).map(part => `<span style="display:inline-block;">${part}</span>`).join('').replaceAll('<br></span>', '</span><br>');
+};
 
 function absoluteHttpUrl(value: string, field: string): URL {
 	if (/[\s\u0000-\u001f\u007f]/u.test(value) || !/^https?:\/\//i.test(value)) {
@@ -74,11 +90,12 @@ function absoluteHttpUrl(value: string, field: string): URL {
 }
 
 function textBlock(value: string): string {
-	return value.replace(/\r\n?/g, '\n');
+	return value.replace(/\r\n?/g, '\n').replaceAll(PHRASE, '');
 }
 
 function sentenceLines(value: string): string {
-	const text = textBlock(value);
+	// 文節の区切りは HTML で使うので、ここでは消さない（テキスト版は最後に textBlock で消す）
+	const text = value.replace(/\r\n?/g, '\n');
 	return text.replace(/。[」』）】〉》”’]*/g, (punctuation: string, offset: number) =>
 		/^[^\S\n]*(?:\n|$)/u.test(text.slice(offset + punctuation.length)) ? punctuation : `${punctuation}\n`,
 	);
@@ -96,6 +113,7 @@ export function renderHataskeyEmail(
 	const website = absoluteHttpUrl(brand.url, 'brand.url').href;
 	const icon = absoluteHttpUrl(brand.iconUrl ?? brand.logoUrl ?? new URL('/favicon.ico', website).href, 'brand.iconUrl').href;
 	const actionUrl = message.action ? absoluteHttpUrl(message.action.url, 'action.url').href : undefined;
+	const secondaryUrl = message.secondaryAction ? absoluteHttpUrl(message.secondaryAction.url, 'secondaryAction.url').href : undefined;
 	const settingsUrl = new URL('/settings/email', website).href;
 	const p = options.theme === 'dark' ? dark : light;
 	const lang = message.lang === 'en' ? 'en' : 'ja';
@@ -148,16 +166,40 @@ export function renderHataskeyEmail(
 		<tr><td style="padding:4px 36px 28px;" class="mobile-pad">
 			<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;max-width:340px;table-layout:fixed;"><tr><td bgcolor="${p.button}" style="border-radius:999px;background:${p.button};">
 				${anchor(actionUrl, escapeHtml(message.action.label), `display:block;padding:14px 26px;border-radius:999px;background:${p.button};color:${p.buttonText};font-size:15px;font-weight:700;line-height:1.4;text-align:center;text-decoration:none;line-break:strict;word-break:normal;overflow-wrap:break-word;`, 'email-button')}
-			</td></tr></table>
+			</td></tr></table>${secondaryUrl && message.secondaryAction ? `
+			<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;max-width:340px;table-layout:fixed;margin-top:10px;"><tr><td class="email-outline" style="border:1.5px solid ${p.button};border-radius:999px;">
+				${anchor(secondaryUrl, escapeHtml(message.secondaryAction.label), `display:block;padding:12.5px 26px;border-radius:999px;color:${p.accent};font-size:15px;font-weight:700;line-height:1.4;text-align:center;text-decoration:none;line-break:strict;word-break:normal;overflow-wrap:break-word;`, 'email-accent')}
+			</td></tr></table>` : ''}
 			<p class="email-muted" style="margin:18px 0 5px;color:${p.muted};font-size:12px;line-height:1.7;">${fallbackLabel}</p>
 			<p class="email-muted" style="margin:0;color:${p.muted};font-size:12px;line-height:1.7;overflow-wrap:anywhere;word-break:break-all;">${anchor(actionUrl, escapeHtml(actionUrl), `color:${p.accent};text-decoration:underline;`, 'email-accent')}</p>
 		</td></tr>` : '';
 	const closingHtml = message.closing ? `<tr><td style="padding:0 36px 34px;color:${p.text};font-size:15px;line-height:1.8;line-break:strict;word-break:normal;overflow-wrap:break-word;" class="mobile-pad email-ink">${htmlLines(prose(message.closing))}</td></tr>` : '';
+	// 通知のまとめ。件数の札 → 種類ごとの枠（上から 3 件と「ほか n 件」）
+	const muted12 = `color:${p.muted};font-size:12px;line-height:1.5;letter-spacing:.04em;line-break:strict;word-break:normal;overflow-wrap:break-word;`;
+	const digestItem = (item: DigestItem, index: number): string => {
+		const avatar = options.images === false || !item.avatarUrl ? '' : `<td width="40" valign="top" style="width:40px;padding-right:12px;vertical-align:top;"><img src="${escapeHtml(absoluteHttpUrl(item.avatarUrl, 'avatarUrl').href)}" alt="" width="40" height="40" class="email-pale" style="display:block;width:40px;height:40px;border:0;border-radius:999px;background:${p.pale};object-fit:cover;"></td>`;
+		const text = item.text ? `<div class="email-ink" style="padding-top:4px;color:${p.text};font-size:14px;line-height:1.7;line-break:strict;word-break:normal;overflow-wrap:break-word;">${item.textLabel ? `<span class="email-muted" style="color:${p.muted};font-size:12px;font-weight:700;">${htmlLines(item.textLabel)}</span>　` : ''}${htmlLines(item.text)}</div>` : '';
+		return `<tr><td class="email-detail" style="padding:${index === 0 ? '4px' : '14px'} 20px 14px;${index ? `border-top:1px solid ${p.border};` : ''}">
+				<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="table-layout:fixed;"><tr>${avatar}<td style="vertical-align:top;">
+					<div style="line-height:1.5;overflow-wrap:anywhere;"><span class="email-ink" style="color:${p.text};font-size:14px;font-weight:700;">${htmlLines(item.name)}</span> <span class="email-muted" style="color:${p.muted};font-size:12px;">${htmlLines(item.account)} <span style="white-space:nowrap;">· ${htmlLines(item.time)}</span></span></div>
+					${text}
+				</td></tr></table>
+			</td></tr>`;
+	};
+	const digestHtml = message.digest ? `
+		<tr><td style="padding:0 36px 20px;" class="mobile-pad">${message.digest.summary.map(chip => `<span class="email-pale" style="display:inline-block;margin:0 6px 8px 0;padding:7px 12px;border-radius:999px;background:${p.pale};font-size:13px;line-height:1.4;white-space:nowrap;"><span class="email-ink" style="color:${p.text};">${htmlLines(chip.label)}</span> <b class="email-accent" style="color:${p.accent};">${htmlLines(chip.count)}</b></span>`).join('')}</td></tr>
+		${message.digest.sections.map(section => `<tr><td style="padding:0 36px 16px;" class="mobile-pad">
+			<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" class="email-surface" style="table-layout:fixed;border:1px solid ${p.border};border-radius:12px;background:${p.surface};">
+				<tr><td style="padding:16px 20px 10px;"><span class="email-muted" style="${muted12}font-weight:700;">${htmlLines(section.label)}</span> <span class="email-accent" style="color:${p.accent};font-size:12px;font-weight:700;">${htmlLines(section.count)}</span></td></tr>
+				${section.items.map(digestItem).join('')}
+				${section.more ? `<tr><td class="email-detail" style="padding:12px 20px 14px;border-top:1px solid ${p.border};"><span class="email-muted" style="color:${p.muted};font-size:13px;line-height:1.5;">${htmlLines(section.more)}</span></td></tr>` : ''}
+			</table>
+		</td></tr>`).join('')}` : '';
 	const iconCells = options.images === false ? '' : `<td class="email-brand-icon" width="32" style="width:32px;padding-right:12px;vertical-align:middle;"><img src="${escapeHtml(icon)}" alt="" width="32" height="32" style="display:block;width:32px;height:32px;border:0;border-radius:8px;object-fit:cover;"></td>`;
 	const footerLinks = [anchor(website, websiteLabel, `color:${p.muted};text-decoration:underline;`, 'email-muted'),
 		...(showSettings ? [anchor(settingsUrl, settingsLabel, `color:${p.muted};text-decoration:underline;`, 'email-muted')] : [])].join(`<span style="color:${p.border};padding:0 10px;">·</span>`);
 	const autoDarkCss = options.theme == null ? `
-@media (prefers-color-scheme:dark){.email-canvas{background-color:#1c1c25!important}.email-card,.email-surface{background-color:#23232f!important;border-color:#3f3f50!important}.email-pale{background-color:#302b3c!important}.email-ink{color:#eceff4!important}.email-muted{color:#b9c6dc!important}.email-accent{color:#ffc5e6!important}.email-button{background-color:#ffc5e6!important;color:#23232f!important}.email-header{border-top-color:#ffc5e6!important;border-bottom-color:#3f3f50!important}.email-footer,.email-detail{border-top-color:#3f3f50!important}.email-quote{border-left-color:#ffc5e6!important}}` : '';
+@media (prefers-color-scheme:dark){.email-canvas{background-color:#1c1c25!important}.email-card,.email-surface{background-color:#23232f!important;border-color:#3f3f50!important}.email-pale{background-color:#302b3c!important}.email-ink{color:#eceff4!important}.email-muted{color:#b9c6dc!important}.email-accent{color:#ffc5e6!important}.email-button{background-color:#ffc5e6!important;color:#23232f!important}.email-header{border-top-color:#ffc5e6!important;border-bottom-color:#3f3f50!important}.email-footer,.email-detail{border-top-color:#3f3f50!important}.email-quote{border-left-color:#ffc5e6!important}${message.secondaryAction ? '.email-outline{border-color:#ffc5e6!important}' : ''}}` : '';
 	const html = `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="${options.theme ?? 'light dark'}"><meta name="supported-color-schemes" content="${options.theme ?? 'light dark'}">
@@ -173,7 +215,7 @@ ${autoDarkCss}</style></head>
 <tr><td style="padding:36px 36px 10px;" class="mobile-pad"><span class="email-pale email-accent" style="display:inline-block;padding:7px 11px;border-radius:999px;background:${p.pale};color:${p.accent};font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1.4;line-break:strict;word-break:normal;overflow-wrap:break-word;">${htmlLines(message.category)}</span></td></tr>
 <tr><td style="padding:5px 36px 17px;" class="mobile-pad"><h1 class="mobile-title email-ink" style="margin:0;color:${p.text};font-size:30px;font-weight:800;letter-spacing:-.035em;line-height:1.4;line-break:strict;word-break:normal;overflow-wrap:break-word;text-wrap:pretty;">${titleHtml}</h1></td></tr>
 <tr><td style="padding:0 36px 10px;" class="mobile-pad">${introHtml}</td></tr>
-${detailsHtml}${quoteHtml}${actionHtml}${noticeHtml}${closingHtml}
+${digestHtml}${detailsHtml}${quoteHtml}${actionHtml}${noticeHtml}${closingHtml}
 <tr><td style="padding:24px 36px 28px;border-top:1px solid ${p.border};color:${p.muted};font-size:12px;line-height:1.8;" class="mobile-pad email-muted email-footer">
 <div style="margin-bottom:9px;">${footerLinks}</div><div>${automatedLabel}</div>
 </td></tr></table>
@@ -185,9 +227,14 @@ ${detailsHtml}${quoteHtml}${actionHtml}${noticeHtml}${closingHtml}
 		message.category,
 		message.title,
 		...message.intro.map(prose),
+		...(message.digest ? [
+			message.digest.summary.map(chip => `${chip.label} ${chip.count}`).join(' / '),
+			...message.digest.sections.map(section => [`■ ${section.label} ${section.count}`, ...section.items.map(item => `${item.name} ${item.account} · ${item.time}${item.text ? `\n  ${item.textLabel ? `${item.textLabel}　` : ''}${item.text}` : ''}`), ...(section.more ? [section.more] : [])].join('\n')),
+		] : []),
 		...(message.details?.map(item => `${textBlock(item.label)}: ${textBlock(item.value)}`) ?? []),
 		...(message.quote ? [`${textBlock(message.quote.label)}\n${prose(message.quote.text)}`] : []),
 		...(message.action && actionUrl ? [`${textBlock(message.action.label)}\n${actionUrl}`] : []),
+		...(message.secondaryAction && secondaryUrl ? [`${textBlock(message.secondaryAction.label)}\n${secondaryUrl}`] : []),
 		...(message.notice ? [`${textBlock(message.notice.title)}\n${prose(message.notice.text)}`] : []),
 		...(message.closing ? [prose(message.closing)] : []),
 		`${brand.name}\n${website}`,
