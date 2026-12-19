@@ -17211,6 +17211,11 @@ _hata:
         registry: "レジストリ/サーバーの設定"
         external: "外部アカウント/Misskey/連携/OHTL/OLTL/MiAuth"
         concrnt: "コンカレント/Concrnt/連携"
+    _apps:
+      title: "Hataskeyアプリ"
+      _pages:
+        quake: "地震情報と天気"
+        mascot: "マスコット"
     _data:
       title: "ドライブとデータ"
       _pages:

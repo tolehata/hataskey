@@ -44,6 +44,8 @@ export function isPreviousSettingsPath(fullPath: string): boolean {
 
 /** 知らないカテゴリーはホーム、知らないページはカテゴリーの先頭。focusSetting があれば、その項目のあるページ */
 export function parseHubPath(fullPath: string): HubPlace {
+	// /settings/apps は以前から連携アプリの道筋。「Hataskeyアプリ」のカテゴリーと同じ名前なので、連携アプリの一覧に読み替える
+	if (segments(fullPath).join('/') === 'settings/apps') return { category: 'link', page: 'api', focus: null, panel: 'appsList' };
 	const query = queryOf(fullPath);
 	const focus = query.get('focusSetting');
 	const owner = focus == null ? undefined : settingDefs.get(focus)?.page;
@@ -78,5 +80,7 @@ export function hubPanelAt(fullPath: string): SettingDef | null {
 }
 
 export function hubPath(category: string, page?: string, panel?: string): string {
-	return [HUB_HOME, category, ...(page == null ? [] : [page])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
+	// /settings/apps は連携アプリの道筋なので（parseHubPath）、「Hataskeyアプリ」は先頭のページを付けて開く
+	const at = page ?? (category === 'apps' ? settingCategories.find(c => c.id === 'apps')?.pages[0]?.path.split('/')[1] : undefined);
+	return [HUB_HOME, category, ...(at == null ? [] : [at])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
 }

@@ -16593,6 +16593,11 @@ _hata:
         registry: "登錄檔/伺服器上的設定"
         external: "外部帳號/Misskey/連結/OHTL/OLTL/MiAuth"
         concrnt: "Concrnt/連結"
+    _apps:
+      title: "Hataskey 應用程式"
+      _pages:
+        quake: "地震資訊與天氣"
+        mascot: "吉祥物"
     _data:
       title: "雲端硬碟和資料"
       _pages:

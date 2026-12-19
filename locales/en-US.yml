@@ -17060,6 +17060,11 @@ _hata:
         registry: "Registry/Server-side settings"
         external: "External account/Misskey/Link/OHTL/OLTL/MiAuth"
         concrnt: "Concrnt/Link"
+    _apps:
+      title: "Hataskey apps"
+      _pages:
+        quake: "Earthquakes and weather"
+        mascot: "Mascot"
     _data:
       title: "Drive and data"
       _pages:

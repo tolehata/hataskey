@@ -51,7 +51,7 @@ vi.mock('@/router.js', async () => {
 
 const { DI } = await import('@/di.js');
 const { Nirax } = await import('@/lib/nirax.js');
-const { currentUiId, groupsFor, hasShownRows, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { currentUiId, groupsFor, hasShownRows, isPageShown, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { i18n } = await import('@/i18n.js');
 const { serverStore } = await import('@/settings/server-stores.js');
 const { staged } = await import('@/settings/staged.js');
@@ -933,10 +933,12 @@ test('離れたあとに、反映とその場の保存の両方が失敗した�
 test('どの UI でも、空のページと、見出しだけのまとまりを出さない', async () => {
 	for (const ui of ['simple', 'hataskey3', 'code', 'virtual', 'default']) {
 		setActiveUi(ui);
-		for (const page of settingCategories.flatMap(category => category.pages)) {
+		for (const [category, page] of settingCategories.flatMap(category => category.pages.map(page => [category, page] as const))) {
 			await mount(`/settings/${page.path}`);
+			// ロールで使えない機能だけのページ（マスコットなど）は開かず、カテゴリーの先頭のページを出す
+			const at = isPageShown(page) ? page : category.pages[0];
 			const groups = [...root.querySelectorAll('[data-hub-group]')];
-			expect(groups, `${ui} ${page.path}`).toHaveLength(groupsFor(page, currentUiId()).filter(group => hasShownRows(group.rows, group.ui != null)).length);
+			expect(groups, `${ui} ${page.path}`).toHaveLength(groupsFor(at, currentUiId()).filter(group => hasShownRows(group.rows, group.ui != null)).length);
 			expect(groups.length, `${ui} ${page.path}`).toBeGreaterThan(0);
 			for (const group of groups) expect(group.querySelector('button, input, textarea')).not.toBeNull();
 			unmount();

@@ -499,6 +499,7 @@ describe('本物のページ', () => {
 		// ほかのページにも添えている項目。添えた所では、今の UI で効くかを見る
 		const added: Record<string, string[]> = {
 			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'], 'notify/display': ['vFloat'], 'notify/push': ['email'], 'notify/sound': ['vSound', 'vVol'], 'data/backup': ['watermarkSync'],
+			'apps/hatask': ['htTodo', 'htShared', 'htMood', 'htMoodTime'], 'apps/hatady': ['rcv_hatady'], 'apps/hatafeed': ['rcv_hatafeed'], 'apps/quake': ['eqNotify', 'eqMode', 'eqMin'], 'apps/mascot': ['msNotify', 'msReplaceToast'],
 		};
 		// 保存せず、書き出し・読み込みの確認の中で聞くスイッチは、ページに行が無い
 		const asked = ['impReplies', 'expNoMute', 'expNoIdle'];

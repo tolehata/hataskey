@@ -123,3 +123,21 @@ describe('道筋の定義', () => {
 		expect(leaf('/settings/mute')).toBe('/:category');
 	});
 });
+
+describe('Hataskeyアプリ', () => {
+	test('apps category has five pages in order', () => {
+		const apps = settingCategories.find(c => c.id === 'apps')!;
+		expect(apps.label).toBe('Hataskeyアプリ');
+		expect(apps.pages.map(p => p.path)).toEqual(['apps/hatask', 'apps/hatady', 'apps/hatafeed', 'apps/quake', 'apps/mascot']);
+		expect(apps.pages.every(p => p.origin === 'hataskey')).toBe(true);
+		expect(apps.pages.map(p => p.app ?? null)).toEqual(['hatask', 'hatady', 'hatafeed', null, null]);
+	});
+
+	test('/settings/apps still reaches the connected apps', () => {
+		expect(parseHubPath('/settings/apps')).toEqual({ category: 'link', page: 'api', focus: null, panel: 'appsList' });
+		expect(isPreviousSettingsPath('/settings/apps')).toBe(false);
+		expect(hubPath('apps')).toBe('/settings/apps/hatask');
+		expect(parseHubPath('/settings/apps/quake')).toMatchObject({ category: 'apps', page: 'quake' });
+	});
+});
+

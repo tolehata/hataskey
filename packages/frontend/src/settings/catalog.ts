@@ -7,6 +7,7 @@ import type { Component } from 'vue';
 import { isStoreReady } from './async-store.js';
 import { allUis, currentUiId, isUiAvailable, uiName } from './current-ui.js';
 import { accountDefs } from './defs/account.js';
+import { appsDefs } from './defs/apps.js';
 import { dataDefs } from './defs/data.js';
 import { linkDefs } from './defs/link.js';
 import { lookDefs } from './defs/look.js';
@@ -20,6 +21,7 @@ import { timelineDefs } from './defs/timeline.js';
 import { uiDefs } from './defs/ui.js';
 import { uiEachDefs } from './defs/ui-each.js';
 import { accountCategory } from './pages/account.js';
+import { appsCategory } from './pages/apps.js';
 import { dataCategory } from './pages/data.js';
 import { linkCategory } from './pages/link.js';
 import { lookCategory } from './pages/look.js';
@@ -34,6 +36,7 @@ import { uiCategory } from './pages/ui.js';
 import { isSame } from './same.js';
 import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
+import type { HataApp } from '@/utility/hata-app-brand.js';
 
 export { allUis, currentUiId, isUiAvailable, uiName };
 
@@ -48,13 +51,16 @@ export type SettingCategory = {
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
 export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
-	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound' | 'hata' | 'motion' | 'control' | 'lang' | 'data' | 'linkApi' | 'linkExt' | 'linkHata' | 'dataDrive' | 'dataBackup' | 'dataExport' | 'dataCache';
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts' | 'postForm' | 'picker' | 'receive' | 'toast' | 'push' | 'sound' | 'hata' | 'motion' | 'control' | 'lang' | 'data' | 'linkApi' | 'linkExt' | 'linkHata' | 'dataDrive' | 'dataBackup' | 'dataExport' | 'dataCache'
+	| 'appsHatask' | 'appsHatady' | 'appsHataFeed' | 'appsQuake' | 'appsMascot';
 
 export type SettingPage = {
 	path: string;
 	label: string;
 	icon: string;
 	origin?: 'hataskey' | 'cherrypick';
+	/** アプリのページ。タブの名前を、そのアプリのロゴの字で出す */
+	app?: HataApp;
 	groups: SettingGroup[];
 	/** ページの頭に出す見本 */
 	scene?: SettingSceneId;
@@ -121,9 +127,9 @@ export type SettingArt =
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory, postCategory, reactionCategory, notifyCategory, systemCategory, linkCategory, dataCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory, postCategory, reactionCategory, notifyCategory, systemCategory, appsCategory, linkCategory, dataCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs, ...postDefs, ...reactionDefs, ...notifyDefs, ...systemDefs, ...linkDefs, ...dataDefs].map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...uiEachDefs, ...timelineDefs, ...postDefs, ...reactionDefs, ...notifyDefs, ...systemDefs, ...appsDefs, ...linkDefs, ...dataDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 

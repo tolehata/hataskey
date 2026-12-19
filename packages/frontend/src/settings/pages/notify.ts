@@ -204,7 +204,7 @@ const sound: SettingPage = {
 };
 
 /** Hataskey の通知の設定を読む。読めなかった物があれば 1 回だけ知らせ、次に開いたときにもう一度読む */
-async function loadHata(): Promise<void> {
+export async function loadHata(): Promise<void> {
 	const results = await Promise.allSettled([
 		loadHataskSettings(),
 		quakeNotifyStore.load(), quakeModeStore.load(), quakeMinStore.load(),
@@ -219,7 +219,7 @@ async function loadHata(): Promise<void> {
 }
 
 /** 時刻の札の絵。HATASK_MOOD_REMINDER_TIMES の順（朝・昼・夜・寝る前） */
-const MOOD_ICONS = Object.fromEntries(HATASK_MOOD_REMINDER_TIMES.map((time, i) => [time, ['ti ti-sunrise', 'ti ti-sun', 'ti ti-sunset-2', 'ti ti-moon'][i]]));
+export const MOOD_ICONS = Object.fromEntries(HATASK_MOOD_REMINDER_TIMES.map((time, i) => [time, ['ti ti-sunrise', 'ti ti-sun', 'ti ti-sunset-2', 'ti ti-moon'][i]]));
 
 const hata: SettingPage = {
 	path: 'notify/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'hata',

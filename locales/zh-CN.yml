@@ -16506,6 +16506,11 @@ _hata:
         registry: "注册表/服务器上的设置"
         external: "外部账户/Misskey/连接/OHTL/OLTL/MiAuth"
         concrnt: "Concrnt/连接"
+    _apps:
+      title: "Hataskey 应用"
+      _pages:
+        quake: "地震信息与天气"
+        mascot: "吉祥物"
     _data:
       title: "云盘和数据"
       _pages:

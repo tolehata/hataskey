@@ -66423,6 +66423,22 @@ export interface Locale extends ILocale {
                     "concrnt": string;
                 };
             };
+            "_apps": {
+                /**
+                 * Hataskeyアプリ
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 地震情報と天気
+                     */
+                    "quake": string;
+                    /**
+                     * マスコット
+                     */
+                    "mascot": string;
+                };
+            };
             "_data": {
                 /**
                  * ドライブとデータ

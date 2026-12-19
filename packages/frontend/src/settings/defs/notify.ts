@@ -5,6 +5,7 @@
 
 import { concrntLinked, concrntNotifyStore, concrntToastStore, hataskValue, mailType, mascotNotifyStore, mascotReplaceStore, MOOD_TIMES_DEFAULT, pushClearStore, pushStore, pushSubscription, quakeMinStore, quakeModeStore, quakeNotifyStore, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
 import { pref, prefNot } from '../stores.js';
+import { canUseMascot } from './apps.js';
 import { once, setting, words } from './define.js';
 import type { SettingDef, SettingRunContext } from '../types.js';
 import type { SoundStore } from '@/preferences/def.js';
@@ -458,7 +459,6 @@ const quakes: SettingDef[] = [
 	}),
 ];
 
-const canUseMascot = (): boolean => $i?.policies.canUseMascot === true;
 const mascotOn = (): boolean => mascotNotifyStore.get();
 
 const mascots: SettingDef[] = [
