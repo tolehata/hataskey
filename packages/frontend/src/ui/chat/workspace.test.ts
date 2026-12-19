@@ -4,12 +4,14 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, nextTick } from 'vue';
+import { createApp, nextTick, reactive } from 'vue';
 import LayoutEditor from './LayoutEditor.vue';
 import { importChatLayout, rememberThread, ThreadLimitError, visibleItems } from './layout-model.js';
 import type { ChatLayout } from './layout-model.js';
 import { initialMenu } from './studio.js';
-import { allowedMenu, ensureWorkspace, editWorkspace, layoutError, updateItem, workspace } from './workspace.js';
+import { allowedMenu, allowedTimeline, ensureWorkspace, editWorkspace, label, layoutError, timelineItems, updateItem, workspace } from './workspace.js';
+import { prefer } from '@/preferences.js';
+import { concrntState } from '@/utility/concrnt/runtime.js';
 import { createDefaultProfile, getActiveHataSideProfile, getHataSideStudioMenuIds, sanitizeHataSideStudioStore, HATA_SIDE_STUDIO_STORAGE_KEY, HATA_SIDE_STUDIO_UI_S_STORAGE_KEY } from '@/utility/hata-side-studio.js';
 
 const { storage, api, source, user, top } = vi.hoisted(() => ({
@@ -36,15 +38,30 @@ vi.mock('@/i.js', () => ({ $i: user }));
 vi.mock('@/store.js', () => ({ store: { s: { darkMode: true } } }));
 vi.mock('@/navbar.js', () => ({ navbarItemDef: {} }));
 vi.mock('@/utility/hataskey-timeline-availability.js', () => ({ isHataskeyTimelineAllowed: (key: string) => key !== 'global' }));
-vi.mock('@/preferences.js', () => ({ prefer: { s: {
-	'simpleUi.topNav': top, 'simpleUi.sidebar': source, 'simpleUi.showTrendingTab': false, 'simpleUi.showHatadyTab': false,
-}, r: { animation: { value: true } } } }));
+vi.mock('@/utility/concrnt/runtime.js', async () => ({
+	concrntState: (await import('vue')).reactive({ connection: null, settings: { enabled: false } }),
+}));
+vi.mock('@/preferences.js', async () => {
+	const { ref } = await import('vue');
+	const s = {
+		'simpleUi.topNav': top, 'simpleUi.sidebar': source, 'simpleUi.showTrendingTab': false, 'simpleUi.showHatadyTab': false,
+		'hataConsent.externalTl': false, 'external.enabled': false, 'external.host': '', 'external.userId': null, 'external.username': null,
+		'external.token': null, 'external.avatarUrl': null, 'external.enableOHTL': true, 'external.enableOLTL': true, animation: true,
+	};
+	return { prefer: { s, r: Object.fromEntries(Object.entries(s).map(([key, value]) => [key, ref(value)])) } };
+});
 vi.mock('@/i18n.js', async () => {
 	const { readFileSync } = await import('node:fs');
 	const { resolve } = await import('node:path');
 	const { load } = await import('js-yaml');
 	return { i18n: { ts: load(readFileSync(resolve(process.cwd(), '../../locales/ja-JP.yml'), 'utf8')) } };
 });
+
+// PreferencesManager と同じく、通常の値と変更を通知する ref を分ける。
+function preferences(patch: Partial<typeof prefer.s>) {
+	Object.assign(prefer.s, patch);
+	Object.assign(reactive(prefer.r), patch);
+}
 
 function profile(order: 'normal' | 'custom' | 'other', year: number) {
 	const item = createDefaultProfile(source);
@@ -63,6 +80,13 @@ beforeEach(() => {
 	user.id += 'u';
 	user.policies.canUseUiC = true;
 	user.policies.canUseHatabo = true;
+	preferences({
+		'hataConsent.externalTl': true, 'external.enabled': false, 'external.host': 'linked.example.test',
+		'external.token': 'test-token', 'external.userId': '100', 'external.username': 'demo',
+		'external.enableOHTL': true, 'external.enableOLTL': false,
+	});
+	concrntState.connection = null;
+	concrntState.settings.enabled = false;
 	storage.clear();
 	remote = null;
 	revision = 0;
@@ -77,6 +101,51 @@ beforeEach(() => {
 });
 
 describe('UI C 初回の引き継ぎと編集', () => {
+	it('旧レイアウトからバブルとメディアを外し、ホームと連携先の候補を重複なく補う', async () => {
+		remote = importChatLayout([], [{ id: 'media' }, { id: 'bubble' }], false, false);
+		expect(remote.timelines.map(t => t.id)).not.toContain('media');
+		expect(remote.timelines.map(t => t.id)).not.toContain('bubble');
+		remote.timelines = ['media', 'bubble', 'home', 'oltl'].map(id => ({ id, visible: ['media', 'bubble'].includes(id), pinned: false }));
+		await ensureWorkspace();
+		expect(workspace.value!.timelines.map(t => t.id)).toEqual(['home', 'oltl', 'ohtl', 'ctl']);
+		expect(timelineItems.value.map(t => t.id)).toEqual(['home']);
+		expect(allowedTimeline({ id: 'bubble', visible: true, pinned: false })).toBe(false);
+		expect(allowedTimeline({ id: 'media', visible: true, pinned: false })).toBe(false);
+		preferences({ 'external.enabled': true, 'external.enableOLTL': true });
+		expect(timelineItems.value.map(t => t.id)).toEqual(['home', 'ohtl']);
+		await updateItem('timelines', 'oltl', { visible: true });
+		await ensureWorkspace(true);
+		expect(timelineItems.value.map(t => t.id)).toEqual(['home', 'oltl', 'ohtl']);
+		expect(JSON.stringify(remote)).not.toContain('test-token');
+		expect(JSON.stringify(remote)).not.toContain('linked.example.test');
+	});
+	it('OHTL・OLTL・CTL は連携、各表示スイッチ、同意に追従する。連携が外れた端末ではホームに戻る', async () => {
+		const ids = () => timelineItems.value.map(t => t.id);
+		await ensureWorkspace();
+		expect(ids()).toEqual(['home']);
+		preferences({ 'external.enabled': true });
+		expect(ids()).toEqual(['home', 'ohtl']);
+		preferences({ 'external.enableOHTL': false, 'external.enableOLTL': true });
+		expect(ids()).toEqual(['home', 'oltl']);
+		Object.assign(concrntState, { connection: { ccid: 'user' } });
+		expect(ids()).toEqual(['home', 'oltl']);
+		concrntState.settings.enabled = true;
+		expect(ids()).toEqual(['home', 'oltl', 'ctl']);
+		expect(timelineItems.value.map(t => label(t, 'timelines'))).toEqual(['ホーム', 'OLTL（外部ローカル）', 'CTL（コンカレント）']);
+		await updateItem('timelines', 'home', { visible: false });
+		preferences({ 'external.token': '' });
+		expect(ids()).toEqual(['ctl']);
+		concrntState.connection = null;
+		expect(ids()).toEqual(['home']);
+		await editWorkspace(next => rememberThread(next, 'note:local', '未連携の端末で保存'));
+		expect(remote?.threads[0].id).toBe('note:local');
+		expect(remote?.timelines.find(t => t.id === 'home')?.visible).toBe(false);
+		preferences({ 'external.token': 'test-token', 'hataConsent.externalTl': false });
+		expect(ids()).toEqual(['home']);
+		preferences({ 'hataConsent.externalTl': true });
+		expect(ids()).toEqual(['oltl']);
+	});
+
 	it('既定値よりカスタマイズ済みの並びを優先し、両方編集済みなら新しい順を使う', () => {
 		const legacy = profile('custom', 2024);
 		const uiS = profile('other', 2025);
@@ -155,6 +224,62 @@ describe('UI C 初回の引き継ぎと編集', () => {
 		expect(remote.threads[2]).toMatchObject({ id: 'note:1', visible: true, name: '会話1' });
 		await updateItem('threads', 'note:1', { name: '変更' });
 		expect(remote.threads[2].name).toBe('変更');
+	});
+
+	it('連携タイムラインの位置と個別の非表示を引き継ぎ、編集後も再読み込み・再連携で保持する', async () => {
+		preferences({ 'external.enabled': true, 'external.enableOLTL': true });
+		Object.assign(concrntState, { connection: { ccid: 'user' } });
+		concrntState.settings.enabled = true;
+		remote = importChatLayout([], [
+			{ id: 'oltl' }, { id: 'mixed' }, { id: 'home' }, { id: 'ctl' }, { id: 'ohtl', visible: false },
+		], false, false);
+		await ensureWorkspace();
+		const ids = () => timelineItems.value.map(t => t.id);
+		expect(ids()).toEqual(['oltl', 'home', 'ctl']);
+		const host = window.document.createElement('div');
+		window.document.body.append(host);
+		const app = createApp(LayoutEditor);
+		app.component('MkLoading', { render: () => null });
+		app.directive('tooltip', {});
+		app.mount(host);
+		try {
+			const row = (id: string) => host.querySelector<HTMLElement>('[data-item="' + id + '"]')!;
+			const toggle = (id: string) => row(id).querySelector<HTMLInputElement>('input[type=checkbox]')!;
+			expect(toggle('ohtl').checked).toBe(false);
+			expect(row('media')).toBeNull();
+			expect(row('bubble')).toBeNull();
+			for (const id of ['ohtl', 'oltl', 'ctl']) {
+				const previous = toggle(id).checked;
+				toggle(id).click();
+				await vi.waitFor(() => expect(ids().includes(id)).toBe(!previous));
+				expect(toggle(id).checked).toBe(!previous);
+			}
+			expect(ids()).toEqual(['home', 'ohtl']);
+			// 連携を非表示にしていても、ほかの行と同じ操作で位置を変えられる。
+			for (const id of ['ctl', 'ohtl']) {
+				const before = revision;
+				row(id).querySelector('.chat-reorder')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+				await vi.waitFor(() => expect(revision).toBe(before + 1));
+			}
+			preferences({ 'external.enabled': false });
+			await nextTick();
+			expect(row('ohtl')).toBeNull();
+			expect(ids()).toEqual(['home']);
+			await ensureWorkspace(true);
+			preferences({ 'external.enabled': true });
+			await nextTick();
+			expect(ids()).toEqual(['ohtl', 'home']);
+			expect(toggle('oltl').checked).toBe(false);
+			expect(toggle('ctl').checked).toBe(false);
+			toggle('ctl').click();
+			await vi.waitFor(() => expect(ids()).toEqual(['ctl', 'ohtl', 'home']));
+			await ensureWorkspace(true);
+			expect(remote.timelines.slice(0, 5).map(t => t.id)).toEqual(['oltl', 'global', 'ctl', 'ohtl', 'home']);
+			expect(ids()).toEqual(['ctl', 'ohtl', 'home']);
+		} finally {
+			app.unmount();
+			host.remove();
+		}
 	});
 
 	it('実際の編集画面で項目を隠してもスイッチが残り、もう一度押すと表示に戻せる', async () => {

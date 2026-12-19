@@ -52,9 +52,7 @@ describe('UI C のタイムライン取得と受信', () => {
 		['home', 'notes/timeline', 'homeTimeline', {}],
 		['local', 'notes/local-timeline', 'localTimeline', { withReplies: true }],
 		['social', 'notes/hybrid-timeline', 'hybridTimeline', { withReplies: true }],
-		['media', 'notes/local-timeline', 'localTimeline', { withFiles: true, withReplies: false }],
 		['global', 'notes/global-timeline', 'globalTimeline', {}],
-		['bubble', 'notes/bubble-timeline', 'bubbleTimeline', {}],
 		['list:friends', 'notes/user-list-timeline', 'userList', { listId: 'friends' }],
 		['antenna:words', 'antennas/notes', 'antenna', { antennaId: 'words' }],
 		['channel:friends', 'channels/timeline', 'channel', { channelId: 'friends' }],
@@ -67,6 +65,12 @@ describe('UI C のタイムライン取得と受信', () => {
 		expect(channel).toHaveBeenCalledWith(name, expect.objectContaining(filter));
 		dispose?.();
 		expect(close).toHaveBeenCalledOnce();
+	});
+	it.each(['bubble', 'media', 'ohtl', 'oltl', 'ctl'])('%s は通常のノートを取得・購読しない', async id => {
+		await expect(readNotes(item(id), 0)).rejects.toThrow('Unknown timeline');
+		expect(subscribe(item(id), vi.fn())).toBeUndefined();
+		expect(channel).not.toHaveBeenCalled();
+		expect(api).not.toHaveBeenCalled();
 	});
 	it('取得件数のうち表示できるものが少なくても、生の件数と最後のIDで続きを読む', async () => {
 		const current = item('local', { withRenotes: false });
@@ -458,7 +462,7 @@ describe('UI C の表示中の切り替え', () => {
 		first.scroll();
 		const fresh = ['alice', 'bob', 'alice'].map((id, idx) => note('new' + idx, { user: { id, host: null }, userId: id }));
 		for (const n of fresh) listeners.get('note')!(n);
-		for (const id of ['local', 'social', 'global', 'bubble', 'list:a', 'channel:b']) {
+		for (const id of ['local', 'social', 'global', 'antenna:c', 'list:a', 'channel:b']) {
 			view.key.value = id;
 			await nextTick();
 		}

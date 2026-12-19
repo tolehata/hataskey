@@ -810,7 +810,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 300, pizzax: 105, local: 113 });
+		expect(audit.counts).toEqual({ preference: 300, pizzax: 105, local: 114 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -881,10 +881,11 @@ describe('settings control search index V2', () => {
 		// 2026-12-17: 開発中の新しい設定画面を使うかの目印（settingsHub）の分 512 → 513・local:internal 20 → 21
 		// 2026-12-19: テーマの引き継ぎの印の写し（themeMoved）と、起動の最初に書く Hataskey の配色（hataLookVars）の分 513 → 515・local:cache 27 → 29
 		// HATabo から変更できるタブの並び 2 件は、固定の設定項目を持たない。
-		// 2026-12-19: 新しい設定画面の外観 › テーマの「読みやすさを自動で調整」（themeReadableFix）の分 515 → 516・preference:runtime 25 → 26
-		// 2026-12-19: テーマの引き継ぎのウィザードの下書き（themeMoveDraft）の分 516 → 517・local:cache 29 → 30
-		// 2026-12-19: 設定のホームのテーマの統合の案内を小さくしたか（themeMoveNoticeFolded）の分 517 → 518・local:runtime 14 → 15
-		expect(audit.items).toHaveLength(518);
+		// UI C の機能ハイライトの表示履歴を端末ごとに保持する（515 → 516・local:runtime 14 → 15）。
+		// 2026-12-19: 新しい設定画面の外観 › テーマの「読みやすさを自動で調整」（themeReadableFix）の分 516 → 517・preference:runtime 25 → 26
+		// 2026-12-19: テーマの引き継ぎのウィザードの下書き（themeMoveDraft）の分 517 → 518・local:cache 29 → 30
+		// 2026-12-19: 設定のホームのテーマの統合の案内を小さくしたか（themeMoveNoticeFolded）の分 518 → 519・local:runtime 15 → 16
+		expect(audit.items).toHaveLength(519);
 		for (const key of ['simpleUi.extraTabOrder', 'virtual.timelineOrder']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining('src/hatabo/timeline-order.ts'),
@@ -901,7 +902,7 @@ describe('settings control search index V2', () => {
 			'preference:migration': 6, 'preference:deprecated': 21, 'preference:internal': 12,
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
-			'local:catalog-control': 17, 'local:runtime': 15, 'local:migration': 23,
+			'local:catalog-control': 17, 'local:runtime': 16, 'local:migration': 23,
 			'local:cache': 30, 'local:deprecated': 7, 'local:internal': 21,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
@@ -957,7 +958,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 300, pizzax: 105, local: 113 });
+		expect(audit.counts).toEqual({ preference: 300, pizzax: 105, local: 114 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
@@ -1134,6 +1135,20 @@ describe('settings control search index V2', () => {
 			runtimeSources: input.runtimeSources.map(source => source.file === 'src/utility/hatasaba-device-prefs.ts'
 				? { ...source, code: source.code.replaceAll('hatagoes:', 'unreviewed:') }
 				: source),
+		})).toThrow('explicit local key has invalid evidence: ' + key);
+	});
+
+	test('UI C の機能ハイライトの表示履歴は端末内の状態として扱い、保存処理を検証する', async () => {
+		const input = await collectStorageAuditInput();
+		const key = 'hataUiCHighlight:${string}';
+		const sourceFile = 'src/ui/chat/use-sidebar-highlight.ts';
+		const audit = collectSettingsStorageKeyAuditV2(input);
+		expect(audit.items.find(item => item.kind === 'local' && item.key === key)).toMatchObject({
+			disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining(sourceFile),
+		});
+		expect(() => collectSettingsStorageKeyAuditV2({
+			...input,
+			runtimeSources: input.runtimeSources.filter(source => source.file !== sourceFile),
 		})).toThrow('explicit local key has invalid evidence: ' + key);
 	});
 

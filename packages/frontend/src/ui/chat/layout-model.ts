@@ -10,7 +10,16 @@ export type ChatItem = ChatLayout['menu'][number];
 export type Section = 'menu' | 'timelines' | 'threads';
 export type MenuSource = { id: string; visible?: boolean; name?: string };
 
-export const baseTabs = ['home', 'local', 'social', 'global', 'trending', 'hatady', 'bubble', 'media'];
+export const baseTabs = ['home', 'local', 'social', 'global', 'trending', 'hatady'];
+const linkedTabs = ['ohtl', 'oltl', 'ctl'] as const;
+export type LinkedTimeline = typeof linkedTabs[number];
+export function isLinkedTimeline(id: string): id is LinkedTimeline {
+	return linkedTabs.some(tab => tab === id);
+}
+
+export function supportedTimeline(id: string) {
+	return baseTabs.includes(id) || isLinkedTimeline(id) || /^(?:list|antenna|channel):[a-zA-Z0-9._-]+$/.test(id);
+}
 export const standardMenu = ['search', 'notifications', 'chat', 'drive', 'favorites', 'announcements', 'hatagoes', 'lists', 'antennas', 'channels', 'explore', 'followRequests', 'uiSetup'];
 const reserved = new Set(['timeline', 'more', 'admin', 'settings', 'hatabo', 'post', 'realtime']);
 const validId = /^[a-zA-Z0-9._:-]{1,100}$/;
@@ -34,11 +43,26 @@ export function withDefaultHatabo(layout: ChatLayout): ChatLayout {
 	return { ...layout, menu: [{ id: 'hatabo', visible: true, pinned: false }, ...layout.menu] };
 }
 
+// 保存済みの並びと非表示の指定はそのまま使う。連携情報は端末ごとに判定し、レイアウトには持たせない。
+export function withSupportedTimelines(layout: ChatLayout): ChatLayout {
+	const timelines = layout.timelines.filter(t => t.id !== 'bubble' && t.id !== 'media');
+	if (!timelines.some(t => t.visible && supportedTimeline(t.id))) {
+		const home = timelines.find(t => t.id === 'home');
+		if (home) timelines[timelines.indexOf(home)] = { ...home, visible: true };
+		else if (timelines.length < 128) timelines.unshift({ id: 'home', visible: true, pinned: false });
+	}
+	for (const id of linkedTabs) {
+		if (timelines.length < 128 && !timelines.some(t => t.id === id)) timelines.push({ id, visible: true, pinned: false });
+	}
+	return { ...layout, timelines };
+}
+
 export function importChatLayout(menu: readonly MenuSource[], top: readonly MenuSource[], trending: boolean, hatady: boolean): ChatLayout {
-	const tabs = top.map(s => ({ ...s, id: timelineId(s.id) })).filter(s => baseTabs.includes(s.id) && !['trending', 'hatady'].includes(s.id));
+	const tabs = top.map(s => ({ ...s, id: timelineId(s.id) }))
+		.filter(s => isLinkedTimeline(s.id) || (baseTabs.includes(s.id) && !['trending', 'hatady'].includes(s.id)));
 	const timelines = entries([...tabs, { id: 'trending', visible: trending }, { id: 'hatady', visible: hatady }], baseTabs);
 	if (!timelines.some(t => t.visible)) timelines.find(t => t.id === 'home')!.visible = true;
-	return withDefaultHatabo({
+	return withSupportedTimelines(withDefaultHatabo({
 		timelines,
 		menu: entries(menu.filter(s => !reserved.has(s.id)), standardMenu).slice(0, 256),
 		threads: [],
@@ -46,12 +70,11 @@ export function importChatLayout(menu: readonly MenuSource[], top: readonly Menu
 		showProgress: true,
 		showExamples: true,
 		motion: true,
-	});
+	}));
 }
 
 // ローカルとソーシャルは返信込みとファイル限定の同時指定を受け付けない。
 export function timelinePatch(id: string, change: Partial<ChatItem>): Partial<ChatItem> {
-	if (id === 'media') return { ...change, withReplies: false, onlyFiles: true };
 	if (id === 'local' || id === 'social') {
 		if (change.onlyFiles) return { ...change, withReplies: false };
 		if (change.withReplies) return { ...change, onlyFiles: false };

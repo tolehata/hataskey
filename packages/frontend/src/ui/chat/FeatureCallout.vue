@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, preview && $style.preview]">
+<div ref="root" :class="[$style.root, preview && $style.preview]">
 	<component :is="preview ? 'div' : 'button'" :type="preview ? undefined : 'button'" :class="['_button', $style.link]" @click="emit('open')">
 		<Sparkles v-if="title === 'HATabo'" :size="17" aria-hidden="true"/>
 		<i v-else-if="icon" :class="icon" aria-hidden="true"></i>
@@ -19,10 +19,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { Gift, Sparkles, X } from '@lucide/vue';
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { i18n } from '@/i18n.js';
 
-defineProps<{ title: string; icon?: string; text: string; preview?: boolean }>();
-const emit = defineEmits<{ open: []; dismiss: [] }>();
+const props = defineProps<{ title: string; icon?: string; text: string; preview?: boolean }>();
+const emit = defineEmits<{ open: []; dismiss: []; shown: [] }>();
+const root = useTemplateRef('root');
+let observer: IntersectionObserver | undefined;
+let inView = false;
+
+function stopObserving() {
+	observer?.disconnect();
+	window.document.removeEventListener('visibilitychange', reportShown);
+}
+
+function reportShown() {
+	if (!inView || window.document.hidden || !root.value?.isConnected) return;
+	stopObserving();
+	emit('shown');
+}
+
+onMounted(() => {
+	if (props.preview || !root.value) return;
+	window.document.addEventListener('visibilitychange', reportShown);
+	observer = new IntersectionObserver(([entry]) => {
+		inView = entry.isIntersecting && entry.intersectionRatio >= 0.01;
+		reportShown();
+	}, { threshold: 0.01 });
+	observer.observe(root.value);
+});
+onBeforeUnmount(stopObserving);
 </script>
 
 <style module lang="scss">

@@ -772,7 +772,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const proxy = await this.systemAccountService.fetch('proxy');
 
 			return {
-				uiCHighlight: uiCHighlight(instance.uiCHighlight),
+				uiCHighlight: uiCHighlight(instance.uiCHighlight, instance.hataskRecap),
 				uiCHighlightTargets: [...uiCHighlightTargets],
 				hataskFlowerRules: instance.hataskFlowerRules,
 				maintainerName: instance.maintainerName,

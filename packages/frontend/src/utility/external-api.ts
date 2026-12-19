@@ -121,13 +121,13 @@ function sanitizeErrorPayload(text: string): string {
  * host が無効な場合は null を返す (連携無効として扱う)
  */
 export function getExternalAccount(): ExternalAccount | null {
-	if (!prefer.s['external.enabled']) return null;
+	if (!prefer.r['external.enabled'].value) return null;
 
-	const host = prefer.s['external.host'];
-	const token = prefer.s['external.token'];
-	const userId = prefer.s['external.userId'];
-	const username = prefer.s['external.username'];
-	const avatarUrl = prefer.s['external.avatarUrl'] ?? null;
+	const host = prefer.r['external.host'].value;
+	const token = prefer.r['external.token'].value;
+	const userId = prefer.r['external.userId'].value;
+	const username = prefer.r['external.username'].value;
+	const avatarUrl = prefer.r['external.avatarUrl'].value ?? null;
 
 	if (!host || !token || !userId || !username) return null;
 	// host が不正なら連携情報を返さない (誤って攻撃者サーバーへトークン送信する事故を防ぐ)

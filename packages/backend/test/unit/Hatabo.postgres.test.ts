@@ -372,7 +372,7 @@ describe.skipIf(!url)('UI C と HATabo（PostgreSQL）', () => {
 	});
 
 	test('UI C の初回インポートと更新は本人専用。別のタブの上書きを拒否する', async () => {
-		const settings = { uiCHighlight: { target: 'hatask.garden', text: 'お花を育てよう' } } as MiMeta;
+		const settings = { uiCHighlight: { target: 'hatask.garden', text: 'お花を育てよう', startsAt: new Date(Date.now() - 60000).toISOString(), endsAt: new Date(Date.now() + 60000).toISOString() } } as MiMeta;
 		const read = new LayoutRead(db, roles, settings);
 		const write = new LayoutWrite(db, roles);
 		const item = { id: 'home', visible: true, pinned: false };

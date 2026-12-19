@@ -167,8 +167,8 @@ describe('コンパネのHatask支援管理', () => {
 		const note = container.querySelector<HTMLElement>('[data-support-home-column-note]')!;
 		expect(note.getAttribute('role')).toBe('note');
 		expect(note.textContent).toContain('ホームの「Server Support」の欄');
-		expect(note.textContent).toContain('コントロールパネルの「Apps のカルーセル」で設定します');
-		expect(note.querySelector('a')?.getAttribute('href')).toBe('/admin/hatask-apps-carousel');
+		expect(note.textContent).toContain('コントロールパネルの「カルーセルとハイライト」の「Apps」タブで設定します');
+		expect(note.querySelector('a')?.getAttribute('href')).toBe('/admin/carousel-highlight?tab=apps');
 		expect(note.querySelector('a')?.textContent).toBe('Apps のカルーセルを開く');
 	});
 

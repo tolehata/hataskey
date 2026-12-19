@@ -3209,6 +3209,7 @@ onUnmounted(() => {
     cursor:pointer;
     font-family:inherit;
     font-size:.9rem;
+    font-weight:700; // 旗鯖fork: 組の見出し（hssGroupTitle）と同じ太さ。button は「文字を太くする」を受け継がず 400 になるので、ここで決める
     color:var(--MI_THEME-navFg);
     opacity:.7;
     transition:all .2s ease;
@@ -3222,7 +3223,6 @@ onUnmounted(() => {
     background:var(--MI_THEME-accentedBg) !important;
     color:var(--MI_THEME-accent) !important;
     opacity:1 !important;
-    font-weight:600;
 }
 .sbIcon {
     font-size:1.15rem;
@@ -4800,6 +4800,7 @@ onUnmounted(() => {
 
 [data-menu-id='hatabo'] .sbLabel {
 	font-family: 'Righteous', system-ui, sans-serif;
+	font-weight: 400; // 旗鯖fork: Righteous は 400 しか無いので、項目の 700 を受け継いで作り物の太字にならないようにする
 }
 </style>
 

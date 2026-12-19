@@ -43,6 +43,7 @@ function uiCSearchItems(): SettingsControlCatalogItemV2[] {
 			route: '/settings/hataskey-ui-c',
 			label: copy[key],
 			aliases: ['Hataskey UI C', 'UI C', 'Code', ...(layout ? ['HataSideStudio', copy.reorder] : []),
+				...(key === 'timelines' ? ['OHTL', 'OLTL', 'CTL', i18n.ts._hata._timelineCustom.ohtlLabel, i18n.ts._hata._timelineCustom.oltlLabel, i18n.ts._hata._concrnt.ctlLabel] : []),
 				...(key === 'showExamples' ? ['HATabo'] : key === 'showProgress' ? [copy.reading, copy.writing] : [])],
 			preferenceKeys: [],
 			legacyMarkerAncestorIds: [],

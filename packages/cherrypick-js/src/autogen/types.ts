@@ -15678,6 +15678,8 @@ export interface operations {
                             /** @enum {string} */
                             target: 'off' | 'hatask.recap' | 'hatabo' | 'hatagoes' | 'notifications' | 'drive' | 'followRequests' | 'explore' | 'announcements' | 'search' | 'qr' | 'lists' | 'groups' | 'antennas' | 'favorites' | 'pages' | 'play' | 'gallery' | 'clips' | 'channels' | 'chat' | 'achievements' | 'games' | 'profile' | 'settings' | 'hatask.today' | 'hatask.cal' | 'hatask.todo' | 'hatask.mood' | 'hatask.meal' | 'hatask.recipe' | 'hatask.garden' | 'hatask.support' | 'hatask.ranking' | 'hatask.apps' | 'hatask.tools' | 'hatask.appearance' | 'hatask.whats-new' | 'hatask.emotion-analysis' | 'hatask.side-studio' | 'hatask.earthquake' | 'hatask.mascot' | 'hatady.home' | 'hatady.records' | 'hatady.collection' | 'hatady.profile' | 'hatady.settings' | 'hatafeed.home' | 'hatafeed.issues' | 'hatafeed.roadmap' | 'hatafeed.beta' | 'hatafeed.emoji' | 'hatafeed.display-settings';
                             text: string;
+                            startsAt?: string;
+                            endsAt?: string;
                         };
                         uiCHighlightTargets: ('off' | 'hatask.recap' | 'hatabo' | 'hatagoes' | 'notifications' | 'drive' | 'followRequests' | 'explore' | 'announcements' | 'search' | 'qr' | 'lists' | 'groups' | 'antennas' | 'favorites' | 'pages' | 'play' | 'gallery' | 'clips' | 'channels' | 'chat' | 'achievements' | 'games' | 'profile' | 'settings' | 'hatask.today' | 'hatask.cal' | 'hatask.todo' | 'hatask.mood' | 'hatask.meal' | 'hatask.recipe' | 'hatask.garden' | 'hatask.support' | 'hatask.ranking' | 'hatask.apps' | 'hatask.tools' | 'hatask.appearance' | 'hatask.whats-new' | 'hatask.emotion-analysis' | 'hatask.side-studio' | 'hatask.earthquake' | 'hatask.mascot' | 'hatady.home' | 'hatady.records' | 'hatady.collection' | 'hatady.profile' | 'hatady.settings' | 'hatafeed.home' | 'hatafeed.issues' | 'hatafeed.roadmap' | 'hatafeed.beta' | 'hatafeed.emoji' | 'hatafeed.display-settings')[];
                         hataskFlowerRules: Record<string, never>;
@@ -20137,6 +20139,8 @@ export interface operations {
                         /** @enum {string} */
                         target: 'off' | 'hatask.recap' | 'hatabo' | 'hatagoes' | 'notifications' | 'drive' | 'followRequests' | 'explore' | 'announcements' | 'search' | 'qr' | 'lists' | 'groups' | 'antennas' | 'favorites' | 'pages' | 'play' | 'gallery' | 'clips' | 'channels' | 'chat' | 'achievements' | 'games' | 'profile' | 'settings' | 'hatask.today' | 'hatask.cal' | 'hatask.todo' | 'hatask.mood' | 'hatask.meal' | 'hatask.recipe' | 'hatask.garden' | 'hatask.support' | 'hatask.ranking' | 'hatask.apps' | 'hatask.tools' | 'hatask.appearance' | 'hatask.whats-new' | 'hatask.emotion-analysis' | 'hatask.side-studio' | 'hatask.earthquake' | 'hatask.mascot' | 'hatady.home' | 'hatady.records' | 'hatady.collection' | 'hatady.profile' | 'hatady.settings' | 'hatafeed.home' | 'hatafeed.issues' | 'hatafeed.roadmap' | 'hatafeed.beta' | 'hatafeed.emoji' | 'hatafeed.display-settings';
                         text: string;
+                        startsAt?: string;
+                        endsAt?: string;
                     };
                     hataskFlowerRules?: {
                         todoMinAgeMinutes?: number;
@@ -46144,6 +46148,8 @@ export interface operations {
                             /** @enum {string} */
                             target: 'off' | 'hatask.recap' | 'hatabo' | 'hatagoes' | 'notifications' | 'drive' | 'followRequests' | 'explore' | 'announcements' | 'search' | 'qr' | 'lists' | 'groups' | 'antennas' | 'favorites' | 'pages' | 'play' | 'gallery' | 'clips' | 'channels' | 'chat' | 'achievements' | 'games' | 'profile' | 'settings' | 'hatask.today' | 'hatask.cal' | 'hatask.todo' | 'hatask.mood' | 'hatask.meal' | 'hatask.recipe' | 'hatask.garden' | 'hatask.support' | 'hatask.ranking' | 'hatask.apps' | 'hatask.tools' | 'hatask.appearance' | 'hatask.whats-new' | 'hatask.emotion-analysis' | 'hatask.side-studio' | 'hatask.earthquake' | 'hatask.mascot' | 'hatady.home' | 'hatady.records' | 'hatady.collection' | 'hatady.profile' | 'hatady.settings' | 'hatafeed.home' | 'hatafeed.issues' | 'hatafeed.roadmap' | 'hatafeed.beta' | 'hatafeed.emoji' | 'hatafeed.display-settings';
                             text: string;
+                            startsAt?: string;
+                            endsAt?: string;
                         };
                         revision: number;
                         layout: {
