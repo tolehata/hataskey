@@ -10,6 +10,7 @@ import type { SettingDef, SettingStore } from '../types.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { getHataskDeviceTimeZone, getHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
+import { HATASK_HOME_CARDS } from '@/utility/hatask-home-layout.js';
 
 // 「Hataskeyアプリ」の項目（Hatask・Hatady・HataFeed・地震情報と天気・マスコット）。ページの並びは pages/apps.ts
 
@@ -21,6 +22,7 @@ export const canUseMascot = (): boolean => $i?.policies.canUseMascot === true;
 const copy = i18n.ts._hata._settingsHub._apps;
 const items = copy._items;
 const aliases = copy._aliases;
+const goesCopy = i18n.ts._hata._hatask._goesSettings;
 
 // #region Hatask。値は registry の ['client','hatask'] の settings（「通知とサウンド › Hataskey」と同じ保存先）
 const hataskPage = 'apps/hatask';
@@ -43,6 +45,11 @@ const zoneStore = hataskValue<unknown>('moodRemindTimeZone', undefined);
 export const savedHataskZone = (): string => getHataskMoodReminderTimeZone({ moodRemindTimeZone: zoneStore.get() });
 
 const hataskDefs: SettingDef[] = [
+	setting({
+		key: 'hgHome', page: hataskPage, label: items.hgHome, kind: 'nav', store: null, origin: 'hataskey',
+		aliases: [...words(aliases.hatask, 'hatagoes home card widget column dark'), goesCopy.home, goesCopy.widgets, goesCopy.columnsShow, ...HATASK_HOME_CARDS.map(card => card.label)],
+		panel: panel(() => import('@/pages/settings-hub/panels/HatagoesHomePanel.vue')),
+	}),
 	setting<'mon' | 'sun'>({
 		key: 'week', page: hataskPage, label: items.week, kind: 'segment', origin: 'hataskey',
 		store: weekStore(),

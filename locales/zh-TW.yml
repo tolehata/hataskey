@@ -16609,12 +16609,14 @@ _hata:
         htTz: "將提醒時間的基準設為此裝置"
         htExportRemind: "匯出提醒"
         htExport: "匯出與匯入"
+        hgHome: "首頁的項目與順序"
       _short:
         moodReview: "回顧"
         moodAvg: "平均與趨勢"
         htAnim: "動畫"
         htExportRemind: "提醒匯出"
         htTz: "使用此裝置的時區"
+        hgHome: "首頁"
       _week:
         mon: "星期一"
         sun: "星期日"
@@ -16624,6 +16626,11 @@ _hata:
         hatask: "Hatask/行程/待辦/行事曆"
       _transfer:
         planner: "行程與待辦"
+      _home:
+        cards: "顯示的卡片"
+        widgetLimit: "最多 {n} 個"
+        rearrangeHint: "在 HataGoes 首頁上拖曳卡片即可變更順序。"
+        rearrangeOnPc: "可以在電腦上變更卡片的順序。"
     _data:
       title: "雲端硬碟和資料"
       _pages:

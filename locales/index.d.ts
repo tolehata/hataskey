@@ -66477,6 +66477,10 @@ export interface Locale extends ILocale {
                      * 書き出しと読み込み
                      */
                     "htExport": string;
+                    /**
+                     * ホームの項目と並び順
+                     */
+                    "hgHome": string;
                 };
                 "_short": {
                     /**
@@ -66499,6 +66503,10 @@ export interface Locale extends ILocale {
                      * 時刻を端末に合わせる
                      */
                     "htTz": string;
+                    /**
+                     * ホーム
+                     */
+                    "hgHome": string;
                 };
                 "_week": {
                     /**
@@ -66527,6 +66535,24 @@ export interface Locale extends ILocale {
                      * 予定とToDo
                      */
                     "planner": string;
+                };
+                "_home": {
+                    /**
+                     * 表示するカード
+                     */
+                    "cards": string;
+                    /**
+                     * {n}つまで
+                     */
+                    "widgetLimit": ParameterizedString<"n">;
+                    /**
+                     * カードの並び順は、HataGoes のホームでドラッグして変更します。
+                     */
+                    "rearrangeHint": string;
+                    /**
+                     * カードの並び順は、PC の画面で変更できます。
+                     */
+                    "rearrangeOnPc": string;
                 };
             };
             "_data": {

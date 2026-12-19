@@ -71,7 +71,7 @@ function resetOf(key: string, ui: UiId, defs: readonly SettingDef[]): SettingDef
 /** 窓の幅。初めて読まれてから、変わるのを追う（ui/simple.vue と同じく resize で） */
 let windowWidth: Ref<number> | null = null;
 
-function widthOfWindow(): number {
+export function widthOfWindow(): number {
 	if (windowWidth == null) {
 		const width = ref(window.innerWidth);
 		window.addEventListener('resize', () => { width.value = window.innerWidth; }, { passive: true });

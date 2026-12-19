@@ -195,3 +195,66 @@ describe('Hatask', () => {
 		expect(hatask()).toEqual({ keep: 1 });
 	});
 });
+
+describe('HataGoes のホーム', () => {
+	const home = () => backend.registry.get('client/hatagoes#homeV4') as Record<string, unknown> | undefined;
+	const placement = [['calendar', 'quick', 'stats', 'frequent'], ['plan', 'rsvp', 'focus', 'widgets'], ['todo', 'feed', 'support'], ['login', 'feeling', 'flowers', 'quake', 'meal', 'reading'], ['notices', 'timeline']];
+	const saved = { hidden: ['meal'], columns: ['today', 'plan', 'todo', 'kiroku', 'social'], placement, widgets: ['memo', 'digitalClock'], widgetData: { memo: { text: 'メモ' } }, darkSync: false };
+	const homeDefs = async () => await import('./hatagoes-home.js');
+
+	test('hiding a card keeps the placement', async () => {
+		backend.registry.set('client/hatagoes#homeV4', copy(saved));
+		const { hatagoesHomeCardDefs, loadHatagoesHome } = await homeDefs();
+		await loadHatagoesHome();
+		const feed = hatagoesHomeCardDefs.find(d => d.key === 'hgHome.feed')!;
+		const meal = hatagoesHomeCardDefs.find(d => d.key === 'hgHome.meal')!;
+		expect([changer.valueOf(feed), changer.valueOf(meal)]).toEqual([true, false]);
+		const saving = changer.change(feed, false);
+		await vi.advanceTimersByTimeAsync(900);
+		await saving;
+		expect(home()).toEqual({ ...saved, hidden: ['meal', 'feed'] });
+		expect(hatagoesHomeCardDefs).toHaveLength(15);
+	});
+
+	test('a third widget cannot be chosen', async () => {
+		backend.registry.set('client/hatagoes#homeV4', copy(saved));
+		const { hatagoesHomeWidgetsDef: def, loadHatagoesHome } = await homeDefs();
+		await loadHatagoesHome();
+		expect(def.locked!('rss')).toEqual(expect.any(String));
+		expect(def.locked!('memo')).toBeNull();
+		const put = async (value: string[]) => {
+			const saving = changer.change(def, value);
+			await vi.advanceTimersByTimeAsync(900);
+			await saving;
+		};
+		await put(['digitalClock', 'memo', 'rss']);
+		expect(home()?.widgets).toEqual(['memo', 'digitalClock']);
+		// 外すと選べるようになり、残した物の並びは変えない
+		await put(['memo']);
+		expect(def.locked!('rss')).toBeNull();
+		await put(['memo', 'rss']);
+		expect(home()?.widgets).toEqual(['memo', 'rss']);
+	});
+
+	test('rearrange opens the HataGoes home on PC only', async () => {
+		const { canRearrangeHatagoesHome, openHatagoesHomeEditor } = await homeDefs();
+		const { takeHatagoesHomeEdit } = await import('@/utility/hatagoes-home-edit.js');
+		const width = (value: number) => {
+			Object.defineProperty(window, 'innerWidth', { value, configurable: true });
+			window.dispatchEvent(new Event('resize'));
+		};
+		const router = { pushByPath: vi.fn() };
+		width(600);
+		expect(canRearrangeHatagoesHome()).toBe(false);
+		await openHatagoesHomeEditor(router);
+		expect(router.pushByPath).not.toHaveBeenCalled();
+		expect(takeHatagoesHomeEdit()).toBe(false);
+		width(1280);
+		expect(canRearrangeHatagoesHome()).toBe(true);
+		await openHatagoesHomeEditor(router);
+		expect(router.pushByPath).toHaveBeenCalledWith('/hatagoes');
+		// HataGoes が開いたときに 1 回だけ受け取る
+		expect(takeHatagoesHomeEdit()).toBe(true);
+		expect(takeHatagoesHomeEdit()).toBe(false);
+	});
+});

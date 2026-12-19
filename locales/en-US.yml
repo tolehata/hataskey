@@ -17076,12 +17076,14 @@ _hata:
         htTz: "Match the reminder time zone to this device"
         htExportRemind: "Export reminder"
         htExport: "Export and import"
+        hgHome: "Home cards and order"
       _short:
         moodReview: "Review"
         moodAvg: "Averages and trends"
         htAnim: "Animations"
         htExportRemind: "Remind me to export"
         htTz: "Use this device's time zone"
+        hgHome: "Home"
       _week:
         mon: "Monday"
         sun: "Sunday"
@@ -17091,6 +17093,11 @@ _hata:
         hatask: "Hatask/schedule/to-do/calendar"
       _transfer:
         planner: "Schedule and to-dos"
+      _home:
+        cards: "Cards to show"
+        widgetLimit: "Up to {n}"
+        rearrangeHint: "To change the order of cards, drag them on the HataGoes home."
+        rearrangeOnPc: "You can change the order of cards on a PC."
     _data:
       title: "Drive and data"
       _pages:

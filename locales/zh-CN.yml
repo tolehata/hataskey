@@ -16522,12 +16522,14 @@ _hata:
         htTz: "将提醒时间的基准设为本设备"
         htExportRemind: "导出提醒"
         htExport: "导出与导入"
+        hgHome: "主页的项目与顺序"
       _short:
         moodReview: "回顾"
         moodAvg: "平均与趋势"
         htAnim: "动画"
         htExportRemind: "提醒导出"
         htTz: "使用本设备的时区"
+        hgHome: "主页"
       _week:
         mon: "星期一"
         sun: "星期日"
@@ -16537,6 +16539,11 @@ _hata:
         hatask: "Hatask/日程/待办/日历"
       _transfer:
         planner: "日程与待办"
+      _home:
+        cards: "显示的卡片"
+        widgetLimit: "最多 {n} 个"
+        rearrangeHint: "在 HataGoes 主页上拖动卡片即可更改顺序。"
+        rearrangeOnPc: "可以在电脑上更改卡片的顺序。"
     _data:
       title: "云盘和数据"
       _pages:

@@ -348,6 +348,7 @@ import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPaneKey, hatagoesScreenP
 import { hatagoesSearchResultUrl } from '@/utility/hatagoes-search.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { useHatagoesPreferences } from '@/utility/hatagoes-preferences.js';
+import { takeHatagoesHomeEdit } from '@/utility/hatagoes-home-edit.js';
 import type { HatagoesPreferenceKey } from '@/utility/hatagoes-preferences.js';
 import { HATAGOES_HATASK_PIN_CANDIDATES, isHatagoesHataskPinCandidate } from '@/utility/hatagoes-hatask-pins.js';
 import { HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
@@ -1388,6 +1389,15 @@ function startHomeEdit(): void {
 	common('home');
 }
 
+/**
+ * 旗鯖fork(2026-12-20): 新しい設定画面の「画面で並べ替える」から開いたとき。配置を読み直してから並べ替えを始める
+ * （古い配置のまま並べ替えて保存すると、設定画面で変えた表示・ウィジェットを戻してしまう）
+ */
+function startRequestedHomeEdit(): void {
+	if (!takeHatagoesHomeEdit()) return;
+	void prefs.load().then(() => nextTick(startHomeEdit));
+}
+
 // ホームを離れたら並べ替えを終える（ほかの画面で列の枠が出たままにしない）
 watch(() => location.value.view, view => { if (view !== 'home') homeEditing.value = false; });
 
@@ -1664,11 +1674,15 @@ onMounted(() => {
 	syncShellSize();
 	void nextTick(syncShellSize);
 	window.addEventListener('resize', syncShellSize);
+	startRequestedHomeEdit();
 });
 onActivated(() => {
 	// 初回の onActivated（shellActive が true のまま）では何もしない。KeepAlive から戻ったときだけ Welcome をやり直す。
 	const returning = !shellActive.value;
 	shellActive.value = true; registerNoticeSurface(); applyLocation(router.getCurrentFullPath()); resetHomeScrollOnEntry();
+	// 旗鯖fork(2026-12-20): 離れている間に新しい設定画面でホームの配置を変えたかもしれないので、戻ったら読み直す
+	if (returning) void prefs.load();
+	startRequestedHomeEdit();
 	if (returning && !leftFromShell) startWelcome();
 	else if (returning) caseMode.value = 'tabs';
 	leftFromShell = false;
