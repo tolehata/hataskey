@@ -921,6 +921,10 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'ヒント表示の実行時状態', ['src/tips.ts'], 'base');
 	add('pizzax', keys('recentlyUsedEmojis recentlyUsedUsers'), 'cache',
 		'最近使った絵文字・ユーザー履歴キャッシュ', ['src/store.ts'], 'base');
+	add('pizzax', keys('settingsQuickToggles'), 'runtime',
+		'新しい設定画面のホームの簡易トグルの並び。ホームの編集が更新する端末の状態', ['src/settings/quick-store.ts'], 'base');
+	add('pizzax', keys('settingsRecent'), 'runtime',
+		'新しい設定画面の最近使用した設定の履歴。変更の窓口が記録する端末の状態', ['src/settings/recent.ts'], 'base');
 	add('pizzax', keys('showPreferencesAutoCloudBackupSuggestion'), 'internal',
 		'一度だけ表示する自動バックアップ提案の状態', ['src/pages/settings/index.vue'], 'base');
 	add('pizzax', keys('showMenuButtonInNavbar showHomeButtonInNavbar showExploreButtonInNavbar showSearchButtonInNavbar showNotificationButtonInNavbar showChatButtonInNavbar'), 'deprecated',
