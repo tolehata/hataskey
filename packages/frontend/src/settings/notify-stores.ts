@@ -5,6 +5,7 @@
 
 import { shallowRef } from 'vue';
 import { asyncStore } from './async-store.js';
+import { local, serverStore } from './server-stores.js';
 import { accountObject, accountSet, registryObject } from './object-store.js';
 import { pref } from './stores.js';
 import type { AsyncStore } from './async-store.js';
@@ -18,7 +19,7 @@ import type { EmailNotificationType } from '@/utility/email-notification-policy.
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
 import { usePushSubscription } from '@/utility/push-subscription.js';
-import { earthquakePref } from '@/utility/hatasaba-device-prefs.js';
+import { earthquakePollSec, earthquakePref, setEarthquakePollSec, setEarthquakePref } from '@/utility/hatasaba-device-prefs.js';
 import { isSame } from './same.js';
 
 // 通知の受信設定（notificationRecieveConfig）の、種類ごとの保存先。
@@ -234,6 +235,22 @@ function quakeStore<K extends keyof Quake>(key: K): AsyncStore<Quake[K]> {
 export const quakeNotifyStore = quakeStore('enabled');
 export const quakeModeStore = quakeStore('mode');
 export const quakeMinStore = quakeStore('threshold');
+
+/**
+ * お住まいの都道府県。この端末だけに残す（地震ビューアの設定と同じ）。
+ * 居住地の条件で通知を受けている間は、変えた都道府県をサーバーにも送る。外したときは震度の条件に戻して送り、サーバーから都道府県を消す
+ */
+export const quakePrefStore: SettingStore<string> = serverStore<string>({
+	read: () => earthquakePref.value,
+	write: async value => {
+		setEarthquakePref(value);
+		if (!quakeNotifyStore.loaded.value || !quake.value.enabled || quake.value.mode !== 'pref') return;
+		quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', value ? { pref: value } : { mode: 'intensity', pref: null }));
+	},
+});
+
+/** 地震ビューアが情報を取得する間隔（秒）。この端末だけに残す */
+export const quakePollStore = local<number>({ read: () => earthquakePollSec.value, write: setEarthquakePollSec, initial: 10 });
 // #endregion
 
 // #region マスコットの通知。registry の ['client','hataMascot'] の displaySettings を、保存できてから画面にも入れる

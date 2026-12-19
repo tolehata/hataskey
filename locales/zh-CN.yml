@@ -16381,7 +16381,7 @@ _hata:
         modeIntensity: "达到一定震度以上"
         modePref: "居住的都道府县有震感时"
         min: "通知的最小震度"
-        needPref: "在地震查看器的设置中选择居住的都道府县后即可使用"
+        needPref: "在「地震信息与天气」中选择居住的都道府县后即可使用"
         s3: "震度3以上"
         s4: "震度4以上"
         s5l: "震度5弱以上"
@@ -16541,6 +16541,7 @@ _hata:
         htTz: "提醒时间的基准与本设备的地区不同。如因旅行或搬家而改变了地区，请调整为一致。"
       _aliases:
         hatask: "Hatask/日程/待办/日历"
+        quake: "地震/海啸/防灾"
       _transfer:
         planner: "日程与待办"
       _home:
@@ -16552,6 +16553,15 @@ _hata:
         plusItems: "显示的项目"
         pc: "电脑"
         device: "排列 Hatask 导航的设备"
+      _quake:
+        pref: "居住的都道府县"
+        poll: "获取信息的间隔"
+        _poll:
+          s10: "10秒"
+          s30: "30秒"
+          m1: "1分钟"
+          m5: "5分钟"
+          m10: "10分钟"
     _data:
       title: "云盘和数据"
       _pages:

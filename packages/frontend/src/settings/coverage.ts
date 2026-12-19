@@ -165,6 +165,8 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'hataEmojiWordSuggestTouch': { by: 'emojiSuggestMobile' },
 	'hatasabaDeckIgnoreWidth': { by: 'deckForce' },
 	'hatasabaTabSwipeEnabled': { by: 'tabSwipe' },
+	'hataEarthquakePref': { by: 'eqPref' },
+	'hataEarthquakePollSec': { by: 'eqPoll' },
 	'hataskeyUiSDisplaySize': { by: 'sSize' },
 	'hataskeyUi3DeckMode': { by: 'sMode' },
 	'hataskeyUi3Live': { by: 'sLive' },
@@ -179,8 +181,6 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'hataNotificationView': { excluded: 'Filter of the notification page itself, not a setting' },
 	'hatadyTheme': { pending: 4 },
 	'hatadyLang': { pending: 4 },
-	'hataEarthquakePref': { pending: 4 },
-	'hataEarthquakePollSec': { pending: 4 },
 
 	// 設定画面に出さない物
 	'v': { excluded: 'Version and cache of the app' },

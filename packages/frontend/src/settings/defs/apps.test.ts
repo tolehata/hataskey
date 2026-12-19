@@ -69,6 +69,8 @@ let changer: ReturnType<typeof createSettingChanger>;
 const backend = {
 	registry: new Map<string, unknown>(),
 	fail: new Set<string>(),
+	quake: { enabled: false, mode: 'intensity', threshold: 40, pref: null } as Record<string, unknown>,
+	quakeUpdates: [] as Record<string, unknown>[],
 };
 const at = (scope: string[], key: string) => `${scope.join('/')}#${key}`;
 const hatask = () => backend.registry.get('client/hatask#settings') as Record<string, unknown> | undefined;
@@ -86,7 +88,11 @@ function installApi(): void {
 				backend.registry.set(at(params.scope, params.key), copy(params.value));
 				return undefined;
 			case 'hata/earthquake/notification-settings':
-				return { enabled: false, mode: 'intensity', threshold: 40, pref: null };
+				return copy(backend.quake);
+			case 'hata/earthquake/notification-settings-update':
+				backend.quakeUpdates.push(copy(params));
+				Object.assign(backend.quake, params);
+				return copy(backend.quake);
 			default:
 				throw new Error(`unexpected: ${endpoint}`);
 		}
@@ -102,6 +108,8 @@ beforeEach(async () => {
 	backend.registry.clear();
 	backend.registry.set('client/hatask#settings', { keep: 1 });
 	backend.fail.clear();
+	backend.quake = { enabled: false, mode: 'intensity', threshold: 40, pref: null };
+	backend.quakeUpdates = [];
 	mocks.api.mockReset();
 	installApi();
 	mocks.mascotRead.mockReset();
@@ -314,5 +322,39 @@ describe('HataGoes の＋メニューとナビゲーション', () => {
 		await put(desktop, ['hatask.mood']);
 		expect(saved('hataskPinsDesktop')).toEqual(['hatask.today', 'hatask.mood']);
 		expect(desktop.store!.initial()).toEqual(expect.arrayContaining(['hatask.today']));
+	});
+});
+
+describe('地震情報と天気', () => {
+	test('changing the prefecture resends the home-area notification', async () => {
+		const { setEarthquakePref } = await import('@/utility/hatasaba-device-prefs.js');
+		setEarthquakePref('東京都');
+		backend.quake = { enabled: true, mode: 'pref', threshold: 40, pref: '東京都' };
+		await show('apps/quake');
+		expect(valueOf('eqPref')).toBe('東京都');
+		await change('eqPref', '大阪府');
+		expect(backend.quakeUpdates).toEqual([{ pref: '大阪府' }]);
+		// 外すと、震度の条件に戻して送る（サーバーは都道府県を消す）
+		await change('eqPref', '');
+		expect(backend.quakeUpdates.at(-1)).toEqual({ mode: 'intensity', pref: null });
+		expect(valueOf('eqMode')).toBe('intensity');
+		// 通知がオフなら、この端末に残すだけ
+		backend.quake = { enabled: false, mode: 'pref', threshold: 40, pref: null };
+		await show('apps/quake');
+		await change('eqPref', '京都府');
+		expect(backend.quakeUpdates).toHaveLength(2);
+		expect(valueOf('eqPref')).toBe('京都府');
+		expect(def('eqPref').options!.length).toBe(48);
+		setEarthquakePref('');
+	});
+
+	test('poll interval keeps the product choices', async () => {
+		const { earthquakePollSec } = await import('@/utility/hatasaba-device-prefs.js');
+		expect(def('eqPoll').options!.map(o => o.value)).toEqual([10, 30, 60, 300, 600]);
+		expect(def('eqPoll').store!.initial()).toBe(10);
+		await change('eqPoll', 300);
+		expect(earthquakePollSec.value).toBe(300);
+		expect(valueOf('eqPoll')).toBe(300);
+		await change('eqPoll', 10);
 	});
 });

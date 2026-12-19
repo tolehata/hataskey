@@ -16935,7 +16935,7 @@ _hata:
         modeIntensity: "At or above an intensity"
         modePref: "When shaking hits my prefecture"
         min: "Minimum intensity"
-        needPref: "Choose your prefecture in the earthquake viewer settings to use this"
+        needPref: "Choose your prefecture in Earthquakes and weather to use this"
         s3: "Intensity 3 or higher"
         s4: "Intensity 4 or higher"
         s5l: "Lower 5 or higher"
@@ -17095,6 +17095,7 @@ _hata:
         htTz: "The time zone for reminders differs from this device's. If you traveled or moved, match it to this device."
       _aliases:
         hatask: "Hatask/schedule/to-do/calendar"
+        quake: "earthquake/tsunami/disaster"
       _transfer:
         planner: "Schedule and to-dos"
       _home:
@@ -17106,6 +17107,15 @@ _hata:
         plusItems: "Items to show"
         pc: "PC"
         device: "Device for the Hatask navigation"
+      _quake:
+        pref: "Your prefecture"
+        poll: "How often to fetch updates"
+        _poll:
+          s10: "10 sec"
+          s30: "30 sec"
+          m1: "1 min"
+          m5: "5 min"
+          m10: "10 min"
     _data:
       title: "Drive and data"
       _pages:

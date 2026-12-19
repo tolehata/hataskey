@@ -113,7 +113,12 @@ const hatafeed: SettingPage = {
 const quake: SettingPage = {
 	path: 'apps/quake', scene: 'appsQuake', label: copy._pages.quake, icon: 'ti ti-activity-heartbeat', origin: 'hataskey',
 	onShown: loadHata,
-	groups: [quakeNotify],
+	groups: [quakeNotify, {
+		rows: [
+			{ as: 'select', key: 'eqPref', icon: 'ti ti-map-pin' },
+			{ as: 'pictures', key: 'eqPoll' },
+		],
+	}],
 };
 
 const mascot: SettingPage = {

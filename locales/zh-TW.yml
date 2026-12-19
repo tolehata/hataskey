@@ -16468,7 +16468,7 @@ _hata:
         modeIntensity: "達到一定震度以上"
         modePref: "居住的都道府縣有震感時"
         min: "通知的最小震度"
-        needPref: "在地震檢視器的設定中選擇居住的都道府縣後即可使用"
+        needPref: "在「地震資訊與天氣」中選擇居住的都道府縣後即可使用"
         s3: "震度3以上"
         s4: "震度4以上"
         s5l: "震度5弱以上"
@@ -16628,6 +16628,7 @@ _hata:
         htTz: "提醒時間的基準與此裝置的地區不同。如因旅行或搬家而改變了地區，請調整為一致。"
       _aliases:
         hatask: "Hatask/行程/待辦/行事曆"
+        quake: "地震/海嘯/防災"
       _transfer:
         planner: "行程與待辦"
       _home:
@@ -16639,6 +16640,15 @@ _hata:
         plusItems: "顯示的項目"
         pc: "電腦"
         device: "排列 Hatask 導覽的裝置"
+      _quake:
+        pref: "居住的都道府縣"
+        poll: "取得資訊的間隔"
+        _poll:
+          s10: "10秒"
+          s30: "30秒"
+          m1: "1分鐘"
+          m5: "5分鐘"
+          m10: "10分鐘"
     _data:
       title: "雲端硬碟和資料"
       _pages:

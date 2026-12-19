@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { hataskExportReminderStore, hataskValue } from '../notify-stores.js';
+import { hataskExportReminderStore, hataskValue, quakePollStore, quakePrefStore } from '../notify-stores.js';
 import { isStoreReady } from '../async-store.js';
 import { panel, setting, words } from './define.js';
 import type { SettingDef, SettingStore } from '../types.js';
@@ -11,6 +11,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { getHataskDeviceTimeZone, getHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 import { HATASK_HOME_CARDS } from '@/utility/hatask-home-layout.js';
+import { PREFECTURES } from '@/utility/earthquake.js';
 
 // 「Hataskeyアプリ」の項目（Hatask・Hatady・HataFeed・地震情報と天気・マスコット）。ページの並びは pages/apps.ts
 
@@ -101,4 +102,28 @@ const hataskDefs: SettingDef[] = [
 ];
 // #endregion
 
-export const appsDefs: SettingDef[] = [...hataskDefs];
+// 地震情報と天気。どちらもこの端末だけに残す（地震ビューアの設定と同じ）
+const quakeCopy = copy._quake;
+const quakeDefs: SettingDef[] = [
+	setting<string>({
+		key: 'eqPref', page: 'apps/quake', label: quakeCopy.pref, kind: 'select', origin: 'hataskey',
+		store: quakePrefStore,
+		// 都道府県の名前は固有名なので、どの言語でもこの字のまま出す
+		options: [{ value: '', label: i18n.ts.notSet }, ...PREFECTURES.map(name => ({ value: name, label: name }))],
+		aliases: words(aliases.quake, 'earthquake prefecture residence home'),
+	}),
+	setting<number>({
+		key: 'eqPoll', page: 'apps/quake', label: quakeCopy.poll, kind: 'segment', origin: 'hataskey',
+		store: quakePollStore,
+		options: [
+			{ value: 10, label: quakeCopy._poll.s10 },
+			{ value: 30, label: quakeCopy._poll.s30 },
+			{ value: 60, label: quakeCopy._poll.m1 },
+			{ value: 300, label: quakeCopy._poll.m5 },
+			{ value: 600, label: quakeCopy._poll.m10 },
+		],
+		aliases: words(aliases.quake, 'earthquake interval refresh polling'),
+	}),
+];
+
+export const appsDefs: SettingDef[] = [...hataskDefs, ...quakeDefs];

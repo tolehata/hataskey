@@ -295,7 +295,7 @@ describe('地震・津波の通知', () => {
 	test('都道府県がこの端末に無ければ居住地は選べず、理由を出す。あれば選べて、都道府県も一緒に送る', async () => {
 		await show();
 		await change('eqNotify', true);
-		expect(def('eqMode').locked!('pref')).toBe('お住まいの都道府県を地震ビューアの設定で選ぶと使えます');
+		expect(def('eqMode').locked!('pref')).toBe('「地震情報と天気」でお住まいの都道府県を選ぶと使えます');
 		expect(def('eqMode').locked!('intensity')).toBeNull();
 		setEarthquakePref('東京都');
 		expect(def('eqMode').locked!('pref')).toBeNull();

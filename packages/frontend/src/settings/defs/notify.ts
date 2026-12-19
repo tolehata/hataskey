@@ -437,7 +437,7 @@ const quakes: SettingDef[] = [
 			{ value: 'intensity', label: quakeCopy.modeIntensity },
 			{ value: 'pref', label: quakeCopy.modePref },
 		],
-		// 都道府県は、この端末に保存した物を読むだけ。地震ビューアの設定で選ぶ
+		// 都道府県は、この端末に保存した物を読むだけ。「Hataskeyアプリ › 地震情報と天気」か地震ビューアの設定で選ぶ
 		locked: value => value === 'pref' && !earthquakePref.value ? quakeCopy.needPref : null,
 		enabled: quakeOn,
 		aliases: words(aliases.quake, 'earthquake prefecture residence'),

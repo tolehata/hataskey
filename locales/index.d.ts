@@ -65955,7 +65955,7 @@ export interface Locale extends ILocale {
                      */
                     "min": string;
                     /**
-                     * お住まいの都道府県を地震ビューアの設定で選ぶと使えます
+                     * 「地震情報と天気」でお住まいの都道府県を選ぶと使えます
                      */
                     "needPref": string;
                     /**
@@ -66545,6 +66545,10 @@ export interface Locale extends ILocale {
                      * Hatask/ハタスク/予定/ToDo/カレンダー
                      */
                     "hatask": string;
+                    /**
+                     * 地震/津波/防災
+                     */
+                    "quake": string;
                 };
                 "_transfer": {
                     /**
@@ -66583,6 +66587,38 @@ export interface Locale extends ILocale {
                      * Hatask のナビゲーションを並べる端末
                      */
                     "device": string;
+                };
+                "_quake": {
+                    /**
+                     * お住まいの都道府県
+                     */
+                    "pref": string;
+                    /**
+                     * 情報を取得する間隔
+                     */
+                    "poll": string;
+                    "_poll": {
+                        /**
+                         * 10秒
+                         */
+                        "s10": string;
+                        /**
+                         * 30秒
+                         */
+                        "s30": string;
+                        /**
+                         * 1分
+                         */
+                        "m1": string;
+                        /**
+                         * 5分
+                         */
+                        "m5": string;
+                        /**
+                         * 10分
+                         */
+                        "m10": string;
+                    };
                 };
             };
             "_data": {
