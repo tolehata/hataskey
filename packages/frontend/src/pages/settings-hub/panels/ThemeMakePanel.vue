@@ -561,6 +561,11 @@ function onRadioKey(ev: KeyboardEvent): void {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px 12px;
+
+	// 「保存して使用」は、折り返しても右の端に置く
+	> [data-make-save] {
+		margin-inline-start: auto;
+	}
 }
 
 .name {
@@ -704,8 +709,12 @@ function onRadioKey(ev: KeyboardEvent): void {
 	position: sticky;
 	top: 16px;
 	z-index: 1;
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	// 画面の切り替えは字の幅のまま。並ばないときは、端末の切り替えを次の行へ回す
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	align-self: start;
+	min-width: 0;
 	gap: 10px;
 
 	@include hub.narrow {
@@ -713,8 +722,13 @@ function onRadioKey(ev: KeyboardEvent): void {
 	}
 }
 
+.devices {
+	margin-inline-start: auto;
+}
+
 .segment {
 	position: relative;
+	flex: none;
 	display: grid;
 	grid-template-columns: repeat(var(--n), 1fr);
 	padding: 3px;
@@ -749,14 +763,16 @@ function onRadioKey(ev: KeyboardEvent): void {
 }
 
 .sample {
-	grid-column: 1 / -1;
+	flex: 1 0 100%;
+	// 見本の枠は中身の幅を持つので、0 まで縮めてよいことにしないと列からはみ出す
+	min-width: 0;
 	overflow: clip;
 	border-radius: 18px;
 	border: 1px solid var(--hl-line2);
 }
 
 .hint {
-	grid-column: 1 / -1;
+	flex: 1 0 100%;
 	margin: 0;
 	font-size: 12px;
 	color: var(--hl-sub);

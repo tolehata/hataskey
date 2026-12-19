@@ -696,7 +696,8 @@ function install(): void {
 
 .pickRow {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 220px;
+	// 見本は本物の画面なので、読める幅を取る（候補と半分ずつ）
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	align-items: start;
 	gap: 16px;
 }

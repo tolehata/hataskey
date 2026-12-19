@@ -64,6 +64,9 @@ onMounted(() => {
 
 <style lang="scss" module>
 .root {
+	// MkModal の中は flex。MkDialog と同じく margin: auto で真ん中に置き、縦に伸ばさない
+	position: relative;
+	margin: auto;
 	box-sizing: border-box;
 	width: min(400px, calc(100vw - 32px));
 	padding: 24px;
