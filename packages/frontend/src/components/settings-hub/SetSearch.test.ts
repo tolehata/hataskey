@@ -488,6 +488,39 @@ describe('HATabo に送る', () => {
 		expect(note()).toBeNull();
 	});
 
+	test('Esc on the open note closes only the note, even though the hub listens for Esc first on the document', async () => {
+		// 設定画面（use-hub-keys）は document の capture で Esc を受け、板を閉じる。注記はそれより先に受ける
+		const hub = vi.fn();
+		window.document.addEventListener('keydown', hub, true);
+		onTestFinished(() => window.document.removeEventListener('keydown', hub, true));
+		const about = () => root.querySelector<HTMLButtonElement>('button[aria-label="HATabo について"]')!;
+		const open = async () => {
+			about().click();
+			await nextTick();
+			expect(about().getAttribute('aria-expanded')).toBe('true');
+		};
+		await open();
+		about().focus();
+		press('Escape', { isComposing: true });
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('true');
+		hub.mockClear();
+		expect(press('Escape').defaultPrevented).toBe(true);
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('false');
+		expect(hub).not.toHaveBeenCalled();
+		// 注記の字を押して焦点が本文に移っていても、注記だけを閉じる
+		await open();
+		(window.document.activeElement as HTMLElement | null)?.blur();
+		press('Escape');
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('false');
+		expect(hub).not.toHaveBeenCalled();
+		// 閉じたあとの Esc は、今までどおり設定画面に渡す
+		press('Escape');
+		expect(hub).toHaveBeenCalledTimes(1);
+	});
+
 	test('the idle slot shows only while the field is empty', async () => {
 		const idle = () => root.querySelector<HTMLElement>('[data-idle]')!.parentElement!;
 		expect(idle().style.display).toBe('');

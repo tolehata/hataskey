@@ -103,11 +103,26 @@ function onOutside(ev: PointerEvent): void {
 	aboutOpen.value = false;
 }
 
+// 注記を開いているときの Esc は、注記だけを閉じる。設定画面は document の capture で Esc を受けて板を閉じるので、
+// それより先の window の capture で受ける（焦点が欄の外に移っていても効く）
+function onAboutKeydown(ev: KeyboardEvent): void {
+	if (ev.key !== 'Escape' || ev.isComposing || ev.keyCode === 229) return;
+	aboutOpen.value = false;
+	ev.preventDefault();
+	ev.stopImmediatePropagation();
+}
+
+function unlistenAbout(): void {
+	window.document.removeEventListener('pointerdown', onOutside, true);
+	window.removeEventListener('keydown', onAboutKeydown, true);
+}
+
 watch(aboutOpen, open => {
-	if (open) window.document.addEventListener('pointerdown', onOutside, true);
-	else window.document.removeEventListener('pointerdown', onOutside, true);
+	if (!open) return unlistenAbout();
+	window.document.addEventListener('pointerdown', onOutside, true);
+	window.addEventListener('keydown', onAboutKeydown, true);
 });
-onBeforeUnmount(() => window.document.removeEventListener('pointerdown', onOutside, true));
+onBeforeUnmount(unlistenAbout);
 /** 欄の字 */
 const text = ref('');
 /** 探している字 */
@@ -199,13 +214,6 @@ defineExpose({
 function onKeydown(ev: KeyboardEvent): void {
 	// 変換中のキーは、変換のもの（Safari は、決めた Enter の isComposing が false で、keyCode が 229）
 	if (ev.isComposing || ev.keyCode === 229 || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-	// 注記を開いているときの Esc は、注記だけを閉じる（板は閉じない）
-	if (ev.key === 'Escape' && aboutOpen.value) {
-		aboutOpen.value = false;
-		ev.preventDefault();
-		ev.stopPropagation();
-		return;
-	}
 	const input = inputEl.value;
 	if (input == null) return;
 	const target = ev.target as HTMLElement;
