@@ -3,8 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { SettingDef } from '../types.js';
+import { hataskExportReminderStore, hataskValue } from '../notify-stores.js';
+import { isStoreReady } from '../async-store.js';
+import { setting, words } from './define.js';
+import type { SettingDef, SettingStore } from '../types.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+import { getHataskDeviceTimeZone, getHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 
 // 「Hataskeyアプリ」の項目（Hatask・Hatady・HataFeed・地震情報と天気・マスコット）。ページの並びは pages/apps.ts
 
@@ -13,4 +18,65 @@ export const canUseHataFeed = (): boolean => $i?.policies.canAccessHataFeed === 
 /** ロールでマスコットを使えるか */
 export const canUseMascot = (): boolean => $i?.policies.canUseMascot === true;
 
-export const appsDefs: SettingDef[] = [];
+const copy = i18n.ts._hata._settingsHub._apps;
+const items = copy._items;
+const aliases = copy._aliases;
+
+// #region Hatask。値は registry の ['client','hatask'] の settings（「通知とサウンド › Hataskey」と同じ保存先）
+const hataskPage = 'apps/hatask';
+
+/** 週の始まり。Hatask と同じく、日曜のほかは月曜として読む */
+function weekStore(): SettingStore<'mon' | 'sun'> {
+	const inner = hataskValue<unknown>('weekStart', 'mon');
+	const self: SettingStore<'mon' | 'sun'> = {
+		...inner,
+		get: () => inner.get() === 'sun' ? 'sun' : 'mon',
+		set: value => inner.set(value),
+		reset: () => self.set('mon'),
+		initial: () => 'mon',
+	};
+	return self;
+}
+
+const zoneStore = hataskValue<unknown>('moodRemindTimeZone', undefined);
+/** 保存した時刻の基準。壊れた値や、まだ無いときは Hatask と同じ既定 */
+export const savedHataskZone = (): string => getHataskMoodReminderTimeZone({ moodRemindTimeZone: zoneStore.get() });
+
+const hataskDefs: SettingDef[] = [
+	setting<'mon' | 'sun'>({
+		key: 'week', page: hataskPage, label: items.week, kind: 'segment', origin: 'hataskey',
+		store: weekStore(),
+		options: [{ value: 'mon', label: copy._week.mon }, { value: 'sun', label: copy._week.sun }],
+		aliases: words(aliases.hatask, 'hatask week start monday sunday'),
+	}),
+	setting<boolean>({
+		key: 'moodReview', page: hataskPage, label: items.moodReview, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('moodReviewAfterSave', true),
+		aliases: words(aliases.hatask, 'hatask mood review'),
+	}),
+	setting<boolean>({
+		key: 'moodAvg', page: hataskPage, label: items.moodAvg, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('showMoodScores', true),
+		aliases: words(aliases.hatask, 'hatask mood score average trend'),
+	}),
+	setting<boolean>({
+		key: 'htAnim', page: hataskPage, label: items.htAnim, kind: 'switch', origin: 'hataskey',
+		store: hataskValue('animations', true),
+		aliases: words(aliases.hatask, 'hatask animation motion'),
+	}),
+	setting({
+		key: 'htTz', page: hataskPage, label: items.htTz, kind: 'action', store: null, origin: 'hataskey',
+		// 読み込むまでと、保存した地域が端末の地域と同じときは出さない（Hatask の設定と同じ）
+		when: () => isStoreReady(zoneStore) && savedHataskZone() !== getHataskDeviceTimeZone(),
+		aliases: words(aliases.hatask, 'hatask time zone reminder device'),
+		run: () => zoneStore.set(getHataskDeviceTimeZone()),
+	}),
+	setting<boolean>({
+		key: 'htExportRemind', page: hataskPage, label: items.htExportRemind, kind: 'switch', origin: 'hataskey',
+		store: hataskExportReminderStore,
+		aliases: words(aliases.hatask, 'hatask export reminder backup'),
+	}),
+];
+// #endregion
+
+export const appsDefs: SettingDef[] = [...hataskDefs];

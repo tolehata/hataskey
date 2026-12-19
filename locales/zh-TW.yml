@@ -16598,6 +16598,29 @@ _hata:
       _pages:
         quake: "地震資訊與天氣"
         mascot: "吉祥物"
+      _groups:
+        mood: "心情紀錄"
+        data: "資料"
+      _items:
+        week: "每週的第一天"
+        moodReview: "紀錄後顯示回顧"
+        moodAvg: "顯示平均分數與趨勢"
+        htAnim: "Hatask 的動畫"
+        htTz: "將提醒時間的基準設為此裝置"
+        htExportRemind: "匯出提醒"
+      _short:
+        moodReview: "回顧"
+        moodAvg: "平均與趨勢"
+        htAnim: "動畫"
+        htExportRemind: "提醒匯出"
+        htTz: "使用此裝置的時區"
+      _week:
+        mon: "星期一"
+        sun: "星期日"
+      _notes:
+        htTz: "提醒時間的基準與此裝置的地區不同。如因旅行或搬家而改變了地區，請調整為一致。"
+      _aliases:
+        hatask: "Hatask/行程/待辦/行事曆"
     _data:
       title: "雲端硬碟和資料"
       _pages:

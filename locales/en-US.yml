@@ -17065,6 +17065,29 @@ _hata:
       _pages:
         quake: "Earthquakes and weather"
         mascot: "Mascot"
+      _groups:
+        mood: "Mood log"
+        data: "Data"
+      _items:
+        week: "First day of the week"
+        moodReview: "Show the review after logging"
+        moodAvg: "Show average scores and trends"
+        htAnim: "Hatask animations"
+        htTz: "Match the reminder time zone to this device"
+        htExportRemind: "Export reminder"
+      _short:
+        moodReview: "Review"
+        moodAvg: "Averages and trends"
+        htAnim: "Animations"
+        htExportRemind: "Remind me to export"
+        htTz: "Use this device's time zone"
+      _week:
+        mon: "Monday"
+        sun: "Sunday"
+      _notes:
+        htTz: "The time zone for reminders differs from this device's. If you traveled or moved, match it to this device."
+      _aliases:
+        hatask: "Hatask/schedule/to-do/calendar"
     _data:
       title: "Drive and data"
       _pages:

@@ -66438,6 +66438,86 @@ export interface Locale extends ILocale {
                      */
                     "mascot": string;
                 };
+                "_groups": {
+                    /**
+                     * きもちの記録
+                     */
+                    "mood": string;
+                    /**
+                     * データ
+                     */
+                    "data": string;
+                };
+                "_items": {
+                    /**
+                     * 週の始まり
+                     */
+                    "week": string;
+                    /**
+                     * 記録後にふりかえりを表示
+                     */
+                    "moodReview": string;
+                    /**
+                     * 平均スコアと傾向を表示
+                     */
+                    "moodAvg": string;
+                    /**
+                     * Hatask のアニメーション
+                     */
+                    "htAnim": string;
+                    /**
+                     * 通知の時刻の基準を端末に合わせる
+                     */
+                    "htTz": string;
+                    /**
+                     * 書き出しのリマインド
+                     */
+                    "htExportRemind": string;
+                };
+                "_short": {
+                    /**
+                     * ふりかえり
+                     */
+                    "moodReview": string;
+                    /**
+                     * 平均と傾向
+                     */
+                    "moodAvg": string;
+                    /**
+                     * アニメーション
+                     */
+                    "htAnim": string;
+                    /**
+                     * 書き出しを知らせる
+                     */
+                    "htExportRemind": string;
+                    /**
+                     * 時刻を端末に合わせる
+                     */
+                    "htTz": string;
+                };
+                "_week": {
+                    /**
+                     * 月曜日
+                     */
+                    "mon": string;
+                    /**
+                     * 日曜日
+                     */
+                    "sun": string;
+                };
+                "_notes": {
+                    /**
+                     * 通知の時刻の基準が、この端末の地域と異なります。旅行や引っ越しで地域が変わったときは、合わせてください。
+                     */
+                    "htTz": string;
+                };
+                "_aliases": {
+                    /**
+                     * Hatask/ハタスク/予定/ToDo/カレンダー
+                     */
+                    "hatask": string;
+                };
             };
             "_data": {
                 /**

@@ -17216,6 +17216,29 @@ _hata:
       _pages:
         quake: "地震情報と天気"
         mascot: "マスコット"
+      _groups:
+        mood: "きもちの記録"
+        data: "データ"
+      _items:
+        week: "週の始まり"
+        moodReview: "記録後にふりかえりを表示"
+        moodAvg: "平均スコアと傾向を表示"
+        htAnim: "Hatask のアニメーション"
+        htTz: "通知の時刻の基準を端末に合わせる"
+        htExportRemind: "書き出しのリマインド"
+      _short:
+        moodReview: "ふりかえり"
+        moodAvg: "平均と傾向"
+        htAnim: "アニメーション"
+        htExportRemind: "書き出しを知らせる"
+        htTz: "時刻を端末に合わせる"
+      _week:
+        mon: "月曜日"
+        sun: "日曜日"
+      _notes:
+        htTz: "通知の時刻の基準が、この端末の地域と異なります。旅行や引っ越しで地域が変わったときは、合わせてください。"
+      _aliases:
+        hatask: "Hatask/ハタスク/予定/ToDo/カレンダー"
     _data:
       title: "ドライブとデータ"
       _pages:

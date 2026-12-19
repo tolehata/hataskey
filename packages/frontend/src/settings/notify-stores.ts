@@ -16,6 +16,7 @@ import type * as ConcrntRuntime from '@/utility/concrnt/runtime.js';
 import { createHataskMoodReminderPatch, HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
 import type { EmailNotificationType } from '@/utility/email-notification-policy.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
 import { usePushSubscription } from '@/utility/push-subscription.js';
 import { earthquakePref } from '@/utility/hatasaba-device-prefs.js';
 import { isSame } from './same.js';
@@ -175,6 +176,14 @@ export const loadHataskSettings = (): Promise<void> => hataskSettings.load();
 export function hataskValue<V>(key: string, fallback: V): SettingStore<V> {
 	return hataskSettings.field(key, fallback) as unknown as SettingStore<V>;
 }
+
+/** Hatask の書き出しのリマインド。registry の別の鍵（exportReminder）の off を裏返して見せる。読めなければ押せず、既定で上書きしない */
+export const hataskExportReminderStore = asyncStore<boolean>({
+	load: async () => !await readHataskExportReminderOff(misskeyApi),
+	write: on => setHataskExportReminderOff(misskeyApi, !on),
+	initial: true,
+	defaultValue: true,
+});
 
 /** Hatask の通知の、時刻の選択の初期値（保存の前に Hatask が見せる値と同じ。昼と寝る前） */
 export const MOOD_TIMES_DEFAULT: readonly string[] = [HATASK_MOOD_REMINDER_TIMES[1], HATASK_MOOD_REMINDER_TIMES[3]];

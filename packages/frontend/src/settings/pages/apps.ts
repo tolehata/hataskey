@@ -3,14 +3,28 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { savedHataskZone } from '../defs/apps.js';
+import { hataskExportReminderStore } from '../notify-stores.js';
 import { loadHata, MOOD_ICONS } from './notify.js';
 import type { SettingCategory, SettingGroup, SettingPage } from '../catalog.js';
 import { i18n } from '@/i18n.js';
+import * as os from '@/os.js';
+import { formatHataskTimeZone } from '@/utility/hatask-mood-reminder.js';
 
 // 「Hataskeyアプリ」のページの並び。項目の中身は defs/apps.ts
 
 const copy = i18n.ts._hata._settingsHub._apps;
 const notifyShort = i18n.ts._hata._settingsHub._notify._short;
+const short = copy._short;
+
+/** Hatask の値は「通知とサウンド › Hataskey」と同じ保存先。書き出しのリマインドは別の鍵なので、ここで一緒に読む */
+async function loadHatask(): Promise<void> {
+	const [, reminder] = await Promise.allSettled([loadHata(), hataskExportReminderStore.load()]);
+	if (reminder.status === 'rejected') {
+		console.error(reminder.reason);
+		os.toast(i18n.ts._hata._settingsHub._notify._load.failed);
+	}
+}
 
 // 通知の項目の持ち主は「通知とサウンド › Hataskey」。アプリのページにも、同じ項目を添える（モックの pages.js）
 
@@ -51,8 +65,29 @@ const mascotNotify: SettingGroup = {
 
 const hatask: SettingPage = {
 	path: 'apps/hatask', scene: 'appsHatask', label: 'Hatask', app: 'hatask', icon: 'ti ti-checkbox', origin: 'hataskey',
-	onShown: loadHata,
-	groups: [hataskNotify],
+	onShown: loadHatask,
+	groups: [{
+		rows: [{ as: 'pictures', key: 'week' }],
+	}, hataskNotify, {
+		title: copy._groups.mood,
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'moodReview', icon: 'ti ti-history', label: short.moodReview },
+				{ key: 'moodAvg', icon: 'ti ti-trending-up', label: short.moodAvg },
+			],
+		}],
+	}, {
+		rows: [{ as: 'tiles', items: [{ key: 'htAnim', icon: 'ti ti-transform', label: short.htAnim }] }],
+	}, {
+		title: copy._groups.data,
+		rows: [{
+			as: 'tiles', items: [{ key: 'htExportRemind', icon: 'ti ti-bell', label: short.htExportRemind }],
+		}, {
+			as: 'links', items: [{ key: 'htTz', icon: 'ti ti-world', label: short.htTz, value: () => formatHataskTimeZone(savedHataskZone()) }],
+		}, {
+			as: 'note', items: [{ key: 'htTz', text: copy._notes.htTz }],
+		}],
+	}],
 };
 
 const hatady: SettingPage = {

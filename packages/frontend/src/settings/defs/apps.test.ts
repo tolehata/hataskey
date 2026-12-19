@@ -1,0 +1,197 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { copy, createPreferFixture } from '../test-fixtures.js';
+import type { SettingDef } from '../types.js';
+
+// 項目と保存先は本物を使い、外に出る物（サーバー・マスコット・コンカレント）だけを代役にする
+const holder = vi.hoisted(() => ({ prefer: null as unknown }));
+const mocks = vi.hoisted(() => ({
+	os: { waiting: vi.fn(() => () => {}), alert: vi.fn(async () => undefined), select: vi.fn(), confirm: vi.fn(), apiWithDialog: vi.fn(async () => undefined), toast: vi.fn(), popup: vi.fn() },
+	api: vi.fn(),
+	mascotRead: vi.fn(),
+	mascotSave: vi.fn(),
+	pushByPath: vi.fn(),
+}));
+
+vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
+vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
+vi.mock('@/os.js', () => mocks.os);
+vi.mock('@/instance.js', () => ({ instance: { enableEmail: true } }));
+vi.mock('@/i.js', async () => ({ $i: (await import('vue')).reactive({ id: 'me', username: 'hata', policies: {} } as Record<string, any>) }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (endpoint: string, params: Record<string, unknown>) => mocks.api(endpoint, params) }));
+vi.mock('@/preferences/utility.js', () => ({ cloudBackup: vi.fn() }));
+vi.mock('@/utility/reload-suggest.js', () => ({ suggestReload: vi.fn() }));
+vi.mock('@/utility/notification-unread-sync.js', () => ({ refreshNotificationUnreadState: vi.fn() }));
+vi.mock('@/utility/achievements.js', () => ({ claimAchievement: vi.fn() }));
+vi.mock('@/events.js', () => ({ globalEvents: { emit: vi.fn() } }));
+vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: mocks.pushByPath } }));
+vi.mock('@/utility/mascot-store.js', async () => {
+	const { ref } = await import('vue');
+	return {
+		displaySettings: ref({ tellNotifications: true, suppressStandardToast: true }),
+		defaultDisplaySettings: { tellNotifications: true, suppressStandardToast: true },
+		readSharedMascotDisplaySettings: mocks.mascotRead,
+		saveDisplaySettingsOrThrow: mocks.mascotSave,
+	};
+});
+vi.mock('@/utility/concrnt/runtime.js', async () => {
+	const { reactive } = await import('vue');
+	return {
+		concrntState: reactive({ busy: false, connection: null, settings: { notifications: true, popups: true } }),
+		initializeConcrnt: vi.fn(async () => undefined),
+		updateConcrntSettings: vi.fn(async () => undefined),
+	};
+});
+vi.mock('broadcast-channel', () => ({
+	BroadcastChannel: class {
+		addEventListener() {}
+		postMessage() {}
+	},
+}));
+vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
+vi.mock('@/store.js', async () => (await import('../test-fixtures.js')).storeModule());
+
+const { isSettingShown, pageOf, settingDefs } = await import('../catalog.js');
+const { createSettingChanger } = await import('../change.js');
+const { whenReady } = await import('../async-store.js');
+const { hataskValue, MOOD_TIMES_DEFAULT } = await import('../notify-stores.js');
+const { getHataskDeviceTimeZone } = await import('@/utility/hatask-mood-reminder.js');
+const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
+
+const fixture = createPreferFixture();
+let changer: ReturnType<typeof createSettingChanger>;
+
+/** registry の代役。scope と key ごとに持つ。fail に入れた key は読めない */
+const backend = {
+	registry: new Map<string, unknown>(),
+	fail: new Set<string>(),
+};
+const at = (scope: string[], key: string) => `${scope.join('/')}#${key}`;
+const hatask = () => backend.registry.get('client/hatask#settings') as Record<string, unknown> | undefined;
+
+function installApi(): void {
+	mocks.api.mockImplementation(async (endpoint: string, params: Record<string, any>) => {
+		switch (endpoint) {
+			case 'i/registry/get': {
+				const id = at(params.scope, params.key);
+				if (backend.fail.has(params.key)) throw new Error('offline');
+				if (!backend.registry.has(id)) throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' });
+				return copy(backend.registry.get(id));
+			}
+			case 'i/registry/set':
+				backend.registry.set(at(params.scope, params.key), copy(params.value));
+				return undefined;
+			case 'hata/earthquake/notification-settings':
+				return { enabled: false, mode: 'intensity', threshold: 40, pref: null };
+			default:
+				throw new Error(`unexpected: ${endpoint}`);
+		}
+	});
+}
+
+beforeEach(async () => {
+	vi.useFakeTimers();
+	for (const key of Object.keys($i)) delete $i[key];
+	Object.assign($i, copy({ id: 'me', username: 'hata', policies: {} }));
+	holder.prefer = await fixture.boot();
+	changer = createSettingChanger();
+	backend.registry.clear();
+	backend.registry.set('client/hatask#settings', { keep: 1 });
+	backend.fail.clear();
+	mocks.api.mockReset();
+	installApi();
+	mocks.mascotRead.mockReset();
+	mocks.mascotRead.mockResolvedValue({});
+	mocks.mascotSave.mockReset();
+	mocks.mascotSave.mockResolvedValue(undefined);
+	mocks.os.toast.mockClear();
+	mocks.pushByPath.mockClear();
+});
+afterEach(async () => {
+	await vi.advanceTimersByTimeAsync(5000);
+	vi.useRealTimers();
+});
+
+function def(key: string): SettingDef {
+	const found = settingDefs.get(key);
+	if (found == null) throw new Error(`no setting: ${key}`);
+	return found;
+}
+
+/** 変えて、まとめ送りと列の送りを待つ */
+async function change(key: string, value: unknown): Promise<void> {
+	const saving = changer.change(def(key), value);
+	await vi.advanceTimersByTimeAsync(900);
+	await saving;
+}
+
+const valueOf = (key: string) => changer.valueOf(def(key));
+const ready = (key: string) => whenReady(def(key)).enabled!();
+const show = (path = 'apps/hatask') => pageOf(path)!.onShown!();
+
+// 保存先は読み込んだ状態を持ち続けるので、読む前の確かめは、どれかを読む前のこの組が先にする
+describe('まだ読んでいないとき', () => {
+	test('export reminder switch is disabled when unreadable', async () => {
+		backend.fail.add('exportReminder');
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await show();
+		expect(ready('htExportRemind')).toBe(false);
+		expect(mocks.os.toast).toHaveBeenCalledTimes(1);
+		expect(error).toHaveBeenCalled();
+		// まだ書いていない
+		expect(backend.registry.has('client/hatask#exportReminder')).toBe(false);
+	});
+});
+
+describe('Hatask', () => {
+	test('apps and notify rows share one store', async () => {
+		await show();
+		await change('moodReview', false);
+		await change('htMood', true);
+		await change('week', 'sun');
+		expect(hatask()).toMatchObject({ keep: 1, moodReviewAfterSave: false, moodRemind: true, weekStart: 'sun' });
+		expect(hataskValue('weekStart', 'mon').get()).toBe('sun');
+		// 「通知とサウンド」のページで開き直しても、同じ値を読む
+		await pageOf('notify/hata')!.onShown!();
+		expect([valueOf('moodReview'), valueOf('htMood'), valueOf('week')]).toEqual([false, true, 'sun']);
+	});
+
+	test('読み込んだ値を見せる。無い鍵は既定で、週の始まりは月曜と日曜のほかは月曜', async () => {
+		backend.registry.set('client/hatask#settings', { keep: 1, weekStart: 'tue', showMoodScores: false, animations: false });
+		await show();
+		expect(['week', 'moodReview', 'moodAvg', 'htAnim'].map(valueOf)).toEqual(['mon', true, false, false]);
+		expect(def('week').options!.map(o => o.value)).toEqual(['mon', 'sun']);
+		expect(ready('week')).toBe(true);
+	});
+
+	test('timezone action shows only when it differs', async () => {
+		const device = getHataskDeviceTimeZone();
+		const other = device === 'Pacific/Honolulu' ? 'Europe/Paris' : 'Pacific/Honolulu';
+		backend.registry.set('client/hatask#settings', { keep: 1, moodRemindTimeZone: device });
+		await show();
+		expect(isSettingShown(def('htTz'))).toBe(false);
+		backend.registry.set('client/hatask#settings', { keep: 1, moodRemindTimeZone: other });
+		await show();
+		expect(isSettingShown(def('htTz'))).toBe(true);
+		await def('htTz').run!();
+		await vi.advanceTimersByTimeAsync(900);
+		// Hatask の設定と同じく、時刻をまだ選んでいなければ既定の時刻も一緒に書く
+		expect(hatask()).toEqual({ keep: 1, moodRemindTimeZone: device, moodRemindTimes: [...MOOD_TIMES_DEFAULT] });
+		expect(isSettingShown(def('htTz'))).toBe(false);
+	});
+
+	test('書き出しのリマインドは別の鍵。オンは off: false で、ほかの値は残す', async () => {
+		backend.registry.set('client/hatask#exportReminder', { firstSeenAt: '2026-01-01T00:00:00.000Z', lastExportAt: null, snoozeUntil: null, off: true, lastShownOn: null });
+		await show();
+		expect(valueOf('htExportRemind')).toBe(false);
+		expect(ready('htExportRemind')).toBe(true);
+		await change('htExportRemind', true);
+		expect(backend.registry.get('client/hatask#exportReminder')).toEqual({ firstSeenAt: '2026-01-01T00:00:00.000Z', lastExportAt: null, snoozeUntil: null, off: false, lastShownOn: null });
+		// Hatask の設定には書かない
+		expect(hatask()).toEqual({ keep: 1 });
+	});
+});

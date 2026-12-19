@@ -16511,6 +16511,29 @@ _hata:
       _pages:
         quake: "地震信息与天气"
         mascot: "吉祥物"
+      _groups:
+        mood: "心情记录"
+        data: "数据"
+      _items:
+        week: "每周的第一天"
+        moodReview: "记录后显示回顾"
+        moodAvg: "显示平均分与趋势"
+        htAnim: "Hatask 的动画"
+        htTz: "将提醒时间的基准设为本设备"
+        htExportRemind: "导出提醒"
+      _short:
+        moodReview: "回顾"
+        moodAvg: "平均与趋势"
+        htAnim: "动画"
+        htExportRemind: "提醒导出"
+        htTz: "使用本设备的时区"
+      _week:
+        mon: "星期一"
+        sun: "星期日"
+      _notes:
+        htTz: "提醒时间的基准与本设备的地区不同。如因旅行或搬家而改变了地区，请调整为一致。"
+      _aliases:
+        hatask: "Hatask/日程/待办/日历"
     _data:
       title: "云盘和数据"
       _pages:

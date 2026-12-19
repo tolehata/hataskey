@@ -263,7 +263,7 @@ describe('行', () => {
 	test('以前の設定画面の負荷・通信・公開範囲の説明を、ページに戻している', () => {
 		const notes = (rows: readonly SettingRow[]): string[] => rows.flatMap(row => row.as === 'note' ? row.items.map(item => item.key) : 'rows' in row ? notes(row.rows) : []);
 		const keys = settingCategories.flatMap(c => c.pages).flatMap(p => p.groups).flatMap(g => notes(g.rows));
-		expect(new Set(keys)).toEqual(new Set(['animation', 'realtime', 'hqPlaceholder', 'stickyIcons', 'pageCache', 'blur', 'blurModal', 'pushClear', 'publicReactions', 'locked', 'online', 'noCrawle', 'noAi']));
+		expect(new Set(keys)).toEqual(new Set(['animation', 'realtime', 'hqPlaceholder', 'stickyIcons', 'pageCache', 'blur', 'blurModal', 'pushClear', 'publicReactions', 'locked', 'online', 'noCrawle', 'noAi', 'htTz']));
 		for (const key of keys) expect(settingDefs.has(key), key).toBe(true);
 	});
 
