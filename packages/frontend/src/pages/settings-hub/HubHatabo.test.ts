@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, ref, shallowRef } from 'vue';
+import { createApp, h, nextTick, ref, shallowRef } from 'vue';
 import type { Component } from 'vue';
 import type { SettingDef } from '@/settings/types.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
@@ -61,7 +61,7 @@ let unmount = () => {};
 /** agreed は、サーバーに残っている同意。initialize（hata/consent/get）を呼ぶまでは分からない */
 function fakeConversation(agreed: boolean) {
 	const c = {
-		lines: shallowRef<{ key: string; id?: string; message: string }[]>([]), active: ref(null), review: ref(null), waiting: ref(null), more: ref(false),
+		lines: shallowRef<{ key: string; id?: string; message: string }[]>([]), active: ref<{ key: string; id?: string; message: string } | null>(null), review: ref(null), waiting: ref(null), more: ref(false),
 		consent: ref(false), mode: ref<string | null>(null), error: ref(''), loading: ref(false), allowed: ref(true),
 		initialize: vi.fn(async () => {
 			c.consent.value = agreed;
@@ -225,9 +225,12 @@ describe('検索と HATabo の板', () => {
 		});
 		c.send.mockImplementation(async (text, options) => {
 			const sent = { key: 'local1', id: undefined as string | undefined, message: text };
+			// 本物の send と同じく、行を足して動いている依頼にしてから受け付けを知らせる
 			c.lines.value = [...c.lines.value, sent];
+			c.active.value = sent;
 			options?.accepted?.();
 			sent.id = 'n1';
+			c.active.value = null;
 			return true;
 		});
 		await mount(HubSearchPanel);
@@ -245,6 +248,35 @@ describe('検索と HATabo の板', () => {
 		});
 		await mount(HubSearchPanel);
 		expect(root.querySelector('[data-log]')!.getAttribute('data-lines')).toBe('暗くして');
+	});
+
+	test('a turn the log starts itself (picking a candidate, a suggestion, a resend) is shown too', async () => {
+		const c = conversation();
+		const old = { key: 'old', id: 'old', message: '天気' };
+		c.initialize.mockImplementation(async () => {
+			c.consent.value = true;
+			c.mode.value = 'auto';
+			c.lines.value = [old];
+		});
+		c.send.mockImplementation(async (text, options) => {
+			const sent = { key: 'local1', message: text };
+			c.lines.value = [...c.lines.value, sent];
+			c.active.value = sent;
+			options?.accepted?.();
+			c.active.value = null;
+			return true;
+		});
+		await mount(HubSearchPanel);
+		await type('通知をオフにして');
+		await enter();
+		// 候補を選ぶと、会話の部品が自分で次の依頼を送る（設定の欄の送信は通らない）
+		const picked = { key: 'local2', message: 'リアルタイム' };
+		c.lines.value = [...c.lines.value, picked];
+		c.active.value = picked;
+		await nextTick();
+		c.active.value = null;
+		await nextTick();
+		expect(root.querySelector('[data-log]')!.getAttribute('data-lines')).toBe('通知をオフにして|リアルタイム');
 	});
 
 	test('a refused request keeps the words in the field', async () => {

@@ -52,6 +52,9 @@ const host: SettingHost = changer != null ? { changer, staged: true } : {};
 const resolver: Resolver = async (d, ctx) => (await import('@/hatabo/resolve.js')).resolveRequest(d, { ...ctx, settingHost: host });
 const conversation = useConversation(resolver, () => {});
 const { consent, mode, error } = conversation;
+// この会話はこの欄だけの物なので、動き出した依頼はみな、この欄から始めた物。
+// 欄から送った物だけでなく、会話の中で候補を選ぶ・提案を押す・止めたあとに送り直す依頼も覚えて出す
+watch(conversation.active, line => rememberSent(line ?? undefined), { flush: 'sync' });
 const needConsent = ref(false);
 const input: HataboInput = {
 	focus: () => props.field.focus(),
@@ -80,7 +83,6 @@ async function take(text: string): Promise<void> {
 	let accepted = false;
 	const sent = await conversation.send(text, { accepted: () => {
 		accepted = true;
-		rememberSent(conversation.lines.value.at(-1));
 		emit('done', true);
 	} });
 	if (!accepted) emit('done', !!sent);
