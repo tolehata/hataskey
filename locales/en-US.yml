@@ -17171,6 +17171,15 @@ _hata:
         whatsNewHint: "A guide to what's new in {app}"
         note: "The guide opens on top of the settings. Viewing it again doesn't change whether you've seen it."
     _quick:
+      title: "Quick toggles"
+      edit: "Edit quick toggles"
+      editDone: "Finish editing"
+      shown: "Shown toggles"
+      count: "{n}/{max}"
+      available: "Toggles you can add"
+      add: "Add {name}"
+      remove: "Remove {name}"
+      noMore: "No more toggles to add"
       _names:
         darkMode: "Dark"
         soundOn: "Sound"

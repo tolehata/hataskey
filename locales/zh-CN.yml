@@ -16617,6 +16617,15 @@ _hata:
         whatsNewHint: "介绍 {app} 的新功能"
         note: "引导会在设置页面上方打开。重新查看不会改变已查看的记录。"
     _quick:
+      title: "快捷开关"
+      edit: "编辑快捷开关"
+      editDone: "完成编辑"
+      shown: "显示的开关"
+      count: "{n}/{max}"
+      available: "可添加的开关"
+      add: "添加{name}"
+      remove: "删除{name}"
+      noMore: "没有可添加的开关"
       _names:
         darkMode: "深色"
         soundOn: "声音"

@@ -66830,6 +66830,42 @@ export interface Locale extends ILocale {
                 };
             };
             "_quick": {
+                /**
+                 * 簡易トグル
+                 */
+                "title": string;
+                /**
+                 * 簡易トグルを編集
+                 */
+                "edit": string;
+                /**
+                 * 編集を終了
+                 */
+                "editDone": string;
+                /**
+                 * 表示するトグル
+                 */
+                "shown": string;
+                /**
+                 * {n}/{max}
+                 */
+                "count": ParameterizedString<"n" | "max">;
+                /**
+                 * 追加できるトグル
+                 */
+                "available": string;
+                /**
+                 * {name}を追加
+                 */
+                "add": ParameterizedString<"name">;
+                /**
+                 * {name}を削除
+                 */
+                "remove": ParameterizedString<"name">;
+                /**
+                 * 追加できるトグルはありません
+                 */
+                "noMore": string;
                 "_names": {
                     /**
                      * ダーク

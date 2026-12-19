@@ -17322,6 +17322,15 @@ _hata:
         whatsNewHint: "{app} で新しくなったところを案内します"
         note: "案内は設定画面の上に開きます。見直しても、見た記録は変わりません。"
     _quick:
+      title: "簡易トグル"
+      edit: "簡易トグルを編集"
+      editDone: "編集を終了"
+      shown: "表示するトグル"
+      count: "{n}/{max}"
+      available: "追加できるトグル"
+      add: "{name}を追加"
+      remove: "{name}を削除"
+      noMore: "追加できるトグルはありません"
       _names:
         darkMode: "ダーク"
         soundOn: "サウンド"

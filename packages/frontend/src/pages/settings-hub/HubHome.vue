@@ -48,6 +48,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 	</section>
+	<!-- 簡易トグルと最近使用した設定（設計書 7）。広い形では横に並べる -->
+	<div :class="$style.tools">
+		<HubQuick short/>
+	</div>
 	<div :class="$style.categories">
 		<button
 			v-for="category in settingCategories"
@@ -70,6 +74,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref, useId } from 'vue';
 import HubHeading from './HubHeading.vue';
+import HubQuick from './HubQuick.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingDef } from '@/settings/types.js';
 import SetSearch from '@/components/settings-hub/SetSearch.vue';
@@ -136,6 +141,19 @@ function skipAutoBackup(): void {
 
 .search {
 	padding-top: 12px;
+}
+
+.tools {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+	gap: 14px;
+	margin-top: 14px;
+
+	@include hub.phone {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
 }
 
 .notice {

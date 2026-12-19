@@ -16704,6 +16704,15 @@ _hata:
         whatsNewHint: "介紹 {app} 的新功能"
         note: "導覽會在設定頁面上方開啟。重新查看不會改變已查看的記錄。"
     _quick:
+      title: "快速開關"
+      edit: "編輯快速開關"
+      editDone: "完成編輯"
+      shown: "顯示的開關"
+      count: "{n}/{max}"
+      available: "可新增的開關"
+      add: "新增{name}"
+      remove: "刪除{name}"
+      noMore: "沒有可新增的開關"
       _names:
         darkMode: "深色"
         soundOn: "音效"

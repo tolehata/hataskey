@@ -42,6 +42,10 @@ vi.mock('@/theme/theme-moved.js', async () => {
 });
 vi.mock('@/components/settings-hub/SetSearch.vue', () => ({ default: { render: () => null } }));
 vi.mock('./HubHeading.vue', () => ({ default: { render: () => null } }));
+vi.mock('./HubQuick.vue', async () => {
+	const { h } = await import('vue');
+	return { default: { props: { short: Boolean }, render(this: { short?: boolean }) { return h('section', { 'data-hub-quick': '', 'data-short': String(this.short === true) }); } } };
+});
 vi.mock('./hub-route.js', () => ({ hubPath: (...parts: string[]) => parts.join('/') }));
 
 const { default: HubHome } = await import('./HubHome.vue');
@@ -126,4 +130,11 @@ test('theme notice until moved', async () => {
 test('案内の帯は、メール・自動バックアップ・テーマの統合の 3 つまで', () => {
 	const { notices } = mount({ email: null, emailVerified: false }, true, 'suggest', false);
 	expect([...notices()].map(el => (el as HTMLElement).dataset.hubNotice)).toEqual(['email', 'backup', 'theme']);
+});
+
+test('quick toggles sit under the notices and above the categories, four on a phone', () => {
+	const { root } = mount({ email: null, emailVerified: false }, true, 'suggest');
+	const order = [...root.querySelectorAll('[data-hub-notice], [data-hub-quick]')].map(el => (el as HTMLElement).dataset.hubNotice ?? 'quick');
+	expect(order).toEqual(['email', 'backup', 'quick']);
+	expect(root.querySelector<HTMLElement>('[data-hub-quick]')!.dataset.short).toBe('true');
 });
