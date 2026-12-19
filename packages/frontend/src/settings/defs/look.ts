@@ -12,7 +12,7 @@ import { staged } from '../staged.js';
 import { pref, prefNot, prefPair } from '../stores.js';
 import { applyTextLook, saveFontSize } from '../text-look.js';
 import { withCaution } from '../caution.js';
-import { panel, setting, words } from './define.js';
+import { helpOf, panel, setting, words } from './define.js';
 import type { PrefKey, SettingDef, SettingStore } from '../types.js';
 import type { DefaultValues } from '@/preferences/manager.js';
 import type { HataFontId } from '@/scripts/hata-font-manager.js';
@@ -305,6 +305,7 @@ const text: SettingDef[] = [
 const effect: SettingDef[] = [
 	setting({
 		key: 'glass', page: 'look/effect', label: names.glass, kind: 'switch', origin: 'hataskey', uis: ['simple'],
+		help: helpOf('glass'),
 		store: pref('simpleUi.glassEffect'),
 		aliases: words(aliases.glass, custom._visual.enableGlassEffect, 'glass'),
 	}),

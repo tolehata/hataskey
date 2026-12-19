@@ -11,7 +11,7 @@ import { prefer } from '@/preferences.js';
 import { glassUiBubbleLocal, setGlassUiBubbleLocal } from '@/utility/hatasaba-device-prefs.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { pref, prefNot, prefPair, tlFilter } from '../stores.js';
-import { setting } from './define.js';
+import { helpOf, setting } from './define.js';
 import type { SettingAfter, SettingDef, SettingStore, UiId } from '../types.js';
 
 // 「タイムラインとノート」の項目。ページの中の並びと絵は pages/timeline.ts
@@ -128,6 +128,7 @@ const timeline: SettingDef[] = [
 const note: SettingDef[] = [
 	setting({
 		key: 'collapseLong', page: 'timeline/note', label: names.collapseLong, kind: 'switch',
+		help: helpOf('collapseLong'),
 		store: pref('collapseLongNoteContent'), after: NOTES, origin: 'cherrypick',
 		aliases: [i18n.ts.collapseLongNoteContent],
 	}),
@@ -172,6 +173,7 @@ const note: SettingDef[] = [
 	}),
 	setting({
 		key: 'bubble', page: 'timeline/note', label: names.bubble, kind: 'switch',
+		help: helpOf('bubble'),
 		store: bubbleStore, origin: 'hataskey',
 		aliases: [i18n.ts._hata._hatasabaUi._editWindow.showBubbleDesign],
 	}),
@@ -212,6 +214,7 @@ const note: SettingDef[] = [
 	}),
 	setting({
 		key: 'nickname', page: 'timeline/note', label: names.nickname, kind: 'switch',
+		help: helpOf('nickname'),
 		store: pref('nicknameEnabled'), origin: 'cherrypick',
 	}),
 	setting({
@@ -277,21 +280,25 @@ const buttons: SettingDef[] = [
 	}),
 	setting({
 		key: 'btnDetail', page: 'timeline/buttons', label: names.btnDetail, kind: 'switch',
+		help: helpOf('btnDetail'),
 		store: pref('infoButtonForNoteActionsEnabled'), after: NOTES, origin: 'cherrypick',
 		aliases: [i18n.ts.infoButtonForNoteActions],
 	}),
 	setting({
 		key: 'btnSub', page: 'timeline/buttons', label: names.btnSub, kind: 'switch',
+		help: helpOf('btnSub'),
 		store: pref('showSubNoteFooterButton'), after: NOTES, origin: 'cherrypick',
 		aliases: [i18n.ts.showSubNoteFooterButton],
 	}),
 	setting({
 		key: 'hoverOnly', page: 'timeline/buttons', label: names.hoverOnly, kind: 'switch',
+		help: helpOf('hoverOnly'),
 		store: pref('showNoteActionsOnlyHover'), after: ['reload', ...NOTES],
 		aliases: [i18n.ts.showNoteActionsOnlyHover],
 	}),
 	setting({
 		key: 'separateQuote', page: 'timeline/buttons', label: names.separateQuote, kind: 'switch',
+		help: helpOf('separateQuote'),
 		store: pref('renoteQuoteButtonSeparation'), after: NOTES, origin: 'cherrypick',
 		aliases: [i18n.ts.renoteQuoteButtonSeparation],
 	}),
@@ -302,6 +309,7 @@ const buttons: SettingDef[] = [
 	}),
 	setting({
 		key: 'renoteVisOpt', page: 'timeline/buttons', label: names.renoteVisOpt, kind: 'switch',
+		help: helpOf('renoteVisOpt'),
 		store: pref('renoteVisibilitySelection'), origin: 'cherrypick',
 		aliases: [i18n.ts.showRenoteVisibilitySelector],
 	}),

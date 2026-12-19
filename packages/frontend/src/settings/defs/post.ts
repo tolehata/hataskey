@@ -5,7 +5,7 @@
 
 import { local } from '../server-stores.js';
 import { pref, prefPair } from '../stores.js';
-import { setting, words } from './define.js';
+import { helpOf, setting, words } from './define.js';
 import type { SettingDef } from '../types.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -49,6 +49,7 @@ const visibility: SettingDef[] = [
 	}),
 	setting({
 		key: 'localOnly', page: 'post/visibility', label: names.localOnly, kind: 'switch',
+		help: helpOf('localOnly'),
 		store: pref('defaultNoteLocalOnly'),
 		// 「前回と同じ」の間は、前回の値を使うので読まれない
 		enabled: () => !prefer.r.rememberNoteVisibility.value,
@@ -113,6 +114,7 @@ const form: SettingDef[] = [
 	}),
 	setting<PostSendDelayChoice>({
 		key: 'postDelay', page: 'post/form', label: custom.countdownTitle, kind: 'segment', origin: 'hataskey',
+		help: helpOf('postDelay', [custom.countdownOff, custom.countdown5]),
 		// この端末だけの値。「しない」にしても、秒数は残る
 		store: local({ read: () => postSendDelayChoice.value, write: setPostSendDelayChoice, initial: 0 }),
 		options: [
@@ -155,6 +157,7 @@ const form: SettingDef[] = [
 	}),
 	setting({
 		key: 'emojiSuggest', page: 'post/form', label: suggest.enabled, kind: 'switch', origin: 'hataskey',
+		help: helpOf('emojiSuggest'),
 		store: pref('emojiWordSuggest.enabled'),
 		aliases: words(aliases.emojiSuggest, suggest.title, 'emoji suggest word'),
 	}),

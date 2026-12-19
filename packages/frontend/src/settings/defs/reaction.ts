@@ -7,7 +7,7 @@ import { usedAfter } from '../emoji-palettes.js';
 import { prefSync } from '../pref-sync.js';
 import { pizzax } from '../server-stores.js';
 import { pref, prefPair } from '../stores.js';
-import { panel, setting, words } from './define.js';
+import { helpOf, panel, setting, words } from './define.js';
 import type { EmojiPalette } from '../emoji-palettes.js';
 import type { SettingDef, SettingStore } from '../types.js';
 import { i18n } from '@/i18n.js';
@@ -63,6 +63,7 @@ const display: SettingDef[] = [
 	}),
 	setting({
 		key: 'reactRemote', page: 'reaction/display', label: names.reactRemote, kind: 'switch', origin: 'cherrypick',
+		help: helpOf('reactRemote'),
 		store: pref('reactableRemoteReactionEnabled'), after: ['reload'],
 		aliases: words(aliases.reactRemote, i18n.ts._cherrypick.reactableRemoteReaction, 'remote custom emoji reaction'),
 	}),

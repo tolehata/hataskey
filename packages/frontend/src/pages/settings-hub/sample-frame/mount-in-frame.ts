@@ -68,6 +68,16 @@ function mirrorRoot(source: Document, target: Document): void {
 // 見本の中の部品には届けない操作（リンクの移動・ユーザーのポップアップ・リアクションなどを起こさない）
 const BLOCKED_EVENTS = ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'mouseover', 'mouseenter', 'pointerover', 'pointerenter', 'focusin', 'keydown', 'submit', 'dragstart'] as const;
 
+/** 見本の部品を、親の画面と別の Vue アプリとして作る。部品と命令の登録は本物の画面と同じ。描くのは呼んだ側 */
+export function createSampleApp(root: Component, props: Record<string, unknown>, provides: [InjectionKey<unknown> | string, unknown][] = []): { app: App; state: Record<string, unknown> } {
+	const state = shallowReactive({ ...props });
+	const app = createApp({ render: () => h(root, state) });
+	directives(app);
+	components(app);
+	for (const [k, v] of provides) app.provide(k, v);
+	return { app, state };
+}
+
 /**
  * doc に root を描く。provides は見本の部品が inject するもの。
  * 見本の中の部品には、押す・乗せる・キーの操作を届けない（枠は inert だが、念のため中でも止める）。
@@ -89,11 +99,7 @@ export function mountInDocument(
 		ev.stopPropagation();
 	};
 	for (const type of BLOCKED_EVENTS) container.addEventListener(type, block, { capture: true });
-	const state = shallowReactive({ ...props });
-	const app = createApp({ render: () => h(root, state) });
-	directives(app);
-	components(app);
-	for (const [k, v] of opts.provides ?? []) app.provide(k, v);
+	const { app, state } = createSampleApp(root, props, opts.provides);
 	app.mount(container);
 
 	let written: string[] = [];

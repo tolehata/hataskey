@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.pair">
 		<figure v-for="(caption, i) in captions" :key="i" :class="$style.figure" :data-now="i === now">
 			<div :class="$style.sample" aria-hidden="true">
-				<component :is="sample" v-if="sample != null" :on="i === 1"/>
+				<HelpSample v-if="def.help != null" :id="def.help.sample" :on="i === 1"/>
 			</div>
 			<figcaption :class="$style.caption">{{ caption }}<i v-if="i === now" class="ti ti-check" aria-hidden="true"></i></figcaption>
 		</figure>
@@ -26,8 +26,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, inject, onMounted, ref, useTemplateRef } from 'vue';
-import { helpSamples } from './help/index.js';
+import { computed, inject, onMounted, ref, useTemplateRef } from 'vue';
+import HelpSample from './help/HelpSample.vue';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
 import { settingChangerKey } from '@/settings/change.js';
@@ -47,10 +47,6 @@ const changer = inject(settingChangerKey)!;
 const panelEl = useTemplateRef('panelEl');
 const title = computed(() => i18n.tsx._hata._settingsHub._help.open({ name: props.def.label }));
 const captions = computed(() => props.def.help?.labels ?? [copy.off, copy.on]);
-const sample = computed(() => {
-	const load = props.def.help == null ? undefined : helpSamples[props.def.help.sample];
-	return load == null ? null : defineAsyncComponent(load);
-});
 
 /** 今の値がどちらの側か。0 がオフ（選択肢なら初めの物）、1 がオン */
 const now = computed(() => {
@@ -144,12 +140,9 @@ onMounted(() => {
 }
 
 .sample {
-	display: grid;
-	align-content: center;
-	gap: 8px;
 	box-sizing: border-box;
 	height: 158px;
-	padding: 12px;
+	padding: 10px;
 	overflow: hidden;
 	border-radius: 18px;
 	background: var(--hl-bg);

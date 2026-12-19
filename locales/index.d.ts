@@ -62149,6 +62149,82 @@ export interface Locale extends ILocale {
                  * Hataskey の機能
                  */
                 "hataskey": string;
+                "_sentence": {
+                    /**
+                     * リノートと引用を、1回で選べるようになります。
+                     */
+                    "separateQuote": string;
+                    /**
+                     * マウスポインターを重ねたときに出るボタンに、ノートの詳細を開くボタンを加えます。
+                     */
+                    "btnDetail": string;
+                    /**
+                     * ノートの詳細で、返信の一つひとつにもボタンを表示します。
+                     */
+                    "btnSub": string;
+                    /**
+                     * リノートするときのメニューで、公開範囲を選べます。
+                     */
+                    "renoteVisOpt": string;
+                    /**
+                     * マウスポインターを重ねたノートにだけ、ボタンを表示します。
+                     */
+                    "hoverOnly": string;
+                    /**
+                     * ほかのユーザーに、自分だけに見える名前を付けられます。
+                     */
+                    "nickname": string;
+                    /**
+                     * 長いノートの一部だけを表示します。「もっと見る」で全文を表示できます。
+                     */
+                    "collapseLong": string;
+                    /**
+                     * ノートを吹き出しの形で表示します。
+                     */
+                    "bubble": string;
+                    /**
+                     * 投稿する前に、指定した秒数だけ待ちます。待っている間は取り消せます。
+                     */
+                    "postDelay": string;
+                    /**
+                     * 入力した言葉に合う絵文字を、候補として表示します。
+                     */
+                    "emojiSuggest": string;
+                    /**
+                     * ノートを、ほかのサーバーに送信しません。
+                     */
+                    "localOnly": string;
+                    /**
+                     * ほかのサーバーの絵文字でも、このサーバーに同じ名前の絵文字があればリアクションできます。
+                     */
+                    "reactRemote": string;
+                    /**
+                     * パネルを半透明にして、背景を透かして表示します。
+                     */
+                    "glass": string;
+                    /**
+                     * 通知をマスコットだけが伝え、画面の隅の通知は表示しません。
+                     */
+                    "msReplaceToast": string;
+                };
+                "_sample": {
+                    /**
+                     * たろちゃん
+                     */
+                    "nickname": string;
+                    /**
+                     * ねこ
+                     */
+                    "word": string;
+                    /**
+                     * このサーバー
+                     */
+                    "here": string;
+                    /**
+                     * ほかのサーバー
+                     */
+                    "there": string;
+                };
             };
             "_search": {
                 /**

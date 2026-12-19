@@ -6,7 +6,7 @@
 import { concrntLinked, concrntNotifyStore, concrntToastStore, hataskValue, mailType, mascotNotifyStore, mascotReplaceStore, MOOD_TIMES_DEFAULT, pushClearStore, pushStore, pushSubscription, quakeMinStore, quakeModeStore, quakeNotifyStore, receiveSwitch, receiveWhom, SOUNDS, soundType, soundVolume } from '../notify-stores.js';
 import { pref, prefNot } from '../stores.js';
 import { mascotNotRefused } from './apps.js';
-import { once, setting, words } from './define.js';
+import { helpOf, once, setting, words } from './define.js';
 import type { SettingDef, SettingRunContext } from '../types.js';
 import type { SoundStore } from '@/preferences/def.js';
 import { globalEvents } from '@/events.js';
@@ -470,6 +470,7 @@ const mascots: SettingDef[] = [
 	}),
 	setting<boolean>({
 		key: 'msReplaceToast', page: hataPage, label: i18n.ts._hata._mascotSettings.suppressStandardToast, kind: 'switch', origin: 'hataskey',
+		help: helpOf('msReplaceToast'),
 		store: mascotReplaceStore, when: mascotNotRefused, enabled: mascotOn,
 		aliases: words(aliases.mascot, 'mascot replace standard toast'),
 	}),
