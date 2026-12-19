@@ -137,10 +137,10 @@ export async function resolveSetting(d: Intent, ctx: ResolveContext, host: Setti
 
 	let def: SettingDef;
 	let on = d.on;
-	if (d.phrase != null && d.key == null) {
-		const found = byPhrase(d.phrase);
-		if (found == null) return result(copy.noMatch, { links: [searchLink()] });
-		({ def, on } = found);
+	// 別名に当たる言い方（「動きを減らす」など）は、その項目と向きで決める。当たらなければ、言い方の向きで名前を探す
+	const phrased = d.phrase != null && d.key == null ? byPhrase(d.phrase) : undefined;
+	if (phrased != null) {
+		({ def, on } = phrased);
 	} else {
 		const found = find(d);
 		if (found == null) return result(copy.noMatch, { links: [searchLink()] });

@@ -171,6 +171,17 @@ describe('HATabo の設定の読み書き', () => {
 		expect(prefer.s['sound.notUseSound']).toBe(true);
 	});
 
+	test('"…を止めて・切って・出して" with no alias search the name and keep the direction', async () => {
+		const glass = def('glass');
+		for (const verb of ['止めて', '切って', '消して']) {
+			await prefer.commit('simpleUi.glassEffect', true);
+			await apply(`${glass.label}を${verb}`);
+			expect(prefer.s['simpleUi.glassEffect'], verb).toBe(false);
+		}
+		await apply(`${glass.label}を出して`);
+		expect(prefer.s['simpleUi.glassEffect']).toBe(true);
+	});
+
 	test('federated items are staged, not sent', async () => {
 		const vis = def('followingVis');
 		const followers = vis.options!.find(o => o.value === 'followers')!;

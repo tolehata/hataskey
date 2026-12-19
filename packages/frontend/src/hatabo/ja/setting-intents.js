@@ -11,9 +11,10 @@ const subjectEnd = '(?:の設定)?';
 const onWords = /^(?:オン|on|有効|表示)$/i;
 
 // 「動きを減らして」「音を消して」は、名前と動きの言い方で別名を探す
+/** 言い方・言い切りの形・別名に当たらなかったときに名前で探す向き（オンか） */
 const phraseVerbs = [
-	['減らして', '減らす'], ['消して', '消す'], ['止めて', '止める'], ['切って', '切る'],
-	['増やして', '増やす'], ['鳴らして', '鳴らす'], ['出して', '出す'],
+	['減らして', '減らす', false], ['消して', '消す', false], ['止めて', '止める', false], ['切って', '切る', false],
+	['増やして', '増やす', true], ['鳴らして', '鳴らす', true], ['出して', '出す', true],
 ];
 
 function clean(raw) {
@@ -31,9 +32,9 @@ export function settingIntent(raw) {
 	if (toggle) return { kind: 'setting', query: toggle[1].trim(), on: onWords.test(toggle[2]) };
 	const value = s.match(new RegExp(`^(.+?)${subjectEnd}(?:を|は)(.+?)(?:に|へ)${verbs}$`, 'u'));
 	if (value) return { kind: 'setting', query: value[1].trim(), value: value[2].trim() };
-	for (const [said, plain] of phraseVerbs) {
+	for (const [said, plain, on] of phraseVerbs) {
 		const phrase = s.match(new RegExp(`^(.+?)を${said}$`, 'u'));
-		if (phrase) return { kind: 'setting', query: phrase[1].trim(), phrase: `${phrase[1].trim()}を${plain}` };
+		if (phrase) return { kind: 'setting', query: phrase[1].trim(), phrase: `${phrase[1].trim()}を${plain}`, on };
 	}
 	return undefined;
 }
