@@ -84,6 +84,12 @@ describe('searchSettings', () => {
 		expect(searchSettings('確認 画像と動画')[0]).toMatchObject({ page: { path: 'timeline/media' }, category: { id: 'timeline' } });
 	});
 
+	test('Hataskeyアプリの項目も見つかる', () => {
+		expect(keys('週の始まり')).toContain('week');
+		expect(keys('マスコット').length).toBeGreaterThan(0);
+		expect(keys('mascot').length).toBeGreaterThan(0);
+	});
+
 	test('上限を渡すと、その数まで', () => {
 		expect(keys('表示', 5)).toEqual(keys('表示').slice(0, 5));
 		expect(keys('表示', 5)).toHaveLength(5);

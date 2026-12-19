@@ -63,3 +63,17 @@ test('出さない 3 項目は、項目の一覧に無い', () => {
 test('段階 2 で移す予定の鍵が、pendingPrefKeys に残っていない', () => {
 	expect(Object.entries(pendingPrefKeys).filter(([, stage]) => stage === 2)).toEqual([]);
 });
+
+// 付表の Hataskeyアプリ（apps）の 36 行と、付表に無いが今の製品にある Hatask のアニメーション（htAnim）
+const appsListed = [
+	'week', 'hgHome', 'hgPlus', 'hgNav', 'moodReview', 'moodAvg', 'htTz', 'htExport', 'htExportRemind', 'htHelp',
+	'hdField', 'hdExport', 'hdHelp', 'hfProject', 'hfExport', 'hfHelp', 'eqPref', 'eqPoll', 'msName', 'msFreq',
+	'msBirthday', 'msRandom', 'msUnread', 'msChars', 'msDecoAt', 'msAt', 'msEyeAt', 'msHatask', 'msFace', 'msMin',
+	'msMax', 'msDim', 'msDimC', 'msLine', 'msLineC', 'msBack',
+];
+
+test('付表の Hataskeyアプリの項目が、すべてそのカテゴリーにある', () => {
+	expect(appsListed).toHaveLength(36);
+	expect([...appsListed, 'htAnim'].filter(key => !settingDefs.get(key)?.page.startsWith('apps/'))).toEqual([]);
+});
+
