@@ -19,11 +19,12 @@ import * as os from '@/os.js';
 import { getHataskDeviceTimeZone, getHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 import { HATASK_HOME_CARDS } from '@/utility/hatask-home-layout.js';
 import { PREFECTURES } from '@/utility/earthquake.js';
+import { canAccessHatagoesFeed } from '@/utility/hatagoes-screens.js';
 
 // 「Hataskeyアプリ」の項目（Hatask・Hatady・HataFeed・地震情報と天気・マスコット）。ページの並びは pages/apps.ts
 
-/** ロールで HataFeed を使えるか */
-export const canUseHataFeed = (): boolean => $i?.policies.canAccessHataFeed === true;
+/** HataFeed を使えるか（管理者・モデレーターと、ロールで許された人。HataGoes・サーバーと同じ） */
+export const canUseHataFeed = (): boolean => canAccessHatagoesFeed($i);
 /** ロールでマスコットを使えるか */
 export const canUseMascot = (): boolean => $i?.policies.canUseMascot === true;
 /** マスコットを使えて、同意していないと分かっていない間。通知のページではマスコットのデータを読まないので、出しておく */

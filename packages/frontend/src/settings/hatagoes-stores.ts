@@ -79,6 +79,15 @@ async function writeKey(key: string, value: string[]): Promise<void> {
 	await misskeyApi('i/registry/set', { scope, key, value });
 }
 
+/** 鍵を消す。もう無いときは消えたことにする */
+async function removeKey(key: string): Promise<void> {
+	try {
+		await misskeyApi('i/registry/remove', { scope, key });
+	} catch (err) {
+		if ((err as { code?: string } | null)?.code !== 'NO_SUCH_KEY') throw err;
+	}
+}
+
 /** 1 つの鍵の並び。書く前と読んだあとに normalize を通す */
 function pinList(key: string, normalize: (value: unknown) => string[]): AsyncStore<string[]> {
 	const inner = asyncStore<string[]>({
@@ -103,7 +112,8 @@ const desktopSaved = asyncStore<string[] | null>({
 		const value = await readKey('hataskPinsDesktop');
 		return Array.isArray(value) ? normalizeHatagoesHataskPinsDesktop(value) : null;
 	},
-	write: value => writeKey('hataskPinsDesktop', value ?? []),
+	// 「元に戻す」で、まだ決めていない形（null）に戻るときは、鍵を消す。HataGoes はまたスマートフォンの並びを使う
+	write: value => value == null ? removeKey('hataskPinsDesktop') : writeKey('hataskPinsDesktop', value),
 	initial: null,
 });
 const desktopShown = (): string[] => desktopSaved.get() ?? normalizeHatagoesHataskPinsDesktop(undefined, hatagoesHataskPinsStore.get());

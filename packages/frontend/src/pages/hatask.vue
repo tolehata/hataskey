@@ -814,6 +814,7 @@
 import { ref, shallowRef, computed, inject, onMounted, onUnmounted, onBeforeUnmount, onActivated, onDeactivated, nextTick, watch, defineAsyncComponent } from 'vue';
 import type { HataskTutorialKind } from '@/utility/hatask-tutorial-content.js';
 import { openAppSettings } from '@/utility/open-app-settings.js';
+import { hataskSettingsRefresher } from '@/utility/hatask-settings-refresh.js';
 import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
 import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
@@ -1021,6 +1022,15 @@ function storePlannerRecoveryCopy(key: HataskPlannerCollectionKey, value: unknow
 	}
 }
 
+// 旗鯖fork(2026-12-20): 新しい設定画面で変えた settings は changed で届かないので、戻ったとき（onActivated）に読み直す。
+// 読み直さないと、次に settings をまるごと書くときに古い値で戻してしまう（utility/hatask-settings-refresh.ts）
+const settingsRefresher = hataskSettingsRefresher({
+	read: () => misskeyApi('i/registry/get', { key: 'settings', scope: SCOPE }),
+	// 以前の窓の changed と同じく、今の値に重ねる
+	apply: value => { settings.value = { ...settings.value, ...value }; },
+	canRefresh: () => dataLoaded.value && loadedKeys.has('settings'),
+});
+
 async function registryGet<T>(key:string,fb:T):Promise<T>{
 	try {
 		if (isPlannerCollectionKey(key)) {
@@ -1075,7 +1085,9 @@ async function registrySet(key:string,value:unknown):Promise<void>{
 		}
 	}
 	try {
-		await misskeyApi('i/registry/set',{key,value,scope:SCOPE});
+		// 旗鯖fork(2026-12-20): settings を書いている間と、読み直している間に書いたときは、読み直した値を当てない
+		const writing = misskeyApi('i/registry/set', { key, value, scope: SCOPE });
+		await (key === 'settings' ? settingsRefresher.track(writing) : writing);
 		if (props.embedded && dataLoaded.value) queueMicrotask(() => hataGoesHost?.changed());
 	} catch (error) {
 		if ((error as { code?: string } | null)?.code === 'HATASK_RECORD_MODERATED') {
@@ -4537,6 +4549,7 @@ invalidateCommunityFlowers();
 });
 onActivated(() => {
 	hataskPageActive = !props.embedded || props.paneActive;
+	void settingsRefresher.refresh();
 	refreshSharedEventAccess();
 	invalidateCommunityFlowers();
 // HataFeedから戻ったときも未読とおすすめ表示を更新する。初回のタイマーとは重複させない。

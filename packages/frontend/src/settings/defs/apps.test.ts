@@ -105,6 +105,9 @@ function installApi(): void {
 			case 'i/registry/set':
 				backend.registry.set(at(params.scope, params.key), copy(params.value));
 				return undefined;
+			case 'i/registry/remove':
+				if (!backend.registry.delete(at(params.scope, params.key))) throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' });
+				return undefined;
 			case 'hata/earthquake/notification-settings':
 				return copy(backend.quake);
 			case 'hata/earthquake/notification-settings-update':
@@ -345,6 +348,20 @@ describe('HataGoes の＋メニューとナビゲーション', () => {
 		expect(changer.valueOf(desktop)).toEqual(['hatask.today', 'hatask.meal', 'hatask.todo']);
 	});
 
+	test('undoing the first desktop change goes back to the phone pins', async () => {
+		backend.registry.set('client/hatagoes#hataskPins', ['hatask.today', 'hatask.mood']);
+		const { hatagoesHataskDesktopPinsDef: desktop, loadHatagoesPins } = await pinsDefs();
+		await loadHatagoesPins();
+		// 「元に戻す」は、変える前の控えを戻す
+		const restore = desktop.store!.snapshot();
+		await put(desktop, ['hatask.today', 'hatask.cal']);
+		expect(saved('hataskPinsDesktop')).toEqual(['hatask.today', 'hatask.cal']);
+		await restore();
+		// 空の並び（今日だけ）を書かず、まだ PC の並びを決めていない形に戻す。HataGoes はスマートフォンの並びを使う
+		expect(backend.registry.has('client/hatagoes#hataskPinsDesktop')).toBe(false);
+		expect(changer.valueOf(desktop)).toEqual(['hatask.today', 'hatask.mood']);
+	});
+
 	test('today stays first', async () => {
 		const { hatagoesHataskPinsDef: phone, hatagoesHataskDesktopPinsDef: desktop, loadHatagoesPins } = await pinsDefs();
 		await loadHatagoesPins();
@@ -515,6 +532,13 @@ describe('Hatady とキャラクターの編集', () => {
 		expect(['hfProject', 'hfExport', 'hfHelp'].some(key => isSettingShown(def(key)))).toBe(false);
 		$i.policies = { canAccessHataFeed: true };
 		expect(['hfProject', 'hfExport', 'hfHelp'].every(key => isSettingShown(def(key)))).toBe(true);
+		// 管理者とモデレーターは、ロールに無くても HataFeed を開ける（HataGoes・サーバーと同じ）
+		$i.policies = {};
+		for (const role of ['isAdmin', 'isModerator'] as const) {
+			Object.assign($i, { isAdmin: false, isModerator: false, [role]: true });
+			expect([role, ['hfProject', 'hfExport', 'hfHelp'].every(key => isSettingShown(def(key)))]).toEqual([role, true]);
+		}
+		Object.assign($i, { isAdmin: false, isModerator: false });
 		expect(def('hfExport').panel).toBe(def('hfProject').panel);
 	});
 });
