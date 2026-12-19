@@ -21,7 +21,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="routeThread && pageMetadata?.title && !threadItems.some(t => t.id === routeThread)" type="button" class="_button" :title="copy.addToThread" :aria-label="copy.addToThread" @click="choose({ id: routeThread, name: pageMetadata.title, visible: true, pinned: false })"><MessageSquarePlus :size="18"/></button>
 			<button v-if="onHome && current" type="button" class="_button" :title="copy.options" :aria-label="copy.options" aria-haspopup="menu" @click="options"><Ellipsis :size="18"/></button>
 			<div :class="$style.spacer"></div>
-			<button v-if="onHome && current && current.id !== 'hatady'" type="button" class="_button" :aria-label="copy.refresh" :title="copy.refresh" @click="timeline?.refresh()"><RefreshCw :size="16"/></button>
+			<button v-if="linked && linked !== 'ctl'" type="button" class="_button" :aria-label="i18n.ts.note" :title="i18n.ts.note" @click="linkedPane?.compose()"><SquarePen :size="16"/></button>
+			<button v-if="onHome && current && current.id !== 'hatady'" type="button" class="_button" :aria-label="copy.refresh" :title="copy.refresh" @click="linked ? linkedPane?.refresh() : timeline?.refresh()"><RefreshCw :size="16"/></button>
 			<button v-if="!wide && workspace?.showWidgets" ref="widgetToggle" type="button" class="_button" :aria-label="copy.showWidgets" :title="copy.showWidgets" @click="openDrawer('widgets')"><PanelRight :size="18"/></button>
 			<MkMascotRestoreButton priority/>
 		</header>
@@ -36,8 +37,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" :aria-label="i18n.ts.close" @click="pendingSave = null"><X :size="16"/></button>
 		</div>
 		<div ref="target" tabindex="-1" :class="$style.page">
+			<LinkedTimelinePane v-if="linked" ref="linkedPane" :key="linked" :source="linked" :title="title"/>
 			<KeepAlive :max="6">
-				<TimelinePane v-if="onHome && current" ref="timeline" :key="current.id" :item="current" :saveReply="draft ? saveThread : undefined" :compact="compact" @conversation="conversation" @message="message"/>
+				<TimelinePane v-if="onHome && current && !linked" ref="timeline" :key="current.id" :item="current" :saveReply="draft ? saveThread : undefined" :compact="compact" @conversation="conversation" @message="message"/>
 			</KeepAlive>
 			<RouterView v-if="!onHome" :class="$style.route"/>
 			<MkLoading v-if="onHome && !workspace && !layoutError"/>
@@ -64,14 +66,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { ArrowLeft, Ellipsis, MessageSquarePlus, PanelLeft, PanelRight, RefreshCw, X } from '@lucide/vue';
+import { ArrowLeft, Ellipsis, MessageSquarePlus, PanelLeft, PanelRight, RefreshCw, SquarePen, X } from '@lucide/vue';
 import type { entities } from 'cherrypick-js';
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createChatSession } from './chat/session.js';
 import { chatSessionKey, incomingThreadKey } from './chat/keys.js';
 import { chatHeaderKey } from './chat/route-header.js';
-import { hasThreadSpace, maxThreads, rememberThread } from './chat/layout-model.js';
+import { hasThreadSpace, isLinkedTimeline, maxThreads, rememberThread } from './chat/layout-model.js';
 import type { ChatItem } from './chat/layout-model.js';
 import { chatLook, editWorkspace, ensureWorkspace, label, layoutError, motion, themeVars, threadItems, timelineItems, updateItem, workspace } from './chat/workspace.js';
 import { addTimeline } from './chat/items.js';
@@ -79,6 +81,7 @@ import Sidebar from './chat/Sidebar.vue';
 import LayoutEditor from './chat/LayoutEditor.vue';
 import ThreadChoice from './chat/ThreadChoice.vue';
 import TimelinePane from './chat/TimelinePane.vue';
+import LinkedTimelinePane from './chat/LinkedTimelinePane.vue';
 import { HK3_THEME_CONTEXT, hk3ThemeStyle } from '@/components/hataskey3/hk3-theme.js';
 import Hk3RightPane from '@/components/hataskey3/Hk3RightPane.vue';
 import { hataLookControlVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
@@ -88,6 +91,7 @@ import { mainRouter } from '@/router.js';
 import { isHatagoesPath } from '@/utility/hatagoes-navigation.js';
 import { DI } from '@/di.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
+import { concrntPagePostContextKey } from '@/utility/concrnt/post-interceptor.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
@@ -109,6 +113,7 @@ const target = useTemplateRef('target');
 const saveNotice = useTemplateRef('saveNotice');
 const routeHeader = useTemplateRef('routeHeader');
 const timeline = useTemplateRef('timeline');
+const linkedPane = useTemplateRef('linkedPane');
 const menuToggle = useTemplateRef('menuToggle');
 const widgetToggle = useTemplateRef('widgetToggle');
 const compact = ref(window.innerWidth < 880);
@@ -136,6 +141,7 @@ const current = computed(() => incoming.value
 	? threadItems.value.find(t => t.id === incoming.value?.id) ?? incoming.value
 	: transient.value ?? [...timelineItems.value, ...threadItems.value].find(t => t.id === activeId.value && !isDm(t)) ?? timelineItems.value[0]);
 const selected = computed(() => onHome.value ? current.value?.id ?? '' : routeThread.value);
+const linked = computed(() => isLinkedTimeline(selected.value) ? selected.value : null);
 const pendingSave = shallowRef<ChatItem | null>(null);
 const retryingSave = ref(false);
 const limitHint = i18n.tsx._hata._uiC.threadLimit({ count: String(maxThreads) });
@@ -148,6 +154,7 @@ watch(unsaved, (next, before) => {
 });
 watch(selected, id => {
 	if (pendingSave.value?.id !== id) pendingSave.value = null;
+	if (onHome.value && isLinkedTimeline(activeId.value) && activeId.value !== id) activeId.value = id;
 });
 const isConversation = computed(() => current.value?.id.startsWith('note:'));
 const scope = computed(() => current.value?.id || 'home');
@@ -168,6 +175,7 @@ const themeStyle = computed(() => {
 });
 provide(HK3_THEME_CONTEXT, themeStyle);
 provide(chatSessionKey, session);
+provide(concrntPagePostContextKey, () => !onHome.value);
 provide(incomingThreadKey, {
 	note(note) {
 		if (!$i || note.isHidden || note.userId === $i.id || path.value !== '/notes/' + note.id) return;
@@ -374,16 +382,16 @@ function options(ev: MouseEvent) {
 		const enabled = item[key] ?? fallback;
 		return { text, icon: enabled ? 'ti ti-checkbox' : 'ti ti-square', action: () => updateItem('timelines', item.id, { [key]: !enabled }).catch(() => {}) };
 	};
-	const configurable = !isConversation.value && item.id !== 'hatady';
+	const configurable = !isConversation.value && item.id !== 'hatady' && !isLinkedTimeline(item.id);
 	os.popupMenu([
 		...(configurable ? [
 			filter('withRenotes', copy.withRenotes, store.s.tl.filter.withRenotes),
-			...(item.id === 'media' ? [] : [filter('withReplies', i18n.ts.withReplies, !['local', 'social'].includes(item.id))]),
-			...(item.id === 'media' ? [] : [filter('onlyFiles', i18n.ts.withFiles, store.s.tl.filter.onlyFiles)]),
+			filter('withReplies', i18n.ts.withReplies, !['local', 'social'].includes(item.id)),
+			filter('onlyFiles', i18n.ts.withFiles, store.s.tl.filter.onlyFiles),
 			filter('hideBots', copy.hideBots, prefer.s['simpleUi.hideBotsInTimeline']),
 			filter('withSensitive', i18n.ts.withSensitive, store.s.tl.filter.withSensitive),
 			filter('formTop', copy.formTop, false),
-			...(['local', 'media'].includes(item.id) ? [] : [filter('localOnly', i18n.ts.localOnly, false)]),
+			...(item.id === 'local' ? [] : [filter('localOnly', i18n.ts.localOnly, false)]),
 			null,
 		] : []),
 		{ text: copy.addTimeline, icon: 'ti ti-plus', action: addTimeline },

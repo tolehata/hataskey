@@ -98,6 +98,16 @@ describe('redesigned preferences search index', () => {
 		}
 	});
 
+	test('OHTL・OLTL・CTL の検索から UI C のタイムライン編集に移動できる', () => {
+		const id = 'settings.control.ui-c.timelines';
+		expect(mergeRedesignedPreferenceSearchItems([], false).some(item => item.stableId === id)).toBe(false);
+		const items = mergeRedesignedPreferenceSearchItems([], true);
+		const catalog = buildSettingsCatalogV2([], items, undefined, settingsDestinationCatalogItemsV2());
+		for (const query of ['OHTL', 'OLTL', 'CTL']) {
+			expect(searchSettingsV2(catalog, query).results.some(result => result.stableId === id), query).toBe(true);
+		}
+	});
+
 	test('finds UI S display size as a device setting', () => {
 		const stableId = 'settings.control.device.hataskey-ui-s-display-size';
 		const merged = mergeRedesignedPreferenceSearchItems([]);

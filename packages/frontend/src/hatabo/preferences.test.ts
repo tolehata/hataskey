@@ -9,7 +9,7 @@ import { setTimelineOrderUi } from '@/utility/hataskey-timeline-order.js';
 import { parse } from './core.js';
 import { preferences, settings } from './settings.js';
 import type { ResolveContext } from './types.js';
-import { importChatLayout, timelinePatch } from '@/ui/chat/layout-model.js';
+import { importChatLayout, isLinkedTimeline, timelinePatch } from '@/ui/chat/layout-model.js';
 import type { ChatLayout } from '@/ui/chat/layout-model.js';
 
 const { state, user, setTheme, save } = vi.hoisted(() => ({
@@ -49,11 +49,17 @@ vi.mock('@/utility/intl-string.js', () => ({ initIntlString: vi.fn(), compareStr
 vi.mock('@/utility/inapp-search.js', () => ({ genSearchIndexes: () => [] }));
 vi.mock('search-index:settings', () => ({ searchIndexes: [] }));
 vi.mock('search-index-v2:settings', () => ({ settingsControlSearchIndexV2: [] }));
+
+// この端末では外部連携なし。レイアウトに保存された未接続の行は、表示中の件数に含めない。
+function allowedTimeline(item: { id: string }) {
+	return item.id !== 'global' && !isLinkedTimeline(item.id);
+}
+
 vi.mock('@/ui/chat/workspace.js', () => ({
 	workspace: state, ensureWorkspace: vi.fn(), editWorkspace: save, icon: () => 'ti ti-home', label: (t: { id: string }) => t.id,
 	menuItems: { get value() { return state.value!.menu.filter(t => t.visible); } },
-	timelineItems: { get value() { return state.value!.timelines.filter(t => t.visible); } },
-	allowedMenu: () => true, allowedTimeline: (t: { id: string }) => t.id !== 'global',
+	timelineItems: { get value() { return state.value!.timelines.filter(t => t.visible && allowedTimeline(t)); } },
+	allowedMenu: () => true, allowedTimeline,
 	chatTheme: { value: 'night' }, loadTheme: vi.fn(), saveTheme: setTheme,
 }));
 
