@@ -54,10 +54,10 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function mount(): void {
+function mount(props: Record<string, unknown> = {}): void {
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(SetSearch, { onSelect: select }) });
+	const app = createApp({ render: () => h(SetSearch, { onSelect: select, ...props }, { default: () => h('p', { 'data-idle': '' }) }) });
 	const changer = createSettingChanger();
 	change = vi.fn(changer.change);
 	app.provide(settingChangerKey, { ...changer, change });
@@ -400,5 +400,58 @@ describe('日本語の入力', () => {
 		await vi.waitFor(() => expect(keys()).not.toContain(key));
 		await settle();
 		expect(focused()).toBe(input());
+	});
+});
+
+describe('HATabo に送る', () => {
+	const send = vi.fn<(text: string) => void>();
+	beforeEach(async () => {
+		send.mockClear();
+		unmount();
+		mount({ hatabo: true, onSend: send });
+		await settle();
+		input().focus();
+	});
+
+	test('Enter on the field sends to HATabo, Enter on a hit selects it', async () => {
+		await type('  リノート ');
+		expect(press('Enter').defaultPrevented).toBe(true);
+		expect(send.mock.calls).toEqual([['リノート']]);
+		expect(select).not.toHaveBeenCalled();
+		// 候補へ移ってからの Enter は、その行のボタンのもの
+		press('ArrowDown');
+		expect(press('Enter').defaultPrevented).toBe(false);
+		expect(send).toHaveBeenCalledTimes(1);
+		// 送るボタンも同じ
+		input().focus();
+		root.querySelector<HTMLButtonElement>('button[aria-label="送信"]')!.click();
+		expect(send).toHaveBeenCalledTimes(2);
+		// 空のまま送らない
+		await type(' ');
+		press('Enter');
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	test('no hits say that sending asks HATabo', async () => {
+		expect(input().placeholder).toBe('設定を検索、または変更を依頼');
+		expect(input().getAttribute('aria-label')).toBe('設定を検索、または HATabo に依頼');
+		expect(input().getAttribute('enterkeyhint')).toBe('send');
+		await type('ありえない語');
+		expect(status()).toBe('送信すると、HATabo に依頼できます');
+		unmount();
+		mount();
+		await settle();
+		await type('ありえない語');
+		expect(status()).toBe('一致する設定がありません');
+		expect(root.querySelector('button[aria-label="送信"]')).toBeNull();
+	});
+
+	test('the idle slot shows only while the field is empty', async () => {
+		const idle = () => root.querySelector<HTMLElement>('[data-idle]')!.parentElement!;
+		expect(idle().style.display).toBe('');
+		await type('リノート');
+		expect(idle().style.display).toBe('none');
+		await type('');
+		expect(idle().style.display).toBe('');
 	});
 });

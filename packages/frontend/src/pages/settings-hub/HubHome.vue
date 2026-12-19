@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root">
 	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
-	<SetSearch :class="$style.search" @select="def => emit('select', def)"/>
+	<HubHatabo :class="$style.search" @select="def => emit('select', def)"/>
 	<!-- 案内の帯は、メール・自動バックアップ・テーマの統合の 3 つまで -->
 	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice="email" @click="emit('go', hubPath('account', 'security', 'email'))">
 		<i class="ti ti-mail-exclamation" aria-hidden="true"></i><span>{{ i18n.ts._hata._settingsHub._frame.emailMissing }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i>
@@ -75,11 +75,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref, useId } from 'vue';
 import HubHeading from './HubHeading.vue';
+import HubHatabo from './HubHatabo.vue';
 import HubQuick from './HubQuick.vue';
 import HubRecent from './HubRecent.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingDef } from '@/settings/types.js';
-import SetSearch from '@/components/settings-hub/SetSearch.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';

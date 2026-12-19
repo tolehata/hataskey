@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- 設定の検索の欄と結果。ホームでは本文に、ほかのページでは板の中に置く -->
+<!-- 設定の検索の欄と結果。ホームでは本文に、ほかのページでは板の中に置く。hatabo では、欄で Enter を押すと HATabo に送る -->
 <template>
 <div ref="rootEl" role="search" :class="$style.root" @keydown="onKeydown">
 	<div :class="$style.field">
@@ -13,19 +13,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			type="text"
 			:class="$style.input"
 			:value="text"
-			:placeholder="copy.title"
-			:aria-label="copy.title"
-			maxlength="100"
+			:placeholder="hatabo ? copy.ask : copy.title"
+			:aria-label="hatabo ? copy.askLabel : copy.title"
+			:maxlength="hatabo ? 200 : 100"
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
-			enterkeyhint="search"
+			:enterkeyhint="hatabo ? 'send' : 'search'"
 			@input="onInput"
 			@compositionend="read(null)"
 		>
+		<button v-if="hatabo" type="button" class="_button" :class="$style.send" :disabled="text.trim() === ''" :aria-label="i18n.ts.send" :title="i18n.ts.send" @click="submit"><i class="ti ti-arrow-up" aria-hidden="true"></i></button>
 	</div>
 	<!-- 読み上げの場所は先に置いておく。件数は「すべての結果」にも出るので、読み上げだけ -->
-	<p role="status" :class="[$style.status, hits.length > 0 ? $style.unseen : !missing && $style.empty]">{{ hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : missing ? copy.none : '' }}</p>
+	<p role="status" :class="[$style.status, hits.length > 0 ? $style.unseen : !missing && $style.empty]">{{ hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : missing ? hatabo ? copy.sendHint : copy.none : '' }}</p>
 	<div v-if="hits.length > 0" :class="[$style.results, inPanel && $style.scroll]">
 		<ul :class="$style.list">
 			<SetHitRow v-for="hit in shown" :key="hit.def.key" :hit="hit" @select="def => emit('select', def)"/>
@@ -33,6 +34,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button v-if="shown.length < hits.length" type="button" class="_button" :class="$style.more" data-hit-stop @click="showAll">
 			{{ i18n.tsx._hata._settingsHub._search.all({ n: String(hits.length) }) }}<i class="ti ti-chevron-down" aria-hidden="true"></i>
 		</button>
+	</div>
+	<!-- 欄が空の間に出す物（簡易トグル・最近使用した設定・HATabo の会話）。会話は消さずに残すので、隠すだけにする -->
+	<div v-if="$slots.default" v-show="text.trim() === ''" :class="[$style.idle, inPanel && $style.scroll]" data-search-idle>
+		<slot/>
 	</div>
 </div>
 </template>
@@ -49,14 +54,18 @@ import { loadUiC } from '@/settings/v-store.js';
 /** 入力中に出す候補の数 */
 const LIMIT = 5;
 
-defineProps<{
+const props = defineProps<{
 	/** 高さに限りのある板の中。結果だけをスクロールさせる */
 	inPanel?: boolean;
+	/** HATabo に送れる。欄で Enter を押すと send を出す。使えない人には渡さない */
+	hatabo?: boolean;
 }>();
 
 const emit = defineEmits<{
 	/** 項目へ移る */
 	select: [def: SettingDef];
+	/** HATabo に送る。欄を空にするのは、受け付けた親 */
+	send: [text: string];
 }>();
 
 const copy = i18n.ts._hata._settingsHub._search;
@@ -120,6 +129,36 @@ async function showAll(): Promise<void> {
 	rootEl.value?.querySelectorAll<HTMLElement>('[data-hit-stop]')[LIMIT]?.focus();
 }
 
+/** 欄の字を HATabo に送る。空なら送らない */
+function submit(): boolean {
+	const message = text.value.trim();
+	if (message === '') return false;
+	emit('send', message);
+	return true;
+}
+
+/** 欄を空にする */
+function clear(): void {
+	text.value = '';
+	if (inputEl.value != null) inputEl.value.value = '';
+	search('');
+}
+
+/** 欄に字を入れて、続きを打てるようにする（HATabo の会話の「編集」） */
+function fill(message: string): void {
+	text.value = message;
+	if (inputEl.value != null) inputEl.value.value = message;
+	search(message.trim());
+	inputEl.value?.focus();
+}
+
+defineExpose({
+	clear,
+	fill,
+	focus: () => inputEl.value?.focus(),
+	isEmpty: () => text.value.trim() === '',
+});
+
 function onKeydown(ev: KeyboardEvent): void {
 	// 変換中のキーは、変換のもの（Safari は、決めた Enter の isComposing が false で、keyCode が 229）
 	if (ev.isComposing || ev.keyCode === 229 || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
@@ -134,8 +173,12 @@ function onKeydown(ev: KeyboardEvent): void {
 		if (to < -1 || stops.length === 0) return;
 		(to === -1 ? input : stops[Math.min(to, stops.length - 1)]).focus();
 	} else if (ev.key === 'Enter' && target === input) {
-		if (hits.value.length === 0) return;
-		emit('select', hits.value[0].def);
+		if (props.hatabo) {
+			if (!submit()) return;
+		} else {
+			if (hits.value.length === 0) return;
+			emit('select', hits.value[0].def);
+		}
 	} else if (ev.key === 'Escape' && text.value !== '') {
 		text.value = '';
 		search('');
@@ -200,6 +243,37 @@ function onKeydown(ev: KeyboardEvent): void {
 		border-color: var(--hl-accent);
 		box-shadow: inset 0 0 0 1px var(--hl-accent);
 	}
+}
+
+.send {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 18px;
+	background: var(--hl-accent-fill);
+	color: var(--hl-on-accent);
+	font-size: 18px;
+
+	&:disabled {
+		background: var(--hl-panel2);
+		color: var(--hl-muted);
+	}
+}
+
+.field:has(.send) .input {
+	padding-right: 50px;
+}
+
+.idle {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+	min-height: 0;
+	margin-top: 14px;
 }
 
 .status {

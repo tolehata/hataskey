@@ -3,24 +3,34 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- どのページからでも開ける検索の板。外側の膜を押すと閉じる。閉じるボタンは、開いたボタン（HubSearchButton）が兼ねる -->
+<!-- どのページからでも開ける検索と HATabo の板。外側の膜を押すと閉じる。閉じるボタンは、開いたボタン（HubSearchButton）が兼ねる。スマホの形では下から出るシートにする -->
 <template>
 <div :class="$style.veil" @click="emit('close')"></div>
 <!-- 板の空いた所を押しても、フォーカスが板の外へ出ないように tabindex を付ける -->
-<div ref="panelEl" role="dialog" tabindex="-1" :class="$style.panel" :aria-label="i18n.ts._hata._settingsHub._search.title">
-	<SetSearch inPanel :class="$style.search" @select="def => emit('select', def)"/>
+<div ref="panelEl" role="dialog" tabindex="-1" :class="$style.panel" :aria-label="canUse ? copy.panel : copy.title">
+	<HubHatabo inPanel :class="$style.search" @select="def => emit('select', def)">
+		<HubQuick/>
+		<HubRecent @select="def => emit('select', def)"/>
+	</HubHatabo>
 </div>
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue';
+import HubHatabo from './HubHatabo.vue';
+import HubQuick from './HubQuick.vue';
+import HubRecent from './HubRecent.vue';
 import type { SettingDef } from '@/settings/types.js';
-import SetSearch from '@/components/settings-hub/SetSearch.vue';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 
 const emit = defineEmits<{
 	select: [def: SettingDef];
 	close: [];
 }>();
+
+const copy = i18n.ts._hata._settingsHub._search;
+const canUse = computed(() => $i?.policies.canUseHatabo === true);
 </script>
 
 <style lang="scss" module>
@@ -80,13 +90,26 @@ const emit = defineEmits<{
 		background: rgba(0, 0, 0, .18);
 	}
 
+	// 下から出るシート。帯（--st-tray）があれば、その上に出す
 	.panel {
 		--st-panel-top: #{hub.$bar};
 
-		right: 10px;
-		left: 10px;
+		top: auto;
+		right: 0;
+		bottom: var(--st-tray);
+		left: 0;
 		width: auto;
-		transform-origin: 100% 0;
+		max-height: calc(100% - var(--st-panel-top) - 8px - var(--st-tray));
+		padding-bottom: 16px;
+		border-bottom: none;
+		border-radius: 26px 26px 0 0;
+		animation-name: sheet;
+	}
+}
+
+@keyframes sheet {
+	from {
+		translate: 0 100%;
 	}
 }
 

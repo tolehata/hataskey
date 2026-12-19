@@ -62126,6 +62126,38 @@ export interface Locale extends ILocale {
             };
             "_search": {
                 /**
+                 * 検索と HATabo を開く
+                 */
+                "open": string;
+                /**
+                 * 検索・HATabo
+                 */
+                "short": string;
+                /**
+                 * 検索と HATabo
+                 */
+                "panel": string;
+                /**
+                 * 設定を検索、または変更を依頼
+                 */
+                "ask": string;
+                /**
+                 * 設定を検索、または HATabo に依頼
+                 */
+                "askLabel": string;
+                /**
+                 * 送信すると、HATabo に依頼できます
+                 */
+                "sendHint": string;
+                /**
+                 * HATabo のページで、初回の同意を済ませてください。
+                 */
+                "consent": string;
+                /**
+                 * HATabo を開く
+                 */
+                "openHatabo": string;
+                /**
                  * 設定を検索
                  */
                 "title": string;

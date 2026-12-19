@@ -40,7 +40,7 @@ vi.mock('@/theme/theme-moved.js', async () => {
 	state.moved = ref(false);
 	return { themeMoved: state.moved };
 });
-vi.mock('@/components/settings-hub/SetSearch.vue', () => ({ default: { render: () => null } }));
+vi.mock('./HubHatabo.vue', () => ({ default: { render: () => null } }));
 vi.mock('./HubHeading.vue', () => ({ default: { render: () => null } }));
 vi.mock('./HubRecent.vue', async () => {
 	const { h } = await import('vue');
