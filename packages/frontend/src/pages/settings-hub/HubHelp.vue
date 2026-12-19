@@ -21,13 +21,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</figure>
 	</div>
 	<p :class="$style.sentence">{{ def.help?.sentence }}</p>
-	<small v-if="def.origin != null" :class="$style.origin"><i :class="def.origin === 'cherrypick' ? 'ti ti-cherry' : 'ti ti-flag'" aria-hidden="true"></i>{{ copy[def.origin] }}</small>
+	<small v-if="def.origin != null" :class="$style.origin"><i v-if="def.origin === 'cherrypick'" class="ti ti-cherry" aria-hidden="true"></i><HataAppLogo v-else app="hataskey" :size="16"/><HubBrandText :text="copy[def.origin]"/></small>
 </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, inject, onMounted, ref, useTemplateRef } from 'vue';
 import HelpSample from './help/HelpSample.vue';
+import HataAppLogo from '@/components/HataAppLogo.vue';
+import HubBrandText from '@/components/settings-hub/HubBrandText.vue';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
 import { settingChangerKey } from '@/settings/change.js';

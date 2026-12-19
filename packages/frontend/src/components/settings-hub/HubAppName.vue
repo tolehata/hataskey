@@ -3,18 +3,18 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- アプリの名前を、そのアプリのロゴの字（Righteous）で出す。後ろ半分の色は、アプリの色を今の文字の色に寄せる -->
+<!-- アプリ・Hataskey・HATabo の名前を、そのアプリのロゴの字（Righteous）で出す。後ろ半分の色は、アプリの色を今の文字の色に寄せる -->
 <template>
 <span :class="$style.name" :data-app-name="app">{{ parts.head }}<b>{{ parts.tail }}</b></span>
 </template>
 
 <script lang="ts" setup>
 import { computed } from 'vue';
-import { hataAppNames } from '@/utility/hata-app-brand.js';
-import type { HataApp } from '@/utility/hata-app-brand.js';
+import { hataBrandNames } from '@/utility/hata-app-brand.js';
+import type { HataBrand } from '@/utility/hata-app-brand.js';
 
-const props = defineProps<{ app: HataApp }>();
-const parts = computed(() => hataAppNames[props.app]);
+const props = defineProps<{ app: HataBrand }>();
+const parts = computed(() => hataBrandNames[props.app]);
 </script>
 
 <style lang="scss" module>
@@ -41,6 +41,8 @@ const parts = computed(() => hataAppNames[props.app]);
 	&[data-app-name='hatask'] { --app-name-tail: color-mix(in oklab, #8a6200 88%, currentColor); }
 	&[data-app-name='hatady'] { --app-name-tail: color-mix(in oklab, #1d7457 88%, currentColor); }
 	&[data-app-name='hatafeed'] { --app-name-tail: color-mix(in oklab, #2c64a0 88%, currentColor); }
+	&[data-app-name='hataskey'] { --app-name-tail: color-mix(in oklab, #c23a62 80%, currentColor); }
+	&[data-app-name='hatabo'] { --app-name-tail: color-mix(in oklab, #9c4a1c 85%, currentColor); }
 }
 
 /* 選んでいるタブや暗い地では、色を付けずに字の色のまま */

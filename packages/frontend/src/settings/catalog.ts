@@ -36,7 +36,7 @@ import { uiCategory } from './pages/ui.js';
 import { isSame } from './same.js';
 import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
-import type { HataApp } from '@/utility/hata-app-brand.js';
+import type { HataBrand } from '@/utility/hata-app-brand.js';
 
 export { allUis, currentUiId, isUiAvailable, uiName };
 
@@ -59,8 +59,8 @@ export type SettingPage = {
 	label: string;
 	icon: string;
 	origin?: 'hataskey' | 'cherrypick';
-	/** アプリのページ。タブの名前を、そのアプリのロゴの字で出す */
-	app?: HataApp;
+	/** アプリと Hataskey のページ。タブの名前を、ロゴの字で出す。Hataskey は絵もロゴにする */
+	app?: HataBrand;
 	groups: SettingGroup[];
 	/** ページの頭に出す見本 */
 	scene?: SettingSceneId;

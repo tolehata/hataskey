@@ -207,7 +207,7 @@ const media: SettingPage = {
 };
 
 const hata: SettingPage = {
-	path: 'timeline/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'arrival',
+	path: 'timeline/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'arrival',
 	groups: [{
 		rows: [{
 			as: 'pictures', key: 'newNoteAnim', label: short.newNoteAnim, art: {

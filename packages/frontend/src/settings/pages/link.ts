@@ -80,7 +80,7 @@ async function loadHata(): Promise<void> {
 }
 
 const hata: SettingPage = {
-	path: 'link/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'linkHata',
+	path: 'link/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'linkHata',
 	onShown: loadHata,
 	groups: [{
 		title: groups.external,

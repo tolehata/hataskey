@@ -102,7 +102,7 @@ const form: SettingPage = {
 };
 
 const hata: SettingPage = {
-	path: 'post/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'postForm',
+	path: 'post/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'postForm',
 	groups: [{
 		title: groups.buttons,
 		rows: [{

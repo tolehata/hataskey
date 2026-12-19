@@ -222,7 +222,7 @@ export async function loadHata(): Promise<void> {
 export const MOOD_ICONS = Object.fromEntries(HATASK_MOOD_REMINDER_TIMES.map((time, i) => [time, ['ti ti-sunrise', 'ti ti-sun', 'ti ti-sunset-2', 'ti ti-moon'][i]]));
 
 const hata: SettingPage = {
-	path: 'notify/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'hata',
+	path: 'notify/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'hata',
 	// Hatask・地震・マスコット・コンカレントの設定は、サーバーや端末のストレージに聞く
 	onShown: loadHata,
 	groups: [{

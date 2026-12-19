@@ -128,7 +128,7 @@ const effect: SettingPage = {
 };
 
 const hata: SettingPage = {
-	path: 'look/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'glass',
+	path: 'look/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'glass',
 	groups: [{
 		rows: [{
 			as: 'chips', key: 'bgAt', icon: 'ti ti-photo', label: short.bgAt, icons: {

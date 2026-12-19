@@ -130,6 +130,25 @@ describe('「？」の板', () => {
 		expect(dialog.querySelector('p')!.textContent).toBe('引用を、リノートと分けて表示します。');
 	});
 
+	test('the origin line shows the Hataskey logo and its name in the wordmark, CherryPick keeps its icon', async () => {
+		const hata = settingDefs.get('separateQuote')!;
+		const def = withHelp('separateQuote', { sentence: 'x。', sample: 'none' });
+		(def as { origin?: SettingDef['origin'] }).origin = 'hataskey';
+		onTestFinished(() => { (def as { origin?: SettingDef['origin'] }).origin = hata.origin; });
+		mount(HubHelp, { def, anchor: window.document.body });
+		await settle();
+		const origin = root.querySelector<HTMLElement>('small')!;
+		expect(origin.querySelector('[data-app="hataskey"]')).not.toBeNull();
+		expect(origin.querySelector('.ti-flag')).toBeNull();
+		expect(origin.querySelector('[data-app-name="hataskey"]')!.textContent).toBe('Hataskey');
+		expect(origin.textContent!.trim()).toBe('Hataskey の機能');
+		unmount();
+		(def as { origin?: SettingDef['origin'] }).origin = 'cherrypick';
+		mount(HubHelp, { def, anchor: window.document.body });
+		await settle();
+		expect(root.querySelector('small .ti-cherry')).not.toBeNull();
+	});
+
 	test('labels override the off and on captions', async () => {
 		const def = withHelp('separateQuote', { sentence: 'x。', labels: ['なし', '5秒'], sample: 'none' });
 		mount(HubHelp, { def, anchor: window.document.body });

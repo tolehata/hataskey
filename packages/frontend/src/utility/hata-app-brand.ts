@@ -10,6 +10,15 @@ export const hataAppNames: Record<HataApp, { head: string; tail: string }> = {
 	hataigo: { head: 'Hata', tail: 'Igo' },
 };
 
+/** アプリに加え、Hataskey そのものと HATabo。ロゴと名前の字にだけ使い、メニューのアプリには入れない */
+export type HataBrand = HataApp | 'hataskey' | 'hatabo';
+
+export const hataBrandNames: Record<HataBrand, { head: string; tail: string }> = {
+	...hataAppNames,
+	hataskey: { head: 'Hatas', tail: 'key' },
+	hatabo: { head: 'HATa', tail: 'bo' },
+};
+
 const legacyMenuIcons: Record<HataApp, readonly string[]> = {
 	hatagoes: ['ti ti-sparkles'],
 	hatask: ['ti ti-eye', 'ti ti-layout-dashboard', 'ti ti-checklist'],

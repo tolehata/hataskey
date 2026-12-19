@@ -21,4 +21,14 @@ describe('HubAppName', () => {
 		const source = readFileSync(resolve(process.cwd(), 'src/components/settings-hub/HubAppName.vue'), 'utf8');
 		expect(source).toContain("'HataAppRighteous'");
 	});
+
+	test.each([['hataskey', 'Hataskey', 'key'], ['hatabo', 'HATabo', 'bo']])('%s is shown in the wordmark too', (brand, whole, tail) => {
+		const root = window.document.createElement('div');
+		const app = createApp({ render: () => h(HubAppName, { app: brand as never }) });
+		app.mount(root);
+		const name = root.querySelector(`[data-app-name="${brand}"]`)!;
+		expect(name.textContent).toBe(whole);
+		expect(name.querySelector('b')!.textContent).toBe(tail);
+		app.unmount();
+	});
 });

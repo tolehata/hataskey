@@ -135,7 +135,7 @@ const manage: SettingPage = {
 const badges = i18n.ts._hata._profileBadges;
 
 const hata: SettingPage = {
-	path: 'account/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'badges',
+	path: 'account/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'badges',
 	groups: [{
 		rows: [{ as: 'links', items: [{ key: 'noteCharm', icon: 'ti ti-sparkles' }] }],
 	}, {

@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:aria-current="item === page ? 'page' : undefined"
 					@click="emit('go', hubPath(category.id, item.path.split('/')[1]))"
 				>
-					<i :class="item.icon" aria-hidden="true"></i><span><HubAppName v-if="item.app != null" :app="item.app"/><template v-else>{{ item.label }}</template></span>
+					<HataAppLogo v-if="item.app === 'hataskey'" app="hataskey" :size="22" :class="$style.logo"/><i v-else :class="item.icon" aria-hidden="true"></i><span><HubAppName v-if="item.app != null" :app="item.app"/><template v-else>{{ item.label }}</template></span>
 				</button>
 			</div>
 		</nav>
@@ -56,6 +56,7 @@ import type { HataLookInput } from '@/utility/hata-look.js'; // 旗鯖fork(2026-
 import SetRows from '@/components/settings-hub/SetRows.vue';
 import SetUiCards from '@/components/settings-hub/SetUiCards.vue';
 import HubAppName from '@/components/settings-hub/HubAppName.vue';
+import HataAppLogo from '@/components/HataAppLogo.vue';
 import { i18n } from '@/i18n.js';
 import { allUis, currentUiId, groupsFor, hasShownRows, isPageShown, isUiAvailable, uiName } from '@/settings/catalog.js';
 import { loadUiC } from '@/settings/v-store.js';
@@ -220,6 +221,10 @@ watch(() => props.page, () => {
 
 	> i {
 		font-size: 18px;
+	}
+
+	> .logo {
+		margin-left: -2px;
 	}
 }
 
