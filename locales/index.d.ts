@@ -62260,6 +62260,10 @@ export interface Locale extends ILocale {
                  */
                 "openHatabo": string;
                 /**
+                 * HATabo について
+                 */
+                "about": string;
+                /**
                  * 設定を検索
                  */
                 "title": string;

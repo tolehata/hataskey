@@ -15968,6 +15968,7 @@ _hata:
       sendHint: "Send to ask HATabo"
       consent: "Please give your first-time consent on the HATabo page."
       openHatabo: "Open HATabo"
+      about: "About HATabo"
       title: "Search settings"
       all: "All results ({n})"
       count: "Results: {n}"

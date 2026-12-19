@@ -15501,6 +15501,7 @@ _hata:
       sendHint: "送出即可請 HATabo 處理"
       consent: "請先在 HATabo 頁面完成首次同意。"
       openHatabo: "開啟 HATabo"
+      about: "關於 HATabo"
       title: "搜尋設定"
       all: "所有結果（{n}項）"
       count: "{n}項"

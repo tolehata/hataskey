@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<p v-else-if="error" role="alert" :class="$style.notice">{{ error }}</p>
 	<HataboLog v-if="consent" compact motion :conversation="conversation" :input="input" :only="sentHere"/>
 	<p v-if="consent && mode" :class="$style.mode" data-hatabo-mode>
-		<span>{{ hatabo.mode }}</span><b>{{ mode === 'auto' ? hatabo.auto : hatabo.approval }}</b><span :class="$style.note">{{ hatabo.notAI }}</span>
+		<span>{{ hatabo.mode }}</span><b>{{ mode === 'auto' ? hatabo.auto : hatabo.approval }}</b>
 	</p>
 </div>
 </template>
@@ -102,6 +102,8 @@ function openPage(): void {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
 	min-width: 0;
+	// 欄の顔の右から始める（モックの形）
+	margin-left: calc(var(--hf, 0px) + 12px);
 }
 
 .notice {
@@ -150,10 +152,5 @@ function openPage(): void {
 		color: var(--hl-text);
 		font-weight: 600;
 	}
-}
-
-.note {
-	margin-left: auto;
-	color: var(--hl-muted);
 }
 </style>

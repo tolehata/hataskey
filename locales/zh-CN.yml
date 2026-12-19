@@ -15414,6 +15414,7 @@ _hata:
       sendHint: "发送即可请 HATabo 处理"
       consent: "请先在 HATabo 页面完成首次同意。"
       openHatabo: "打开 HATabo"
+      about: "关于 HATabo"
       title: "搜索设置"
       all: "全部结果（{n}项）"
       count: "{n}项"

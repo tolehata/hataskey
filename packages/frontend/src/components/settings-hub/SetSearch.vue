@@ -5,26 +5,43 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 設定の検索の欄と結果。ホームでは本文に、ほかのページでは板の中に置く。hatabo では、欄で Enter を押すと HATabo に送る -->
 <template>
-<div ref="rootEl" role="search" :class="$style.root" @keydown="onKeydown">
+<div ref="rootEl" role="search" :class="[$style.root, hatabo && $style.hatabo, hatabo && !inPanel && $style.card]" @keydown="onKeydown">
 	<div :class="$style.field">
-		<i class="ti ti-search" aria-hidden="true"></i>
-		<input
-			ref="inputEl"
-			type="text"
-			:class="$style.input"
-			:value="text"
-			:placeholder="hatabo ? copy.ask : copy.title"
-			:aria-label="hatabo ? copy.askLabel : copy.title"
-			:maxlength="hatabo ? 200 : 100"
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			:enterkeyhint="hatabo ? 'send' : 'search'"
-			@input="onInput"
-			@compositionend="read(null)"
-		>
+		<!-- HATabo に送れるときは、HATabo の顔と欄と送るボタンを並べる。注記は「i」のボタンにしまう -->
+		<span v-if="hatabo" :class="$style.face" data-hub-face><HataAppLogo app="hatabo" :size="52"/></span>
+		<i v-else class="ti ti-search" aria-hidden="true"></i>
+		<span :class="$style.pill" data-hub-pill>
+			<input
+				ref="inputEl"
+				type="text"
+				:class="$style.input"
+				:value="text"
+				:placeholder="hatabo ? copy.ask : copy.title"
+				:aria-label="hatabo ? copy.askLabel : copy.title"
+				:maxlength="hatabo ? 200 : 100"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+				:enterkeyhint="hatabo ? 'send' : 'search'"
+				@input="onInput"
+				@compositionend="read(null)"
+			>
+			<button
+				v-if="hatabo"
+				ref="aboutEl"
+				type="button"
+				class="_button"
+				:class="$style.about"
+				:aria-expanded="aboutOpen"
+				:aria-controls="aboutId"
+				:aria-label="copy.about"
+				:title="aboutOpen ? i18n.ts.close : copy.about"
+				@click="aboutOpen = !aboutOpen"
+			><i :class="aboutOpen ? 'ti ti-x' : 'ti ti-info-circle'" aria-hidden="true"></i></button>
+		</span>
 		<button v-if="hatabo" type="button" class="_button" :class="$style.send" :disabled="text.trim() === ''" :aria-label="i18n.ts.send" :title="i18n.ts.send" @click="submit"><i class="ti ti-arrow-up" aria-hidden="true"></i></button>
 	</div>
+	<p v-if="hatabo && aboutOpen" :id="aboutId" ref="aboutNoteEl" :class="$style.aboutNote">{{ hataboCopy.notAI }}{{ hataboCopy.limitedScope }}</p>
 	<!-- 読み上げの場所は先に置いておく。件数は「すべての結果」にも出るので、読み上げだけ -->
 	<p role="status" :class="[$style.status, hits.length > 0 ? $style.unseen : !missing && $style.empty]">{{ hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : missing ? hatabo ? copy.sendHint : copy.none : '' }}</p>
 	<div v-if="hits.length > 0" :class="[$style.results, inPanel && $style.scroll]">
@@ -43,8 +60,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import SetHitRow from './SetHitRow.vue';
+import HataAppLogo from '@/components/HataAppLogo.vue';
 import type { SettingHit } from '@/settings/search.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
@@ -69,8 +87,27 @@ const emit = defineEmits<{
 }>();
 
 const copy = i18n.ts._hata._settingsHub._search;
+const hataboCopy = i18n.ts._hata._hatabo;
 const rootEl = useTemplateRef('rootEl');
 const inputEl = useTemplateRef('inputEl');
+const aboutEl = useTemplateRef('aboutEl');
+const aboutNoteEl = useTemplateRef('aboutNoteEl');
+/** 「AIではありません」の注記を開いているか */
+const aboutOpen = ref(false);
+const aboutId = useId();
+
+// 注記は、外を押すと閉じる
+function onOutside(ev: PointerEvent): void {
+	const target = ev.target as Node | null;
+	if (target != null && (aboutEl.value?.contains(target) || aboutNoteEl.value?.contains(target))) return;
+	aboutOpen.value = false;
+}
+
+watch(aboutOpen, open => {
+	if (open) window.document.addEventListener('pointerdown', onOutside, true);
+	else window.document.removeEventListener('pointerdown', onOutside, true);
+});
+onBeforeUnmount(() => window.document.removeEventListener('pointerdown', onOutside, true));
 /** 欄の字 */
 const text = ref('');
 /** 探している字 */
@@ -162,6 +199,13 @@ defineExpose({
 function onKeydown(ev: KeyboardEvent): void {
 	// 変換中のキーは、変換のもの（Safari は、決めた Enter の isComposing が false で、keyCode が 229）
 	if (ev.isComposing || ev.keyCode === 229 || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+	// 注記を開いているときの Esc は、注記だけを閉じる（板は閉じない）
+	if (ev.key === 'Escape' && aboutOpen.value) {
+		aboutOpen.value = false;
+		ev.preventDefault();
+		ev.stopPropagation();
+		return;
+	}
 	const input = inputEl.value;
 	if (input == null) return;
 	const target = ev.target as HTMLElement;
@@ -202,10 +246,32 @@ function onKeydown(ev: KeyboardEvent): void {
 	min-height: 0;
 }
 
+// HATabo に送れる欄。顔の幅（--hf）だけ、会話と注記を右へ寄せる
+.hatabo {
+	--hf: 52px;
+
+	@include hub.phone {
+		--hf: 44px;
+	}
+}
+
+// ホームの本文では 1 枚のカードにする。板の中では、板がカード
+.card {
+	padding: 16px;
+	border-radius: 22px;
+	background: var(--hl-panel);
+
+	@include hub.phone {
+		padding: 12px;
+	}
+}
+
 .field {
 	position: relative;
 	flex: none;
 	display: flex;
+	align-items: center;
+	gap: 12px;
 
 	> i {
 		position: absolute;
@@ -218,6 +284,25 @@ function onKeydown(ev: KeyboardEvent): void {
 		font-size: 19px;
 		pointer-events: none;
 	}
+}
+
+.face {
+	flex: none;
+	width: var(--hf);
+	height: var(--hf);
+
+	> :global([data-hata-app-logo]) {
+		width: 100% !important;
+		height: 100% !important;
+		border-radius: 27%;
+	}
+}
+
+.pill {
+	position: relative;
+	flex: 1;
+	display: flex;
+	min-width: 0;
 }
 
 .input {
@@ -245,7 +330,14 @@ function onKeydown(ev: KeyboardEvent): void {
 	}
 }
 
-.send {
+.hatabo .input {
+	padding: 0 48px 0 18px;
+}
+
+// 「i」のボタン。開いている間は × になる
+.about {
+	@include hub.control;
+
 	position: absolute;
 	top: 6px;
 	right: 6px;
@@ -254,9 +346,28 @@ function onKeydown(ev: KeyboardEvent): void {
 	width: 36px;
 	height: 36px;
 	border-radius: 18px;
+	color: var(--hl-muted);
+	font-size: 19px;
+
+	&:hover,
+	&[aria-expanded='true'] {
+		background: var(--hl-panel2);
+		color: var(--hl-text);
+	}
+}
+
+.send {
+	@include hub.control;
+
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
 	background: var(--hl-accent-fill);
 	color: var(--hl-on-accent);
-	font-size: 18px;
+	font-size: 21px;
 
 	&:disabled {
 		background: var(--hl-panel2);
@@ -264,8 +375,15 @@ function onKeydown(ev: KeyboardEvent): void {
 	}
 }
 
-.field:has(.send) .input {
-	padding-right: 50px;
+.aboutNote {
+	flex: none;
+	margin: 10px 0 0 calc(var(--hf) + 12px);
+	color: var(--hl-sub);
+	font-size: 12px;
+	line-height: 1.6;
+	word-break: auto-phrase;
+	line-break: strict;
+	text-wrap: pretty;
 }
 
 .idle {

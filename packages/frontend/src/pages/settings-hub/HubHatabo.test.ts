@@ -189,6 +189,8 @@ describe('検索と HATabo の板', () => {
 		// 動作モードは読むだけ
 		expect(root.querySelector('[data-hatabo-mode]')!.textContent).toContain('承認');
 		expect(root.querySelector('[data-hatabo-mode] button, [data-hatabo-mode] [role="radio"]')).toBeNull();
+		// 「AIではありません」の注記は、欄の「i」のボタンに入れたので、ここには出さない
+		expect(root.querySelector('[data-hatabo-mode]')!.textContent).not.toContain('AIではありません');
 		// 解決には、設定画面の変更の器とためる帯を渡す
 		const [resolver] = holder.useConversation.mock.calls[0] as [(d: unknown, ctx: object) => Promise<unknown>];
 		const { resolveRequest } = await import('@/hatabo/resolve.js');

@@ -446,6 +446,48 @@ describe('HATabo に送る', () => {
 		expect(root.querySelector('button[aria-label="送信"]')).toBeNull();
 	});
 
+	test('with HATabo the field is the HATabo card: the face, the field and a round send button beside it, with no examples', async () => {
+		expect(root.querySelector('[data-hub-face] [data-app="hatabo"]')).not.toBeNull();
+		expect(root.querySelector('.ti-search')).toBeNull();
+		const sendButton = root.querySelector<HTMLButtonElement>('button[aria-label="送信"]')!;
+		expect(input().closest('[data-hub-pill]')).not.toBeNull();
+		expect(sendButton.closest('[data-hub-pill]')).toBeNull();
+		expect(sendButton.querySelector('i')!.className).toBe('ti ti-arrow-up');
+		expect(root.textContent).not.toContain('すりガラス効果をオンにして');
+		unmount();
+		mount();
+		await settle();
+		expect(root.querySelector('.ti-search')).not.toBeNull();
+		expect(root.querySelector('[data-hub-face]')).toBeNull();
+		expect(root.querySelector('button[aria-label="HATabo について"]')).toBeNull();
+	});
+
+	test('the note that HATabo is not AI waits behind the i button, which turns into × while open', async () => {
+		const about = () => root.querySelector<HTMLButtonElement>('button[aria-label="HATabo について"]')!;
+		const note = () => root.querySelector<HTMLElement>(`#${about().getAttribute('aria-controls')}`);
+		expect(about().getAttribute('aria-expanded')).toBe('false');
+		expect(about().querySelector('i')!.className).toBe('ti ti-info-circle');
+		expect(root.textContent).not.toContain('AIではありません');
+		about().click();
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('true');
+		expect(about().querySelector('i')!.className).toBe('ti ti-x');
+		expect(note()!.textContent).toBe('AIではありません。決まった操作だけできます。');
+		// Esc で閉じ、ボタンにとどまる。板などは閉じない
+		about().focus();
+		const esc = press('Escape');
+		await nextTick();
+		expect(esc.defaultPrevented).toBe(true);
+		expect(note()).toBeNull();
+		expect(focused()).toBe(about());
+		// 外を押しても閉じる
+		about().click();
+		await nextTick();
+		window.document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await nextTick();
+		expect(note()).toBeNull();
+	});
+
 	test('the idle slot shows only while the field is empty', async () => {
 		const idle = () => root.querySelector<HTMLElement>('[data-idle]')!.parentElement!;
 		expect(idle().style.display).toBe('');

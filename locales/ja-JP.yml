@@ -16119,6 +16119,7 @@ _hata:
       sendHint: "送信すると、HATabo に依頼できます"
       consent: "HATabo のページで、初回の同意を済ませてください。"
       openHatabo: "HATabo を開く"
+      about: "HATabo について"
       title: "設定を検索"
       all: "すべての結果（{n}件）"
       count: "{n}件"
