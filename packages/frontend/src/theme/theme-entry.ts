@@ -92,6 +92,18 @@ export async function saveNewTheme(theme: Theme, scheme: 'light' | 'dark'): Prom
 }
 
 /**
+ * 追加したテーマを、同じ id のまま中身だけ置き換える（カスタマイズの「上書き」）。ライト・ダークでそのテーマを使っていれば、
+ * 新しい中身に替える。引き継いだあとは変換したものを保存する。保存したもの（編集中のものとは別のもの）を返す
+ */
+export async function overwriteTheme(theme: Theme): Promise<Theme> {
+	const saved = admitTheme(deepClone(theme));
+	upsertTheme(saved);
+	if (prefer.s.lightTheme?.id === saved.id) prefer.commit('lightTheme', saved);
+	if (prefer.s.darkTheme?.id === saved.id) prefer.commit('darkTheme', saved);
+	return saved;
+}
+
+/**
  * 引き継いだアカウントの端末で、変換していないテーマ（同期・設定の復元・引き継ぐ前の端末から入ったもの）を変換して保存し直す。
  * 一覧は元の位置で置き換え、同じテーマは 1 つにする。変えたら true。引き継いでいなければ何もしない。
  */

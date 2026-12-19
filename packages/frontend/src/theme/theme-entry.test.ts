@@ -128,6 +128,24 @@ describe('saving from the theme editor', () => {
 	});
 });
 
+describe('overwriting a theme', () => {
+	test('overwrite keeps the id and replaces the content', async () => {
+		const { overwriteTheme } = await import('./theme-entry.js');
+		const { hataBuiltinTheme } = await import('./hata-builtin-themes.js');
+		const u1 = { ...hataBuiltinTheme('sakura'), id: 'u1', name: 'mine' };
+		const other = { ...u1, id: 'u2' };
+		Object.assign(store, { themes: [u1, other], lightTheme: u1 });
+		const next = { ...u1, name: 'changed', props: { accent: '#7a2bb0' } };
+		const saved = await overwriteTheme(next);
+		const themes = store.themes as Theme[];
+		expect(themes.filter(t => t.id === 'u1')).toHaveLength(1);
+		expect(themes.map(t => t.id)).toEqual(['u1', 'u2']);
+		expect(themes[0].name).toBe('changed');
+		expect((store.lightTheme as Theme).name).toBe('changed');
+		expect(saved).not.toBe(next);
+	});
+});
+
 describe('previewTheme', () => {
 	test('a preview after moving shows the converted theme', async () => {
 		const { previewTheme } = await import('@/theme.js');
