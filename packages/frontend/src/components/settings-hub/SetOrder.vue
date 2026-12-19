@@ -258,10 +258,17 @@ function add(id: string): void {
 
 .name {
 	max-width: 100%;
-	padding-inline: 4px;
+	// スマートフォンの幅の札（約 74px）に「コレクション」が 1 行で入るよう、左右の余白は細くする
+	padding-inline: 1px;
 	box-sizing: border-box;
+	// 語の途中では折らない（「コレクショ／ン」にしない）。枠に入らない長い語だけは、はみ出さずに折る
+	word-break: auto-phrase;
 	overflow-wrap: anywhere;
 	text-wrap: balance;
+
+	@supports not (word-break: auto-phrase) {
+		word-break: keep-all;
+	}
 }
 
 .hide {

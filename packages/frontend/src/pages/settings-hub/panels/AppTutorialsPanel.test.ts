@@ -22,9 +22,10 @@ vi.mock('@/i.js', () => ({ iAmModerator: true, $i: { id: 'me' } }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/components/HataFeedProjectSettings.vue', async () => {
 	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ emits: ['changed'], setup: () => () => h('div', { 'data-product': 'hatafeed-projects' }) }) };
+	return { default: defineComponent({ props: { headless: Boolean }, emits: ['changed'], setup: props => () => h('div', { 'data-product': 'hatafeed-projects', 'data-headless': String(props.headless) }) }) };
 });
 vi.mock('@/components/hatafeed-ui.css', () => ({}));
+vi.mock('@/components/hatady-ui.css', () => ({}));
 vi.mock('@/i18n.js', async () => {
 	const { createTestHataskI18n } = await import('@/utility/hatask-test-i18n.js');
 	return { i18n: createTestHataskI18n() };
@@ -86,5 +87,9 @@ describe('HataFeed のプロジェクト', () => {
 		expect(root.querySelector('[data-product="hatafeed-projects"]')).not.toBeNull();
 		// HataFeed の部品の色は、HataFeed の見た目の入れ物の中で決まる
 		expect(root.querySelector('.hatafeed-scope [data-product="hatafeed-projects"]')).not.toBeNull();
+		// 設定画面のテーマの色（--hl-*）から部品の色を作る。hataskey は --MI_THEME-* と互いに参照し合い、色が空になる
+		expect(root.querySelector('.hatafeed-scope')!.getAttribute('data-hatady-theme')).toBe('look');
+		// 板の名前が見出しになるので、部品の見出しと上の仕切りは出さない
+		expect(root.querySelector('[data-product="hatafeed-projects"]')!.getAttribute('data-headless')).toBe('true');
 	});
 });
