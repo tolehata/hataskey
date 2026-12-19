@@ -35,6 +35,8 @@ export async function storeModule() {
 		accountTokens: { where: 'device', default: {} },
 		recentlyUsedEmojis: { where: 'device', default: [] },
 		additionalUnicodeEmojiIndexes: { where: 'device', default: {} },
+		settingsQuickToggles: { where: 'deviceAccount', default: null },
+		settingsRecent: { where: 'deviceAccount', default: [] },
 	};
 	const keys = Object.keys(def) as (keyof typeof def)[];
 	const s: Record<string, unknown> = Object.fromEntries(keys.map(key => [key, copy(def[key].default)]));

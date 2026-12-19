@@ -533,6 +533,21 @@ describe('検索', () => {
 		expect(panel()).not.toBeNull();
 	});
 
+	test('changes on the hub are recorded as recent settings', async () => {
+		const { store } = await import('@/store.js');
+		await store.set('settingsRecent', []);
+		await mount('/settings/timeline/media');
+		toggle('imgNewTab').click();
+		await settle();
+		expect(store.s.settingsRecent).toEqual(['imgNewTab']);
+		// 「元に戻す」は数えない
+		await store.set('settingsRecent', []);
+		button('元に戻す').click();
+		await settle();
+		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('false');
+		expect(store.s.settingsRecent).toEqual([]);
+	});
+
 	test('板を開いたまま戻ると、板は閉じて、見出しに移る', async () => {
 		await mount('/settings/timeline');
 		press('/');

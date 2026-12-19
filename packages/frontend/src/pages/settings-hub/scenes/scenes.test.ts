@@ -407,7 +407,8 @@ describe('投稿フォームの見本', () => {
 		} finally {
 			Object.assign(store.s, { visibility: 'public', localOnly: false });
 		}
-		expect(set.mock.calls.map(([key]) => key)).toEqual([]);
+		// 最近使用した設定（settingsRecent）は、見本ではなく変更の窓口が記録する
+		expect(set.mock.calls.map(([key]) => key).filter(key => key !== 'settingsRecent')).toEqual([]);
 		expect(window.localStorage.getItem('drafts')).toBeNull();
 		expectQuiet();
 	});
@@ -430,7 +431,8 @@ describe('ピッカーの見本', () => {
 		expect([...picker().classList]).toEqual(expect.arrayContaining(['s5', 'w4']));
 		unmount();
 		unmount = () => {};
-		expect(set.mock.calls.map(([key]) => key)).toEqual([]);
+		// 最近使用した設定（settingsRecent）は、見本ではなく変更の窓口が記録する
+		expect(set.mock.calls.map(([key]) => key).filter(key => key !== 'settingsRecent')).toEqual([]);
 		expectQuiet();
 	});
 });

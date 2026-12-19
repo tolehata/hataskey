@@ -87,7 +87,11 @@ async function attempt(write: Write): Promise<void> {
 }
 
 /** onFailed は、失敗を知らせるたびに呼ぶ。画面を離れたあとは notice が見えないので、使う側が別に知らせる */
-export function createSettingChanger({ onFailed }: { onFailed?: (notice: SettingNotice) => void } = {}): SettingChanger {
+/**
+ * onUsed は、項目を使ったとき（保存できた変更と、ほかのサーバーに送る項目をためたとき。「元に戻す」は含めない）に呼ぶ。
+ * 最近使用した設定の記録。項目の一覧（catalog）をここから読まないように、画面から渡す
+ */
+export function createSettingChanger({ onFailed, onUsed }: { onFailed?: (notice: SettingNotice) => void; onUsed?: (key: string) => void } = {}): SettingChanger {
 	const notice = shallowRef<SettingNotice | null>(null);
 	const revision = ref(0);
 	const saving = shallowRef<ReadonlySet<string>>(new Set());
@@ -198,7 +202,10 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 			if (ok) {
 				if (op > before.op) item.saved = { op, restore: written, value, unapplied: op !== item.latest };
 				if (op === item.latest) {
-					if (kind === 'change') report.saved({ id: op, kind: 'saved', key: def.key, label: def.label }, next(before.restore, before.value, 'undo'));
+					if (kind === 'change') {
+						report.saved({ id: op, kind: 'saved', key: def.key, label: def.label }, next(before.restore, before.value, 'undo'));
+						onUsed?.(def.key);
+					}
 					applied(def, value);
 				}
 			} else if (op === item.latest) {
@@ -272,6 +279,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 		if (store == null) return;
 		if (def.federated != null) {
 			staged.stage(def, value);
+			onUsed?.(def.key);
 			return;
 		}
 		if (isSame(store.get(), value)) return;
@@ -316,6 +324,7 @@ export function createSettingChanger({ onFailed }: { onFailed?: (notice: Setting
 			// ほかのサーバーに送信される項目は、change と同じく、ためるだけ
 			if (def.federated != null) {
 				staged.stage(def, value);
+				onUsed?.(def.key);
 				continue;
 			}
 			if (isSame(store.get(), value) || (def.confirm != null && !await def.confirm(value))) continue;

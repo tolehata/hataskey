@@ -792,3 +792,42 @@ describe('まとめて変える', () => {
 		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
 	});
 });
+
+describe('最近使用した設定の記録', () => {
+	const recordRecent = vi.fn();
+	beforeEach(() => {
+		c = createSettingChanger({ onUsed: recordRecent });
+	});
+
+	test('records a setting only after it saved', async () => {
+		const a = fakeItem('a', 0);
+		a.failOnce();
+		await c.change(a.def, 1);
+		expect(recordRecent).not.toHaveBeenCalled();
+		// 続けて変えて、最後の 1 回だけが成功したときは 1 回
+		const first = a.defer();
+		const changing1 = c.change(a.def, 2);
+		const changing2 = c.change(a.def, 3);
+		first.resolve();
+		await Promise.all([changing1, changing2]);
+		expect(recordRecent.mock.calls).toEqual([['a']]);
+	});
+
+	test('staged federated changes count as used', async () => {
+		const a = fakeItem('a', false);
+		const federated = { ...a.def, federated: { patch: () => ({}) } };
+		await c.change(federated, true);
+		await c.changeAll([[{ ...fakeItem('b', false).def, federated: { patch: () => ({}) } }, true]]);
+		expect(recordRecent.mock.calls).toEqual([['a'], ['b']]);
+		expect(a.writes).toEqual([]);
+	});
+
+	test('undo from the toast does not record again', async () => {
+		const a = fakeItem('a', false);
+		await c.change(a.def, true);
+		expect(recordRecent).toHaveBeenCalledTimes(1);
+		await c.notice.value!.undo!();
+		expect(a.get()).toBe(false);
+		expect(recordRecent).toHaveBeenCalledTimes(1);
+	});
+});

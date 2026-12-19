@@ -69,6 +69,7 @@ import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import { currentUiId, isSettingShown, isUiAvailable, settingCategories, settingDefs, settingPlaces } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
+import { recordRecent } from '@/settings/recent.js';
 import { flushAccount } from '@/settings/server-stores.js';
 import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
@@ -93,6 +94,7 @@ const changer = createSettingChanger({
 	onFailed: notice => {
 		if (away) alertFailure(notice);
 	},
+	onUsed: recordRecent,
 });
 provide(settingChangerKey, changer);
 
