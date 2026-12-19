@@ -42,6 +42,10 @@ vi.mock('@/theme/theme-moved.js', async () => {
 });
 vi.mock('@/components/settings-hub/SetSearch.vue', () => ({ default: { render: () => null } }));
 vi.mock('./HubHeading.vue', () => ({ default: { render: () => null } }));
+vi.mock('./HubRecent.vue', async () => {
+	const { h } = await import('vue');
+	return { default: { props: { home: Boolean }, emits: ['select'], render(this: { home?: boolean; $emit: (event: string, def: unknown) => void }) { return h('section', { 'data-hub-recent': '', 'data-home': String(this.home === true), onClick: () => this.$emit('select', { key: 'imgNewTab' }) }); } } };
+});
 vi.mock('./HubQuick.vue', async () => {
 	const { h } = await import('vue');
 	return { default: { props: { short: Boolean }, render(this: { short?: boolean }) { return h('section', { 'data-hub-quick': '', 'data-short': String(this.short === true) }); } } };
@@ -137,4 +141,17 @@ test('quick toggles sit under the notices and above the categories, four on a ph
 	const order = [...root.querySelectorAll('[data-hub-notice], [data-hub-quick]')].map(el => (el as HTMLElement).dataset.hubNotice ?? 'quick');
 	expect(order).toEqual(['email', 'backup', 'quick']);
 	expect(root.querySelector<HTMLElement>('[data-hub-quick]')!.dataset.short).toBe('true');
+});
+
+test('recent settings sit beside the quick toggles and open the item', () => {
+	const onSelect = vi.fn();
+	const root = window.document.createElement('div');
+	const app = createApp(HubHome, { onSelect });
+	app.mount(root);
+	onTestFinished(() => app.unmount());
+	const recent = root.querySelector<HTMLElement>('[data-hub-recent]')!;
+	expect(recent.dataset.home).toBe('true');
+	expect(recent.parentElement).toBe(root.querySelector('[data-hub-quick]')!.parentElement);
+	recent.click();
+	expect(onSelect.mock.calls).toEqual([[{ key: 'imgNewTab' }]]);
 });

@@ -17197,6 +17197,10 @@ _hata:
         hourly: "Hourly chime"
         grouped: "Group notifications"
         fRenote: "Show renotes"
+    _recent:
+      title: "Recently used settings"
+      clear: "Clear recently used settings"
+      clearShort: "Clear history"
     _data:
       title: "Drive and data"
       _pages:

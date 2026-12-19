@@ -51,6 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!-- 簡易トグルと最近使用した設定（設計書 7）。広い形では横に並べる -->
 	<div :class="$style.tools">
 		<HubQuick short/>
+		<HubRecent :class="$style.recent" home @select="def => emit('select', def)"/>
 	</div>
 	<div :class="$style.categories">
 		<button
@@ -75,6 +76,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref, useId } from 'vue';
 import HubHeading from './HubHeading.vue';
 import HubQuick from './HubQuick.vue';
+import HubRecent from './HubRecent.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingDef } from '@/settings/types.js';
 import SetSearch from '@/components/settings-hub/SetSearch.vue';
@@ -153,6 +155,13 @@ function skipAutoBackup(): void {
 	@include hub.phone {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 10px;
+	}
+}
+
+// スマホの形では、最近使用した設定を簡易トグルより先に置く
+.recent {
+	@include hub.phone {
+		order: -1;
 	}
 }
 

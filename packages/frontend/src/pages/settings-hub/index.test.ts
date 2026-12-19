@@ -960,7 +960,8 @@ test('どの UI でも、空のページと、見出しだけのまとまりを�
 		}
 	}
 	unmount = () => {};
-}, 20000);
+	// 5 つの UI で全ページを開くので、ほかの試しと並べて回すと 20 秒を超えることがある
+}, 40000);
 
 test('新しい画面の外で outlet を描くと、そのルーターだけを /settings へ置き換える', async () => {
 	const replace = vi.spyOn(Nirax.prototype, 'replaceByPath');

@@ -28,27 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<p role="status" :class="[$style.status, hits.length > 0 ? $style.unseen : !missing && $style.empty]">{{ hits.length > 0 ? i18n.tsx._hata._settingsHub._search.count({ n: String(hits.length) }) : missing ? copy.none : '' }}</p>
 	<div v-if="hits.length > 0" :class="[$style.results, inPanel && $style.scroll]">
 		<ul :class="$style.list">
-			<li v-for="{ def, category, page, ui } in shown" :key="def.key" :class="$style.row" :style="{ '--st-hue': category.hue }" :data-hit="def.key">
-				<button type="button" class="_button" :class="$style.link" data-hit-stop @click="emit('select', def)">
-					<span :class="$style.icon"><i :class="page.icon" aria-hidden="true"></i></span>
-					<span :class="$style.text">
-						<span :id="`${id}-${def.key}-name`" :class="$style.name">{{ def.label }}</span>
-						<span :id="`${id}-${def.key}-place`" :class="$style.place">{{ category.label }} › {{ page.label }}{{ ui == null ? '' : ` › ${uiName(ui)}` }}</span>
-					</span>
-					<span v-if="valueName(def) != null" :class="$style.value">{{ valueName(def) }}</span>
-				</button>
-				<button
-					v-if="def.kind === 'switch'"
-					type="button"
-					role="switch"
-					class="_button"
-					:class="$style.toggle"
-					:aria-checked="changer.valueOf(def) === true"
-					:aria-labelledby="`${id}-${def.key}-name ${id}-${def.key}-place`"
-					:disabled="!canChangeSetting(def)"
-					@click="changer.change(def, changer.valueOf(def) !== true)"
-				><span :class="$style.switch"></span></button>
-			</li>
+			<SetHitRow v-for="hit in shown" :key="hit.def.key" :hit="hit" @select="def => emit('select', def)"/>
 		</ul>
 		<button v-if="shown.length < hits.length" type="button" class="_button" :class="$style.more" data-hit-stop @click="showAll">
 			{{ i18n.tsx._hata._settingsHub._search.all({ n: String(hits.length) }) }}<i class="ti ti-chevron-down" aria-hidden="true"></i>
@@ -58,12 +38,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, ref, shallowRef, useId, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue';
+import SetHitRow from './SetHitRow.vue';
 import type { SettingHit } from '@/settings/search.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
-import { canChangeSetting, uiName } from '@/settings/catalog.js';
-import { settingChangerKey } from '@/settings/change.js';
 import { prepareSettingSearch, searchSettings } from '@/settings/search.js';
 import { loadUiC } from '@/settings/v-store.js';
 
@@ -81,8 +60,6 @@ const emit = defineEmits<{
 }>();
 
 const copy = i18n.ts._hata._settingsHub._search;
-const changer = inject(settingChangerKey)!;
-const id = useId();
 const rootEl = useTemplateRef('rootEl');
 const inputEl = useTemplateRef('inputEl');
 /** 欄の字 */
@@ -135,11 +112,6 @@ prepareSettingSearch().then(async () => {
 	// 行が並び替わると、フォーカスが外れることがある。行ごと無くなったら、入力欄へ移す
 	if (inside && window.document.activeElement !== focused) (focused.isConnected ? focused : inputEl.value)?.focus();
 }, err => console.error(err));
-
-/** 選択肢から選ぶ項目の、今の値の名前 */
-function valueName(def: SettingDef): string | undefined {
-	return def.options?.find(option => option.value === changer.valueOf(def))?.label;
-}
 
 async function showAll(): Promise<void> {
 	all.value = true;
@@ -270,113 +242,9 @@ function onKeydown(ev: KeyboardEvent): void {
 	list-style: none;
 }
 
-.row {
-	@include hub.category;
-
-	position: relative;
-	display: flex;
-	align-items: center;
-	border-radius: 14px;
-
-	& + &::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		right: 8px;
-		left: 8px;
-		height: 1px;
-		background: var(--hl-line);
-	}
-}
-
-.link {
-	@include hub.control;
-
-	flex: 1;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-width: 0;
-	min-height: 60px;
-	padding: 8px;
-	border-radius: 14px;
-	text-align: start;
-	transition: background .18s;
-
-	&:focus-visible {
-		outline-offset: -3px;
-	}
-}
-
 // Enter で移る先
-.field:has(.input:focus) ~ .results .row:first-child {
+.field:has(.input:focus) ~ .results [data-hit]:first-child {
 	background: var(--hl-panel2);
-}
-
-@include hub.hover {
-	.link:hover {
-		background: var(--hl-panel2);
-	}
-}
-
-.icon {
-	@include hub.icon;
-
-	width: 32px;
-	height: 32px;
-	border-radius: 10px;
-	background: var(--st-soft);
-	color: var(--st-color);
-	font-size: 19px;
-}
-
-.text {
-	flex: 1;
-	display: grid;
-	gap: 1px;
-	min-width: 0;
-}
-
-.name {
-	font-size: 13.5px;
-	font-weight: 700;
-	line-height: 1.4;
-	overflow-wrap: anywhere;
-}
-
-.place {
-	color: var(--hl-muted);
-	font-size: 11.5px;
-	line-height: 1.45;
-}
-
-.value {
-	flex: none;
-	max-width: 40%;
-	color: var(--hl-sub);
-	font-size: 12.5px;
-	font-weight: 700;
-	text-align: end;
-	text-wrap: balance;
-}
-
-.toggle {
-	@include hub.control;
-
-	flex: none;
-	display: grid;
-	place-items: center;
-	width: 56px;
-	height: 44px;
-	border-radius: 14px;
-
-	&:focus-visible {
-		outline-offset: -3px;
-	}
-}
-
-.switch {
-	@include hub.switch;
 }
 
 .more {

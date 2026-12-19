@@ -16730,6 +16730,10 @@ _hata:
         hourly: "整點報時"
         grouped: "合併通知"
         fRenote: "顯示轉發"
+    _recent:
+      title: "最近使用的設定"
+      clear: "清除最近使用的設定"
+      clearShort: "清除紀錄"
     _data:
       title: "雲端硬碟和資料"
       _pages:

@@ -66933,6 +66933,20 @@ export interface Locale extends ILocale {
                     "fRenote": string;
                 };
             };
+            "_recent": {
+                /**
+                 * 最近使用した設定
+                 */
+                "title": string;
+                /**
+                 * 最近使用した設定を消去
+                 */
+                "clear": string;
+                /**
+                 * 履歴を消去
+                 */
+                "clearShort": string;
+            };
             "_data": {
                 /**
                  * ドライブとデータ
