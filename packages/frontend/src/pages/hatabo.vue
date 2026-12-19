@@ -34,43 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button v-for="example in examples.slice(0, 3)" :key="example" type="button" class="_button" @click="composer?.fill(example)">{{ example }}</button>
 					</div>
 				</div>
-				<div v-else :class="$style.stream">
-					<button v-if="more" type="button" class="_button" :class="$style.older" :disabled="older" @click="loadOlder"><ChevronUp :size="14"/>{{ copy.older }}</button>
-					<article v-for="line in lines" :key="line.key" :class="$style.turn" :data-arrive="line === active">
-						<div :class="$style.user">
-							<div :class="$style.bubble"><Mfm :text="line.message" :plain="true"/></div>
-							<div :class="$style.actions">
-								<button type="button" class="_button" :title="i18n.ts.copy" :aria-label="i18n.ts.copy" @click="copyToClipboard(line.message)"><Copy :size="15"/></button>
-								<button v-if="(line.saved || line.failedRequest) && line.message !== '[DM]'" type="button" class="_button" :disabled="!!active" :title="copy.editing" :aria-label="copy.editing" @click="composer?.fill(line.message, line)"><Pencil :size="15"/></button>
-							</div>
-						</div>
-						<ActivityLine v-if="!review || line !== active" :row="line.activity" :animate="motion" :offline="offline"/>
-						<div :class="$style.answers">
-							<AnswerCard v-for="(answer, index) in line.answers" :key="index" :answer="answer" :busy="!!active || (!!waiting && !!(answer.resultFilters || answer.resultPages))" @suggest="answer.exampleRequests ? composer?.fill($event) : send($event)" @theme="applyTheme" @arrange="applyOrder" @resultPage="showResultPage"/>
-							<div v-if="active === line && review" ref="reviewPanel" role="group" tabindex="-1" :aria-label="copy.review" :class="$style.review">
-								<span :class="$style.hint">{{ copy.review }}</span>
-								<AnswerCard :answer="review.change.answer" busy/>
-								<div :class="$style.choices">
-									<button type="button" class="_button" :class="[$style.primary, review.change.danger && $style.danger]" @click="decide('approve')">{{ confirmLabel }}</button>
-									<button v-if="review.remaining" type="button" class="_button" @click="decide('skip')">{{ copy.skip }}</button>
-									<button type="button" class="_button" @click="composer?.stop()">{{ i18n.ts.cancel }}</button>
-								</div>
-							</div>
-							<FollowUp v-if="waiting && waiting.id === line.id" v-show="!active" :question="waiting.question" :multiple="waiting.work.length > 1" @answer="respond" @skip="respond(copy.skip)" @stop="cancel"/>
-						</div>
-						<div v-if="line.answers.length && active !== line" :class="$style.actions">
-							<button type="button" class="_button" :title="i18n.ts.copy" :aria-label="i18n.ts.copy" @click="copyToClipboard(line.answers.map(answerText).join('\n\n'))"><Copy :size="15"/></button>
-							<template v-if="line.saved">
-								<button type="button" class="_button" :aria-pressed="feedback[line.key] === 'up'" :aria-label="copy.good" :title="copy.good" @click="rate(line, 'up')"><ThumbsUp :size="15"/></button>
-								<button type="button" class="_button" :aria-pressed="feedback[line.key] === 'down'" :aria-label="copy.bad" :title="copy.bad" @click="rate(line, 'down')"><ThumbsDown :size="15"/></button>
-							</template>
-						</div>
-						<div v-if="feedback[line.key] === 'down'" :class="$style.report">
-							<span>{{ copy.reportHint }}</span>
-							<button type="button" class="_button" :disabled="!!active" @click="report"><MessageSquarePlus :size="16"/>{{ copy.report }}</button>
-						</div>
-					</article>
-				</div>
+				<HataboLog v-else ref="log" :conversation="conversation" :input="logInput" :motion="motion" :offline="offline" :loadingOlder="older" @older="loadOlder" @sending="away = false" @grow="redraw"/>
 				<TransitionGroup v-if="activityRows.length" tag="div" :class="$style.stream" :name="motion ? 'fade' : undefined" :css="motion">
 					<ActivityLine v-for="row in activityRows" :key="row.id" :row="row" :animate="motion" :offline="offline"/>
 				</TransitionGroup>
@@ -140,7 +104,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { ArrowDown, Check, ChevronUp, Copy, Download, Ellipsis, Info, MessageSquarePlus, Pencil, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from '@lucide/vue';
+import { ArrowDown, Check, Download, Ellipsis, Info, SlidersHorizontal, Sparkles, Trash2, X } from '@lucide/vue';
 import { ui } from '@@/js/config.js';
 import { DI } from '@/di.js';
 import { useAppLauncher } from '@/hatabo/launch.js';
@@ -151,28 +115,24 @@ import { definePage } from '@/page.js';
 import * as os from '@/os.js';
 import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
-import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
-import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { useChatHeader } from '@/ui/chat/route-header.js';
 import { useFloatingComposer } from '@/ui/chat/use-floating-composer.js';
 import { chatSessionKey } from '@/ui/chat/keys.js';
 import { createActivityLog, useChatWelcome } from '@/ui/chat/activity.js';
 import ActivityLine from '@/ui/chat/ActivityLine.vue';
 import { motion, themeVars, loadTheme } from '@/ui/chat/workspace.js';
-import { HATA_LOOK_NAMES } from '@/utility/hata-look.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
 import { appExamples, filterExamples } from '@/hatabo/examples.js';
 import { canFeed } from '@/hatabo/apps.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { useConversation } from '@/hatabo/conversation.js';
 import type { Line } from '@/hatabo/conversation.js';
-import type { Intent, Mode, OrderDraft } from '@/hatabo/types.js';
-import { answerText, copy } from '@/hatabo/core.js';
+import type { Mode } from '@/hatabo/types.js';
+import { copy } from '@/hatabo/core.js';
 import { resolveRequest } from '@/hatabo/resolve.js';
 import { useRouter } from '@/router.js';
-import AnswerCard from '@/hatabo/AnswerCard.vue';
 import Composer from '@/hatabo/Composer.vue';
-import FollowUp from '@/hatabo/FollowUp.vue';
+import HataboLog, { confirmLabel } from '@/hatabo/HataboLog.vue';
+import type { HataboInput } from '@/hatabo/HataboLog.vue';
 
 const router = useRouter();
 const uiCopy = i18n.ts._hata._uiC;
@@ -225,7 +185,7 @@ const modal = ref<ModalPage | null>(null);
 const modalKey = ref(0);
 const dialog = useTemplateRef('dialog');
 const composer = useTemplateRef('composer');
-const reviewPanel = useTemplateRef('reviewPanel');
+const log = useTemplateRef('log');
 const reviewers = computed(() => $i?.isAdmin ? copy.adminReviewers : copy.reviewers);
 const scroll = useTemplateRef('scroll');
 const away = ref(false);
@@ -233,15 +193,22 @@ const host = useTemplateRef('host');
 const header = useChatHeader(host);
 useFloatingComposer(host, useTemplateRef('dock'), () => !away.value, bottom);
 const older = ref(false);
-const feedback = ref<Record<string, 'up' | 'down'>>({});
 const session = inject(chatSessionKey, null);
 // UI C は共通バー、ウィンドウとデッキは外側の操作を使う。
 const showExit = !session && !inject(DI.pageWindowClose, null) && activeUi !== 'deck' && !(activeUi === 'zen' && ui === 'deck');
 const openApp = useAppLauncher();
 const online = ref(window.navigator.onLine);
 const offline = computed(() => !online.value || !!session?.offline.value);
+const conversation = useConversation(resolveRequest, redraw, link => { if (visible.value) void openApp(link); });
 const { lines, consent, initialize, accept, history, clear, send, stop, setMode, mode, error, savingMode, clearing,
-	loading, allowed, active, review, waiting, more, quota } = useConversation(resolveRequest, redraw, link => { if (visible.value) void openApp(link); });
+	loading, allowed, active, review, waiting, quota } = conversation;
+// ログから使う入力欄。補足から戻すのは、画面が見えていて、窓も開いておらず、最後を見ているときだけ
+const logInput: HataboInput = {
+	focus: () => composer.value?.focus(),
+	stop: () => composer.value?.stop(),
+	fill: (message, edit) => composer.value?.fill(message, edit),
+	canLeaveInput: () => visible.value && !modal.value && !away.value && !!composer.value?.canLeaveInput(),
+};
 
 // 演出は画面内だけで扱い、相談の記録・書き出し・使用回数には含めない。
 const visible = ref(true);
@@ -295,59 +262,23 @@ async function loadOlder() {
 	}
 }
 
-const confirmLabel = computed(() => {
-	const change = review.value?.change;
-	if (change?.confirmLabel) return change.confirmLabel;
-	if (change?.kind.endsWith('.undo')) return copy.undo;
-	return change?.danger && change.kind.endsWith('.delete') ? i18n.ts.delete : copy.approve;
-});
-
 // 承認待ちの前から読み上げ領域を用意する。更新のたびに本文や秒数を読み直さない。
 const reviewAnnouncement = computed(() => {
 	const pending = review.value;
 	if (!pending || !visible.value) return '';
-	return [copy.review, pending.change.answer.text, confirmLabel.value,
+	return [copy.review, pending.change.answer.text, confirmLabel(pending.change),
 		pending.remaining ? copy.skip : '', i18n.ts.cancel].filter(Boolean).join(' ');
 });
 
 watch(review, pending => {
 	if (!pending || !visible.value || modal.value || away.value || !composer.value?.canLeaveInput()) return;
 	// Enter の連打で確定しない、操作ボタンの手前に移す。
-	reviewPanel.value?.[0]?.focus({ preventScroll: true });
+	log.value?.focusReview();
 }, { flush: 'post' });
-
-function decide(action: 'approve' | 'skip') {
-	const pending = review.value;
-	if (!pending) return;
-	composer.value?.focus();
-	pending.choose(action);
-}
 
 function submit(message: string, edit: Line | undefined, accepted: () => void) {
 	away.value = false;
 	void send(message, { edit, accepted });
-}
-
-async function respond(text: string, patch?: Partial<Intent>) {
-	away.value = false;
-	const question = waiting.value;
-	const origin = window.document.activeElement;
-	// 補足欄が隠れる前にキーボードの操作先を確保する。承認が必要なら通常の確認欄に引き継ぐ。
-	const keyboard = origin instanceof HTMLElement && host.value?.contains(origin) && origin.matches('article form :focus-visible');
-	const accepted = keyboard ? () => composer.value?.focus() : undefined;
-	const sent = await send(text, patch ? { patch, accepted } : { skip: true, accepted });
-	if (!sent || !keyboard || !question || waiting.value !== question) return;
-
-	// 受付に失敗したときだけ、次の依頼を入力中でなければ元の欄に戻す。
-	await nextTick();
-	if (visible.value && !modal.value && !away.value && origin.isConnected && composer.value?.canLeaveInput()) {
-		focusEditableOrQuiet(origin);
-	}
-}
-
-function cancel() {
-	composer.value?.stop();
-	void send(copy.stopRequest);
 }
 
 function openModal(page: ModalPage) {
@@ -382,50 +313,16 @@ async function selectMode(next: Mode) {
 	if (await setMode(next) && modalKey.value === key) close();
 }
 
-function showResultPage(intent: Intent, filter?: string) {
-	if (!['issueQuery', 'contentList'].includes(intent.kind) || !intent.list || !intent.page || active.value || waiting.value) return;
-	const page = String(intent.page);
-	const raw = filter && intent.app === 'across' ? copy.crossSearch + ' · ' + filter :
-		intent.kind === 'issueQuery' ? labels.issuePage({ page }) : labels.contentPage({ name: copy.results, page });
-	away.value = false;
-	void send(raw, { intents: [{ raw, intent }] });
-}
-
-function applyOrder(draft: OrderDraft, items: OrderDraft['items']) {
-	const raw = uiCopy[draft.section] + ' · ' + items.map(row => row.label).join(' → ');
-	void send(raw, { intents: [{ raw, intent: {
-		kind: 'order', verb: 'configure', how: 'sequence', section: draft.section, orderTarget: draft.target,
-		item: items[0]?.id, ids: items.map(row => row.id), orderBase: draft.items.map(row => row.id),
-	} }] });
-}
-
-function applyTheme(theme: HataLookTheme) {
-	const raw = labels.themeRequest({ name: HATA_LOOK_NAMES[theme].en });
-	void send(raw, { intents: [{ raw, intent: { kind: 'look', value: theme, verb: 'configure' } }] });
-}
-
 function fill(example: string) {
 	close();
 	void composer.value?.fill(example);
-}
-
-function rate(line: Line, score: 'up' | 'down') {
-	if (feedback.value[line.key] === score) delete feedback.value[line.key];
-	else feedback.value[line.key] = score;
-	redraw();
-}
-
-function report() {
-	const raw = copy.issuePrompt;
-	void send(raw, { intents: [{ raw, intent: { kind: 'issue', verb: 'create', action: 'feedback', title: copy.issueTitle, category: 'bug' } }] });
 }
 
 async function remove() {
 	if (active.value || clearing.value) return;
 	const { canceled } = await os.confirm({ type: 'warning', title: copy.clearQuestion, text: copy.keep, okText: copy.clear });
 	if (canceled) return;
-	const cleared = await clear(() => composer.value?.clear());
-	if (cleared) feedback.value = {};
+	await clear(() => composer.value?.clear());
 	if (modal.value) close();
 }
 
@@ -471,7 +368,7 @@ onBeforeUnmount(() => {
 	font-size: 15px;
 	button:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: -2px; }
 }
-.toolbar, .actions, .chips, .choices, .meta, .mode, .report, .error { display: flex; align-items: center; gap: 8px; }
+.toolbar, .chips, .choices, .meta, .mode, .error { display: flex; align-items: center; gap: 8px; }
 .toolbar { min-height: 34px; margin-inline: auto; width: min(744px, calc(100% - 32px)); color: var(--hl-sub); h1 { margin: 0; font-synthesis: none; font: 400 19px 'Righteous', system-ui, sans-serif; color: var(--hl-text); } }
 .toolbar {
 	min-width: 0;
@@ -485,7 +382,7 @@ onBeforeUnmount(() => {
 	.toolbar.embedded small { display: none; }
 }
 .space { flex: 1; }
-.tool, .actions button, .jump button { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 10px; color: var(--hl-sub); &:hover { background: var(--hl-panel2); color: var(--hl-text); } }
+.tool, .jump button { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 10px; color: var(--hl-sub); &:hover { background: var(--hl-panel2); color: var(--hl-text); } }
 .tool.exit { display: none; }
 @container (max-width: 879px) {
 	.toolbar { width: calc(100% - 16px); min-height: 46px; }
@@ -496,7 +393,7 @@ onBeforeUnmount(() => {
 .intro > svg { color: var(--hl-accent); }
 .chips, .choices { flex-wrap: wrap; justify-content: center; }
 .chips { max-width: 420px; }
-.chips button, .choices button, .report button, .primary { display: inline-flex; gap: 7px; align-items: center; padding: 9px 14px; border-radius: 13px; background: var(--hl-panel); border: 1px solid var(--hl-line); font-size: 13px; color: var(--hl-text); &:hover { background: var(--hl-panel2); } }
+.chips button, .choices button, .primary { display: inline-flex; gap: 7px; align-items: center; padding: 9px 14px; border-radius: 13px; background: var(--hl-panel); border: 1px solid var(--hl-line); font-size: 13px; color: var(--hl-text); &:hover { background: var(--hl-panel2); } }
 .dock {
 	position: absolute;
 	z-index: 1;
@@ -508,21 +405,10 @@ onBeforeUnmount(() => {
 	pointer-events: none;
 }
 .scroll { flex: 1; margin-bottom: var(--chat-keyboard, 0px); padding-bottom: var(--chat-dock, 0px); scroll-padding-bottom: var(--chat-dock, 0px); min-height: 0; overflow: auto; overflow-anchor: none; scrollbar-width: thin; overscroll-behavior: contain; }
-.older { display: flex; gap: 6px; align-items: center; margin: 12px auto 20px; color: var(--hl-sub); font-size: 13px; }
 .stream { max-width: 744px; margin: 0 auto; padding: 6px 24px 24px; }
-.turn { display: flex; flex-direction: column; gap: 4px; margin: 0 0 27px; &:last-child { margin-bottom: 0; } }
-.user { align-self: end; display: grid; justify-items: end; margin-bottom: 2px; max-width: min(82%, 580px); min-width: 0; }
-.bubble { color: var(--hl-text); background-color: var(--hl-panel2); border: 1px solid var(--hl-line); border-radius: 23px; padding: 10px 16px; max-width: 100%; box-sizing: border-box; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
-.actions { gap: 1px; margin-top: 3px; }
-.actions button[aria-pressed=true] { color: var(--hl-accent); background: var(--hl-accent-soft); }
 .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.review:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 3px; border-radius: 12px; }
-.answers { min-width: 0; }
-.answers .choices { justify-content: flex-start; }
 .choices .primary, .primary, .choices .primary:hover, .primary:hover { color: var(--hl-on-accent); background: var(--hl-accent-fill); font-weight: 600; }
-.choices .danger, .choices .danger:hover { background: var(--MI_THEME-error); color: white; }
-.report { flex-wrap: wrap; font-size: 13px; line-height: 1.65; margin-top: 8px; }
-.hint, .error { color: var(--hl-sub); font-size: 14px; }
+.error { color: var(--hl-sub); font-size: 14px; }
 .error { justify-content: center; margin: 12px; }
 .jump { position: absolute; inset-inline: 0; bottom: calc(var(--chat-keyboard, 0px) + var(--chat-dock, 0px)); z-index: 2; height: 0; display: flex; justify-content: center; }
 .jump button { transform: translateY(-43px); width: 36px; height: 36px; background: var(--hl-panel); border-radius: 50%; border: 1px solid var(--hl-line2); box-shadow: 0 2px 8px #0002; color: var(--hl-text); }
@@ -603,9 +489,5 @@ onBeforeUnmount(() => {
 .meta { border-top: 1px solid var(--hl-line); padding: 14px 0 16px; font-size: 12px; color: var(--hl-sub); align-items: flex-start; svg { flex: none; margin-top: 2px; } }
 .mode[aria-pressed=true] { color: var(--hl-accent); background: var(--hl-accent-soft); }
 .mode { width: 100%; padding: 10px; border-radius: 10px; text-align: start; justify-content: space-between; &:hover { background: var(--hl-panel2); } > span { flex: 1; } small { display: block; font-size: 12.5px; color: var(--hl-sub); } }
-@container (max-width: 600px) { .stream { padding-inline: 16px; } .turn { margin-bottom: 20px; } .actions button { width: 34px; height: 34px; } }
-@media (prefers-reduced-motion: no-preference) {
-	.root[data-motion=true] .turn[data-arrive=true] .bubble, .root[data-motion=true] .turn[data-arrive=true] .answers > * { animation: appear .26s cubic-bezier(.2,.8,.2,1); }
-}
-@keyframes appear { from { opacity: 0; transform: translateY(6px); } }
+@container (max-width: 600px) { .stream { padding-inline: 16px; } }
 </style>
