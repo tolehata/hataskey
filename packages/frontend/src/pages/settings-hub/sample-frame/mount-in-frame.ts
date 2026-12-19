@@ -6,13 +6,15 @@
 // 旗鯖fork(2026-12-19): テーマの見本を、別の文書（同じオリジンの iframe の中）に、本物の部品で描く。
 // 親の書式を写し、テーマの変数は枠の中の <html> にだけ書く（親の画面の配色は変えない）。
 
-import { createApp } from 'vue';
+import { createApp, h, shallowReactive } from 'vue';
 import type { App, Component, InjectionKey } from 'vue';
 import directives from '@/directives/index.js';
 import components from '@/components/index.js';
 
 export type FrameApp = {
 	app: App;
+	/** 見本の部品に渡す値を替える（部品は作り直さない） */
+	setProps(props: Record<string, unknown>): void;
 	/** 枠の中の <html> の変数を、vars だけにする（前に書いて vars に無いものは外す） */
 	setVars(vars: Record<string, string>, scheme: 'light' | 'dark'): void;
 	unmount(): void;
@@ -63,7 +65,13 @@ function mirrorRoot(source: Document, target: Document): void {
 	target.body.className = source.body.className;
 }
 
-/** doc に root を描く。provides は見本の部品が inject するもの */
+// 見本の中の部品には届けない操作（リンクの移動・ユーザーのポップアップ・リアクションなどを起こさない）
+const BLOCKED_EVENTS = ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'mouseover', 'mouseenter', 'pointerover', 'pointerenter', 'focusin', 'keydown', 'submit', 'dragstart'] as const;
+
+/**
+ * doc に root を描く。provides は見本の部品が inject するもの。
+ * 見本の中の部品には、押す・乗せる・キーの操作を届けない（枠は inert だが、念のため中でも止める）。
+ */
 export function mountInDocument(
 	doc: Document,
 	root: Component,
@@ -76,7 +84,13 @@ export function mountInDocument(
 	mirrorRoot(source, doc);
 	const container = doc.createElement('div');
 	doc.body.appendChild(container);
-	const app = createApp(root, props);
+	const block = (ev: Event) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+	};
+	for (const type of BLOCKED_EVENTS) container.addEventListener(type, block, { capture: true });
+	const state = shallowReactive({ ...props });
+	const app = createApp({ render: () => h(root, state) });
 	directives(app);
 	components(app);
 	for (const [k, v] of opts.provides ?? []) app.provide(k, v);
@@ -85,6 +99,9 @@ export function mountInDocument(
 	let written: string[] = [];
 	return {
 		app,
+		setProps(next) {
+			Object.assign(state, next);
+		},
 		setVars(vars, scheme) {
 			const style = doc.documentElement.style;
 			for (const k of written) if (!Object.hasOwn(vars, k)) style.removeProperty(k);

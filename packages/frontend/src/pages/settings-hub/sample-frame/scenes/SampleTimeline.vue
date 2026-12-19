@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root" :data-device="device">
 	<div :class="$style.column">
-		<div v-for="note in notes" :key="note.id" :class="$style.note">
+		<div v-for="note in notes" :key="note.id" :class="$style.note" data-sample-note>
 			<MkNote :note="note" :mock="true"/>
 		</div>
 	</div>

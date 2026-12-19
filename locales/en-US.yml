@@ -16333,6 +16333,17 @@ _hata:
       explore: "Explore"
       sync: "Sync added themes across devices"
       noAdded: "No themes added"
+      _make:
+        _sample:
+          todo1: "Write a shopping list"
+          todo2: "Draft the proposal"
+          todo3: "Water the plants"
+          event1: "Morning walk"
+          event2: "Dentist"
+          folderLife: "Life"
+          folderWork: "Work"
+          meal: "Rice ball"
+          flower: "Pampas grass"
       _move:
         label: "Bring over previous themes"
         card: "Bring over previous themes"

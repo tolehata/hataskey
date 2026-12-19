@@ -63631,6 +63631,46 @@ export interface Locale extends ILocale {
                  * 追加したテーマはありません
                  */
                 "noAdded": string;
+                "_make": {
+                    "_sample": {
+                        /**
+                         * 買い物のメモを作る
+                         */
+                        "todo1": string;
+                        /**
+                         * 企画書のたたき台
+                         */
+                        "todo2": string;
+                        /**
+                         * 植物に水をやる
+                         */
+                        "todo3": string;
+                        /**
+                         * 朝のさんぽ
+                         */
+                        "event1": string;
+                        /**
+                         * 歯医者
+                         */
+                        "event2": string;
+                        /**
+                         * くらし
+                         */
+                        "folderLife": string;
+                        /**
+                         * しごと
+                         */
+                        "folderWork": string;
+                        /**
+                         * おにぎり
+                         */
+                        "meal": string;
+                        /**
+                         * ススキ
+                         */
+                        "flower": string;
+                    };
+                };
                 "_move": {
                     /**
                      * 以前のテーマの引き継ぎ

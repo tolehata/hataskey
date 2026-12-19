@@ -15866,6 +15866,17 @@ _hata:
       explore: "尋找"
       sync: "在裝置間同步已新增的主題"
       noAdded: "沒有已新增的主題"
+      _make:
+        _sample:
+          todo1: "寫購物清單"
+          todo2: "起草企劃書"
+          todo3: "幫植物澆水"
+          event1: "晨間散步"
+          event2: "看牙醫"
+          folderLife: "生活"
+          folderWork: "工作"
+          meal: "飯糰"
+          flower: "芒草"
       _move:
         label: "繼承以前的主題"
         card: "繼承以前的主題"

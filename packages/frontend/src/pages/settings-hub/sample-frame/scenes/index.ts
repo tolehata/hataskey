@@ -16,10 +16,8 @@ export const SAMPLE_SIZES: Record<SampleDevice, { w: number; h: number }> = {
 	phone: { w: 375, h: 720 },
 };
 
-const timeline = () => import('./SampleTimeline.vue').then(m => m.default);
-
 export const sampleScenes: Record<SampleSceneId, () => Promise<Component>> = {
-	timeline,
-	misskey: timeline,
-	hatask: timeline,
+	timeline: () => import('./SampleTimeline.vue').then(m => m.default),
+	misskey: () => import('./SampleMisskeyUi.vue').then(m => m.default),
+	hatask: () => import('./SampleHatask.vue').then(m => m.default),
 };

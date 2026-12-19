@@ -15779,6 +15779,17 @@ _hata:
       explore: "查找"
       sync: "在设备间同步已添加的主题"
       noAdded: "没有已添加的主题"
+      _make:
+        _sample:
+          todo1: "写购物清单"
+          todo2: "起草企划书"
+          todo3: "给植物浇水"
+          event1: "晨间散步"
+          event2: "看牙医"
+          folderLife: "生活"
+          folderWork: "工作"
+          meal: "饭团"
+          flower: "芒草"
       _move:
         label: "继承以前的主题"
         card: "继承以前的主题"

@@ -16484,6 +16484,17 @@ _hata:
       explore: "探す"
       sync: "追加したテーマを端末間で同期"
       noAdded: "追加したテーマはありません"
+      _make:
+        _sample:
+          todo1: "買い物のメモを作る"
+          todo2: "企画書のたたき台"
+          todo3: "植物に水をやる"
+          event1: "朝のさんぽ"
+          event2: "歯医者"
+          folderLife: "くらし"
+          folderWork: "しごと"
+          meal: "おにぎり"
+          flower: "ススキ"
       _move:
         label: "以前のテーマの引き継ぎ"
         card: "以前のテーマを引き継ぐ"

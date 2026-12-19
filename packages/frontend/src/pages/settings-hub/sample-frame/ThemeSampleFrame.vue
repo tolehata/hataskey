@@ -63,6 +63,7 @@ let ticket = 0;
 
 function applyVars() {
 	current?.setVars(themeCssVars(props.theme, { hl: true }), props.theme.base);
+	current?.setProps({ theme: props.theme });
 }
 
 async function mountScene() {
@@ -73,7 +74,7 @@ async function mountScene() {
 	current = null;
 	doc = frameEl.value.contentDocument;
 	if (doc == null) return;
-	current = mountInDocument(doc, component, { device: props.device }, { provides: [[sceneFrameKey, frameState]] });
+	current = mountInDocument(doc, component, { device: props.device, theme: props.theme }, { provides: [[sceneFrameKey, frameState]] });
 	applyVars();
 }
 
