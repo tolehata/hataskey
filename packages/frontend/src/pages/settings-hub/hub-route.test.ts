@@ -141,3 +141,20 @@ describe('Hataskeyアプリ', () => {
 	});
 });
 
+describe('アプリの設定の入口が向ける所', () => {
+	test('every old section lands on a real setting', async () => {
+		const { APP_SETTINGS_SECTIONS, appSettingsPath } = await import('@/utility/open-app-settings.js');
+		for (const [app, sections] of Object.entries(APP_SETTINGS_SECTIONS)) {
+			expect(parseHubPath(appSettingsPath(app as keyof typeof APP_SETTINGS_SECTIONS)), app).toMatchObject({ category: 'apps', page: app });
+			for (const section of Object.keys(sections)) {
+				const path = appSettingsPath(app as keyof typeof APP_SETTINGS_SECTIONS, section);
+				const place = parseHubPath(path);
+				// 項目の鍵なら、その項目に寄る。ページなら、そのページを開く
+				const key = new URLSearchParams(path.split('?')[1]).get('focusSetting');
+				expect([app, section, key == null ? place.page != null : place.focus]).toEqual([app, section, key ?? true]);
+				expect([app, section, hubPageAt(path)?.path]).not.toContain(undefined);
+			}
+		}
+	});
+});
+

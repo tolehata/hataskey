@@ -41,6 +41,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { defineAsyncComponent, nextTick, onActivated, onDeactivated, provide, ref, useTemplateRef } from 'vue';
 import { i18n } from '@/i18n.js';
+// 旗鯖fork(2026-12-20): 新しい設定画面を使う端末かは、アプリの設定の入口と同じ印で決める
+import { readHubMode } from '@/utility/open-app-settings.js';
 import { iAmAdmin } from '@/i.js';
 import { miLocalStorage } from '@/local-storage.js';
 
@@ -52,7 +54,6 @@ const SettingsHub = defineAsyncComponent(() => import('@/pages/settings-hub/entr
 // KeepAlive により親がキャッシュされる場合も、設定から離れた時点で保存せず初期化する。
 const isLegacyMode = ref(false);
 // 値は端末に残るので、管理者でないアカウントに切り替えたあとは、値があっても開かない
-const readHubMode = () => iAmAdmin === true && miLocalStorage.getItem('settingsHub') === 'true';
 const isHubMode = ref(readHubMode());
 const copy = i18n.ts._hata._settingsRedesign;
 const legacyRegion = useTemplateRef<HTMLElement>('legacyRegion');

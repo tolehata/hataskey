@@ -56,6 +56,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onMounted, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue';
 import MkButton from '@/components/MkButton.vue';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import * as os from '@/os.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -166,11 +167,12 @@ function celebrateBirthday() { announceBirthday(); }
 function openSettings() {
 	// 旗鯖fork: 未許可ユーザーは設定ダイアログを開けない(UI非表示に加えた二重防御)
 	if (!canUseMascot.value) return;
-	import('@/pages/MkMascotSettings.vue').then(x => {
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	void openAppSettings('mascot', undefined, () => import('@/pages/MkMascotSettings.vue').then(x => {
 		const { dispose } = os.popup(x.default, {}, {
 			closed: () => dispose(),
 		});
-	});
+	}));
 }
 
 onMounted(async () => {

@@ -813,6 +813,7 @@
 <script lang="ts" setup>
 import { ref, shallowRef, computed, inject, onMounted, onUnmounted, onBeforeUnmount, onActivated, onDeactivated, nextTick, watch, defineAsyncComponent } from 'vue';
 import type { HataskTutorialKind } from '@/utility/hatask-tutorial-content.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
 import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
@@ -1484,6 +1485,11 @@ function openHataskSettings(focus?: 'moodReminder', initialSection?: string){
     hataGoesHost.openSettings('hatask', focus === 'moodReminder' ? focus : typeof initialSection === 'string' ? initialSection : undefined);
     return;
   }
+  // 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+  void openAppSettings('hatask', focus === 'moodReminder' ? focus : typeof initialSection === 'string' ? initialSection : undefined, () => openHataskSettingsWindow(focus, initialSection));
+}
+
+function openHataskSettingsWindow(focus?: 'moodReminder', initialSection?: string) {
   const { dispose } = popup(defineAsyncComponent(()=>import('@/pages/HataskSettings.vue')), { focus: focus === 'moodReminder' ? focus : undefined, initialSection }, {
     closed: () => dispose(),
 		reopenTutorial: (kind?: HataskTutorialKind) => { window.setTimeout(() => reopenTutorial(kind), 250); },
@@ -1606,9 +1612,13 @@ const currentTime=ref('');const currentDate=ref('');const eyePhrase=ref(getDefau
 const clockMD=ref('');const clockDow=ref('');const clockDot=ref('');const clockEn=ref('');
 // 旗鯖fork: マスコット機能の利用可否(ロールポリシー)。App一覧のアクセス制御に使う。
 	const canUseMascot=computed(() => ($i?.policies as Record<string, unknown> | undefined)?.canUseMascot === true);
+
 // マスコット専用設定(論点③)。/mascot は表示ページなので、設定は hata-custom と同じく
 // MkMascotSettings をポップアップで開く(Haskを離れないのでcleanup不要)。
-	function goToMascotSettings(){popup(defineAsyncComponent(()=>import('@/pages/MkMascotSettings.vue')),{},{});}
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	function goToMascotSettings() {
+		void openAppSettings('mascot', undefined, () => popup(defineAsyncComponent(() => import('@/pages/MkMascotSettings.vue')), {}, {}));
+	}
 const closedRsvpNotifs=ref<{eventId:string,emoji:string,title:string,goCount:number}[]>([]);
 const dismissedRsvpNotifs=ref<string[]>([]);
 const sharedEvents=ref<any[]>([]);

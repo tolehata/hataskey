@@ -49,6 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts" setup>
 import { computed, inject, onActivated, onDeactivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import type { HataFeedCategory, HataFeedEmojiRequest, HataFeedEmojiChangeRequest } from '@/utility/hatafeed.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import type { HataFeedProject, HataFeedTab } from '@/utility/hatafeed-ui.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { openHataFeedEmojiNotification } from '@/utility/hatafeed-emoji-notification.js';
@@ -631,7 +632,10 @@ function handleCreate(kind: 'emoji' | 'issue') {
 }
 
 async function openDisplaySettings(initialSection?: string) {
-	const { dispose } = popup((await import('@/components/HataFeedDisplaySettings.vue')).default, { initialSection }, { projectsChanged: refreshProjects, closed: () => dispose() });
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	await openAppSettings('hatafeed', initialSection, async () => {
+		const { dispose } = popup((await import('@/components/HataFeedDisplaySettings.vue')).default, { initialSection }, { projectsChanged: refreshProjects, closed: () => dispose() });
+	});
 }
 
 function embeddedTab(): HataFeedTab {

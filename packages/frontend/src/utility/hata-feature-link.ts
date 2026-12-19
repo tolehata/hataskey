@@ -4,6 +4,7 @@
  */
 
 import { $i } from '@/i.js';
+import { appSettingsPath, readHubMode } from '@/utility/open-app-settings.js';
 import { isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import { hatagoesScreenPath } from '@/utility/hatagoes-navigation.js';
@@ -34,6 +35,8 @@ export async function featureLink(screen: HatagoesCatalogEntry): Promise<{ label
 		const { dispose } = os.popup(dialog.default, {}, { closed: () => dispose() });
 	} };
 	if (screen.action === 'settings') {
+		// 新しい設定画面の端末では、設定画面のそのアプリのページへ移る
+		if (readHubMode()) return { label, path: appSettingsPath(screen.app) };
 		if (screen.app === 'hatask') return { label, path: '/hatask?view=settings' };
 		return { label, open: async () => {
 			const os = await import('@/os.js');

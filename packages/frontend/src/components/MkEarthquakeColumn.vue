@@ -61,6 +61,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import { useStream } from '@/stream.js';
 import * as os from '@/os.js';
 import MkEarthquakeSettings from '@/components/MkEarthquakeSettings.vue';
@@ -120,7 +121,10 @@ async function load() {
 }
 
 function openSettings() {
-	const { dispose } = os.popup(MkEarthquakeSettings, {}, { closed: () => dispose() });
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	void openAppSettings('quake', undefined, () => {
+		const { dispose } = os.popup(MkEarthquakeSettings, {}, { closed: () => dispose() });
+	});
 }
 
 function startPolling() {

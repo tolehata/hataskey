@@ -321,6 +321,7 @@
 import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
 import type { Endpoints } from 'cherrypick-js';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
+import { openAppSettings as openSettingsEntry } from '@/utility/open-app-settings.js';
 import type { HatagoesCommonView } from '@/utility/hatagoes-navigation.js';
 import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-context.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
@@ -1397,6 +1398,11 @@ function startRequestedHomeEdit(): void {
 watch(() => location.value.view, view => { if (view !== 'home') homeEditing.value = false; });
 
 async function openAppSettings(app: HatagoesApp, section?: string) {
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	await openSettingsEntry(app, section, () => void openShellAppSettings(app, section));
+}
+
+async function openShellAppSettings(app: HatagoesApp, section?: string) {
 	if (app === 'hatask') {
 		hataskSettingsReveal.value = { section, nonce: (hataskSettingsReveal.value?.nonce ?? 0) + 1 };
 		if (location.value.view !== 'settings') common('settings');
