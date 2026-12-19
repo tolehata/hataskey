@@ -139,6 +139,15 @@ function toggle(def: SettingDef): Promise<void> {
 	}
 }
 
+// 「？」は常に出るので、名前の右を空けておく。「…」もあれば、その左に並ぶ分も
+.tile[data-help] .name {
+	padding-right: 26px;
+}
+
+.tile[data-help][data-tools] .name {
+	padding-right: 58px;
+}
+
 // 体・安全にかかわる注意がある札の印。注意書きは札の下の枠に出す
 .caution {
 	margin-left: 5px;
@@ -171,6 +180,14 @@ function toggle(def: SettingDef): Promise<void> {
 		.name {
 			padding-right: 34px;
 		}
+	}
+
+	&[data-help] .name {
+		padding-right: 34px;
+	}
+
+	&[data-help][data-tools] .name {
+		padding-right: 66px;
 	}
 }
 

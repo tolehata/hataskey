@@ -15465,6 +15465,13 @@ _hata:
       openPrevious: "以前的設定頁面"
       emailMissing: "電子郵件地址尚未設定完成"
       reload: "重新載入以套用"
+    _help:
+      open: "「{name}」的說明"
+      title: "功能說明"
+      off: "關"
+      on: "開"
+      cherrypick: "CherryPick 的功能"
+      hataskey: "Hataskey 的功能"
     _search:
       open: "開啟搜尋和 HATabo"
       short: "搜尋・HATabo"

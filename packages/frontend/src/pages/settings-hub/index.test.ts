@@ -559,6 +559,65 @@ describe('検索', () => {
 	});
 });
 
+describe('「？」', () => {
+	const dialog = () => root.querySelector<HTMLElement>('[data-hub-help]');
+	const helpButton = () => root.querySelector<HTMLButtonElement>('[data-setting="separateQuote"] [data-help-open]')!;
+	const focused = () => window.document.activeElement;
+	const press = (key: string) => (focused() ?? window.document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+	beforeEach(() => {
+		const def = settingDefs.get('separateQuote')!;
+		const before = def.help;
+		(def as { help?: SettingDef['help'] }).help = { sentence: '引用を、リノートと分けて表示します。', sample: 'none' };
+		onTestFinished(() => { (def as { help?: SettingDef['help'] }).help = before; });
+	});
+
+	test('one overlay at a time', async () => {
+		await mount('/settings/timeline/buttons');
+		helpButton().click();
+		await settle();
+		expect(dialog()).not.toBeNull();
+		expect(focused()).toBe(dialog());
+		expect(helpButton().getAttribute('aria-expanded')).toBe('true');
+		expect(main().hasAttribute('inert')).toBe(true);
+		// 検索の板を開くと、説明は閉じる
+		button('設定を検索', root.querySelector('nav')!).click();
+		await settle();
+		expect(dialog()).toBeNull();
+		expect(root.querySelector('[role="dialog"][aria-label="設定を検索"]')).not.toBeNull();
+		// 説明を開くと、検索の板は閉じる
+		helpButton().click();
+		await settle();
+		expect(dialog()).not.toBeNull();
+		expect(root.querySelector('[role="dialog"][aria-label="設定を検索"]')).toBeNull();
+		expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+	});
+
+	test('Esc and the scrim close it and focus returns', async () => {
+		await mount('/settings/timeline/buttons');
+		for (const close of [() => press('Escape'), () => root.querySelector<HTMLElement>('[data-hub-help-veil]')!.click()]) {
+			helpButton().click();
+			await settle();
+			expect(dialog()).not.toBeNull();
+			close();
+			await settle();
+			expect(dialog()).toBeNull();
+			expect(focused()).toBe(helpButton());
+			expect(helpButton().getAttribute('aria-expanded')).toBe('false');
+			expect(main().hasAttribute('inert')).toBe(false);
+		}
+	});
+
+	test('moving to another page closes it', async () => {
+		await mount('/settings/timeline/buttons');
+		helpButton().click();
+		await settle();
+		router.pushByPath('/settings/post/form', 'forcePage');
+		await settle();
+		expect(dialog()).toBeNull();
+	});
+});
+
 describe('focusSetting 付きの URL', () => {
 	const marked = () => [...root.querySelectorAll<HTMLElement>('[data-hub-mark]')].map(el => el.dataset.setting);
 

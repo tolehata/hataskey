@@ -4,12 +4,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <!-- 値を持つ項目の根。中に項目の操作を入れると、「…」（初期値に戻す・同期・アカウントごとの値）を重ねて付ける。
-「…」の場所は、使う側が --set-tools-inset で決め、根の data-tools があるときだけ空ける -->
+「…」の場所は、使う側が --set-tools-inset で決め、根の data-tools があるときだけ空ける。
+説明（def.help）のある項目には「？」を常に出す。場所は「…」の左（--set-help-inset で替えられる）で、根の data-help があるときだけ空ける -->
 <template>
 <div
 	:class="$style.root"
 	:data-setting="def.key"
 	:data-tools="hasTools ? '' : undefined"
+	:data-help="def.help != null && openHelp != null ? '' : undefined"
 	@pointerdown="onPointerdown"
 	@pointermove="onPointermove"
 	@pointerup="cancelPress"
@@ -20,6 +22,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 >
 	<slot></slot>
 	<SetPending :def="def"/>
+	<button
+		v-if="def.help != null && openHelp != null"
+		ref="helpEl"
+		type="button"
+		class="_button"
+		:class="$style.help"
+		aria-haspopup="dialog"
+		:aria-expanded="helpOpened"
+		:aria-label="i18n.tsx._hata._settingsHub._help.open({ name: def.label })"
+		:title="helpOpened ? i18n.ts.close : i18n.ts._hata._settingsHub._help.title"
+		data-help-open
+		@click="openHelp(def, helpEl!)"
+	>
+		<i :class="helpOpened ? 'ti ti-x' : 'ti ti-help-circle'" aria-hidden="true"></i>
+	</button>
 	<button
 		v-if="hasTools"
 		ref="toolsEl"
@@ -40,6 +57,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import SetPending from './SetPending.vue';
+import { openedHelpKey, openHelpKey } from './open-help.js';
 import type { MenuItem } from '@/types/menu.js';
 import type { SettingDef } from '@/settings/types.js';
 import { i18n } from '@/i18n.js';
@@ -52,6 +70,11 @@ const props = defineProps<{
 }>();
 
 const changer = inject(settingChangerKey)!;
+// 設定画面の外（見本など）では、説明を開く所が無いので「？」を出さない
+const openHelp = inject(openHelpKey, null);
+const openedHelp = inject(openedHelpKey, null);
+const helpOpened = computed(() => openedHelp?.value === props.def.key);
+const helpEl = useTemplateRef('helpEl');
 const toolsEl = useTemplateRef('toolsEl');
 const opened = ref(false);
 /** 「…」に入れる物があるか */
@@ -182,6 +205,45 @@ onBeforeUnmount(cancelPress);
 	&:hover {
 		scale: 1.14;
 	}
+}
+
+.help {
+	@include hub.control;
+
+	position: absolute;
+	z-index: 1;
+	inset: var(--set-help-inset, var(--set-tools-inset, auto 10px 10px auto));
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	color: var(--hl-muted);
+	font-size: 19px;
+	line-height: 1;
+	transition: color .2s, background .2s, scale .2s hub.$spring;
+
+	&::after {
+		content: '';
+		position: absolute;
+		inset: -8px;
+	}
+
+	&:hover {
+		color: var(--hl-accent);
+		scale: 1.12;
+	}
+
+	&[aria-expanded="true"] {
+		background: var(--hl-accent-fill);
+		color: var(--hl-on-accent);
+		font-size: 16px;
+	}
+}
+
+// 「…」があれば、その左に並べる
+.root[data-tools] > .help {
+	translate: -32px 0;
 }
 
 .root:has(:focus-visible) > .tools,

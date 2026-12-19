@@ -62124,6 +62124,32 @@ export interface Locale extends ILocale {
                  */
                 "reload": string;
             };
+            "_help": {
+                /**
+                 * 「{name}」の説明
+                 */
+                "open": ParameterizedString<"name">;
+                /**
+                 * 機能の説明
+                 */
+                "title": string;
+                /**
+                 * オフ
+                 */
+                "off": string;
+                /**
+                 * オン
+                 */
+                "on": string;
+                /**
+                 * CherryPick の機能
+                 */
+                "cherrypick": string;
+                /**
+                 * Hataskey の機能
+                 */
+                "hataskey": string;
+            };
             "_search": {
                 /**
                  * 検索と HATabo を開く

@@ -15932,6 +15932,13 @@ _hata:
       openPrevious: "Previous settings"
       emailMissing: "Your email address is not set up"
       reload: "Reload to apply"
+    _help:
+      open: "About “{name}”"
+      title: "What this does"
+      off: "Off"
+      on: "On"
+      cherrypick: "A CherryPick feature"
+      hataskey: "A Hataskey feature"
     _search:
       open: "Open search and HATabo"
       short: "Search & HATabo"

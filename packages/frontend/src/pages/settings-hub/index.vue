@@ -7,19 +7,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="rootEl" :class="[$style.root, staged.size.value > 0 && $style.staged]" :style="rootStyle">
 	<HubNav :current="category?.id ?? null" :showExit="!inWindow" :searchOpen="searchOpen" @go="go" @exit="exit" @search="toggleSearch"/>
+	<!-- 重ねる物は、この 1 か所に 1 つだけ出す（検索と HATabo の板、「？」の説明） -->
 	<HubSearchPanel v-if="searchOpen" @select="showSetting" @close="closeSearch"/>
+	<HubHelp v-else-if="help != null" :key="help.def.key" :def="help.def" :anchor="help.anchor" @close="closeHelp"/>
 	<div :class="$style.content" :style="{ '--st-hue': category?.hue }">
 		<!-- 帯は、一覧を出さない幅で見える。ウィンドウの中のホームには出さない。ウィンドウの見出しが同じ役をするため -->
 		<!-- 検索のボタンは、一覧の頭かこの帯のどちらかに、常に 1 つだけ見える。ただし、一覧を出さない幅のホームを除く。欄が本文の先頭に初めから出ていて、すぐ上の虫眼鏡は要らないため -->
 		<div v-if="category != null || !inWindow" :class="$style.bar" data-hub-bar>
-			<button type="button" class="_button" :class="$style.back" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="panel != null ? closePanel() : category != null ? go(HUB_HOME) : exit()">
+			<button type="button" class="_button" :class="$style.back" :inert="searchOpen || help != null" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="panel != null ? closePanel() : category != null ? go(HUB_HOME) : exit()">
 				<i class="ti ti-arrow-left" aria-hidden="true"></i>
 			</button>
 			<span :class="$style.barTitle" aria-hidden="true">{{ panel?.label ?? category?.label ?? i18n.ts.settings }}</span>
 			<HubSearchButton v-if="category != null" :expanded="searchOpen" @click="toggleSearch"/>
 		</div>
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
-		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
+		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen || help != null">
 			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.look()" :viewedUi="viewedUi" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }"/>
 			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
@@ -44,6 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import HubHelp from './HubHelp.vue';
 import HubHome from './HubHome.vue';
 import HubNav from './HubNav.vue';
 import HubPage from './HubPage.vue';
@@ -60,6 +63,7 @@ import { useHubPanel } from './use-hub-panel.js';
 import { useStagedLeave } from './use-staged-leave.js';
 import type { SettingPage } from '@/settings/catalog.js';
 import type { SettingDef, UiId } from '@/settings/types.js';
+import { openedHelpKey, openHelpKey } from '@/components/settings-hub/open-help.js';
 import { closePanelKey, openPanelKey } from '@/components/settings-hub/open-panel.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
@@ -175,6 +179,7 @@ router.useListener('change', ({ fullPath }) => {
 	if (after.page !== before.page) viewedUi.value = currentUiId();
 	late.value = null;
 	searchOpen.value = false;
+	help.value = null;
 	target = parseHubPath(fullPath).focus;
 	viewUiOf(after.panel?.key ?? target);
 	opener = shown && after.page === before.page && after.panel == null ? before.panel?.key ?? null : null;
@@ -256,12 +261,29 @@ async function reload(): Promise<void> {
 // #region 検索
 const searchOpen = ref(false);
 
+// 「？」の説明。検索の板と同じ所に出し、どちらか 1 つだけを開く
+const help = shallowRef<{ def: SettingDef; anchor: HTMLElement } | null>(null);
+provide(openHelpKey, (def, anchor) => {
+	searchOpen.value = false;
+	help.value = { def, anchor };
+});
+provide(openedHelpKey, computed(() => help.value?.def.key ?? null));
+
+/** 説明を閉じて、押した「？」へ戻る */
+async function closeHelp(): Promise<void> {
+	const anchor = help.value?.anchor;
+	help.value = null;
+	await nextTick();
+	if (anchor?.isConnected === true) anchor.focus({ preventScroll: true });
+}
+
 /** ホームでは本文の欄へ、ほかのページでは板の欄へ */
 function focusSearch(): void {
 	rootEl.value?.querySelector<HTMLElement>('[role="search"] input')?.focus();
 }
 
 async function openSearch(): Promise<void> {
+	help.value = null;
 	searchOpen.value = page.value != null;
 	await nextTick();
 	focusSearch();
@@ -297,6 +319,10 @@ async function showSetting(def: SettingDef): Promise<void> {
 useHubKeys(rootEl, inWindow, {
 	onSearch: openSearch,
 	onEscape: () => {
+		if (help.value != null) {
+			closeHelp();
+			return true;
+		}
 		if (!searchOpen.value) return false;
 		closeSearch();
 		return true;

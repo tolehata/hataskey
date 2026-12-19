@@ -16083,6 +16083,13 @@ _hata:
       openPrevious: "以前の設定画面"
       emailMissing: "メールアドレスの設定が完了していません"
       reload: "再読み込みして反映"
+    _help:
+      open: "「{name}」の説明"
+      title: "機能の説明"
+      off: "オフ"
+      on: "オン"
+      cherrypick: "CherryPick の機能"
+      hataskey: "Hataskey の機能"
     _search:
       open: "検索と HATabo を開く"
       short: "検索・HATabo"

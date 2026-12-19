@@ -15378,6 +15378,13 @@ _hata:
       openPrevious: "以前的设置页面"
       emailMissing: "邮箱地址尚未设置完成"
       reload: "重新加载以应用"
+    _help:
+      open: "“{name}”的说明"
+      title: "功能说明"
+      off: "关"
+      on: "开"
+      cherrypick: "CherryPick 的功能"
+      hataskey: "Hataskey 的功能"
     _search:
       open: "打开搜索和 HATabo"
       short: "搜索・HATabo"
