@@ -63631,6 +63631,56 @@ export interface Locale extends ILocale {
                  * 追加したテーマはありません
                  */
                 "noAdded": string;
+                "_manage": {
+                    /**
+                     * 使用
+                     */
+                    "use": string;
+                    /**
+                     * 使用中
+                     */
+                    "inUse": string;
+                    /**
+                     * {name}を使用
+                     */
+                    "useX": ParameterizedString<"name">;
+                    /**
+                     * {name}をカスタマイズ
+                     */
+                    "editX": ParameterizedString<"name">;
+                    /**
+                     * テーマコードをコピー
+                     */
+                    "copyCode": string;
+                    /**
+                     * {name}のテーマコードをコピー
+                     */
+                    "copyX": ParameterizedString<"name">;
+                    /**
+                     * ファイルに保存
+                     */
+                    "download": string;
+                    /**
+                     * {name}をファイルに保存
+                     */
+                    "downloadX": ParameterizedString<"name">;
+                    /**
+                     * {name}を削除
+                     */
+                    "deleteX": ParameterizedString<"name">;
+                    /**
+                     * サーバーのテーマ
+                     */
+                    "server": string;
+                    /**
+                     * 「{name}」を削除しますか？
+                     */
+                    "deleteConfirm": ParameterizedString<"name">;
+                    /**
+                     * テーマのファイルをここにドロップしても追加できます。
+                     */
+                    "dropHint": string;
+                };
                 "_make": {
                     /**
                      * 編集中のテーマから移動しますか？
