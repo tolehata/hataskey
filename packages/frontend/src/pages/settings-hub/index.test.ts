@@ -448,7 +448,7 @@ describe('検索', () => {
 
 	test('ホームでは欄が初めから出ていて、ボタンと / はその欄に移る。板は開かない', async () => {
 		await mount('/settings');
-		for (const open of [() => opener().click(), () => opener('[data-hub-bar]').click(), () => press('/')]) {
+		for (const open of [() => opener().click(), () => press('/')]) {
 			heading().focus();
 			open();
 			await settle();
@@ -457,6 +457,16 @@ describe('検索', () => {
 		}
 		expect(opener().hasAttribute('aria-expanded')).toBe(false);
 		expect(root.querySelectorAll('[role="search"]')).toHaveLength(1);
+	});
+
+	test('一覧を出さない幅のホームでは、帯に検索のボタンを出さない。すぐ下に欄があるため。カテゴリーへ移ると出る', async () => {
+		await mount('/settings');
+		expect(root.querySelector('[data-hub-bar]')).not.toBeNull();
+		expect(root.querySelector('[data-hub-bar] [data-hub-search]')).toBeNull();
+		expect(main().contains(input())).toBe(true);
+		router.pushByPath('/settings/timeline', 'forcePage');
+		await settle();
+		expect(root.querySelector('[data-hub-bar] [data-hub-search]')).not.toBeNull();
 	});
 
 	test('ウィンドウの中のホームには、帯とそのボタンが無い。/ は本文の欄に移る。カテゴリーへ移ると帯とボタンが出る', async () => {

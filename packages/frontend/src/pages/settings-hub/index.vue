@@ -10,13 +10,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<HubSearchPanel v-if="searchOpen" @select="showSetting" @close="closeSearch"/>
 	<div :class="$style.content" :style="{ '--st-hue': category?.hue }">
 		<!-- 帯は、一覧を出さない幅で見える。ウィンドウの中のホームには出さない。ウィンドウの見出しが同じ役をするため -->
-		<!-- 検索のボタンは、一覧の頭かこの帯のどちらかに、常に 1 つだけ見える。ただし、一覧を出さない幅のウィンドウの中のホームを除く。欄が本文の先頭に初めから出ていて、すぐ上に虫眼鏡だけの帯が重なるため -->
+		<!-- 検索のボタンは、一覧の頭かこの帯のどちらかに、常に 1 つだけ見える。ただし、一覧を出さない幅のホームを除く。欄が本文の先頭に初めから出ていて、すぐ上の虫眼鏡は要らないため -->
 		<div v-if="category != null || !inWindow" :class="$style.bar" data-hub-bar>
 			<button type="button" class="_button" :class="$style.back" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="panel != null ? closePanel() : category != null ? go(HUB_HOME) : exit()">
 				<i class="ti ti-arrow-left" aria-hidden="true"></i>
 			</button>
 			<span :class="$style.barTitle" aria-hidden="true">{{ panel?.label ?? category?.label ?? i18n.ts.settings }}</span>
-			<HubSearchButton :expanded="category == null ? undefined : searchOpen" @click="toggleSearch"/>
+			<HubSearchButton v-if="category != null" :expanded="searchOpen" @click="toggleSearch"/>
 		</div>
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
 		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
