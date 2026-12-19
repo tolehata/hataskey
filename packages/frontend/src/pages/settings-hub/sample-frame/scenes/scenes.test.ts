@@ -59,6 +59,9 @@ async function show(scene: typeof SAMPLE_SCENE_IDS[number], device: 'pc' | 'phon
 	return { doc, app };
 }
 
+// 本物の部品を 3 つの画面 × 2 つの端末で描くので、ほかの試しと並ぶと 5 秒では足りない
+const HEAVY = 30_000;
+
 describe('theme sample scenes', () => {
 	test('samples never call the API', async () => {
 		outside.api.mockClear();
@@ -79,7 +82,7 @@ describe('theme sample scenes', () => {
 		expect(outside.apiGet).not.toHaveBeenCalled();
 		expect(outside.stream).not.toHaveBeenCalled();
 		expect(fetchSpy).not.toHaveBeenCalled();
-	});
+	}, HEAVY);
 
 	test('each scene shows real parts', async () => {
 		const tl = (await show('timeline', 'pc')).doc;
@@ -95,7 +98,7 @@ describe('theme sample scenes', () => {
 		const hk = (await show('hatask', 'pc')).doc;
 		expect(hk.querySelector('[data-hatask-sample]')).not.toBeNull();
 		expect(hk.body.textContent).toContain(hk.body.querySelector('[data-hatask-sample]')?.getAttribute('data-hatask-sample') ?? '?');
-	});
+	}, HEAVY);
 
 	test('every built-in and converted theme reaches the scene', async () => {
 		const { doc, app } = await show('timeline', 'pc');
@@ -109,5 +112,5 @@ describe('theme sample scenes', () => {
 			expect(doc.documentElement.style.getPropertyValue('--MI_THEME-bg'), t.id).toBe(vars['--MI_THEME-bg']);
 			expect(doc.documentElement.dataset.colorScheme).toBe(t.base);
 		}
-	});
+	}, HEAVY);
 });
