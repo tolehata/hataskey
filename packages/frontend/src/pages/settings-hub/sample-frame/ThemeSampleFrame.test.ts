@@ -44,10 +44,11 @@ const flushPromises = async () => {
 };
 
 async function open(theme: HataTheme = sakura) {
-	const state = reactive({ scene: 'timeline', device: 'pc', theme, selected: null });
+	const state = reactive({ scene: 'timeline', device: 'pc', theme, selected: null as string | null, readonly: false });
+	const picks: string[] = [];
 	const root = window.document.createElement('div');
 	window.document.body.appendChild(root);
-	const app = createApp({ render: () => h(ThemeSampleFrame, { ...state } as never) });
+	const app = createApp({ render: () => h(ThemeSampleFrame, { ...state, onPick: (k: string) => picks.push(k) } as never) });
 	app.mount(root);
 	await flushPromises();
 	return {
@@ -60,6 +61,8 @@ async function open(theme: HataTheme = sakura) {
 			root.remove();
 		},
 		frame: () => root.querySelector('iframe')!,
+		pad: () => root.querySelector<HTMLElement>('[data-sample-pick]'),
+		picks,
 	};
 }
 
@@ -118,6 +121,39 @@ describe('ThemeSampleFrame', () => {
 		w.unmount();
 		expect(counts.unmounted).toBe(1);
 		expect(frameDoc.body.querySelector('.scene')).toBeNull();
+	});
+
+	test('pressing a sample emits pick and never navigates', async () => {
+		const w = await open();
+		const p = frameDoc.body.querySelector<HTMLElement>('.scene')!;
+		p.style.color = sakura.hataLook.tokens.text;
+		frameDoc.elementFromPoint = () => p;
+		const href = window.location.href;
+		w.pad()!.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }));
+		await flushPromises();
+		expect(w.picks).toEqual(['text']);
+		expect(window.location.href).toBe(href);
+		// 押した所を調べたあとは、枠をまた触れない形に戻す
+		expect(w.frame().hasAttribute('inert')).toBe(true);
+		w.unmount();
+	});
+
+	test('a read-only sample does not pick', async () => {
+		const w = await open();
+		await w.setProps({ readonly: true });
+		expect(w.pad()).toBeNull();
+		w.unmount();
+	});
+
+	test('the uses of the chosen color are outlined once', async () => {
+		const w = await open();
+		const p = frameDoc.body.querySelector<HTMLElement>('.scene')!;
+		p.style.color = sakura.hataLook.tokens.text;
+		await w.setProps({ selected: 'text' });
+		expect(p.hasAttribute('data-theme-sample-hit')).toBe(true);
+		await new Promise(r => window.setTimeout(r, 1000));
+		expect(p.hasAttribute('data-theme-sample-hit')).toBe(false);
+		w.unmount();
 	});
 
 	test('the frame cannot be focused or read', async () => {
