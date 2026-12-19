@@ -144,6 +144,18 @@ describe('overwriting a theme', () => {
 		expect((store.lightTheme as Theme).name).toBe('changed');
 		expect(saved).not.toBe(next);
 	});
+
+	test('overwrite that flips light and dark leaves the other side', async () => {
+		const { overwriteTheme } = await import('./theme-entry.js');
+		const { hataBuiltinTheme } = await import('./hata-builtin-themes.js');
+		const night = hataBuiltinTheme('night');
+		const mine = { ...night, id: 'u1', name: 'mine' };
+		Object.assign(store, { themes: [mine], lightTheme: null, darkTheme: mine });
+		const saved = await overwriteTheme({ ...hataBuiltinTheme('sakura'), id: 'u1', name: 'mine' });
+		expect(saved.base).toBe('light');
+		expect(store.darkTheme).toBeNull();
+		expect((store.themes as Theme[]).map(t => t.id)).toEqual(['u1']);
+	});
 });
 
 describe('previewTheme', () => {

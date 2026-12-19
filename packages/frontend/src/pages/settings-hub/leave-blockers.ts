@@ -34,9 +34,9 @@ export function leaveBlockersFor(fullPath: string | null): LeaveBlocker[] {
 
 /**
  * 出ている間だけ、離れる前に聞く。設定のページは KeepAlive に残るので、隠れている間は聞かない。
- * ページの窓の中にいるときは、窓を閉じる前にも、未保存（pending）なら聞く
+ * ページの窓の中にいるときは、窓を閉じる前にも、未保存（pending）なら聞く。窓の中身をほかへ移すときは聞かず、handOff で控えさせる
  */
-export function useLeaveBlocker(blocker: LeaveBlocker & { pending: () => boolean }): void {
+export function useLeaveBlocker(blocker: LeaveBlocker & { pending: () => boolean; handOff?: () => void }): void {
 	const addCloseGuard = inject(DI.pageWindowCloseGuard, null);
 	const confirmClose = () => !blocker.pending() || blocker.confirm();
 	let remove: (() => void) | null = null;
@@ -44,7 +44,7 @@ export function useLeaveBlocker(blocker: LeaveBlocker & { pending: () => boolean
 
 	function on(): void {
 		remove ??= addLeaveBlocker(blocker);
-		removeCloseGuard ??= addCloseGuard?.(confirmClose) ?? null;
+		removeCloseGuard ??= addCloseGuard?.(confirmClose, blocker.handOff) ?? null;
 	}
 
 	function off(): void {

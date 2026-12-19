@@ -154,6 +154,8 @@ const contextmenu = computed(() => ([{
 	icon: 'ti ti-external-link',
 	text: i18n.ts.openInNewTab,
 	action: () => {
+		// 旗鯖fork: 移す前に、中の画面（テーマの編集など）に今の作業を控えさせる
+		closeGuards.handOff();
 		window.open(url + windowRouter.getCurrentFullPath(), '_blank', 'noopener');
 		windowEl.value?.close();
 	},
@@ -179,11 +181,15 @@ function close() {
 }
 
 function expand() {
+	// 旗鯖fork: 移す前に、中の画面（テーマの編集など）に今の作業を控えさせる
+	closeGuards.handOff();
 	mainRouter.pushByPath(windowRouter.getCurrentFullPath(), 'forcePage');
 	windowEl.value?.close();
 }
 
 function popout() {
+	// 旗鯖fork: 移す前に、中の画面（テーマの編集など）に今の作業を控えさせる
+	closeGuards.handOff();
 	_popout(windowRouter.getCurrentFullPath(), windowEl.value?.$el);
 	windowEl.value?.close();
 }

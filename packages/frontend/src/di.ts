@@ -12,7 +12,7 @@ export const DI = {
 	router: Symbol() as InjectionKey<Router>,
 	pageWindowClose: Symbol() as InjectionKey<() => void>,
 	// 旗鯖fork: ページの窓を閉じる前に聞く物を足す口。戻り値で外す（utility/close-guards.ts）
-	pageWindowCloseGuard: Symbol() as InjectionKey<(guard: () => Promise<boolean> | boolean) => () => void>,
+	pageWindowCloseGuard: Symbol() as InjectionKey<(guard: () => Promise<boolean> | boolean, handOff?: () => void) => () => void>,
 	mock: Symbol() as InjectionKey<boolean>,
 	pageMetadata: Symbol() as InjectionKey<Ref<PageMetadata | null>>,
 	viewId: Symbol() as InjectionKey<string>,

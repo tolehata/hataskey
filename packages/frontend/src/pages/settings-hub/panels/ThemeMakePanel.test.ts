@@ -51,6 +51,10 @@ const { hataBuiltinTheme } = await import('@/theme/hata-builtin-themes.js');
 const { store } = await import('@/store.js');
 const { themeMakeOpenFrom } = await import('./theme-make-route.js');
 const { leaveBlockersFor } = await import('../leave-blockers.js');
+const os = await import('@/os.js');
+const { readThemeMakeDraft } = await import('./theme-make-draft.js');
+const { DI } = await import('@/di.js');
+const { createCloseGuards } = await import('@/utility/close-guards.js');
 
 const fixture = createPreferFixture();
 let prefer: PreferencesManager;
@@ -67,7 +71,9 @@ async function settle(): Promise<void> {
 	}
 }
 
-async function mount(path: string | null = null, opts: { keepAlive?: boolean } = {}): Promise<void> {
+let windowGuards: ReturnType<typeof createCloseGuards> | null = null;
+
+async function mount(path: string | null = null, opts: { keepAlive?: boolean; inWindow?: boolean } = {}): Promise<void> {
 	unmount();
 	mocks.path.value = path ?? '/settings/look/theme?open=themeMake';
 	root = window.document.createElement('div');
@@ -76,6 +82,8 @@ async function mount(path: string | null = null, opts: { keepAlive?: boolean } =
 	const app = createApp({ render: () => opts.keepAlive ? h(KeepAlive, null, [shown.value ? h(ThemeMakePanel) : h('p')]) : h(ThemeMakePanel) });
 	app.provide(closePanelKey, closePanel);
 	app.provide(openPanelKey, vi.fn());
+	windowGuards = opts.inWindow ? createCloseGuards() : null;
+	if (windowGuards) app.provide(DI.pageWindowCloseGuard, windowGuards.add);
 	app.mount(root);
 	unmount = () => {
 		app.unmount();
@@ -123,7 +131,7 @@ beforeEach(async () => {
 	window.localStorage.clear();
 	store.s.darkMode = false;
 	themeMovedTrial.value = null;
-	for (const mock of [mocks.api, mocks.confirm, mocks.actions, mocks.toast, mocks.copy, mocks.popup, closePanel]) mock.mockClear();
+	for (const mock of [mocks.api, mocks.confirm, mocks.actions, mocks.toast, mocks.copy, mocks.popup, closePanel, vi.mocked(os.alert)]) mock.mockClear();
 	mocks.leaveAnswer.value = 'keep';
 	mocks.actions.mockImplementation(async () => ({ canceled: true }));
 	frameDoc = window.document.implementation.createHTMLDocument('');
@@ -220,6 +228,59 @@ describe('テーマのカスタマイズ', () => {
 		await click('[data-make-save]');
 		expect(prefer.s.themes).toHaveLength(2);
 		expect(prefer.s.themes[0].id).toBe('mine-1');
+	});
+
+	test('saving twice from the same panel overwrites the first save', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await changeAccent();
+		mocks.leaveAnswer.value = 'save';
+		expect(await blockers()[0].confirm()).toBe(true);
+		const id = prefer.s.themes[0].id;
+		const color = await changeAccent();
+		mocks.actions.mockImplementationOnce(async () => ({ canceled: false, result: 'overwrite' }));
+		await click('[data-make-save]');
+		expect(mocks.actions).toHaveBeenCalledTimes(1);
+		expect(prefer.s.themes.map(t => t.id)).toEqual([id]);
+		expect(JSON.stringify(prefer.s.themes[0])).toContain(color);
+		expect(closePanel).toHaveBeenCalled();
+	});
+
+	test('a failed save is shown and does not leave', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await changeAccent();
+		vi.spyOn(prefer, 'commit').mockImplementation(() => { throw new Error('broken storage'); });
+		mocks.leaveAnswer.value = 'save';
+		expect(await blockers()[0].confirm()).toBe(false);
+		expect(os.alert).toHaveBeenCalled();
+		await click('[data-make-save]');
+		expect(closePanel).not.toHaveBeenCalled();
+	});
+
+	test('overwriting an own dark theme with a light one does not switch the display', async () => {
+		store.s.darkMode = true;
+		const mine = { ...night, id: 'mine-1', name: 'わたしの夜', author: '@me@example.test' };
+		prefer.commit('themes', [mine]);
+		prefer.commit('darkTheme', mine);
+		await mount(themeMakeOpenFrom(mine.id, true));
+		await click('[data-make-code]');
+		const code = $<HTMLTextAreaElement>('[data-make-code-text]')!.value;
+		await typeInto('[data-make-code-text]', code.replaceAll(night.hataLook.tokens.bg, sakura.hataLook.tokens.bg));
+		await click('[data-make-code-use]');
+		mocks.actions.mockImplementationOnce(async () => ({ canceled: false, result: 'overwrite' }));
+		await click('[data-make-save]');
+		expect(store.s.darkMode).toBe(true);
+		expect(prefer.s.darkTheme?.id ?? null).not.toBe('mine-1');
+		expect(prefer.s.lightTheme?.id).toBe('mine-1');
+		expect(mocks.toast).toHaveBeenCalledWith('保存しました');
+	});
+
+	test('moving the window keeps the edit as a draft without asking', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false), { inWindow: true });
+		await changeAccent();
+		windowGuards!.handOff();
+		expect(readThemeMakeDraft('u1')).not.toBeNull();
+		expect(await windowGuards!.beforeClose()).toBe(true);
+		expect(mocks.popup).not.toHaveBeenCalled();
 	});
 
 	test('broken code is shown and not applied', async () => {

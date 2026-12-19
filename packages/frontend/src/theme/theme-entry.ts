@@ -93,13 +93,16 @@ export async function saveNewTheme(theme: Theme, scheme: 'light' | 'dark'): Prom
 
 /**
  * 追加したテーマを、同じ id のまま中身だけ置き換える（カスタマイズの「上書き」）。ライト・ダークでそのテーマを使っていれば、
- * 新しい中身に替える。引き継いだあとは変換したものを保存する。保存したもの（編集中のものとは別のもの）を返す
+ * 新しい中身に替える。上書きで明暗が変わったら、合わなくなった側は既定のテーマに戻す（表示を切り替えないため）。
+ * 引き継いだあとは変換したものを保存する。保存したもの（編集中のものとは別のもの）を返す
  */
 export async function overwriteTheme(theme: Theme): Promise<Theme> {
 	const saved = admitTheme(deepClone(theme));
 	upsertTheme(saved);
-	if (prefer.s.lightTheme?.id === saved.id) prefer.commit('lightTheme', saved);
-	if (prefer.s.darkTheme?.id === saved.id) prefer.commit('darkTheme', saved);
+	const fits = saved.base === 'dark' ? 'darkTheme' : 'lightTheme';
+	const other = fits === 'darkTheme' ? 'lightTheme' : 'darkTheme';
+	if (prefer.s[fits]?.id === saved.id) prefer.commit(fits, saved);
+	if (prefer.s[other]?.id === saved.id) prefer.commit(other, null);
 	return saved;
 }
 

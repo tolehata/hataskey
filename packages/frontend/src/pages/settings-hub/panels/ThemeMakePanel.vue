@@ -181,8 +181,8 @@ const codeOpen = ref(false);
 const codeError = ref<string | null>(null);
 const trying = ref(false);
 const saving = ref(false);
-/** 新しく保存するときの id。コードのコピーとファイルにも同じ id を書く */
-const newId = genId();
+/** 新しく保存するときの id。コードのコピーとファイルにも同じ id を書く。保存したら作り直す */
+let newId = genId();
 
 function displayScheme(): Scheme {
 	return store.s.darkMode ? 'dark' : 'light';
@@ -414,6 +414,12 @@ function cancelDraft(): void {
 	draftTimer = null;
 }
 
+/** まとめて書くのを待っている下書きを、今すぐ書く */
+function flushDraft(): void {
+	if (draftTimer != null && edit.value != null && $i != null && dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
+	cancelDraft();
+}
+
 // 変更のたびに 0.5 秒まとめて、端末に控える。最初と同じ中身に戻したら消す
 watch(edit, () => {
 	cancelDraft();
@@ -451,6 +457,8 @@ function askLeave(): Promise<LeaveAnswer> {
 // 未保存の変更があるまま、カスタマイズのパネルの外へ移るときに聞く
 useLeaveBlocker({
 	pending: () => dirty.value,
+	// ページの窓を「ページで表示」などで移すときは聞かず、移った先で下書きから続ける
+	handOff: flushDraft,
 	leaves: (fullPath: string) => dirty.value && !isThemeMakePath(fullPath),
 	confirm: async () => {
 		const answer = await askLeave();
@@ -468,8 +476,7 @@ useBeforeUnload(() => dirty.value);
 
 onBeforeUnmount(() => {
 	// 書きかけの下書きは、外す前に書いておく
-	if (draftTimer != null && edit.value != null && $i != null && dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
-	cancelDraft();
+	flushDraft();
 });
 // #endregion
 
@@ -504,12 +511,25 @@ async function persist(): Promise<boolean> {
 	try {
 		const theme = buildEditedTheme(e, { id: target === 'overwrite' ? e.id! : newId, author: themeAuthor() });
 		const side: Scheme = theme.base === 'dark' ? 'dark' : 'light';
-		if (target === 'overwrite') commitSchemeTheme(side, await overwriteTheme(theme));
-		else await saveNewTheme(theme, side);
+		let saved: Theme;
+		if (target === 'overwrite') {
+			saved = await overwriteTheme(theme);
+			commitSchemeTheme(side, saved);
+		} else {
+			saved = await saveNewTheme(theme, side);
+			newId = genId();
+		}
+		// 同じパネルで続けて保存すると、今保存したテーマを上書きするか聞くようにする
+		edit.value = { ...edit.value!, id: saved.id };
+		origin.value = saved;
 		stopTrying();
 		settle();
-		os.toast(side === displayScheme() ? copy.saved : copy.added);
+		os.toast(target === 'overwrite' || side === displayScheme() ? copy.saved : copy.added);
 		return true;
+	} catch (err) {
+		console.error(err);
+		os.alert({ type: 'error', text: i18n.ts.somethingHappened });
+		return false;
 	} finally {
 		saving.value = false;
 	}
