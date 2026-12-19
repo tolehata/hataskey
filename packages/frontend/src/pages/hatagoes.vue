@@ -326,7 +326,7 @@ import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-cont
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import { rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
-import { hataskRecapScreenVisible, loadHataskRecapStatus } from '@/utility/hatask-recap-status.js';
+import { loadHataskRecapStatus } from '@/utility/hatask-recap-status.js';
 import { recordHatagoesHomeUsage } from '@/utility/hatagoes-home-usage.js';
 import type { HatagoesRitual } from '@/utility/hatagoes-home-v3.js';
 import { $i } from '@/i.js';
@@ -343,12 +343,13 @@ import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
 import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
 import { connectionStatus, useConnectionHost } from '@/utility/connection-status.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, notificationOutlinePaths, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
-import { HATAGOES_CATALOG, getHatagoesCatalogGroup, getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
+import { getHatagoesCatalogGroup, getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
 import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPaneKey, hatagoesScreenPath, hatagoesUrl, isHatagoesCurrentScreen, isHatagoesPath, readHatagoesLocation } from '@/utility/hatagoes-navigation.js';
 import { hatagoesSearchResultUrl } from '@/utility/hatagoes-search.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { useHatagoesPreferences } from '@/utility/hatagoes-preferences.js';
 import { takeHatagoesHomeEdit } from '@/utility/hatagoes-home-edit.js';
+import { canAccessHatagoesFeed, hatagoesScreensFor } from '@/utility/hatagoes-screens.js';
 import type { HatagoesPreferenceKey } from '@/utility/hatagoes-preferences.js';
 import { HATAGOES_HATASK_PIN_CANDIDATES, isHatagoesHataskPinCandidate } from '@/utility/hatagoes-hatask-pins.js';
 import { HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
@@ -619,21 +620,15 @@ function screenLabel(screen: HatagoesCatalogEntry): string {
 	return screen.label.startsWith(prefix) ? screen.label.slice(prefix.length) : screen.label;
 }
 
-const canFeed = computed(() => !!$i && ($i.isAdmin || $i.isModerator || ($i.policies as Record<string, unknown>)?.canAccessHataFeed === true));
+// 旗鯖fork(2026-12-20): 画面の絞り込みは新しい設定画面（＋メニュー・ナビの候補）と同じ判定を使う（utility/hatagoes-screens.ts）
+const canFeed = computed(() => canAccessHatagoesFeed($i));
 const apps = computed(() => ([{ id: 'hatask', label: 'Hatask' }, { id: 'hatady', label: 'Hatady' }, { id: 'hatafeed', label: 'HataFeed' }] as const).filter(app => app.id !== 'hatafeed' || canFeed.value));
 /** Hatask 統合: Hatask はホームそのもの。アプリの切り替えでは Hatask をホームとして先頭に置き、残りを並べる */
 const otherApps = computed(() => apps.value.filter(app => app.id !== 'hatask'));
 const hataskCurrent = computed(() => location.value.view === 'home' || location.value.view === 'search' || (location.value.view === 'app' && location.value.app === 'hatask'));
 const appsKind = ref<HataShellAppsKind>('hatask');
-const screens = computed<readonly HatagoesCatalogEntry[]>(() => HATAGOES_CATALOG.filter((screen: HatagoesCatalogEntry) => {
-	if (!isHatagoesVisibleScreen(screen)) return false;
-	if (screen.app === 'hatafeed' && !canFeed.value) return false;
-	if (screen.access === 'admin') return !!$i?.isAdmin;
-	if (screen.access === 'moderator' || screen.access === 'hatafeedStaff') return !!($i?.isAdmin || $i?.isModerator);
-	if (screen.access === 'canUseMascot') return ($i?.policies as Record<string, unknown>)?.canUseMascot !== false;
-	if (screen.access === 'hataskRecap') return hataskRecapScreenVisible(); // Recap のタイルは状態（期間中か）で出し入れする。computed の中で読むので、状態が変わればタイルも変わる
-	return true;
-}));
+// Recap のタイルは状態（期間中か）で出し入れする。computed の中で読むので、状態が変わればタイルも変わる
+const screens = computed<readonly HatagoesCatalogEntry[]>(() => hatagoesScreensFor($i));
 const launcherUsage = ref(readAkatsukiUsage($i?.id));
 const launcherApps = computed(() => rankHatagoesLauncherScreens(screens.value, launcherUsage.value));
 /** Apps の画面の Hatask App。並びはキャンバス（MergedMobile）どおり。ほかの Hatask の画面はその後ろ */

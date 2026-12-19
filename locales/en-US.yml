@@ -17077,6 +17077,8 @@ _hata:
         htExportRemind: "Export reminder"
         htExport: "Export and import"
         hgHome: "Home cards and order"
+        hgPlus: "Items in the + menu"
+        hgNav: "Items in the navigation"
       _short:
         moodReview: "Review"
         moodAvg: "Averages and trends"
@@ -17084,6 +17086,8 @@ _hata:
         htExportRemind: "Remind me to export"
         htTz: "Use this device's time zone"
         hgHome: "Home"
+        hgPlus: "+ menu"
+        hgNav: "Navigation"
       _week:
         mon: "Monday"
         sun: "Sunday"
@@ -17098,6 +17102,10 @@ _hata:
         widgetLimit: "Up to {n}"
         rearrangeHint: "To change the order of cards, drag them on the HataGoes home."
         rearrangeOnPc: "You can change the order of cards on a PC."
+      _pins:
+        plusItems: "Items to show"
+        pc: "PC"
+        device: "Device for the Hatask navigation"
     _data:
       title: "Drive and data"
       _pages:

@@ -5,10 +5,18 @@
 
 // HataGoes の registry（['client','hatagoes']）の保存先。HataGoes（utility/hatagoes-preferences.ts）と同じ鍵に、同じく整えた値を書く
 
+import { computed } from 'vue';
+import { asyncStore } from './async-store.js';
 import { registryObject } from './object-store.js';
+import type { Ref } from 'vue';
+import type { AsyncStore } from './async-store.js';
 import type { SettingStore } from './types.js';
 import { defaultHataskHomeLayout, HATASK_HOME_WIDGET_LIMIT, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import type { HataskHomeCardId, HataskHomeLayout, HataskHomeWidgetId } from '@/utility/hatask-home-layout.js';
+import { normalizeHatagoesAppPins } from '@/utility/hatagoes-app-pins.js';
+import { normalizeHatagoesPins } from '@/utility/hatagoes-catalog.js';
+import { normalizeHatagoesHataskPins, normalizeHatagoesHataskPinsDesktop } from '@/utility/hatagoes-hatask-pins.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 
 // #region ホーム（homeV4）
 const home = registryObject<Partial<HataskHomeLayout>>(['client', 'hatagoes'], 'homeV4', {
@@ -52,4 +60,65 @@ export const hatagoesHomeDarkSyncStore = homePart<boolean, 'darkSync'>('darkSync
 
 /** いま選んでいるウィジェットの数 */
 export const hatagoesHomeWidgetCount = (): number => layout().widgets.length;
+// #endregion
+
+// #region ピン（＋メニュー・ナビゲーション）。鍵ごとに別の値（配列）で、HataGoes と同じく整えてから書く
+const scope = ['client', 'hatagoes'];
+
+async function readKey(key: string): Promise<unknown> {
+	try {
+		return await misskeyApi('i/registry/get', { scope, key });
+	} catch (err) {
+		// 無い鍵だけを既定として読む。通信の失敗で既定を書かない
+		if ((err as { code?: string } | null)?.code === 'NO_SUCH_KEY') return undefined;
+		throw err;
+	}
+}
+
+async function writeKey(key: string, value: string[]): Promise<void> {
+	await misskeyApi('i/registry/set', { scope, key, value });
+}
+
+/** 1 つの鍵の並び。書く前と読んだあとに normalize を通す */
+function pinList(key: string, normalize: (value: unknown) => string[]): AsyncStore<string[]> {
+	const inner = asyncStore<string[]>({
+		load: async () => normalize(await readKey(key)),
+		write: value => writeKey(key, value),
+		initial: normalize(undefined),
+		defaultValue: normalize(undefined),
+	});
+	return { ...inner, set: value => inner.set(normalize(value)) };
+}
+
+/** ＋メニュー（appPins。8 件まで、空も選べる） */
+export const hatagoesAppPinsStore = pinList('appPins', normalizeHatagoesAppPins);
+/** HataGoes のナビ（pins。5 件まで） */
+export const hatagoesPinsStore = pinList('pins', normalizeHatagoesPins);
+/** Hatask のナビのスマートフォンの並び（hataskPins。先頭は今日のまま、5 件まで） */
+export const hatagoesHataskPinsStore = pinList('hataskPins', normalizeHatagoesHataskPins);
+
+/** Hatask のナビの PC の並び（hataskPinsDesktop。6 件まで）。保存していない間はスマートフォンの並びを見せ、変えたときだけこの鍵に書く */
+const desktopSaved = asyncStore<string[] | null>({
+	load: async () => {
+		const value = await readKey('hataskPinsDesktop');
+		return Array.isArray(value) ? normalizeHatagoesHataskPinsDesktop(value) : null;
+	},
+	write: value => writeKey('hataskPinsDesktop', value ?? []),
+	initial: null,
+});
+const desktopShown = (): string[] => desktopSaved.get() ?? normalizeHatagoesHataskPinsDesktop(undefined, hatagoesHataskPinsStore.get());
+export const hatagoesHataskDesktopPinsStore: AsyncStore<string[]> = {
+	...desktopSaved as unknown as AsyncStore<string[]>,
+	get: desktopShown,
+	set: value => desktopSaved.set(normalizeHatagoesHataskPinsDesktop(value)),
+	initial: () => normalizeHatagoesHataskPinsDesktop(undefined, hatagoesHataskPinsStore.get()),
+	reset: () => desktopSaved.set(normalizeHatagoesHataskPinsDesktop(undefined, hatagoesHataskPinsStore.get())),
+	// スマートフォンの並びも読むまでは押せない
+	loaded: computed(() => desktopSaved.loaded.value && hatagoesHataskPinsStore.loaded.value) as unknown as Ref<boolean>,
+};
+
+/** ピンの鍵をまとめて読む */
+export async function loadHatagoesPins(): Promise<void> {
+	await Promise.all([hatagoesAppPinsStore.load(), hatagoesPinsStore.load(), hatagoesHataskPinsStore.load(), desktopSaved.load()]);
+}
 // #endregion

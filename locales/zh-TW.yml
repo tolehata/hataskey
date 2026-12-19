@@ -16610,6 +16610,8 @@ _hata:
         htExportRemind: "匯出提醒"
         htExport: "匯出與匯入"
         hgHome: "首頁的項目與順序"
+        hgPlus: "＋選單的項目"
+        hgNav: "導覽中顯示的項目"
       _short:
         moodReview: "回顧"
         moodAvg: "平均與趨勢"
@@ -16617,6 +16619,8 @@ _hata:
         htExportRemind: "提醒匯出"
         htTz: "使用此裝置的時區"
         hgHome: "首頁"
+        hgPlus: "＋選單"
+        hgNav: "導覽"
       _week:
         mon: "星期一"
         sun: "星期日"
@@ -16631,6 +16635,10 @@ _hata:
         widgetLimit: "最多 {n} 個"
         rearrangeHint: "在 HataGoes 首頁上拖曳卡片即可變更順序。"
         rearrangeOnPc: "可以在電腦上變更卡片的順序。"
+      _pins:
+        plusItems: "顯示的項目"
+        pc: "電腦"
+        device: "排列 Hatask 導覽的裝置"
     _data:
       title: "雲端硬碟和資料"
       _pages:

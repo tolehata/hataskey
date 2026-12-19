@@ -67,7 +67,7 @@ const hatask: SettingPage = {
 	path: 'apps/hatask', scene: 'appsHatask', label: 'Hatask', app: 'hatask', icon: 'ti ti-checkbox', origin: 'hataskey',
 	onShown: loadHatask,
 	groups: [{
-		rows: [{ as: 'links', items: [{ key: 'hgHome', icon: 'ti ti-layout-grid', label: short.hgHome }] }],
+		rows: [{ as: 'links', items: [{ key: 'hgHome', icon: 'ti ti-layout-grid', label: short.hgHome }, { key: 'hgPlus', icon: 'ti ti-plus', label: short.hgPlus }, { key: 'hgNav', icon: 'ti ti-layout-navbar', label: short.hgNav }] }],
 	}, {
 		rows: [{ as: 'pictures', key: 'week' }],
 	}, hataskNotify, {

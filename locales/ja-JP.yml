@@ -17228,6 +17228,8 @@ _hata:
         htExportRemind: "書き出しのリマインド"
         htExport: "書き出しと読み込み"
         hgHome: "ホームの項目と並び順"
+        hgPlus: "＋メニューの項目"
+        hgNav: "ナビゲーションに表示する項目"
       _short:
         moodReview: "ふりかえり"
         moodAvg: "平均と傾向"
@@ -17235,6 +17237,8 @@ _hata:
         htExportRemind: "書き出しを知らせる"
         htTz: "時刻を端末に合わせる"
         hgHome: "ホーム"
+        hgPlus: "＋メニュー"
+        hgNav: "ナビゲーション"
       _week:
         mon: "月曜日"
         sun: "日曜日"
@@ -17249,6 +17253,10 @@ _hata:
         widgetLimit: "{n}つまで"
         rearrangeHint: "カードの並び順は、HataGoes のホームでドラッグして変更します。"
         rearrangeOnPc: "カードの並び順は、PC の画面で変更できます。"
+      _pins:
+        plusItems: "表示する項目"
+        pc: "PC"
+        device: "Hatask のナビゲーションを並べる端末"
     _data:
       title: "ドライブとデータ"
       _pages:

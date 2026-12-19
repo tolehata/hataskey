@@ -50,6 +50,16 @@ const hataskDefs: SettingDef[] = [
 		aliases: [...words(aliases.hatask, 'hatagoes home card widget column dark'), goesCopy.home, goesCopy.widgets, goesCopy.columnsShow, ...HATASK_HOME_CARDS.map(card => card.label)],
 		panel: panel(() => import('@/pages/settings-hub/panels/HatagoesHomePanel.vue')),
 	}),
+	setting({
+		key: 'hgPlus', page: hataskPage, label: items.hgPlus, kind: 'nav', store: null, origin: 'hataskey',
+		aliases: [...words(aliases.hatask, 'hatagoes plus menu app pins shortcut'), goesCopy.editPlusMenu],
+		panel: panel(() => import('@/pages/settings-hub/panels/HatagoesPinsPanel.vue')),
+	}),
+	setting({
+		key: 'hgNav', page: hataskPage, label: items.hgNav, kind: 'nav', store: null, origin: 'hataskey',
+		aliases: [...words(aliases.hatask, 'hatagoes navigation pins tab bar'), i18n.ts._hata._hatask._shell.appsShownNavigation, i18n.ts._hata._hatask._shell.appsShownHataskNavigation],
+		panel: panel(() => import('@/pages/settings-hub/panels/HatagoesNavPanel.vue')),
+	}),
 	setting<'mon' | 'sun'>({
 		key: 'week', page: hataskPage, label: items.week, kind: 'segment', origin: 'hataskey',
 		store: weekStore(),

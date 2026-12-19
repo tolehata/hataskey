@@ -66481,6 +66481,14 @@ export interface Locale extends ILocale {
                      * ホームの項目と並び順
                      */
                     "hgHome": string;
+                    /**
+                     * ＋メニューの項目
+                     */
+                    "hgPlus": string;
+                    /**
+                     * ナビゲーションに表示する項目
+                     */
+                    "hgNav": string;
                 };
                 "_short": {
                     /**
@@ -66507,6 +66515,14 @@ export interface Locale extends ILocale {
                      * ホーム
                      */
                     "hgHome": string;
+                    /**
+                     * ＋メニュー
+                     */
+                    "hgPlus": string;
+                    /**
+                     * ナビゲーション
+                     */
+                    "hgNav": string;
                 };
                 "_week": {
                     /**
@@ -66553,6 +66569,20 @@ export interface Locale extends ILocale {
                      * カードの並び順は、PC の画面で変更できます。
                      */
                     "rearrangeOnPc": string;
+                };
+                "_pins": {
+                    /**
+                     * 表示する項目
+                     */
+                    "plusItems": string;
+                    /**
+                     * PC
+                     */
+                    "pc": string;
+                    /**
+                     * Hatask のナビゲーションを並べる端末
+                     */
+                    "device": string;
                 };
             };
             "_data": {

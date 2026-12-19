@@ -258,3 +258,61 @@ describe('HataGoes のホーム', () => {
 		expect(takeHatagoesHomeEdit()).toBe(false);
 	});
 });
+
+describe('HataGoes の＋メニューとナビゲーション', () => {
+	const saved = (key: string) => backend.registry.get(`client/hatagoes#${key}`);
+	const pinsDefs = async () => await import('./hatagoes-pins.js');
+	const put = async (def: SettingDef, value: unknown) => {
+		const saving = changer.change(def, value);
+		await vi.advanceTimersByTimeAsync(900);
+		await saving;
+	};
+
+	test('pin candidates follow the role', async () => {
+		const { hatagoesScreensFor } = await import('@/utility/hatagoes-screens.js');
+		const me = (policies: Record<string, unknown>) => ({ id: 'me', isAdmin: false, isModerator: false, policies }) as never;
+		expect(hatagoesScreensFor(me({})).some(screen => screen.app === 'hatafeed')).toBe(false);
+		expect(hatagoesScreensFor(me({ canAccessHataFeed: true })).some(screen => screen.app === 'hatafeed')).toBe(true);
+		const { hatagoesPlusItems, hatagoesNavItems } = await pinsDefs();
+		$i.policies = { canUseMascot: false };
+		expect(hatagoesPlusItems().map(item => item.id)).not.toContain('hatask.mascot');
+		expect(hatagoesNavItems().some(item => item.id.startsWith('hatafeed.'))).toBe(false);
+		$i.policies = { canUseMascot: true, canAccessHataFeed: true };
+		expect(hatagoesPlusItems().map(item => item.id)).toContain('hatask.mascot');
+		expect(hatagoesNavItems().some(item => item.id.startsWith('hatafeed.'))).toBe(true);
+	});
+
+	test('the plus menu keeps up to eight', async () => {
+		const { hatagoesPlusDef, hatagoesPlusItems, loadHatagoesPins } = await pinsDefs();
+		$i.policies = { canUseMascot: true };
+		await loadHatagoesPins();
+		const all = hatagoesPlusItems().map(item => item.id);
+		expect(all.length).toBeGreaterThan(8);
+		await put(hatagoesPlusDef, all);
+		expect(saved('appPins')).toEqual(all.slice(0, 8));
+	});
+
+	test('desktop pins fall back to phone pins until changed', async () => {
+		backend.registry.set('client/hatagoes#hataskPins', ['hatask.today', 'hatask.mood', 'hatask.cal']);
+		const { hatagoesHataskPinsDef: phone, hatagoesHataskDesktopPinsDef: desktop, loadHatagoesPins } = await pinsDefs();
+		await loadHatagoesPins();
+		expect(changer.valueOf(desktop)).toEqual(['hatask.today', 'hatask.mood', 'hatask.cal']);
+		await put(phone, ['hatask.today', 'hatask.todo']);
+		expect(changer.valueOf(desktop)).toEqual(['hatask.today', 'hatask.todo']);
+		expect(backend.registry.has('client/hatagoes#hataskPinsDesktop')).toBe(false);
+		await put(desktop, ['hatask.today', 'hatask.meal', 'hatask.todo']);
+		expect(saved('hataskPinsDesktop')).toEqual(['hatask.today', 'hatask.meal', 'hatask.todo']);
+		await put(phone, ['hatask.today', 'hatask.cal']);
+		expect(changer.valueOf(desktop)).toEqual(['hatask.today', 'hatask.meal', 'hatask.todo']);
+	});
+
+	test('today stays first', async () => {
+		const { hatagoesHataskPinsDef: phone, hatagoesHataskDesktopPinsDef: desktop, loadHatagoesPins } = await pinsDefs();
+		await loadHatagoesPins();
+		await put(phone, ['hatask.cal', 'hatask.today', 'hatask.todo']);
+		expect(saved('hataskPins')).toEqual(['hatask.today', 'hatask.cal', 'hatask.todo']);
+		await put(desktop, ['hatask.mood']);
+		expect(saved('hataskPinsDesktop')).toEqual(['hatask.today', 'hatask.mood']);
+		expect(desktop.store!.initial()).toEqual(expect.arrayContaining(['hatask.today']));
+	});
+});
