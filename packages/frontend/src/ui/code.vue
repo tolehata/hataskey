@@ -73,7 +73,7 @@ import { chatSessionKey, incomingThreadKey } from './chat/keys.js';
 import { chatHeaderKey } from './chat/route-header.js';
 import { hasThreadSpace, maxThreads, rememberThread } from './chat/layout-model.js';
 import type { ChatItem } from './chat/layout-model.js';
-import { chatTheme, editWorkspace, ensureWorkspace, label, layoutError, motion, themeVars, threadItems, timelineItems, updateItem, workspace } from './chat/workspace.js';
+import { chatLook, editWorkspace, ensureWorkspace, label, layoutError, motion, themeVars, threadItems, timelineItems, updateItem, workspace } from './chat/workspace.js';
 import { addTimeline } from './chat/items.js';
 import Sidebar from './chat/Sidebar.vue';
 import LayoutEditor from './chat/LayoutEditor.vue';
@@ -81,7 +81,7 @@ import ThreadChoice from './chat/ThreadChoice.vue';
 import TimelinePane from './chat/TimelinePane.vue';
 import { HK3_THEME_CONTEXT, hk3ThemeStyle } from '@/components/hataskey3/hk3-theme.js';
 import Hk3RightPane from '@/components/hataskey3/Hk3RightPane.vue';
-import { HATA_LOOK_TOKENS, hataLookControlVars, isLightHataLook } from '@/utility/hata-look.js';
+import { hataLookControlVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
 import type { PageMetadata } from '@/page.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
@@ -156,13 +156,14 @@ const branded = computed(() => /^(?:hatask|hatady|hatafeed|hatabo)$/i.test(title
 const chatScope = computed(() => path.value === '/hatabo' ? 'hatabo' : routeThread.value);
 const session = createChatSession(scope, target, onHome, chatScope);
 const themeStyle = computed(() => {
-	const t = HATA_LOOK_TOKENS[chatTheme.value];
+	// 旗鯖fork(2026-12-19): テーマを引き継いだアカウントでは、当てているテーマの配色
+	const t = toHataLook(chatLook.value).tokens;
 	return {
-		...hk3ThemeStyle(isLightHataLook(chatTheme.value) ? 'light' : 'dark', { bg: t.bg, fg: t.text, accent: t.accent }),
+		...hk3ThemeStyle(isLightHataLook(chatLook.value) ? 'light' : 'dark', { bg: t.bg, fg: t.text, accent: t.accent }),
 		'--hk3-bg': t.bg, '--hk3-surface': t.panel, '--hk3-text': t.text,
 		'--hk3-divider': t.line, '--hk3-accent': t.accent, '--hk3-ui-scale': '1',
 		'--MI_THEME-bg': t.bg, '--MI_THEME-windowHeader': t.panel, '--MI_THEME-panel': t.panel, '--MI_THEME-fg': t.text, '--MI_THEME-divider': t.line,
-		...hataLookControlVars(chatTheme.value),
+		...hataLookControlVars(chatLook.value),
 	};
 });
 provide(HK3_THEME_CONTEXT, themeStyle);

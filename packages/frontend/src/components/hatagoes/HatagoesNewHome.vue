@@ -231,7 +231,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
-import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
+import type { HataLookInput, HataTodayWindowLayout } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import type { HataHomeNotice } from '@/utility/hata-home-notices.js';
 import type { HataMoodLevel } from '@/utility/hata-home-data.js';
 import type { PostFormProps } from '@/types/post-form.js';
@@ -263,7 +263,7 @@ const goesHomeCopyX = i18n.tsx._hata._hatask._goesHome;
 type CardId = 'window' | 'feeling' | 'weekly' | 'apps' | 'next' | 'todo' | 'feed' | 'pair' | 'notices' | 'timeline';
 
 const props = withDefaults(defineProps<{
-	theme: HataLookTheme;
+	theme: HataLookInput;
 	layout?: HataTodayWindowLayout;
 	launcherApps?: readonly HatagoesCatalogEntry[];
 	revision?: number;

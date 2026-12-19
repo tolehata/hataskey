@@ -19,6 +19,12 @@ import { miLocalStorage } from '@/local-storage.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import { deepEqual } from '@/utility/deep-equal.js';
+// 旗鯖fork(2026-12-19): Hataskey のテーマ（hataLook を持つテーマ）は、11 色から Misskey UI の色に読み替える
+import { isHataTheme } from '@/theme/hata-theme.js';
+import { hataMisskeyProps } from '@/theme/hata-misskey.js';
+import type { HataTheme } from '@/theme/hata-theme.js';
+import { themeMoved } from '@/theme/theme-moved.js';
+import { hataLookFromTheme, hataLookVars } from '@/utility/hata-look.js';
 
 export type Theme = {
 	id: string;
@@ -117,6 +123,9 @@ export async function removeTheme(theme: Theme): Promise<void> {
  * applyTheme が `--MI_THEME-*` に書く値と同じもの。DOM は読まない・書かない。
  */
 export function resolveThemeProps(theme: Theme): Record<string, string> {
+	// 旗鯖fork(2026-12-19): hataLook を持つテーマだけ読み替える。持たないテーマは下の今までの処理のまま
+	if (isHataTheme(theme)) return hataMisskeyProps(theme);
+
 	// Deep copy
 	const _theme = deepClone(theme);
 
@@ -128,12 +137,21 @@ export function resolveThemeProps(theme: Theme): Record<string, string> {
 	return compile(_theme);
 }
 
-function applyThemeInternal(theme: Theme, persist: boolean) {
+/**
+ * 旗鯖fork(2026-12-19): 引き継いだアカウントで Hataskey のテーマを当てるときに、<html> に書く --hl-*（Hatask などの画面の配色）。
+ * 引き継ぐ前の人には書かない（var(--hl-*, 既定) で描いている所の色が変わらないように）。
+ */
+function hlVarsFor(theme: Theme): Record<string, string> | null {
+	if (!isHataTheme(theme) || !themeMoved.value) return null;
+	return Object.fromEntries(Object.entries(hataLookVars(hataLookFromTheme(theme as HataTheme))).map(([k, v]) => [k, String(v)]));
+}
+
+const HL_KEYS = () => Object.keys(hataLookVars('night'));
+
+function applyThemeInternal(theme: Theme, persist: boolean, props: Record<string, string>, hlVars: Record<string, string> | null) {
 	const colorScheme = theme.base === 'dark' ? 'dark' : 'light';
 
 	window.document.documentElement.dataset.colorScheme = colorScheme;
-
-	const props = resolveThemeProps(theme);
 
 	for (const tag of window.document.head.children) {
 		if (tag.tagName === 'META' && tag.getAttribute('name') === 'theme-color') {
@@ -148,11 +166,21 @@ function applyThemeInternal(theme: Theme, persist: boolean) {
 
 	window.document.documentElement.style.setProperty('color-scheme', colorScheme);
 
+	// 旗鯖fork(2026-12-19): Hataskey の配色（--hl-*）。無いテーマに替えたら、前に書いた分を外す
+	if (hlVars != null) {
+		for (const [k, v] of Object.entries(hlVars)) window.document.documentElement.style.setProperty(k, v);
+	} else {
+		for (const k of HL_KEYS()) window.document.documentElement.style.removeProperty(k);
+	}
+
 	if (persist) {
 		miLocalStorage.setItem('theme', JSON.stringify(props));
 		miLocalStorage.setItem('themeId', theme.id);
 		miLocalStorage.setItem('themeCachedVersion', version);
 		miLocalStorage.setItem('colorScheme', colorScheme);
+		// 旗鯖fork(2026-12-19): 起動の最初（boot.js）に書けるよう控える
+		if (hlVars != null) miLocalStorage.setItem('hataLookVars', JSON.stringify(hlVars));
+		else miLocalStorage.removeItem('hataLookVars');
 	}
 
 	// 色計算など再度行えるようにクライアント全体に通知
@@ -160,7 +188,9 @@ function applyThemeInternal(theme: Theme, persist: boolean) {
 }
 
 let timeout: number | null = null;
-let currentThemeId = miLocalStorage.getItem('themeId');
+// 旗鯖fork(2026-12-19): 当てたかどうかは id ではなく、作った変数の中身で比べる（同じ id のテーマを上書き保存しても反映する）
+const appliedKey = (propsJson: string | null, hlJson: string | null) => `${propsJson ?? ''}\n${hlJson ?? ''}`;
+let currentThemeKey = appliedKey(miLocalStorage.getItem('theme'), miLocalStorage.getItem('hataLookVars'));
 
 export function applyTheme(theme: Theme, persist = true) {
 	if (timeout) {
@@ -168,13 +198,16 @@ export function applyTheme(theme: Theme, persist = true) {
 		timeout = null;
 	}
 
-	if (theme.id === currentThemeId && miLocalStorage.getItem('themeCachedVersion') === version) return;
-	currentThemeId = theme.id;
+	const props = resolveThemeProps(theme);
+	const hlVars = hlVarsFor(theme);
+	const key = appliedKey(JSON.stringify(props), hlVars ? JSON.stringify(hlVars) : null);
+	if (key === currentThemeKey && miLocalStorage.getItem('themeCachedVersion') === version) return;
+	currentThemeKey = key;
 
 	if (window.document.startViewTransition != null) {
 		window.document.documentElement.classList.add('_themeChanging_');
 		const transition = window.document.startViewTransition(async () => {
-			applyThemeInternal(theme, persist);
+			applyThemeInternal(theme, persist, props, hlVars);
 			await nextTick();
 		});
 		void transition.ready.catch(() => undefined);
@@ -184,7 +217,7 @@ export function applyTheme(theme: Theme, persist = true) {
 			globalEvents.emit('themeChanged');
 		});
 	} else {
-		applyThemeInternal(theme, persist);
+		applyThemeInternal(theme, persist, props, hlVars);
 		// 色計算など再度行えるようにクライアント全体に通知
 		globalEvents.emit('themeChanged');
 	}
@@ -254,6 +287,32 @@ export function compile(theme: Theme): Record<string, string> {
 	return props;
 }
 
+/**
+ * 旗鯖fork(2026-12-19): テーマの変換（theme/hata-theme.ts）が読むための compile。土台（base の _light / _dark）を混ぜたうえで、
+ * 1 つの鍵の失敗（参照先が無い・循環・色でない値）で全体を落とさず、その鍵だけを飛ばす。読めた鍵の値は resolveThemeProps と同じ。
+ */
+export function compileSafe(theme: Theme): Record<string, string> {
+	const _theme = deepClone(theme);
+	const base = [lightTheme, darkTheme].find(x => x.id === (_theme.base ?? _theme.kind));
+	_theme.props = Object.assign({}, base?.props ?? {}, _theme.props ?? {});
+
+	const props: Record<string, string> = {};
+	for (const [k, v] of Object.entries(_theme.props)) {
+		if (k.startsWith('$') || typeof v !== 'string') continue;
+		if (v.startsWith('"')) {
+			props[k] = v.replace(/^"\s*/, '');
+			continue;
+		}
+		try {
+			const c = getColor(_theme, v);
+			if (c.isValid()) props[k] = genValue(c);
+		} catch {
+			// 読めない鍵は飛ばす（変換の側が土台から補う）
+		}
+	}
+	return props;
+}
+
 function genValue(c: tinycolor.Instance): string {
 	return c.toRgbString();
 }
@@ -299,4 +358,5 @@ export function clearAppliedThemeCache() {
 	miLocalStorage.removeItem('theme');
 	miLocalStorage.removeItem('themeId');
 	miLocalStorage.removeItem('themeCachedVersion');
+	miLocalStorage.removeItem('hataLookVars'); // 旗鯖fork(2026-12-19)
 }

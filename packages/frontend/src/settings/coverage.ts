@@ -198,6 +198,9 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'themeId': { excluded: 'Version and cache of the app' },
 	'themeCachedVersion': { excluded: 'Version and cache of the app' },
 	'theme': { excluded: 'Version and cache of the app' },
+	// 旗鯖fork(2026-12-19): テーマの引き継ぎの印の写しと、起動の最初に書く Hataskey の配色（どちらも写し。もとはアカウントの registry とテーマ）
+	'themeMoved': { excluded: 'Version and cache of the app' },
+	'hataLookVars': { excluded: 'Version and cache of the app' },
 	'lastEmojisFetchedAt': { excluded: 'Version and cache of the app' },
 	'emojis': { excluded: 'Version and cache of the app' },
 	'preferences': { excluded: 'Version and cache of the app' },

@@ -645,7 +645,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowReactive, shallowRef, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HataFeature } from '@/utility/hata-feature-icon.js';
-import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
+import type { HataLookInput, HataTodayWindowLayout } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import type { HataMoodLevel } from '@/utility/hata-home-data.js';
 import type { HatagoesFocusMode, HatagoesFocusTimerState } from '@/utility/hatagoes-focus-timer.js';
 import type { HataskNewHomeActions, HataskNewHomeFlower, HataskNewHomeRsvp, HtnEvent, HtnFolder, HtnMeal, HtnMood, HtnRecipe, HtnTodo, HtnTodoRow, HtnWeekStart } from '@/utility/hatask-new-home.js';
@@ -690,7 +690,7 @@ const homeCopy = i18n.ts._hata._hatask._newHome;
 const homeCopyX = i18n.tsx._hata._hatask._newHome;
 
 const props = withDefaults(defineProps<{
-	theme: HataLookTheme;
+	theme: HataLookInput;
 	layout?: HataTodayWindowLayout;
 	now: Date;
 	actions: HataskNewHomeActions;

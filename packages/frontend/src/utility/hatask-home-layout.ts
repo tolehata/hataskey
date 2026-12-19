@@ -7,7 +7,7 @@
 // 保存先は HataGoes の registry（scope ['client', 'hatagoes'] の key 'homeV4'。utility/hatagoes-preferences.ts）。
 // 見た目の正本はキャンバス MergedPC の「Home」の設定（表示するカラム・ウィジェット・ダーク連動・画面で並べ替える）。
 
-import type { HataLookTheme } from './hata-look.js';
+import type { HataLookInput } from './hata-look.js';
 import { isLightHataLook } from './hata-look.js';
 import { i18n } from '@/i18n.js';
 const layoutCopy = i18n.ts._hata._hatask._homeLayout;
@@ -302,7 +302,7 @@ export function isDefaultHataskHomeColumns(layout: HataskHomeLayout): boolean {
 }
 
 /** Hatady・HataFeed を暗くするか。新しいテーマが暗い系で、ダーク連動がオンのとき */
-export function hataskHomeDarkSync(layout: HataskHomeLayout, look: HataLookTheme | null | undefined): boolean {
+export function hataskHomeDarkSync(layout: HataskHomeLayout, look: HataLookInput | null | undefined): boolean { // 旗鯖fork(2026-12-19): 当てているテーマの配色も受け取る
 	return layout.darkSync && look != null && !isLightHataLook(look);
 }
 

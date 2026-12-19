@@ -2,7 +2,7 @@
 import type { InjectionKey, Ref } from 'vue';
 import type { HatagoesApp } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
-import type { HataLookTheme } from './hata-look.js';
+import type { HataLookInput } from './hata-look.js';
 import type { HataskHomeLayout } from './hatask-home-layout.js';
 import type { HataShellAppsKind } from './hata-shell.js';
 
@@ -52,7 +52,7 @@ export type HataGoesHost = {
 	/** Hataskey fork(2026-11-30): シェルの Apps タブを開く。kind を渡すと「Hatask App」「Hataskey App」のどちらを開くか決める */
 	openAllApps?: (kind?: HataShellAppsKind) => void;
 	/** 旗鯖fork: 新デザインのテーマの名前。HataGoes の中では必ず渡る。渡されない（null）ときだけ各アプリは旧ホームのまま。 */
-	newLook?: Readonly<Ref<HataLookTheme | null>>;
+	newLook?: Readonly<Ref<HataLookInput | null>>; // 旗鯖fork(2026-12-19): 描く配色（組み込みの id か、当てているテーマの配色）
 	/**
 	 * 旗鯖fork(2026-11-28): 新デザインのテーマ（look）を選び終えたか。false のあいだは最初のテーマ選択（HataLookWelcome）が全面に出ている（出る）ので、
 	 * アプリの案内（Hatask のチュートリアル）はその上に重ねず、選び終えるまで待つ。渡されないときは待たない。

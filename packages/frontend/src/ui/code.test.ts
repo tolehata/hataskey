@@ -115,7 +115,7 @@ vi.mock('./chat/workspace.js', async () => {
 	const { importChatLayout, visibleItems } = await import('./chat/layout-model.js');
 	const layout = ref(importChatLayout([{ id: 'notifications' }, { id: 'drive' }], [{ id: 'home' }, { id: 'local' }], false, false));
 	return {
-		workspace: layout, themeVars: ref({}), chatTheme: ref('night'), motion: ref(false), themeSaving: ref(false), saveTheme: vi.fn(),
+		workspace: layout, themeVars: ref({}), chatTheme: ref('night'), chatLook: ref('night'), motion: ref(false), themeSaving: ref(false), saveTheme: vi.fn(),
 		layoutError: ref(''), ensureWorkspace: vi.fn(), label: (item: { id: string; name?: string }) => item.id === 'hatabo' ? 'HATabo' : item.name || item.id,
 		icon: () => 'ti', updateItem: update, editWorkspace: vi.fn((callback: (value: typeof layout.value) => void) => callback(layout.value)),
 		timelineItems: computed(() => visibleItems(layout.value.timelines)), threadItems: computed(() => visibleItems(layout.value.threads)),

@@ -66,7 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
+import type { HataLookInput, HataTodayWindowLayout } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import type { HataNoticeCounts, HataNoticeGroup, HataNoticeRow, HataNoticeTab } from '@/utility/hata-notifications.js';
 import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
@@ -82,7 +82,7 @@ const noticeCopy = i18n.ts._hata._hatask._notifications;
 
 const props = withDefaults(defineProps<{
 	/** 旗鯖fork(2026-11-19): null のときは新しいテーマの色を置かず、外側（呼び出し元のアプリの色）を受け継ぐ */
-	theme: HataLookTheme | null;
+	theme: HataLookInput | null;
 	layout?: HataTodayWindowLayout;
 	/** 通知ページを見ているか。見ているあいだだけ一覧を読み直す。 */
 	active?: boolean;

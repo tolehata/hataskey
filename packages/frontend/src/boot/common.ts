@@ -6,14 +6,17 @@
 import { computed, watch, version as vueVersion, defineAsyncComponent } from 'vue';
 import { compareVersions } from 'compare-versions';
 import { version, basedMisskeyVersion, lang, isSafeMode } from '@@/js/config.js';
-import defaultLightTheme from '@@/themes/l-cherrypick.json5';
-import defaultDarkTheme from '@@/themes/d-cherrypick.json5';
 import { storeBootloaderErrors } from '@@/js/store-boot-errors';
 import type { App } from 'vue';
 import widgets from '@/widgets/index.js';
 import directives from '@/directives/index.js';
 import components from '@/components/index.js';
 import { applyTheme } from '@/theme.js';
+// 旗鯖fork(2026-12-19): 既定のテーマは theme/theme-defaults.ts の 1 か所で決める。引き継ぎの印は読むだけ
+import { effectiveTheme, legacyServerDefaultTheme } from '@/theme/theme-defaults.js';
+import { refreshThemeMoved, themeMoved } from '@/theme/theme-moved.js';
+import { isHataTheme } from '@/theme/hata-theme.js';
+import { setHataLookThemeSource } from '@/utility/hata-look.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
 import { updateI18n, i18n } from '@/i18n.js';
 import { refreshCurrentAccount, login } from '@/accounts.js';
@@ -526,17 +529,22 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// NOTE: この処理は必ずクライアント更新チェック処理より後に来ること(テーマ再構築のため)
 	// NOTE: この処理は必ずダークモード判定処理より後に来ること(初回のテーマ適用のため)
 	// see: https://github.com/misskey-dev/misskey/issues/16562
-	watch(store.r.darkMode, (darkMode) => {
-		const theme = (() => {
-			if (darkMode) {
-				return isSafeMode ? defaultDarkTheme : (prefer.s.darkTheme ?? defaultDarkTheme);
-			} else {
-				return isSafeMode ? defaultLightTheme : (prefer.s.lightTheme ?? defaultLightTheme);
-			}
-		})();
+	// 旗鯖fork(2026-12-19): 今の明暗で当てるテーマを 1 つの関数で決める（セーフモード → 自分のテーマ → サーバーの既定 → 組み込みの既定）
+	const themeFor = (darkMode: boolean) => effectiveTheme(darkMode ? 'dark' : 'light', {
+		safeMode: isSafeMode,
+		moved: themeMoved.value,
+		own: (darkMode ? prefer.s.darkTheme : prefer.s.lightTheme) ?? null,
+	});
 
-		applyTheme(theme);
+	watch(store.r.darkMode, (darkMode) => {
+		applyTheme(themeFor(darkMode));
 	}, { immediate: true });
+
+	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは、Hatask などの画面も当てているテーマの配色で描く（useHataLook().current）
+	setHataLookThemeSource(() => {
+		const theme = themeFor(store.s.darkMode);
+		return isHataTheme(theme) ? theme : null;
+	});
 
 	window.document.documentElement.dataset.colorScheme = store.s.darkMode ? 'dark' : 'light';
 
@@ -544,22 +552,35 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		const darkTheme = prefer.model('darkTheme');
 		const lightTheme = prefer.model('lightTheme');
 
-		watch(darkTheme, (theme) => {
+		watch(darkTheme, () => {
 			if (store.s.darkMode) {
-				applyTheme(theme ?? defaultDarkTheme);
+				applyTheme(themeFor(true));
 			}
 		});
 
-		watch(lightTheme, (theme) => {
+		watch(lightTheme, () => {
 			if (!store.s.darkMode) {
-				applyTheme(theme ?? defaultLightTheme);
+				applyTheme(themeFor(false));
 			}
 		});
+
+		// 旗鯖fork(2026-12-19): 引き継ぎの印が変われば（端末の控えと registry が違ったとき）当て直す
+		watch(themeMoved, () => {
+			applyTheme(themeFor(store.s.darkMode));
+		});
+		void refreshThemeMoved();
 
 		fetchInstanceMetaPromise.then(() => {
-			// TODO: instance.defaultLightTheme/instance.defaultDarkThemeが不正な形式だった場合のケア
-			if (prefer.s.lightTheme == null && instance.defaultLightTheme != null) prefer.commit('lightTheme', JSON.parse(instance.defaultLightTheme));
-			if (prefer.s.darkTheme == null && instance.defaultDarkTheme != null) prefer.commit('darkTheme', JSON.parse(instance.defaultDarkTheme));
+			// 旗鯖fork(2026-12-19): 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）。
+			// 引き継ぐ前の人には、今までと同じ値（JSON.parse）を保存する。読めなければ保存しない（legacyServerDefaultTheme）
+			if (themeMoved.value) {
+				applyTheme(themeFor(store.s.darkMode));
+				return;
+			}
+			const light = legacyServerDefaultTheme('light');
+			const dark = legacyServerDefaultTheme('dark');
+			if (prefer.s.lightTheme == null && light != null) prefer.commit('lightTheme', light);
+			if (prefer.s.darkTheme == null && dark != null) prefer.commit('darkTheme', dark);
 		});
 	}
 

@@ -14,6 +14,11 @@ import type { CSSProperties, InjectionKey } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from '@/utility/hata-season-art.js';
+// 2026-12-19: 組み込みの 24 種のほか、Hataskey のテーマ（変換したもの・ファイルから読んだもの）の配色も受け取る
+import { hataPatternFill, hataPatternImage, isHataLookPattern } from '@/theme/hata-pattern.js';
+import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
+import { parseColor, toCss } from '@/theme/hata-color.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
@@ -198,16 +203,58 @@ export type HataSeason = 'holly' | 'shogatsu';
  * 季節テーマ（クリスマス・お正月）かどうか。季節の景色とあしらい（data-season）を出すかは、ここだけで決める。
  * 期間ではなく、利用者が選んだテーマで決める（おすすめのバッジの期間は hataLookSeasonPick）。
  */
-export function hataLookSeason(theme: HataLookTheme): HataSeason | null {
-	return theme === 'holly' || theme === 'shogatsu' ? theme : null;
+export function hataLookSeason(theme: HataLookInput): HataSeason | null {
+	const look = typeof theme === 'string' ? theme : theme.look;
+	return look === 'holly' || look === 'shogatsu' ? look : null;
 }
 
 export function isHataLookTheme(value: unknown): value is HataLookTheme {
 	return typeof value === 'string' && (HATA_LOOK_THEMES as readonly string[]).includes(value);
 }
 
-export function isLightHataLook(theme: HataLookTheme): boolean {
-	return LIGHT_THEMES.has(theme);
+export function isLightHataLook(theme: HataLookInput): boolean {
+	return typeof theme === 'string' ? LIGHT_THEMES.has(theme) : theme.light;
+}
+
+/**
+ * 2026-12-19: 画面を描く配色。組み込みの 24 種は look にその id が入り、変換したテーマなどは look が null（季節の飾りは出さない）。
+ * pattern は地の模様（theme/hata-pattern.ts）。
+ */
+export type HataLook = {
+	look: HataLookTheme | null;
+	light: boolean;
+	tokens: HataLookTokens;
+	pattern: HataLookPattern;
+	/** テーマの名前（組み込みでないテーマのとき。組み込みは look から表示言語の名前を引く） */
+	name?: string;
+};
+/** 関数が受け取る配色。組み込みの id か、HataLook */
+export type HataLookInput = HataLookTheme | HataLook;
+
+export function toHataLook(input: HataLookInput): HataLook {
+	if (typeof input !== 'string') return input;
+	return { look: input, light: LIGHT_THEMES.has(input), tokens: HATA_LOOK_TOKENS[input], pattern: HATA_LOOK_BLENDS[input] ? `hatask:${input}` : 'none' };
+}
+
+/** Hataskey のテーマ（hataLook を持つテーマ）の配色 */
+export function hataLookFromTheme(theme: HataTheme): HataLook {
+	const l = theme.hataLook;
+	// 2026-12-19（見直しの指摘）：ファイルの中身は確かめてから使う。look は組み込みのテーマ（id が hata-<look>）のときだけ、
+	// pattern は知っている名前だけ、11 色は CSS の色として書き直す（isHataTheme で読めることは確かめてある）
+	const look = isHataLookTheme(l.look) && theme.id === `hata-${l.look}` ? l.look : null;
+	const tokens = Object.fromEntries(Object.entries(l.tokens).map(([k, v]) => {
+		// 素直な hex・rgb(a) はそのまま（組み込みの見た目を変えない）。ほかは読んだ色で書き直す
+		if (typeof v === 'string' && /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\))$/i.test(v)) return [k, v];
+		const c = typeof v === 'string' ? parseColor(v) : null;
+		return [k, c ? toCss(c) : v];
+	})) as HataLookTokens;
+	return { look, light: theme.base === 'light', tokens, pattern: isHataLookPattern(l.pattern) ? l.pattern : 'none', name: typeof theme.name === 'string' ? theme.name : undefined };
+}
+
+/** 配色の名前。組み込みなら表示言語の名前、ほかはテーマの名前 */
+export function hataLookName(input: HataLookInput): string {
+	const l = toHataLook(input);
+	return l.look != null ? hataLookLocalName(l.look) : l.name ?? '';
 }
 
 /** テーマを選んでいない人の仮の表示。端末の明暗に合わせる。 */
@@ -216,8 +263,9 @@ export function fallbackHataLook(prefersDark: boolean): HataLookTheme {
 }
 
 /** トークンを `--hl-*` の CSS 変数にする。新画面のルートにだけ付ける。 */
-export function hataLookVars(theme: HataLookTheme): CSSProperties {
-	const t = HATA_LOOK_TOKENS[theme];
+export function hataLookVars(theme: HataLookInput): CSSProperties {
+	const look = toHataLook(theme);
+	const t = look.tokens;
 	return {
 		'--hl-bg': t.bg,
 		'--hl-panel': t.panel,
@@ -231,14 +279,15 @@ export function hataLookVars(theme: HataLookTheme): CSSProperties {
 		'--hl-on-accent': t.onAccent,
 		'--hl-accent-soft': t.accentSoft,
 		// 段階⑤: にじみ・地の模様（オーロラ・芽吹き・ハタキュ・季節の明るい2種）と、選択中のピル・＋の塗り（ほかのテーマはにじみ・模様なし・アクセントの単色）
-		'--hl-bg-image': HATA_LOOK_BLENDS[theme]?.bgImage ?? 'none',
-		'--hl-accent-fill': HATA_LOOK_BLENDS[theme]?.fill ?? t.accent,
+		// 2026-12-19: 模様は theme/hata-pattern.ts が決める（組み込みの id なら、上の HATA_LOOK_BLENDS のまま）
+		'--hl-bg-image': hataPatternImage(look.pattern, t, look.light),
+		'--hl-accent-fill': hataPatternFill(look.pattern, t),
 	} as CSSProperties;
 }
 
 // 共通のピル・ボタンでも、アクセントとその上に載せる文字を同じテーマの組で渡す。
-export function hataLookControlVars(theme: HataLookTheme): Record<string, string> {
-	const t = HATA_LOOK_TOKENS[theme];
+export function hataLookControlVars(theme: HataLookInput): Record<string, string> {
+	const t = toHataLook(theme).tokens;
 	return {
 		'--MI_THEME-accent': t.accent,
 		'--MI_THEME-fgOnAccent': t.onAccent,
@@ -257,7 +306,7 @@ export type HataTodayWindowLayout = 'desktop' | 'mobile';
  * 今日の窓のフェード。暗いテーマは地の色へしっかり溶かし、ライトテーマも端は消し切ったうえで幅を短くする
  * （端を残すと白い地との境目が線になって見えるため）。
  */
-export function hataTodayWindowMask(theme: HataLookTheme, layout: HataTodayWindowLayout): string {
+export function hataTodayWindowMask(theme: HataLookInput, layout: HataTodayWindowLayout): string {
 	const light = isLightHataLook(theme);
 	if (layout === 'desktop') {
 		return light
@@ -298,6 +347,15 @@ export async function loadHataLookMigrating(): Promise<boolean> {
 	return goesKeys.length > 0 || object(hatask).settings != null;
 }
 
+// 2026-12-19: テーマを引き継いだアカウントでは、画面を「今当てているテーマ」の配色で描く。そのテーマを返す関数を、
+// 起動（boot/common.ts）が渡す（ここから store・prefer を読まないため）。渡されていなければ（試し・埋め込み）、今までどおり look で描く
+let appliedThemeSource: (() => HataTheme | null) | null = null;
+
+/** 今当てているテーマ（Hataskey のテーマでなければ null）を返す関数を渡す。起動のときに 1 回だけ呼ぶ */
+export function setHataLookThemeSource(source: (() => HataTheme | null) | null): void {
+	appliedThemeSource = source;
+}
+
 // 同じレジストリを読む Hatask・UI C・HATabo・HataFeed で確定した選択を共有する。
 // 起動中の画面ごとの読み込み状態と未選択時の明暗は、その画面に任せる。
 const choice = ref<HataLookChoice | null>(null);
@@ -313,8 +371,20 @@ export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 	const ready = ref(false);
 	const error = ref(false);
 
+	/** registry に保存したテーマ（選ぶ画面・保存に使う id） */
 	function theme(): HataLookTheme {
 		return choice.value?.theme ?? fallbackHataLook(prefersDark());
+	}
+
+	/**
+	 * 2026-12-19: 画面を描く配色。引き継ぐ前は theme() と同じ。引き継いだアカウントでは、今当てているテーマ（明暗に合わせたもの）の配色
+	 */
+	function current(): HataLookInput {
+		if (themeMoved.value && appliedThemeSource != null) {
+			const applied = appliedThemeSource();
+			if (applied != null) return hataLookFromTheme(applied);
+		}
+		return theme();
 	}
 
 	async function load(): Promise<void> {
@@ -350,7 +420,7 @@ export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 		}
 	}
 
-	return { choice, ready, error, saving, theme, load, save };
+	return { choice, ready, error, saving, theme, current, load, save };
 }
 
 // 旗鯖fork(2026-12-08): 外から見た目を決める差し込み。Hataskey UI V の臨時のページ（ui/virtual/chrome/VTempPage.vue）が、
@@ -366,13 +436,15 @@ export const hataLookOverrideKey: InjectionKey<HataLookOverride> = Symbol('hataL
 
 // 旗鯖fork(2026-12-08): 画面が描くテーマと「選び済みか」を決める。差し込みがあればそれを、無ければ useHataLook の値をそのまま使う。
 // 保存（save）・読み込み（load）・選んだテーマそのもの（choice）は look のまま。差し込みは見た目だけを替える。
-export function hataLookView(look: Pick<ReturnType<typeof useHataLook>, 'choice' | 'ready' | 'theme'>, override: HataLookOverride | null) {
+export function hataLookView(look: Pick<ReturnType<typeof useHataLook>, 'choice' | 'ready' | 'theme' | 'current'>, override: HataLookOverride | null) {
 	const ownChosen = () => look.ready.value && look.choice.value !== null;
 	return {
 		/** 利用者自身の look で描いているか（差し込みが無い） */
 		own: override == null,
-		/** 描くテーマ */
+		/** 保存したテーマの id（差し込みがあればその id）。選ぶ画面に渡す */
 		theme: (): HataLookTheme => override?.theme ?? look.theme(),
+		/** 2026-12-19: 描く配色（差し込みがあればその id、無ければ look.current()） */
+		look: (): HataLookInput => override?.theme ?? look.current(),
 		/** 選び済みか（アプリのペインの lookChosen） */
 		chosen: (): boolean => override?.chosen === true || ownChosen(),
 		/** 最初のテーマ選択が要るか（読めて、まだ選んでいない。差し込みで選び済みなら要らない） */

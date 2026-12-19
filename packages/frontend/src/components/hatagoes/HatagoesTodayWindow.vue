@@ -123,7 +123,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from 'vue';
-import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
+import type { HataLookInput, HataTodayWindowLayout } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import type { HataCarousel, HataCarouselLook, HataTodaySlide } from '@/utility/hata-carousel.js';
 import MkSeasonalTree from '@/components/MkSeasonalTree.vue';
 import HataTodayMeadow from '@/components/hatagoes/HataTodayMeadow.vue';
@@ -138,7 +138,7 @@ const windowCopy = i18n.ts._hata._hatask._todayWindow;
 const windowCopyX = i18n.tsx._hata._hatask._todayWindow;
 
 const props = withDefaults(defineProps<{
-	theme: HataLookTheme;
+	theme: HataLookInput;
 	layout?: HataTodayWindowLayout;
 	userName?: string | null;
 	message?: string | null;

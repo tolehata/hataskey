@@ -34,13 +34,13 @@ import { onBeforeUnmount, provide, ref, shallowRef, useId, useTemplateRef } from
 import { hubProductVars } from './product-vars.js';
 import type { Component } from 'vue';
 import type { SettingDef } from '@/settings/types.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
 	def: SettingDef;
-	theme: HataLookTheme;
+	theme: HataLookInput;
 }>();
 
 const emit = defineEmits<{
