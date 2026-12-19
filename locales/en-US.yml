@@ -4550,6 +4550,8 @@ _hata:
   _uiC:
     features: "Features"
     highlightTitle: "UI C feature highlight"
+    highlightSideMenu: "Left side menu"
+    highlightSidebar: "Sidebar"
     highlightTarget: "Feature to highlight"
     highlightOff: "Do not show"
     highlightText: "Callout text"
@@ -18703,7 +18705,7 @@ _hata:
       title: "Support management"
       information: "Support info"
       description: "Manage what appears in the support info tab in Hatask, and your supporters"
-      homeColumnNote: "The \"Server Support\" section on the home screen (whether it appears, the community link, support status and the supporter perks button) is set in \"Apps carousel\" in the control panel, not here. People shown as supporting are the supporters registered here."
+      homeColumnNote: "The \"Server Support\" section on the home screen (whether it appears, the community link, support status and the supporter perks button) is set in the Apps tab of \"Carousels and highlight\" in the control panel, not here. People shown as supporting are the supporters registered here."
       homeColumnLink: "Open Apps carousel"
       enabled: "Show support info"
       enabledCaption: "Settings and registered supporters are kept while this is off.\nChanges take effect after saving"
@@ -18940,6 +18942,12 @@ _hata:
       deleteConfirm: "Delete the \"{p}\" slide? (You can undo until you save.)"
       saveFailed: "Couldn't save"
       title: "Apps carousel"
+    _carouselHighlight:
+      title: "Carousels and highlight"
+      tabHome: "Hatask home"
+      tabApps: "Apps"
+      tabHighlight: "UI C highlight"
+      unsavedTab: "{name} (unsaved)"
   _film:
     _pc:
       weekSat: "Sa"

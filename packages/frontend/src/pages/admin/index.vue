@@ -49,7 +49,9 @@ import { useRouter } from '@/router.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
 import { iAmAdmin } from '@/i.js';
 
-const searchIndex = await import('search-index:admin').then(({ searchIndexes }) => genSearchIndexes(searchIndexes));
+const searchIndex = await import('search-index:admin').then(({ searchIndexes }) =>
+	genSearchIndexes(searchIndexes).filter(item => iAmAdmin || !item.path?.startsWith('/admin/carousel-highlight')),
+);
 
 const isEmpty = (x: string | null) => x == null || x === '';
 
@@ -191,17 +193,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/announcements',
 		active: currentPage.value?.route.name === 'announcements',
 	}, ...(iAmAdmin ? [{
-		// 旗鯖fork: HataGoes 新ホームの「今日の窓」
+		// 旗鯖fork: Hatask ホームのカルーセル・Apps のカルーセル・UI C の機能ハイライト
 		icon: 'ti ti-carousel-horizontal',
-		text: i18n.ts._hata._admin._carousel.title,
-		to: '/admin/hatagoes-carousel',
-		active: currentPage.value?.route.name === 'hatagoes-carousel',
-	}, {
-		// 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセルと、統合ホームの支援の欄
-		icon: 'ti ti-apps',
-		text: i18n.ts._hata._admin._appsCarousel.title,
-		to: '/admin/hatask-apps-carousel',
-		active: currentPage.value?.route.name === 'hatask-apps-carousel',
+		text: i18n.ts._hata._admin._carouselHighlight.title,
+		to: '/admin/carousel-highlight',
+		active: currentPage.value?.route.name === 'carousel-highlight',
 	}] : []), {
 		icon: 'ti ti-ad',
 		text: i18n.ts.ads,

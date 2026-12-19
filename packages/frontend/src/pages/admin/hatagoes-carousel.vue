@@ -1,207 +1,205 @@
 <!--
 SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
-旗鯖fork: コントロールパネル「HataGoesのカルーセル」。HataGoes 新ホームの「今日の窓」の2枚目以降と、
+旗鯖fork: コントロールパネル「カルーセルとハイライト」の「Hatask ホーム」タブ（carousel-highlight.vue が置く）。HataGoes 新ホームの「今日の窓」の2枚目以降と、
 送り方・あいさつの見た目を管理者が決める。並びはキャンバス「HataGoes ホーム リデザイン」の CarouselAdmin。
 色はキャンバスの暗い配色ではなく、コントロールパネルのテーマに合わせる。
 -->
 <template>
-<PageWithHeader>
-	<div :class="$style.page">
-		<MkLoading v-if="loading"/>
-		<div v-else-if="!draft" class="_gaps_m">
-			<p role="alert">{{ carouselCopy.loadFailed }}</p>
-			<MkButton @click="load">{{ carouselCopy.retry }}</MkButton>
-		</div>
-		<template v-else>
-			<header :class="[$style.header, $style.fade]">
-				<h1 :class="$style.h1"><span :class="$style.latin">Carousel</span>{{ carouselCopy.title }}</h1>
-				<span :class="$style.saveState" role="status">{{ saving ? carouselCopy.saving : dirty ? carouselCopy.dirty : carouselCopy.saved }}</span>
-				<button type="button" :class="[$style.save, $style.press]" :disabled="saving || !dirty" @click="save">{{ carouselCopy.save }}</button>
-			</header>
-
-			<div :class="$style.columns">
-				<section :aria-label="carouselCopy.listRegion" :class="$style.side">
-					<div :class="[$style.card, $style.list, $style.rise]">
-						<div :class="$style.listHead">
-							<h2 :class="$style.h2">{{ carouselCopy.slides }}<span :class="$style.circ">{{ 1 + draft.slides.length }}</span></h2>
-							<button type="button" :class="[$style.ghost, $style.press]" :disabled="draft.slides.length >= HATA_CAROUSEL_MAX_SLIDES" @click="addSlide"><i class="ti ti-plus" aria-hidden="true"></i>{{ carouselCopy.add }}</button>
-						</div>
-						<div :class="$style.rows">
-							<div :class="$style.row" :data-selected="String(selected === 0)">
-								<span :class="$style.handle" data-locked="true" aria-hidden="true"><i class="ti ti-lock"></i></span>
-								<button type="button" :class="$style.pickRow" :aria-pressed="selected === 0" @click="selected = 0">
-									<span :class="$style.thumb" :style="thumbStyle(draft.greeting)" aria-hidden="true"></span>
-									<span :class="$style.rowText"><span :class="$style.rowName">{{ carouselCopyX.greetingRow({ p: BG_NAMES[draft.greeting.bg] }) }}</span><span :class="$style.rowMeta">{{ carouselCopy.greetingMeta }}</span></span>
-								</button>
-								<button type="button" role="switch" aria-checked="true" :aria-label="carouselCopy.greetingAlwaysShown" :class="$style.switch" disabled><span :class="$style.knob"></span></button>
-							</div>
-							<div
-								v-for="(slide, index) in draft.slides"
-								:key="slide.id"
-								:class="$style.row"
-								:data-selected="String(selected === index + 1)"
-								:data-off="String(!slide.on)"
-								:data-drop="String(dropIndex === index)"
-								@dragover.prevent="dropIndex = index"
-								@dragleave="dropIndex = dropIndex === index ? null : dropIndex"
-								@drop.prevent="onDrop(index)"
-							>
-								<button
-									type="button"
-									:class="$style.handle"
-									draggable="true"
-									:aria-label="carouselCopyX.orderOf({ p: rowName(slide, index) })"
-									:title="i18n.ts._hata._admin._carousel.dragToReorder"
-									data-reorder-handle
-									@dragstart="onDragStart($event, index)"
-									@dragend="dragIndex = null; dropIndex = null"
-									@keydown.up.prevent="move(index, -1)"
-									@keydown.down.prevent="move(index, 1)"
-								><i class="ti ti-grip-vertical" aria-hidden="true"></i></button>
-								<button type="button" :class="$style.pickRow" :aria-pressed="selected === index + 1" @click="selected = index + 1">
-									<span :class="$style.thumb" :style="thumbStyle(slide)" aria-hidden="true"></span>
-									<span :class="$style.rowText"><span :class="$style.rowName">{{ rowName(slide, index) }}</span><span :class="$style.rowMeta">{{ KIND_NAMES[slide.kind] }} ・ {{ slide.end ? i18n.tsx._hata._admin._carousel.until({ time: hataCarouselTimeLabel(slide.end) }) : i18n.ts._hata._admin._carousel.always }}</span></span>
-								</button>
-								<button type="button" role="switch" :aria-checked="slide.on" :aria-label="carouselCopyX.showSlide({ p: rowName(slide, index) })" :class="$style.switch" @click="slide.on = !slide.on"><span :class="$style.knob"></span></button>
-							</div>
-						</div>
-					</div>
-
-					<div :class="[$style.card, $style.globals, $style.rise]" style="animation-delay: 0.08s">
-						<h2 :class="$style.h2">{{ carouselCopy.overall }}</h2>
-						<div v-for="item in GLOBALS" :key="item.key" :class="$style.globalRow">
-							<span>{{ item.label }}</span>
-							<button type="button" role="switch" :aria-checked="draft.settings[item.key]" :aria-label="item.label" :class="$style.switch" @click="draft.settings[item.key] = !draft.settings[item.key]"><span :class="$style.knob"></span></button>
-						</div>
-						<div :class="$style.field">
-							<label for="hgc-interval" :class="$style.rangeLabel"><span>{{ carouselCopy.interval }}</span><span :class="$style.latin">{{ draft.settings.interval }}s</span></label>
-							<input id="hgc-interval" v-model.number="draft.settings.interval" :class="$style.range" type="range" min="3" max="20" step="1">
-						</div>
-						<div :class="$style.field">
-							<span id="hgc-transition" :class="$style.label">{{ carouselCopy.transition }}</span>
-							<div role="group" aria-labelledby="hgc-transition" :class="$style.seg" style="--cols: 2">
-								<button v-for="item in TRANSITIONS" :key="item.id" type="button" :aria-pressed="draft.settings.transition === item.id" @click="draft.settings.transition = item.id">{{ item.label }}</button>
-							</div>
-						</div>
-					</div>
-				</section>
-
-				<section :aria-label="carouselCopy.editRegion" :class="[$style.card, $style.editor, $style.rise]" style="animation-delay: 0.1s">
-					<div :class="$style.editorHead">
-						<h2 :class="$style.h2">{{ carouselCopyX.slideN({ p: selected + 1 }) }}</h2>
-						<button v-if="current" type="button" :class="[$style.danger, $style.press]" @click="removeSlide">{{ carouselCopy.delete }}</button>
-						<span v-else :class="$style.locked"><i class="ti ti-lock" aria-hidden="true"></i>{{ carouselCopy.alwaysFirst }}</span>
-					</div>
-
-					<div :class="$style.field">
-						<span id="hgc-kind" :class="$style.label">{{ carouselCopy.kind }}</span>
-						<div role="group" aria-labelledby="hgc-kind" :class="$style.seg" style="--cols: 4">
-							<button type="button" :aria-pressed="!current" :disabled="!!current">{{ carouselCopy.greeting }}</button>
-							<button v-for="kind in KINDS" :key="kind" type="button" :aria-pressed="current?.kind === kind" :disabled="!current" @click="current && (current.kind = kind)">{{ KIND_NAMES[kind] }}</button>
-						</div>
-					</div>
-
-					<template v-if="current">
-						<div :class="$style.grid2">
-							<div :class="$style.field"><label for="hgc-kicker" :class="$style.label">{{ carouselCopy.kicker }}</label><input id="hgc-kicker" v-model="current.kicker" :class="$style.input" :maxlength="HATA_CAROUSEL_LIMITS.kicker"></div>
-							<div :class="$style.field">
-								<label for="hgc-audience" :class="$style.label">{{ carouselCopy.audience }}</label>
-								<select id="hgc-audience" v-model="current.audience" :class="$style.input"><option v-for="audience in HATA_CAROUSEL_AUDIENCES" :key="audience" :value="audience">{{ HATA_CAROUSEL_AUDIENCE_NAMES[audience] }}</option></select>
-							</div>
-						</div>
-						<!-- 旗鯖fork(2026-11-29 利用者の指示): 見せる人を「選んだ人たちだけ／選んだ人たち以外」にしたときの、人の一覧 -->
-						<div v-if="hataCarouselAudienceUsesUsers(current.audience)" :class="$style.field" data-audience-users>
-							<span id="hgc-users" :class="$style.label">{{ (current.audience === 'users' ? i18n.tsx._hata._admin._carousel.shownUsersCount : i18n.tsx._hata._admin._carousel.hiddenUsersCount)({ n: current.userIds.length, max: HATA_CAROUSEL_MAX_USERS }) }}</span>
-							<ul v-if="current.userIds.length" :class="$style.users" aria-labelledby="hgc-users">
-								<li v-for="id in current.userIds" :key="id" :class="$style.user" :data-user="id">
-									<span>{{ userLabel(id) }}</span>
-									<button type="button" :class="$style.userRemove" :aria-label="carouselCopyX.removeUser({ p: userLabel(id) })" :title="carouselCopy.remove" @click="removeAudienceUser(id)"><i class="ti ti-x" aria-hidden="true"></i></button>
-								</li>
-							</ul>
-							<p v-else :class="$style.usersEmpty">{{ current.audience === 'users' ? carouselCopy.noUsersRequired : carouselCopy.noUsersAll }}</p>
-							<div><MkButton small :disabled="current.userIds.length >= HATA_CAROUSEL_MAX_USERS" data-action="add-audience-user" @click="addAudienceUser"><i class="ti ti-user-plus" aria-hidden="true"></i> {{ carouselCopy.addUser }}</MkButton></div>
-						</div>
-						<div :class="$style.field">
-							<label for="hgc-title" :class="$style.label">{{ carouselCopy.heading }}</label>
-							<textarea id="hgc-title" v-model="current.title" :class="[$style.input, $style.textarea]" rows="2" :maxlength="HATA_CAROUSEL_LIMITS.title"></textarea>
-						</div>
-						<div :class="$style.grid2">
-							<div :class="$style.field"><label for="hgc-button" :class="$style.label">{{ carouselCopy.buttonText }}</label><input id="hgc-button" v-model="current.button" :class="$style.input" :maxlength="HATA_CAROUSEL_LIMITS.button"></div>
-							<div :class="$style.field"><label for="hgc-link" :class="$style.label">{{ carouselCopy.buttonLink }}</label><input id="hgc-link" v-model.trim="current.link" :class="$style.input" placeholder="https://" :maxlength="HATA_CAROUSEL_LIMITS.link"></div>
-						</div>
-					</template>
-					<p v-else :class="$style.note">{{ carouselCopy.greetingNote }}</p>
-
-					<div :class="$style.field">
-						<span id="hgc-bg" :class="$style.label">{{ carouselCopy.bg }}</span>
-						<div :class="$style.bgRow">
-							<div role="group" aria-labelledby="hgc-bg" :class="[$style.seg, $style.bgSeg]" style="--cols: 3">
-								<button v-for="bg in BGS" :key="bg" type="button" :aria-pressed="look.bg === bg" @click="look.bg = bg">{{ BG_NAMES[bg] }}</button>
-							</div>
-							<div v-if="look.bg === 'solid'" role="group" :aria-label="carouselCopy.bgColor" :class="$style.swatches">
-								<button v-for="swatch in HATA_CAROUSEL_SWATCHES" :key="swatch.color" type="button" :class="$style.swatch" :style="{ background: swatch.color }" :aria-label="carouselCopyX.bgColorNamed({ name: swatch.name })" :aria-pressed="look.color === swatch.color" @click="look.color = swatch.color"></button>
-							</div>
-						</div>
-						<template v-if="look.bg === 'image'">
-							<div v-if="look.image" :class="$style.chosen">
-								<img :src="look.image" alt="" :class="$style.chosenImage">
-								<button type="button" :class="[$style.ghost, $style.press]" @click="chooseImage">{{ carouselCopy.changeImage }}</button>
-								<button type="button" :class="[$style.ghost, $style.press]" @click="look.image = null">{{ carouselCopy.remove }}</button>
-							</div>
-							<button v-else type="button" :class="[$style.drop, $style.press]" @click="chooseImage"><i class="ti ti-upload" aria-hidden="true"></i>{{ carouselCopy.chooseImage }}</button>
-						</template>
-					</div>
-
-					<div :class="$style.grid2">
-						<div :class="$style.field">
-							<span id="hgc-pos" :class="$style.label">{{ carouselCopy.position }}</span>
-							<div role="group" aria-labelledby="hgc-pos" :class="$style.seg" style="--cols: 3">
-								<button v-for="pos in POSITIONS" :key="pos.id" type="button" :aria-pressed="look.pos === pos.id" @click="look.pos = pos.id">{{ pos.label }}</button>
-							</div>
-						</div>
-						<div :class="$style.field">
-							<label for="hgc-blur" :class="$style.rangeLabel" data-sub="true"><span>{{ carouselCopy.blur }}</span><span :class="$style.latin">{{ look.blur }}</span></label>
-							<input id="hgc-blur" v-model.number="look.blur" :class="[$style.range, $style.blurRange]" type="range" min="0" max="24" step="1">
-						</div>
-					</div>
-
-					<div v-if="current" :class="$style.grid2">
-						<div :class="$style.field"><label for="hgc-start" :class="$style.label">{{ carouselCopy.start }}</label><input id="hgc-start" :class="$style.input" type="datetime-local" :value="hataLocalInputValue(current.start)" @change="current.start = hataIsoFromLocalInput(($event.target as HTMLInputElement).value)"></div>
-						<div :class="$style.field"><label for="hgc-end" :class="$style.label">{{ carouselCopy.end }}</label><input id="hgc-end" :class="$style.input" type="datetime-local" :value="hataLocalInputValue(current.end)" @change="current.end = hataIsoFromLocalInput(($event.target as HTMLInputElement).value)"></div>
-					</div>
-
-					<div v-if="!current" :class="[$style.globalRow, $style.mascotRow]">
-						<span>{{ carouselCopy.mascot }}</span>
-						<button type="button" role="switch" :aria-checked="draft.greeting.mascot" :aria-label="carouselCopy.mascot" :class="$style.switch" @click="draft.greeting.mascot = !draft.greeting.mascot"><span :class="$style.knob"></span></button>
-					</div>
-				</section>
-
-				<section :aria-label="carouselCopy.preview" :class="[$style.card, $style.preview, $style.rise]" style="animation-delay: 0.16s">
-					<div :class="$style.previewHead">
-						<h2 :class="[$style.h2, $style.latin]">Preview</h2>
-						<div role="group" :aria-label="carouselCopy.device" :class="$style.devices">
-							<button type="button" :aria-pressed="device === 'desktop'" @click="device = 'desktop'">PC</button>
-							<button type="button" :aria-pressed="device === 'mobile'" @click="device = 'mobile'">{{ carouselCopy.mobile }}</button>
-						</div>
-					</div>
-					<div ref="frameWrapEl" :class="$style.frameWrap">
-						<div :class="$style.frame" :data-device="device" :style="frameStyle" data-preview-frame>
-							<HatagoesTodayWindow :key="device" ref="previewRef" theme="night" :layout="device" userName="◯◯" :carousel="previewCarousel">
-								<template #mascot><span :class="$style.mascotRing"><span></span></span></template>
-							</HatagoesTodayWindow>
-						</div>
-					</div>
-					<dl :class="$style.facts">
-						<dt>{{ carouselCopy.period2 }}</dt><dd>{{ period }}</dd>
-						<dt>{{ carouselCopy.audience }}</dt><dd data-fact-audience>{{ audienceSummary }}</dd>
-						<dt>{{ carouselCopy.order }}</dt><dd>{{ selected + 1 }} / {{ 1 + draft.slides.length }}{{ current && !current.on ? carouselCopy.notShownNow : '' }}</dd>
-					</dl>
-				</section>
-			</div>
-		</template>
+<div :class="$style.page">
+	<MkLoading v-if="loading"/>
+	<div v-else-if="!draft" class="_gaps_m">
+		<p role="alert">{{ carouselCopy.loadFailed }}</p>
+		<MkButton @click="load">{{ carouselCopy.retry }}</MkButton>
 	</div>
-</PageWithHeader>
+	<template v-else>
+		<header :class="[$style.header, $style.fade]">
+			<h1 :class="$style.h1"><span :class="$style.latin">Carousel</span>{{ carouselCopy.title }}</h1>
+			<span :class="$style.saveState" role="status">{{ saving ? carouselCopy.saving : dirty ? carouselCopy.dirty : carouselCopy.saved }}</span>
+			<button type="button" :class="[$style.save, $style.press]" :disabled="saving || !dirty" @click="save">{{ carouselCopy.save }}</button>
+		</header>
+
+		<div :class="$style.columns">
+			<section :aria-label="carouselCopy.listRegion" :class="$style.side">
+				<div :class="[$style.card, $style.list, $style.rise]">
+					<div :class="$style.listHead">
+						<h2 :class="$style.h2">{{ carouselCopy.slides }}<span :class="$style.circ">{{ 1 + draft.slides.length }}</span></h2>
+						<button type="button" :class="[$style.ghost, $style.press]" :disabled="draft.slides.length >= HATA_CAROUSEL_MAX_SLIDES" @click="addSlide"><i class="ti ti-plus" aria-hidden="true"></i>{{ carouselCopy.add }}</button>
+					</div>
+					<div :class="$style.rows">
+						<div :class="$style.row" :data-selected="String(selected === 0)">
+							<span :class="$style.handle" data-locked="true" aria-hidden="true"><i class="ti ti-lock"></i></span>
+							<button type="button" :class="$style.pickRow" :aria-pressed="selected === 0" @click="selected = 0">
+								<span :class="$style.thumb" :style="thumbStyle(draft.greeting)" aria-hidden="true"></span>
+								<span :class="$style.rowText"><span :class="$style.rowName">{{ carouselCopyX.greetingRow({ p: BG_NAMES[draft.greeting.bg] }) }}</span><span :class="$style.rowMeta">{{ carouselCopy.greetingMeta }}</span></span>
+							</button>
+							<button type="button" role="switch" aria-checked="true" :aria-label="carouselCopy.greetingAlwaysShown" :class="$style.switch" disabled><span :class="$style.knob"></span></button>
+						</div>
+						<div
+							v-for="(slide, index) in draft.slides"
+							:key="slide.id"
+							:class="$style.row"
+							:data-selected="String(selected === index + 1)"
+							:data-off="String(!slide.on)"
+							:data-drop="String(dropIndex === index)"
+							@dragover.prevent="dropIndex = index"
+							@dragleave="dropIndex = dropIndex === index ? null : dropIndex"
+							@drop.prevent="onDrop(index)"
+						>
+							<button
+								type="button"
+								:class="$style.handle"
+								draggable="true"
+								:aria-label="carouselCopyX.orderOf({ p: rowName(slide, index) })"
+								:title="i18n.ts._hata._admin._carousel.dragToReorder"
+								data-reorder-handle
+								@dragstart="onDragStart($event, index)"
+								@dragend="dragIndex = null; dropIndex = null"
+								@keydown.up.prevent="move(index, -1)"
+								@keydown.down.prevent="move(index, 1)"
+							><i class="ti ti-grip-vertical" aria-hidden="true"></i></button>
+							<button type="button" :class="$style.pickRow" :aria-pressed="selected === index + 1" @click="selected = index + 1">
+								<span :class="$style.thumb" :style="thumbStyle(slide)" aria-hidden="true"></span>
+								<span :class="$style.rowText"><span :class="$style.rowName">{{ rowName(slide, index) }}</span><span :class="$style.rowMeta">{{ KIND_NAMES[slide.kind] }} ・ {{ slide.end ? i18n.tsx._hata._admin._carousel.until({ time: hataCarouselTimeLabel(slide.end) }) : i18n.ts._hata._admin._carousel.always }}</span></span>
+							</button>
+							<button type="button" role="switch" :aria-checked="slide.on" :aria-label="carouselCopyX.showSlide({ p: rowName(slide, index) })" :class="$style.switch" @click="slide.on = !slide.on"><span :class="$style.knob"></span></button>
+						</div>
+					</div>
+				</div>
+
+				<div :class="[$style.card, $style.globals, $style.rise]" style="animation-delay: 0.08s">
+					<h2 :class="$style.h2">{{ carouselCopy.overall }}</h2>
+					<div v-for="item in GLOBALS" :key="item.key" :class="$style.globalRow">
+						<span>{{ item.label }}</span>
+						<button type="button" role="switch" :aria-checked="draft.settings[item.key]" :aria-label="item.label" :class="$style.switch" @click="draft.settings[item.key] = !draft.settings[item.key]"><span :class="$style.knob"></span></button>
+					</div>
+					<div :class="$style.field">
+						<label for="hgc-interval" :class="$style.rangeLabel"><span>{{ carouselCopy.interval }}</span><span :class="$style.latin">{{ draft.settings.interval }}s</span></label>
+						<input id="hgc-interval" v-model.number="draft.settings.interval" :class="$style.range" type="range" min="3" max="20" step="1">
+					</div>
+					<div :class="$style.field">
+						<span id="hgc-transition" :class="$style.label">{{ carouselCopy.transition }}</span>
+						<div role="group" aria-labelledby="hgc-transition" :class="$style.seg" style="--cols: 2">
+							<button v-for="item in TRANSITIONS" :key="item.id" type="button" :aria-pressed="draft.settings.transition === item.id" @click="draft.settings.transition = item.id">{{ item.label }}</button>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section :aria-label="carouselCopy.editRegion" :class="[$style.card, $style.editor, $style.rise]" style="animation-delay: 0.1s">
+				<div :class="$style.editorHead">
+					<h2 :class="$style.h2">{{ carouselCopyX.slideN({ p: selected + 1 }) }}</h2>
+					<button v-if="current" type="button" :class="[$style.danger, $style.press]" @click="removeSlide">{{ carouselCopy.delete }}</button>
+					<span v-else :class="$style.locked"><i class="ti ti-lock" aria-hidden="true"></i>{{ carouselCopy.alwaysFirst }}</span>
+				</div>
+
+				<div :class="$style.field">
+					<span id="hgc-kind" :class="$style.label">{{ carouselCopy.kind }}</span>
+					<div role="group" aria-labelledby="hgc-kind" :class="$style.seg" style="--cols: 4">
+						<button type="button" :aria-pressed="!current" :disabled="!!current">{{ carouselCopy.greeting }}</button>
+						<button v-for="kind in KINDS" :key="kind" type="button" :aria-pressed="current?.kind === kind" :disabled="!current" @click="current && (current.kind = kind)">{{ KIND_NAMES[kind] }}</button>
+					</div>
+				</div>
+
+				<template v-if="current">
+					<div :class="$style.grid2">
+						<div :class="$style.field"><label for="hgc-kicker" :class="$style.label">{{ carouselCopy.kicker }}</label><input id="hgc-kicker" v-model="current.kicker" :class="$style.input" :maxlength="HATA_CAROUSEL_LIMITS.kicker"></div>
+						<div :class="$style.field">
+							<label for="hgc-audience" :class="$style.label">{{ carouselCopy.audience }}</label>
+							<select id="hgc-audience" v-model="current.audience" :class="$style.input"><option v-for="audience in HATA_CAROUSEL_AUDIENCES" :key="audience" :value="audience">{{ HATA_CAROUSEL_AUDIENCE_NAMES[audience] }}</option></select>
+						</div>
+					</div>
+					<!-- 旗鯖fork(2026-11-29 利用者の指示): 見せる人を「選んだ人たちだけ／選んだ人たち以外」にしたときの、人の一覧 -->
+					<div v-if="hataCarouselAudienceUsesUsers(current.audience)" :class="$style.field" data-audience-users>
+						<span id="hgc-users" :class="$style.label">{{ (current.audience === 'users' ? i18n.tsx._hata._admin._carousel.shownUsersCount : i18n.tsx._hata._admin._carousel.hiddenUsersCount)({ n: current.userIds.length, max: HATA_CAROUSEL_MAX_USERS }) }}</span>
+						<ul v-if="current.userIds.length" :class="$style.users" aria-labelledby="hgc-users">
+							<li v-for="id in current.userIds" :key="id" :class="$style.user" :data-user="id">
+								<span>{{ userLabel(id) }}</span>
+								<button type="button" :class="$style.userRemove" :aria-label="carouselCopyX.removeUser({ p: userLabel(id) })" :title="carouselCopy.remove" @click="removeAudienceUser(id)"><i class="ti ti-x" aria-hidden="true"></i></button>
+							</li>
+						</ul>
+						<p v-else :class="$style.usersEmpty">{{ current.audience === 'users' ? carouselCopy.noUsersRequired : carouselCopy.noUsersAll }}</p>
+						<div><MkButton small :disabled="current.userIds.length >= HATA_CAROUSEL_MAX_USERS" data-action="add-audience-user" @click="addAudienceUser"><i class="ti ti-user-plus" aria-hidden="true"></i> {{ carouselCopy.addUser }}</MkButton></div>
+					</div>
+					<div :class="$style.field">
+						<label for="hgc-title" :class="$style.label">{{ carouselCopy.heading }}</label>
+						<textarea id="hgc-title" v-model="current.title" :class="[$style.input, $style.textarea]" rows="2" :maxlength="HATA_CAROUSEL_LIMITS.title"></textarea>
+					</div>
+					<div :class="$style.grid2">
+						<div :class="$style.field"><label for="hgc-button" :class="$style.label">{{ carouselCopy.buttonText }}</label><input id="hgc-button" v-model="current.button" :class="$style.input" :maxlength="HATA_CAROUSEL_LIMITS.button"></div>
+						<div :class="$style.field"><label for="hgc-link" :class="$style.label">{{ carouselCopy.buttonLink }}</label><input id="hgc-link" v-model.trim="current.link" :class="$style.input" placeholder="https://" :maxlength="HATA_CAROUSEL_LIMITS.link"></div>
+					</div>
+				</template>
+				<p v-else :class="$style.note">{{ carouselCopy.greetingNote }}</p>
+
+				<div :class="$style.field">
+					<span id="hgc-bg" :class="$style.label">{{ carouselCopy.bg }}</span>
+					<div :class="$style.bgRow">
+						<div role="group" aria-labelledby="hgc-bg" :class="[$style.seg, $style.bgSeg]" style="--cols: 3">
+							<button v-for="bg in BGS" :key="bg" type="button" :aria-pressed="look.bg === bg" @click="look.bg = bg">{{ BG_NAMES[bg] }}</button>
+						</div>
+						<div v-if="look.bg === 'solid'" role="group" :aria-label="carouselCopy.bgColor" :class="$style.swatches">
+							<button v-for="swatch in HATA_CAROUSEL_SWATCHES" :key="swatch.color" type="button" :class="$style.swatch" :style="{ background: swatch.color }" :aria-label="carouselCopyX.bgColorNamed({ name: swatch.name })" :aria-pressed="look.color === swatch.color" @click="look.color = swatch.color"></button>
+						</div>
+					</div>
+					<template v-if="look.bg === 'image'">
+						<div v-if="look.image" :class="$style.chosen">
+							<img :src="look.image" alt="" :class="$style.chosenImage">
+							<button type="button" :class="[$style.ghost, $style.press]" @click="chooseImage">{{ carouselCopy.changeImage }}</button>
+							<button type="button" :class="[$style.ghost, $style.press]" @click="look.image = null">{{ carouselCopy.remove }}</button>
+						</div>
+						<button v-else type="button" :class="[$style.drop, $style.press]" @click="chooseImage"><i class="ti ti-upload" aria-hidden="true"></i>{{ carouselCopy.chooseImage }}</button>
+					</template>
+				</div>
+
+				<div :class="$style.grid2">
+					<div :class="$style.field">
+						<span id="hgc-pos" :class="$style.label">{{ carouselCopy.position }}</span>
+						<div role="group" aria-labelledby="hgc-pos" :class="$style.seg" style="--cols: 3">
+							<button v-for="pos in POSITIONS" :key="pos.id" type="button" :aria-pressed="look.pos === pos.id" @click="look.pos = pos.id">{{ pos.label }}</button>
+						</div>
+					</div>
+					<div :class="$style.field">
+						<label for="hgc-blur" :class="$style.rangeLabel" data-sub="true"><span>{{ carouselCopy.blur }}</span><span :class="$style.latin">{{ look.blur }}</span></label>
+						<input id="hgc-blur" v-model.number="look.blur" :class="[$style.range, $style.blurRange]" type="range" min="0" max="24" step="1">
+					</div>
+				</div>
+
+				<div v-if="current" :class="$style.grid2">
+					<div :class="$style.field"><label for="hgc-start" :class="$style.label">{{ carouselCopy.start }}</label><input id="hgc-start" :class="$style.input" type="datetime-local" :value="hataLocalInputValue(current.start)" @change="current.start = hataIsoFromLocalInput(($event.target as HTMLInputElement).value)"></div>
+					<div :class="$style.field"><label for="hgc-end" :class="$style.label">{{ carouselCopy.end }}</label><input id="hgc-end" :class="$style.input" type="datetime-local" :value="hataLocalInputValue(current.end)" @change="current.end = hataIsoFromLocalInput(($event.target as HTMLInputElement).value)"></div>
+				</div>
+
+				<div v-if="!current" :class="[$style.globalRow, $style.mascotRow]">
+					<span>{{ carouselCopy.mascot }}</span>
+					<button type="button" role="switch" :aria-checked="draft.greeting.mascot" :aria-label="carouselCopy.mascot" :class="$style.switch" @click="draft.greeting.mascot = !draft.greeting.mascot"><span :class="$style.knob"></span></button>
+				</div>
+			</section>
+
+			<section :aria-label="carouselCopy.preview" :class="[$style.card, $style.preview, $style.rise]" style="animation-delay: 0.16s">
+				<div :class="$style.previewHead">
+					<h2 :class="[$style.h2, $style.latin]">Preview</h2>
+					<div role="group" :aria-label="carouselCopy.device" :class="$style.devices">
+						<button type="button" :aria-pressed="device === 'desktop'" @click="device = 'desktop'">PC</button>
+						<button type="button" :aria-pressed="device === 'mobile'" @click="device = 'mobile'">{{ carouselCopy.mobile }}</button>
+					</div>
+				</div>
+				<div ref="frameWrapEl" :class="$style.frameWrap">
+					<div :class="$style.frame" :data-device="device" :style="frameStyle" data-preview-frame>
+						<HatagoesTodayWindow :key="device" ref="previewRef" theme="night" :layout="device" userName="◯◯" :carousel="previewCarousel">
+							<template #mascot><span :class="$style.mascotRing"><span></span></span></template>
+						</HatagoesTodayWindow>
+					</div>
+				</div>
+				<dl :class="$style.facts">
+					<dt>{{ carouselCopy.period2 }}</dt><dd>{{ period }}</dd>
+					<dt>{{ carouselCopy.audience }}</dt><dd data-fact-audience>{{ audienceSummary }}</dd>
+					<dt>{{ carouselCopy.order }}</dt><dd>{{ selected + 1 }} / {{ 1 + draft.slides.length }}{{ current && !current.on ? carouselCopy.notShownNow : '' }}</dd>
+				</dl>
+			</section>
+		</div>
+	</template>
+</div>
 </template>
 
 <script lang="ts" setup>
@@ -210,7 +208,6 @@ import type { HataCarousel, HataCarouselAdminSlide, HataCarouselBg, HataCarousel
 import MkButton from '@/components/MkButton.vue';
 import HatagoesTodayWindow from '@/components/hatagoes/HatagoesTodayWindow.vue';
 import * as os from '@/os.js';
-import { definePage } from '@/page.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import {
@@ -235,6 +232,8 @@ const GLOBALS: readonly { key: keyof Pick<HataCarouselSettings, 'auto' | 'loop' 
 	{ key: 'dots', label: carouselCopy.optDots },
 	{ key: 'pauseHover', label: carouselCopy.optPauseHover },
 ];
+
+const emit = defineEmits<{ 'update:dirty': [dirty: boolean] }>();
 
 const loading = ref(true);
 const saving = ref(false);
@@ -268,6 +267,7 @@ watch(frameWrapEl, (el, previous) => {
 onBeforeUnmount(() => resizeObserver?.disconnect());
 
 const dirty = computed(() => draft.value != null && JSON.stringify(draft.value) !== savedJson.value);
+watch(dirty, value => emit('update:dirty', value));
 const current = computed<HataCarouselAdminSlide | null>(() => selected.value > 0 ? draft.value?.slides[selected.value - 1] ?? null : null);
 /** 背景・文字の位置・ぼかしは、あいさつとスライドで同じ項目を使う。 */
 const look = computed<HataCarouselLook>(() => current.value ?? draft.value!.greeting);
@@ -436,8 +436,6 @@ async function save(): Promise<void> {
 }
 
 onMounted(load);
-
-definePage(() => ({ title: carouselCopy.title, icon: 'ti ti-carousel-horizontal', needWideArea: true }));
 </script>
 
 <style lang="scss" module>

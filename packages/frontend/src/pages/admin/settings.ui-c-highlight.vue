@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<MkFolder :defaultOpen="defaultOpen">
+<MkFolder :defaultOpen="defaultOpen" :canPage="!defaultOpen">
 	<template #icon><i class="ti ti-sparkles"></i></template>
 	<template #label>{{ copy.highlightTitle }}</template>
 	<template v-if="form.modified.value" #footer>
@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import MkFolder from '@/components/MkFolder.vue';
 import MkFormFooter from '@/components/MkFormFooter.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -61,6 +61,7 @@ import { hataIsoFromLocalInput, hataLocalInputValue } from '@/utility/hata-carou
 
 type Target = HighlightConfig['target'];
 const props = defineProps<{ initial: HighlightConfig; targets: Target[]; defaultOpen?: boolean }>();
+const emit = defineEmits<{ 'update:dirty': [dirty: boolean] }>();
 const copy = i18n.ts._hata._uiC;
 const saving = ref(false);
 const form = useForm({
@@ -82,6 +83,7 @@ const form = useForm({
 	}
 });
 const state = form.state;
+watch(form.modified, value => emit('update:dirty', value));
 const length = computed(() => Array.from(state.text).length);
 
 function timestamp(input: string, original?: string) {

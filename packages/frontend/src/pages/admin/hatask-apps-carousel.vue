@@ -1,107 +1,104 @@
 <!--
 SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
-旗鯖fork: Hatask 統合の段階④。コントロールパネル「Apps のカルーセル」（キャンバス AppsCarouselAdmin）。
+旗鯖fork: Hatask 統合の段階④。コントロールパネル「カルーセルとハイライト」の「Apps」タブ（キャンバス AppsCarouselAdmin。carousel-highlight.vue が置く）。
 スマホの Apps タブのアプリ紹介カルーセルと、統合ホームの「Server Support」の欄（ホームの支援情報カラム）を決める。
 保存先は HataGoes のカルーセルと同じ設定（apps / support）。HataGoes のカルーセルの中身はここでは変えない。
 -->
 <template>
-<PageWithHeader>
-	<div :class="$style.page">
-		<MkLoading v-if="loading"/>
-		<div v-else-if="!draft" class="_gaps_m">
-			<p role="alert">{{ appsCarouselCopy.loadFailed }}</p>
-			<MkButton @click="load">{{ appsCarouselCopy.retry }}</MkButton>
-		</div>
-		<template v-else>
-			<header :class="$style.header">
-				<h1 :class="$style.h1"><span :class="$style.latin">Apps Carousel</span>{{ appsCarouselCopy.heading }}</h1>
-				<span :class="$style.saveState" role="status">{{ saving ? appsCarouselCopy.saving : dirty ? appsCarouselCopy.dirty : appsCarouselCopy.saved }}</span>
-				<MkButton primary :disabled="saving || !dirty" data-apps-save @click="save">{{ appsCarouselCopy.save }}</MkButton>
-			</header>
-
-			<div :class="$style.columns">
-				<section :class="$style.card" :aria-label="appsCarouselCopy.slides">
-					<div :class="$style.cardHead">
-						<h2 :class="$style.h2">{{ appsCarouselCopy.slidesOrder }}</h2>
-						<MkButton small :disabled="draft.apps.length >= HATA_APPS_CAROUSEL_MAX" data-apps-add @click="addSlide"><i class="ti ti-plus" aria-hidden="true"></i> {{ appsCarouselCopy.add }}</MkButton>
-					</div>
-					<p v-if="!draft.apps.length" :class="$style.note">{{ appsCarouselCopy.empty }}</p>
-					<div v-for="(slide, index) in draft.apps" :key="slide.id" :class="$style.row" :data-selected="String(selected === index)">
-						<span :class="$style.no">{{ index + 1 }}</span>
-						<button type="button" :class="$style.pick" :aria-pressed="selected === index" @click="selected = index">
-							<span :class="$style.thumb" :style="{ background: colorOf(slide.color) }" aria-hidden="true"></span>
-							<span :class="$style.rowText"><b>{{ appName(slide.app) }}</b><small>{{ slide.text }}</small></span>
-						</button>
-						<button type="button" :class="$style.arrow" :aria-label="appsCarouselCopy.moveUp" :disabled="index === 0" @click="move(index, -1)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
-						<button type="button" :class="$style.arrow" :aria-label="appsCarouselCopy.moveDown" :disabled="index === draft.apps.length - 1" @click="move(index, 1)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
-					</div>
-				</section>
-
-				<section v-if="current" :class="[$style.card, '_gaps_m']" :aria-label="appsCarouselCopy.content">
-					<div :class="$style.cardHead">
-						<h2 :class="$style.h2">{{ appsCarouselCopy.content }}</h2>
-						<MkButton small danger data-apps-remove @click="removeSlide"><i class="ti ti-trash" aria-hidden="true"></i> {{ appsCarouselCopy.delete }}</MkButton>
-					</div>
-					<MkSelect v-model="current.app" :items="appItems" data-apps-field="app">
-						<template #label>{{ appsCarouselCopy.app }}</template>
-					</MkSelect>
-					<MkTextarea v-model="current.text" :max="HATA_APPS_CAROUSEL_LIMITS.text" data-apps-field="text">
-						<template #label>{{ appsCarouselCopy.description }}</template>
-					</MkTextarea>
-					<div>
-						<span :class="$style.label">{{ appsCarouselCopy.tone }}</span>
-						<div role="radiogroup" :aria-label="appsCarouselCopy.tone" :class="$style.choices">
-							<button v-for="color in HATA_APPS_CAROUSEL_COLORS" :key="color.id" type="button" role="radio" :aria-checked="current.color === color.id" :aria-label="color.name" :title="color.name" :class="$style.swatch" :style="{ background: color.color }" @click="current.color = color.id"></button>
-						</div>
-					</div>
-					<div>
-						<span :class="$style.label">{{ appsCarouselCopy.shape }}</span>
-						<div role="radiogroup" :aria-label="appsCarouselCopy.shape" :class="$style.choices">
-							<button v-for="shape in HATA_APPS_CAROUSEL_SHAPES" :key="shape.id" type="button" role="radio" :aria-checked="current.shape === shape.id" :class="$style.chip" @click="current.shape = shape.id">{{ shape.name }}</button>
-						</div>
-					</div>
-					<div>
-						<span :class="$style.label">{{ appsCarouselCopy.preview }}</span>
-						<div :class="$style.preview"><HatagoesAppsCarousel :slides="[current]" @open="() => {}"/></div>
-					</div>
-				</section>
-
-				<section :class="[$style.card, '_gaps_m']" :aria-label="appsCarouselCopy.supportColumn">
-					<div :class="$style.cardHead">
-						<h2 :class="$style.h2">{{ appsCarouselCopy.supportColumn }}</h2>
-					</div>
-					<MkSwitch v-model="draft.support.visible" data-support-column="visible">
-						<template #label>{{ appsCarouselCopy.supportColumnShow }}</template>
-						<template #caption>{{ appsCarouselCopy.supportColumnCaption }}</template>
-					</MkSwitch>
-					<div class="_gaps_s">
-						<span :class="$style.label">{{ appsCarouselCopyX.communities({ HATA_SUPPORT_COMMUNITY_MAX }) }}</span>
-						<div v-for="(link, index) in draft.support.community" :key="index" :class="$style.link">
-							<i :class="hataCommunityIcon(link.url)" aria-hidden="true"></i>
-							<MkInput v-model="link.label" :max="HATA_APPS_CAROUSEL_LIMITS.label" :aria-label="appsCarouselCopyX.communityName({ p: index + 1 })" placeholder="Discord" data-community-field="label"/>
-							<MkInput v-model="link.url" type="url" :aria-label="appsCarouselCopyX.communityUrl({ p: index + 1 })" placeholder="https://" data-community-field="url"/>
-							<button type="button" :class="$style.arrow" :aria-label="appsCarouselCopyX.communityRemove({ p: index + 1 })" @click="draft.support.community.splice(index, 1)"><i class="ti ti-x" aria-hidden="true"></i></button>
-						</div>
-						<MkButton small :disabled="draft.support.community.length >= HATA_SUPPORT_COMMUNITY_MAX" data-community-add @click="draft.support.community.push({ label: '', url: '' })"><i class="ti ti-plus" aria-hidden="true"></i> {{ appsCarouselCopy.addCommunity }}</MkButton>
-					</div>
-					<MkSwitch v-model="draft.support.showStatus" data-support-column="showStatus">
-						<template #label>{{ appsCarouselCopy.showStatus }}</template>
-						<template #caption>{{ appsCarouselCopy.showStatusCaption }}</template>
-					</MkSwitch>
-					<MkSwitch v-model="draft.support.benefitsButton" data-support-column="benefitsButton">
-						<template #label>{{ appsCarouselCopy.perksButton }}</template>
-					</MkSwitch>
-				</section>
-			</div>
-		</template>
+<div :class="$style.page">
+	<MkLoading v-if="loading"/>
+	<div v-else-if="!draft" class="_gaps_m">
+		<p role="alert">{{ appsCarouselCopy.loadFailed }}</p>
+		<MkButton @click="load">{{ appsCarouselCopy.retry }}</MkButton>
 	</div>
-</PageWithHeader>
+	<template v-else>
+		<header :class="$style.header">
+			<h1 :class="$style.h1"><span :class="$style.latin">Apps Carousel</span>{{ appsCarouselCopy.heading }}</h1>
+			<span :class="$style.saveState" role="status">{{ saving ? appsCarouselCopy.saving : dirty ? appsCarouselCopy.dirty : appsCarouselCopy.saved }}</span>
+			<MkButton primary :disabled="saving || !dirty" data-apps-save @click="save">{{ appsCarouselCopy.save }}</MkButton>
+		</header>
+
+		<div :class="$style.columns">
+			<section :class="$style.card" :aria-label="appsCarouselCopy.slides">
+				<div :class="$style.cardHead">
+					<h2 :class="$style.h2">{{ appsCarouselCopy.slidesOrder }}</h2>
+					<MkButton small :disabled="draft.apps.length >= HATA_APPS_CAROUSEL_MAX" data-apps-add @click="addSlide"><i class="ti ti-plus" aria-hidden="true"></i> {{ appsCarouselCopy.add }}</MkButton>
+				</div>
+				<p v-if="!draft.apps.length" :class="$style.note">{{ appsCarouselCopy.empty }}</p>
+				<div v-for="(slide, index) in draft.apps" :key="slide.id" :class="$style.row" :data-selected="String(selected === index)">
+					<span :class="$style.no">{{ index + 1 }}</span>
+					<button type="button" :class="$style.pick" :aria-pressed="selected === index" @click="selected = index">
+						<span :class="$style.thumb" :style="{ background: colorOf(slide.color) }" aria-hidden="true"></span>
+						<span :class="$style.rowText"><b>{{ appName(slide.app) }}</b><small>{{ slide.text }}</small></span>
+					</button>
+					<button type="button" :class="$style.arrow" :aria-label="appsCarouselCopy.moveUp" :disabled="index === 0" @click="move(index, -1)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
+					<button type="button" :class="$style.arrow" :aria-label="appsCarouselCopy.moveDown" :disabled="index === draft.apps.length - 1" @click="move(index, 1)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+				</div>
+			</section>
+
+			<section v-if="current" :class="[$style.card, '_gaps_m']" :aria-label="appsCarouselCopy.content">
+				<div :class="$style.cardHead">
+					<h2 :class="$style.h2">{{ appsCarouselCopy.content }}</h2>
+					<MkButton small danger data-apps-remove @click="removeSlide"><i class="ti ti-trash" aria-hidden="true"></i> {{ appsCarouselCopy.delete }}</MkButton>
+				</div>
+				<MkSelect v-model="current.app" :items="appItems" data-apps-field="app">
+					<template #label>{{ appsCarouselCopy.app }}</template>
+				</MkSelect>
+				<MkTextarea v-model="current.text" :max="HATA_APPS_CAROUSEL_LIMITS.text" data-apps-field="text">
+					<template #label>{{ appsCarouselCopy.description }}</template>
+				</MkTextarea>
+				<div>
+					<span :class="$style.label">{{ appsCarouselCopy.tone }}</span>
+					<div role="radiogroup" :aria-label="appsCarouselCopy.tone" :class="$style.choices">
+						<button v-for="color in HATA_APPS_CAROUSEL_COLORS" :key="color.id" type="button" role="radio" :aria-checked="current.color === color.id" :aria-label="color.name" :title="color.name" :class="$style.swatch" :style="{ background: color.color }" @click="current.color = color.id"></button>
+					</div>
+				</div>
+				<div>
+					<span :class="$style.label">{{ appsCarouselCopy.shape }}</span>
+					<div role="radiogroup" :aria-label="appsCarouselCopy.shape" :class="$style.choices">
+						<button v-for="shape in HATA_APPS_CAROUSEL_SHAPES" :key="shape.id" type="button" role="radio" :aria-checked="current.shape === shape.id" :class="$style.chip" @click="current.shape = shape.id">{{ shape.name }}</button>
+					</div>
+				</div>
+				<div>
+					<span :class="$style.label">{{ appsCarouselCopy.preview }}</span>
+					<div :class="$style.preview"><HatagoesAppsCarousel :slides="[current]" @open="() => {}"/></div>
+				</div>
+			</section>
+
+			<section :class="[$style.card, '_gaps_m']" :aria-label="appsCarouselCopy.supportColumn">
+				<div :class="$style.cardHead">
+					<h2 :class="$style.h2">{{ appsCarouselCopy.supportColumn }}</h2>
+				</div>
+				<MkSwitch v-model="draft.support.visible" data-support-column="visible">
+					<template #label>{{ appsCarouselCopy.supportColumnShow }}</template>
+					<template #caption>{{ appsCarouselCopy.supportColumnCaption }}</template>
+				</MkSwitch>
+				<div class="_gaps_s">
+					<span :class="$style.label">{{ appsCarouselCopyX.communities({ HATA_SUPPORT_COMMUNITY_MAX }) }}</span>
+					<div v-for="(link, index) in draft.support.community" :key="index" :class="$style.link">
+						<i :class="hataCommunityIcon(link.url)" aria-hidden="true"></i>
+						<MkInput v-model="link.label" :max="HATA_APPS_CAROUSEL_LIMITS.label" :aria-label="appsCarouselCopyX.communityName({ p: index + 1 })" placeholder="Discord" data-community-field="label"/>
+						<MkInput v-model="link.url" type="url" :aria-label="appsCarouselCopyX.communityUrl({ p: index + 1 })" placeholder="https://" data-community-field="url"/>
+						<button type="button" :class="$style.arrow" :aria-label="appsCarouselCopyX.communityRemove({ p: index + 1 })" @click="draft.support.community.splice(index, 1)"><i class="ti ti-x" aria-hidden="true"></i></button>
+					</div>
+					<MkButton small :disabled="draft.support.community.length >= HATA_SUPPORT_COMMUNITY_MAX" data-community-add @click="draft.support.community.push({ label: '', url: '' })"><i class="ti ti-plus" aria-hidden="true"></i> {{ appsCarouselCopy.addCommunity }}</MkButton>
+				</div>
+				<MkSwitch v-model="draft.support.showStatus" data-support-column="showStatus">
+					<template #label>{{ appsCarouselCopy.showStatus }}</template>
+					<template #caption>{{ appsCarouselCopy.showStatusCaption }}</template>
+				</MkSwitch>
+				<MkSwitch v-model="draft.support.benefitsButton" data-support-column="benefitsButton">
+					<template #label>{{ appsCarouselCopy.perksButton }}</template>
+				</MkSwitch>
+			</section>
+		</div>
+	</template>
+</div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
-import type { HataCarouselConfig } from '@/utility/hata-carousel.js';
+import { computed, onMounted, ref, watch } from 'vue';
 import type { HataAppsCarouselApp, HataAppsCarouselColor, HataAppsExtras } from '@/utility/hata-apps-carousel.js';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -110,7 +107,6 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import HatagoesAppsCarousel from '@/components/hatagoes/HatagoesAppsCarousel.vue';
 import * as os from '@/os.js';
-import { definePage } from '@/page.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
 import { normalizeHataCarouselConfig } from '@/utility/hata-carousel.js';
@@ -122,15 +118,16 @@ import { i18n } from '@/i18n.js';
 const appsCarouselCopy = i18n.ts._hata._admin._appsCarousel;
 const appsCarouselCopyX = i18n.tsx._hata._admin._appsCarousel;
 
+const emit = defineEmits<{ 'update:dirty': [dirty: boolean] }>();
+
 const loading = ref(true);
 const saving = ref(false);
 const draft = ref<HataAppsExtras | null>(null);
 const savedJson = ref('');
-/** 更新は HataGoes のカルーセルの中身ごと送る（変えずにそのまま返す）。 */
-let base: HataCarouselConfig | null = null;
 const selected = ref(0);
 
 const dirty = computed(() => draft.value != null && JSON.stringify(draft.value) !== savedJson.value);
+watch(dirty, value => emit('update:dirty', value));
 const current = computed(() => draft.value?.apps[selected.value] ?? null);
 const appItems = HATA_APPS_CAROUSEL_APPS.map(id => ({ value: id, label: appName(id) }));
 
@@ -172,7 +169,6 @@ async function load(): Promise<void> {
 	loading.value = true;
 	try {
 		const raw = await misskeyApi('admin/hatagoes/carousel/show', {});
-		base = normalizeHataCarouselConfig(raw);
 		const extras = normalizeHataAppsExtras(raw);
 		draft.value = extras;
 		savedJson.value = JSON.stringify(extras);
@@ -186,7 +182,7 @@ async function load(): Promise<void> {
 
 async function save(): Promise<void> {
 	const extras = draft.value;
-	if (!extras || !base || saving.value) return;
+	if (!extras || saving.value) return;
 	const trimmed: HataAppsExtras = { apps: extras.apps, support: { ...extras.support, community: extras.support.community.map(link => ({ label: link.label.trim(), url: link.url.trim() })) } };
 	const problem = hataAppsExtrasProblem(trimmed);
 	if (problem) {
@@ -195,8 +191,9 @@ async function save(): Promise<void> {
 	}
 	saving.value = true;
 	try {
-		const raw = await misskeyApi('admin/hatagoes/carousel/update', { config: { ...base, ...trimmed } });
-		base = normalizeHataCarouselConfig(raw);
+		// 更新はホームのカルーセルの中身ごと送る。隣の「Hatask ホーム」タブで保存した変更を古い値で戻さないよう、直前に読み直す。
+		const home = normalizeHataCarouselConfig(await misskeyApi('admin/hatagoes/carousel/show', {}));
+		const raw = await misskeyApi('admin/hatagoes/carousel/update', { config: { ...home, ...trimmed } });
 		const result = normalizeHataAppsExtras(raw);
 		draft.value = result;
 		savedJson.value = JSON.stringify(result);
@@ -208,8 +205,6 @@ async function save(): Promise<void> {
 }
 
 onMounted(load);
-
-definePage(() => ({ title: appsCarouselCopy.title, icon: 'ti ti-apps', needWideArea: true }));
 </script>
 
 <style lang="scss" module>

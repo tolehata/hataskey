@@ -4701,6 +4701,8 @@ _hata:
   _uiC:
     features: "機能"
     highlightTitle: "UI C の機能ハイライト"
+    highlightSideMenu: "左サイドメニュー"
+    highlightSidebar: "サイドバー"
     highlightTarget: "紹介する機能"
     highlightOff: "表示しない"
     highlightText: "吹き出しの文"
@@ -18854,7 +18856,7 @@ _hata:
       title: "支援管理"
       information: "支援情報"
       description: "Hataskの支援情報タブに表示する内容と、支援者を管理します"
-      homeColumnNote: "ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「Apps のカルーセル」で設定します。支援中と出す相手は、ここで登録した支援者です。"
+      homeColumnNote: "ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「カルーセルとハイライト」の「Apps」タブで設定します。支援中と出す相手は、ここで登録した支援者です。"
       homeColumnLink: "Apps のカルーセルを開く"
       enabled: "支援情報を表示する"
       enabledCaption: "OFFの間も設定・支援者の登録は保持されます。\n変更は保存後に反映されます"
@@ -19091,6 +19093,12 @@ _hata:
       deleteConfirm: "「{p}」のスライドを削除しますか？（保存するまでは元に戻せます）"
       saveFailed: "保存できませんでした"
       title: "Apps のカルーセル"
+    _carouselHighlight:
+      title: "カルーセルとハイライト"
+      tabHome: "Hatask ホーム"
+      tabApps: "Apps"
+      tabHighlight: "UI C ハイライト"
+      unsavedTab: "{name}（未保存）"
   _film:
     _pc:
       weekSat: "土"

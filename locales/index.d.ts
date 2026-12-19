@@ -17618,6 +17618,14 @@ export interface Locale extends ILocale {
              */
             "highlightTitle": string;
             /**
+             * 左サイドメニュー
+             */
+            "highlightSideMenu": string;
+            /**
+             * サイドバー
+             */
+            "highlightSidebar": string;
+            /**
              * 紹介する機能
              */
             "highlightTarget": string;
@@ -72873,7 +72881,7 @@ export interface Locale extends ILocale {
                  */
                 "description": string;
                 /**
-                 * ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「Apps のカルーセル」で設定します。支援中と出す相手は、ここで登録した支援者です。
+                 * ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「カルーセルとハイライト」の「Apps」タブで設定します。支援中と出す相手は、ここで登録した支援者です。
                  */
                 "homeColumnNote": string;
                 /**
@@ -73820,6 +73828,28 @@ export interface Locale extends ILocale {
                  * Apps のカルーセル
                  */
                 "title": string;
+            };
+            "_carouselHighlight": {
+                /**
+                 * カルーセルとハイライト
+                 */
+                "title": string;
+                /**
+                 * Hatask ホーム
+                 */
+                "tabHome": string;
+                /**
+                 * Apps
+                 */
+                "tabApps": string;
+                /**
+                 * UI C ハイライト
+                 */
+                "tabHighlight": string;
+                /**
+                 * {name}（未保存）
+                 */
+                "unsavedTab": ParameterizedString<"name">;
             };
         };
         "_film": {
