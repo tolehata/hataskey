@@ -16495,6 +16495,14 @@ _hata:
           folderWork: "しごと"
           meal: "おにぎり"
           flower: "ススキ"
+        _picker:
+          pad: "{name}の鮮やかさと明るさ"
+          padValue: "鮮やかさ{s}%、明るさ{v}%"
+          hue: "{name}の色相"
+          code: "{name}のカラーコード"
+          eyedropper: "画面から色を取得"
+          auto: "自動に戻す"
+          swatches: "見本の色"
       _move:
         label: "以前のテーマの引き継ぎ"
         card: "以前のテーマを引き継ぐ"

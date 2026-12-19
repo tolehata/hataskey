@@ -63670,6 +63670,36 @@ export interface Locale extends ILocale {
                          */
                         "flower": string;
                     };
+                    "_picker": {
+                        /**
+                         * {name}の鮮やかさと明るさ
+                         */
+                        "pad": ParameterizedString<"name">;
+                        /**
+                         * 鮮やかさ{s}%、明るさ{v}%
+                         */
+                        "padValue": ParameterizedString<"s" | "v">;
+                        /**
+                         * {name}の色相
+                         */
+                        "hue": ParameterizedString<"name">;
+                        /**
+                         * {name}のカラーコード
+                         */
+                        "code": ParameterizedString<"name">;
+                        /**
+                         * 画面から色を取得
+                         */
+                        "eyedropper": string;
+                        /**
+                         * 自動に戻す
+                         */
+                        "auto": string;
+                        /**
+                         * 見本の色
+                         */
+                        "swatches": string;
+                    };
                 };
                 "_move": {
                     /**

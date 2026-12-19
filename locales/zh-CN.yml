@@ -15790,6 +15790,14 @@ _hata:
           folderWork: "工作"
           meal: "饭团"
           flower: "芒草"
+        _picker:
+          pad: "{name}的饱和度和亮度"
+          padValue: "饱和度 {s}%，亮度 {v}%"
+          hue: "{name}的色相"
+          code: "{name}的颜色代码"
+          eyedropper: "从屏幕取色"
+          auto: "恢复自动"
+          swatches: "示例颜色"
       _move:
         label: "继承以前的主题"
         card: "继承以前的主题"

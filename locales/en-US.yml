@@ -16344,6 +16344,14 @@ _hata:
           folderWork: "Work"
           meal: "Rice ball"
           flower: "Pampas grass"
+        _picker:
+          pad: "{name} saturation and brightness"
+          padValue: "Saturation {s}%, brightness {v}%"
+          hue: "{name} hue"
+          code: "{name} color code"
+          eyedropper: "Pick a color from the screen"
+          auto: "Back to automatic"
+          swatches: "Sample colors"
       _move:
         label: "Bring over previous themes"
         card: "Bring over previous themes"

@@ -264,3 +264,21 @@ export function buildEditedTheme(e: ThemeEdit, meta: { id: string; author: strin
 	if (src.codeHighlighter != null) out.codeHighlighter = src.codeHighlighter;
 	return out;
 }
+
+/**
+ * 色の選び手の見本の色。[ライトの地の組, ダークの地の組]。背景はテーマエディタ（theme-editor.vue）の 16 色のまま、
+ * アクセントと文字はその色みを地の上で読める明るさにした物（設定画面のモックと同じ）。
+ */
+export const EDITOR_SWATCHES = {
+	bg: [['#f5f5f5', '#f0eee9', '#e9eff0', '#f0e9ee', '#dce2e0', '#e2e0dc', '#d5dbe0', '#dad5d5'], ['#2b2b2b', '#362e29', '#303629', '#293436', '#2e2936', '#252722', '#212525', '#191919']],
+	accent: [['#b3452b', '#9a5b00', '#557a0c', '#0d7a61', '#176f92', '#4a55d6', '#7a2bb0', '#c0305f'], ['#f08a72', '#f2b24c', '#b4dc5c', '#5fd6bb', '#66c4e4', '#9aa4ff', '#c08cf0', '#f58cb0']],
+	text: [['#3a3a3a', '#5a3f3f', '#50462f', '#2f4a33', '#2e4a4b', '#3a3c5c', '#573f51', '#1c1f26'], ['#dadada', '#e4d1d1', '#e0d5c0', '#d1e4d4', '#d1e3e4', '#d1d2e4', '#e4d1e0', '#f5f5f5']],
+} as const satisfies Record<string, readonly [readonly string[], readonly string[]]>;
+
+/** その色に出す見本の色。地の明暗（light）で組を替え、アクセントの上の字は地と逆の組にする */
+export function editorSwatches(key: EditKey, light: boolean): string[] {
+	if (key === 'bg') return [...EDITOR_SWATCHES.bg[light ? 0 : 1]];
+	if (key === 'panel' || key === 'panel2') return light ? ['#ffffff', ...EDITOR_SWATCHES.bg[0].slice(0, 7)] : [...EDITOR_SWATCHES.bg[1]];
+	const group = key === 'text' || key === 'sub' || key === 'muted' || key === 'onAccent' ? EDITOR_SWATCHES.text : EDITOR_SWATCHES.accent;
+	return [...group[light === (key !== 'onAccent') ? 0 : 1]];
+}
