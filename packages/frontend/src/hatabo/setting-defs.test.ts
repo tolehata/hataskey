@@ -193,7 +193,8 @@ describe('HATabo の設定の読み書き', () => {
 
 		const changer = createSettingChanger();
 		const effect = await apply(raw, { changer, staged: true });
-		expect(effect.answer.text).toContain('「反映」を押すまで、ほかのサーバーには送信されません。');
+		// 帯にためただけなので、「編集しました」とは言わない
+		expect(effect.answer.text).toBe('「反映」を押すまで、ほかのサーバーには送信されません。');
 		expect(server.sent).toEqual([]);
 		expect(changer.valueOf(vis)).toBe('followers');
 		expect($i!.followingVisibility).toBe('public');

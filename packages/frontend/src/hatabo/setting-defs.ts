@@ -173,7 +173,8 @@ export async function resolveSetting(d: Intent, ctx: ResolveContext, host: Setti
 	const views = report(i18n.ts.settings, 'configure', def.label, fields, links);
 	const caution = def.caution != null && next !== false;
 	if (caution) views.preview.text += '\n' + def.caution!.join('\n');
-	if (def.federated != null) views.answer.text += '\n' + copy.settingStaged;
+	// ほかのサーバーに送る項目は「反映」の帯にためるだけなので、「変更しました」とは言わない
+	if (def.federated != null) views.answer.text = copy.settingStaged;
 	return mutation('setting.configure', { key: def.key, value: next }, views.preview, async () => {
 		if ($i?.id !== owner || !isSame(read(), current)) throw invalidated();
 		const restore = def.federated == null && host.changer == null ? store.snapshot() : null;
