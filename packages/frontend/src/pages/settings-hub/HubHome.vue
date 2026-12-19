@@ -20,16 +20,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 	<!-- テーマの統合。引き継ぐまで出し、消せない（小さくはできる） -->
-	<section v-if="themeNotice" :class="[$style.notice, $style.theme]" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
+	<section v-if="themeNotice" :class="$style.theme" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
 		<div :class="$style.themeHead">
-			<i class="ti ti-palette" aria-hidden="true"></i>
-			<span :class="$style.themeText">
-				<b :id="themeNoticeId">{{ moveCopy.noticeTitle }}</b>
-				<small>{{ moveCopy.noticeText.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</small>
-			</span>
-			<button type="button" class="_button" :class="$style.fold" :aria-expanded="!themeNoticeFolded" :aria-controls="themeNoticeBodyId" data-notice-fold @click="toggleThemeNotice">
-				{{ themeNoticeFolded ? moveCopy.unfold : moveCopy.fold }}<i :class="themeNoticeFolded ? 'ti ti-chevron-down' : 'ti ti-chevron-up'" aria-hidden="true"></i>
-			</button>
+			<span :class="$style.themeIcon" data-notice-icon><i class="ti ti-calendar-event" aria-hidden="true"></i></span>
+			<div :class="$style.themeText">
+				<h2 :id="themeNoticeId">{{ moveCopy.noticeTitle }}</h2>
+				<p>{{ moveCopy.noticeText.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</p>
+			</div>
+			<button
+				type="button"
+				class="_button"
+				:class="$style.fold"
+				:aria-expanded="!themeNoticeFolded"
+				:aria-controls="themeNoticeBodyId"
+				:aria-label="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
+				:title="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
+				data-notice-fold
+				@click="toggleThemeNotice"
+			><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
 		</div>
 		<div v-if="!themeNoticeFolded" :id="themeNoticeBodyId" :class="$style.themeBody">
 			<div :class="$style.compare" data-move-compare>
@@ -37,8 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<h3>{{ plan.title }}</h3>
 					<ul>
 						<li v-for="row in plan.rows" :key="row.label" :data-kept="row.kept">
-							<span>{{ row.label }}</span>
-							<small><i :class="row.kept ? 'ti ti-check' : 'ti ti-x'" aria-hidden="true"></i>{{ row.kept ? moveCopy.kept : moveCopy.notKept }}</small>
+							<i :class="row.kept ? 'ti ti-check' : 'ti ti-x'" aria-hidden="true"></i><span>{{ row.label }}</span><span :class="$style.unseen"> {{ row.kept ? moveCopy.kept : moveCopy.notKept }}</span>
 						</li>
 					</ul>
 				</section>
@@ -231,110 +238,174 @@ function skipAutoBackup(): void {
 }
 
 .theme {
-	display: block;
-	padding: 12px 16px;
-	cursor: default;
+	box-sizing: border-box;
+	width: 100%;
+	margin-top: 12px;
+	padding: 16px 18px;
+	border: 2px solid var(--hl-accent);
+	border-radius: 22px;
+	background: var(--hl-panel);
+
+	@include hub.phone {
+		padding: 14px;
+	}
 }
 
 .themeHead {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 14px;
 
-	> i {
-		flex: none;
-		color: var(--hl-accent);
-		font-size: 20px;
+	@include hub.phone {
+		gap: 11px;
+	}
+}
+
+.themeIcon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	background: var(--hl-accent-fill);
+	color: var(--hl-on-accent);
+	font-size: 25px;
+
+	@include hub.phone {
+		width: 38px;
+		height: 38px;
+		border-radius: 12px;
+		font-size: 22px;
 	}
 }
 
 .themeText {
-	display: flex;
 	flex: 1;
-	flex-direction: column;
-	gap: 2px;
 	min-width: 0;
 	word-break: auto-phrase;
 	line-break: strict;
 
-	> small {
+	> h2 {
+		margin: 0;
+		font-size: 17.5px;
+		font-weight: 800;
+		line-height: 1.45;
+		text-wrap: balance;
+
+		@include hub.phone {
+			font-size: 15.5px;
+		}
+	}
+
+	> p {
+		margin: 2px 0 0;
 		color: var(--hl-sub);
-		font-size: 12.5px;
-		font-weight: 600;
+		font-size: 13px;
+		line-height: 1.6;
 		text-wrap: pretty;
+
+		@include hub.phone {
+			font-size: 12px;
+		}
 	}
 }
 
+// 小さくしている間は、山形を下に向ける
 .fold {
 	@include hub.control;
 
-	display: inline-flex;
 	flex: none;
-	align-items: center;
-	gap: 4px;
-	min-height: 32px;
-	padding: 0 10px;
-	border-radius: 16px;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 20px;
 	color: var(--hl-sub);
-	font-size: 12.5px;
-	font-weight: 700;
+	font-size: 20px;
+
+	&:hover {
+		background: var(--hl-panel2);
+		color: var(--hl-text);
+	}
+
+	> i {
+		transition: rotate .3s hub.$ease;
+	}
+
+	&[aria-expanded='false'] > i {
+		rotate: 180deg;
+	}
 }
 
 .themeBody {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	padding-top: 12px;
+	display: grid;
+	gap: 14px;
+	margin-top: 14px;
 }
 
 .compare {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 10px;
+	gap: 12px;
+
+	@include hub.phone {
+		gap: 8px;
+	}
 }
 
 .plan {
-	padding: 10px 12px;
-	border: 1px solid var(--hl-line);
-	border-radius: 14px;
+	padding: 13px 16px;
+	border-radius: 16px;
+	background: var(--hl-bg);
+
+	@include hub.phone {
+		padding: 11px 12px;
+	}
 
 	h3 {
-		margin: 0 0 6px;
-		font-size: 13px;
+		margin: 0 0 8px;
+		font-size: 13.5px;
 		font-weight: 800;
 	}
 
 	ul {
 		display: flex;
-		flex-direction: column;
-		gap: 4px;
+		flex-wrap: wrap;
+		gap: 4px 11px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
+
+		@include hub.phone {
+			display: grid;
+		}
 	}
 
 	li {
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 8px;
+		align-items: center;
+		gap: 4px;
 		font-size: 12.5px;
 		font-weight: 600;
 
-		small {
-			display: inline-flex;
-			flex: none;
-			align-items: center;
-			gap: 3px;
+		> i {
 			color: var(--hl-accent);
-			font-size: 12px;
-			font-weight: 700;
+			font-size: 17px;
 		}
 
-		&[data-kept="false"] small {
+		&[data-kept='false'] {
 			color: var(--hl-muted);
+
+			> i {
+				color: var(--st-error, var(--hl-muted));
+			}
 		}
 	}
+}
+
+.unseen {
+	@include hub.unseen;
 }
 
 .begin {
@@ -342,15 +413,26 @@ function skipAutoBackup(): void {
 
 	display: inline-flex;
 	align-items: center;
-	align-self: flex-end;
-	gap: 6px;
-	min-height: 38px;
-	padding: 0 16px;
-	border-radius: 19px;
-	background: var(--hl-accent);
+	justify-content: center;
+	justify-self: center;
+	gap: 8px;
+	min-width: 240px;
+	min-height: 46px;
+	padding: 0 22px;
+	border-radius: 23px;
+	background: var(--hl-accent-fill);
 	color: var(--hl-on-accent);
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 700;
+
+	@include hub.phone {
+		width: 100%;
+		min-width: 0;
+	}
+
+	> i {
+		font-size: 18px;
+	}
 }
 
 @include hub.phone {

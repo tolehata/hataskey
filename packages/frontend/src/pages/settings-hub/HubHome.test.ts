@@ -105,6 +105,30 @@ test('自動バックアップの案内の「有効にする」は、名前を�
 	expect(mount({ email: 'a@example.test', emailVerified: true }, true, 'skipped').notices()).toHaveLength(0);
 });
 
+test('theme notice follows the mock: a filled calendar tile, a heading, an icon-only fold, and check or cross marks', async () => {
+	const { root } = mount({ email: 'a@example.test', emailVerified: true }, true, 'on', false);
+	const notice = root.querySelector<HTMLElement>('[data-hub-notice="theme"]')!;
+	expect(notice.querySelector('[data-notice-icon] .ti-calendar-event')).not.toBeNull();
+	expect(notice.querySelector('h2')!.textContent).toBe('テーマの統合がまもなく実施されます');
+	const fold = notice.querySelector<HTMLButtonElement>('[data-notice-fold]')!;
+	expect(fold.textContent!.trim()).toBe('');
+	expect(fold.getAttribute('aria-label')).toBe('小さく表示');
+	expect(fold.querySelector('i')!.className).toBe('ti ti-chevron-up');
+	const items = [...notice.querySelectorAll<HTMLElement>('[data-move-compare] li')];
+	expect(items.map(li => [li.firstElementChild!.className, li.dataset.kept])).toEqual([
+		['ti ti-check', 'true'], ['ti ti-check', 'true'], ['ti ti-check', 'true'],
+		['ti ti-check', 'true'], ['ti ti-x', 'false'], ['ti ti-x', 'false'],
+	]);
+	// 引き継がれるかは、印のほかに読み上げの字でも伝える
+	expect(items[4].textContent).toContain('追加したテーマ');
+	expect(items[4].textContent).toContain('引き継がれません');
+	fold.click();
+	await nextTick();
+	expect(fold.getAttribute('aria-label')).toBe('詳細を表示');
+	// 小さくしたことは端末に残るので、次の試しのために戻す
+	window.localStorage.removeItem('themeMoveNoticeFolded');
+});
+
 test('theme notice until moved', async () => {
 	const me = { email: 'a@example.test', emailVerified: true };
 	const { notices, root, onGo } = mount(me, true, 'on', false);
