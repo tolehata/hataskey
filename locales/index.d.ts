@@ -66489,6 +66489,38 @@ export interface Locale extends ILocale {
                      * ナビゲーションに表示する項目
                      */
                     "hgNav": string;
+                    /**
+                     * 使い方と更新情報
+                     */
+                    "htHelp": string;
+                    /**
+                     * 分野
+                     */
+                    "hdField": string;
+                    /**
+                     * 記録の書き出し
+                     */
+                    "hdExport": string;
+                    /**
+                     * 使い方と更新情報
+                     */
+                    "hdHelp": string;
+                    /**
+                     * 対象のプロジェクト
+                     */
+                    "hfProject": string;
+                    /**
+                     * 書き出し
+                     */
+                    "hfExport": string;
+                    /**
+                     * 使い方と更新情報
+                     */
+                    "hfHelp": string;
+                    /**
+                     * キャラクターの編集
+                     */
+                    "msChars": string;
                 };
                 "_short": {
                     /**
@@ -66523,6 +66555,18 @@ export interface Locale extends ILocale {
                      * ナビゲーション
                      */
                     "hgNav": string;
+                    /**
+                     * 使い方
+                     */
+                    "htHelp": string;
+                    /**
+                     * 書き出し
+                     */
+                    "hdExport": string;
+                    /**
+                     * プロジェクト
+                     */
+                    "hfProject": string;
                 };
                 "_week": {
                     /**
@@ -66553,6 +66597,18 @@ export interface Locale extends ILocale {
                      * マスコット/ハタキュ/キャラクター
                      */
                     "mascot": string;
+                    /**
+                     * 使い方/チュートリアル/案内/ヘルプ/新機能
+                     */
+                    "help": string;
+                    /**
+                     * Hatady/ハタディ/学習/読書
+                     */
+                    "hatady": string;
+                    /**
+                     * HataFeed/ハタフィード/フィードバック/要望
+                     */
+                    "hatafeed": string;
                 };
                 "_transfer": {
                     /**
@@ -66744,7 +66800,33 @@ export interface Locale extends ILocale {
                          * 登録したセリフ
                          */
                         "msRandom": string;
+                        /**
+                         * キャラクター
+                         */
+                        "msChars": string;
                     };
+                };
+                "_help": {
+                    /**
+                     * 使い方
+                     */
+                    "howTo": string;
+                    /**
+                     * 新しいところ
+                     */
+                    "whatsNew": string;
+                    /**
+                     * {app} の使い方を、はじめから順に案内します
+                     */
+                    "howToHint": ParameterizedString<"app">;
+                    /**
+                     * {app} で新しくなったところを案内します
+                     */
+                    "whatsNewHint": ParameterizedString<"app">;
+                    /**
+                     * 案内は設定画面の上に開きます。見直しても、見た記録は変わりません。
+                     */
+                    "note": string;
                 };
             };
             "_data": {

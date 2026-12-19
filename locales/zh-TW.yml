@@ -16612,6 +16612,14 @@ _hata:
         hgHome: "首頁的項目與順序"
         hgPlus: "＋選單的項目"
         hgNav: "導覽中顯示的項目"
+        htHelp: "使用方式與更新資訊"
+        hdField: "領域"
+        hdExport: "匯出記錄"
+        hdHelp: "使用方式與更新資訊"
+        hfProject: "目標專案"
+        hfExport: "匯出"
+        hfHelp: "使用方式與更新資訊"
+        msChars: "編輯角色"
       _short:
         moodReview: "回顧"
         moodAvg: "平均與趨勢"
@@ -16621,6 +16629,9 @@ _hata:
         hgHome: "首頁"
         hgPlus: "＋選單"
         hgNav: "導覽"
+        htHelp: "使用方式"
+        hdExport: "匯出"
+        hfProject: "專案"
       _week:
         mon: "星期一"
         sun: "星期日"
@@ -16630,6 +16641,9 @@ _hata:
         hatask: "Hatask/行程/待辦/行事曆"
         quake: "地震/海嘯/防災"
         mascot: "吉祥物/ハタキュ/角色"
+        help: "使用方式/教學/導覽/說明/新功能"
+        hatady: "Hatady/學習/閱讀"
+        hatafeed: "HataFeed/回饋/需求"
       _transfer:
         planner: "行程與待辦"
       _home:
@@ -16682,6 +16696,13 @@ _hata:
           msUnread: "未讀數"
           msBirthday: "生日"
           msRandom: "已登錄的台詞"
+          msChars: "角色"
+      _help:
+        howTo: "使用方式"
+        whatsNew: "新功能"
+        howToHint: "從頭開始逐步介紹 {app} 的使用方式"
+        whatsNewHint: "介紹 {app} 的新功能"
+        note: "導覽會在設定頁面上方開啟。重新查看不會改變已查看的記錄。"
     _data:
       title: "雲端硬碟和資料"
       _pages:

@@ -47,6 +47,10 @@ vi.mock('@/utility/mascot-store.js', async () => {
 		loadMascot: mocks.loadMascot,
 	};
 });
+for (const name of ['HatadySubjectManager', 'HatadyExportDialog']) {
+	vi.doMock(`@/components/${name}.vue`, () => ({ default: { name } }));
+}
+vi.mock('@/pages/MkMascotSettings.vue', () => ({ default: { name: 'MkMascotSettings' } }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
 	return {
@@ -486,5 +490,31 @@ describe('マスコット', () => {
 		// 「通知とサウンド」のページで開き直しても、同じ値を読む
 		await pageOf('notify/hata')!.onShown!();
 		expect([valueOf('msNotify'), valueOf('msHatask'), valueOf('msDim'), valueOf('msLineC')]).toEqual([false, false, 0.6, ['#ff0000']]);
+	});
+});
+
+describe('Hatady とキャラクターの編集', () => {
+	test('hatady actions open the existing dialogs', async () => {
+		mocks.os.popup.mockImplementation(() => ({ dispose: vi.fn() }));
+		for (const [key, name] of [['hdField', 'HatadySubjectManager'], ['hdExport', 'HatadyExportDialog'], ['msChars', 'MkMascotSettings']] as const) {
+			mocks.os.popup.mockClear();
+			await def(key).run!({});
+			await vi.waitFor(() => expect(mocks.os.popup).toHaveBeenCalledTimes(1));
+			const [component, props, events] = mocks.os.popup.mock.calls[0] as unknown as [{ name: string }, Record<string, unknown>, { closed: () => void }];
+			expect([key, component.name]).toEqual([key, name]);
+			expect(props).toEqual({});
+			// 閉じたら片づける
+			const { dispose } = mocks.os.popup.mock.results[0].value as { dispose: ReturnType<typeof vi.fn> };
+			events.closed();
+			expect(dispose).toHaveBeenCalledTimes(1);
+		}
+	});
+
+	test('HataFeed の項目は、使える人にだけ出す', async () => {
+		$i.policies = {};
+		expect(['hfProject', 'hfExport', 'hfHelp'].some(key => isSettingShown(def(key)))).toBe(false);
+		$i.policies = { canAccessHataFeed: true };
+		expect(['hfProject', 'hfExport', 'hfHelp'].every(key => isSettingShown(def(key)))).toBe(true);
+		expect(def('hfExport').panel).toBe(def('hfProject').panel);
 	});
 });

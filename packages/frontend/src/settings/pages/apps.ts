@@ -109,6 +109,8 @@ const mascotGroups: SettingGroup[] = [{
 }, {
 	rows: whenShown([{ as: 'range', key: 'msBack', low: { icon: 'ti ti-clock-bolt' }, high: { icon: 'ti ti-clock-pause' } }]),
 }, {
+	rows: [{ as: 'links', items: [{ key: 'msChars', icon: 'ti ti-brush', label: mascotShort.msChars }] }],
+}, {
 	// まだ同意していない人には、行の代わりに案内と、同意の画面があるマスコットの画面への入口を出す
 	rows: [
 		{ as: 'note', items: [{ key: 'msConsent', text: ms.consentNote, label: mascotCopy.consentTitle }] },
@@ -144,7 +146,7 @@ const hatask: SettingPage = {
 	}, {
 		title: copy._groups.data,
 		rows: [{
-			as: 'links', items: [{ key: 'htExport', icon: 'ti ti-file-export' }],
+			as: 'links', items: [{ key: 'htExport', icon: 'ti ti-file-export' }, { key: 'htHelp', icon: 'ti ti-help-circle', label: short.htHelp }],
 		}, {
 			as: 'tiles', items: [{ key: 'htExportRemind', icon: 'ti ti-bell', label: short.htExportRemind }],
 		}, {
@@ -158,6 +160,12 @@ const hatask: SettingPage = {
 const hatady: SettingPage = {
 	path: 'apps/hatady', scene: 'appsHatady', label: 'Hatady', app: 'hatady', icon: 'ti ti-book', origin: 'hataskey',
 	groups: [{
+		rows: [{ as: 'links', items: [
+			{ key: 'hdField', icon: 'ti ti-tag' },
+			{ key: 'hdExport', icon: 'ti ti-file-export', label: short.hdExport },
+			{ key: 'hdHelp', icon: 'ti ti-help-circle', label: short.htHelp },
+		] }],
+	}, {
 		title: i18n.ts.notifications,
 		rows: [{ as: 'whom', items: [{ key: 'rcv_hatady', icon: 'ti ti-heart-handshake' }] }],
 	}],
@@ -166,6 +174,12 @@ const hatady: SettingPage = {
 const hatafeed: SettingPage = {
 	path: 'apps/hatafeed', scene: 'appsHataFeed', label: 'HataFeed', app: 'hatafeed', icon: 'ti ti-message-report', origin: 'hataskey',
 	groups: [{
+		rows: [{ as: 'links', items: [
+			{ key: 'hfProject', icon: 'ti ti-folder', label: short.hfProject },
+			{ key: 'hfExport', icon: 'ti ti-file-export' },
+			{ key: 'hfHelp', icon: 'ti ti-help-circle', label: short.htHelp },
+		] }],
+	}, {
 		title: i18n.ts.notifications,
 		rows: [{ as: 'tiles', items: [{ key: 'rcv_hatafeed', icon: 'ti ti-rss' }] }],
 	}],

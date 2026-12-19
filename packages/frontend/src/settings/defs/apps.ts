@@ -10,10 +10,12 @@ import {
 } from '../notify-stores.js';
 import { singleColor } from '../stores.js';
 import { isStoreReady } from '../async-store.js';
+import type { Component } from 'vue';
 import { panel, setting, words } from './define.js';
 import type { SettingDef, SettingRunContext, SettingStore } from '../types.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import * as os from '@/os.js';
 import { getHataskDeviceTimeZone, getHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 import { HATASK_HOME_CARDS } from '@/utility/hatask-home-layout.js';
 import { PREFECTURES } from '@/utility/earthquake.js';
@@ -185,4 +187,57 @@ const mascotDefs: SettingDef[] = [
 	}),
 ];
 
-export const appsDefs: SettingDef[] = [...hataskDefs, ...quakeDefs, ...mascotDefs];
+/** 今の窓を、設定画面の上に開く（設定の引き継ぎ hataTransfer と同じ形） */
+async function openDialog(load: () => Promise<{ default: Component }>): Promise<void> {
+	const { dispose } = os.popup((await load()).default, {}, { closed: () => dispose() });
+}
+
+const helpPanels = {
+	hatask: panel(() => import('@/pages/settings-hub/panels/HataskTutorialsPanel.vue')),
+	hatady: panel(() => import('@/pages/settings-hub/panels/HatadyTutorialsPanel.vue')),
+	hatafeed: panel(() => import('@/pages/settings-hub/panels/HataFeedTutorialsPanel.vue')),
+};
+const helpAliases = (app: string) => [...words(aliases.help, `${app} tutorial guide help whats new`), copy._help.howTo, copy._help.whatsNew];
+const feedPanel = panel(() => import('@/pages/settings-hub/panels/HataFeedProjectPanel.vue'));
+
+// Hatady・HataFeed の操作と、使い方の案内。中身は、アプリの設定の画面と同じ部品
+const appToolDefs: SettingDef[] = [
+	setting({
+		key: 'htHelp', page: hataskPage, label: items.htHelp, kind: 'nav', store: null, origin: 'hataskey',
+		aliases: [...helpAliases('hatask'), ...words(aliases.hatask)], panel: helpPanels.hatask,
+	}),
+	setting({
+		key: 'hdField', page: 'apps/hatady', label: items.hdField, kind: 'action', store: null, origin: 'hataskey',
+		aliases: words(aliases.hatady, 'hatady subject field category'),
+		run: () => openDialog(() => import('@/components/HatadySubjectManager.vue')),
+	}),
+	setting({
+		key: 'hdExport', page: 'apps/hatady', label: items.hdExport, kind: 'action', store: null, origin: 'hataskey',
+		aliases: words(aliases.hatady, 'hatady export records download'),
+		run: () => openDialog(() => import('@/components/HatadyExportDialog.vue')),
+	}),
+	setting({
+		key: 'hdHelp', page: 'apps/hatady', label: items.hdHelp, kind: 'nav', store: null, origin: 'hataskey',
+		aliases: helpAliases('hatady'), panel: helpPanels.hatady,
+	}),
+	setting({
+		key: 'hfProject', page: 'apps/hatafeed', label: items.hfProject, kind: 'nav', store: null, origin: 'hataskey',
+		when: canUseHataFeed, aliases: words(aliases.hatafeed, 'hatafeed project edit add stop delete'), panel: feedPanel,
+	}),
+	setting({
+		key: 'hfExport', page: 'apps/hatafeed', label: items.hfExport, kind: 'nav', store: null, origin: 'hataskey',
+		when: canUseHataFeed, aliases: words(aliases.hatafeed, 'hatafeed export issues download'), panel: feedPanel,
+	}),
+	setting({
+		key: 'hfHelp', page: 'apps/hatafeed', label: items.hfHelp, kind: 'nav', store: null, origin: 'hataskey',
+		when: canUseHataFeed, aliases: helpAliases('hatafeed'), panel: helpPanels.hatafeed,
+	}),
+	// キャラクター・表情・セリフ・瞳・吹き出し・書き出しの編集は大きいので作り直さず、今のマスコットの設定の窓を開く
+	setting({
+		key: 'msChars', page: 'apps/mascot', label: items.msChars, kind: 'action', store: null, origin: 'hataskey',
+		when: mascotReady, aliases: mascotAliases('mascot character expression phrase edit'),
+		run: () => openDialog(() => import('@/pages/MkMascotSettings.vue')),
+	}),
+];
+
+export const appsDefs: SettingDef[] = [...hataskDefs, ...quakeDefs, ...mascotDefs, ...appToolDefs];

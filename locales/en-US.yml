@@ -17079,6 +17079,14 @@ _hata:
         hgHome: "Home cards and order"
         hgPlus: "Items in the + menu"
         hgNav: "Items in the navigation"
+        htHelp: "How to use and what's new"
+        hdField: "Fields"
+        hdExport: "Export records"
+        hdHelp: "How to use and what's new"
+        hfProject: "Project"
+        hfExport: "Export"
+        hfHelp: "How to use and what's new"
+        msChars: "Edit characters"
       _short:
         moodReview: "Review"
         moodAvg: "Averages and trends"
@@ -17088,6 +17096,9 @@ _hata:
         hgHome: "Home"
         hgPlus: "+ menu"
         hgNav: "Navigation"
+        htHelp: "How to use"
+        hdExport: "Export"
+        hfProject: "Projects"
       _week:
         mon: "Monday"
         sun: "Sunday"
@@ -17097,6 +17108,9 @@ _hata:
         hatask: "Hatask/schedule/to-do/calendar"
         quake: "earthquake/tsunami/disaster"
         mascot: "mascot/hatakyu/character"
+        help: "how to use/tutorial/guide/help/new features"
+        hatady: "Hatady/study/reading"
+        hatafeed: "HataFeed/feedback/requests"
       _transfer:
         planner: "Schedule and to-dos"
       _home:
@@ -17149,6 +17163,13 @@ _hata:
           msUnread: "Unread count"
           msBirthday: "Birthdays"
           msRandom: "Registered lines"
+          msChars: "Characters"
+      _help:
+        howTo: "How to use"
+        whatsNew: "What's new"
+        howToHint: "A step-by-step guide to {app} from the start"
+        whatsNewHint: "A guide to what's new in {app}"
+        note: "The guide opens on top of the settings. Viewing it again doesn't change whether you've seen it."
     _data:
       title: "Drive and data"
       _pages:

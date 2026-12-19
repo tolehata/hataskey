@@ -17230,6 +17230,14 @@ _hata:
         hgHome: "ホームの項目と並び順"
         hgPlus: "＋メニューの項目"
         hgNav: "ナビゲーションに表示する項目"
+        htHelp: "使い方と更新情報"
+        hdField: "分野"
+        hdExport: "記録の書き出し"
+        hdHelp: "使い方と更新情報"
+        hfProject: "対象のプロジェクト"
+        hfExport: "書き出し"
+        hfHelp: "使い方と更新情報"
+        msChars: "キャラクターの編集"
       _short:
         moodReview: "ふりかえり"
         moodAvg: "平均と傾向"
@@ -17239,6 +17247,9 @@ _hata:
         hgHome: "ホーム"
         hgPlus: "＋メニュー"
         hgNav: "ナビゲーション"
+        htHelp: "使い方"
+        hdExport: "書き出し"
+        hfProject: "プロジェクト"
       _week:
         mon: "月曜日"
         sun: "日曜日"
@@ -17248,6 +17259,9 @@ _hata:
         hatask: "Hatask/ハタスク/予定/ToDo/カレンダー"
         quake: "地震/津波/防災"
         mascot: "マスコット/ハタキュ/キャラクター"
+        help: "使い方/チュートリアル/案内/ヘルプ/新機能"
+        hatady: "Hatady/ハタディ/学習/読書"
+        hatafeed: "HataFeed/ハタフィード/フィードバック/要望"
       _transfer:
         planner: "予定とToDo"
       _home:
@@ -17300,6 +17314,13 @@ _hata:
           msUnread: "未読の件数"
           msBirthday: "誕生日"
           msRandom: "登録したセリフ"
+          msChars: "キャラクター"
+      _help:
+        howTo: "使い方"
+        whatsNew: "新しいところ"
+        howToHint: "{app} の使い方を、はじめから順に案内します"
+        whatsNewHint: "{app} で新しくなったところを案内します"
+        note: "案内は設定画面の上に開きます。見直しても、見た記録は変わりません。"
     _data:
       title: "ドライブとデータ"
       _pages:

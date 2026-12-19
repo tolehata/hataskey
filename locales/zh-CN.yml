@@ -16525,6 +16525,14 @@ _hata:
         hgHome: "主页的项目与顺序"
         hgPlus: "＋菜单的项目"
         hgNav: "导航中显示的项目"
+        htHelp: "使用方法与更新信息"
+        hdField: "领域"
+        hdExport: "导出记录"
+        hdHelp: "使用方法与更新信息"
+        hfProject: "目标项目"
+        hfExport: "导出"
+        hfHelp: "使用方法与更新信息"
+        msChars: "编辑角色"
       _short:
         moodReview: "回顾"
         moodAvg: "平均与趋势"
@@ -16534,6 +16542,9 @@ _hata:
         hgHome: "主页"
         hgPlus: "＋菜单"
         hgNav: "导航"
+        htHelp: "使用方法"
+        hdExport: "导出"
+        hfProject: "项目"
       _week:
         mon: "星期一"
         sun: "星期日"
@@ -16543,6 +16554,9 @@ _hata:
         hatask: "Hatask/日程/待办/日历"
         quake: "地震/海啸/防灾"
         mascot: "吉祥物/ハタキュ/角色"
+        help: "使用方法/教程/引导/帮助/新功能"
+        hatady: "Hatady/学习/读书"
+        hatafeed: "HataFeed/反馈/需求"
       _transfer:
         planner: "日程与待办"
       _home:
@@ -16595,6 +16609,13 @@ _hata:
           msUnread: "未读数"
           msBirthday: "生日"
           msRandom: "已登记的台词"
+          msChars: "角色"
+      _help:
+        howTo: "使用方法"
+        whatsNew: "新功能"
+        howToHint: "从头开始逐步介绍 {app} 的使用方法"
+        whatsNewHint: "介绍 {app} 的新功能"
+        note: "引导会在设置页面上方打开。重新查看不会改变已查看的记录。"
     _data:
       title: "云盘和数据"
       _pages:
