@@ -16703,6 +16703,24 @@ _hata:
         howToHint: "從頭開始逐步介紹 {app} 的使用方式"
         whatsNewHint: "介紹 {app} 的新功能"
         note: "導覽會在設定頁面上方開啟。重新查看不會改變已查看的記錄。"
+    _quick:
+      _names:
+        darkMode: "深色"
+        soundOn: "音效"
+        push: "推播通知"
+        realtime: "即時"
+        animation: "動畫"
+        dsMedia: "省流量"
+        boldFont: "粗體"
+        alwaysCw: "展開 CW"
+        renoteConfirm: "轉發確認"
+        blur: "模糊"
+        swipe: "滑動"
+        haptic: "震動"
+        keepOn: "螢幕常亮"
+        hourly: "整點報時"
+        grouped: "合併通知"
+        fRenote: "顯示轉發"
     _data:
       title: "雲端硬碟和資料"
       _pages:

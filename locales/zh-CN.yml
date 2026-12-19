@@ -16616,6 +16616,24 @@ _hata:
         howToHint: "从头开始逐步介绍 {app} 的使用方法"
         whatsNewHint: "介绍 {app} 的新功能"
         note: "引导会在设置页面上方打开。重新查看不会改变已查看的记录。"
+    _quick:
+      _names:
+        darkMode: "深色"
+        soundOn: "声音"
+        push: "推送通知"
+        realtime: "实时"
+        animation: "动画"
+        dsMedia: "省流量"
+        boldFont: "粗体"
+        alwaysCw: "展开 CW"
+        renoteConfirm: "转发确认"
+        blur: "模糊"
+        swipe: "滑动"
+        haptic: "振动"
+        keepOn: "屏幕常亮"
+        hourly: "整点报时"
+        grouped: "合并通知"
+        fRenote: "显示转发"
     _data:
       title: "云盘和数据"
       _pages:

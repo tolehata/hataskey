@@ -98,6 +98,8 @@ const theme: SettingDef[] = [
 		key: 'darkMode', page: 'look/theme', label: themeCopy.darkMode, kind: 'segment',
 		store: darkMode,
 		options: [{ value: 'light', label: i18n.ts.light }, { value: 'dark', label: i18n.ts.dark }, { value: 'auto', label: i18n.ts.auto }],
+		// 簡易トグルでは、ダークとライトを切り替える
+		quick: { on: 'dark', off: 'light' },
 		aliases: words(themeCopy._aliases.darkMode, i18n.ts.syncDeviceDarkMode, 'dark mode light brightness'),
 	}),
 	setting<ThemeSource>({

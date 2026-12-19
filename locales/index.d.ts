@@ -66829,6 +66829,74 @@ export interface Locale extends ILocale {
                     "note": string;
                 };
             };
+            "_quick": {
+                "_names": {
+                    /**
+                     * ダーク
+                     */
+                    "darkMode": string;
+                    /**
+                     * サウンド
+                     */
+                    "soundOn": string;
+                    /**
+                     * プッシュ通知
+                     */
+                    "push": string;
+                    /**
+                     * リアルタイム
+                     */
+                    "realtime": string;
+                    /**
+                     * アニメーション
+                     */
+                    "animation": string;
+                    /**
+                     * データセーバー
+                     */
+                    "dsMedia": string;
+                    /**
+                     * 太字
+                     */
+                    "boldFont": string;
+                    /**
+                     * 閲覧注意を開く
+                     */
+                    "alwaysCw": string;
+                    /**
+                     * リノートの確認
+                     */
+                    "renoteConfirm": string;
+                    /**
+                     * ぼかし
+                     */
+                    "blur": string;
+                    /**
+                     * スワイプ
+                     */
+                    "swipe": string;
+                    /**
+                     * 振動
+                     */
+                    "haptic": string;
+                    /**
+                     * 常にオン
+                     */
+                    "keepOn": string;
+                    /**
+                     * 時報
+                     */
+                    "hourly": string;
+                    /**
+                     * 通知をまとめる
+                     */
+                    "grouped": string;
+                    /**
+                     * リノートを表示
+                     */
+                    "fRenote": string;
+                };
+            };
             "_data": {
                 /**
                  * ドライブとデータ

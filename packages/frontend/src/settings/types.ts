@@ -93,4 +93,11 @@ export type SettingDef<T = any> = {
 	field?: { type?: 'text' | 'date' | 'email' | 'url' | 'number'; maxLength?: number; placeholder?: string; unit?: string };
 	/** kind: 'nav' の開いた先 */
 	panel?: () => Promise<Component>;
+	/** 「？」で開く説明（設計書 4.4）。オフとオンの見本と一言 */
+	help?: SettingHelp;
+	/** switch でない項目を簡易トグルにするときの、オンとオフの値（darkMode の dark・light） */
+	quick?: { on: T; off: T };
 };
+
+/** 「？」の説明。sentence は一言（説明の文なので「。」で閉じる）、labels はオフ・オンの見出しの上書き、sample は見本の id */
+export type SettingHelp = { sentence: string; labels?: readonly [string, string]; sample: string };

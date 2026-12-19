@@ -17321,6 +17321,24 @@ _hata:
         howToHint: "{app} の使い方を、はじめから順に案内します"
         whatsNewHint: "{app} で新しくなったところを案内します"
         note: "案内は設定画面の上に開きます。見直しても、見た記録は変わりません。"
+    _quick:
+      _names:
+        darkMode: "ダーク"
+        soundOn: "サウンド"
+        push: "プッシュ通知"
+        realtime: "リアルタイム"
+        animation: "アニメーション"
+        dsMedia: "データセーバー"
+        boldFont: "太字"
+        alwaysCw: "閲覧注意を開く"
+        renoteConfirm: "リノートの確認"
+        blur: "ぼかし"
+        swipe: "スワイプ"
+        haptic: "振動"
+        keepOn: "常にオン"
+        hourly: "時報"
+        grouped: "通知をまとめる"
+        fRenote: "リノートを表示"
     _data:
       title: "ドライブとデータ"
       _pages:

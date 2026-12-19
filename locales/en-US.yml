@@ -17170,6 +17170,24 @@ _hata:
         howToHint: "A step-by-step guide to {app} from the start"
         whatsNewHint: "A guide to what's new in {app}"
         note: "The guide opens on top of the settings. Viewing it again doesn't change whether you've seen it."
+    _quick:
+      _names:
+        darkMode: "Dark"
+        soundOn: "Sound"
+        push: "Push"
+        realtime: "Real-time"
+        animation: "Animation"
+        dsMedia: "Data saver"
+        boldFont: "Bold"
+        alwaysCw: "Open CW"
+        renoteConfirm: "Renote check"
+        blur: "Blur"
+        swipe: "Swipe"
+        haptic: "Vibration"
+        keepOn: "Keep on"
+        hourly: "Hourly chime"
+        grouped: "Group notifications"
+        fRenote: "Show renotes"
     _data:
       title: "Drive and data"
       _pages:
