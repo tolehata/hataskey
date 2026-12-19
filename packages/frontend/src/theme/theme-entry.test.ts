@@ -171,6 +171,20 @@ describe('the theme editor preview', () => {
 		expect(source).toContain('previewEditingTheme(theme.value)');
 		expect(source).not.toMatch(/applyTheme\(theme\.value/);
 	});
+
+	test('applyTheme writes themeCssVars', async () => {
+		const { applyTheme, themeCssVars } = await import('@/theme.js');
+		const { hataBuiltinTheme } = await import('./hata-builtin-themes.js');
+		window.document.documentElement.removeAttribute('style');
+		moved.value = true;
+		const t = { ...hataBuiltinTheme('sakura'), id: 'css1' };
+		applyTheme(t, false);
+		const vars = themeCssVars(t, { hl: true });
+		expect(Object.keys(vars).some(k => k.startsWith('--MI_THEME-'))).toBe(true);
+		expect(Object.keys(vars).some(k => k.startsWith('--hl-'))).toBe(true);
+		for (const [k, v] of Object.entries(vars)) expect(window.document.documentElement.style.getPropertyValue(k), k).toBe(v);
+		expect(Object.keys(themeCssVars(t, { hl: false })).some(k => k.startsWith('--hl-'))).toBe(false);
+	});
 });
 
 describe('convertDeviceThemes', () => {

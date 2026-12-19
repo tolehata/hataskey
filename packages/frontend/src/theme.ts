@@ -146,10 +146,24 @@ export function resolveThemeProps(theme: Theme): Record<string, string> {
  */
 function hlVarsFor(theme: Theme): Record<string, string> | null {
 	if (!isHataTheme(theme) || !themeMovedView.value) return null;
-	return Object.fromEntries(Object.entries(hataLookVars(hataLookFromTheme(theme as HataTheme))).map(([k, v]) => [k, String(v)]));
+	return hataVars(theme);
+}
+
+function hataVars(theme: HataTheme): Record<string, string> {
+	return Object.fromEntries(Object.entries(hataLookVars(hataLookFromTheme(theme))).map(([k, v]) => [k, String(v)]));
 }
 
 const HL_KEYS = () => Object.keys(hataLookVars('night'));
+
+const miThemeVars = (props: Record<string, string>) => Object.fromEntries(Object.entries(props).map(([k, v]) => [`--MI_THEME-${k}`, v.toString()]));
+
+/**
+ * 旗鯖fork(2026-12-19): テーマを当てると書く CSS の変数。--MI_THEME-* と、hl が真で Hataskey のテーマなら --hl-*。
+ * テーマの見本の枠（settings-hub/sample-frame）が、枠の中だけに同じ変数を書くのに使う。
+ */
+export function themeCssVars(theme: Theme, opts: { hl: boolean }): Record<string, string> {
+	return { ...miThemeVars(resolveThemeProps(theme)), ...(opts.hl && isHataTheme(theme) ? hataVars(theme) : {}) };
+}
 
 function applyThemeInternal(theme: Theme, persist: boolean, props: Record<string, string>, hlVars: Record<string, string> | null) {
 	const colorScheme = theme.base === 'dark' ? 'dark' : 'light';
@@ -163,8 +177,8 @@ function applyThemeInternal(theme: Theme, persist: boolean, props: Record<string
 		}
 	}
 
-	for (const [k, v] of Object.entries(props)) {
-		window.document.documentElement.style.setProperty(`--MI_THEME-${k}`, v.toString());
+	for (const [k, v] of Object.entries(miThemeVars(props))) {
+		window.document.documentElement.style.setProperty(k, v);
 	}
 
 	window.document.documentElement.style.setProperty('color-scheme', colorScheme);
