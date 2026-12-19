@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { shallowRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { asyncStore } from './async-store.js';
 import { local, serverStore } from './server-stores.js';
 import { accountObject, accountSet, registryObject } from './object-store.js';
@@ -253,41 +253,181 @@ export const quakePrefStore: SettingStore<string> = serverStore<string>({
 export const quakePollStore = local<number>({ read: () => earthquakePollSec.value, write: setEarthquakePollSec, initial: 10 });
 // #endregion
 
-// #region マスコットの通知。registry の ['client','hataMascot'] の displaySettings を、保存できてから画面にも入れる
-type MascotKey = 'tellNotifications' | 'suppressStandardToast';
+// #region マスコット。表示の設定は registry の ['client','hataMascot'] の displaySettings（1 つのオブジェクト）を、保存できてから画面にも入れる
+// 名前の表示と同意は、サーバーのマスコットのデータ（hata/mascot/get）にある
+type MascotSettings = MascotStore.MascotDisplaySettings;
+type MascotKey = Exclude<keyof MascotSettings, 'floatingX' | 'floatingY'>;
 
 const mascotModule = shallowRef<typeof MascotStore | null>(null);
-const mascotShared = shallowRef<Partial<MascotStore.MascotDisplaySettings>>({});
+const mascotShared = shallowRef<Partial<MascotSettings>>({});
 let mascotQueue: Promise<unknown> = Promise.resolve();
+let mascotReading: Promise<void> | null = null;
 
-function mascotStore(key: MascotKey): AsyncStore<boolean> {
-	return asyncStore<boolean>({
+/** 表示の設定をサーバーから読む。いくつもの項目が同時に読んでも 1 回 */
+function readMascotShared(): Promise<void> {
+	mascotReading ??= (async () => {
+		const module = await import('@/utility/mascot-store.js');
+		mascotModule.value = module;
+		mascotShared.value = await module.readSharedMascotDisplaySettings();
+	})().finally(() => { mascotReading = null; });
+	return mascotReading;
+}
+
+function mascotRead<K extends MascotKey>(key: K, initial: MascotSettings[K]): MascotSettings[K] {
+	return (mascotShared.value[key] ?? mascotModule.value?.defaultDisplaySettings[key] ?? initial) as MascotSettings[K];
+}
+
+/** 別の鍵の保存と重ならないよう、列で順に。送る直前にサーバーの全体を読み直して、ほかの鍵を消さない */
+function writeMascot(patch: Partial<MascotSettings>): Promise<void> {
+	const run = async () => {
+		const module = mascotModule.value ?? await import('@/utility/mascot-store.js');
+		const shared = await module.readSharedMascotDisplaySettings();
+		await module.saveDisplaySettingsOrThrow({ ...module.displaySettings.value, ...shared, ...patch });
+		mascotShared.value = { ...shared, ...patch };
+	};
+	const result = mascotQueue.then(run, run);
+	mascotQueue = result.catch(() => {});
+	return result;
+}
+
+/** 表示の設定の値。write は送る鍵と値を返す（null なら送らない） */
+function mascotSetting<T>(o: { read: () => T; write: (value: T) => Partial<MascotSettings> | null; initial: T; onLoad?: () => void }): AsyncStore<T> {
+	return asyncStore<T>({
 		load: async () => {
-			const module = await import('@/utility/mascot-store.js');
-			mascotModule.value = module;
-			mascotShared.value = await module.readSharedMascotDisplaySettings();
-			return (mascotShared.value[key] ?? module.defaultDisplaySettings[key]) as boolean;
+			await readMascotShared();
+			o.onLoad?.();
+			return o.read();
 		},
-		read: () => (mascotShared.value[key] ?? mascotModule.value?.defaultDisplaySettings[key] ?? true) as boolean,
-		// 別の鍵の保存と重ならないよう、列で順に。送る直前にサーバーの全体を読み直して、ほかの鍵を消さない
-		write: value => {
-			const run = async () => {
-				const module = mascotModule.value ?? await import('@/utility/mascot-store.js');
-				const shared = await module.readSharedMascotDisplaySettings();
-				await module.saveDisplaySettingsOrThrow({ ...module.displaySettings.value, ...shared, [key]: value });
-				mascotShared.value = { ...shared, [key]: value };
-			};
-			const result = mascotQueue.then(run, run);
-			mascotQueue = result.catch(() => {});
-			return result;
+		read: o.read,
+		write: async value => {
+			const patch = o.write(value);
+			if (patch != null) await writeMascot(patch);
 		},
-		initial: true,
-		defaultValue: true,
+		initial: o.initial,
+		defaultValue: o.initial,
 	});
 }
 
-export const mascotNotifyStore = mascotStore('tellNotifications');
-export const mascotReplaceStore = mascotStore('suppressStandardToast');
+function mascotValue<K extends MascotKey>(key: K, initial: MascotSettings[K], normalize: (value: MascotSettings[K]) => MascotSettings[K] = value => value): AsyncStore<MascotSettings[K]> {
+	return mascotSetting<MascotSettings[K]>({
+		read: () => mascotRead(key, initial),
+		write: value => ({ [key]: normalize(value) }),
+		initial,
+	});
+}
+
+/** 範囲の外は端に。整数だけの値は丸める。数でなければ fallback（マスコットの設定の画面と同じ） */
+const clampNumber = (min: number, max: number, fallback: number, round = false) => (value: number): number =>
+	Number.isFinite(value) ? Math.min(max, Math.max(min, round ? Math.round(value) : value)) : fallback;
+const colorOr = (fallback: string) => (value: string): string => /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+
+export type MascotDevice = 'pc' | 'sp';
+
+/** PC とスマートフォンの 2 つの鍵を、1 つの選んだ端末の並びとして読み書きする */
+function mascotDevices(desktop: MascotKey, mobile: MascotKey, initial: MascotDevice[]): AsyncStore<MascotDevice[]> {
+	const on = (key: MascotKey, fallback: boolean) => mascotRead(key, fallback as never) === true;
+	return mascotSetting<MascotDevice[]>({
+		read: () => [
+			...on(desktop, initial.includes('pc')) ? ['pc' as const] : [],
+			...on(mobile, initial.includes('sp')) ? ['sp' as const] : [],
+		],
+		write: value => ({ [desktop]: value.includes('pc'), [mobile]: value.includes('sp') }),
+		initial,
+	});
+}
+
+export const mascotNotifyStore = mascotValue('tellNotifications', true);
+export const mascotReplaceStore = mascotValue('suppressStandardToast', true);
+export const mascotBirthdayStore = mascotValue('tellBirthday', true);
+export const mascotRandomStore = mascotValue('tellRandomPhrases', true);
+export const mascotUnreadStore = mascotValue('tellUnreadOnLogin', true);
+export const mascotHataskStore = mascotValue('tellHataskNotifications', true);
+export const mascotFaceStore = mascotValue('notifyDurationSec', 3, clampNumber(1, 60, 3, true));
+export const mascotMinStore = mascotValue('idleMinSec', 5, clampNumber(5, 1800, 5, true));
+export const mascotMaxStore = mascotValue('idleMaxSec', 12, clampNumber(5, 1800, 12, true));
+export const mascotDimStore = mascotValue('floatingBackdropOpacity', 0.25, clampNumber(0, 1, 0.25));
+export const mascotDimColorStore = mascotValue('floatingBackdropColor', '#000000', colorOr('#000000'));
+export const mascotLineStore = mascotValue('floatingOutlineWidth', 0, clampNumber(0, 6, 0));
+export const mascotLineColorStore = mascotValue('floatingOutlineColor', '#ffffff', colorOr('#ffffff'));
+export const mascotBackStore = mascotValue('eyeReturnSec', 3, clampNumber(1, 30, 3, true));
+export const mascotAtStore = mascotDevices('floatingEnabledDesktop', 'floatingEnabledMobile', ['pc']);
+export const mascotEyeAtStore = mascotDevices('eyeFollowDesktop', 'eyeFollowMobile', ['pc', 'sp']);
+export const mascotDecoAtStore = mascotDevices('postFormDecoDesktop', 'postFormDecoMobile', ['pc']);
+
+/** セリフの頻度の組（マスコットの設定の画面と同じ。秒） */
+export const MASCOT_IDLE_PRESETS = { often: [3, 8], normal: [5, 12], rare: [30, 90] } as const;
+export type MascotFrequency = keyof typeof MASCOT_IDLE_PRESETS | 'custom';
+/** 「カスタム」を選んだか。既定の組と同じ値でも、最短と最長の欄を出したままにする。ページを開き直したら値で決め直す */
+const idleCustom = ref(false);
+export const mascotFrequencyStore = mascotSetting<MascotFrequency>({
+	read: () => {
+		if (idleCustom.value) return 'custom';
+		const min = mascotRead('idleMinSec', 5);
+		const max = mascotRead('idleMaxSec', 12);
+		const found = (Object.keys(MASCOT_IDLE_PRESETS) as (keyof typeof MASCOT_IDLE_PRESETS)[]).find(id => MASCOT_IDLE_PRESETS[id][0] === min && MASCOT_IDLE_PRESETS[id][1] === max);
+		return found ?? 'custom';
+	},
+	write: value => {
+		idleCustom.value = value === 'custom';
+		if (value === 'custom') return null;
+		const [idleMinSec, idleMaxSec] = MASCOT_IDLE_PRESETS[value];
+		return { idleMinSec, idleMaxSec };
+	},
+	initial: 'normal',
+	onLoad: () => { idleCustom.value = false; },
+});
+
+/** サーバーのマスコットのデータ。読むまでは null */
+type MascotServer = { consented: boolean; data: Record<string, unknown> };
+export const mascotServer = shallowRef<MascotServer | null>(null);
+
+async function readMascotServer(): Promise<MascotServer> {
+	const res = await misskeyApi('hata/mascot/get', {}) as { consented?: boolean; data?: Record<string, unknown> | null };
+	return { consented: res.consented === true, data: res.data ?? {} };
+}
+
+/** 使っているキャラクター。activeCharacterId が無ければ先頭（マスコットの設定の画面と同じ） */
+export function activeMascotCharacter(): Record<string, unknown> | null {
+	const data = mascotServer.value?.data;
+	const characters = Array.isArray(data?.characters) ? data.characters as Record<string, unknown>[] : [];
+	return characters.find(c => c.id === data?.activeCharacterId) ?? characters[0] ?? null;
+}
+
+/**
+ * 名前の表示。hata/mascot/update は characters を省くと使うキャラクターが先頭に戻るので、送る直前に全体を読み直し、
+ * キャラクターと使っているキャラクターはそのまま返して showName だけを変える。読み直せなければ送らない
+ */
+export const mascotNameStore: AsyncStore<boolean> = asyncStore<boolean>({
+	load: async () => {
+		mascotServer.value = await readMascotServer();
+		return mascotServer.value.data.showName === true;
+	},
+	read: () => mascotServer.value?.data.showName === true,
+	write: async value => {
+		const latest = await readMascotServer();
+		await misskeyApi('hata/mascot/update', {
+			characters: latest.data.characters ?? [],
+			activeCharacterId: latest.data.activeCharacterId ?? null,
+			showName: value,
+		} as never);
+		mascotServer.value = { ...latest, data: { ...latest.data, showName: value } };
+		void import('@/utility/mascot-store.js').then(module => module.loadMascot(true));
+	},
+	initial: false,
+	defaultValue: false,
+});
+
+/** マスコットのページの項目をまとめて読む */
+export async function loadMascotSettings(): Promise<void> {
+	const stores = [
+		mascotNameStore, mascotNotifyStore, mascotReplaceStore, mascotBirthdayStore, mascotRandomStore, mascotUnreadStore, mascotHataskStore,
+		mascotFaceStore, mascotMinStore, mascotMaxStore, mascotDimStore, mascotDimColorStore, mascotLineStore, mascotLineColorStore, mascotBackStore,
+		mascotAtStore, mascotEyeAtStore, mascotDecoAtStore, mascotFrequencyStore,
+	];
+	const results = await Promise.allSettled(stores.map(store => store.load()));
+	const failed = results.find(result => result.status === 'rejected');
+	if (failed != null) throw (failed as PromiseRejectedResult).reason;
+}
 // #endregion
 
 // #region コンカレントの通知と利用。端末のストレージに持ち、接続中は変えられない

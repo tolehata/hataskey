@@ -38,7 +38,7 @@ const hatask = whenReady(hatagoesHataskPinsDef);
 const hataskDesktop = whenReady(hatagoesHataskDesktopPinsDef);
 
 const devices = [
-	{ id: 'pc', label: copy.pc, icon: 'ti ti-device-desktop' },
+	{ id: 'pc', label: i18n.ts._hata._settingsHub._apps.pc, icon: 'ti ti-device-desktop' },
 	{ id: 'phone', label: i18n.ts.smartphone, icon: 'ti ti-device-mobile' },
 ] as const;
 /** はじめは、いま見ている画面の幅に合う方（HataGoes が PC の並びを使う幅と同じ） */

@@ -4,9 +4,9 @@
  */
 
 import { savedHataskZone } from '../defs/apps.js';
-import { hataskExportReminderStore } from '../notify-stores.js';
+import { hataskExportReminderStore, loadMascotSettings } from '../notify-stores.js';
 import { loadHata, MOOD_ICONS } from './notify.js';
-import type { SettingCategory, SettingGroup, SettingPage } from '../catalog.js';
+import type { SettingCategory, SettingGroup, SettingPage, SettingRow } from '../catalog.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { formatHataskTimeZone } from '@/utility/hatask-mood-reminder.js';
@@ -52,16 +52,77 @@ const quakeNotify: SettingGroup = {
 	}],
 };
 
-const mascotNotify: SettingGroup = {
-	title: i18n.ts.notifications,
-	rows: [{
-		as: 'tiles', items: [{ key: 'msNotify', icon: 'ti ti-message-circle' }],
-	}, {
-		as: 'reveal', when: 'msNotify', rows: [{
-			as: 'tiles', items: [{ key: 'msReplaceToast', icon: 'ti ti-bell-off', label: notifyShort.msReplaceToast }],
-		}],
-	}],
-};
+const ms = copy._mascot;
+const mascotShort = ms._short;
+const devices = { pc: 'ti ti-device-laptop', sp: 'ti ti-device-mobile' };
+const mascotCopy = i18n.ts._hata._mascotSettings;
+
+/** マスコットを表示する端末が 1 つも無いときは、表示の行をしまう */
+const whenShown = (rows: SettingRow[]): SettingRow[] => [{ as: 'reveal', when: 'msAt', rows }];
+
+const mascotGroups: SettingGroup[] = [{
+	rows: [
+		{ as: 'two', rows: [
+			{ as: 'chips', key: 'msAt', icon: 'ti ti-ghost', icons: devices },
+			{ as: 'chips', key: 'msEyeAt', icon: 'ti ti-eye', icons: devices },
+		] },
+		{ as: 'note', items: [{ key: 'msEyeAt', text: mascotCopy.eyeReducedMotionNote }] },
+		{ as: 'chips', key: 'msDecoAt', icon: 'ti ti-sticker', icons: devices },
+	],
+}, {
+	rows: whenShown([{ as: 'tiles', items: [{ key: 'msName', icon: 'ti ti-id', label: mascotShort.msName }] }]),
+}, {
+	title: ms._groups.phrases,
+	rows: whenShown([
+		{ as: 'pictures', key: 'msFreq' },
+		{ as: 'reveal', when: 'msFreq', equals: 'custom', rows: [{ as: 'two', rows: [
+			{ as: 'fields', items: [{ key: 'msMin', icon: 'ti ti-clock-down', label: mascotShort.msMin }] },
+			{ as: 'fields', items: [{ key: 'msMax', icon: 'ti ti-clock-up', label: mascotShort.msMax }] },
+		] }] },
+		{
+			as: 'tiles', items: [
+				{ key: 'msNotify', icon: 'ti ti-bell', label: mascotShort.msNotify },
+				{ key: 'msHatask', icon: 'ti ti-checkbox', label: mascotShort.msHatask },
+				{ key: 'msUnread', icon: 'ti ti-number-123', label: mascotShort.msUnread },
+				{ key: 'msBirthday', icon: 'ti ti-cake', label: mascotShort.msBirthday },
+				{ key: 'msRandom', icon: 'ti ti-message-circle', label: mascotShort.msRandom },
+			],
+		},
+		{ as: 'reveal', when: 'msNotify', rows: [
+			{ as: 'tiles', items: [{ key: 'msReplaceToast', icon: 'ti ti-message-off', label: notifyShort.msReplaceToast }] },
+			{ as: 'range', key: 'msFace', low: { icon: 'ti ti-hourglass-low' }, high: { icon: 'ti ti-hourglass-high' } },
+		] },
+	]),
+}, {
+	title: ms._groups.look,
+	rows: whenShown([
+		{ as: 'two', rows: [
+			{ as: 'range', key: 'msDim', low: { icon: 'ti ti-circle-dashed' }, high: { icon: 'ti ti-circle-filled' } },
+			{ as: 'colors', key: 'msDimC', icons: ['ti ti-background'], labels: [ms.dimColor] },
+		] },
+		{ as: 'two', rows: [
+			{ as: 'range', key: 'msLine', low: { icon: 'ti ti-line-dashed' }, high: { icon: 'ti ti-line' } },
+			{ as: 'colors', key: 'msLineC', icons: ['ti ti-border-outer'], labels: [ms.lineColor] },
+		] },
+		{ as: 'note', items: [{ key: 'msLine', text: mascotCopy.outlineDescription }] },
+	]),
+}, {
+	rows: whenShown([{ as: 'range', key: 'msBack', low: { icon: 'ti ti-clock-bolt' }, high: { icon: 'ti ti-clock-pause' } }]),
+}, {
+	// まだ同意していない人には、行の代わりに案内と、同意の画面があるマスコットの画面への入口を出す
+	rows: [
+		{ as: 'note', items: [{ key: 'msConsent', text: ms.consentNote, label: mascotCopy.consentTitle }] },
+		{ as: 'links', items: [{ key: 'msConsent', icon: 'ti ti-ghost' }] },
+	],
+}];
+
+async function loadMascot(): Promise<void> {
+	const [, mascot] = await Promise.allSettled([loadHata(), loadMascotSettings()]);
+	if (mascot.status === 'rejected') {
+		console.error(mascot.reason);
+		os.toast(ms.loadFailed);
+	}
+}
 
 const hatask: SettingPage = {
 	path: 'apps/hatask', scene: 'appsHatask', label: 'Hatask', app: 'hatask', icon: 'ti ti-checkbox', origin: 'hataskey',
@@ -123,8 +184,8 @@ const quake: SettingPage = {
 
 const mascot: SettingPage = {
 	path: 'apps/mascot', scene: 'appsMascot', label: copy._pages.mascot, icon: 'ti ti-ghost', origin: 'hataskey',
-	onShown: loadHata,
-	groups: [mascotNotify],
+	onShown: loadMascot,
+	groups: mascotGroups,
 };
 
 export const appsCategory: SettingCategory = {

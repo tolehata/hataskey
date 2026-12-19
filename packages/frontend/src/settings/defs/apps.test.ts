@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 	mascotRead: vi.fn(),
 	mascotSave: vi.fn(),
 	pushByPath: vi.fn(),
+	loadMascot: vi.fn(async () => undefined),
 }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
@@ -31,11 +32,19 @@ vi.mock('@/events.js', () => ({ globalEvents: { emit: vi.fn() } }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: mocks.pushByPath } }));
 vi.mock('@/utility/mascot-store.js', async () => {
 	const { ref } = await import('vue');
+	const defaults = {
+		tellBirthday: true, tellNotifications: true, tellRandomPhrases: true, tellUnreadOnLogin: true, tellHataskNotifications: true,
+		suppressStandardToast: true, notifyDurationSec: 3, floatingEnabledDesktop: true, floatingEnabledMobile: false, floatingX: -1, floatingY: -1,
+		floatingBackdropOpacity: 0.25, floatingBackdropColor: '#000000', floatingFlip: false, floatingOpacity: 1, floatingMinimizeCorner: 'right',
+		idleMinSec: 5, idleMaxSec: 12, floatingOutlineWidth: 0, floatingOutlineColor: '#ffffff', eyeFollowDesktop: true, eyeFollowMobile: true,
+		eyeReturnSec: 3, postFormDecoDesktop: true, postFormDecoMobile: false,
+	};
 	return {
-		displaySettings: ref({ tellNotifications: true, suppressStandardToast: true }),
-		defaultDisplaySettings: { tellNotifications: true, suppressStandardToast: true },
+		displaySettings: ref({ ...defaults }),
+		defaultDisplaySettings: defaults,
 		readSharedMascotDisplaySettings: mocks.mascotRead,
 		saveDisplaySettingsOrThrow: mocks.mascotSave,
+		loadMascot: mocks.loadMascot,
 	};
 });
 vi.mock('@/utility/concrnt/runtime.js', async () => {
@@ -71,6 +80,11 @@ const backend = {
 	fail: new Set<string>(),
 	quake: { enabled: false, mode: 'intensity', threshold: 40, pref: null } as Record<string, unknown>,
 	quakeUpdates: [] as Record<string, unknown>[],
+	/** マスコットの表示の設定（registry の displaySettings） */
+	mascotDisplay: {} as Record<string, unknown>,
+	/** hata/mascot/get が返す物。null なら読めない */
+	mascot: null as { consented: boolean; data: Record<string, unknown> } | null,
+	mascotUpdates: [] as Record<string, unknown>[],
 };
 const at = (scope: string[], key: string) => `${scope.join('/')}#${key}`;
 const hatask = () => backend.registry.get('client/hatask#settings') as Record<string, unknown> | undefined;
@@ -93,6 +107,12 @@ function installApi(): void {
 				backend.quakeUpdates.push(copy(params));
 				Object.assign(backend.quake, params);
 				return copy(backend.quake);
+			case 'hata/mascot/get':
+				if (backend.mascot == null) throw new Error('offline');
+				return copy(backend.mascot);
+			case 'hata/mascot/update':
+				backend.mascotUpdates.push(copy(params));
+				return undefined;
 			default:
 				throw new Error(`unexpected: ${endpoint}`);
 		}
@@ -112,10 +132,17 @@ beforeEach(async () => {
 	backend.quakeUpdates = [];
 	mocks.api.mockReset();
 	installApi();
+	backend.mascotDisplay = {};
+	backend.mascot = { consented: true, data: { characters: [], activeCharacterId: null, showName: false } };
+	backend.mascotUpdates = [];
 	mocks.mascotRead.mockReset();
-	mocks.mascotRead.mockResolvedValue({});
+	mocks.mascotRead.mockImplementation(async () => copy(backend.mascotDisplay));
 	mocks.mascotSave.mockReset();
-	mocks.mascotSave.mockResolvedValue(undefined);
+	mocks.mascotSave.mockImplementation(async (value: Record<string, unknown>) => {
+		const { floatingX: _x, floatingY: _y, ...shared } = value;
+		backend.mascotDisplay = copy(shared);
+	});
+	mocks.loadMascot.mockClear();
 	mocks.os.toast.mockClear();
 	mocks.pushByPath.mockClear();
 });
@@ -356,5 +383,108 @@ describe('地震情報と天気', () => {
 		expect(earthquakePollSec.value).toBe(300);
 		expect(valueOf('eqPoll')).toBe(300);
 		await change('eqPoll', 10);
+	});
+});
+
+describe('マスコット', () => {
+	const chars = [
+		{ id: 'c1', name: 'ハタキュ', expressions: [{ id: 'e1', label: '通常', url: 'https://example.test/a.png', driveFileId: 'f1' }], phrases: [], postFormDeco: null },
+		{ id: 'c2', name: 'もう一人', expressions: [], phrases: [], postFormDeco: { url: 'https://example.test/d.png', driveFileId: 'f2' } },
+	];
+	const showMascot = async () => {
+		$i.policies = { canUseMascot: true };
+		await show('apps/mascot');
+	};
+
+	test('mascot name keeps the characters', async () => {
+		backend.mascot = { consented: true, data: { characters: copy(chars), activeCharacterId: 'c2', showName: false } };
+		await showMascot();
+		expect(valueOf('msName')).toBe(false);
+		await change('msName', true);
+		expect(backend.mascotUpdates).toEqual([{ characters: chars, activeCharacterId: 'c2', showName: true }]);
+		expect(valueOf('msName')).toBe(true);
+		expect(mocks.loadMascot).toHaveBeenCalledWith(true);
+		// 読み直せなければ送らず、元の値に戻す
+		backend.mascot = null;
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await change('msName', false);
+		expect(backend.mascotUpdates).toHaveLength(1);
+		expect(valueOf('msName')).toBe(true);
+		error.mockRestore();
+	});
+
+	test('frequency writes both keys', async () => {
+		await showMascot();
+		expect(valueOf('msFreq')).toBe('normal');
+		expect(def('msFreq').options!.map(o => o.value)).toEqual(['often', 'normal', 'rare', 'custom']);
+		await change('msFreq', 'rare');
+		expect(backend.mascotDisplay).toMatchObject({ idleMinSec: 30, idleMaxSec: 90 });
+		await change('msFreq', 'often');
+		expect(backend.mascotDisplay).toMatchObject({ idleMinSec: 3, idleMaxSec: 8 });
+		expect([valueOf('msMin'), valueOf('msMax')]).toEqual([3, 8]);
+	});
+
+	test('custom shows min and max', async () => {
+		backend.mascotDisplay = { idleMinSec: 20, idleMaxSec: 40 };
+		await showMascot();
+		expect(valueOf('msFreq')).toBe('custom');
+		expect(isSettingShown(def('msMin'))).toBe(true);
+		await change('msFreq', 'normal');
+		expect(backend.mascotDisplay).toMatchObject({ idleMinSec: 5, idleMaxSec: 12 });
+		// 既定の組でも、「カスタム」を選べば最短と最長を出し、値は変えない
+		await change('msFreq', 'custom');
+		expect(valueOf('msFreq')).toBe('custom');
+		expect(backend.mascotDisplay).toMatchObject({ idleMinSec: 5, idleMaxSec: 12 });
+		await change('msMin', 7000);
+		expect(backend.mascotDisplay).toMatchObject({ idleMinSec: 1800 });
+		expect(def('msMin').range).toMatchObject({ min: 5, max: 1800 });
+		expect(def('msMax').field).toMatchObject({ type: 'number' });
+	});
+
+	test('two device keys read as one chips value', async () => {
+		backend.mascotDisplay = { floatingEnabledDesktop: false, floatingEnabledMobile: true };
+		await showMascot();
+		expect(valueOf('msAt')).toEqual(['sp']);
+		expect(valueOf('msEyeAt')).toEqual(['pc', 'sp']);
+		await change('msAt', ['pc', 'sp']);
+		expect(backend.mascotDisplay).toMatchObject({ floatingEnabledDesktop: true, floatingEnabledMobile: true });
+		await change('msEyeAt', []);
+		expect(backend.mascotDisplay).toMatchObject({ eyeFollowDesktop: false, eyeFollowMobile: false });
+		// 投稿フォームの装飾は、使っているキャラクターに装飾があるときだけ
+		backend.mascot = { consented: true, data: { characters: copy(chars), activeCharacterId: 'c1', showName: false } };
+		await showMascot();
+		expect(isSettingShown(def('msDecoAt'))).toBe(false);
+		backend.mascot = { consented: true, data: { characters: copy(chars), activeCharacterId: 'c2', showName: false } };
+		await showMascot();
+		expect(isSettingShown(def('msDecoAt'))).toBe(true);
+		expect(valueOf('msDecoAt')).toEqual(['pc']);
+		await change('msDecoAt', ['sp']);
+		expect(backend.mascotDisplay).toMatchObject({ postFormDecoDesktop: false, postFormDecoMobile: true });
+	});
+
+	test('rows wait for consent', async () => {
+		backend.mascot = { consented: false, data: {} };
+		await showMascot();
+		expect(['msName', 'msFreq', 'msAt', 'msDim', 'msBack'].some(key => isSettingShown(def(key)))).toBe(false);
+		expect(isSettingShown(def('msConsent'))).toBe(true);
+		await def('msConsent').run!({});
+		expect(mocks.pushByPath).toHaveBeenCalledWith('/mascot');
+		backend.mascot = { consented: true, data: {} };
+		await showMascot();
+		expect(isSettingShown(def('msConsent'))).toBe(false);
+		expect(['msName', 'msFreq', 'msAt', 'msDim', 'msBack'].every(key => isSettingShown(def(key)))).toBe(true);
+	});
+
+	test('apps and notify rows share one store', async () => {
+		backend.mascotDisplay = { tellNotifications: false, keep: 1 };
+		await showMascot();
+		await change('msHatask', false);
+		await change('msDim', 0.6);
+		await change('msLineC', ['#ff0000']);
+		await change('msFace', 99);
+		expect(backend.mascotDisplay).toMatchObject({ keep: 1, tellNotifications: false, tellHataskNotifications: false, floatingBackdropOpacity: 0.6, floatingOutlineColor: '#ff0000', notifyDurationSec: 60 });
+		// 「通知とサウンド」のページで開き直しても、同じ値を読む
+		await pageOf('notify/hata')!.onShown!();
+		expect([valueOf('msNotify'), valueOf('msHatask'), valueOf('msDim'), valueOf('msLineC')]).toEqual([false, false, 0.6, ['#ff0000']]);
 	});
 });

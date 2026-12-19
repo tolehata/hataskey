@@ -17096,6 +17096,7 @@ _hata:
       _aliases:
         hatask: "Hatask/schedule/to-do/calendar"
         quake: "earthquake/tsunami/disaster"
+        mascot: "mascot/hatakyu/character"
       _transfer:
         planner: "Schedule and to-dos"
       _home:
@@ -17105,7 +17106,6 @@ _hata:
         rearrangeOnPc: "You can change the order of cards on a PC."
       _pins:
         plusItems: "Items to show"
-        pc: "PC"
         device: "Device for the Hatask navigation"
       _quake:
         pref: "Your prefecture"
@@ -17116,6 +17116,39 @@ _hata:
           m1: "1 min"
           m5: "5 min"
           m10: "10 min"
+      pc: "PC"
+      _mascot:
+        at: "Devices that show the mascot"
+        eyeAt: "Devices where the eyes follow"
+        decoAt: "Devices that show the post form decoration"
+        name: "Show the name"
+        freq: "How often it talks"
+        min: "Shortest gap between lines"
+        max: "Longest gap between lines"
+        unread: "Unread count at login"
+        birthday: "Birthdays"
+        random: "Registered lines"
+        face: "How long the notification expression shows"
+        dim: "Backdrop strength"
+        dimColor: "Backdrop color"
+        line: "Outline width"
+        lineColor: "Outline color"
+        back: "Time before facing forward again"
+        open: "Open the mascot"
+        consentNote: "To use the mascot, you first need to agree to its terms of use. Agree on the mascot screen, and you can set it up here."
+        loadFailed: "Couldn't load the mascot settings"
+        _groups:
+          phrases: "Lines"
+          look: "Look"
+        _short:
+          msName: "Show the name"
+          msMin: "Shortest"
+          msMax: "Longest"
+          msNotify: "Notifications"
+          msHatask: "Hatask notifications"
+          msUnread: "Unread count"
+          msBirthday: "Birthdays"
+          msRandom: "Registered lines"
     _data:
       title: "Drive and data"
       _pages:

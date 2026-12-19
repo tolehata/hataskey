@@ -7,6 +7,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { getInitialPrefValue } from '@/preferences/manager.js';
 import { deepEqual } from '@/utility/deep-equal.js';
+import type { WaitingStore } from './async-store.js';
 import type { DefaultValues, ValueOf } from '@/preferences/manager.js';
 import type { PrefKey, SettingStore } from './types.js';
 
@@ -71,6 +72,9 @@ export function singleColor(inner: SettingStore<string>): SettingStore<string[]>
 		prefKeys: inner.prefKeys,
 	};
 	if (inner.showSaved != null) self.showSaved = () => inner.showSaved!();
+	// 読み込みを待つ保存先なら、読むまで押せないのも引き継ぐ
+	const { loaded, busy } = inner as WaitingStore;
+	if (loaded != null || busy != null) Object.assign(self, { loaded, busy });
 	return self;
 }
 

@@ -66549,6 +66549,10 @@ export interface Locale extends ILocale {
                      * 地震/津波/防災
                      */
                     "quake": string;
+                    /**
+                     * マスコット/ハタキュ/キャラクター
+                     */
+                    "mascot": string;
                 };
                 "_transfer": {
                     /**
@@ -66579,10 +66583,6 @@ export interface Locale extends ILocale {
                      * 表示する項目
                      */
                     "plusItems": string;
-                    /**
-                     * PC
-                     */
-                    "pc": string;
                     /**
                      * Hatask のナビゲーションを並べる端末
                      */
@@ -66618,6 +66618,132 @@ export interface Locale extends ILocale {
                          * 10分
                          */
                         "m10": string;
+                    };
+                };
+                /**
+                 * PC
+                 */
+                "pc": string;
+                "_mascot": {
+                    /**
+                     * マスコットを表示する端末
+                     */
+                    "at": string;
+                    /**
+                     * 目で追う端末
+                     */
+                    "eyeAt": string;
+                    /**
+                     * 投稿フォームの装飾を表示する端末
+                     */
+                    "decoAt": string;
+                    /**
+                     * 名前を表示
+                     */
+                    "name": string;
+                    /**
+                     * セリフの頻度
+                     */
+                    "freq": string;
+                    /**
+                     * セリフの最短の間隔
+                     */
+                    "min": string;
+                    /**
+                     * セリフの最長の間隔
+                     */
+                    "max": string;
+                    /**
+                     * ログイン時の未読件数
+                     */
+                    "unread": string;
+                    /**
+                     * 誕生日
+                     */
+                    "birthday": string;
+                    /**
+                     * 登録したセリフ
+                     */
+                    "random": string;
+                    /**
+                     * 通知の表情を表示する時間
+                     */
+                    "face": string;
+                    /**
+                     * 背景の濃さ
+                     */
+                    "dim": string;
+                    /**
+                     * 背景の色
+                     */
+                    "dimColor": string;
+                    /**
+                     * 縁取りの太さ
+                     */
+                    "line": string;
+                    /**
+                     * 縁取りの色
+                     */
+                    "lineColor": string;
+                    /**
+                     * 正面に戻るまでの時間
+                     */
+                    "back": string;
+                    /**
+                     * マスコットを開く
+                     */
+                    "open": string;
+                    /**
+                     * マスコットを使うには、先に利用の条件への同意が必要です。マスコットの画面で同意すると、ここで設定できます。
+                     */
+                    "consentNote": string;
+                    /**
+                     * マスコットの設定を読み込めませんでした
+                     */
+                    "loadFailed": string;
+                    "_groups": {
+                        /**
+                         * セリフ
+                         */
+                        "phrases": string;
+                        /**
+                         * 見た目
+                         */
+                        "look": string;
+                    };
+                    "_short": {
+                        /**
+                         * 名前を表示
+                         */
+                        "msName": string;
+                        /**
+                         * 最短
+                         */
+                        "msMin": string;
+                        /**
+                         * 最長
+                         */
+                        "msMax": string;
+                        /**
+                         * 通知
+                         */
+                        "msNotify": string;
+                        /**
+                         * Hatask の通知
+                         */
+                        "msHatask": string;
+                        /**
+                         * 未読の件数
+                         */
+                        "msUnread": string;
+                        /**
+                         * 誕生日
+                         */
+                        "msBirthday": string;
+                        /**
+                         * 登録したセリフ
+                         */
+                        "msRandom": string;
                     };
                 };
             };

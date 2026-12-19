@@ -16629,6 +16629,7 @@ _hata:
       _aliases:
         hatask: "Hatask/行程/待辦/行事曆"
         quake: "地震/海嘯/防災"
+        mascot: "吉祥物/ハタキュ/角色"
       _transfer:
         planner: "行程與待辦"
       _home:
@@ -16638,7 +16639,6 @@ _hata:
         rearrangeOnPc: "可以在電腦上變更卡片的順序。"
       _pins:
         plusItems: "顯示的項目"
-        pc: "電腦"
         device: "排列 Hatask 導覽的裝置"
       _quake:
         pref: "居住的都道府縣"
@@ -16649,6 +16649,39 @@ _hata:
           m1: "1分鐘"
           m5: "5分鐘"
           m10: "10分鐘"
+      pc: "電腦"
+      _mascot:
+        at: "顯示吉祥物的裝置"
+        eyeAt: "眼睛跟隨的裝置"
+        decoAt: "顯示發文框裝飾的裝置"
+        name: "顯示名稱"
+        freq: "台詞的頻率"
+        min: "台詞的最短間隔"
+        max: "台詞的最長間隔"
+        unread: "登入時的未讀數"
+        birthday: "生日"
+        random: "已登錄的台詞"
+        face: "通知表情的顯示時間"
+        dim: "背景的濃度"
+        dimColor: "背景的顏色"
+        line: "描邊的粗細"
+        lineColor: "描邊的顏色"
+        back: "回到正面所需的時間"
+        open: "開啟吉祥物"
+        consentNote: "使用吉祥物前，需要先同意使用條款。在吉祥物的頁面同意後，即可在這裡設定。"
+        loadFailed: "無法載入吉祥物的設定"
+        _groups:
+          phrases: "台詞"
+          look: "外觀"
+        _short:
+          msName: "顯示名稱"
+          msMin: "最短"
+          msMax: "最長"
+          msNotify: "通知"
+          msHatask: "Hatask 的通知"
+          msUnread: "未讀數"
+          msBirthday: "生日"
+          msRandom: "已登錄的台詞"
     _data:
       title: "雲端硬碟和資料"
       _pages:

@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { hataskExportReminderStore, hataskValue, quakePollStore, quakePrefStore } from '../notify-stores.js';
+import {
+	activeMascotCharacter, hataskExportReminderStore, hataskValue, mascotAtStore, mascotBackStore, mascotBirthdayStore, mascotDecoAtStore, mascotDimColorStore,
+	mascotDimStore, mascotEyeAtStore, mascotFaceStore, mascotFrequencyStore, mascotHataskStore, mascotLineColorStore, mascotLineStore, mascotMaxStore,
+	mascotMinStore, mascotNameStore, mascotRandomStore, mascotServer, mascotUnreadStore, quakePollStore, quakePrefStore,
+} from '../notify-stores.js';
+import { singleColor } from '../stores.js';
 import { isStoreReady } from '../async-store.js';
 import { panel, setting, words } from './define.js';
-import type { SettingDef, SettingStore } from '../types.js';
+import type { SettingDef, SettingRunContext, SettingStore } from '../types.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { getHataskDeviceTimeZone, getHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
@@ -19,6 +24,8 @@ import { PREFECTURES } from '@/utility/earthquake.js';
 export const canUseHataFeed = (): boolean => $i?.policies.canAccessHataFeed === true;
 /** ロールでマスコットを使えるか */
 export const canUseMascot = (): boolean => $i?.policies.canUseMascot === true;
+/** マスコットを使えて、同意していないと分かっていない間。通知のページではマスコットのデータを読まないので、出しておく */
+export const mascotNotRefused = (): boolean => canUseMascot() && mascotServer.value?.consented !== false;
 
 const copy = i18n.ts._hata._settingsHub._apps;
 const items = copy._items;
@@ -126,4 +133,56 @@ const quakeDefs: SettingDef[] = [
 	}),
 ];
 
-export const appsDefs: SettingDef[] = [...hataskDefs, ...quakeDefs];
+// マスコット。表示の設定は、マスコットの設定の画面と同じ鍵に書く。同意するまでは、行の代わりに「マスコットを開く」を出す（同意の画面がある）
+const mascotCopy = i18n.ts._hata._mascotSettings;
+const msCopy = copy._mascot;
+const mascotPage = 'apps/mascot';
+const mascotReady = (): boolean => canUseMascot() && mascotServer.value?.consented === true;
+const devices = [{ value: 'pc', label: copy.pc }, { value: 'sp', label: i18n.ts.smartphone }];
+const seconds = mascotCopy.seconds;
+const mascotAliases = (en: string) => words(aliases.mascot, en);
+
+/** 表示の設定のスイッチ・数の行 */
+function mascotRow<T>(key: string, label: string, store: SettingStore<T>, rest: Partial<SettingDef<T>> & { kind: SettingDef['kind'] }, en: string): SettingDef {
+	return setting<T>({ key, page: mascotPage, label, origin: 'hataskey', store, when: mascotReady, aliases: mascotAliases(en), ...rest });
+}
+
+// 札（chips）の選択肢の値は、並びの 1 つずつ（hgHome の小物と同じ）
+const mascotDefs: SettingDef[] = [
+	mascotRow<any>('msAt', msCopy.at, mascotAtStore, { kind: 'chips', options: devices }, 'mascot floating device show'),
+	mascotRow<any>('msEyeAt', msCopy.eyeAt, mascotEyeAtStore, { kind: 'chips', options: devices }, 'mascot eye follow pointer tap'),
+	// 投稿フォームの装飾は、使っているキャラクターに装飾があるときだけ
+	mascotRow<any>('msDecoAt', msCopy.decoAt, mascotDecoAtStore, { kind: 'chips', options: devices, when: () => mascotReady() && activeMascotCharacter()?.postFormDeco != null }, 'mascot post form decoration'),
+	mascotRow('msName', msCopy.name, mascotNameStore, { kind: 'switch' }, 'mascot name show'),
+	mascotRow<string>('msFreq', msCopy.freq, mascotFrequencyStore, {
+		kind: 'segment',
+		options: [
+			{ value: 'often', label: mascotCopy.frequent },
+			{ value: 'normal', label: mascotCopy.standard },
+			{ value: 'rare', label: mascotCopy.subtle },
+			{ value: 'custom', label: i18n.ts.custom },
+		],
+	}, 'mascot phrase frequency interval idle'),
+	mascotRow('msMin', msCopy.min, mascotMinStore, { kind: 'text', field: { type: 'number', unit: seconds }, range: { min: 5, max: 1800, step: 1 } }, 'mascot phrase interval minimum'),
+	mascotRow('msMax', msCopy.max, mascotMaxStore, { kind: 'text', field: { type: 'number', unit: seconds }, range: { min: 5, max: 1800, step: 1 } }, 'mascot phrase interval maximum'),
+	mascotRow('msHatask', mascotCopy.tellHataskNotifications, mascotHataskStore, { kind: 'switch' }, 'mascot hatask notification'),
+	mascotRow('msUnread', msCopy.unread, mascotUnreadStore, { kind: 'switch' }, 'mascot unread count login'),
+	mascotRow('msBirthday', msCopy.birthday, mascotBirthdayStore, { kind: 'switch' }, 'mascot birthday'),
+	mascotRow('msRandom', msCopy.random, mascotRandomStore, { kind: 'switch' }, 'mascot random phrases'),
+	mascotRow('msFace', msCopy.face, mascotFaceStore, { kind: 'range', range: { min: 1, max: 60, step: 1, format: value => `${value}${seconds}` } }, 'mascot notification expression duration'),
+	mascotRow('msDim', msCopy.dim, mascotDimStore, { kind: 'range', range: { min: 0, max: 1, step: 0.05, format: value => `${Math.round(value * 100)}%` } }, 'mascot backdrop opacity blur'),
+	mascotRow('msDimC', msCopy.dimColor, singleColor(mascotDimColorStore), { kind: 'color' }, 'mascot backdrop color'),
+	mascotRow('msLine', msCopy.line, mascotLineStore, { kind: 'range', range: { min: 0, max: 6, step: 0.5, format: value => `${value}px` } }, 'mascot outline width'),
+	mascotRow('msLineC', msCopy.lineColor, singleColor(mascotLineColorStore), { kind: 'color' }, 'mascot outline color'),
+	mascotRow('msBack', msCopy.back, mascotBackStore, { kind: 'range', range: { min: 1, max: 30, step: 1, format: value => `${value}${seconds}` } }, 'mascot eye return front'),
+	setting({
+		key: 'msConsent', page: mascotPage, label: msCopy.open, kind: 'action', store: null, origin: 'hataskey',
+		when: () => canUseMascot() && mascotServer.value?.consented === false,
+		aliases: mascotAliases('mascot consent terms open'),
+		run: async ({ router }: SettingRunContext = {}) => {
+			(router ?? (await import('@/router.js')).mainRouter).pushByPath('/mascot');
+		},
+	}),
+];
+
+export const appsDefs: SettingDef[] = [...hataskDefs, ...quakeDefs, ...mascotDefs];

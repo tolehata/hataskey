@@ -17247,6 +17247,7 @@ _hata:
       _aliases:
         hatask: "Hatask/ハタスク/予定/ToDo/カレンダー"
         quake: "地震/津波/防災"
+        mascot: "マスコット/ハタキュ/キャラクター"
       _transfer:
         planner: "予定とToDo"
       _home:
@@ -17256,7 +17257,6 @@ _hata:
         rearrangeOnPc: "カードの並び順は、PC の画面で変更できます。"
       _pins:
         plusItems: "表示する項目"
-        pc: "PC"
         device: "Hatask のナビゲーションを並べる端末"
       _quake:
         pref: "お住まいの都道府県"
@@ -17267,6 +17267,39 @@ _hata:
           m1: "1分"
           m5: "5分"
           m10: "10分"
+      pc: "PC"
+      _mascot:
+        at: "マスコットを表示する端末"
+        eyeAt: "目で追う端末"
+        decoAt: "投稿フォームの装飾を表示する端末"
+        name: "名前を表示"
+        freq: "セリフの頻度"
+        min: "セリフの最短の間隔"
+        max: "セリフの最長の間隔"
+        unread: "ログイン時の未読件数"
+        birthday: "誕生日"
+        random: "登録したセリフ"
+        face: "通知の表情を表示する時間"
+        dim: "背景の濃さ"
+        dimColor: "背景の色"
+        line: "縁取りの太さ"
+        lineColor: "縁取りの色"
+        back: "正面に戻るまでの時間"
+        open: "マスコットを開く"
+        consentNote: "マスコットを使うには、先に利用の条件への同意が必要です。マスコットの画面で同意すると、ここで設定できます。"
+        loadFailed: "マスコットの設定を読み込めませんでした"
+        _groups:
+          phrases: "セリフ"
+          look: "見た目"
+        _short:
+          msName: "名前を表示"
+          msMin: "最短"
+          msMax: "最長"
+          msNotify: "通知"
+          msHatask: "Hatask の通知"
+          msUnread: "未読の件数"
+          msBirthday: "誕生日"
+          msRandom: "登録したセリフ"
     _data:
       title: "ドライブとデータ"
       _pages:

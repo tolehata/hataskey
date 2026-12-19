@@ -213,12 +213,12 @@ export function isSettingShown(def: SettingDef, anyUi?: boolean): boolean {
 	return (anyUi === true || ui != null || def.uis == null || def.uis.includes(currentUiId())) && (def.when == null || def.when());
 }
 
-/** reveal が開いているか。when は、親の項目の key。equals があれば値が同じとき、無ければオンか、0 より大きい数（日数など）のときに開く */
+/** reveal が開いているか。when は、親の項目の key。equals があれば値が同じとき、無ければオンか、0 より大きい数（日数など）か、空でない並び（選んだ端末など）のときに開く */
 export function isRevealOpen(when: string, equals?: unknown): boolean {
 	const def = settingDefs.get(when);
 	const value = def == null ? undefined : staged.valueOf(def);
 	if (equals !== undefined) return isSame(value, equals);
-	return value === true || (typeof value === 'number' && value > 0);
+	return value === true || (typeof value === 'number' && value > 0) || (Array.isArray(value) && value.length > 0);
 }
 
 /** 今のページで切り替えられるか。閉じた reveal の中の項目と、読み込みを待っている項目は触れない */
