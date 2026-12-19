@@ -955,6 +955,8 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	// 旗鯖fork(2026-12-08): Hataskey UI V の端末の保存（ui/virtual/data/prefs.ts の vStorage が鍵の頭 hataUiV: を付ける）
 	add('local', ['hataUiV:' + dynamicKey], 'runtime',
 		'Hataskey UI V の画面内操作(メニューの選択・画質・低スペックの覚え・お知らせの既読・案内の表示済み・中のTLの選択・お気に入りの板の値)が更新する端末ローカルの状態で、設定画面の固定controlではない', ['src/ui/virtual/data/prefs.ts']);
+	add('local', ['hataUiCHighlight:' + dynamicKey], 'runtime',
+		'UI C の左メニューに表示した機能ごとに、案内の開始日時を端末に記録する', ['src/ui/chat/use-sidebar-highlight.ts']);
 	add('local', ['hataPostLongPressTipSeen'], 'runtime',
 		'投稿ボタンの長押しの案内（吹き出し）を見たかを保持する端末ローカルの表示状態', ['src/utility/hata-post-submit.ts']);
 	add('local', ['hataUpdateCelebrate'], 'internal',

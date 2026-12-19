@@ -64,6 +64,20 @@ async function type(text: string) {
 	await nextTick();
 }
 
+const start = '2026-12-16T10:00';
+const end = '2026-12-27T17:00';
+const period = { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
+
+async function dates(from: string, to: string) {
+	const fields = root.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+	expect(fields).toHaveLength(2);
+	for (const [i, value] of [from, to].entries()) {
+		fields[i].value = value;
+		fields[i].dispatchEvent(new Event('input'));
+	}
+	await nextTick();
+}
+
 beforeEach(() => {
 	save.mockReset().mockResolvedValue(undefined);
 	root = window.document.createElement('div');
@@ -77,6 +91,21 @@ afterEach(() => {
 });
 
 describe('コンパネの UI C 機能ハイライト', () => {
+	it('開始と終了が揃い、順序が正しいときだけ案内を保存できる', async () => {
+		await choose('hatabo');
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		await dates(start, '');
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		await dates(start, start);
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		await dates(end, start);
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		expect(root.querySelector('[role=alert]')?.textContent).toBe(i18n.ts._hata._uiC.highlightInvalidPeriod);
+		await dates(start, end);
+		expect(button(i18n.ts.save)!.disabled).toBe(false);
+		expect(save).not.toHaveBeenCalled();
+	});
+
 	it('指定した機能だけを選択でき、空欄の案内をプレビューしてから破棄できる', async () => {
 		expect(Array.from(root.querySelectorAll('option'), option => option.value)).toEqual(['off', 'hatabo', 'hatask.recap', 'hatask.garden']);
 		expect(field()).toBeNull();
@@ -92,6 +121,7 @@ describe('コンパネの UI C 機能ハイライト', () => {
 	});
 	it('吹き出しの上限を文字数で判定し、変更した案内だけを保存できる', async () => {
 		await choose('hatabo');
+		await dates(start, end);
 		await type('\u{1F33B}'.repeat(181));
 		expect(button(i18n.ts.save)!.disabled).toBe(true);
 		await type('\u{1F33B}'.repeat(180));
@@ -102,8 +132,8 @@ describe('コンパネの UI C 機能ハイライト', () => {
 		expect(root.querySelector('b')).toBeNull();
 		button(i18n.ts.save)!.click();
 		await vi.waitFor(() => expect(button(i18n.ts.save)).toBeUndefined());
-		expect(save).toHaveBeenCalledExactlyOnceWith('admin/update-meta', { uiCHighlight: { target: 'hatabo', text } });
-		expect(configuredHighlight.value).toEqual({ target: 'hatabo', text });
+		expect(save).toHaveBeenCalledExactlyOnceWith('admin/update-meta', { uiCHighlight: { target: 'hatabo', text, ...period } });
+		expect(configuredHighlight.value).toEqual({ target: 'hatabo', text, ...period });
 		await choose('off');
 		expect(field()).toBeNull();
 		button(i18n.ts.save)!.click();

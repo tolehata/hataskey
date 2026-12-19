@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<template v-if="expanded[section.key]">
 				<template v-if="section.key === 'menu'">
-					<FeatureCallout v-if="highlight" :title="highlight.title" :icon="highlight.icon" :text="highlight.text" @open="highlight.open" @dismiss="highlights.dismiss"/>
+					<FeatureCallout v-if="highlight" :key="highlight.id" :title="highlight.title" :icon="highlight.icon" :text="highlight.text" @shown="shown" @open="openHighlight" @dismiss="dismissHighlight"/>
 					<button v-for="item in section.items" :key="item.id" type="button" class="_button" :class="[$style.link, isBrand(item) && $style.brand]" :aria-current="currentLink(item) ? 'page' : undefined" @click="openItem(item, $event)">
 						<Sparkles v-if="item.id === 'hatabo'" :size="17" aria-hidden="true"/>
 						<i v-else :class="icon(item, 'menu')" aria-hidden="true"></i>
@@ -58,7 +58,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, reactive, useTemplateRef, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, reactive, useTemplateRef } from 'vue';
 import { ChevronDown, ChevronRight, Ellipsis, Flag, Gauge, PanelLeft, Settings, Settings2, Sparkles, X } from '@lucide/vue';
 import { instanceName } from '@@/js/config.js';
 import { chatSessionKey } from '@/ui/chat/keys.js';
@@ -69,10 +69,8 @@ import { openSideMenuItem } from '../virtual/data/side-menu.js';
 import { openInstanceMenu } from '../_common_/common.js';
 import { instance } from '@/instance.js';
 import { navbarItemDef } from '@/navbar.js';
-import { loadHataskRecapStatus } from '@/utility/hatask-recap-status.js';
 import FeatureCallout from './FeatureCallout.vue';
-import { configuredHighlight } from './highlight.js';
-import { resolveHighlight } from './highlight-targets.js';
+import { useSidebarHighlight } from './use-sidebar-highlight.js';
 import { $i } from '@/i.js';
 import { getAccountMenu } from '@/accounts.js';
 import { i18n } from '@/i18n.js';
@@ -81,7 +79,7 @@ import MkLaunchPad from '@/components/MkLaunchPad.vue';
 
 const toggle = useTemplateRef('toggle');
 defineExpose({ focusToggle: () => toggle.value?.focus({ preventScroll: true }) });
-const props = defineProps<{ selected: string; path: string; draft?: ChatItem | null }>();
+const props = defineProps<{ selected: string; path: string; draft?: ChatItem | null; visible: boolean }>();
 const emit = defineEmits<{ close: []; edit: []; select: [item: ChatItem]; navigate: [path: string] }>();
 const copy = i18n.ts._hata._uiC;
 const nav = i18n.ts._hata._hataskeyUi3;
@@ -93,13 +91,7 @@ const groups = computed(() => [
 	{ key: 'threads', items: props.draft && !threadItems.value.some(t => t.id === props.draft?.id) ? [props.draft, ...threadItems.value] : threadItems.value },
 ] as const);
 const expanded = reactive({ timelines: true, menu: true, threads: true });
-const highlight = highlights.current;
-watch(configuredHighlight, (config, _, onCleanup) => {
-	const feature = resolveHighlight(config, go);
-	if (!feature) return;
-	onCleanup(highlights.add(feature));
-	if (config?.target === 'hatask.recap') void loadHataskRecapStatus();
-}, { immediate: true });
+const { highlight, shown, openHighlight, dismissHighlight } = useSidebarHighlight(highlights, () => props.visible && expanded.menu, go);
 
 function go(path: string) {
 	emit('navigate', path);

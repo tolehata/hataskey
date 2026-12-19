@@ -7,7 +7,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
 import type { SchemaType } from '@/misc/json-schema.js';
-import { uiCHighlight, uiCHighlightSchema } from '@/core/ui-c-highlight.js';
+import { publishedUiCHighlight, uiCHighlight, uiCHighlightSchema } from '@/core/ui-c-highlight.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { layoutErrors, layoutSchema, loadLayout } from './_layout.js';
 import type { MiMeta } from '@/models/Meta.js';
@@ -44,7 +44,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(@Inject(DI.db) db: DataSource, roles: RoleService, @Inject(DI.meta) serverSettings: MiMeta) {
 		super(meta, paramDef, async (_ps, me) => {
 			const row = await loadLayout(roles, db.manager, me.id);
-			return { highlight: uiCHighlight(serverSettings.uiCHighlight), revision: row?.revision ?? 0, layout: (row?.layout as SchemaType<typeof layoutSchema> | undefined) ?? null };
+			const highlight = publishedUiCHighlight(uiCHighlight(serverSettings.uiCHighlight, serverSettings.hataskRecap));
+			return { highlight, revision: row?.revision ?? 0, layout: (row?.layout as SchemaType<typeof layoutSchema> | undefined) ?? null };
 		});
 	}
 }

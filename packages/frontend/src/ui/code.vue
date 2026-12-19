@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button v-if="drawer" class="_button" type="button" :class="$style.backdrop" tabindex="-1" :aria-label="i18n.ts.close" @click="closeDrawers"></button>
 	</Transition>
 	<div ref="side" :class="$style.left" :data-open="drawer === 'menu'" :inert="compact ? drawer !== 'menu' : collapsed || !!drawer" tabindex="-1">
-		<Sidebar ref="sidebar" :path="path" :draft="draft" :selected="selected" @edit="openModal('menu')" @close="toggleLeft" @navigate="go" @select="select"/>
+		<Sidebar ref="sidebar" :visible="compact ? drawer === 'menu' : !collapsed && !drawer" :path="path" :draft="draft" :selected="selected" @edit="openModal('menu')" @close="toggleLeft" @navigate="go" @select="select"/>
 	</div>
 	<main :class="$style.main" :inert="!!drawer">
 		<header v-if="!hasAppHeader" :class="$style.header">

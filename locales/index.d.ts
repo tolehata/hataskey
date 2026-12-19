@@ -17638,9 +17638,17 @@ export interface Locale extends ILocale {
              */
             "highlightPlaceholder": ParameterizedString<"name">;
             /**
-             * 利用できる人の左メニューに一時表示します。
+             * 利用できる人の左メニューに、期間中、端末ごとに1回だけ表示します。
              */
             "highlightHint": string;
+            /**
+             * 日時はこの端末の現地時間です。
+             */
+            "highlightLocalTime": string;
+            /**
+             * 終了日時は開始日時より後にしてください。
+             */
+            "highlightInvalidPeriod": string;
             /**
              * どこで返信しますか？
              */

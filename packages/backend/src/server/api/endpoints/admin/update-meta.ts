@@ -8,7 +8,7 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import type { MiMeta } from '@/models/Meta.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
-import { uiCHighlight, uiCHighlightSchema } from '@/core/ui-c-highlight.js';
+import { uiCHighlight, uiCHighlightInputSchema } from '@/core/ui-c-highlight.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
 import { ServerStatsService } from '@/daemons/ServerStatsService.js';
@@ -22,6 +22,7 @@ export const meta = {
 	secure: true,
 	kind: 'write:admin:meta',
 	errors: {
+		invalidUiCHighlightPeriod: { message: 'The UI C highlight requires a start time before the end time.', code: 'INVALID_UI_C_HIGHLIGHT_PERIOD', id: 'f561aceb-6215-4967-96ef-4e233c323cdf' },
 		invalidEmojiRequestTermsUrl: { message: 'Emoji request terms must be an HTTP(S) URL.', code: 'INVALID_EMOJI_REQUEST_TERMS_URL', id: '411f50f3-da7a-44c8-9d06-121a7b059c11' },
 	},
 } as const;
@@ -29,7 +30,7 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
-		uiCHighlight: uiCHighlightSchema,
+		uiCHighlight: uiCHighlightInputSchema,
 		hataskFlowerRules: { type: 'object', properties: { todoMinAgeMinutes: { type: 'integer', minimum: 1, maximum: 100000 }, todoMinLength: { type: 'integer', minimum: 1, maximum: 100000 }, hatadyGapSeconds: { type: 'integer', minimum: 1, maximum: 100000 }, pourMinutes: { type: 'integer', minimum: 1, maximum: 100000 }, todoCap: { type: 'integer', minimum: 1, maximum: 100000 }, hatadyCap: { type: 'integer', minimum: 1, maximum: 100000 }, loginCap: { type: 'integer', minimum: 1, maximum: 100000 }, festivalGoal: { type: 'integer', minimum: 1, maximum: 100000 } }, additionalProperties: false },
 		disableRegistration: { type: 'boolean', nullable: true },
 		registrationClosed: { type: 'boolean', nullable: true },
@@ -280,7 +281,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const set = {} as Partial<MiMeta>;
-			if (ps.uiCHighlight) set.uiCHighlight = uiCHighlight(ps.uiCHighlight);
+			if (ps.uiCHighlight) {
+				const highlight = uiCHighlight(ps.uiCHighlight);
+				if (highlight.target !== 'off' && !highlight.startsAt) throw new ApiError(meta.errors.invalidUiCHighlightPeriod);
+				set.uiCHighlight = highlight;
+			}
 			if (ps.hataskFlowerRules) set.hataskFlowerRules = { ...DEFAULT_FLOWER_RULES, ...(await this.metaService.fetch(true)).hataskFlowerRules, ...ps.hataskFlowerRules };
 
 			if (typeof ps.registrationClosed === 'boolean') {
