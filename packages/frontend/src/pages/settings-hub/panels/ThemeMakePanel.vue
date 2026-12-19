@@ -105,12 +105,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import ThemeSampleFrame from '../sample-frame/ThemeSampleFrame.vue';
 import type { SampleDevice, SampleSceneId } from '../sample-frame/scenes/index.js';
 import { isThemeMakePath, themeMakeQuery } from './theme-make-route.js';
 import { clearThemeMakeDraft, readThemeMakeDraft, writeThemeMakeDraft } from './theme-make-draft.js';
-import { addLeaveBlocker } from '../leave-blockers.js';
+import { useLeaveBlocker } from '../leave-blockers.js';
 import { useBeforeUnload } from '../use-before-unload.js';
 import type { Theme } from '@/theme.js';
 import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
@@ -449,7 +449,8 @@ function askLeave(): Promise<LeaveAnswer> {
 }
 
 // 未保存の変更があるまま、カスタマイズのパネルの外へ移るときに聞く
-const blocker = {
+useLeaveBlocker({
+	pending: () => dirty.value,
 	leaves: (fullPath: string) => dirty.value && !isThemeMakePath(fullPath),
 	confirm: async () => {
 		const answer = await askLeave();
@@ -461,25 +462,14 @@ const blocker = {
 		}
 		return false;
 	},
-};
-let removeBlocker: (() => void) | null = addLeaveBlocker(blocker);
+});
 
 useBeforeUnload(() => dirty.value);
 
-// 設定のページは KeepAlive に残るので、隠れている間は聞かない
-onDeactivated(() => {
-	removeBlocker?.();
-	removeBlocker = null;
-});
 onBeforeUnmount(() => {
-	removeBlocker?.();
-	removeBlocker = null;
 	// 書きかけの下書きは、外す前に書いておく
 	if (draftTimer != null && edit.value != null && $i != null && dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
 	cancelDraft();
-});
-onActivated(() => {
-	removeBlocker ??= addLeaveBlocker(blocker);
 });
 // #endregion
 

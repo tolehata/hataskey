@@ -5,6 +5,9 @@
 
 // 設定の中で、離れる前に聞く物（テーマの引き継ぎの途中など）。反映を待つ変更と同じ関門（use-staged-leave.ts）で聞く
 
+import { inject, onActivated, onBeforeUnmount, onDeactivated } from 'vue';
+import { DI } from '@/di.js';
+
 export type LeaveBlocker = {
 	/** その道筋へ移ると、今の作業から離れるなら true */
 	leaves: (fullPath: string) => boolean;
@@ -27,4 +30,32 @@ export function hasLeaveBlockers(): boolean {
 /** その道筋へ移ると離れる物。道筋が分からないときは全部 */
 export function leaveBlockersFor(fullPath: string | null): LeaveBlocker[] {
 	return [...blockers].filter(blocker => fullPath == null || blocker.leaves(fullPath));
+}
+
+/**
+ * 出ている間だけ、離れる前に聞く。設定のページは KeepAlive に残るので、隠れている間は聞かない。
+ * ページの窓の中にいるときは、窓を閉じる前にも、未保存（pending）なら聞く
+ */
+export function useLeaveBlocker(blocker: LeaveBlocker & { pending: () => boolean }): void {
+	const addCloseGuard = inject(DI.pageWindowCloseGuard, null);
+	const confirmClose = () => !blocker.pending() || blocker.confirm();
+	let remove: (() => void) | null = null;
+	let removeCloseGuard: (() => void) | null = null;
+
+	function on(): void {
+		remove ??= addLeaveBlocker(blocker);
+		removeCloseGuard ??= addCloseGuard?.(confirmClose) ?? null;
+	}
+
+	function off(): void {
+		remove?.();
+		remove = null;
+		removeCloseGuard?.();
+		removeCloseGuard = null;
+	}
+
+	on();
+	onActivated(on);
+	onDeactivated(off);
+	onBeforeUnmount(off);
 }

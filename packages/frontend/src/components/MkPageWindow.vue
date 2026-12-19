@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:buttonsLeft="buttonsLeft"
 	:buttonsRight="buttonsRight"
 	:contextmenu="contextmenu"
+	:beforeClose="closeGuards.beforeClose"
 	@closed="emit('closed')"
 >
 	<template #header>
@@ -48,6 +49,7 @@ import { openingWindowsCount } from '@/os.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { createRouter, mainRouter } from '@/router.js';
 import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
+import { createCloseGuards } from '@/utility/close-guards.js'; // 旗鯖fork: 閉じる前に中の画面へ聞く
 import { analytics } from '@/analytics.js';
 import { DI } from '@/di.js';
 import { prefer } from '@/preferences.js';
@@ -128,6 +130,9 @@ windowRouter.init();
 
 provide(DI.router, windowRouter);
 provide(DI.pageWindowClose, close);
+// 旗鯖fork: 中の画面（テーマの編集の途中など）が、窓を閉じる前に聞けるようにする
+const closeGuards = createCloseGuards();
+provide(DI.pageWindowCloseGuard, closeGuards.add);
 provide(DI.inAppSearchMarkerId, searchMarkerId);
 provideMetadataReceiver((metadataGetter) => {
 	const info = metadataGetter();

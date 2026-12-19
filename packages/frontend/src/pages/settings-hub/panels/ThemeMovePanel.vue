@@ -207,8 +207,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, useId, useTemplateRef, watch } from 'vue';
-import { addLeaveBlocker } from '../leave-blockers.js';
+import { computed, inject, nextTick, onBeforeUnmount, onDeactivated, ref, useId, useTemplateRef, watch } from 'vue';
+import { useLeaveBlocker } from '../leave-blockers.js';
 import { useBeforeUnload } from '../use-before-unload.js';
 import { hubPageAt, isHubPath } from '../hub-route.js';
 import { THEME_MOVE_STEPS, clearThemeMoveDraft, createThemeMoveSteps, readThemeMoveDraft, writeThemeMoveDraft } from './theme-move-steps.js';
@@ -412,30 +412,23 @@ watch(() => steps.toDraft(), draft => {
 }, { deep: true });
 
 // 2 段目からは、ほかの所へ移る前に聞く。テーマのページへ閉じるのは「中断」なので聞かない
-const blocker = {
-	leaves: (fullPath: string) => steps.state.step >= 1 && done.value == null && !(isHubPath(fullPath) && hubPageAt(fullPath)?.path === 'look/theme'),
+/** 2 段目より先で、まだ引き継いでいない */
+const midway = () => steps.state.step >= 1 && done.value == null;
+useLeaveBlocker({
+	pending: midway,
+	leaves: (fullPath: string) => midway() && !(isHubPath(fullPath) && hubPageAt(fullPath)?.path === 'look/theme'),
 	confirm: async () => {
 		const { canceled } = await os.confirm({ type: 'warning', title: copy.leaveTitle, text: copy.leaveText, okText: copy.leaveOk, cancelText: copy.leaveCancel });
 		return !canceled;
 	},
-};
-let removeBlocker: (() => void) | null = addLeaveBlocker(blocker);
+});
 
 // 2 段目からは、ページを閉じる・読み込み直すときもブラウザーに聞かせる
-useBeforeUnload(() => steps.state.step >= 1 && done.value == null);
+useBeforeUnload(midway);
 
-// 設定のページは RouterView の KeepAlive に残るので、外すときだけでなく隠れるときも、試すのをやめて聞くのをやめる
-function pause(): void {
-	removeBlocker?.();
-	removeBlocker = null;
-	stopTrying();
-}
-
-onDeactivated(pause);
-onBeforeUnmount(pause);
-onActivated(() => {
-	removeBlocker ??= addLeaveBlocker(blocker);
-});
+// 設定のページは RouterView の KeepAlive に残るので、外すときだけでなく隠れるときも、試すのをやめる
+onDeactivated(stopTrying);
+onBeforeUnmount(stopTrying);
 
 function close(): void {
 	closePanel();
