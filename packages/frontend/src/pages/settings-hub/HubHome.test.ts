@@ -129,6 +129,13 @@ test('theme notice follows the mock: a filled calendar tile, a heading, an icon-
 	window.localStorage.removeItem('themeMoveNoticeFolded');
 });
 
+test('the two plans stay side by side on a phone too, as in the mock', async () => {
+	const { readFileSync } = await import('node:fs');
+	const { resolve } = await import('node:path');
+	const source = readFileSync(resolve(process.cwd(), 'src/pages/settings-hub/HubHome.vue'), 'utf8');
+	expect(source).not.toMatch(/\.compare \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+});
+
 test('theme notice until moved', async () => {
 	const me = { email: 'a@example.test', emailVerified: true };
 	const { notices, root, onGo } = mount(me, true, 'on', false);

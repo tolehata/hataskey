@@ -128,6 +128,16 @@ describe('HATabo の会話のログ', () => {
 		for (const [, , except] of glass) expect(except).toContain('[data-hatabo-log] *');
 	});
 
+	test('compact fills the width it is given, so the turns start at the left edge of the settings box', async () => {
+		const { readFileSync } = await import('node:fs');
+		const { resolve } = await import('node:path');
+		const source = readFileSync(resolve(process.cwd(), 'src/hatabo/HataboLog.vue'), 'utf8');
+		// ページでは中央に置くが（margin: 0 auto）、設定の欄の格子の中では、内容の幅に縮んで中央に寄ってしまう
+		const compact = source.match(/^\.compact \{[^\n]*$/m)![0];
+		expect(compact).toContain('margin: 0;');
+		expect(compact).toContain('max-width: none;');
+	});
+
 	test('the page keeps loading older turns', async () => {
 		const c = conversation([line(1)]);
 		c.more.value = true;

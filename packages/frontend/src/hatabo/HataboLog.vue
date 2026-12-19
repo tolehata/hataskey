@@ -212,7 +212,7 @@ defineExpose({ focusReview });
 .report { flex-wrap: wrap; font-size: 13px; line-height: 1.65; margin-top: 8px; }
 .hint { color: var(--hl-sub); font-size: 14px; }
 /* 設定の欄の中。枠を付けず、依頼は右に寄せた吹き出し、答えはその下に置く */
-.compact { padding: 4px 0 8px; font-size: 13.5px; .turn { gap: 8px; margin-bottom: 14px; } .bubble { padding: 8px 14px; border: 0; border-radius: 18px 18px 5px 18px; line-height: 1.6; } .user { max-width: 80%; } }
+.compact { max-width: none; margin: 0; padding: 4px 0 8px; font-size: 13.5px; .turn { gap: 8px; margin-bottom: 14px; } .bubble { padding: 8px 14px; border: 0; border-radius: 18px 18px 5px 18px; line-height: 1.6; } .user { max-width: 80%; } }
 @container (max-width: 600px) { .stream:not(.compact) { padding-inline: 16px; } .turn { margin-bottom: 20px; } .actions button { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: no-preference) {
 	.stream[data-motion=true] .turn[data-arrive=true] .bubble, .stream[data-motion=true] .turn[data-arrive=true] .answers > * { animation: appear .26s cubic-bezier(.2,.8,.2,1); }

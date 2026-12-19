@@ -435,12 +435,6 @@ function skipAutoBackup(): void {
 	}
 }
 
-@include hub.phone {
-	.compare {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
 .categories {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
