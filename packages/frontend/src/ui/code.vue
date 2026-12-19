@@ -46,7 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="onHome && workspace && !current" type="button" class="_button" :class="$style.recover" @click="openModal('menu')">{{ copy.editMenu }}</button>
 		</div>
 	</main>
-	<div v-if="workspace?.showWidgets && (wide || drawer === 'widgets')" ref="right" :class="$style.right" :data-collapsed="rightCollapsed" :inert="drawer === 'menu'" tabindex="-1">
+	<div v-if="workspace?.showWidgets && (wide || drawer === 'widgets')" ref="right" :class="$style.right" :data-collapsed="wide && rightCollapsed" :inert="drawer === 'menu'" tabindex="-1">
 		<Hk3RightPane :mobile="!wide" :collapsible="wide" :collapsed="wide && rightCollapsed" @toggleCollapse="rightCollapsed = !rightCollapsed">
 			<template #close>
 				<button type="button" class="_button" :class="$style.close" :aria-label="i18n.ts.close" @click="closeDrawers"><X :size="18"/></button>
@@ -89,6 +89,8 @@ import type { PageMetadata } from '@/page.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { isHatagoesPath } from '@/utility/hatagoes-navigation.js';
+import { useHatagoesBarCollapse } from '@/utility/hatagoes-bar-collapse.js';
+import { rightWidgetsCollapsed as savedRightWidgetsCollapsed, setRightWidgetsCollapsed } from '@/utility/hatasaba-device-prefs.js';
 import { DI } from '@/di.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
 import { concrntPagePostContextKey } from '@/utility/concrnt/post-interceptor.js';
@@ -119,13 +121,14 @@ const widgetToggle = useTemplateRef('widgetToggle');
 const compact = ref(window.innerWidth < 880);
 const wide = ref(window.innerWidth >= 1120);
 const collapsed = ref(false);
-const rightCollapsed = ref(false);
 const drawer = ref<'menu' | 'widgets' | null>(null);
 const modal = ref<'menu' | 'threads' | null>(null);
 const path = computed(() => mainRouter.currentRef.value._parsedRoute.fullPath.split(/[?#]/, 1)[0]);
 // /hatask はメインルーターでは /hatagoes に変換される。専用バーのあるアプリ本体でだけ隠す。
 const hasAppHeader = computed(() => isHatagoesPath(path.value) || path.value === '/hatask');
 const incoming = shallowRef<ChatItem | null>(null);
+// 開閉は Hataskey UI の右のウィジェットバーと同じ端末の設定に残し、HataGoes では閉じて始める。
+const rightCollapsed = useHatagoesBarCollapse(hasAppHeader, () => savedRightWidgetsCollapsed.value, setRightWidgetsCollapsed);
 const onHome = computed(() => path.value === '/' || !!incoming.value);
 const choice = shallowRef<{ item: ChatItem; reply?: entities.Note } | null>(null);
 const draft = shallowRef<ChatItem | null>(null);
@@ -497,7 +500,8 @@ onBeforeUnmount(() => {
 	.header { padding-inline: 10px; gap: 2px; }
 }
 @media (min-width: 1120px) {
-	.right[data-collapsed='true'] { width: 46px; }
+	.right { --hk3-pane-width: 290px; }
+	.right[data-collapsed='true'] { overflow: visible; width: 0; border-left-width: 0; }
 }
 @media (max-width: 1119px) {
 	.right { position: absolute; inset: 0 0 0 auto; z-index: 3; width: min(360px, 92%); box-sizing: border-box; }
@@ -505,7 +509,7 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: no-preference) {
 	.root[data-motion='true'] {
 		.left { transition: margin-left .22s ease, transform .24s cubic-bezier(.2,.8,.2,1); }
-		.right { transition: width .22s ease; }
+		.right { transition: width .28s cubic-bezier(.22,1,.36,1); }
 	}
 	.fadeIn { animation: fade .18s ease; }
 	.fadeOut { animation: fade .14s ease reverse; }

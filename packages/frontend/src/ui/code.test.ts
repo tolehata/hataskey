@@ -13,6 +13,7 @@ import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
 import { editWorkspace, layoutError, workspace } from './chat/workspace.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
+import { rightWidgetsCollapsed, setRightWidgetsCollapsed } from '@/utility/hatasaba-device-prefs.js';
 
 const { access, post, postDirect, openInstanceMenu, openRoute, popupMenu, update, rename, remove } = vi.hoisted(() => ({
 	access: { isAdmin: false, isModerator: false, id: 'me', username: 'sora', policies: { canUseHatabo: true, chatAvailability: 'available' } },
@@ -83,7 +84,13 @@ vi.mock('@/utility/ios-viewport-recovery.js', () => ({ attachIOSViewportRecovery
 vi.mock('@/utility/hatask-recap-status.js', () => ({ hataskRecapScreenVisible: () => false, loadHataskRecapStatus: vi.fn() }));
 vi.mock('@/utility/hatask-recap-open.js', () => ({ openHataskRecap: vi.fn() }));
 vi.mock('@/components/MkLaunchPad.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/components/hataskey3/Hk3RightPane.vue', () => ({ default: () => h('div', { id: 'widgets' }) }));
+vi.mock('@/components/hataskey3/Hk3RightPane.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({
+		props: { mobile: Boolean, collapsible: Boolean, collapsed: Boolean }, emits: ['toggleCollapse'],
+		setup: (props, { emit }) => () => h('div', { id: 'widgets', 'data-can-collapse': props.collapsible, 'data-closed': props.collapsed, onClick: () => emit('toggleCollapse') }),
+	}) };
+});
 vi.mock('@/components/MkModalWindow.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({
@@ -629,6 +636,48 @@ describe('UI Cのサイドメニューと切り替え', () => {
 		await nextTick();
 		await nextTick();
 		expect(window.document.activeElement).toBe(collapse);
+	});
+
+	it('右のウィジェットの開閉は Hataskey UI と同じ設定に残し、HataGoes では閉じて始める', async () => {
+		setRightWidgetsCollapsed(false);
+		try {
+			await mount();
+			const closed = () => root.querySelector<HTMLElement>('#widgets')!.dataset.closed;
+			expect(closed()).toBe('false');
+			click('#widgets');
+			await nextTick();
+			expect(closed()).toBe('true');
+			expect(rightWidgetsCollapsed.value).toBe(true);
+			click('#widgets');
+			mainRouter.pushByPath('/hatagoes');
+			await nextTick();
+			expect(closed()).toBe('true');
+			click('#widgets');
+			await nextTick();
+			expect(closed()).toBe('false');
+			click('#widgets');
+			await nextTick();
+			expect(rightWidgetsCollapsed.value).toBe(false);
+			mainRouter.pushByPath('/');
+			await nextTick();
+			expect(closed()).toBe('false');
+		} finally {
+			setRightWidgetsCollapsed(false);
+		}
+	});
+
+	it('小さい画面の引き出しは、広い画面で閉じていても中身を出す', async () => {
+		setRightWidgetsCollapsed(true);
+		try {
+			await mount(360);
+			button(i18n.ts._hata._uiC.showWidgets)!.click();
+			await nextTick();
+			const pane = root.querySelector<HTMLElement>('#widgets')!;
+			expect(pane.dataset.canCollapse).toBe('false');
+			expect(pane.dataset.closed).toBe('false');
+		} finally {
+			setRightWidgetsCollapsed(false);
+		}
 	});
 
 	it('小さい画面では左右のメニューを同時に表示せず、Escで閉じてフォーカスを戻す', async () => {
