@@ -89,7 +89,8 @@ export type SettingDef<T = any> = {
 	/** false なら「初期値に戻す」を出さない */
 	resettable?: boolean;
 	/** kind が text か area の欄。maxLength は字数の上限、type は text の欄の種類 */
-	field?: { type?: 'text' | 'date' | 'email' | 'url'; maxLength?: number; placeholder?: string };
+	/** 欄の種類。number は range の min・max・step で受け、unit を欄の右に出す */
+	field?: { type?: 'text' | 'date' | 'email' | 'url' | 'number'; maxLength?: number; placeholder?: string; unit?: string };
 	/** kind: 'nav' の開いた先 */
 	panel?: () => Promise<Component>;
 };
