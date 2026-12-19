@@ -127,7 +127,9 @@ describe('検索と HATabo のボタン', () => {
 
 	test('the button alternates the HATabo face and the search icon', async () => {
 		await mount(HubSearchButton, { expanded: false });
-		expect(icons()).toEqual(['ti ti-message-chatbot', 'ti ti-search']);
+		// 顔は、欄と同じ HATabo のロゴ
+		expect(root.querySelector('[data-hub-glyph] [data-app="hatabo"]')).not.toBeNull();
+		expect(icons()).toEqual(['ti ti-search']);
 		expect(root.querySelector('[data-hub-glyph]')!.getAttribute('aria-hidden')).toBe('true');
 		expect(label()).toBe('検索と HATabo を開く');
 		unmount();

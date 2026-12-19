@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 >
 	<i v-if="expanded" class="ti ti-x" aria-hidden="true"></i>
 	<span v-else-if="hatabo" :class="$style.glyph" aria-hidden="true" data-hub-glyph>
-		<span><i class="ti ti-message-chatbot"></i></span>
+		<span><HataAppLogo app="hatabo" :size="24" :class="$style.face"/></span>
 		<span><i class="ti ti-search"></i></span>
 	</span>
 	<i v-else class="ti ti-search" aria-hidden="true"></i>
@@ -26,6 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed } from 'vue';
+import HataAppLogo from '@/components/HataAppLogo.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 
@@ -70,6 +71,10 @@ const label = computed(() => hatabo.value ? copy.open : copy.title);
 		translate: 0 110%;
 		animation-name: lens;
 	}
+}
+
+.face {
+	border-radius: 8px;
 }
 
 @keyframes face {
