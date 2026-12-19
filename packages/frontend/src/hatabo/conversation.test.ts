@@ -6,7 +6,7 @@
 import { webcrypto } from 'node:crypto';
 import type { Locale } from '../../../../locales/index.js';
 import { i18n } from '@/i18n.js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createApp } from 'vue';
 import { $i } from '@/i.js';
 import { HATAGOES_CATALOG } from '@/utility/hatagoes-catalog.js';
@@ -40,6 +40,9 @@ vi.mock('@/utility/hatask-recap-status.js', () => ({ hataskRecapScreenVisible: v
 vi.mock('@/utility/hatask-flower-image.js', () => ({ getHataskFlowerImageSource: () => '' }));
 vi.mock('@/utility/hataskey-timeline-availability.js', () => ({ isHataskeyTimelineAllowed: () => true }));
 const form = vi.hoisted(() => vi.fn(() => ({ dispose: vi.fn() })));
+// 新しい設定画面（ハブ）を使っているか。段階 6 までは、管理者が切り替えたときだけ
+const hub = vi.hoisted(() => ({ on: false }));
+vi.mock('@/utility/open-app-settings.js', async importOriginal => ({ ...await importOriginal<typeof import('@/utility/open-app-settings.js')>(), readHubMode: () => hub.on }));
 vi.mock('@/navbar.js', () => ({ navbarItemDef: {
 	drive: { title: 'ドライブ', to: '/my/drive' }, channels: { title: 'チャンネル', to: '/channels' },
 	lists: { title: 'リスト', to: '/my/lists', show: false },
@@ -1470,6 +1473,8 @@ describe('アプリ一覧の表示名からの起動', () => {
 
 describe('アプリの呼び出しと設定', () => {
 	it('アプリの依頼に当たらない「…をオンにして」だけを、設定の名前として探す', () => {
+		hub.on = true;
+		onTestFinished(() => { hub.on = false; });
 		const now = new Date();
 		const intentOf = (raw: string) => enrichRequest(parse(raw, null, now)[0], now).intent;
 		expect(intentOf('すりガラス効果をオンにして')).toMatchObject({ kind: 'setting', query: 'すりガラス効果', on: true });
@@ -1479,6 +1484,13 @@ describe('アプリの呼び出しと設定', () => {
 		expect(intentOf('お花の公開範囲をフォロワーにして').kind).toBe('flower');
 		expect(intentOf('返信ボタンを非表示にして').kind).toBe('displayOption');
 		expect(intentOf('ダークモードをオンにして').kind).toBe('look');
+		expect(intentOf('通知の設定を探して')).toMatchObject({ kind: 'settings', query: '通知' });
+	});
+	it('新しい設定画面を使っていない人には、設定の項目を変える道を使わない（行き先のリンクが設定のトップに戻されるため）', () => {
+		const now = new Date();
+		const intentOf = (raw: string) => enrichRequest(parse(raw, null, now)[0], now).intent;
+		expect(intentOf('すりガラス効果をオンにして').kind).not.toBe('setting');
+		expect(intentOf('動きを減らして').kind).not.toBe('setting');
 		expect(intentOf('通知の設定を探して')).toMatchObject({ kind: 'settings', query: '通知' });
 	});
 	const pins = ['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal'];
