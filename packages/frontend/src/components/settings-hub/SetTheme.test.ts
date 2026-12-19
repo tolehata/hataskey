@@ -119,6 +119,18 @@ describe('外観 › テーマ', () => {
 		expect(sakura.getAttribute('aria-checked')).toBe('true');
 	});
 
+	test('the pencil opens the customize panel from the current theme', async () => {
+		themeSource.value = 'hataskey';
+		prefer.commit('lightTheme', (await import('@/theme/hata-builtin-themes.js')).hataBuiltinTheme('sakura'));
+		await mount();
+		const pencil = item('themeLight')!.querySelector<HTMLButtonElement>('[data-theme-customize]')!;
+		expect(pencil.getAttribute('aria-label')).toContain('をもとにカスタマイズ');
+		pencil.click();
+		expect(openPanel).toHaveBeenCalledTimes(1);
+		expect(openPanel.mock.calls[0][0].key).toBe('themeMake');
+		expect(openPanel.mock.calls[0][1]).toEqual({ from: 'hata-sakura' });
+	});
+
 	test('追加したテーマが無ければ、無いと書く', async () => {
 		themeSource.value = 'user';
 		await mount();

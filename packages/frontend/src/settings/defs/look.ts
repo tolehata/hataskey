@@ -13,7 +13,7 @@ import { pref, prefNot, prefPair } from '../stores.js';
 import { applyTextLook, saveFontSize } from '../text-look.js';
 import { withCaution } from '../caution.js';
 import { panel, setting, words } from './define.js';
-import type { PrefKey, SettingDef, SettingRunContext, SettingStore } from '../types.js';
+import type { PrefKey, SettingDef, SettingStore } from '../types.js';
 import type { DefaultValues } from '@/preferences/manager.js';
 import type { HataFontId } from '@/scripts/hata-font-manager.js';
 import type { Theme } from '@/theme.js';
@@ -84,10 +84,6 @@ const themeSourceStore = local<ThemeSource>({
 	initial: 'hataskey',
 });
 
-async function openPath(path: string, context?: SettingRunContext): Promise<void> {
-	(context?.router ?? (await import('@/router.js')).mainRouter).pushByPath(path);
-}
-
 const themeSync = prefSync('themes');
 
 const theme: SettingDef[] = [
@@ -130,9 +126,10 @@ const theme: SettingDef[] = [
 		aliases: words(themeCopy._aliases.readableFix, 'contrast readable'),
 	}),
 	setting({
-		key: 'themeMake', page: 'look/theme', label: themeCopy.make, kind: 'action', store: null, resettable: false,
-		aliases: words(themeCopy._aliases.make, i18n.ts._theme.make, 'theme editor make'),
-		run: context => openPath('/theme-editor', context),
+		// 以前の作成ツール（/theme-editor）は道筋だけ残し、ここからは新しいカスタマイズを開く
+		key: 'themeMake', page: 'look/theme', label: themeCopy.make, kind: 'nav', store: null, resettable: false,
+		aliases: words(themeCopy._aliases.make, i18n.ts._theme.make, 'theme editor make customize'),
+		panel: panel(() => import('@/pages/settings-hub/panels/ThemeMakePanel.vue')),
 	}),
 	setting({
 		key: 'themeInstall', page: 'look/theme', label: themeCopy.install, kind: 'nav', store: null,

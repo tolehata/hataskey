@@ -63632,6 +63632,284 @@ export interface Locale extends ILocale {
                  */
                 "noAdded": string;
                 "_make": {
+                    /**
+                     * {name}をもとにカスタマイズ
+                     */
+                    "customizeFrom": ParameterizedString<"name">;
+                    /**
+                     * {name} カスタム
+                     */
+                    "customName": ParameterizedString<"name">;
+                    /**
+                     * マイテーマ
+                     */
+                    "defaultName": string;
+                    /**
+                     * テーマの名前
+                     */
+                    "name": string;
+                    /**
+                     * 画面全体で確認
+                     */
+                    "tryOn": string;
+                    /**
+                     * 元に戻す
+                     */
+                    "undo": string;
+                    /**
+                     * やり直す
+                     */
+                    "redo": string;
+                    /**
+                     * テーマコードを編集
+                     */
+                    "code": string;
+                    /**
+                     * テーマコードをコピー
+                     */
+                    "copyCode": string;
+                    /**
+                     * テーマファイルを保存
+                     */
+                    "download": string;
+                    /**
+                     * 保存して使用
+                     */
+                    "save": string;
+                    /**
+                     * プレビューの画面
+                     */
+                    "scenes": string;
+                    /**
+                     * タイムライン
+                     */
+                    "sceneTimeline": string;
+                    /**
+                     * Misskey UI
+                     */
+                    "sceneMisskey": string;
+                    /**
+                     * Hatask
+                     */
+                    "sceneHatask": string;
+                    /**
+                     * プレビューの端末
+                     */
+                    "devices": string;
+                    /**
+                     * PC
+                     */
+                    "devicePc": string;
+                    /**
+                     * スマートフォン
+                     */
+                    "devicePhone": string;
+                    /**
+                     * プレビューを押すと、そこに使われている色を選べます
+                     */
+                    "sampleHint": string;
+                    /**
+                     * テーマコード
+                     */
+                    "codeTitle": string;
+                    /**
+                     * 説明
+                     */
+                    "desc": string;
+                    /**
+                     * コードを反映
+                     */
+                    "codeUse": string;
+                    /**
+                     * テーマコードの{line}行目を読み込めません
+                     */
+                    "errSyntax": ParameterizedString<"line">;
+                    /**
+                     * テーマファイルの形式ではありません
+                     */
+                    "errFormat": string;
+                    /**
+                     * ファイルが大きすぎます
+                     */
+                    "errTooLarge": string;
+                    /**
+                     * 色
+                     */
+                    "colors": string;
+                    /**
+                     * 細かい色
+                     */
+                    "more": string;
+                    /**
+                     * 自動
+                     */
+                    "auto": string;
+                    /**
+                     * 読みやすさ
+                     */
+                    "readability": string;
+                    /**
+                     * 調整
+                     */
+                    "fix": string;
+                    /**
+                     * {name}：読みやすい（{ratio}）
+                     */
+                    "readable": ParameterizedString<"name" | "ratio">;
+                    /**
+                     * {name}：読みにくい（{ratio}）
+                     */
+                    "hard": ParameterizedString<"name" | "ratio">;
+                    /**
+                     * 背景の模様
+                     */
+                    "pattern": string;
+                    /**
+                     * もとにするテーマ
+                     */
+                    "base": string;
+                    /**
+                     * 「{name}」を上書きしますか？
+                     */
+                    "overwriteTitle": ParameterizedString<"name">;
+                    /**
+                     * 上書き
+                     */
+                    "overwrite": string;
+                    /**
+                     * 別の名前で保存
+                     */
+                    "saveAs": string;
+                    /**
+                     * 保存しました
+                     */
+                    "saved": string;
+                    /**
+                     * 追加しました
+                     */
+                    "added": string;
+                    "_colors": {
+                        /**
+                         * 背景
+                         */
+                        "bg": string;
+                        /**
+                         * パネル
+                         */
+                        "panel": string;
+                        /**
+                         * 文字
+                         */
+                        "text": string;
+                        /**
+                         * アクセント
+                         */
+                        "accent": string;
+                        /**
+                         * ボタンの背景
+                         */
+                        "panel2": string;
+                        /**
+                         * 区切り線
+                         */
+                        "line": string;
+                        /**
+                         * 枠線
+                         */
+                        "line2": string;
+                        /**
+                         * 補助の文字
+                         */
+                        "sub": string;
+                        /**
+                         * 薄い文字
+                         */
+                        "muted": string;
+                        /**
+                         * アクセントの上の文字
+                         */
+                        "onAccent": string;
+                        /**
+                         * 選択中の背景
+                         */
+                        "accentSoft": string;
+                        /**
+                         * リンク
+                         */
+                        "link": string;
+                        /**
+                         * メンション
+                         */
+                        "mention": string;
+                        /**
+                         * ハッシュタグ
+                         */
+                        "hashtag": string;
+                        /**
+                         * リノート
+                         */
+                        "renote": string;
+                        /**
+                         * 成功
+                         */
+                        "success": string;
+                        /**
+                         * 警告
+                         */
+                        "warn": string;
+                        /**
+                         * エラー
+                         */
+                        "error": string;
+                    };
+                    "_read": {
+                        /**
+                         * 文字
+                         */
+                        "text": string;
+                        /**
+                         * 補助
+                         */
+                        "sub": string;
+                        /**
+                         * 薄い文字
+                         */
+                        "muted": string;
+                        /**
+                         * アクセント
+                         */
+                        "accent": string;
+                        /**
+                         * ボタン
+                         */
+                        "onAccent": string;
+                    };
+                    "_patterns": {
+                        /**
+                         * なし
+                         */
+                        "none": string;
+                        /**
+                         * にじみ
+                         */
+                        "blend": string;
+                        /**
+                         * 方眼
+                         */
+                        "grid": string;
+                        /**
+                         * 罫線
+                         */
+                        "rule": string;
+                        /**
+                         * ドット
+                         */
+                        "dots": string;
+                        /**
+                         * 雪
+                         */
+                        "snow": string;
+                    };
                     "_sample": {
                         /**
                          * 買い物のメモを作る

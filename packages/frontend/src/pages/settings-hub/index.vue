@@ -223,8 +223,9 @@ function pathOf(path: string, open?: string): string {
 	return hubPath(...path.split('/') as [string, string], open);
 }
 
-provide(openPanelKey, def => {
-	if (page.value != null) hubPanel.open(pathOf(page.value.path, def.key));
+provide(openPanelKey, (def, query) => {
+	const extra = query == null ? '' : Object.entries(query).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('');
+	if (page.value != null) hubPanel.open(pathOf(page.value.path, def.key) + extra);
 });
 
 function closePanel(): void {

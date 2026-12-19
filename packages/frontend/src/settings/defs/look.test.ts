@@ -162,6 +162,13 @@ describe('テーマ', () => {
 		expect(prefer.s.themes.map(t => t.id)).toContain('moved-other-dark');
 	});
 
+	test('themeMake opens the panel', () => {
+		const make = def('themeMake');
+		expect(make.kind).toBe('nav');
+		expect(make.panel).toBeTypeOf('function');
+		expect(make.run).toBeUndefined();
+	});
+
 	test('move card only before moving', () => {
 		expect(isSettingShown(def('themeMove'))).toBe(true);
 		themeMoved.value = true;

@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i v-if="icon" :class="icon" aria-hidden="true"></i>
 		<span>{{ label ?? def.label }}</span>
 		<em :class="$style.now">{{ current.name }}</em>
+		<button v-if="make != null && !disabled" type="button" class="_button" :class="$style.make" :aria-label="customizeLabel" :title="customizeLabel" data-theme-customize @click="customize"><i class="ti ti-pencil" aria-hidden="true"></i></button>
 	</h3>
 	<div v-if="themes.length > 0" role="radiogroup" :aria-label="def.label" :class="$style.list" @keydown="onKeydown">
 		<button
@@ -36,12 +37,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, inject } from 'vue';
 import SetRowTools from './SetRowTools.vue';
+import { openPanelKey } from './open-panel.js';
 import type { SettingDef } from '@/settings/types.js';
 import type { Theme } from '@/theme.js';
 import MkThemePreview from '@/components/MkThemePreview.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { settingChangerKey } from '@/settings/change.js';
+import { settingDefs } from '@/settings/catalog.js';
 import { themeSource, themesOf } from '@/settings/theme-source.js';
 import { getBuiltinThemesRef } from '@/theme.js';
 import { effectiveTheme } from '@/theme/theme-defaults.js';
@@ -64,6 +67,15 @@ const current = computed(() => effectiveTheme(scheme.value, { safeMode: false, m
 const selected = computed(() => themes.value.findIndex(theme => theme.id === current.value.id));
 const tabStop = computed(() => Math.max(0, selected.value));
 const disabled = computed(() => props.def.enabled?.() === false);
+
+const openPanel = inject(openPanelKey, null);
+const make = computed(() => (openPanel == null ? null : settingDefs.get('themeMake') ?? null));
+const customizeLabel = computed(() => i18n.tsx._hata._settingsHub._theme._make.customizeFrom({ name: current.value.name }));
+
+/** 今のテーマをもとに、カスタマイズを開く */
+function customize(): void {
+	if (make.value != null) openPanel?.(make.value, { from: current.value.id });
+}
 
 function choose(index: number): void {
 	void changer.change(props.def, themes.value[index]);
@@ -103,6 +115,27 @@ function onKeydown(ev: KeyboardEvent): void {
 	margin: 0;
 	font-size: 13.5px;
 	font-weight: 700;
+}
+
+.make {
+	@include hub.control;
+
+	flex: none;
+	align-self: center;
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	margin: -6px 0;
+	border-radius: 10px;
+	color: var(--hl-sub);
+	font-size: 16px;
+
+	@include hub.hover {
+		&:hover {
+			background: var(--hl-panel2);
+		}
+	}
 }
 
 .now {
