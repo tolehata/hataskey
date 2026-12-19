@@ -63633,6 +63633,26 @@ export interface Locale extends ILocale {
                 "noAdded": string;
                 "_make": {
                     /**
+                     * 編集中のテーマから移動しますか？
+                     */
+                    "leaveTitle": string;
+                    /**
+                     * 変更はまだ保存されていません。
+                     */
+                    "leaveText": string;
+                    /**
+                     * 保存せずに移動
+                     */
+                    "leaveDiscard": string;
+                    /**
+                     * 編集を続ける
+                     */
+                    "leaveKeep": string;
+                    /**
+                     * 前回の編集を復元しました
+                     */
+                    "restored": string;
+                    /**
                      * {name}をもとにカスタマイズ
                      */
                     "customizeFrom": ParameterizedString<"name">;

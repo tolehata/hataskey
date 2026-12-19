@@ -257,4 +257,18 @@ describe('テーマの引き継ぎ', () => {
 		await click('[data-move-back]');
 		expect($('[data-pick="rakugaki"]')!.getAttribute('aria-checked')).toBe('true');
 	});
+
+	test('beforeunload from step 2', async () => {
+		const unload = () => {
+			const ev = new window.Event('beforeunload', { cancelable: true });
+			window.dispatchEvent(ev);
+			return ev.defaultPrevented;
+		};
+		await mount();
+		expect(unload()).toBe(false);
+		await click('[data-move-next]');
+		expect(unload()).toBe(true);
+		unmount();
+		expect(unload()).toBe(false);
+	});
 });

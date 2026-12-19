@@ -198,6 +198,7 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'hataLookVars': { excluded: 'Version and cache of the app' },
 	// 旗鯖fork(2026-12-19): テーマの引き継ぎのウィザードの途中で選んだ内容。続きから再開するための下書き
 	'themeMoveDraft': { excluded: 'Draft of the theme move wizard, not a setting' },
+	'themeMakeDraft': { excluded: 'Draft of the theme customize panel, not a setting' },
 	'lastEmojisFetchedAt': { excluded: 'Version and cache of the app' },
 	'emojis': { excluded: 'Version and cache of the app' },
 	'preferences': { excluded: 'Version and cache of the app' },

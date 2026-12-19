@@ -16334,6 +16334,11 @@ _hata:
       sync: "Sync added themes across devices"
       noAdded: "No themes added"
       _make:
+        leaveTitle: "Leave the theme you are editing?"
+        leaveText: "Your changes have not been saved yet."
+        leaveDiscard: "Leave without saving"
+        leaveKeep: "Keep editing"
+        restored: "Restored your last edit"
         customizeFrom: "Customize based on {name}"
         customName: "{name} custom"
         defaultName: "My theme"

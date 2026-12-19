@@ -15780,6 +15780,11 @@ _hata:
       sync: "在设备间同步已添加的主题"
       noAdded: "没有已添加的主题"
       _make:
+        leaveTitle: "要离开正在编辑的主题吗？"
+        leaveText: "更改尚未保存。"
+        leaveDiscard: "不保存并离开"
+        leaveKeep: "继续编辑"
+        restored: "已恢复上次的编辑"
         customizeFrom: "以{name}为基础自定义"
         customName: "{name} 自定义"
         defaultName: "我的主题"

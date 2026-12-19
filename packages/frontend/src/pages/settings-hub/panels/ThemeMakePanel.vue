@@ -108,13 +108,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import ThemeSampleFrame from '../sample-frame/ThemeSampleFrame.vue';
 import type { SampleDevice, SampleSceneId } from '../sample-frame/scenes/index.js';
-import { themeMakeQuery } from './theme-make-route.js';
+import { isThemeMakePath, themeMakeQuery } from './theme-make-route.js';
+import { clearThemeMakeDraft, readThemeMakeDraft, writeThemeMakeDraft } from './theme-make-draft.js';
+import { addLeaveBlocker } from '../leave-blockers.js';
+import { useBeforeUnload } from '../use-before-unload.js';
 import type { Theme } from '@/theme.js';
 import type { HataLookPattern, HataTheme } from '@/theme/hata-theme.js';
 import type { EditKey, ReadabilityCheck, ThemeEdit } from '@/theme/theme-edit.js';
 import MkThemePreview from '@/components/MkThemePreview.vue';
+import SetLeaveDialog from '@/components/settings-hub/SetLeaveDialog.vue';
+import type { LeaveAnswer } from '@/components/settings-hub/SetLeaveDialog.vue';
 import ThemeColorPicker from '@/components/settings-hub/ThemeColorPicker.vue';
 import { closePanelKey } from '@/components/settings-hub/open-panel.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
@@ -158,6 +164,12 @@ const router = useRouter();
 const phone = window.matchMedia?.('(max-width: 699px)').matches ?? false;
 
 const edit = shallowRef<ThemeEdit | null>(null);
+/** 保存した・開いたときの中身。これと違えば、未保存の変更がある */
+const clean = ref<string | null>(null);
+/** 下書きを、どこから始めた編集かで分ける（?edit= の自分のテーマか、もとにしたテーマ） */
+let entry = '';
+const snap = (e: ThemeEdit) => JSON.stringify(e);
+const dirty = computed(() => edit.value != null && clean.value != null && snap(edit.value) !== clean.value);
 /** もとにしたテーマ（もとにするテーマの並びの先頭に出す） */
 const origin = shallowRef<Theme | null>(null);
 const history = createEditHistory();
@@ -198,7 +210,17 @@ async function begin(): Promise<void> {
 	const own = q.edit != null ? prefer.s.themes.find(t => t.id === q.edit) ?? null : null;
 	const source = own ?? (q.from != null ? await findTheme(q.from) : null) ?? currentOf(displayScheme());
 	origin.value = source;
-	edit.value = startEdit(source, { own: own != null, fix: prefer.s.themeReadableFix, customName: customNameOf(source) });
+	const start = startEdit(source, { own: own != null, fix: prefer.s.themeReadableFix, customName: customNameOf(source) });
+	clean.value = snap(start);
+	entry = q.edit != null ? `edit:${q.edit}` : `from:${source.id}`;
+	// 同じアカウントで、同じテーマから始めた下書きがあれば、続きから始める
+	const draft = $i != null ? readThemeMakeDraft($i.id) : null;
+	if (draft != null && draft.entry === entry && snap(draft.edit) !== clean.value) {
+		edit.value = draft.edit;
+		os.toast(copy.restored);
+		return;
+	}
+	edit.value = start;
 }
 
 void begin();
@@ -382,13 +404,97 @@ function stopTrying(): void {
 // 設定のページは KeepAlive に残るので、外すときだけでなく隠れるときも、試すのをやめる
 onDeactivated(stopTrying);
 onBeforeUnmount(stopTrying);
-onActivated(() => {});
+// #endregion
+
+// #region 下書きと、離れる前の確認
+let draftTimer: number | null = null;
+
+function cancelDraft(): void {
+	if (draftTimer != null) window.clearTimeout(draftTimer);
+	draftTimer = null;
+}
+
+// 変更のたびに 0.5 秒まとめて、端末に控える。最初と同じ中身に戻したら消す
+watch(edit, () => {
+	cancelDraft();
+	draftTimer = window.setTimeout(() => {
+		draftTimer = null;
+		if (edit.value == null || $i == null) return;
+		if (dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
+		else clearThemeMakeDraft();
+	}, 500);
+});
+
+/** 保存したか、保存せずに離れると決めた。もう聞かず、下書きも消す */
+function settle(): void {
+	cancelDraft();
+	clearThemeMakeDraft();
+	if (edit.value != null) clean.value = snap(edit.value);
+}
+
+function askLeave(): Promise<LeaveAnswer> {
+	return new Promise(resolve => {
+		const { dispose } = os.popup(SetLeaveDialog, {
+			title: copy.leaveTitle,
+			text: copy.leaveText,
+			theme: built.value,
+			saveText: copy.save,
+			discardText: copy.leaveDiscard,
+			keepText: copy.leaveKeep,
+		}, {
+			done: resolve,
+			closed: () => dispose(),
+		});
+	});
+}
+
+// 未保存の変更があるまま、カスタマイズのパネルの外へ移るときに聞く
+const blocker = {
+	leaves: (fullPath: string) => dirty.value && !isThemeMakePath(fullPath),
+	confirm: async () => {
+		const answer = await askLeave();
+		if (answer === 'save') return persist();
+		if (answer === 'discard') {
+			settle();
+			stopTrying();
+			return true;
+		}
+		return false;
+	},
+};
+let removeBlocker: (() => void) | null = addLeaveBlocker(blocker);
+
+useBeforeUnload(() => dirty.value);
+
+// 設定のページは KeepAlive に残るので、隠れている間は聞かない
+onDeactivated(() => {
+	removeBlocker?.();
+	removeBlocker = null;
+});
+onBeforeUnmount(() => {
+	removeBlocker?.();
+	removeBlocker = null;
+	// 書きかけの下書きは、外す前に書いておく
+	if (draftTimer != null && edit.value != null && $i != null && dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
+	cancelDraft();
+});
+onActivated(() => {
+	removeBlocker ??= addLeaveBlocker(blocker);
+});
 // #endregion
 
 // #region 保存
 async function save(): Promise<void> {
-	if (saving.value || edit.value == null) return;
-	if (edit.value.codeDraft != null && !useCode()) return;
+	if (await persist()) closePanel();
+}
+
+/** 保存して使う。保存しなかった（コードが読めない・キャンセル）ときは false */
+async function persist(): Promise<boolean> {
+	if (saving.value || edit.value == null) return false;
+	if (edit.value.codeDraft != null && !useCode()) {
+		codeOpen.value = true;
+		return false;
+	}
 	const e = named(edit.value);
 	let target: 'new' | 'overwrite' = 'new';
 	if (e.id != null) {
@@ -401,7 +507,7 @@ async function save(): Promise<void> {
 				{ value: 'cancel', text: i18n.ts.cancel },
 			],
 		});
-		if (canceled || result === 'cancel') return;
+		if (canceled || result === 'cancel') return false;
 		if (result === 'overwrite') target = 'overwrite';
 	}
 	saving.value = true;
@@ -411,8 +517,9 @@ async function save(): Promise<void> {
 		if (target === 'overwrite') commitSchemeTheme(side, await overwriteTheme(theme));
 		else await saveNewTheme(theme, side);
 		stopTrying();
+		settle();
 		os.toast(side === displayScheme() ? copy.saved : copy.added);
-		closePanel();
+		return true;
 	} finally {
 		saving.value = false;
 	}

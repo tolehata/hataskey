@@ -14,14 +14,20 @@ const mocks = vi.hoisted(() => ({
 	confirm: vi.fn(async (_opts: Record<string, unknown>) => ({ canceled: true })),
 	actions: vi.fn(async (_opts: Record<string, unknown>): Promise<{ canceled: boolean; result?: string }> => ({ canceled: true })),
 	toast: vi.fn(),
+	leaveAnswer: { value: 'keep' as 'save' | 'discard' | 'keep' },
+	popup: vi.fn((_c: unknown, _props: Record<string, unknown>, events: { done?: (r: string) => void }) => {
+		queueMicrotask(() => events.done?.(mocks.leaveAnswer.value));
+		return { dispose: () => {} };
+	}),
 	path: { value: '/settings/look/theme?open=themeMake' },
 	copy: vi.fn(),
 }));
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), confirm: mocks.confirm, actions: mocks.actions, toast: mocks.toast, select: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), confirm: mocks.confirm, actions: mocks.actions, toast: mocks.toast, popup: mocks.popup, select: vi.fn(), popupMenu: vi.fn() }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'u1', username: 'me' } }));
+vi.mock('@/components/settings-hub/SetLeaveDialog.vue', () => ({ default: { name: 'SetLeaveDialog' } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: mocks.copy }));
 vi.mock('@/utility/reload-suggest.js', () => ({ suggestReload: vi.fn() }));
@@ -44,6 +50,7 @@ const { themeMovedTrial } = await import('@/theme/theme-moved.js');
 const { hataBuiltinTheme } = await import('@/theme/hata-builtin-themes.js');
 const { store } = await import('@/store.js');
 const { themeMakeOpenFrom } = await import('./theme-make-route.js');
+const { leaveBlockersFor } = await import('../leave-blockers.js');
 
 const fixture = createPreferFixture();
 let prefer: PreferencesManager;
@@ -92,6 +99,18 @@ async function typeInto(sel: string, text: string): Promise<void> {
 	await settle();
 }
 
+/** アクセントを見本の色の 1 つに替える */
+async function changeAccent(): Promise<string> {
+	await click('[data-chip="accent"]');
+	const swatch = [...root.querySelectorAll<HTMLButtonElement>('[data-make-picker] [aria-pressed]')].find(b => b.getAttribute('aria-pressed') === 'false')!;
+	swatch.click();
+	await settle();
+	return swatch.getAttribute('aria-label')!;
+}
+
+const blockers = () => leaveBlockersFor('/settings/timeline');
+const draftWait = () => new Promise(resolve => window.setTimeout(resolve, 600));
+
 const frameVar = (name: string) => frameDoc.documentElement.style.getPropertyValue(name);
 const snapshot = () => JSON.stringify({ themes: prefer.s.themes, lightTheme: prefer.s.lightTheme, darkTheme: prefer.s.darkTheme });
 
@@ -104,7 +123,8 @@ beforeEach(async () => {
 	window.localStorage.clear();
 	store.s.darkMode = false;
 	themeMovedTrial.value = null;
-	for (const mock of [mocks.api, mocks.confirm, mocks.actions, mocks.toast, mocks.copy, closePanel]) mock.mockClear();
+	for (const mock of [mocks.api, mocks.confirm, mocks.actions, mocks.toast, mocks.copy, mocks.popup, closePanel]) mock.mockClear();
+	mocks.leaveAnswer.value = 'keep';
 	mocks.actions.mockImplementation(async () => ({ canceled: true }));
 	frameDoc = window.document.implementation.createHTMLDocument('');
 	vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockImplementation(() => frameDoc);
@@ -212,5 +232,107 @@ describe('テーマのカスタマイズ', () => {
 		expect(frameVar('--hl-accent')).toBe(sakura.hataLook.tokens.accent);
 		await click('[data-make-save]');
 		expect(prefer.s.themes).toHaveLength(0);
+	});
+
+	test('asks once before leaving with unsaved changes', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		expect(blockers()).toHaveLength(0);
+		await changeAccent();
+		expect(blockers()).toHaveLength(1);
+		// 同じパネルの中（道筋の値だけが違う）なら聞かない
+		expect(leaveBlockersFor(themeMakeOpenFrom(night.id, false))).toHaveLength(0);
+		expect(await blockers()[0].confirm()).toBe(false);
+		expect(mocks.popup).toHaveBeenCalledTimes(1);
+		const props = mocks.popup.mock.calls[0][1];
+		expect(props.title).toBe('編集中のテーマから移動しますか？');
+		expect(props.text).toBe('変更はまだ保存されていません。');
+		expect((props.theme as { name: string }).name).toContain(sakura.name);
+		expect(props.saveText).toBe('保存して使用');
+		expect(props.discardText).toBe('保存せずに移動');
+		expect(props.keepText).toBe('編集を続ける');
+		mocks.leaveAnswer.value = 'discard';
+		expect(await blockers()[0].confirm()).toBe(true);
+		expect(prefer.s.themes).toHaveLength(0);
+	});
+
+	test('save and leave saves the theme', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await changeAccent();
+		mocks.leaveAnswer.value = 'save';
+		expect(await blockers()[0].confirm()).toBe(true);
+		expect(prefer.s.themes).toHaveLength(1);
+		expect(closePanel).not.toHaveBeenCalled();
+		expect(blockers()).toHaveLength(0);
+	});
+
+	test('no question when clean, reverted or just saved', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		expect(blockers()).toHaveLength(0);
+		await changeAccent();
+		await click('[data-make-undo]');
+		expect(blockers()).toHaveLength(0);
+		await changeAccent();
+		await click('[data-make-save]');
+		expect(blockers()).toHaveLength(0);
+	});
+
+	test('save and leave fails on broken code', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await click('[data-make-code]');
+		await typeInto('[data-make-code-text]', '{ broken');
+		mocks.leaveAnswer.value = 'save';
+		expect(await blockers()[0].confirm()).toBe(false);
+		await settle();
+		expect($('[role="alert"]')).not.toBeNull();
+		expect(prefer.s.themes).toHaveLength(0);
+	});
+
+	test('restores the draft after a failed confirm', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		const color = await changeAccent();
+		await typeInto('[data-make-name]', '下書きの桜');
+		await draftWait();
+		unmount();
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		expect($<HTMLInputElement>('[data-make-name]')!.value).toBe('下書きの桜');
+		expect(frameVar('--hl-accent')).toBe(color);
+		expect(mocks.toast).toHaveBeenCalledWith('前回の編集を復元しました');
+		expect(blockers()).toHaveLength(1);
+		// ほかのアカウントの下書きは使わない
+		unmount();
+		const raw = JSON.parse(window.localStorage.getItem('themeMakeDraft')!);
+		window.localStorage.setItem('themeMakeDraft', JSON.stringify({ ...raw, userId: 'someone-else' }));
+		mocks.toast.mockClear();
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		expect($<HTMLInputElement>('[data-make-name]')!.value).not.toBe('下書きの桜');
+		expect(mocks.toast).not.toHaveBeenCalled();
+	});
+
+	test('the draft is cleared when reverted or saved', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await changeAccent();
+		await draftWait();
+		expect(window.localStorage.getItem('themeMakeDraft')).not.toBeNull();
+		await click('[data-make-undo]');
+		await draftWait();
+		expect(window.localStorage.getItem('themeMakeDraft')).toBeNull();
+		await changeAccent();
+		await draftWait();
+		await click('[data-make-save]');
+		expect(window.localStorage.getItem('themeMakeDraft')).toBeNull();
+	});
+
+	test('beforeunload only while unsaved', async () => {
+		const unload = () => {
+			const ev = new window.Event('beforeunload', { cancelable: true });
+			window.dispatchEvent(ev);
+			return ev.defaultPrevented;
+		};
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		expect(unload()).toBe(false);
+		await changeAccent();
+		expect(unload()).toBe(true);
+		unmount();
+		expect(unload()).toBe(false);
 	});
 });

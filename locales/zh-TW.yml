@@ -15867,6 +15867,11 @@ _hata:
       sync: "在裝置間同步已新增的主題"
       noAdded: "沒有已新增的主題"
       _make:
+        leaveTitle: "要離開正在編輯的主題嗎？"
+        leaveText: "變更尚未儲存。"
+        leaveDiscard: "不儲存並離開"
+        leaveKeep: "繼續編輯"
+        restored: "已還原上次的編輯"
         customizeFrom: "以{name}為基礎自訂"
         customName: "{name} 自訂"
         defaultName: "我的主題"

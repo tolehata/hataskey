@@ -16485,6 +16485,11 @@ _hata:
       sync: "追加したテーマを端末間で同期"
       noAdded: "追加したテーマはありません"
       _make:
+        leaveTitle: "編集中のテーマから移動しますか？"
+        leaveText: "変更はまだ保存されていません。"
+        leaveDiscard: "保存せずに移動"
+        leaveKeep: "編集を続ける"
+        restored: "前回の編集を復元しました"
         customizeFrom: "{name}をもとにカスタマイズ"
         customName: "{name} カスタム"
         defaultName: "マイテーマ"
