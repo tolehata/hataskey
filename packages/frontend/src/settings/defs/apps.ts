@@ -5,7 +5,7 @@
 
 import { hataskExportReminderStore, hataskValue } from '../notify-stores.js';
 import { isStoreReady } from '../async-store.js';
-import { setting, words } from './define.js';
+import { panel, setting, words } from './define.js';
 import type { SettingDef, SettingStore } from '../types.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -70,6 +70,11 @@ const hataskDefs: SettingDef[] = [
 		when: () => isStoreReady(zoneStore) && savedHataskZone() !== getHataskDeviceTimeZone(),
 		aliases: words(aliases.hatask, 'hatask time zone reminder device'),
 		run: () => zoneStore.set(getHataskDeviceTimeZone()),
+	}),
+	setting({
+		key: 'htExport', page: hataskPage, label: items.htExport, kind: 'nav', store: null, origin: 'hataskey',
+		aliases: words(aliases.hatask, 'hatask export import backup json'),
+		panel: panel(() => import('@/pages/settings-hub/panels/HataskDataPanel.vue')),
 	}),
 	setting<boolean>({
 		key: 'htExportRemind', page: hataskPage, label: items.htExportRemind, kind: 'switch', origin: 'hataskey',

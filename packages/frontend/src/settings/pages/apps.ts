@@ -81,6 +81,8 @@ const hatask: SettingPage = {
 	}, {
 		title: copy._groups.data,
 		rows: [{
+			as: 'links', items: [{ key: 'htExport', icon: 'ti ti-file-export' }],
+		}, {
 			as: 'tiles', items: [{ key: 'htExportRemind', icon: 'ti ti-bell', label: short.htExportRemind }],
 		}, {
 			as: 'links', items: [{ key: 'htTz', icon: 'ti ti-world', label: short.htTz, value: () => formatHataskTimeZone(savedHataskZone()) }],

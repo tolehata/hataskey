@@ -16608,6 +16608,7 @@ _hata:
         htAnim: "Hatask 的動畫"
         htTz: "將提醒時間的基準設為此裝置"
         htExportRemind: "匯出提醒"
+        htExport: "匯出與匯入"
       _short:
         moodReview: "回顧"
         moodAvg: "平均與趨勢"
@@ -16621,6 +16622,8 @@ _hata:
         htTz: "提醒時間的基準與此裝置的地區不同。如因旅行或搬家而改變了地區，請調整為一致。"
       _aliases:
         hatask: "Hatask/行程/待辦/行事曆"
+      _transfer:
+        planner: "行程與待辦"
     _data:
       title: "雲端硬碟和資料"
       _pages:

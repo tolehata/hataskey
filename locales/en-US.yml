@@ -17075,6 +17075,7 @@ _hata:
         htAnim: "Hatask animations"
         htTz: "Match the reminder time zone to this device"
         htExportRemind: "Export reminder"
+        htExport: "Export and import"
       _short:
         moodReview: "Review"
         moodAvg: "Averages and trends"
@@ -17088,6 +17089,8 @@ _hata:
         htTz: "The time zone for reminders differs from this device's. If you traveled or moved, match it to this device."
       _aliases:
         hatask: "Hatask/schedule/to-do/calendar"
+      _transfer:
+        planner: "Schedule and to-dos"
     _data:
       title: "Drive and data"
       _pages:

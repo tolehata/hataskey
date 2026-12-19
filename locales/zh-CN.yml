@@ -16521,6 +16521,7 @@ _hata:
         htAnim: "Hatask 的动画"
         htTz: "将提醒时间的基准设为本设备"
         htExportRemind: "导出提醒"
+        htExport: "导出与导入"
       _short:
         moodReview: "回顾"
         moodAvg: "平均与趋势"
@@ -16534,6 +16535,8 @@ _hata:
         htTz: "提醒时间的基准与本设备的地区不同。如因旅行或搬家而改变了地区，请调整为一致。"
       _aliases:
         hatask: "Hatask/日程/待办/日历"
+      _transfer:
+        planner: "日程与待办"
     _data:
       title: "云盘和数据"
       _pages:

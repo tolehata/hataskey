@@ -66473,6 +66473,10 @@ export interface Locale extends ILocale {
                      * 書き出しのリマインド
                      */
                     "htExportRemind": string;
+                    /**
+                     * 書き出しと読み込み
+                     */
+                    "htExport": string;
                 };
                 "_short": {
                     /**
@@ -66517,6 +66521,12 @@ export interface Locale extends ILocale {
                      * Hatask/ハタスク/予定/ToDo/カレンダー
                      */
                     "hatask": string;
+                };
+                "_transfer": {
+                    /**
+                     * 予定とToDo
+                     */
+                    "planner": string;
                 };
             };
             "_data": {
