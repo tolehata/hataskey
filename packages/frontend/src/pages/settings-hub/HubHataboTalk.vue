@@ -75,7 +75,13 @@ async function take(text: string): Promise<void> {
 		return;
 	}
 	needConsent.value = false;
-	emit('done', !!await conversation.send(text));
+	// 承認の形では、send は利用者が承認するまで終わらない。受け付けた時点で欄を空け、会話（承認のカード）を見せる
+	let accepted = false;
+	const sent = await conversation.send(text, { accepted: () => {
+		accepted = true;
+		emit('done', true);
+	} });
+	if (!accepted) emit('done', !!sent);
 }
 
 watch(() => props.request, request => {

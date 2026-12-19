@@ -61,7 +61,7 @@ function fakeConversation(agreed: boolean) {
 			c.consent.value = agreed;
 			if (agreed) c.mode.value = 'approval';
 		}),
-		send: vi.fn(async (_text: string) => true), stop: vi.fn(),
+		send: vi.fn(async (_text: string, _options?: { accepted?: () => void }) => true), stop: vi.fn(),
 	};
 	return c;
 }
@@ -177,7 +177,7 @@ describe('検索と HATabo の板', () => {
 		await type('暗くして');
 		await enter();
 		expect(conversation().initialize).toHaveBeenCalledTimes(1);
-		expect(conversation().send.mock.calls).toEqual([['暗くして']]);
+		expect(conversation().send.mock.calls.map(([text]) => text)).toEqual(['暗くして']);
 		expect(input().value).toBe('');
 		expect(root.querySelector('[data-log]')!.getAttribute('data-log')).toBe('compact');
 		// 動作モードは読むだけ
@@ -190,6 +190,19 @@ describe('検索と HATabo の板', () => {
 		const [, ctx] = vi.mocked(resolveRequest).mock.calls[0] as [unknown, { settingHost: { changer: unknown; staged: boolean } }];
 		expect(ctx.settingHost.staged).toBe(true);
 		expect(ctx.settingHost.changer).not.toBeUndefined();
+	});
+
+	test('a request waiting for approval empties the field at once and shows the log', async () => {
+		// 承認の形では、send は利用者が承認するまで終わらない。受け付けた時点で欄を空けないと、候補が会話を覆い、承認のカードが見えない
+		conversation().send.mockImplementationOnce((_text, options) => {
+			options?.accepted?.();
+			return new Promise<boolean>(() => {});
+		});
+		await mount(HubSearchPanel);
+		await type('動きを減らして');
+		await enter();
+		expect(input().value).toBe('');
+		expect(root.querySelector('[data-log]')).not.toBeNull();
 	});
 
 	test('a refused request keeps the words in the field', async () => {
