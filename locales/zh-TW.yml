@@ -15975,6 +15975,7 @@ _hata:
           auto: "恢復自動"
           swatches: "範例顏色"
       _move:
+        split: "目前與遷移後的分界線"
         label: "繼承以前的主題"
         card: "繼承以前的主題"
         cardAuto: "將於 {version} 自動整合"

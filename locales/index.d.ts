@@ -64051,6 +64051,10 @@ export interface Locale extends ILocale {
                 };
                 "_move": {
                     /**
+                     * 現在と引き継ぎ後の境目
+                     */
+                    "split": string;
+                    /**
                      * 以前のテーマの引き継ぎ
                      */
                     "label": string;

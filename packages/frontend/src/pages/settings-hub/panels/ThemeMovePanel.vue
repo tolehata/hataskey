@@ -88,7 +88,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<small :class="$style.tag">{{ option.tag }}</small>
 					</button>
 				</div>
-				<figure :class="$style.large" aria-hidden="true"><MkThemePreview :theme="convertedOf(pickScheme)" :class="$style.preview"/></figure>
+				<div :class="$style.large" aria-hidden="true" data-move-pick-sample>
+					<ThemeSampleFrame :scene="lookScene" :device="phone ? 'phone' : 'pc'" :theme="convertedOf(pickScheme)" :selected="null" readonly/>
+				</div>
 			</div>
 			<button type="button" role="switch" class="_button" :class="$style.switchRow" :aria-checked="steps.state.fix" data-move-fix @click="steps.state.fix = !steps.state.fix">
 				<i class="ti ti-contrast" aria-hidden="true"></i>
@@ -136,17 +138,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.knob"></span>
 					<button v-for="scheme in (['light', 'dark'] as const)" :key="scheme" type="button" role="radio" class="_button" :aria-checked="lookScheme === scheme" @click="lookScheme = scheme">{{ scheme === 'light' ? i18n.ts.light : i18n.ts.dark }}</button>
 				</div>
+				<div role="radiogroup" :aria-label="makeCopy.scenes" :class="$style.segment" :style="{ '--n': SCENES.length, '--i': SCENES.findIndex(x => x.id === lookScene) }" @keydown="onRadioKey">
+					<span :class="$style.knob"></span>
+					<button v-for="x in SCENES" :key="x.id" type="button" role="radio" class="_button" :aria-checked="lookScene === x.id" :tabindex="lookScene === x.id ? 0 : -1" :data-move-scene="x.id" @click="lookScene = x.id">{{ x.label }}</button>
+				</div>
+				<div v-if="!phone" :class="$style.capsule" role="group" :aria-label="makeCopy.devices">
+					<button v-for="d in DEVICES" :key="d.id" type="button" class="_button" :aria-pressed="lookDevice === d.id" :aria-label="d.label" :title="d.label" :data-move-device="d.id" @click="lookDevice = d.id"><i :class="d.icon" aria-hidden="true"></i></button>
+				</div>
 				<button type="button" class="_button" :class="$style.secondary" :aria-pressed="trying" data-move-try @click="trying = !trying"><i class="ti ti-eye" aria-hidden="true"></i>{{ copy.tryOn }}</button>
 			</div>
-			<div :class="$style.compare">
-				<figure :class="$style.face">
-					<figcaption><i class="ti ti-history" aria-hidden="true"></i><b>{{ copy.lookNow }}</b><small>{{ currentOf(lookScheme).name }}</small></figcaption>
-					<MkThemePreview :theme="currentOf(lookScheme)" :class="$style.preview"/>
-				</figure>
-				<figure :class="$style.face">
-					<figcaption><i class="ti ti-sparkles" aria-hidden="true"></i><b>{{ copy.lookAfter }}</b><small>{{ convertedOf(lookScheme).name }}</small></figcaption>
-					<MkThemePreview :theme="convertedOf(lookScheme)" :class="$style.preview"/>
-				</figure>
+			<!-- 現在と引き継ぎ後を同じ画面に重ね、上の枠（引き継ぎ後）を境目の右だけ見せる -->
+			<div :class="$style.compare" :style="{ '--split': `${split}%` }" data-move-compare>
+				<div :class="$style.layer" data-move-now>
+					<ThemeSampleFrame :scene="lookScene" :device="lookDevice" :theme="nowOf(lookScheme)" :selected="null" readonly/>
+				</div>
+				<div :class="[$style.layer, $style.after]" :style="{ clipPath: `inset(0 0 0 ${split}%)` }" data-move-after>
+					<ThemeSampleFrame :scene="lookScene" :device="lookDevice" :theme="convertedOf(lookScheme)" :selected="null" readonly/>
+				</div>
+				<span :class="$style.line" aria-hidden="true"><i class="ti ti-arrows-horizontal"></i></span>
+				<input v-model.number="split" type="range" min="0" max="100" step="1" :class="$style.split" :aria-label="copy.split" :aria-valuetext="`${split}%`" data-move-split>
+			</div>
+			<div :class="$style.captions">
+				<span><i class="ti ti-history" aria-hidden="true"></i><b>{{ copy.lookNow }}</b><small>{{ nowOf(lookScheme).name }}</small></span>
+				<span><i class="ti ti-sparkles" aria-hidden="true"></i><b>{{ copy.lookAfter }}</b><small>{{ convertedOf(lookScheme).name }}</small></span>
 			</div>
 		</template>
 
@@ -201,12 +215,15 @@ import { THEME_MOVE_STEPS, clearThemeMoveDraft, createThemeMoveSteps, readThemeM
 import type { ThemePick } from './theme-move-steps.js';
 import type { Theme } from '@/theme.js';
 import type { HataTheme } from '@/theme/hata-theme.js';
+import ThemeSampleFrame from '../sample-frame/ThemeSampleFrame.vue';
+import type { SampleDevice, SampleSceneId } from '../sample-frame/scenes/index.js';
 import MkThemePreview from '@/components/MkThemePreview.vue';
 import { closePanelKey, openPanelKey } from '@/components/settings-hub/open-panel.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { settingDefs } from '@/settings/catalog.js';
+import { miLocalStorage } from '@/local-storage.js';
 import { store } from '@/store.js';
 import { getBuiltinThemesRef } from '@/theme.js';
 import { findHataBuiltinTheme, hataBuiltinTheme } from '@/theme/hata-builtin-themes.js';
@@ -218,6 +235,16 @@ import { useHataLook } from '@/utility/hata-look.js';
 type Scheme = 'light' | 'dark';
 
 const copy = i18n.ts._hata._settingsHub._theme._move;
+const makeCopy = i18n.ts._hata._settingsHub._theme._make;
+const SCENES: { id: SampleSceneId; label: string }[] = [
+	{ id: 'timeline', label: makeCopy.sceneTimeline },
+	{ id: 'misskey', label: makeCopy.sceneMisskey },
+	{ id: 'hatask', label: makeCopy.sceneHatask },
+];
+const DEVICES: { id: SampleDevice; icon: string; label: string }[] = [
+	{ id: 'pc', icon: 'ti ti-device-desktop', label: makeCopy.devicePc },
+	{ id: 'phone', icon: 'ti ti-device-mobile', label: makeCopy.devicePhone },
+];
 /** Misskey の組み込みのテーマの数。読み込む前に、確認の段で出す */
 const MISSKEY_THEME_COUNT = 37;
 /** 「ほかのテーマ」で、はじめに見せる数。スマホは少なく */
@@ -255,6 +282,14 @@ const failed = ref(false);
 const done = ref<{ count: number; light: HataTheme; dark: HataTheme } | null>(null);
 const trying = ref(false);
 const lookScheme = ref<Scheme>(store.s.darkMode ? 'dark' : 'light');
+/** スマホで開いたときは、見本もスマホの形だけにする */
+const phone = window.matchMedia?.('(max-width: 699px)').matches ?? false;
+// 以前の Misskey の UI を使っている人には、はじめから Misskey UI の画面で見せる
+const misskeyUi = ['default', 'deck'].includes(miLocalStorage.getItem('ui') ?? '');
+const lookScene = ref<SampleSceneId>(misskeyUi ? 'misskey' : 'timeline');
+const lookDevice = ref<SampleDevice>(phone ? 'phone' : 'pc');
+/** 現在と引き継ぎ後の境目（左から何 %）。画面や端末を替えても残す */
+const split = ref(50);
 const moreOpen = ref(false);
 
 function fill(text: string, values: Record<string, string | number>): string {
@@ -291,6 +326,27 @@ function chosenOf(scheme: Scheme): Theme {
 
 function convertedOf(scheme: Scheme): HataTheme {
 	return toMovedTheme(chosenOf(scheme), { fix: steps.state.fix });
+}
+
+/**
+ * 見比べの「現在」。今の配色のまま（読みやすさの調整はしない）見本に当てる。
+ * Hatask の画面は、今は別に選んでいる Hatask のテーマで見せる
+ */
+function nowOf(scheme: Scheme): HataTheme {
+	if (lookScene.value === 'hatask' && hatask.value != null) return hataBuiltinTheme(hatask.value);
+	return toMovedTheme(currentOf(scheme), { fix: false });
+}
+
+function onRadioKey(ev: KeyboardEvent): void {
+	const delta = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : 0;
+	if (delta === 0 || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+	const radios = [...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')];
+	const from = radios.indexOf(ev.target as HTMLElement);
+	if (from < 0) return;
+	ev.preventDefault();
+	const to = radios[(from + delta + radios.length) % radios.length];
+	to.click();
+	to.focus();
 }
 
 function onPickKeydown(ev: KeyboardEvent): void {
@@ -704,7 +760,8 @@ function install(): void {
 }
 
 .large {
-	margin: 0;
+	align-self: start;
+	min-width: 0;
 }
 
 .switchRow {
@@ -768,7 +825,7 @@ function install(): void {
 .segment {
 	position: relative;
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
+	grid-template-columns: repeat(var(--n, 2), 1fr);
 	min-width: 200px;
 	padding: 3px;
 	border-radius: 21px;
@@ -794,7 +851,7 @@ function install(): void {
 .knob {
 	position: absolute;
 	inset: 3px auto 3px 3px;
-	width: calc((100% - 6px) / 2);
+	width: calc((100% - 6px) / var(--n, 2));
 	border-radius: 17px;
 	background: var(--hl-accent);
 	transform: translateX(calc(var(--i) * 100%));
@@ -802,9 +859,120 @@ function install(): void {
 }
 
 .compare {
+	position: relative;
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 14px;
+}
+
+.layer {
+	grid-area: 1 / 1;
+	min-width: 0;
+}
+
+.after {
+	pointer-events: none;
+}
+
+// 境目の縦の線と、つまみ。線は 1 本だけで、光らせない
+.line {
+	position: absolute;
+	inset-block: 0;
+	left: var(--split);
+	width: 2px;
+	translate: -1px 0;
+	background: var(--hl-panel);
+	box-shadow: 0 0 0 1px var(--hl-line2);
+	pointer-events: none;
+
+	> i {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		translate: -50% -50%;
+		border: 1px solid var(--hl-line2);
+		border-radius: 50%;
+		background: var(--hl-panel);
+		color: var(--hl-text);
+		font-size: 17px;
+	}
+}
+
+.split {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: ew-resize;
+}
+
+.compare:has(.split:focus-visible) .line > i {
+	outline: 2.5px solid var(--hl-accent);
+	outline-offset: 2px;
+}
+
+.captions {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 12px;
+	font-weight: 700;
+
+	> span {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		min-width: 0;
+
+		&:last-child {
+			justify-content: flex-end;
+			text-align: end;
+		}
+	}
+
+	small {
+		overflow: hidden;
+		color: var(--hl-sub);
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+.capsule {
+	display: flex;
+	overflow: clip;
+	border: 1px solid var(--hl-line2);
+	border-radius: 20px;
+	background: var(--hl-panel);
+
+	> button {
+		@include hub.control;
+
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 38px;
+		color: var(--hl-sub);
+		font-size: 17px;
+
+		&:focus-visible {
+			outline-offset: -2.5px;
+		}
+
+		&[aria-pressed="true"] {
+			background: var(--hl-accent-soft);
+			color: var(--hl-accent);
+		}
+	}
+
+	> button + button {
+		border-left: 1px solid var(--hl-line);
+	}
 }
 
 .summary {
@@ -1087,8 +1255,7 @@ function install(): void {
 	}
 
 	.cards,
-	.summary,
-	.compare {
+	.summary {
 		grid-template-columns: minmax(0, 1fr);
 	}
 

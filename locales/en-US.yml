@@ -16442,6 +16442,7 @@ _hata:
           auto: "Back to automatic"
           swatches: "Sample colors"
       _move:
+        split: "Divider between current and after the move"
         label: "Bring over previous themes"
         card: "Bring over previous themes"
         cardAuto: "Merged automatically in {version}"

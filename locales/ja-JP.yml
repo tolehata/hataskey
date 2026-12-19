@@ -16593,6 +16593,7 @@ _hata:
           auto: "自動に戻す"
           swatches: "見本の色"
       _move:
+        split: "現在と引き継ぎ後の境目"
         label: "以前のテーマの引き継ぎ"
         card: "以前のテーマを引き継ぐ"
         cardAuto: "{version} で自動統合予定"

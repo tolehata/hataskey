@@ -23,6 +23,17 @@ vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/utility/reload-suggest.js', () => ({ suggestReload: vi.fn() }));
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
+// 見本の枠は、共通の部品（ノートの部品からルーターまで）を読むので、ルーターは中身の無い物にする
+vi.mock('@/router.js', () => ({ useRouter: () => ({ getCurrentFullPath: () => '/settings/look/theme?open=themeMove', useListener: () => ({ dispose: () => {} }) }), mainRouter: {} }));
+vi.mock('../sample-frame/scenes/index.js', async () => {
+	const { defineComponent: dc, h: hh } = await import('vue');
+	const scene = (id: string) => dc({ props: { device: String }, setup: p => () => hh('p', { 'data-scene': id, 'data-device': p.device }, id) });
+	return {
+		SAMPLE_SCENE_IDS: ['timeline', 'misskey', 'hatask'],
+		SAMPLE_SIZES: { pc: { w: 1000, h: 640 }, phone: { w: 375, h: 720 } },
+		sampleScenes: { timeline: async () => scene('timeline'), misskey: async () => scene('misskey'), hatask: async () => scene('hatask') },
+	};
+});
 vi.mock('@/theme/theme-move.js', async importOriginal => ({ ...await importOriginal<object>(), runThemeMove: mocks.run }));
 
 const { default: ThemeMovePanel } = await import('./ThemeMovePanel.vue');
@@ -87,11 +98,21 @@ beforeEach(async () => {
 	for (const mock of [mocks.api, mocks.confirm, mocks.run, closePanel, openPanel]) mock.mockClear();
 	mocks.run.mockReset();
 	mocks.confirm.mockImplementation(async () => ({ canceled: true }));
+	// happy-dom は iframe を読まないので、枠ごとに空の文書を渡す
+	const docs = new WeakMap<HTMLIFrameElement, Document>();
+	vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockImplementation(function (this: HTMLIFrameElement) {
+		if (!docs.has(this)) docs.set(this, window.document.implementation.createHTMLDocument(''));
+		return docs.get(this)!;
+	});
 });
 afterEach(() => {
 	unmount();
 	themeMovedTrial.value = null;
+	vi.restoreAllMocks();
 });
+
+/** 見本の枠の中に描いた画面 */
+const scenesIn = (sel: string) => [...root.querySelectorAll<HTMLIFrameElement>(`${sel} iframe`)].map(f => f.contentDocument?.querySelector<HTMLElement>('[data-scene]')?.dataset.scene);
 
 describe('テーマの引き継ぎ', () => {
 	test('はじめにから確認まで、6 つの段を進み、戻れる', async () => {
@@ -270,5 +291,41 @@ describe('テーマの引き継ぎ', () => {
 		expect(unload()).toBe(true);
 		unmount();
 		expect(unload()).toBe(false);
+	});
+
+	test('the pick steps show the real sample', async () => {
+		await mount();
+		await goTo('light');
+		expect(scenesIn('[data-move-pick-sample]')).toEqual(['timeline']);
+	});
+
+	test('look step overlays current and after', async () => {
+		await mount();
+		await goTo('look');
+		expect(scenesIn('[data-move-compare]')).toEqual(['timeline', 'timeline']);
+		const split = $<HTMLInputElement>('[data-move-split]')!;
+		expect(split.type).toBe('range');
+		expect(split.getAttribute('aria-label')).toBe('現在と引き継ぎ後の境目');
+		split.value = '30';
+		split.dispatchEvent(new window.Event('input', { bubbles: true }));
+		await settle();
+		expect($('[data-move-after]')!.style.clipPath).toBe('inset(0 0 0 30%)');
+	});
+
+	test('switching scene keeps the slider', async () => {
+		await mount();
+		await goTo('look');
+		const split = $<HTMLInputElement>('[data-move-split]')!;
+		split.value = '70';
+		split.dispatchEvent(new window.Event('input', { bubbles: true }));
+		await settle();
+		await click('[data-move-scene="misskey"]');
+		expect($('[data-move-scene="misskey"]')!.getAttribute('aria-checked')).toBe('true');
+		expect(scenesIn('[data-move-compare]')).toEqual(['misskey', 'misskey']);
+		expect($<HTMLInputElement>('[data-move-split]')!.value).toBe('70');
+		expect($('[data-move-after]')!.style.clipPath).toBe('inset(0 0 0 70%)');
+		await click('[data-move-device="phone"]');
+		expect($('[data-move-device="phone"]')!.getAttribute('aria-pressed')).toBe('true');
+		expect($<HTMLInputElement>('[data-move-split]')!.value).toBe('70');
 	});
 });
