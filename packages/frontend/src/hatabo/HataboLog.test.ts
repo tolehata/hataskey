@@ -111,6 +111,23 @@ describe('HATabo の会話のログ', () => {
 		expect(root.querySelector(`[role="group"][aria-label="${copy.review}"]`)).not.toBeNull();
 	});
 
+	test('only limits the log to the turns it accepts, before taking the latest ones', async () => {
+		const c = conversation([1, 2, 3, 4, 5].map(line));
+		mount(c, { compact: true, only: (l: Line) => l.key === 'k2' || l.key === 'k4' });
+		expect([...root.querySelectorAll('article')].map(a => a.querySelector('[data-answer]')!.textContent)).toEqual(['答え2', '答え4']);
+	});
+
+	test('the log is kept out of the card look the frosted glass gives to every article', async () => {
+		const { readFileSync } = await import('node:fs');
+		const { resolve } = await import('node:path');
+		mount(conversation([line(1)]), { compact: true });
+		expect(root.querySelector('[data-hatabo-log]')).not.toBeNull();
+		const note = readFileSync(resolve(process.cwd(), 'src/components/MkNote.vue'), 'utf8');
+		const glass = [...note.matchAll(/^(html[^{]*\.hataGlassUi article:not\(:where\(([^)]*)\)\)) \{/gm)];
+		expect(glass).toHaveLength(2);
+		for (const [, , except] of glass) expect(except).toContain('[data-hatabo-log] *');
+	});
+
 	test('the page keeps loading older turns', async () => {
 		const c = conversation([line(1)]);
 		c.more.value = true;

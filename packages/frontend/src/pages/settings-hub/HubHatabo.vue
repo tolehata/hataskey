@@ -17,6 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts">
 import { ref } from 'vue';
+import { forgetSent } from './hatabo-visit.js';
 
 /** このページを開いている間に HATabo が受け付けたことがあるか。あれば次に開いた板でも、会話を読み込んで出す */
 const talked = ref(false);
@@ -24,6 +25,7 @@ const talked = ref(false);
 /** 試しのために、受け付けたことを忘れる */
 export function resetHataboTalk(): void {
 	talked.value = false;
+	forgetSent();
 }
 </script>
 

@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootEl" :class="[$style.stream, compact && $style.compact]" :data-motion="motion">
+<div ref="rootEl" :class="[$style.stream, compact && $style.compact]" :data-motion="motion" data-hatabo-log>
 	<button v-if="more && !compact" type="button" class="_button" :class="$style.older" :disabled="loadingOlder" @click="emit('older')"><ChevronUp :size="14"/>{{ copy.older }}</button>
 	<article v-for="line in shown" :key="line.key" :class="$style.turn" :data-arrive="line === active">
 		<div :class="$style.user">
@@ -87,6 +87,8 @@ const props = withDefaults(defineProps<{
 	input?: HataboInput | null;
 	/** 設定の板。最新の数件と承認待ちだけを、余白を詰めて出す */
 	compact?: boolean;
+	/** 出す会話を絞る（設定画面の欄では、そこから送った会話だけ） */
+	only?: (line: Line) => boolean;
 	motion?: boolean;
 	offline?: boolean;
 	loadingOlder?: boolean;
@@ -106,7 +108,11 @@ const COMPACT_TURNS = 3;
 const uiCopy = i18n.ts._hata._uiC;
 const format = i18n.tsx._hata._hatabo;
 const { lines, active, review, waiting, more, send } = props.conversation;
-const shown = computed(() => props.compact ? lines.value.slice(-COMPACT_TURNS) : lines.value);
+const shown = computed(() => {
+	const only = props.only;
+	const kept = only != null ? lines.value.filter(line => only(line)) : lines.value;
+	return props.compact ? kept.slice(-COMPACT_TURNS) : kept;
+});
 const feedback = ref<Record<string, 'up' | 'down'>>({});
 const reviewPanel = useTemplateRef<HTMLElement[]>('reviewPanel');
 const rootEl = useTemplateRef('rootEl');
@@ -205,7 +211,8 @@ defineExpose({ focusReview });
 .choices .danger, .choices .danger:hover { background: var(--MI_THEME-error); color: white; }
 .report { flex-wrap: wrap; font-size: 13px; line-height: 1.65; margin-top: 8px; }
 .hint { color: var(--hl-sub); font-size: 14px; }
-.compact { padding: 4px 0 8px; .turn { margin-bottom: 16px; } .bubble { padding: 7px 13px; border-radius: 18px; } }
+/* 設定の欄の中。枠を付けず、依頼は右に寄せた吹き出し、答えはその下に置く */
+.compact { padding: 4px 0 8px; font-size: 13.5px; .turn { gap: 8px; margin-bottom: 14px; } .bubble { padding: 8px 14px; border: 0; border-radius: 18px 18px 5px 18px; line-height: 1.6; } .user { max-width: 80%; } }
 @container (max-width: 600px) { .stream:not(.compact) { padding-inline: 16px; } .turn { margin-bottom: 20px; } .actions button { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: no-preference) {
 	.stream[data-motion=true] .turn[data-arrive=true] .bubble, .stream[data-motion=true] .turn[data-arrive=true] .answers > * { animation: appear .26s cubic-bezier(.2,.8,.2,1); }

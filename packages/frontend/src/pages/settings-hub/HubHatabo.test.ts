@@ -38,7 +38,13 @@ vi.mock('@/settings/v-store.js', async importOriginal => ({ ...await importOrigi
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
 vi.mock('@/hatabo/conversation.js', () => ({ useConversation: holder.useConversation }));
 vi.mock('@/hatabo/resolve.js', () => ({ resolveRequest: vi.fn() }));
-vi.mock('@/hatabo/HataboLog.vue', () => ({ default: { props: { compact: Boolean }, render(this: { compact: boolean }) { return h('div', { 'data-log': this.compact ? 'compact' : 'full' }); } } }));
+vi.mock('@/hatabo/HataboLog.vue', () => ({ default: {
+	props: { compact: Boolean, conversation: Object, only: Function },
+	render(this: { compact: boolean; conversation: { lines: { value: { message: string }[] } }; only?: (line: unknown) => boolean }) {
+		const shown = this.conversation.lines.value.filter(line => this.only?.(line) ?? true);
+		return h('div', { 'data-log': this.compact ? 'compact' : 'full', 'data-lines': shown.map(line => line.message).join('|') });
+	},
+} }));
 
 const { settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
@@ -55,7 +61,7 @@ let unmount = () => {};
 /** agreed は、サーバーに残っている同意。initialize（hata/consent/get）を呼ぶまでは分からない */
 function fakeConversation(agreed: boolean) {
 	const c = {
-		lines: shallowRef([]), active: ref(null), review: ref(null), waiting: ref(null), more: ref(false),
+		lines: shallowRef<{ key: string; id?: string; message: string }[]>([]), active: ref(null), review: ref(null), waiting: ref(null), more: ref(false),
 		consent: ref(false), mode: ref<string | null>(null), error: ref(''), loading: ref(false), allowed: ref(true),
 		initialize: vi.fn(async () => {
 			c.consent.value = agreed;
@@ -203,6 +209,38 @@ describe('検索と HATabo の板', () => {
 		await enter();
 		expect(input().value).toBe('');
 		expect(root.querySelector('[data-log]')).not.toBeNull();
+	});
+
+	test('the log shows only what was sent from the settings, not the earlier history', async () => {
+		const c = conversation();
+		const old = { key: 'old', id: 'old', message: '天気' };
+		c.initialize.mockImplementation(async () => {
+			c.consent.value = true;
+			c.mode.value = 'auto';
+			c.lines.value = [old];
+		});
+		c.send.mockImplementation(async (text, options) => {
+			const sent = { key: 'local1', id: undefined as string | undefined, message: text };
+			c.lines.value = [...c.lines.value, sent];
+			options?.accepted?.();
+			sent.id = 'n1';
+			return true;
+		});
+		await mount(HubSearchPanel);
+		await type('暗くして');
+		await enter();
+		expect(root.querySelector('[data-log]')!.getAttribute('data-lines')).toBe('暗くして');
+
+		// 次に開いた板では、履歴から読み直した同じ会話（鍵はサーバーの id）を出す
+		unmount();
+		holder.conversation = fakeConversation(true);
+		conversation().initialize.mockImplementation(async () => {
+			conversation().consent.value = true;
+			conversation().mode.value = 'auto';
+			conversation().lines.value = [old, { key: 'n1', id: 'n1', message: '暗くして' }];
+		});
+		await mount(HubSearchPanel);
+		expect(root.querySelector('[data-log]')!.getAttribute('data-lines')).toBe('暗くして');
 	});
 
 	test('a refused request keeps the words in the field', async () => {

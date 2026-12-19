@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button type="button" class="_button" :class="$style.open" @click="openPage">{{ copy.openHatabo }}<i class="ti ti-external-link" aria-hidden="true"></i></button>
 	</p>
 	<p v-else-if="error" role="alert" :class="$style.notice">{{ error }}</p>
-	<HataboLog v-if="consent" compact motion :conversation="conversation" :input="input"/>
+	<HataboLog v-if="consent" compact motion :conversation="conversation" :input="input" :only="sentHere"/>
 	<p v-if="consent && mode" :class="$style.mode" data-hatabo-mode>
 		<span>{{ hatabo.mode }}</span><b>{{ mode === 'auto' ? hatabo.auto : hatabo.approval }}</b><span :class="$style.note">{{ hatabo.notAI }}</span>
 	</p>
@@ -27,6 +27,7 @@ import type { HataboInput } from '@/hatabo/HataboLog.vue';
 import type { Resolver, SettingHost } from '@/hatabo/types.js';
 import HataboLog from '@/hatabo/HataboLog.vue';
 import { useConversation } from '@/hatabo/conversation.js';
+import { rememberSent, sentHere } from './hatabo-visit.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
@@ -79,6 +80,7 @@ async function take(text: string): Promise<void> {
 	let accepted = false;
 	const sent = await conversation.send(text, { accepted: () => {
 		accepted = true;
+		rememberSent(conversation.lines.value.at(-1));
 		emit('done', true);
 	} });
 	if (!accepted) emit('done', !!sent);
