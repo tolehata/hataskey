@@ -77,3 +77,14 @@ test('付表の Hataskeyアプリの項目が、すべてそのカテゴリー�
 	expect([...appsListed, 'htAnim'].filter(key => !settingDefs.get(key)?.page.startsWith('apps/'))).toEqual([]);
 });
 
+
+test('「？」の説明を持つ項目は、ページにあり、オフとオンの 2 つの側で表せる', async () => {
+	const { pageOf } = await import('./catalog.js');
+	const withHelp = [...settingDefs.values()].filter(def => def.help != null);
+	expect(withHelp.length).toBeGreaterThanOrEqual(14);
+	for (const def of withHelp) {
+		expect(pageOf(def.page), def.key).toBeDefined();
+		// 説明の板は、今の値をオフかオンのどちらかの側に印を付ける（HubHelp.vue）
+		expect(def.kind === 'switch' || def.quick != null || (def.options?.length ?? 0) >= 2, def.key).toBe(true);
+	}
+});
