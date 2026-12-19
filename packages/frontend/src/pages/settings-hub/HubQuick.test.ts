@@ -6,6 +6,7 @@
 import { createApp, nextTick, ref } from 'vue';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { SettingDef } from '@/settings/types.js';
+import source from './HubQuick.vue?raw';
 
 const state = vi.hoisted(() => ({
 	values: {} as Record<string, { value: unknown }>,
@@ -37,6 +38,7 @@ vi.mock('@/settings/catalog.js', async () => {
 const { default: HubQuick } = await import('./HubQuick.vue');
 const { settingChangerKey } = await import('@/settings/change.js');
 const { store } = await import('@/store.js');
+const { i18n } = await import('@/i18n.js');
 
 const change = vi.fn(async (def: SettingDef, value: unknown) => { state.values[def.key].value = value; });
 
@@ -136,5 +138,19 @@ describe('簡易トグル', () => {
 		await nextTick();
 		expect(tiles(root)).toHaveLength(8);
 		expect(window.document.activeElement).toBe(editButton(root));
+	});
+
+	test('long names wrap inside the tile instead of running into the next one', () => {
+		// 4 列の 1 つは 67px ほどで、「アニメーション」「データセーバー」は 1 行では入らない。語の途中でも、決まった所で折る
+		const name = source.match(/\n\.name \{([^}]*)\}/)?.[1] ?? '';
+		expect(name).toContain('@include hub.option-name');
+	});
+
+	test('long katakana names carry a break point', () => {
+		// 語の区切りの無いカタカナ 7 字以上は、2 行に入れるため、折る所に幅の無い空白（U+200B）を置く
+		const names = (i18n.ts._hata._settingsHub._quick._names) as Record<string, string>;
+		const long = Object.values(names).filter(n => /^[\u30A0-\u30FF\u200B]{7,}$/.test(n));
+		expect(long.length).toBeGreaterThan(0);
+		for (const n of long) expect(n).toContain('\u200B');
 	});
 });

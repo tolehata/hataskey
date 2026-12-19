@@ -153,11 +153,10 @@ function toggleEdit(): void {
 }
 
 .name {
-	max-width: 100%;
-	font-size: 11.5px;
-	font-weight: 600;
-	line-height: 1.35;
-	text-wrap: balance;
+	// 「アニメーション」などは 1 行では入らないので、選択肢の名前と同じく決まった所で折る
+	@include hub.option-name;
+
+	color: inherit;
 }
 
 @include hub.phone {

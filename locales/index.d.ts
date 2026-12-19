@@ -67070,11 +67070,11 @@ export interface Locale extends ILocale {
                      */
                     "realtime": string;
                     /**
-                     * アニメーション
+                     * アニメー​ション
                      */
                     "animation": string;
                     /**
-                     * データセーバー
+                     * データ​セーバー
                      */
                     "dsMedia": string;
                     /**
