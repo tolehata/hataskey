@@ -62,6 +62,8 @@ export type SettingDef<T = any> = {
 	uis?: readonly UiId[];
 	origin?: 'hataskey' | 'cherrypick';
 	aliases?: readonly string[];
+	/** 言うとオフを意味する別名（animation の「動きを減らす」、soundOn の「音を消す」）。HATabo が値の向きを決めるのに使う。検索には使わないので、探せるようにするなら aliases にも書く */
+	invertedAliases?: readonly string[];
 	/** 2 つ以上の鍵でできている項目の、鍵ごとの以前の名前。「…」のメニューで、どちらの鍵の操作かを示す */
 	prefNames?: Readonly<Partial<Record<PrefKey, string>>>;
 	/** false なら出さない */

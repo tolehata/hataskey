@@ -71,11 +71,8 @@ function rankOf({ name, aliases, places }: Entry, word: Text): number {
 	return Infinity;
 }
 
-/**
- * 出している項目を探す。名前の完全一致・前方一致・部分一致、別名、ページ名・カテゴリー名・UI の名前の順で、同じならページの並び順。
- * 空白で区切ると、すべてを含む物だけ
- */
-export function searchSettings(query: string, limit?: number): SettingHit[] {
+/** 当たり方つきで探す。rank は rankOf と同じで、小さいほど強い（HATabo が、1 位がはっきり強いかを見るのに使う） */
+export function rankSettings(query: string, limit?: number): { hit: SettingHit; rank: number }[] {
 	const words = normalizeString(query).split(/\s+/).filter(word => word !== '');
 	if (words.length === 0) return [];
 	const whole = textOf(words.join(' '));
@@ -85,5 +82,13 @@ export function searchSettings(query: string, limit?: number): SettingHit[] {
 		.filter(({ entry, rank }) => rank < Infinity && isSettingShown(entry.def))
 		.sort((a, b) => a.rank - b.rank)
 		.slice(0, limit)
-		.map(({ entry: { def, category, page, ui } }) => ({ def, category, page, ui }));
+		.map(({ entry: { def, category, page, ui }, rank }) => ({ hit: { def, category, page, ui }, rank }));
+}
+
+/**
+ * 出している項目を探す。名前の完全一致・前方一致・部分一致、別名、ページ名・カテゴリー名・UI の名前の順で、同じならページの並び順。
+ * 空白で区切ると、すべてを含む物だけ
+ */
+export function searchSettings(query: string, limit?: number): SettingHit[] {
+	return rankSettings(query, limit).map(({ hit }) => hit);
 }

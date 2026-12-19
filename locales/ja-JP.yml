@@ -4230,6 +4230,16 @@ _hata:
       receiveFollowRequest: "フォロー申請"
       groupInvited: "グループへの招待"
   _hatabo:
+    settingWhich: "どの設定を変更しますか？"
+    settingOpenHere: "この設定は、設定画面で変更できます。"
+    settingFederated: "この設定はほかのサーバーに送信されるため、設定画面で変更してください。"
+    settingStaged: "「反映」を押すまで、ほかのサーバーには送信されません。"
+    settingNoChoice: "その選択肢はありません。次から選べます：{choices}"
+    settingRange: "{min}から{max}の間で指定してください。"
+    settingLocked: "この設定は今は変更できません。"
+    settingCancelled: "変更をキャンセルしました。"
+    settingUnavailable: "この設定は今の UI やロールでは使用できません。"
+    settingMisskeyTheme: "Misskey のテーマは使用できません。"
     privateNoteUnavailable: "HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"
     sampleFindButton: "HataSideStudioでドライブはどこ？"
@@ -17058,6 +17068,8 @@ _hata:
         mascot: "マスコット/ハタキュ/通知を伝える"
         external: "外部アカウント/連携/ポップアップ/トースト"
         concrnt: "コンカレント/連携/ポップアップ/トースト"
+      _inverted:
+        soundOn: "音を消す/音を止める/音を切る/効果音を消す"
       _push:
         loadFailed: "プッシュ通知の状態を読み込めませんでした"
       _mail:
@@ -17179,6 +17191,8 @@ _hata:
         trusted: "信頼/ドメイン/ホワイトリスト"
         disconnected: "切断/接続/再接続"
         searchEngine: "検索エンジン/検索サイト"
+      _inverted:
+        animation: "動きを減らす/アニメーションを減らす/アニメーションを止める"
     _link:
       title: "連携と拡張"
       _pages:

@@ -3509,6 +3509,16 @@ _hata:
       receiveFollowRequest: "追隨請求"
       groupInvited: "社群邀請"
   _hatabo:
+    settingWhich: "要變更哪個設定？"
+    settingOpenHere: "此設定可以在設定頁面中變更。"
+    settingFederated: "此設定會傳送到其他伺服器，請在設定頁面中變更。"
+    settingStaged: "在按下「套用」之前，不會傳送到其他伺服器。"
+    settingNoChoice: "沒有這個選項。可以從以下選項中選擇：{choices}"
+    settingRange: "請指定 {min} 到 {max} 之間的值。"
+    settingLocked: "此設定現在無法變更。"
+    settingCancelled: "已取消變更。"
+    settingUnavailable: "此設定在目前的 UI 或角色下無法使用。"
+    settingMisskeyTheme: "無法使用 Misskey 主題。"
     privateNoteUnavailable: "HATabo 不支援僅自己可見的貼文或轉發。未變更可見範圍，也未送出。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"
     sampleFindButton: "HataSideStudioでドライブはどこ？"
@@ -16440,6 +16450,8 @@ _hata:
         mascot: "吉祥物/Hatakyu/告知通知"
         external: "外部帳號/連結/彈出視窗"
         concrnt: "Concrnt/連結/彈出視窗"
+      _inverted:
+        soundOn: "關閉聲音/靜音/關掉音效"
       _push:
         loadFailed: "無法讀取推播通知的狀態"
       _mail:
@@ -16561,6 +16573,8 @@ _hata:
         trusted: "信任/網域/白名單"
         disconnected: "中斷/連線/重新連線"
         searchEngine: "搜尋引擎/搜尋網站"
+      _inverted:
+        animation: "減少動畫/減少動態效果/停止動畫"
     _link:
       title: "連結與擴充"
       _pages:

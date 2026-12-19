@@ -25,6 +25,7 @@ import { planner, plannerExtras } from './planner.js';
 import { notes, notifications, posts, users } from './social.js';
 import { dateRange } from './ja/bot-filters.js';
 import { readInstruction } from './ja/intents.js';
+import { settingIntent } from './ja/setting-intents.js';
 import { feedIntent } from './ja/feed-intents.js';
 import { i18n } from '@/i18n.js';
 import type { Intent, Request, Resolution, Resolver } from './types.js';
@@ -92,6 +93,11 @@ export function enrichRequest(request: Request, now: Date): Request {
 		const { plain } = readInstruction(raw);
 		const extra = plannerExtras(plain);
 		return { ...request, intent: { ...extra, ...d } };
+	}
+	// 「すりガラス効果をオンにして」は、どのアプリの依頼にも当たらなかったときに、設定の名前として探す
+	if (!d.recent && (d.kind === 'unknown' || d.kind === 'settings')) {
+		const setting = settingIntent(raw);
+		if (setting != null && (d.kind === 'unknown' || setting.on != null || setting.value != null)) return { ...request, intent: setting };
 	}
 	return request;
 }
@@ -218,6 +224,7 @@ export const resolveRequest: Resolver = async (d, ctx) => {
 		case 'note': return notes(d, ctx);
 		case 'appPins': return (await import('./app-pins.js')).appPins(d, ctx);
 		case 'settings': return settings(d, ctx);
+		case 'setting': return (await import('./setting-defs.js')).resolveSetting(d, ctx);
 		case 'displayOption': case 'look': case 'order': case 'timelineOption': return preferences(d, ctx);
 		case 'book': case 'session': case 'log': case 'media': case 'memo': case 'bookmark': case 'subject': case 'goal': case 'study':
 			return hatady(d, ctx);

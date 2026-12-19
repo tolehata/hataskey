@@ -15736,6 +15736,46 @@ export interface Locale extends ILocale {
         };
         "_hatabo": {
             /**
+             * どの設定を変更しますか？
+             */
+            "settingWhich": string;
+            /**
+             * この設定は、設定画面で変更できます。
+             */
+            "settingOpenHere": string;
+            /**
+             * この設定はほかのサーバーに送信されるため、設定画面で変更してください。
+             */
+            "settingFederated": string;
+            /**
+             * 「反映」を押すまで、ほかのサーバーには送信されません。
+             */
+            "settingStaged": string;
+            /**
+             * その選択肢はありません。次から選べます：{choices}
+             */
+            "settingNoChoice": ParameterizedString<"choices">;
+            /**
+             * {min}から{max}の間で指定してください。
+             */
+            "settingRange": ParameterizedString<"min" | "max">;
+            /**
+             * この設定は今は変更できません。
+             */
+            "settingLocked": string;
+            /**
+             * 変更をキャンセルしました。
+             */
+            "settingCancelled": string;
+            /**
+             * この設定は今の UI やロールでは使用できません。
+             */
+            "settingUnavailable": string;
+            /**
+             * Misskey のテーマは使用できません。
+             */
+            "settingMisskeyTheme": string;
+            /**
              * HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。
              */
             "privateNoteUnavailable": string;
@@ -65855,6 +65895,12 @@ export interface Locale extends ILocale {
                      */
                     "concrnt": string;
                 };
+                "_inverted": {
+                    /**
+                     * 音を消す/音を止める/音を切る/効果音を消す
+                     */
+                    "soundOn": string;
+                };
                 "_push": {
                     /**
                      * プッシュ通知の状態を読み込めませんでした
@@ -66307,6 +66353,12 @@ export interface Locale extends ILocale {
                      * 検索エンジン/検索サイト
                      */
                     "searchEngine": string;
+                };
+                "_inverted": {
+                    /**
+                     * 動きを減らす/アニメーションを減らす/アニメーションを止める
+                     */
+                    "animation": string;
                 };
             };
             "_link": {

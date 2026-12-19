@@ -44,6 +44,7 @@ const motion: SettingDef[] = [
 		key: 'animation', page: 'system/motion', label: names.animation, kind: 'switch',
 		store: pref('animation'), after: ['reload'],
 		aliases: words(aliases.animation, 'animation motion reduce transition'),
+		invertedAliases: words(copy._inverted.animation),
 	}),
 	setting({
 		key: 'animMfm', page: 'system/motion', label: i18n.ts.enableAnimatedMfm, kind: 'switch',

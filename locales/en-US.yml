@@ -4079,6 +4079,16 @@ _hata:
       receiveFollowRequest: "Follow requests"
       groupInvited: "Group invitations"
   _hatabo:
+    settingWhich: "Which setting do you want to change?"
+    settingOpenHere: "You can change this setting on the settings screen."
+    settingFederated: "This setting is sent to other servers, so please change it on the settings screen."
+    settingStaged: "It won't be sent to other servers until you press \"Apply\"."
+    settingNoChoice: "That option isn't available. Choose from: {choices}"
+    settingRange: "Please specify a value from {min} to {max}."
+    settingLocked: "This setting can't be changed right now."
+    settingCancelled: "The change was canceled."
+    settingUnavailable: "This setting isn't available with your current UI or role."
+    settingMisskeyTheme: "Misskey themes can't be used."
     privateNoteUnavailable: "HATabo cannot post or renote for your eyes only. Nothing was sent and the audience was not changed."
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"
     sampleFindButton: "HataSideStudioでドライブはどこ？"
@@ -16907,6 +16917,8 @@ _hata:
         mascot: "mascot/Hatakyu/tell notifications"
         external: "external account/link/pop-up/toast"
         concrnt: "Concrnt/link/pop-up/toast"
+      _inverted:
+        soundOn: "mute sound/turn off sound/stop sound"
       _push:
         loadFailed: "Could not load the push notification status"
       _mail:
@@ -17028,6 +17040,8 @@ _hata:
         trusted: "trusted/domain/whitelist"
         disconnected: "disconnected/connection/reconnect"
         searchEngine: "search engine/search site"
+      _inverted:
+        animation: "reduce motion/reduce animation/stop animation"
     _link:
       title: "Integrations and extensions"
       _pages:

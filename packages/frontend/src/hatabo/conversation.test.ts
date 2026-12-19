@@ -32,7 +32,7 @@ vi.mock('@/i18n.js', async () => {
 	return { i18n: new I18n(load(readFileSync(resolve(process.cwd(), '../../locales/ja-JP.yml'), 'utf8')) as Locale, true) };
 });
 vi.mock('@@/js/config.js', () => ({ host: 'hataskey.example', lang: 'ja-JP', instanceName: 'test' }));
-vi.mock('@/i.js', async () => ({ $i: (await import('vue')).reactive(account) }));
+vi.mock('@/i.js', async () => ({ $i: (await import('vue')).reactive(account), iAmAdmin: false }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { defaultNoteVisibility: 'home', defaultNoteLocalOnly: true } } }));
 vi.mock('@/store.js', () => ({ store: { s: {} } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
@@ -1469,6 +1469,18 @@ describe('アプリ一覧の表示名からの起動', () => {
 });
 
 describe('アプリの呼び出しと設定', () => {
+	it('アプリの依頼に当たらない「…をオンにして」だけを、設定の名前として探す', () => {
+		const now = new Date();
+		const intentOf = (raw: string) => enrichRequest(parse(raw, null, now)[0], now).intent;
+		expect(intentOf('すりガラス効果をオンにして')).toMatchObject({ kind: 'setting', query: 'すりガラス効果', on: true });
+		expect(intentOf('フォントをZen 角ゴシック Antiqueにして')).toMatchObject({ kind: 'setting', query: 'フォント', value: 'Zen 角ゴシック Antique' });
+		expect(intentOf('動きを減らして')).toMatchObject({ kind: 'setting', phrase: '動きを減らす' });
+		expect(intentOf('Misskey のテーマにして')).toMatchObject({ kind: 'setting', misskeyTheme: true });
+		expect(intentOf('お花の公開範囲をフォロワーにして').kind).toBe('flower');
+		expect(intentOf('返信ボタンを非表示にして').kind).toBe('displayOption');
+		expect(intentOf('ダークモードをオンにして').kind).toBe('look');
+		expect(intentOf('通知の設定を探して')).toMatchObject({ kind: 'settings', query: '通知' });
+	});
 	const pins = ['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal'];
 	beforeEach(() => {
 		$i!.policies.canAccessHataFeed = true;

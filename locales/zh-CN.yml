@@ -3646,6 +3646,16 @@ _hata:
       receiveFollowRequest: "关注请求"
       groupInvited: "群组邀请"
   _hatabo:
+    settingWhich: "要更改哪个设置？"
+    settingOpenHere: "此设置可以在设置页面中更改。"
+    settingFederated: "此设置会发送到其他服务器，请在设置页面中更改。"
+    settingStaged: "在按下“应用”之前，不会发送到其他服务器。"
+    settingNoChoice: "没有这个选项。可以从以下选项中选择：{choices}"
+    settingRange: "请指定 {min} 到 {max} 之间的值。"
+    settingLocked: "此设置现在无法更改。"
+    settingCancelled: "已取消更改。"
+    settingUnavailable: "此设置在当前的 UI 或角色下无法使用。"
+    settingMisskeyTheme: "无法使用 Misskey 主题。"
     privateNoteUnavailable: "HATabo 不支持仅自己可见的帖子或转发。未更改可见范围，也未发送。"
     sampleLayouts: "HataSideStudioの保存済みレイアウトを見せて"
     sampleFindButton: "HataSideStudioでドライブはどこ？"
@@ -16353,6 +16363,8 @@ _hata:
         mascot: "吉祥物/Hatakyu/告知通知"
         external: "外部账号/连接/弹窗"
         concrnt: "Concrnt/连接/弹窗"
+      _inverted:
+        soundOn: "关闭声音/静音/关掉音效"
       _push:
         loadFailed: "无法读取推送通知的状态"
       _mail:
@@ -16474,6 +16486,8 @@ _hata:
         trusted: "信任/域名/白名单"
         disconnected: "断开/连接/重连"
         searchEngine: "搜索引擎/搜索站点"
+      _inverted:
+        animation: "减少动画/减少动效/停止动画"
     _link:
       title: "连接与扩展"
       _pages:

@@ -302,6 +302,7 @@ const sound: SettingDef[] = [
 		// 保存先は「出力しない」の向き。オンで再生する
 		store: prefNot('sound.notUseSound'),
 		aliases: words(aliases.soundOn, 'sound mute volume'),
+		invertedAliases: words(copy._inverted.soundOn),
 	}),
 	setting({
 		key: 'soundVol', page: 'notify/sound', label: i18n.ts.masterVolume, kind: 'range',
