@@ -258,6 +258,26 @@ describe('HataGoes のホーム', () => {
 		expect(hatagoesHomeCardDefs).toHaveLength(15);
 	});
 
+	test('1 つのカードの「元に戻す」は、ほかのカードの変更を戻さない', async () => {
+		backend.registry.set('client/hatagoes#homeV4', copy(saved));
+		const { hatagoesHomeCardDefs, loadHatagoesHome } = await homeDefs();
+		await loadHatagoesHome();
+		const feed = hatagoesHomeCardDefs.find(d => d.key === 'hgHome.feed')!;
+		const plan = hatagoesHomeCardDefs.find(d => d.key === 'hgHome.plan')!;
+		const put = async (def: SettingDef, value: boolean) => {
+			const saving = changer.change(def, value);
+			await vi.advanceTimersByTimeAsync(900);
+			await saving;
+		};
+		const restoreFeed = feed.store!.snapshot();
+		await put(feed, false);
+		await put(plan, false);
+		expect(home()?.hidden).toEqual(['meal', 'feed', 'plan']);
+		await restoreFeed();
+		expect(home()?.hidden).toEqual(['meal', 'plan']);
+		expect(home()?.placement).toEqual(placement);
+	});
+
 	test('a third widget cannot be chosen', async () => {
 		backend.registry.set('client/hatagoes#homeV4', copy(saved));
 		const { hatagoesHomeWidgetsDef: def, loadHatagoesHome } = await homeDefs();

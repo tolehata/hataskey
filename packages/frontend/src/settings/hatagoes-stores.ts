@@ -44,10 +44,18 @@ function homePart<V, K extends keyof HataskHomeLayout>(key: K, read: (now: Hatas
 
 /** カードを出すか。値は hidden に入れる */
 export function hatagoesHomeCardStore(id: HataskHomeCardId): SettingStore<boolean> {
-	return homePart('hidden', now => !now.hidden.includes(id), (shown, now) => {
+	const store = homePart('hidden', now => !now.hidden.includes(id), (shown, now) => {
 		const rest = now.hidden.filter(item => item !== id);
 		return shown ? rest : [...rest, id];
 	}, true);
+	// hidden はカードみなで 1 つなので、控えはこのカードの出し入れだけにする（「元に戻す」がほかのカードの変更を戻さない）
+	return {
+		...store,
+		snapshot: () => {
+			const shown = store.get();
+			return () => store.set(shown);
+		},
+	};
 }
 
 /** ウィジェット。選んであった物の並びは変えず、足した物を後ろに付ける。上限を超えた分は捨てる */
