@@ -163,7 +163,6 @@ import { haptic, hapticConfirm } from '@/utility/haptic.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { store } from '@/store.js';
 import { DI } from '@/di.js';
-import detectLanguage from '@/utility/detect-language.js';
 import number from '@/filters/number.js';
 
 const props = withDefaults(defineProps<{

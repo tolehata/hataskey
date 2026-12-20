@@ -432,7 +432,6 @@ import { miLocalStorage } from '@/local-storage.js';
 import { haptic, hapticConfirm } from '@/utility/haptic.js';
 import { store } from '@/store.js';
 import { scrollToVisibility } from '@/utility/scroll-to-visibility.js';
-import detectLanguage from '@/utility/detect-language.js';
 import MkInfo from '@/components/MkInfo.vue';
 import MkNoteCharm from '@/components/MkNoteCharm.vue';
 import { useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
