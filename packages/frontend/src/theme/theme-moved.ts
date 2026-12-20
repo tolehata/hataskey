@@ -59,8 +59,12 @@ function writeLocalCopy(userId: string, moved: ThemeMoved | null) {
 	const copies = readLocalCopies();
 	if (moved) copies[userId] = moved;
 	else delete copies[userId];
-	if (Object.keys(copies).length === 0) miLocalStorage.removeItem('themeMoved');
-	else miLocalStorage.setItem('themeMoved', JSON.stringify(copies));
+	try {
+		if (Object.keys(copies).length === 0) miLocalStorage.removeItem('themeMoved');
+		else miLocalStorage.setItem('themeMoved', JSON.stringify(copies));
+	} catch (error) {
+		console.warn('Could not cache theme marker', error);
+	}
 }
 
 function movedMetaFromLocalCopy(): ThemeMoved | null {
@@ -89,10 +93,18 @@ export const themeMovedView = computed(() => themeMoved.value || themeMovedTrial
  * 印を registry に書き、書けたら端末の控えと themeMovedMeta を更新する。書けなければ投げ、何も変えない。
  * 印は引き継ぎの最後に書く（theme-move.ts / theme-auto-move.ts）。
  */
-export async function writeThemeMoved(value: ThemeMoved): Promise<void> {
+export async function writeThemeMoved(value: ThemeMoved, themeClaim?: string): Promise<void> {
 	const me = $i;
 	if (me == null) throw new Error('signin required');
-	await misskeyApi('i/registry/set', { scope: [...THEME_MOVED_SCOPE], key: THEME_MOVED_KEY, value });
+	try {
+		await misskeyApi('i/registry/set', { scope: [...THEME_MOVED_SCOPE], key: THEME_MOVED_KEY, value, themeClaim });
+	} catch (error) {
+		// サーバーで確定後に応答だけ失われた場合は、保存したテーマを巻き戻さない。
+		if (!themeClaim || me.id !== $i?.id) throw error;
+		const result = await fetchThemeMovedStatus();
+		if (result.status === 'moved' && result.moved.at === value.at && result.moved.auto === value.auto) return;
+		throw error;
+	}
 	writeLocalCopy(me.id, value);
 	themeMovedMeta.value = normalizeThemeMoved(value);
 }

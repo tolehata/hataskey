@@ -125,6 +125,14 @@ describe('refreshThemeMoved', () => {
 });
 
 describe('writeThemeMoved', () => {
+	test('印の保存後に応答だけ途切れたときは再取得して完了する', async () => {
+		const { writeThemeMoved, themeMoved } = await load();
+		const marker = { version: 1, at: 'a', auto: true } as const;
+		api.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(marker);
+		await writeThemeMoved(marker, 'owner');
+		expect(themeMoved.value).toBe(true);
+		expect(api.mock.calls[1][0]).toBe('i/registry/get');
+	});
 	test('keeps copies per account', async () => {
 		api.mockResolvedValue(undefined);
 		const first = await load();

@@ -5,10 +5,9 @@
 
 // 旗鯖fork(2026-12-20): 自動統合（auto: true）されたアカウントに、最初の起動で 1 回だけ「テーマを統合しました」を出す。
 // 印はアカウント単位の registry（['client', 'hataskey'] の 'themeAutoMoveNotice'）。
-// 出す直前に印を書き、複数タブ・複数端末での二重表示を防ぐ（kyuNotice と同じ方式）。
-// 注意：出す直前に印を書くため、待ち行列の待機中や表示中にタブ閉じ・再読み込みされると見えずに消費される。
+// 表示の順番が来てから予約し、閉じたときにだけ表示済みにする。
 
-import { defineAsyncComponent } from 'vue';
+import { claimThemeAction } from '@/theme/theme-claim.js';
 import { $i } from '@/i.js';
 import { popup, popups } from '@/os.js';
 import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
@@ -54,10 +53,11 @@ async function hasNoticeBeenShown(): Promise<boolean> {
 	}
 }
 
-async function markNoticeShown(now = new Date()): Promise<void> {
+async function markNoticeShown(themeClaim: string, now = new Date()): Promise<void> {
 	await misskeyApi('i/registry/set', {
 		scope: [...THEME_MOVED_SCOPE],
 		key: THEME_AUTO_MOVE_NOTICE_KEY,
+		themeClaim,
 		value: { version: 1, shownAt: now.toISOString() },
 	});
 }
@@ -83,23 +83,40 @@ export async function maybeShowThemeAutoMoveNotice(opts: { isSafeMode?: boolean 
 		if (!await waitForQuietPopups(popups, THEME_AUTO_MOVE_NOTICE_TIMING.quietMs, THEME_AUTO_MOVE_NOTICE_TIMING.giveUpMs)) return;
 		if (!isAutoMoved.value || SKIP_PATH.test(window.location.pathname)) return;
 
-		await markNoticeShown();
-		let pendingAction: ThemeAutoMoveNoticeAction = 'close';
-		enqueueHataDialog(() => new Promise<void>(resolve => {
-			const { dispose } = popup(defineAsyncComponent(() => import('@/components/hata-notice/ThemeAutoMoveNotice.vue')), {
-				layout: window.matchMedia?.(SHEET_QUERY).matches ? 'sheet' : 'dialog',
-			}, {
-				done: (action: ThemeAutoMoveNoticeAction) => {
-					pendingAction = action;
-				},
-				closed: () => {
-					dispose();
-					const action = pendingAction;
-					void navigateAfterClose(action);
-					resolve();
-				},
+		enqueueHataDialog(async () => {
+			if (!isAutoMoved.value || SKIP_PATH.test(window.location.pathname)) return;
+			const { default: notice } = await import('@/components/hata-notice/ThemeAutoMoveNotice.vue');
+			const claim = await claimThemeAction('themeNoticeClaim').catch(error => {
+				if (error?.code !== 'SETTINGS_CONFLICT') throw error;
+				return null;
 			});
-		}), 15);
+			if (!claim) return;
+			try {
+				if (!isAutoMoved.value || SKIP_PATH.test(window.location.pathname)) {
+					await claim.release();
+					return;
+				}
+				const action = await new Promise<ThemeAutoMoveNoticeAction>(resolve => {
+					let pendingAction: ThemeAutoMoveNoticeAction = 'close';
+					const { dispose } = popup(notice, {
+						layout: window.matchMedia?.(SHEET_QUERY).matches ? 'sheet' : 'dialog',
+					}, {
+						done: (result: ThemeAutoMoveNoticeAction) => { pendingAction = result; },
+						closed: () => {
+							dispose();
+							resolve(pendingAction);
+						},
+					});
+				});
+				void navigateAfterClose(action);
+				await markNoticeShown(claim.id);
+			} catch (error) {
+				await claim.release();
+				throw error;
+			} finally {
+				claim.stop();
+			}
+		}, 15);
 	} catch (error) {
 		console.warn('Theme auto move notice was skipped:', error);
 	} finally {

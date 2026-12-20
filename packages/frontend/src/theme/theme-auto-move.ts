@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork(2026-12-20): バージョン 14.3 向けのテーマ自動統合。
+// 旗鯖fork(2026-12-20): バージョン 14.3 以降向けのテーマ自動統合。
 // 定数 THEME_AUTO_MOVE_ENABLED が false の間は何もしない（通信も保存もお知らせも行わない）。
 // 有効時は、印の無いアカウントの「その端末の lightTheme / darkTheme だけ」を変換し、
 // prefer.s.themes は 1 文字も触らず、最後に { version: 1, at, auto: true } を書く。
@@ -12,9 +12,11 @@ import { ref } from 'vue';
 import { $i } from '@/i.js';
 import { fetchInstance } from '@/instance.js';
 import { prefer } from '@/preferences.js';
+import { isSame } from '@/settings/same.js';
 import { store } from '@/store.js';
 import { toMovedTheme } from './theme-admit.js';
 import { builtinDefaultTheme, serverDefaultTheme } from './theme-defaults.js';
+import { claimThemeAction } from './theme-claim.js';
 import { writeBackup } from './theme-move.js';
 import { HATASKEY_THEME_PUBLISHED_AT, THEME_AUTO_MOVE_ENABLED } from './theme-move-version.js';
 import { fetchThemeMovedStatus, themeMoved, writeThemeMoved } from './theme-moved.js';
@@ -29,6 +31,7 @@ export const themeAutoMovePending = ref(false);
 /** 手動引き継ぎと自動統合の共通排他ロック */
 export const themeMoveInFlight = ref(false);
 
+let failedCloud: Promise<void> | null = null;
 let startupPromise: Promise<void> | null = null;
 let lastOptions: { fetchInstanceMetaPromise: Promise<unknown>; applyThemeNow: (darkMode: boolean) => void; isSafeMode: boolean } | null = null;
 
@@ -51,6 +54,7 @@ export function getStartupThemeFlowPromise(): Promise<void> | null {
 
 /** テスト用：内部状態を初期化する */
 export function resetAutoThemeMoveStateForTest(): void {
+	failedCloud = null;
 	startupPromise = null;
 	lastOptions = null;
 	themeMoveWizardOpen.value = false;
@@ -73,7 +77,10 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 	themeAutoMovePending.value = true;
 	themeAutoMoveFailed.value = false;
 
-	let committed = false;
+	let claim: Awaited<ReturnType<typeof claimThemeAction>> | null = null;
+	let written: { lightTheme: unknown; darkTheme: unknown } | null = null;
+	const sync = prefer.cloudReady;
+	const unchanged = () => sync === prefer.cloudReady && !shouldDeferForWizard() && !themeMoved.value;
 	const before = {
 		lightTheme: prefer.s.lightTheme ?? null,
 		darkTheme: prefer.s.darkTheme ?? null,
@@ -89,8 +96,10 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 		}
 
 		// 他端末の統合やウィザード起動を先に確認してから控えを書く（先に書くと他端末の手動引き継ぎ前の値を固定し得るため）
-		await writeBackup(at);
-		if (shouldDeferForWizard()) return false;
+		claim = await claimThemeAction('themeMoveClaim');
+		if (!unchanged()) return false;
+		await writeBackup(at, claim.id);
+		if (!unchanged() || before.lightTheme !== prefer.s.lightTheme || before.darkTheme !== prefer.s.darkTheme) return false;
 
 		const fix = prefer.s.themeReadableFix;
 		const lightSource = before.lightTheme ?? serverDefaultTheme('light') ?? builtinDefaultTheme('light', false);
@@ -98,7 +107,7 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 		const light = toMovedTheme(lightSource, { fix });
 		const dark = toMovedTheme(darkSource, { fix });
 
-		committed = true;
+		written = { lightTheme: light, darkTheme: dark };
 		await Promise.all([
 			prefer.commit('lightTheme', light),
 			prefer.commit('darkTheme', dark),
@@ -111,12 +120,16 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 			throw new Error('theme moved status could not be confirmed before writing marker');
 		}
 
-		await writeThemeMoved({ version: 1, at, auto: true });
+		if (!unchanged() || !isSame(prefer.s.lightTheme, light) || !isSame(prefer.s.darkTheme, dark)) throw new Error('Theme selection interrupted');
+		await writeThemeMoved({ version: 1, at, auto: true }, claim.id);
+		claim.stop();
+		claim = null;
 		themeAutoMoveFailed.value = false;
 		return true;
 	} catch (err) {
-		if (committed) {
+		if (written && sync === prefer.cloudReady && !themeMoved.value) {
 			const undo = (['lightTheme', 'darkTheme'] as const).map(key => {
+				if (!written || !isSame(prefer.s[key], written[key])) return;
 				try {
 					return Promise.resolve(prefer.commit(key, before[key] as never)).catch(() => {});
 				} catch {
@@ -129,6 +142,7 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 		themeAutoMoveFailed.value = true;
 		return false;
 	} finally {
+		if (claim) await claim.release();
 		themeMoveInFlight.value = false;
 		themeAutoMovePending.value = false;
 	}
@@ -158,12 +172,19 @@ export function runStartupThemeFlow(options: {
 				options.applyThemeNow(store.s.darkMode);
 				return;
 			}
-			if (status.status !== 'missing') return;
+			if (status.status !== 'missing') {
+				themeAutoMoveFailed.value = status.status === 'error';
+				return;
+			}
 
 			// 同期済みテーマが届く前に未設定と誤認しないよう cloudReady を待つ。失敗したら誤ロック・上書き防止のため見送る
+			const sync = prefer.cloudReady;
 			try {
-				await prefer.cloudReady;
+				await sync;
+				if (sync !== prefer.cloudReady) return;
+				failedCloud = null;
 			} catch (err) {
+				failedCloud = sync;
 				console.warn('Preferences cloud sync failed; deferring theme move', err);
 				themeAutoMoveFailed.value = true;
 				return;
@@ -184,7 +205,7 @@ export function runStartupThemeFlow(options: {
 				return;
 			}
 
-			if (shouldDeferForWizard()) return;
+			if (sync !== prefer.cloudReady || shouldDeferForWizard()) return;
 			await runAutoThemeMove();
 		} finally {
 			themeAutoMovePending.value = false;
@@ -197,12 +218,14 @@ export function runStartupThemeFlow(options: {
 
 /** 失敗案内からの「もう一度試す」。reject 済みの起動時 meta Promise を再利用せず、新しく fetchInstance() を呼ぶ */
 export async function retryAutoThemeMove(): Promise<boolean> {
-	if (!THEME_AUTO_MOVE_ENABLED || themeMoveInFlight.value) return false;
+	if (!THEME_AUTO_MOVE_ENABLED || themeMoveInFlight.value || themeAutoMovePending.value) return false;
+	if (failedCloud) void prefer.retryCloudValues(failedCloud).catch(() => {});
 	const options = {
-		fetchInstanceMetaPromise: fetchInstance(),
+		fetchInstanceMetaPromise: fetchInstance(true),
 		applyThemeNow: lastOptions?.applyThemeNow ?? (() => {}),
 		isSafeMode: lastOptions?.isSafeMode ?? false,
 	};
+	void options.fetchInstanceMetaPromise.catch(() => {});
 	await runStartupThemeFlow(options);
 	return themeMoved.value;
 }

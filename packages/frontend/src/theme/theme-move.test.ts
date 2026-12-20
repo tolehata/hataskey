@@ -19,6 +19,7 @@ vi.mock('@/utility/misskey-api.js', () => ({
 		const k = `${params.scope.join('/')}:${params.key}`;
 		if (endpoint === 'i/registry/set') {
 			calls.push(`set ${k}`);
+			if (params.key === 'themeMoveClaim' && registry.values['client/hataskey:themeMoved']) throw new Error('SETTINGS_CONFLICT');
 			if (registry.failSet === k) throw new Error('network');
 			registry.values[k] = params.value;
 			return undefined;
@@ -67,9 +68,10 @@ const sel = () => ({ light: dawn, dark: moon, more: [extra1, extra2], fix: true 
 describe('runThemeMove', () => {
 	test('writes the backup first and the flag last', async () => {
 		await runThemeMove(sel());
-		expect(calls[0]).toBe('set client/hataskey:themeBeforeMove');
+		expect(calls[0]).toBe('set client/hataskey:themeMoveClaim');
+		expect(calls[1]).toBe('set client/hataskey:themeBeforeMove');
 		expect(calls.at(-1)).toBe('set client/hataskey:themeMoved');
-		expect(calls.slice(1, -1).every(c => c.startsWith('commit '))).toBe(true);
+		expect(calls.slice(2, -1).every(c => c.startsWith('commit '))).toBe(true);
 		const backup = registry.values['client/hataskey:themeBeforeMove'] as Record<string, unknown>;
 		expect(backup.version).toBe(1);
 		expect(backup.lightTheme).toEqual(dawn);
@@ -139,6 +141,9 @@ describe('runThemeMove', () => {
 	test('saves the readable fix chosen in the wizard', async () => {
 		await runThemeMove({ ...sel(), fix: false });
 		expect(store.themeReadableFix).toBe(false);
+	});
+
+	test('restores readable fix after a failed move', async () => {
 		registry.failSet = 'client/hataskey:themeMoved';
 		store.themeReadableFix = true;
 		await expect(runThemeMove({ ...sel(), fix: false })).rejects.toThrow('network');
@@ -148,12 +153,15 @@ describe('runThemeMove', () => {
 	test('running twice adds nothing', async () => {
 		await runThemeMove(sel());
 		const count = store.themes.length;
-		await runThemeMove(sel());
+		await expect(runThemeMove(sel())).rejects.toThrow('SETTINGS_CONFLICT');
 		expect(store.themes.length).toBe(count);
 	});
 
 	test('the backup keeps what was there before the first move', async () => {
-		await runThemeMove(sel());
+		registry.failSet = 'client/hataskey:themeMoved';
+		await expect(runThemeMove(sel())).rejects.toThrow('network');
+		registry.failSet = null;
+		store.darkTheme = null;
 		await runThemeMove(sel());
 		const backup = registry.values['client/hataskey:themeBeforeMove'] as Record<string, unknown>;
 		expect(backup.darkTheme).toEqual(moon);

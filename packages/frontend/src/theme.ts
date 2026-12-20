@@ -386,6 +386,7 @@ export function parseThemeCode(code: string): Theme {
 	if (!validateTheme(theme)) {
 		throw new Error('This theme is invaild');
 	}
+	// 旗鯖fork: 自動統合で非表示になったテーマの再追加を妨げない
 	if (listedThemes(prefer.s.themes).some(t => t.id === theme.id)) {
 		throw new Error('This theme is already installed');
 	}

@@ -349,6 +349,12 @@ export class PreferencesManager {
 		return states;
 	}
 
+	// 旗鯖fork: 失敗した同期をやり直す。別の取得が始まっていたらそちらを待つ。
+	public retryCloudValues(failed: Promise<void>): Promise<void> {
+		if (this.cloudReady === failed) this.cloudReady = this.fetchCloudValues();
+		return this.cloudReady;
+	}
+
 	private async fetchCloudValues() {
 		const fetchVersion = ++this.cloudFetchVersion;
 		while (this.cloudWrites.size > 0) {

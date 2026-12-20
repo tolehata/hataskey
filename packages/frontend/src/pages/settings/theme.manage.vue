@@ -41,6 +41,7 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 
+// 旗鯖fork: 引き継ぎ後に隠した配色を、別のテーマの削除時に消さない
 const rawInstalledThemes = getThemesRef();
 const installedThemes = computed(() => listedThemes(rawInstalledThemes.value));
 const builtinThemes = getBuiltinThemesRef();

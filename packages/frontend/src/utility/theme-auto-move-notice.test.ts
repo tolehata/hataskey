@@ -75,7 +75,7 @@ describe('maybeShowThemeAutoMoveNotice', () => {
 		expect(state.popup).not.toHaveBeenCalled();
 	});
 
-	test('auto: true で未表示なら印を先に書いて 1 回だけ表示し、閉じたあとに遷移する', async () => {
+	test('auto: true で未表示なら予約して 1 回だけ表示し、閉じたあとに印を書いて遷移する', async () => {
 		const calls: string[] = [];
 		state.api.mockImplementation(async (endpoint: string, params: { key: string }) => {
 			calls.push(`${endpoint}:${params.key}`);
@@ -91,18 +91,22 @@ describe('maybeShowThemeAutoMoveNotice', () => {
 		const run = maybeShowThemeAutoMoveNotice();
 		await vi.advanceTimersByTimeAsync(THEME_AUTO_MOVE_NOTICE_TIMING.quietMs + 100);
 		await run;
+		await vi.waitFor(() => expect(openDialogs).toHaveLength(1));
 
 		expect(calls).toEqual([
 			`i/registry/get:${THEME_AUTO_MOVE_NOTICE_KEY}`,
-			`i/registry/set:${THEME_AUTO_MOVE_NOTICE_KEY}`,
+			`i/registry/set:themeNoticeClaim`,
 			'popup',
 		]);
 		expect(openDialogs).toHaveLength(1);
 
+		await vi.advanceTimersByTimeAsync(125_000);
+		expect(calls.filter(call => call === 'i/registry/set:themeNoticeClaim')).toHaveLength(3);
 		openDialogs[0].done('customize');
 		expect(state.pushByPath).not.toHaveBeenCalled();
 		openDialogs[0].closed();
 		await vi.waitFor(() => {
+			expect(calls.at(-1)).toBe('i/registry/set:' + THEME_AUTO_MOVE_NOTICE_KEY);
 			expect(state.pushByPath).toHaveBeenCalledWith('/settings/look/theme?open=themeMake', 'forcePage');
 		});
 	});
@@ -115,11 +119,23 @@ describe('maybeShowThemeAutoMoveNotice', () => {
 		const run = maybeShowThemeAutoMoveNotice();
 		await vi.advanceTimersByTimeAsync(THEME_AUTO_MOVE_NOTICE_TIMING.quietMs + 100);
 		await run;
+		await vi.waitFor(() => expect(openDialogs).toHaveLength(1));
 		openDialogs[0].done('install');
 		openDialogs[0].closed();
 		await vi.waitFor(() => {
 			expect(state.pushByPath).toHaveBeenCalledWith('/settings/look/theme?open=themeInstall', 'forcePage');
 		});
+	});
+
+	test('別タブが表示中なら、未表示の読み取りが重なっても開かない', async () => {
+		state.api.mockImplementation(async (endpoint: string) => {
+			throw Object.assign(new Error('conflict'), { code: endpoint === 'i/registry/get' ? 'NO_SUCH_KEY' : 'SETTINGS_CONFLICT' });
+		});
+		const run = maybeShowThemeAutoMoveNotice();
+		await vi.advanceTimersByTimeAsync(THEME_AUTO_MOVE_NOTICE_TIMING.quietMs + 100);
+		await run;
+		await vi.waitFor(() => expect(state.api).toHaveBeenCalledTimes(2));
+		expect(state.popup).not.toHaveBeenCalled();
 	});
 
 	test('手動引き継ぎ・新規アカウント（isAutoMoved = false）・セーフモード・特殊ルート・既表示・通信失敗では出さない', async () => {

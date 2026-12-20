@@ -47,6 +47,10 @@ vi.mock('@/store.js', () => ({ store: { s: { get darkMode() { return state.darkM
 vi.mock('@/preferences.js', () => ({
 	prefer: {
 		s: state.store,
+		retryCloudValues: () => {
+			state.cloudReady = Promise.resolve();
+			return state.cloudReady;
+		},
 		get cloudReady() { return state.failCloudReady ? Promise.reject(new Error('sync offline')) : state.cloudReady; },
 		commit: (key: keyof typeof state.store, value: unknown) => {
 			state.commits.push(key);
@@ -218,6 +222,24 @@ describe('runStartupThemeFlow / runAutoThemeMove', () => {
 		warn.mockRestore();
 	});
 
+	test('失敗した同期を再取得してから再試行する', async () => {
+		const mod = await loadModules();
+		state.cloudReady = Promise.reject(new Error('offline'));
+		await mod.runStartupThemeFlow({ fetchInstanceMetaPromise: Promise.resolve(), applyThemeNow: vi.fn(), isSafeMode: false });
+		expect(mod.themeAutoMoveFailed.value).toBe(true);
+		expect(await mod.retryAutoThemeMove()).toBe(true);
+	});
+
+	test('保存の途中に引き継ぎ画面を開いたら、印を付けずに戻す', async () => {
+		const mod = await loadModules();
+		state.onBeforeCommit = () => { mod.themeMoveWizardOpen.value = true; };
+		await mod.runStartupThemeFlow({ fetchInstanceMetaPromise: Promise.resolve(), applyThemeNow: vi.fn(), isSafeMode: false });
+		expect(mod.themeMoved.value).toBe(false);
+		expect(state.store.lightTheme).toBe(dawn);
+		expect(state.store.darkTheme).toBe(moon);
+		expect(state.registry['client/hataskey:themeMoveClaim']).toBeNull();
+	});
+
 	test('保存途中の失敗と印書き込みの失敗では元に戻し、次の起動でやり直す', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		state.failCommitKey = 'darkTheme';
@@ -302,6 +324,17 @@ describe('runStartupThemeFlow / runAutoThemeMove', () => {
 		expect(mod.themeMoved.value).toBe(true);
 		expect(mod.isAutoMoved.value).toBe(false);
 		warn.mockRestore();
+	});
+
+	test('印の確認中に選び直した側は巻き戻さない', async () => {
+		const mod = await loadModules();
+		const selected = { ...state.store.lightTheme!, id: 'new-choice' };
+		state.onSecondMarkerCheck = () => { state.store.lightTheme = selected; };
+		const dark = state.store.darkTheme;
+		await mod.runStartupThemeFlow({ fetchInstanceMetaPromise: Promise.resolve(), applyThemeNow: vi.fn(), isSafeMode: false });
+		expect(state.store.lightTheme).toBe(selected);
+		expect(state.store.darkTheme).toBe(dark);
+		expect(state.registry['client/hataskey:themeMoved']).toBeUndefined();
 	});
 
 	test('2 端末同時起動：既存の themeBeforeMove を上書きせず、印書き込み直前の他端末印を保つ', async () => {
