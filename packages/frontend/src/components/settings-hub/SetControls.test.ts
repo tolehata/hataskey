@@ -387,6 +387,16 @@ describe('並べ替え', () => {
 		expect(addButton('E').disabled).toBe(false);
 	});
 
+	test('見えない id で上限に達していても、足した物を捨てない。見えない物から外す', async () => {
+		// x・y は今は選べない機能（ロールで見えない画面など）。見えているのは 2 つ
+		await order(['x', 'a', 'y', 'b'], { max: 4 });
+		expect(addButton('C').disabled).toBe(false);
+		addButton('C').click();
+		await settle();
+		expect(sets.at(-1)).toEqual(['a', 'y', 'b', 'c']);
+		expect(shown()).toEqual(['a', 'b', 'c']);
+	});
+
 	test('fixed と、最後の 1 枚には × が無い', async () => {
 		await order(['a', 'b', 'c'], { fixed: ['a'] });
 		expect(hideButton('A')).toBeUndefined();

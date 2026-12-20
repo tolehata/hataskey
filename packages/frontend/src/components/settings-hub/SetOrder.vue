@@ -151,7 +151,17 @@ function hide(id: string, index: number): void {
 }
 
 function add(id: string): void {
-	void changer.change(props.def, [...value.value, id]);
+	const next = [...value.value, id];
+	// 見えない id（今は使えない機能など）で上限を超えるときは、前の見えない物から外す。保存のときに上限で切られて、足した物が消えないように
+	if (props.max != null) {
+		const known = new Set(all.value.map(item => item.id));
+		while (next.length > props.max) {
+			const hidden = next.findIndex(other => !known.has(other));
+			if (hidden < 0) break;
+			next.splice(hidden, 1);
+		}
+	}
+	void changer.change(props.def, next);
 	void focusGrip(id);
 }
 </script>
