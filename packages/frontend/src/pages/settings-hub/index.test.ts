@@ -132,7 +132,7 @@ describe('移動', () => {
 		await mount('/settings');
 		const push = vi.spyOn(router, 'pushByPath');
 		button('タイムラインとノート', root.querySelector(where)!).click();
-		expect(push.mock.calls).toEqual([['/settings/timeline', 'forcePage']]);
+		expect(push.mock.calls).toEqual([['/settings/timeline/timeline', 'forcePage']]);
 		await settle();
 		expect(heading().textContent).toContain('タイムラインとノート');
 		expect(currentPage()).toBe('タイムライン');

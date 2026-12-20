@@ -33,6 +33,7 @@ const { hubPageAt, hubPath, isHubPath, isNewSettingsPath, isPreviousSettingsPath
 const { collectPlaces, settingCategories } = await import('@/settings/catalog.js');
 const { Nirax } = await import('@/lib/nirax.js');
 const { ROUTE_DEF } = await import('@/router.definition.js');
+const { LEGACY_SETTINGS_PATHS, legacyHubPath } = await import('@/settings/legacy-paths.js');
 
 describe('parseHubPath', () => {
 	test.each([
@@ -63,9 +64,20 @@ describe('parseHubPath', () => {
 });
 
 test('hubPath の道筋は、読み直すと同じ場所になる', () => {
-	expect(hubPath('timeline')).toBe('/settings/timeline');
+	// /settings/timeline は以前の「タイムライン」（表示するタイムラインの並び）の道筋なので、先頭のページを付けて開く
+	expect(hubPath('timeline')).toBe('/settings/timeline/timeline');
+	expect(hubPath('look')).toBe('/settings/look');
 	expect(hubPath('timeline', 'note')).toBe('/settings/timeline/note');
 	expect(parseHubPath(hubPath('timeline', 'note'))).toEqual({ category: 'timeline', page: 'note', focus: null, panel: null });
+});
+
+test('カテゴリーの道筋は、以前の道筋と同じ名前にならない（以前の道筋として読み替えられない）', () => {
+	for (const category of settingCategories) {
+		const path = hubPath(category.id);
+		expect(legacyHubPath(path), path).toBeNull();
+		expect(LEGACY_SETTINGS_PATHS, path).not.toContain(path.slice('/settings/'.length));
+		expect(parseHubPath(path).category, path).toBe(category.id);
+	}
 });
 
 test.each([
@@ -93,7 +105,12 @@ test.each([
 	['/settings/', false],
 	['/settings/look/theme', true],
 	['/settings/look', true],
-	['/settings/apps', true],
+	// 以前の道筋と同じ名前のカテゴリー（連携アプリ・プライバシー・表示するタイムライン）は、以前の画面を選んだ端末では以前の画面で開く
+	['/settings/apps', false],
+	['/settings/privacy', false],
+	['/settings/timeline', false],
+	['/settings/timeline/timeline', true],
+	['/settings/privacy/visibility', true],
 	['/settings/apps/hatask?focusSetting=week', true],
 	['/settings?focusSetting=gap', true],
 	['/settings/deck', false],

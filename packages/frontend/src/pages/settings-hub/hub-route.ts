@@ -6,6 +6,7 @@
 import type { SettingPage } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
 import { hasRowOf, isPageShown, isSettingShown, pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
+import { LEGACY_SETTINGS_PATHS } from '@/settings/legacy-paths.js';
 
 export type HubPlace = {
 	/** null ならホーム */
@@ -47,8 +48,12 @@ export function isPreviousSettingsPath(fullPath: string): boolean {
  * HATabo・アプリの歯車・通知のリンクを、選んだ画面ごとに出し分けずに済むように
  */
 export function isNewSettingsPath(fullPath: string): boolean {
-	const [root, categoryId] = segments(fullPath);
+	const parts = segments(fullPath);
+	const [root, categoryId] = parts;
 	if (root !== 'settings' || isPreviousSettingsPath(fullPath)) return false;
+	// 以前の道筋と同じ名前のカテゴリーだけの道筋（/settings/privacy・/settings/timeline・/settings/apps）は、以前の画面の道筋。
+	// 新しい画面は、このカテゴリーには先頭のページを付けて開く（hubPath）
+	if (parts.length === 2 && LEGACY_SETTINGS_PATHS.includes(categoryId!) && queryOf(fullPath).get('focusSetting') == null) return false;
 	return categoryId != null || queryOf(fullPath).get('focusSetting') != null;
 }
 
@@ -90,7 +95,8 @@ export function hubPanelAt(fullPath: string): SettingDef | null {
 }
 
 export function hubPath(category: string, page?: string, panel?: string): string {
-	// /settings/apps は連携アプリの道筋なので（parseHubPath）、「Hataskeyアプリ」は先頭のページを付けて開く
-	const at = page ?? (category === 'apps' ? settingCategories.find(c => c.id === 'apps')?.pages[0]?.path.split('/')[1] : undefined);
+	// 以前の道筋と同じ名前のカテゴリーは、先頭のページを付けて開く。/settings/apps は連携アプリ（parseHubPath）、
+	// /settings/timeline は以前の「タイムライン」（表示するタイムラインの並び）として読み替える（settings/legacy-paths.ts）
+	const at = page ?? (LEGACY_SETTINGS_PATHS.includes(category) ? settingCategories.find(c => c.id === category)?.pages[0]?.path.split('/')[1] : undefined);
 	return [HUB_HOME, category, ...(at == null ? [] : [at])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
 }
