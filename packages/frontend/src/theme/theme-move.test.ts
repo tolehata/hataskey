@@ -43,7 +43,7 @@ vi.mock('@/preferences.js', () => ({
 }));
 
 const { runThemeMove, themeMoveCandidates } = await import('./theme-move.js');
-const { themeMoved } = await import('./theme-moved.js');
+const { themeMoved, themeMovedMeta } = await import('./theme-moved.js');
 const { isHataTheme } = await import('./hata-theme.js');
 const { hataBuiltinTheme } = await import('./hata-builtin-themes.js');
 
@@ -58,7 +58,7 @@ beforeEach(() => {
 	registry.values = { 'client/hatagoes:look': { theme: 'koke', chosenAt: 'x' } };
 	registry.failSet = null;
 	Object.assign(store, { themes: [mine, hataBuiltinTheme('night')], lightTheme: dawn, darkTheme: moon, themeReadableFix: true, failCommit: null, failCloud: null });
-	themeMoved.value = false;
+	themeMovedMeta.value = null;
 	window.localStorage.clear();
 });
 

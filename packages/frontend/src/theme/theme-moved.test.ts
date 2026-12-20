@@ -85,11 +85,42 @@ describe('refreshThemeMoved', () => {
 		expect(themeMoved.value).toBe(false);
 		expect(window.localStorage.getItem('themeMoved')).toBeNull();
 	});
-	test('a broken registry value clears to false', async () => {
+	test('a broken registry value keeps local state as invalid', async () => {
+		window.localStorage.setItem('themeMoved', JSON.stringify({ userId: 'u1', version: 1, at: 'x' }));
 		api.mockResolvedValue({ version: 9 });
-		const { themeMoved, refreshThemeMoved } = await load();
-		expect(await refreshThemeMoved()).toBe(false);
-		expect(themeMoved.value).toBe(false);
+		const { themeMoved, fetchThemeMovedStatus } = await load();
+		expect(await fetchThemeMovedStatus()).toEqual({ status: 'invalid' });
+		expect(themeMoved.value).toBe(true);
+		expect(window.localStorage.getItem('themeMoved')).not.toBeNull();
+	});
+	test('fetchThemeMovedStatus distinguishes moved (auto), missing, error, invalid, signedOut', async () => {
+		api.mockResolvedValueOnce({ version: 1, at: 't1', auto: true });
+		const mod = await load();
+		expect(await mod.fetchThemeMovedStatus()).toEqual({ status: 'moved', moved: { version: 1, at: 't1', auto: true } });
+		expect(mod.themeMoved.value).toBe(true);
+		expect(mod.isAutoMoved.value).toBe(true);
+		expect(mod.themeMovedMeta.value).toEqual({ version: 1, at: 't1', auto: true });
+
+		api.mockResolvedValueOnce({ version: 1, at: 't2' });
+		expect(await mod.fetchThemeMovedStatus()).toEqual({ status: 'moved', moved: { version: 1, at: 't2' } });
+		expect(mod.isAutoMoved.value).toBe(false);
+
+		api.mockRejectedValueOnce(new Error('offline'));
+		expect(await mod.fetchThemeMovedStatus()).toEqual({ status: 'error' });
+		expect(mod.themeMoved.value).toBe(true);
+
+		api.mockResolvedValueOnce({ version: 9 });
+		expect(await mod.fetchThemeMovedStatus()).toEqual({ status: 'invalid' });
+		expect(mod.themeMoved.value).toBe(true);
+
+		api.mockRejectedValueOnce({ code: 'NO_SUCH_KEY' });
+		expect(await mod.fetchThemeMovedStatus()).toEqual({ status: 'missing' });
+		expect(mod.themeMoved.value).toBe(false);
+		expect(mod.themeMovedMeta.value).toBeNull();
+		expect(mod.isAutoMoved.value).toBe(false);
+
+		me.value = null;
+		expect(await mod.fetchThemeMovedStatus()).toEqual({ status: 'signedOut' });
 	});
 });
 
@@ -132,12 +163,12 @@ describe('writeThemeMoved', () => {
 
 describe('themeMovedView', () => {
 	test('is moved or trial', async () => {
-		const { themeMovedView, themeMovedTrial, themeMoved } = await load();
+		const { themeMovedView, themeMovedTrial, themeMovedMeta } = await load();
 		expect(themeMovedView.value).toBe(false);
 		themeMovedTrial.value = { light: {} as never, dark: {} as never };
 		expect(themeMovedView.value).toBe(true);
 		themeMovedTrial.value = null;
-		themeMoved.value = true;
+		themeMovedMeta.value = { version: 1, at: 'a' };
 		expect(themeMovedView.value).toBe(true);
 	});
 });

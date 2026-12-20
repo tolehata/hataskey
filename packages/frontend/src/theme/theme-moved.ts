@@ -17,6 +17,12 @@ export const THEME_MOVED_SCOPE = ['client', 'hataskey'] as const;
 export const THEME_MOVED_KEY = 'themeMoved';
 
 export type ThemeMoved = { version: 1; at: string; auto?: true };
+export type ThemeMovedFetchResult =
+	| { status: 'moved'; moved: ThemeMoved }
+	| { status: 'missing' }
+	| { status: 'invalid' }
+	| { status: 'error' }
+	| { status: 'signedOut' };
 type LocalCopies = Record<string, ThemeMoved>;
 
 export function normalizeThemeMoved(v: unknown): ThemeMoved | null {
@@ -57,12 +63,18 @@ function writeLocalCopy(userId: string, moved: ThemeMoved | null) {
 	else miLocalStorage.setItem('themeMoved', JSON.stringify(copies));
 }
 
-function movedFromLocalCopy(): boolean {
-	return $i != null && readLocalCopies()[$i.id] != null;
+function movedMetaFromLocalCopy(): ThemeMoved | null {
+	return $i != null ? (readLocalCopies()[$i.id] ?? null) : null;
 }
 
-/** 今のアカウントが引き継いだか。端末の控えから同期で決め、refreshThemeMoved で registry に合わせる */
-export const themeMoved = ref<boolean>(movedFromLocalCopy());
+/** 今のアカウントの引き継ぎの印（auto を含む）。唯一の真実源として、ここから themeMoved・isAutoMoved を導く */
+export const themeMovedMeta = ref<ThemeMoved | null>(movedMetaFromLocalCopy());
+
+/** 今のアカウントが引き継いだか（themeMovedMeta と原子に同期する） */
+export const themeMoved = computed<boolean>(() => themeMovedMeta.value != null);
+
+/** 今のアカウントが自動統合（auto: true）で引き継がれたか */
+export const isAutoMoved = computed<boolean>(() => themeMovedMeta.value?.auto === true);
 
 /**
  * 引き継ぐ前に、引き継いだあとの見た目を画面全体で試す間だけ、試すライトとダークのテーマ（ウィザードの「画面全体で確認」）。
@@ -74,37 +86,53 @@ export const themeMovedTrial = ref<{ light: HataTheme; dark: HataTheme } | null>
 export const themeMovedView = computed(() => themeMoved.value || themeMovedTrial.value != null);
 
 /**
- * 印を registry に書き、書けたら端末の控えと themeMoved を更新する。書けなければ投げ、何も変えない。
- * 印は引き継ぎの最後に書く（theme-move.ts）。
+ * 印を registry に書き、書けたら端末の控えと themeMovedMeta を更新する。書けなければ投げ、何も変えない。
+ * 印は引き継ぎの最後に書く（theme-move.ts / theme-auto-move.ts）。
  */
 export async function writeThemeMoved(value: ThemeMoved): Promise<void> {
 	const me = $i;
 	if (me == null) throw new Error('signin required');
 	await misskeyApi('i/registry/set', { scope: [...THEME_MOVED_SCOPE], key: THEME_MOVED_KEY, value });
 	writeLocalCopy(me.id, value);
-	themeMoved.value = true;
+	themeMovedMeta.value = normalizeThemeMoved(value);
 }
 
 /**
- * registry の印を読み、端末の控えと themeMoved を更新する。印が無い（NO_SUCH_KEY）・形が崩れていれば false。
- * 通信の失敗では控えを変えず、今の値を返す。ログインしていなければ false。
+ * registry の印を読み、結果を区別して返す（自動統合は status === 'missing' のときだけ始める）。
+ * - 'moved'：有効な印。端末の控えと themeMovedMeta を更新する
+ * - 'missing'：NO_SUCH_KEY。端末の控えを消し themeMovedMeta を null にする
+ * - 'invalid'：形が壊れた値。控えも状態も変えない
+ * - 'error'：通信失敗など。控えも状態も変えない
+ * - 'signedOut'：非ログイン。themeMovedMeta を null にする
  */
-export async function refreshThemeMoved(): Promise<boolean> {
+export async function fetchThemeMovedStatus(): Promise<ThemeMovedFetchResult> {
 	const me = $i;
 	if (me == null) {
-		themeMoved.value = false;
-		return false;
+		themeMovedMeta.value = null;
+		return { status: 'signedOut' };
 	}
 	let value: unknown;
 	try {
 		value = await misskeyApi('i/registry/get', { scope: [...THEME_MOVED_SCOPE], key: THEME_MOVED_KEY });
 	} catch (err) {
-		if ((err as { code?: string } | null)?.code !== 'NO_SUCH_KEY') return themeMoved.value;
-		value = null;
+		if ((err as { code?: string } | null)?.code !== 'NO_SUCH_KEY') return { status: 'error' };
+		writeLocalCopy(me.id, null);
+		themeMovedMeta.value = null;
+		return { status: 'missing' };
 	}
 	const moved = normalizeThemeMoved(value);
+	if (moved == null) return { status: 'invalid' };
 	writeLocalCopy(me.id, moved);
-	themeMoved.value = moved != null;
+	themeMovedMeta.value = moved;
+	return { status: 'moved', moved };
+}
+
+/**
+ * registry の印を読み、端末の控えと themeMovedMeta を更新する。印が無い（NO_SUCH_KEY）なら false。
+ * 通信の失敗・壊れた値では控えを変えず、今の値を返す。ログインしていなければ false。
+ */
+export async function refreshThemeMoved(): Promise<boolean> {
+	await fetchThemeMovedStatus();
 	return themeMoved.value;
 }
 
