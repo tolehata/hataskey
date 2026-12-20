@@ -27,21 +27,31 @@ defineSlots<{
 
 const router = useRouter();
 
-/** 以前の設定の道筋なら新しい場所に置き換える（履歴に残さない）。以前の設定画面を選んだ端末では、以前の画面がそのまま開く */
-function moveFromLegacy(fullPath: string): boolean {
+/** 以前の設定の道筋なら、置き換える新しい場所。以前の設定画面を選んだ端末では、以前の画面がそのまま開く（null） */
+function legacyTarget(fullPath: string): string | null {
 	const next = usesNewSettings() ? legacyHubPath(fullPath) : null;
-	if (next == null || next === fullPath) return false;
-	router.replaceByPath(next);
-	return true;
+	return next == null || next === fullPath ? null : next;
 }
 
 const previous = ref(false);
-if (!moveFromLegacy(router.getCurrentFullPath())) previous.value = isPreviousSettingsPath(router.getCurrentFullPath());
+const first = legacyTarget(router.getCurrentFullPath());
+// 開いたときは、まだ移っている途中ではないので、すぐに置き換える（履歴に残さない）
+if (first != null) router.replaceByPath(first);
+else previous.value = isPreviousSettingsPath(router.getCurrentFullPath());
 
 // 設定の外へ移ったときは変えない。隠れている画面（KeepAlive）が描き直される
 router.useListener('change', ({ fullPath }) => {
-	if (!isHubPath(fullPath) || moveFromLegacy(fullPath)) return;
-	previous.value = isPreviousSettingsPath(fullPath);
+	if (!isHubPath(fullPath)) return;
+	const next = legacyTarget(fullPath);
+	if (next == null) {
+		previous.value = isPreviousSettingsPath(fullPath);
+		return;
+	}
+	// 移っている途中（change の受け手の中）で置き換えると、移る前の履歴を書き換え、後の受け手には古い道筋が最後に届く。
+	// 移り終えてから置き換える。その間にほかへ移っていれば、置き換えない
+	queueMicrotask(() => {
+		if (router.getCurrentFullPath() === fullPath) router.replaceByPath(next);
+	});
 });
 
 // 以前の画面の切り替えるボタンは、新しい画面のホームへ移る

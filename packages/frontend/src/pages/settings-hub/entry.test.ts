@@ -97,3 +97,20 @@ test('以前の設定画面を選んだ端末では、以前の道筋を読み�
 	expect(replaced).not.toHaveBeenCalled();
 	expect(router.getCurrentFullPath()).toBe('/settings/profile');
 });
+
+test('開いている間に以前の道筋へ移ると、移ったあとで置き換える。後の受け手にも、履歴にも新しい場所が最後に届く', async () => {
+	const router = routerAt('/settings/drive');
+	mountAt(router);
+	// 設定画面（index.vue）のように、入口より後に登録された受け手
+	const seen: string[] = [];
+	router.useListener('change', ({ fullPath }) => { seen.push(fullPath); });
+	const history: string[] = [];
+	router.useListener('push', ({ fullPath }) => { history.push(`push ${fullPath}`); });
+	router.useListener('replace', ({ fullPath }) => { history.push(`replace ${fullPath}`); });
+	router.pushByPath('/settings/profile');
+	await nextTick();
+	expect(router.getCurrentFullPath()).toBe('/settings/account/profile');
+	expect(seen.at(-1)).toBe('/settings/account/profile');
+	// 移る前の項目を書き換えず、移った先を置き換える
+	expect(history).toEqual(['push /settings/profile', 'replace /settings/account/profile']);
+});
