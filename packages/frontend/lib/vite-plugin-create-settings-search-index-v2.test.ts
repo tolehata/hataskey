@@ -810,7 +810,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 115 });
+		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 116 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -887,7 +887,8 @@ describe('settings control search index V2', () => {
 		// 2026-12-19: 設定のホームのテーマの統合の案内を小さくしたか（themeMoveNoticeFolded）の分 518 → 519・local:runtime 15 → 16
 		// 2026-12-19: テーマのカスタマイズの下書き（themeMakeDraft）の分 519 → 520・local:cache 30 → 31
 		// 2026-12-20: 新しい設定画面の簡易トグルの並び（settingsQuickToggles）と最近使用した設定（settingsRecent）の分 520 → 522・pizzax:runtime 9 → 11
-		expect(audit.items).toHaveLength(522);
+		// 2026-12-20: 以前の設定画面を選んだ端末の印（settingsPrevious）の分 522 → 523・local:internal 21 → 22
+		expect(audit.items).toHaveLength(523);
 		for (const key of ['simpleUi.extraTabOrder', 'virtual.timelineOrder']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining('src/hatabo/timeline-order.ts'),
@@ -905,7 +906,7 @@ describe('settings control search index V2', () => {
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 11,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
 			'local:catalog-control': 17, 'local:runtime': 16, 'local:migration': 23,
-			'local:cache': 31, 'local:deprecated': 7, 'local:internal': 21,
+			'local:cache': 31, 'local:deprecated': 7, 'local:internal': 22,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
 			.map(item => item.key).sort()).toEqual([
@@ -960,7 +961,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 115 });
+		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 116 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
