@@ -92,7 +92,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<SearchMarker :keywords="['mascot', 'terms']">
 					<MkFolder>
 						<template #icon><SearchIcon><i class="ti ti-file-description"></i></SearchIcon></template>
-						<template #label><SearchLabel>{{ mascotCopy.termsTitle }}</SearchLabel></template>
+						<template #label><SearchLabel>{{ i18n.ts._hata._mascotSettings.termsTitle }}</SearchLabel></template>
 						<div class="_gaps">
 							<MkTextarea v-model="mascotTerms" :disabled="savingMascotTerms" tall>
 								<template #label>{{ mascotCopy.termsButton }}</template>

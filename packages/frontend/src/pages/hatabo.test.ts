@@ -29,7 +29,7 @@ vi.mock('@/i18n.js', async () => {
 	const { I18n } = await import('@@/js/i18n.js');
 	return { i18n: new I18n(load(readFileSync(resolve(process.cwd(), '../../locales/ja-JP.yml'), 'utf8')) as Locale, true) };
 });
-vi.mock('@/i.js', () => ({ $i: account }));
+vi.mock('@/i.js', () => ({ $i: account, iAmAdmin: false }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 vi.mock('@@/js/config.js', () => ({ host: 'hataskey.example', lang: 'ja-JP', ui: 'code', instanceName: 'Example' }));
 vi.mock('@/os.js', () => ({ confirm: confirmOpen, alert, pickEmoji, popup, popupMenu }));

@@ -23,21 +23,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 				@blur="onBlur"
 			></textarea>
 		</span>
-		<input
-			v-else
-			ref="inputEl"
-			:type="def.field?.type ?? 'text'"
-			:class="$style.input"
-			:value="text"
-			:aria-label="def.label"
-			:maxlength="def.field?.maxLength"
-			:placeholder="def.field?.placeholder"
-			:disabled="disabled"
-			@input="onInput"
-			@compositionend="onCompositionend"
-			@keydown.enter="onEnter"
-			@blur="onBlur"
-		>
+		<span v-else :class="$style.box">
+			<input
+				ref="inputEl"
+				:type="def.field?.type ?? 'text'"
+				:class="$style.input"
+				:value="text"
+				:aria-label="def.label"
+				:maxlength="def.field?.maxLength"
+				:placeholder="def.field?.placeholder"
+				:inputmode="isNumber ? 'numeric' : undefined"
+				:min="isNumber ? def.range?.min : undefined"
+				:max="isNumber ? def.range?.max : undefined"
+				:step="isNumber ? def.range?.step : undefined"
+				:disabled="disabled"
+				@input="onInput"
+				@compositionend="onCompositionend"
+				@keydown.enter="onEnter"
+				@blur="onBlur"
+			>
+			<span v-if="def.field?.unit != null" :class="$style.unit" aria-hidden="true">{{ def.field.unit }}</span>
+		</span>
 	</label>
 </SetRowTools>
 </template>
@@ -60,15 +66,38 @@ const inputEl = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>('inputEl'
 const draft = ref<string | null>(null);
 const text = computed(() => draft.value ?? textOf(changer.valueOf(props.def)));
 const disabled = computed(() => props.def.enabled?.() === false);
+const isNumber = computed(() => props.def.field?.type === 'number');
 
 function textOf(value: unknown): string {
 	return value == null ? '' : String(value);
+}
+
+/** 数の欄の字を、範囲と刻みに寄せた数にする。数でなければ null */
+function numberOf(value: string): number | null {
+	const n = value.trim() === '' ? NaN : Number(value);
+	if (!Number.isFinite(n)) return null;
+	const range = props.def.range;
+	if (range == null) return n;
+	const stepped = range.min + Math.round((n - range.min) / range.step) * range.step;
+	const digits = (String(range.step).split('.')[1] ?? '').length;
+	return Math.min(range.max, Math.max(range.min, Number(stepped.toFixed(digits))));
+}
+
+function commitNumber(next: string): void {
+	const n = numberOf(next);
+	// 数でない・空の字は保存せず、元の値を出す。寄せた値が今と同じでも、欄の字は寄せた値にする
+	if (n != null && n !== changer.valueOf(props.def)) void changer.change(props.def, n);
+	if (inputEl.value != null) inputEl.value.value = textOf(n ?? changer.valueOf(props.def));
 }
 
 function commit(): void {
 	const next = draft.value;
 	draft.value = null;
 	if (next == null) return;
+	if (isNumber.value) {
+		commitNumber(next);
+		return;
+	}
 	// 保存先によって、空は null のことも '' のこともある。元の字に戻しただけなら、元の値のまま渡す
 	const stored = props.def.store?.get();
 	void changer.change(props.def, next === textOf(stored) ? stored : next === '' ? null : next);
@@ -78,7 +107,7 @@ function onInput(ev: Event): void {
 	const el = ev.target as HTMLInputElement | HTMLTextAreaElement;
 	draft.value = el.value;
 	// 打ちかけの日付は、空の字として届く
-	if (props.def.federated != null && !(ev as InputEvent).isComposing && !el.validity.badInput) commit();
+	if (props.def.federated != null && !isNumber.value && !(ev as InputEvent).isComposing && !el.validity.badInput) commit();
 }
 
 function onCompositionend(ev: CompositionEvent): void {
@@ -177,6 +206,31 @@ onBeforeUnmount(finish);
 	&:disabled {
 		opacity: .45;
 	}
+}
+
+.box {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	min-width: 0;
+}
+
+// 数の欄の上下の矢印は出さない。打つか、範囲の外は端に寄せる
+.input[type='number'] {
+	appearance: textfield;
+
+	&::-webkit-inner-spin-button,
+	&::-webkit-outer-spin-button {
+		appearance: none;
+		margin: 0;
+	}
+}
+
+.unit {
+	flex: none;
+	color: var(--hl-muted);
+	font-size: 13px;
+	font-weight: 600;
 }
 
 // 同じ字を重ねて高さを決め、欄の中でスクロールさせない

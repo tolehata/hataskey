@@ -172,6 +172,8 @@ const newNotesInNavbar = useHataskeyTimelineNewNotes(() => props.newNotesNavbarK
 });
 
 let streamConnection: WebSocket | null = null;
+let disposed = false;
+const requests = new AbortController();
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempts = 0;
 let pollingTimer: ReturnType<typeof setInterval> | null = null;
@@ -404,6 +406,7 @@ async function init() {
 		// 表示中のノートをキャプチャ
 		captureDisplayedNotes();
 	} catch (err) {
+		if (disposed) return;
 		console.error('External timeline fetch error:', err);
 		error.value = true;
 	} finally {
@@ -432,6 +435,7 @@ async function fetchOlder() {
 			captureTimelineNote(note);
 		}
 	} catch (err) {
+		if (disposed) return;
 		console.error('External timeline fetch older error:', err);
 	} finally {
 		fetchingOlder.value = false;
@@ -468,6 +472,7 @@ async function pollNewNotes() {
 			sound.playMisskeySfx('note');
 		}
 	} catch (err) {
+		if (disposed) return;
 		console.error('[ExternalTL] Poll new notes error:', err);
 	}
 }
@@ -523,8 +528,9 @@ function releaseQueue() {
 }
 
 async function fetchFromExternal(endpoint: string, params: Record<string, any> = {}): Promise<any[]> {
-	const res = await fetch(`https://${props.host}/api/${endpoint}`, {
+	const res = await window.fetch(`https://${props.host}/api/${endpoint}`, {
 		method: 'POST',
+		signal: requests.signal,
 		headers: {
 			'Content-Type': 'application/json',
 		},
@@ -542,7 +548,7 @@ async function fetchFromExternal(endpoint: string, params: Record<string, any> =
 }
 
 function connectStream() {
-	if (!props.host || !props.token) return;
+	if (disposed || !props.host || !props.token) return;
 
 	const channel = props.src === 'ohtl' ? 'homeTimeline' : 'localTimeline';
 
@@ -636,6 +642,11 @@ function disconnectStream() {
 		reconnectTimer = null;
 	}
 	if (streamConnection) {
+		// ページ移動や連携解除による切断では再接続・ポーリングを再開しない。
+		streamConnection.onclose = null;
+		streamConnection.onopen = null;
+		streamConnection.onmessage = null;
+		streamConnection.onerror = null;
 		streamConnection.close();
 		streamConnection = null;
 	}
@@ -672,6 +683,7 @@ onMounted(async () => {
 	} catch {}
 	// 絵文字キャッシュを先行ロード（ノート取得前にキャッシュを確実に温める）
 	await preloadExternalEmojiMap();
+	if (disposed) return;
 	init();
 	connectStream();
 	// 初期ポーリング開始（30秒間隔、ストリーム接続後に調整される）
@@ -687,6 +699,8 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+	disposed = true;
+	requests.abort();
 	disconnectStream();
 	stopPolling();
 	capturedNoteIds.clear();

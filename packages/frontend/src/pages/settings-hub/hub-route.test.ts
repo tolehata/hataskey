@@ -29,10 +29,11 @@ vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/pages/_error_.vue', () => ({ default: { render: () => null } }));
 
 holder.prefer = await createPreferFixture().boot();
-const { hubPageAt, hubPath, isHubPath, isPreviousSettingsPath, parseHubPath } = await import('./hub-route.js');
+const { hubPageAt, hubPath, isHubPath, isNewSettingsPath, isPreviousSettingsPath, parseHubPath } = await import('./hub-route.js');
 const { collectPlaces, settingCategories } = await import('@/settings/catalog.js');
 const { Nirax } = await import('@/lib/nirax.js');
 const { ROUTE_DEF } = await import('@/router.definition.js');
+const { LEGACY_SETTINGS_PATHS, legacyHubPath } = await import('@/settings/legacy-paths.js');
 
 describe('parseHubPath', () => {
 	test.each([
@@ -63,9 +64,20 @@ describe('parseHubPath', () => {
 });
 
 test('hubPath の道筋は、読み直すと同じ場所になる', () => {
-	expect(hubPath('timeline')).toBe('/settings/timeline');
+	// /settings/timeline は以前の「タイムライン」（表示するタイムラインの並び）の道筋なので、先頭のページを付けて開く
+	expect(hubPath('timeline')).toBe('/settings/timeline/timeline');
+	expect(hubPath('look')).toBe('/settings/look');
 	expect(hubPath('timeline', 'note')).toBe('/settings/timeline/note');
 	expect(parseHubPath(hubPath('timeline', 'note'))).toEqual({ category: 'timeline', page: 'note', focus: null, panel: null });
+});
+
+test('カテゴリーの道筋は、以前の道筋と同じ名前にならない（以前の道筋として読み替えられない）', () => {
+	for (const category of settingCategories) {
+		const path = hubPath(category.id);
+		expect(legacyHubPath(path), path).toBeNull();
+		expect(LEGACY_SETTINGS_PATHS, path).not.toContain(path.slice('/settings/'.length));
+		expect(parseHubPath(path).category, path).toBe(category.id);
+	}
 });
 
 test.each([
@@ -85,6 +97,28 @@ test.each([
 	['/settings', false], ['/settings?x=1', false], ['/settings/timeline', false], ['/settings/timeline/note', false], ['/settings?focusSetting=gap', false], ['/settings/drive?focusSetting=gap', false], ['/notes/drive', false],
 ])('isPreviousSettingsPath(%s) は %s', (path, expected) => {
 	expect(isPreviousSettingsPath(path)).toBe(expected);
+});
+
+// 以前の画面を選んだ端末でも、新しい画面で開く道筋
+test.each([
+	['/settings', false],
+	['/settings/', false],
+	['/settings/look/theme', true],
+	['/settings/look', true],
+	// 以前の道筋と同じ名前のカテゴリー（連携アプリ・プライバシー・表示するタイムライン）は、以前の画面を選んだ端末では以前の画面で開く
+	['/settings/apps', false],
+	['/settings/privacy', false],
+	['/settings/timeline', false],
+	['/settings/timeline/timeline', true],
+	['/settings/privacy/visibility', true],
+	['/settings/apps/hatask?focusSetting=week', true],
+	['/settings?focusSetting=gap', true],
+	['/settings/deck', false],
+	['/settings/profile', false],
+	['/settings?focusSetting=settings.control.preference.collapseRenotes', false],
+	['/timeline', false],
+])('isNewSettingsPath(%s) は %s', (path, expected) => {
+	expect(isNewSettingsPath(path)).toBe(expected);
 });
 
 test('2 つのページに出る項目の場所は、持ち主のページ', () => {
@@ -123,3 +157,38 @@ describe('道筋の定義', () => {
 		expect(leaf('/settings/mute')).toBe('/:category');
 	});
 });
+
+describe('Hataskeyアプリ', () => {
+	test('apps category has five pages in order', () => {
+		const apps = settingCategories.find(c => c.id === 'apps')!;
+		expect(apps.label).toBe('Hataskeyアプリ');
+		expect(apps.pages.map(p => p.path)).toEqual(['apps/hatask', 'apps/hatady', 'apps/hatafeed', 'apps/quake', 'apps/mascot']);
+		expect(apps.pages.every(p => p.origin === 'hataskey')).toBe(true);
+		expect(apps.pages.map(p => p.app ?? null)).toEqual(['hatask', 'hatady', 'hatafeed', null, null]);
+	});
+
+	test('/settings/apps still reaches the connected apps', () => {
+		expect(parseHubPath('/settings/apps')).toEqual({ category: 'link', page: 'api', focus: null, panel: 'appsList' });
+		expect(isPreviousSettingsPath('/settings/apps')).toBe(false);
+		expect(hubPath('apps')).toBe('/settings/apps/hatask');
+		expect(parseHubPath('/settings/apps/quake')).toMatchObject({ category: 'apps', page: 'quake' });
+	});
+});
+
+describe('アプリの設定の入口が向ける所', () => {
+	test('every old section lands on a real setting', async () => {
+		const { APP_SETTINGS_SECTIONS, appSettingsPath } = await import('@/utility/open-app-settings.js');
+		for (const [app, sections] of Object.entries(APP_SETTINGS_SECTIONS)) {
+			expect(parseHubPath(appSettingsPath(app as keyof typeof APP_SETTINGS_SECTIONS)), app).toMatchObject({ category: 'apps', page: app });
+			for (const section of Object.keys(sections)) {
+				const path = appSettingsPath(app as keyof typeof APP_SETTINGS_SECTIONS, section);
+				const place = parseHubPath(path);
+				// 項目の鍵なら、その項目に寄る。ページなら、そのページを開く
+				const key = new URLSearchParams(path.split('?')[1]).get('focusSetting');
+				expect([app, section, key == null ? place.page != null : place.focus]).toEqual([app, section, key ?? true]);
+				expect([app, section, hubPageAt(path)?.path]).not.toContain(undefined);
+			}
+		}
+	});
+});
+

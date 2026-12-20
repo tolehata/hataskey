@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { createApp, h, nextTick } from 'vue';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 import type { PreferencesManager } from '@/preferences/manager.js';
-import type { SettingRow } from '@/settings/catalog.js';
+import type { SettingGroup, SettingRow } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
 import type { MenuButton, MenuItem, MenuLabel, MenuSwitch } from '@/types/menu.js';
 
@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N' }));
 vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: mocks.select, popupMenu: mocks.popupMenu }));
-vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
+vi.mock('@/instance.js', () => ({ instance: { federation: 'all', policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } } }));
 vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: mocks.copyToClipboard }));
 vi.mock('@/i.js', () => ({ $i: null }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.misskeyApi }));
@@ -38,7 +38,7 @@ vi.mock('broadcast-channel', () => ({
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
 
-const { hasShownRows, isSettingShown, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { hasShownRows, isSettingShown, isUiAvailable, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const { store } = await import('@/store.js');
@@ -82,11 +82,12 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-async function mount(rows: SettingRow[]): Promise<void> {
+/** groups を渡すと、ページと同じく組ごとに並べる（UI の組の中では、項目の uis を見ない） */
+async function mount(rows: SettingRow[], groups?: readonly SettingGroup[]): Promise<void> {
 	unmount();
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(SetRows, { rows }) });
+	const app = createApp({ render: () => groups == null ? h(SetRows, { rows }) : groups.map(group => h(SetRows, { rows: group.rows, anyUi: group.ui != null })) });
 	app.provide(settingChangerKey, { ...real, change, reset });
 	app.mount(root);
 	unmount = () => {
@@ -238,6 +239,43 @@ describe('1 つを選ぶ項目', () => {
 });
 
 describe('行', () => {
+	test('caution は、警告の絵と注意の文を、読み上げにも注記として出す。注意だけの並びは描かない', async () => {
+		const caution: SettingRow = { as: 'caution', lines: ['注意その 1', '注意その 2'] };
+		await mount([caution]);
+		expect(root.querySelector('[role="note"]')).toBeNull();
+		await mount([imgNewTab, caution]);
+		const note = root.querySelector('[role="note"]')!;
+		expect(note.querySelector('.ti-alert-triangle')?.getAttribute('aria-hidden')).toBe('true');
+		expect([...note.querySelectorAll('p')].map(p => p.textContent)).toEqual(['注意その 1', '注意その 2']);
+	});
+
+	test('note は、出ている項目の説明だけを、控えめな枠に出す。同じ文は 1 行にまとめ、文が 2 つ以上なら名前を添える', async () => {
+		const lines = () => [...root.querySelectorAll('[data-tone="note"] p')].map(p => [p.querySelector('b')?.textContent ?? null, p.textContent]);
+		await mount([imgNewTab, { as: 'note', items: [{ key: 'imgNewTab', text: '同じ文' }, { key: 'rawThumb', text: '同じ文' }, { key: 'noSuchKey', text: '出ない文' }] }]);
+		expect(root.querySelector('[data-tone="note"] .ti-info-circle')).not.toBeNull();
+		expect(lines()).toEqual([[null, '同じ文']]);
+		await mount([imgNewTab, { as: 'note', items: [{ key: 'imgNewTab', text: '文 1' }, { key: 'rawThumb', label: '短い名前', text: '文 2' }] }]);
+		expect(lines()).toEqual([[def('imgNewTab').label, `${def('imgNewTab').label}文 1`], ['短い名前', '短い名前文 2']]);
+		await mount([imgNewTab, { as: 'note', items: [{ key: 'noSuchKey', text: '出ない文' }] }]);
+		expect(root.querySelector('[role="note"]')).toBeNull();
+	});
+
+	test('以前の設定画面の負荷・通信・公開範囲の説明を、ページに戻している', () => {
+		const notes = (rows: readonly SettingRow[]): string[] => rows.flatMap(row => row.as === 'note' ? row.items.map(item => item.key) : 'rows' in row ? notes(row.rows) : []);
+		const keys = settingCategories.flatMap(c => c.pages).flatMap(p => p.groups).flatMap(g => notes(g.rows));
+		expect(new Set(keys)).toEqual(new Set(['animation', 'realtime', 'hqPlaceholder', 'stickyIcons', 'pageCache', 'blur', 'blurModal', 'pushClear', 'publicReactions', 'locked', 'online', 'noCrawle', 'noAi', 'htTz', 'msEyeAt', 'msLine', 'msConsent']));
+		for (const key of keys) expect(settingDefs.has(key), key).toBe(true);
+	});
+
+	test('注意を持つ札にだけ警告の印を付ける', async () => {
+		await mount([{ as: 'tiles', items: [{ key: 'weatherFx', icon: 'ti ti-cloud-rain' }, { key: 'imgNewTab', icon: 'ti ti-external-link' }] }]);
+		expect(item('weatherFx').querySelector('[data-set-caution]')).not.toBeNull();
+		expect(item('imgNewTab').querySelector('[data-set-caution]')).toBeNull();
+		await mount([{ as: 'pictures', key: 'animImages', art: { always: { icon: 'ti ti-player-play' } } }, absTime]);
+		expect(item('animImages').querySelector('h3 [data-set-caution]')).not.toBeNull();
+		expect(item('absTimeMode').querySelector('[data-set-caution]')).toBeNull();
+	});
+
 	test('reveal は、親がオフの間だけ inert', async () => {
 		await mount([{ as: 'reveal', when: 'imgNewTab', rows: [{ as: 'tiles', items: [{ key: 'rawThumb', icon: 'ti ti-photo' }] }] }]);
 		const reveal = () => {
@@ -455,9 +493,17 @@ describe('本物のページ', () => {
 	test.each(['default', 'simple', 'hataskey3', 'code', 'virtual'].flatMap(ui => pages.map(page => [ui, page.path, page] as const)))('%s の %s は、出す項目を 1 回ずつ描く', async (ui, path, page) => {
 		setActiveUi(ui);
 		window.localStorage.setItem('ui', ui);
-		await mount(page.groups.flatMap(group => group.rows));
-		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
-		const shown = [...settingDefs.values()].filter(d => d.page === path && isSettingShown(d));
+		await mount([], page.groups.filter(group => group.ui == null || isUiAvailable(group.ui)));
+		// tabSwipe は、Hataskey UI と UI S の組の両方に置く。1 つの UI では片方しか見えないので、数は 1 つに数える
+		const drawn = [...new Set([...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting))];
+		// ほかのページにも添えている項目。添えた所では、今の UI で効くかを見る
+		const added: Record<string, string[]> = {
+			'timeline/note': ['squareAvatars'], 'ui/parts': ['rssAt'], 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'], 'post/form': ['sFormPos'], 'notify/display': ['vFloat'], 'notify/push': ['email'], 'notify/sound': ['vSound', 'vVol'], 'data/backup': ['watermarkSync'],
+			'apps/hatask': ['htTodo', 'htShared', 'htMood', 'htMoodTime'], 'apps/hatady': ['rcv_hatady'], 'apps/hatafeed': ['rcv_hatafeed'], 'apps/quake': ['eqNotify', 'eqMode', 'eqMin'], 'apps/mascot': ['msNotify', 'msReplaceToast'],
+		};
+		// 保存せず、書き出し・読み込みの確認の中で聞くスイッチは、ページに行が無い
+		const asked = ['impReplies', 'expNoMute', 'expNoIdle'];
+		const shown = [...settingDefs.values()].filter(d => asked.includes(d.key) ? false : d.page === path ? isSettingShown(d) : added[path]?.includes(d.key) === true && isSettingShown(d, false));
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);

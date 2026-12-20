@@ -16,7 +16,7 @@ import { compileQuietly } from '../logic/quiet-compile.js';
 /**
  * @param {THREE.WebGPURenderer} renderer
  * @param {{ measureNode: object | null }} post
- * @returns {{ update(dtMs: number): void, readonly map: { w: number, h: number, lum: Float32Array, at: number } | null }}
+ * @returns {{ update(dtMs: number, canRead?: boolean): void, dispose(): void, readonly map: { w: number, h: number, lum: Float32Array, at: number } | null }}
  */
 export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor = 4 } = {}) {
 	const schedule = createProbeSchedule();
@@ -30,6 +30,8 @@ export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor =
 	let ready = false;
 	let built = 0;
 	let map = null;
+	let disposed = false;
+	const compiling = new Set();
 
 	async function rebuild(next) {
 		const my = ++built;
@@ -45,15 +47,21 @@ export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor =
 		material.toneMapped = false;
 		const q = new THREE.QuadMesh(material);
 		const found = findRtts(next);
+		compiling.add(material);
 		try {
 			// 裏でコンパイルする。そのとき途中の絵（にじみ・ぼけ・フレアの途中の描き込み）を描かせない。
 			// 描かせると、裏で作りかけの設定を後処理の本体の描き込みが出来上がる前に使ってしまう（quiet-compile.js）
 			await compileQuietly(renderer, () => renderer.compileAsync(q, q.camera));
 		} catch (e) {
-			console.warn('Failed to compile the brightness probe', e);
-			material.dispose();
+			if (!disposed) {
+				console.warn('Failed to compile the brightness probe', e);
+				material.dispose();
+			}
 			return;
+		} finally {
+			compiling.delete(material);
 		}
+		if (disposed) return;
 		if (my !== built) { material.dispose(); return; }
 		schedule.invalidate();
 		rtts = found;
@@ -93,15 +101,19 @@ export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor =
 	function draw() {
 		const prev = renderer.getRenderTarget();
 		renderer.setRenderTarget(target);
-		frozen(rtts, () => quad.render(renderer));
-		renderer.setRenderTarget(prev);
+		try {
+			frozen(rtts, () => quad.render(renderer));
+		} finally {
+			renderer.setRenderTarget(prev);
+		}
 	}
 
 	return {
-		update(dtMs) {
+		update(dtMs, canRead = true) {
+			if (disposed) return;
 			const next = post.measureNode;
 			if (next !== node) { node = next; rebuild(next); }
-			if (!ready || !schedule.update(dtMs)) return;
+			if (!ready || !schedule.update(dtMs, canRead)) return;
 			const token = schedule.begin();
 			draw();
 			renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h).then(px => {
@@ -111,6 +123,19 @@ export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor =
 			}, e => {
 				if (schedule.finish(token)) console.warn('Failed to read the brightness', e);
 			});
+		},
+		dispose() {
+			if (disposed) return;
+			disposed = true;
+			ready = false;
+			// 読み込み中に画面を閉じたら、遅れて届く GPU の応答は使わない。
+			schedule.invalidate();
+			for (const material of compiling) material.dispose();
+			compiling.clear();
+			quad?.material.dispose();
+			target.dispose();
+			node = quad = map = null;
+			rtts = [];
 		},
 		get map() { return map; },
 		/** 確認用：重さを測るために、読み取らずに 1 回だけ描く */

@@ -10,6 +10,7 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
+import { replaceStoredProfile, toPortableProfile } from '@/preferences/device-only.js';
 import * as os from '@/os.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
@@ -82,7 +83,8 @@ export function getPreferencesProfileMenu(): MenuItem[] {
 		type: 'link',
 		text: i18n.ts._preferencesProfile.manageProfiles + '...',
 		icon: 'ti ti-settings-cog',
-		to: '/settings/profiles',
+		// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+		to: '/settings/data/backup?open=profilesList',
 	}];
 
 	if (prefer.s.devMode) {
@@ -90,7 +92,8 @@ export function getPreferencesProfileMenu(): MenuItem[] {
 			text: 'Copy profile as text',
 			icon: 'ti ti-clipboard',
 			action: () => {
-				copyToClipboard(JSON.stringify(prefer.profile, null, '\t'));
+				// 旗鯖fork: 外部アカウントの token などを、端末の外に出さない
+				copyToClipboard(JSON.stringify(toPortableProfile(prefer.profile), null, '\t'));
 			},
 		});
 	}
@@ -111,7 +114,8 @@ async function renameProfile() {
 }
 
 function exportCurrentProfile() {
-	const p = prefer.profile;
+	// 旗鯖fork: 外部アカウントの token などを、ファイルに入れない
+	const p = toPortableProfile(prefer.profile);
 	const txtBlob = new Blob([JSON.stringify(p)], { type: 'text/plain' });
 	const dummya = window.document.createElement('a');
 	dummya.href = URL.createObjectURL(txtBlob);
@@ -130,7 +134,8 @@ function importProfile() {
 		const txt = await file.text();
 		const profile = JSON.parse(txt) as PreferencesProfile;
 
-		miLocalStorage.setItem('preferences', JSON.stringify(profile));
+		// 旗鯖fork: 外部アカウントの連携は、この端末の今の値を残す
+		replaceStoredProfile(profile);
 		miLocalStorage.setItem('hidePreferencesRestoreSuggestion', 'true');
 		shouldSuggestRestoreBackup.value = false;
 		unisonReload();
@@ -148,7 +153,8 @@ export async function cloudBackup() {
 	await misskeyApi('i/registry/set', {
 		scope: ['client', 'preferences', 'backups'],
 		key: prefer.profile.name,
-		value: prefer.profile,
+		// 旗鯖fork: 外部アカウントの token などを、控えに入れない
+		value: toPortableProfile(prefer.profile),
 	});
 }
 
@@ -186,6 +192,8 @@ export async function restoreFromCloudBackup() {
 
 	const select = await os.select({
 		title: i18n.ts._preferencesBackup.selectBackupToRestore,
+		// 旗鯖fork: 外部アカウントの連携は控えに入らないので、選ぶ前に知らせる
+		text: i18n.ts._hata._externalAccount.notInBackup,
 		items: backups.map(backup => ({
 			label: backup.name,
 			value: backup.name,
@@ -201,7 +209,8 @@ export async function restoreFromCloudBackup() {
 
 	if (_DEV_) console.log(profile);
 
-	miLocalStorage.setItem('preferences', JSON.stringify(profile));
+	// 旗鯖fork: 外部アカウントの連携は、この端末の今の値を残す
+	replaceStoredProfile(profile as unknown as PreferencesProfile);
 	miLocalStorage.setItem('hidePreferencesRestoreSuggestion', 'true');
 	store.set('enablePreferencesAutoCloudBackup', true);
 	shouldSuggestRestoreBackup.value = false;

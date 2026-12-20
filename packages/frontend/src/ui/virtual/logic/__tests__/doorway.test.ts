@@ -62,6 +62,17 @@ test('extreme screens still give finite, positive sizes', () => {
 	}
 });
 
+test('the phone dial grows toward the doors and leaves room for the boot arc', () => {
+	const wide = doorwayFit({ aspect: 16 / 10 });
+	for (const [w, h] of [[320, 568], [360, 780], [393, 852]]) {
+		const fit = doorwayFit({ aspect: w / h });
+		assert.ok(fit.dialR > 2 * wide.dialR);
+		assert.ok(fit.dialDrop > fit.lintelH);
+		assert.ok(fit.wallAbove + fit.dialDrop - 1.17 * fit.dialR > 0.14);
+		assert.ok(near(fit.dialDrop - fit.dialR, wide.dialDrop - wide.dialR));
+	}
+});
+
 test('on a 390px-wide phone the lintel starts below the top capsule row', () => {
 	// 左上・右上のカプセルの下の縁は、画面の上から 59px（上の余白 12 + 高さ）。幅 390・360 の縦長で、まぐさの上の壁がそれより 6px 以上広い
 	for (const [w, h] of [[390, 844], [360, 780]]) {

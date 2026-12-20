@@ -1,0 +1,676 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+@font-face {
+	font-family: HataSponge;
+	font-display: swap;
+	font-weight: 100 550;
+	src: url('/client-assets/fonts/zkgn-jp-500.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: HataSponge;
+	font-display: swap;
+	font-weight: 600 1000;
+	src: url('/client-assets/fonts/zmg-jp-900.woff2') format('woff2');
+}
+
+@keyframes hataSpongeAppear {
+	from { opacity: 0; translate: 0 -5px; }
+}
+
+.hataSpongeStudio {
+	position: relative;
+	isolation: isolate;
+	height: calc(100cqh - var(--MI-stickyTop, 0px) - var(--MI-stickyBottom, 0px));
+	container: sponge / size;
+	overflow: hidden;
+	overscroll-behavior: contain;
+	word-break: auto-phrase;
+	line-break: strict;
+	.spongeLoadError {
+		height:100%;display:grid;place-content:center;justify-items:center;gap:16px;
+		button {color:var(--MI_THEME-fgOnAccent);background:var(--MI_THEME-accent)}
+	}
+	.studio {
+	  --ink:#143945;
+	  --sub:#44606a;
+	  --teal:#086f6c;
+	  --mint:#e0f4ee;
+	  --paper:#f9fcfb;
+	  --line:#d5e4e3;
+	  --sun:#ffda63;
+	  --shadow:0 1px 2px #1e424a21,0 5px 12px #27485116,0 14px 30px #27485116;
+	  --left:max(26px,env(safe-area-inset-left));
+	  --right:max(26px,env(safe-area-inset-right));
+	  --top:max(23px,env(safe-area-inset-top));
+	  --bottom:max(24px,env(safe-area-inset-bottom));
+	  font:500 16px/1.6 HataSponge,sans-serif;
+	  color:var(--ink);
+	  background:#b5d0d3;
+	  -webkit-tap-highlight-color:transparent;
+	  -webkit-text-size-adjust:100%;
+	}
+	* {box-sizing:border-box}
+	[hidden]{display:none!important}
+
+	h1,h2,h3,dl,dd,p {margin:0}
+	h1,h2,h3 {line-height:1.34}
+	button,input,textarea,select {font:inherit;color:inherit}
+	button {
+	  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+	  font-weight:800;font-size:15px;line-height:1.2;
+	  min-width:44px;min-height:44px;padding:0 15px;cursor:pointer;
+	  border:0;border-radius:100px;background:transparent;
+	  touch-action:manipulation;user-select:none;-webkit-user-select:none;
+	  transition:background-color .16s,box-shadow .16s,color .16s,transform .14s;
+	}
+	button:disabled {cursor:default;opacity:.55}
+	button:active:not(:disabled) {transform:scale(.955)}
+	:focus-visible {outline:3px solid #087f7b;outline-offset:3px;box-shadow:0 0 0 3px white}
+	.world:focus-visible {outline-offset:-4px}
+	button .ti,.flyout .ti {font-size:22px;line-height:1;flex-shrink:0}
+	.studio,.world,.touchHints,.dismiss {position:absolute;inset:0;width:100%;height:100%;}
+	.studio {overflow:hidden;user-select:none;-webkit-user-select:none}
+	.world {display:block;touch-action:none;cursor:grab;-webkit-touch-callout:none}
+	.world[data-drag]{cursor:grabbing}
+	.world:is([data-tool="tear"],[data-tool="wet"]) {cursor:crosshair}
+	.touchHints {pointer-events:none;overflow:hidden}
+	.touchHints span {position:absolute;left:-11px;top:-11px;width:22px;height:22px;border:2px solid white;
+	 border-radius:50%;background:#00514a80;box-shadow:0 1px 7px #003d424d,inset 0 0 0 1px #00293633}
+	.touchHints .seam {background:transparent;border-style:dashed}
+	.hud,.actions,.tools,.notice {position:absolute}
+	.hud,.actions {left:var(--left);right:var(--right);pointer-events:none;display:flex;align-items:center;gap:14px}
+	.hud {top:var(--top);z-index:3}
+	.hud>*,.actions>* {pointer-events:auto}
+	.wordmark {
+	  margin-right:auto;display:flex;align-items:center;gap:12px;
+	  font-size:clamp(24px,2.3cqw,34px);letter-spacing:.025em;font-weight:900;
+	  pointer-events:none;text-shadow:0 1px 0 #fff9,0 0 14px #f6ffff88;
+	}
+	.wordmark>span {
+	  width:1.29em;height:.77em;position:relative;display:block;transform:rotate(-13deg);
+	  border-radius:.24em;background:#ffdb5e;box-shadow:0 .105em 0 #eda431,0 .227em 0 #0b6566,0 .24em .17em #11434b44,inset 0 1px 0 #fff3c3;
+	  margin:-.21em .06em 0 .07em;
+	}
+	.wordmark b,.wordmark span::before,.wordmark span::after {content:"";position:absolute;border-radius:50%}
+	.wordmark b {top:.38em;left:.19em;width:.2em;height:.2em;background:#eda12c;box-shadow:.45em -.21em 0 -.03em #eda12c,.72em .06em 0 -.018em #eda12c}
+	.wordmark span::before,.wordmark span::after {height:.26em;width:.26em;top:-.29em;right:.04em;background:#f7ffff;border:.067em solid #128687}
+	.wordmark span::after {width:.12em;height:.12em;right:.44em;top:-.38em}
+	.porcelain {
+	  background:linear-gradient(176deg,#fffffff7,#f4faf9ef);
+	  border-radius:100px;box-shadow:inset 0 1px 1px #fff,0 1.5px 0 #c5d8d9,var(--shadow);
+	}
+	.destinations,.utilities,.restore {display:flex;align-items:center;padding:3px}
+	.destinations:has(button + button)::before,.restore:not(:has([hidden]))::before {content:"";width:1px;height:20px;margin:0 2px;order:1;background:#cddedd}
+	:is(.destinations,.restore)>:last-child {order:2}
+	.destinations .ti,.photo .ti {color:var(--teal)}
+	.utilities button {padding:0}
+	.utilities .ti {font-size:23px}
+	.utilities [aria-expanded=true],.tools button[aria-pressed=true] {
+	  background:linear-gradient(#0e827b,#056661);color:white;
+	  box-shadow:inset 0 1px 1px #035b5b99,0 1px 0 #004e4e,0 3px 6px #09565323;
+	}
+	.tools {
+	  display:flex;align-items:stretch;left:50%;bottom:var(--bottom);transform:translateX(-50%);
+	  border-radius:30px;padding:6px;gap:3px;z-index:1;
+	}
+	.tools button {border-radius:24px;flex-direction:column;gap:5px;min-width:84px;min-height:68px;padding:6px 12px;font-size:14px;letter-spacing:.024em}
+	.tools .ti {font-size:27px}
+	.tools [data-tool=wet]:not([aria-pressed=true]) .ti {color:#1874a0}
+	.tools [data-tool=wet][aria-pressed=true] {background:linear-gradient(#2385ab,#155d85)}
+	.actions {bottom:calc(var(--bottom) + 15px);justify-content:space-between}
+	.photo {min-height:50px;padding-inline:18px}
+	.restore button {font-size:14px;padding:0 13px}
+	.dismiss {z-index:2}
+	.studio:has(.dismiss) .wordmark {pointer-events:none}
+	.flyout {
+	  position:absolute;top:calc(var(--top) + 63px);right:var(--right);width:min(350px,100% - var(--left) - var(--right));
+	  z-index:4;max-height:calc(100% - var(--top) - 63px - var(--bottom));
+	  background:var(--paper);box-shadow:var(--shadow);border-radius:26px;
+	  padding:21px 24px 24px;overflow:auto;overscroll-behavior:contain;
+	  animation:hataSpongeAppear .18s ease-out;
+	}
+	.flyout h2 {font-size:21px;margin-bottom:13px}
+	.flyout .ti {color:var(--teal)}
+	.preferences label,.guide dt {display:flex;align-items:center;gap:10px;line-height:1.4;font-weight:800}
+	.preferences label {min-height:53px;border-top:1px solid var(--line);cursor:pointer}
+	.preferences label:has(input:disabled){cursor:default;color:var(--sub)}
+	.preferences p:not(:empty){font-size:13.5px;color:var(--sub);margin:-4px 0 12px 32px}
+	.preferences input {
+	  appearance:none;-webkit-appearance:none;margin:0 0 0 auto;cursor:inherit;
+	  background:#9cafb2;border-radius:24px;width:45px;height:27px;display:flex;align-items:center;padding:3px;
+	  transition:background-color .16s;
+	}
+	.preferences input::after {content:"";width:21px;height:21px;background:white;border-radius:50%;transition:transform .16s;box-shadow:0 2px 3px #13434e42}
+	.preferences input:checked {background:var(--teal)}
+	.preferences input:checked::after {transform:translateX(18px)}
+	.preferences input:disabled {opacity:.55}
+	.calibrate {color:var(--teal);background:var(--mint);width:100%;margin-bottom:14px;font-size:14px}
+	.guide dt {margin:17px 0 4px}
+	.guide dd {font-size:14px;line-height:1.62;color:var(--sub);text-wrap:pretty}
+	.notice {
+	  z-index:2;pointer-events:none;
+	  background:#143945ee;color:white;font-size:14px;line-height:1.6;text-align:center;border-radius:20px;
+	  left:50%;width:max-content;max-width:88%;transform:translateX(-50%);bottom:calc(var(--bottom) + 98px);
+	  padding:10px 17px;animation:hataSpongeAppear .15s ease-out;
+	}
+	.fallback {width:min(92cqw,390px);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-height:95%;overflow:auto;padding:24px;border-radius:26px;background:var(--paper)}
+
+	@media (hover:hover) {
+	  :is(.hud,.tools,.actions) button:not(:disabled,[aria-expanded=true],[aria-pressed=true]):hover {background-color:#d9efec;color:var(--teal)}
+	  .photo:hover {background:#e9f8f3;box-shadow:0 2px 0 #b9d6d7,var(--shadow)}
+	}
+	@container sponge (max-width:1040px){
+	  .studio {--left:max(19px,env(safe-area-inset-left));--right:max(19px,env(safe-area-inset-right));--top:max(18px,env(safe-area-inset-top));--bottom:max(20px,env(safe-area-inset-bottom))}
+	  .restore button {padding:0}
+	  .restore span {display:none}
+	  .tools button {min-width:72px}
+	  .destinations button {font-size:14px;padding-inline:12px}
+	}
+	@container sponge (max-width:740px) and (min-height:501px){
+	  .studio {--left:max(14px,env(safe-area-inset-left));--right:max(14px,env(safe-area-inset-right));--top:max(15px,env(safe-area-inset-top));--bottom:max(17px,env(safe-area-inset-bottom))}
+	  .hud {flex-wrap:wrap;gap:13px 5px}
+	  .wordmark {font-size:clamp(20px,5.9cqw,25px);gap:10px}
+	  .destinations {order:2;margin:0 auto}
+	  .destinations button {padding-inline:12px;font-size:14px;gap:6px}
+	  .destinations .ti {font-size:20px}
+	  .studio:has(.dismiss) .destinations {visibility:hidden}
+	  .tools {bottom:calc(var(--bottom) + 68px);width:min(356px,100% - var(--left) - var(--right));border-radius:27px}
+	  .tools button {flex:1 1 0;min-width:0;min-height:66px;padding-inline:0;border-radius:22px}
+	  .actions {width:min(356px,100% - var(--left) - var(--right));margin:auto;bottom:var(--bottom)}
+	  .photo {font-size:14px;padding-inline:15px}
+	  .notice {bottom:calc(var(--bottom) + 161px)}
+	}
+	@container sponge (max-width:360px){
+	  .destinations button {font-size:13px;padding-inline:9px}
+	  .tools button {font-size:13px;min-height:58px}
+	  .tools .ti {font-size:24px}
+	}
+	@container sponge (max-height:650px) and (min-height:501px){
+	  .studio {--top:max(10px,env(safe-area-inset-top));--bottom:max(10px,env(safe-area-inset-bottom))}
+	  .hud {row-gap:6px}
+	  .tools {bottom:calc(var(--bottom) + 59px)}
+	  .tools button {min-height:54px;font-size:13px}
+	  .tools .ti {font-size:22px}
+	}
+	@container sponge (max-height:500px){
+	  .studio {--left:max(10px,env(safe-area-inset-left));--right:max(10px,env(safe-area-inset-right));--top:max(8px,env(safe-area-inset-top));--bottom:max(9px,env(safe-area-inset-bottom))}
+	  .hud {gap:7px}
+	  .wordmark {font-size:20px;gap:8px}
+	  .destinations,.restore,.utilities {padding:1px}
+	  .destinations button,.photo {min-height:44px;padding-inline:10px;gap:5px;font-size:13px}
+	  .destinations .ti,.photo .ti {font-size:19px}
+	  .restore button {padding:0}
+	  .restore span {display:none}
+	  .tools {padding:3px;border-radius:19px}
+	  .tools button {font-size:13px;min-width:62px;min-height:45px;padding:2px 5px;gap:2px;border-radius:16px}
+	  .tools .ti {font-size:21px}
+	  .actions {bottom:var(--bottom)}
+	  .notice {bottom:calc(var(--bottom) + 60px)}
+	  .flyout {top:calc(var(--top) + 52px);max-height:calc(100% - var(--top) - 52px - var(--bottom))}
+	}
+	@container sponge (max-height:500px) and (max-width:650px) {
+	  .wordmark {font-size:17px}
+	  .destinations button {font-size:12px;padding-inline:6px}
+	  .destinations .ti {display:none}
+	  .photo {padding-inline:7px;font-size:12px}
+	}
+	@container sponge (max-height:500px) and (max-width:520px){
+	  .wordmark {font-size:0;gap:0}
+	  .wordmark span {font-size:23px}
+	  .tools {bottom:calc(var(--bottom) + 51px)}
+	}
+
+	.studio.reduced *, .studio.reduced *::after {animation:none!important;transition:none!important}
+	.editor {
+	  position:absolute;inset:0;z-index:5;overflow:hidden;isolation:isolate;
+	  --gap:14px;
+	}
+	.editor[data-stage=outline],.editor[data-stage=source].editWaiting {
+	  background:
+	    linear-gradient(129deg,transparent 5%,#ffffff50 16%,transparent 29%,#fff2 51%,transparent 67%),
+	    radial-gradient(ellipse at 20% 23%,#fffaf0 0%,transparent 46%),
+	    radial-gradient(ellipse at 54% 74%,#d7e8e4 0%,#b0cdd0 67%,#769eac 120%);
+	}
+	.editSurface,.editCursor {position:absolute;touch-action:none;-webkit-touch-callout:none}
+	.editSurface {inset:0;width:100%;height:100%;cursor:crosshair}
+	.editSurface:is([data-brush=pan],[data-brush=orbit]) {cursor:grab}
+	.editSurface:is([data-brush=pan],[data-brush=orbit]):active {cursor:grabbing}
+	.editCursor {
+	  pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;
+	  background:#d2ffef22;border:2px solid white;
+	  box-shadow:inset 0 0 0 1px #104b4c,0 0 0 1px #104b4c,0 2px 6px #104b4c66;
+	}
+	.editCursor:is([data-brush=erase],[data-brush=dent]) {background:#f8706921;box-shadow:inset 0 0 0 1px #ad4748,0 0 0 1px #ad4748,0 2px 6px #ad474855}
+	.editHeader,.editFooter,.editChooser,.editMessage {position:absolute;left:var(--left);right:var(--right)}
+	.editHeader,.editFooter,.editNavigation {pointer-events:none}
+	.editor .porcelain,.editor button {pointer-events:auto}
+	.editor .porcelain {display:flex;align-items:center;padding:3px}
+	.editHeader {top:var(--top);display:flex;align-items:center;gap:var(--gap)}
+	.editHeader h2 {font-size:clamp(20px,2cqw,28px);text-shadow:0 1px 1px white,0 0 14px #eefafbe0}
+	.editHeader .porcelain button,.editNavigation button {padding:0}
+	.editNext {margin-left:auto;min-height:50px;padding-inline:20px;white-space:nowrap}
+	.editor .editPrimary {
+	  background:linear-gradient(176deg,#ffe983,#ffd141);
+	  box-shadow:inset 0 1px 1px #fff8c9,0 2px 0 #d49b33,var(--shadow);
+	}
+	.editor .editChooser {
+	  width:max-content;max-width:calc(100% - var(--left) - var(--right));margin:auto;
+	  justify-content:center;flex-wrap:wrap;bottom:var(--bottom);padding:7px;gap:6px;
+	  border-radius:34px;
+	}
+	.editChooser button {font-size:16px;min-height:50px;padding:0 19px}
+	.editChooser .editPrimary {box-shadow:0 1px 0 #d49b33}
+	.photoSample .ti {color:#b24971}
+	.photoEdit .ti {color:var(--teal)}
+	.editFooter {bottom:var(--bottom);display:flex;align-items:center;justify-content:center}
+	.editNavigation {display:flex;align-items:center;justify-content:space-between;position:absolute;inset:0;gap:10px}
+	.editor .editBrushes {
+	  flex-direction:column;align-items:stretch;padding:6px;gap:4px;
+	  border-radius:29px;width:min(386px,100%);
+	}
+	.editBrushes [role=group] {display:flex;gap:3px}
+	.editBrushes button {
+	  flex:1 1 0;flex-direction:column;min-height:63px;gap:5px;
+	  padding:5px 0;font-size:14px;border-radius:23px;
+	}
+	.editBrushes button .ti {font-size:25px}
+	.editBrushes button:is([data-brush=dent],[data-brush=erase]) .ti {color:#b0474b}
+	.editBrushes [aria-pressed=true] {
+	  color:white;background:linear-gradient(#0e827b,#056661);
+	  box-shadow:inset 0 1px 1px #035b5b99,0 1px 0 #004e4e,0 3px 6px #09565323;
+	}
+	.editBrushes button:is([data-brush=dent],[data-brush=erase])[aria-pressed=true] {
+	  background:linear-gradient(#c35056,#aa4147);box-shadow:inset 0 1px 1px #8d353580,0 1px 0 #903338,0 3px 6px #9b3a3826;
+	}
+	.editBrushes button[aria-pressed=true] .ti {color:inherit}
+	.editSize {display:flex;align-items:center;gap:14px;padding:0 14px;font-size:14px;font-weight:800;white-space:nowrap}
+	.editSize span {width:16px;height:16px;border-radius:50%;background:var(--teal)}
+	.editSize input {flex:1;margin:0;min-width:0;height:42px;accent-color:var(--teal);cursor:pointer;touch-action:none}
+	.editMessage {
+	  margin:auto;top:calc(var(--top) + 59px);text-wrap:pretty;text-align:center;pointer-events:none;
+	  background:#143945f0;border-radius:21px;padding:9px 18px;color:white;font-size:14px;
+	  width:max-content;max-width:calc(100% - var(--left) - var(--right));
+	}
+	.editMessage:empty {display:none}
+	@media(hover:hover){
+	  .editor button:not(:disabled,[aria-pressed=true],.editPrimary):hover {background:#d9efec;color:var(--teal)}
+	  .editor .editPrimary:hover {background:#ffe784}
+	}
+	@container sponge (max-width:820px){
+	  .editFooter {flex-direction:column;gap:10px}
+	  .editNavigation {position:static;width:min(386px,100%)}
+	  .editNext {padding-inline:16px;font-size:14px}
+	  .editChooser button {padding-inline:14px;font-size:15px}
+	}
+	@container sponge (max-width:505px){
+	  .editor:not([data-stage=source]) h2 {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+	  .editor .editChooser {width:min(350px,100%)}
+	  .photoEdit {width:100%;background:var(--mint)}
+	  .editChooser button {padding-inline:10px;font-size:14px}
+	}
+	@container sponge (max-width:365px) or (max-height:640px){
+	  .editBrushes button {min-height:54px;gap:3px;font-size:12px;border-radius:19px}
+	  .editBrushes button .ti {font-size:22px}
+	  .editFooter {gap:7px}
+	  .editSize input {height:38px}
+	  .editChooser button {padding-inline:8px;gap:4px;font-size:13px;min-height:44px}
+	  .editNext {min-height:46px;font-size:13px;padding-inline:12px}
+	}
+	@container sponge (max-height:500px) and (min-width:510px){
+	  .editFooter {top:calc(var(--top) + 57px);flex-direction:row;justify-content:space-between;gap:0}
+	  .editor .editChooser {top:var(--top);left:auto;right:var(--right);width:166px;height:max-content;flex-direction:column}
+	  .editChooser button {width:100%}
+	  .editNavigation {position:static;height:100%;max-height:276px;flex-direction:column;gap:3px;width:auto}
+	  .editNavigation .porcelain {flex-direction:column;padding:1px}
+	  .editor .editBrushes {width:164px;border-radius:24px;gap:2px}
+	  .editBrushes [role=group] {display:grid;grid-template-columns:1fr 1fr}
+	  .editSize {gap:7px;padding:0 7px;font-size:12px}
+	  .editSize span {display:none}
+	  .editNavigation button {min-height:clamp(38px,13cqh,44px)}
+	  .editHeader .porcelain {padding:1px}
+	  .editHeader h2 {font-size:18px}
+	  .editMessage {top:var(--top);max-width:calc(100% - 286px);left:calc(var(--left) + 90px);right:calc(var(--right) + 145px);font-size:12px;padding:5px 9px}
+	}
+	@container sponge (max-height:500px) and (max-width:509px){
+	  .editHeader h2 {display:none}
+	  .editHeader .porcelain,.editNavigation .porcelain {padding:0}
+	  .editNavigation button {min-height:36px}
+	  .editor .editBrushes {padding:3px;gap:0}
+	  .editBrushes button {min-height:44px}
+	  .editSize input {height:30px}
+	}
+	@container sponge (max-height:500px) and (min-width:510px) and (max-width:760px){
+	  .editor h2 {display:none}
+	}
+	.game {position:absolute;inset:0;z-index:2;pointer-events:none;--safe:calc(100% - var(--left) - var(--right))}
+	.game button,.gameParts {pointer-events:auto}
+	.game[data-stage=menu] {
+	  display:flex;align-items:center;justify-content:center;pointer-events:auto;
+	  padding:var(--top) var(--right) var(--bottom) var(--left);
+	  background:#26546042;backdrop-filter:blur(10px);
+	}
+	.gameBook {
+	  display:flex;flex-direction:column;max-height:100%;width:min(940px,100%);border-radius:32px;
+	  background:linear-gradient(165deg,white,#eaf4f2);padding:21px 23px 26px;box-shadow:var(--shadow);animation:hataSpongeAppear .18s ease-out;
+	}
+	.gameBook header,.gameBook h2,.gameBook h3,.gameBar,.gameBar .porcelain,.gameAim,.gameFoot,.gameChoices,.gameResult h3 {
+	  display:flex;align-items:center;
+	}
+	.gameBook header {justify-content:space-between;margin:0 0 16px 8px}
+	.gameBook h2 {font-size:26px;gap:11px}
+	.gameBook h2>.ti {color:var(--teal);font-size:31px}
+	.gameBook .gameExit {background:#2157600d;padding:0}
+	.gameList {display:grid;grid-template-columns:repeat(3,1fr);gap:15px;overflow:auto;overscroll-behavior:contain;padding:4px}
+	.gameList section {border-radius:23px;background:var(--wash);padding:16px;--dye:#98611e;--wash:#ffedbd}
+	.gameList section:nth-child(2) {--dye:#ae4947;--wash:#ffddd1}
+	.gameList section:nth-child(3) {--dye:#16658a;--wash:#cfebf3}
+	.gameBook h3 {gap:9px;font-size:19px;margin:4px 0 18px;white-space:nowrap}
+	.gameBook h3>.ti {font-size:26px;color:var(--dye)}
+	.gameList button {
+	  color:var(--ink);width:100%;background:#ffffffe8;border-radius:15px;min-height:58px;
+	  gap:9px;padding:0 13px;font-size:16px;justify-content:flex-start;box-shadow:0 2px 0 #183e4b15;
+	}
+	.gameList button+button {margin-top:9px}
+	.gameList button>span:first-child {
+	  font-size:14px;display:grid;place-items:center;border-radius:100px;
+	  background:var(--wash);color:var(--dye);width:25px;height:25px;
+	}
+	.gameList button span:has(.ti) {color:white;background:var(--teal)}
+	.gameList button>.ti {margin-left:auto;color:var(--dye);font-size:19px}
+	.gameSr {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+	.studio[data-mode=game] .restore {display:none}
+	.gameBar,.gameFoot,.gameChoices,.gameAim,.gameResult,.gameParts {position:absolute;left:var(--left);right:var(--right);margin-inline:auto}
+	.gameBar {top:var(--top);justify-content:space-between;gap:13px}
+	.gameBar .porcelain,.gameChoices {padding:3px}
+	.gameBar button {padding:0}
+	.gameBar h2 {margin-right:auto;font-size:clamp(18px,2cqw,26px);text-shadow:0 1px 1px white,0 0 14px #eefafbe0}
+	.gameAim,.gameResult {
+	  top:var(--top);justify-content:center;gap:10px;width:max-content;
+	  text-align:center;max-width:var(--safe);font-size:16px;font-weight:800;padding:9px 21px;min-height:50px;
+	  font-variant-numeric:tabular-nums;
+	}
+	.gameAim:has(canvas) {padding:5px 19px 5px 8px}
+	.gameExample {width:46px;height:46px;filter:drop-shadow(0 2px 1px #23505938)}
+	.gameAim:has(.gameMl) {border-radius:23px}
+	.gameAim:has(.gameScale):not(:has(.gameMeters)) {display:grid;grid-template-columns:auto auto auto;gap:3px 10px;padding-bottom:14px}
+	.gameAim b {font-size:21px;line-height:1.4;color:var(--teal)}
+	.gameScale {
+	  position:relative;display:block;grid-column:1/-1;height:7px;border-radius:10px;background:#dae3e5;overflow:hidden;margin:2px 0;
+	}
+	.gameScale>span {display:block;height:100%;background:var(--glaze,#18759c);width:var(--value);border-radius:inherit}
+	.gameScale::after {
+	  content:"";position:absolute;top:0;bottom:0;left:calc(75% - var(--margin));width:calc(2 * var(--margin));
+	  background:#ffdb5e9c;border-inline:1.5px solid #8a610f;
+	}
+	.game [data-state=ok] .gameScale>span {background:#16966d}
+	.game [data-state=over] .gameScale>span {background:#cc5a44}
+	.game [data-state=over] b {color:#a43e33}
+	.gameAim:has(.gameMeters) {display:block;padding:9px 16px 7px;line-height:1.25}
+	.gameMeters {display:flex;justify-content:center;gap:17px}
+	.gameGauge {min-width:112px}
+	.gameGauge>div {display:flex;align-items:center;justify-content:center;gap:6px}
+	.gameGauge strong {border-radius:100%;width:22px;height:22px;line-height:22px;font-size:14px;color:white;background:var(--glaze)}
+	.gameMeters b {min-width:40px}
+	.gameMeters span,.gameMeters small,.gameAim p,.gameAim p b {font-size:14px}
+	.gameAim p {border-top:1px solid var(--line);margin-top:5px;padding-top:4px}
+	.gameFoot {bottom:calc(var(--bottom) + 14px);justify-content:space-between}
+	.gameFoot button {min-height:50px}
+	.gameFoot button:only-child {margin-left:auto}
+	.game .gamePrimary {
+	  background:linear-gradient(176deg,#ffe983,#ffd141);box-shadow:inset 0 1px 1px #fff8c9,0 2px 0 #d49b33,var(--shadow);
+	}
+	.gameChoices {bottom:var(--bottom);width:max-content;max-width:var(--safe);gap:4px;padding:5px;justify-content:center}
+	.gameChoices button {min-height:49px}
+	.gameChoices .gamePrimary {box-shadow:0 1px 0 #d49b33}
+	.gameResult {padding:12px 24px;border-radius:24px;animation:hataSpongeAppear .2s ease-out}
+	.gameResult h3 {justify-content:center;gap:6px;font-size:21px;color:#934236}
+	.gameResult h3 .ti {font-size:26px}
+	.gameResult[data-pass=true] h3 {color:var(--teal)}
+	.gameResult p {font-size:14px;color:var(--sub);font-weight:500}
+	.game[data-stage=select] :is(.gameAim,.gameFoot) {display:none}
+	.gameParts {border-radius:24px;bottom:var(--bottom);text-align:center;width:max-content;padding:12px 15px 6px;max-width:var(--safe)}
+	.gameParts>div {display:flex;gap:6px;overflow:auto;padding:7px;max-width:min(640px,100%)}
+	.gameParts [data-piece] {background:var(--mint);border-radius:18px;flex-direction:column;gap:1px;padding:7px 12px}
+	.gameParts canvas {width:85px;height:85px;filter:drop-shadow(0 2px 1px #2350593a)}
+	.studio:has(.game[data-stage=settling]:not([hidden])) .tools {visibility:hidden}
+	.editor.orderEditor .editSize>span:first-of-type {display:none}
+	.editor .editSize .orderSize {border-radius:0;background:none;color:var(--teal);width:49px;height:auto;display:inline-block;text-align:right}
+	.orderHint {
+	  padding:2px 13px 2px 5px;background:var(--paper);min-height:46px;font-size:14px;box-shadow:var(--shadow);
+	}
+	.orderHint canvas {width:38px;height:38px;filter:drop-shadow(0 2px 1px #2350594f)}
+	.orderHint[aria-pressed=true] {color:white;background:var(--teal)}
+	.orderSpot {
+	  position:absolute;pointer-events:none;border-radius:50%;width:14px;height:14px;
+	  border:2px solid white;box-shadow:0 0 0 2px var(--dye),0 2px 6px #0028394d;
+	  transform:translate(-50%,-50%);--dye:#8f403b;
+	}
+	.orderSpot.raise {--dye:#086f6c}
+	.orderSpot b {
+	  position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;
+	  font-size:14px;color:white;background:var(--dye);border:1px solid #fff9;
+	  width:max-content;top:18px;left:50%;transform:translateX(-50%);padding:2px 8px;border-radius:25px;
+	}
+	.orderSpot b .ti {font-size:16px}
+	.editor:is(.orderHide,:has(.editSurface[data-brush=orbit])) .orderSpot,
+	.editor[data-stage=relief] .orderSpot.cut,.editor[data-stage=outline] .orderSpot:not(.cut) {display:none}
+	@media(hover:hover){
+	  .game button:not(.gamePrimary,:disabled):hover,.gameBook .gameExit:hover {background:var(--mint);color:var(--teal)}
+	  .gameList button:hover {background:white;box-shadow:0 3px 7px #183e4b32}
+	  .game .gamePrimary:hover {background:#ffe784}
+	}
+	@container sponge (max-width:1120px) or (max-height:500px){
+	  .gameBar h2 {margin-inline:auto}
+	  .gameAim,.gameResult {top:calc(var(--top) + 58px)}
+	}
+	@container sponge (max-width:920px){
+	  .gameBook {width:min(580px,100%);padding:12px 15px 17px}
+	  .gameList {grid-template-columns:1fr;gap:11px}
+	  .gameList section {padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+	  .gameList h3 {grid-column:1/-1;margin:1px 0 4px}
+	  .gameList button {padding:0 6px;font-size:13px;gap:4px;min-height:48px}
+	  .gameList button+button {margin-top:0}
+	  .gameList button>.ti {display:none}
+	  .gameBook header {margin:0 0 9px 8px}
+	  .gameBook h2 {font-size:22px}
+	  .gameFoot {bottom:var(--bottom)}
+	}
+	@container sponge (max-width:740px) and (min-height:501px){
+	  .gameFoot {max-width:356px}
+	  .studio[data-mode=game] .tools {width:min(273px,100% - var(--left) - var(--right))}
+	  .studio:has(.game[data-stage=play][data-kind=exam] .gameFoot:empty) .tools {bottom:var(--bottom)}
+	  .gameAim,.gameResult {font-size:14px;padding-inline:14px}
+	  .gameChoices {gap:1px}
+	  .gameChoices button {font-size:14px;gap:4px;padding-inline:10px}
+	}
+	@container sponge (max-width:570px){
+	  .gameBar {gap:4px}
+	  .gameBar h2 {font-size:clamp(14px,4.2cqw,19px);text-align:center;text-wrap:balance}
+	  .gameList section {display:block;padding:10px 14px 12px}
+	  .gameList button+button {margin-top:5px}
+	  .gameList button {font-size:15px;padding-inline:12px;gap:9px;min-height:44px}
+	  .gameList button>.ti {display:inline}
+	  .gameBook h3 {font-size:18px;margin-bottom:9px}
+	  .gameBook {padding:11px 10px;border-radius:23px}
+	  .gameList section {border-radius:20px}
+	  .gameMeters {gap:9px}
+	  .gameGauge {min-width:85px}
+	  .gameGauge>div {gap:3px}
+	  .gameMeters .gameGauge b {min-width:34px;font-size:18px}
+	  .gameMeters .gameGauge small,.gameMeters .gameGauge span,.gameAim p,.gameAim p b {font-size:13px}
+	  .gameAim:has(.gameMeters) {padding:8px 9px 6px}
+	  .gameResult {padding:9px 12px;font-size:14px;line-height:1.45}
+	  .gameResult h3 {font-size:18px}
+	  .gameResult p {font-size:13px}
+	  .gameChoices:has(.gameEdit) button {font-size:13px;padding-inline:8px}
+	  .gameChoices:has(.gameEdit) button .ti {font-size:18px}
+	  .gameChoices .gameEdit .ti {display:none}
+	  .orderSpot b {font-size:12px;padding:1px 5px;gap:1px}
+	  .editor.orderEditor .editHeader {gap:6px}
+	  .orderHint {gap:4px;font-size:13px;padding-right:9px}
+	  .orderHint canvas {width:29px;height:29px}
+	  .editor.orderEditor .editNext {padding-inline:11px;gap:3px}
+	}
+	@container sponge (max-width:360px){
+	  .gameBar .porcelain,.gameChoices {padding:1px}
+	  .gameBar button {min-width:38px}
+	  .gameAim {font-size:13px;padding-inline:10px}
+	  .gameChoices:has(.gameEdit) button .ti {display:none}
+	  .gameMeters {gap:6px}
+	  .gameGauge {min-width:79px}
+	  .gameGauge strong {width:18px;height:18px;font-size:12px;line-height:18px}
+	  .orderHint {font-size:0;gap:0;padding:0}
+	  .editor.orderEditor .editHeader {gap:4px}
+	  .editor.orderEditor .editNext {padding-inline:8px}
+	}
+	@container sponge (max-height:500px) and (min-width:510px){
+	  .gameBar h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+	  .gameAim,.gameResult {top:var(--top);max-width:calc(100% - 224px);font-size:13px;padding:7px 12px;min-height:46px}
+	  .gameAim:has(.gameMeters) {padding:4px 9px 3px;border-radius:15px}
+	  .gameMeters {gap:8px}
+	  .gameGauge {min-width:88px}
+	  .gameGauge strong {width:18px;height:18px;line-height:18px;font-size:12px}
+	  .gameMeters .gameGauge b {font-size:15px;min-width:31px}
+	  .gameMeters .gameGauge small,.gameMeters .gameGauge span,.gameAim p,.gameAim p b {font-size:12px}
+	  .gameAim p {margin-top:1px;padding-top:0}
+	  .gameResult h3 {font-size:16px}
+	  .gameResult h3 .ti {font-size:19px}
+	  .gameResult p {font-size:12px}
+	  .gameFoot button,.gameChoices button {min-height:45px;font-size:14px;padding-inline:12px}
+	  .gameList section {padding:7px 10px}
+	  .gameBook h3 {font-size:16px}
+	  .gameBook h3 .ti {font-size:20px}
+	  .editor.orderEditor .editTitle {display:none}
+	  .orderHint {position:absolute;right:0;top:0}
+	  .editor.orderEditor .editNext {margin-right:95px}
+	}
+	@container sponge (min-width:510px) and (max-height:500px) {
+	  .gameBook {width:min(810px,100%);padding:10px 12px;border-radius:23px}
+	  .gameBook header {margin:0 0 6px 6px}
+	  .gameList {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+	  .gameList section {display:block;padding:9px 10px 11px;border-radius:17px}
+	  .gameBook h3 {font-size:clamp(12px,2.3cqw,18px);margin:2px 0 10px;gap:5px}
+	  .gameList button {font-size:clamp(12px,2.3cqw,15px);min-height:44px;padding-inline:7px;gap:5px}
+	  .gameList button+button {margin-top:5px}
+	  .gameList button>span:first-child {width:21px;height:21px;font-size:12px}
+	  .gameList button>.ti {display:none}
+	}
+	@container sponge (max-width:570px) and (min-height:501px) and (max-height:736px) {
+	  .gameList section {padding:7px 10px}
+	  .gameList button {min-height:43px}
+	  .gameBook h3 {font-size:16px;margin:0 0 5px}
+	  .gameBook h3 .ti {font-size:20px}
+	  .gameBook header {margin:0 0 4px 6px}
+	  .gameList {gap:7px}
+	}
+	@container sponge (max-width:570px) and (min-height:501px) and (max-height:640px) {
+	  .gameBook {padding:6px}
+	  .gameList section {display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+	  .gameList button {padding:5px;gap:3px;min-height:78px;font-size:13px;flex-direction:column;text-wrap:balance;word-break:auto-phrase}
+	  .gameList button+button {margin-top:0}
+	  .gameList button>.ti {display:none}
+	  .gameBook h3 {margin:1px 0 4px}
+	}
+	@container sponge (max-width:740px) and (min-height:501px){
+	  .gameFoot button:only-child {margin-inline:auto}
+	}
+	@container sponge (max-height:500px) and (min-width:510px) {
+	  /* 横持ちでは目盛りと道具を左右に寄せ、器の真上を空ける。 */
+	  .gameAim:has(.gameMeters) {
+	    left:var(--left);right:auto;top:calc(var(--top) + 58px);bottom:var(--bottom);
+	    width:122px;padding:7px 10px;margin-block:auto;height:max-content;
+	  }
+	  .gameAim:has(.gameMeters) .gameMeters {display:grid;gap:7px}
+	  .gameAim:has(.gameMeters) p {margin-top:6px;padding-top:4px;line-height:1.36;text-wrap:balance;word-break:keep-all;overflow-wrap:break-word}
+	  .studio:has(.game[data-kind=water]) .tools {
+	    flex-direction:column;left:auto;right:var(--right);top:calc(var(--top) + 55px);
+	    bottom:calc(var(--bottom) + 54px);transform:none;margin-block:auto;height:max-content;
+	  }
+	  .studio:has(.game[data-kind=water]) .tools button {min-height:clamp(45px,17cqh,68px);min-width:88px}
+	  .studio:has(.game[data-kind=water]) .tools .ti {font-size:23px}
+	  .game[data-kind=water] .gameFoot {right:var(--right);left:auto}
+	}
+	.gameTopic {word-break:keep-all}
+	.gameAim p>span {display:inline-block;white-space:nowrap}
+	.gameAim p>span+span {margin-left:6px}
+	@container sponge (max-height:500px) and (min-width:510px){
+	  .gameAim p>span+span {margin-left:0}
+	}
+	.gameResult div>span {display:inline-block;white-space:nowrap}
+
+	.studio {color-scheme:light;}
+	.studio :is(h1,h2,h3) {text-wrap:balance;}
+	.gameResult div {display:flex;gap:0 1em;justify-content:center;flex-wrap:wrap}
+	.gameTopic {max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
+	.editChooser {overscroll-behavior:contain}
+	.photoDrive .ti {color:var(--teal)}
+	.editSurface:focus {outline:none}
+	.gameParts>div {overscroll-behavior:contain}
+	.preferences input {flex-shrink:0}
+	@container sponge (max-width: 900px) {
+		.studio .destinations button {padding-inline: 8px}
+		.studio .wordmark {font-size:clamp(18px,3.5cqw,23px)}
+	}
+	@container sponge (max-width: 740px) and (min-height: 501px) {
+		.studio .wordmark {font-size:clamp(18px,5.7cqw,25px)}
+		.destinations {max-width:100%}
+		.studio .gameAim:has(.gameMeters) {max-width:calc(100% - 12px)}
+	}
+	@container sponge (max-width: 570px) {
+		.editor .editChooser:has(.photoDrive) {width:min(350px,100% - var(--left) - var(--right))}
+		.editChooser:has(.photoDrive) button {padding-inline:7px;font-size:13px;gap:4px}
+		.gameChoices button {min-width:0}
+		.editor .editBrushes button {min-width:0}
+		.gameBar h2 {overflow-wrap:anywhere}
+	}
+	@container sponge (max-width: 370px) {
+		.studio .destinations button {font-size:12px;gap:4px;padding-inline:6px}
+		.studio .destinations .ti {font-size:17px}
+		.studio .wordmark {font-size:16px}
+		.gameChoices button {padding-inline:6px;font-size:13px}
+		.gameChoices .ti {display:none}
+		.editor.orderEditor .editNext {min-width:0;white-space:normal}
+		.editor.orderEditor .editNext .ti {display:none}
+		.gameMeters .gameGauge {min-width:0;flex:1}
+		.gameMeters .gameGauge>div {gap:2px}
+		.gameMeters .gameGauge b {min-width:0;font-size:15px}
+		.gameMeters .gameGauge small {font-size:12px}
+	}
+	@container sponge (max-height: 500px) {
+		.studio .wordmark {font-size:18px}
+		.studio .tools button {min-width:55px}
+		.editor .editChooser {max-height:calc(100% - var(--top) - var(--bottom));overflow:auto;flex-wrap:nowrap;justify-content:safe center}
+	}
+	@container sponge (max-height: 500px) and (max-width: 509px) {
+		.studio .wordmark {font-size:0}
+		.editor .editChooser {flex-wrap:wrap;max-height:calc(100% - var(--top) - var(--bottom) - 50px)}
+		.studio .gameFoot {bottom:var(--bottom)}
+	}
+	@container sponge (max-height: 500px) and (min-width: 510px) {
+		.editor .editChooser:has(.photoDrive) {width:156px;max-width:40%}
+		.studio .gameFoot button {font-size:13px;padding-inline:9px}
+		.studio .gameBar .porcelain {padding:1px}
+		.studio .gameBar button {min-width:40px}
+		.studio .gameAim:has(.gameMeters) p {word-break:normal}
+		.studio .gameAim:has(.gameMeters) p>span {white-space:normal}
+	}
+	@container sponge (max-height: 295px) and (min-width: 510px) {
+		.gameBook {padding-block:6px}
+		.gameBook header {margin-bottom:1px}
+		.gameList section {padding-block:5px 6px}
+		.gameBook h3 {margin:0 0 5px}
+		.gameList button {min-height:43px}
+	}
+	@container sponge (max-height: 340px) and (min-width: 510px) {
+		.studio .gameAim:has(.gameMeters) {top:calc(var(--top) + 48px);padding:3px 6px;line-height:1.1}
+		.studio .gameAim:has(.gameMeters) .gameMeters {gap:1px}
+		.studio .gameAim:has(.gameMeters) p {font-size:11px;line-height:1.12;margin-top:2px;padding-top:1px}
+		.studio .gameAim:has(.gameMeters) .gameScale {height:5px;margin:0}
+		.studio:has(.game[data-kind=water]) .tools button {min-height:38px;font-size:12px;gap:0}
+		.editor .editNavigation button {min-height:32px}
+	}
+}

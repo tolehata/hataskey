@@ -17,6 +17,8 @@ function readFrontendFile(relativePath: string): string {
 describe('外部アカウント連携の接続先', () => {
 	const settingsPage = readFrontendFile('src/components/external-account/MisskeyConnection.vue');
 	const externalApi = readFrontendFile('src/utility/external-api.ts');
+	// 旗鯖fork: 連携を始める処理は、新しい設定画面からも使うので utility に移した
+	const miAuth = readFrontendFile('src/utility/external-miauth.ts');
 
 	test('㐂五亭をSharkey互換の外部接続先として表示する', () => {
 		expect(settingsPage).toContain('const KIGOTEI = \'ddoskey.com\'');
@@ -41,15 +43,18 @@ describe('外部アカウント連携の接続先', () => {
 	});
 
 	test('追加した外部サーバーにも一般向けの免責と共通MiAuth処理を適用する', () => {
-		expect(settingsPage).toMatch(/function isHataSaba\(host: string\): boolean \{\s*return host === HATACHI_2;\s*\}/u);
-		const authFlow = settingsPage.slice(settingsPage.indexOf('async function startMiAuth()'), settingsPage.indexOf('async function unlinkAccount()'));
-		const validation = authFlow.indexOf('if (!host || !isAllowedExternalHost(host)) return');
-		const disclaimer = authFlow.indexOf('text: accountCopyx.externalDisclaimer({ host })');
+		expect(settingsPage).toContain('const HATACHI_2 = HATASABA_HOST;');
+		expect(miAuth).toContain('if (host === HATASABA_HOST) {');
+		const authFlow = miAuth.slice(miAuth.indexOf('async function agree('), miAuth.indexOf('let completing'));
+		const disclaimer = authFlow.indexOf('text: i18n.tsx._hata._externalAccount.externalDisclaimer({ host })');
+		const validation = authFlow.indexOf('if (!host || !isAllowedExternalHost(host)) return false');
+		const agreed = authFlow.indexOf('if (!await agree(host)) return false');
 		const redirect = authFlow.indexOf('window.location.href = miAuthUrl');
-		expect(validation).toBeGreaterThan(-1);
-		expect(disclaimer).toBeGreaterThan(validation);
-		expect(redirect).toBeGreaterThan(disclaimer);
-		expect(authFlow).toContain('if (canceled || result === \'cancel\') return');
+		expect(disclaimer).toBeGreaterThan(-1);
+		expect(validation).toBeGreaterThan(disclaimer);
+		expect(agreed).toBeGreaterThan(validation);
+		expect(redirect).toBeGreaterThan(agreed);
+		expect(authFlow).toContain('return !canceled && result !== \'cancel\'');
 		expect(authFlow).toContain('`https://${host}/miauth/${sessionId}?');
 		const hardcodedDestination = /https:\/\/(?:xiapopisland\.top|ddoskey\.com|mk-juice\.dev)\//u;
 		expect(hardcodedDestination.test('https://xiapopisland.top/miauth/example')).toBe(true);
@@ -66,7 +71,7 @@ describe('外部アカウント連携の接続先', () => {
 	});
 
 	test('追加先も既存のホスト検証と撤去先検査を通してからMiAuthへ進む', () => {
-		expect(settingsPage).toContain('if (!host || !isAllowedExternalHost(host)) return');
+		expect(miAuth).toContain('if (!host || !isAllowedExternalHost(host)) return false');
 		expect(externalApi).toContain('return isValidExternalHost(host) && !isRetiredExternalHost(host)');
 		expect(settingsPage).not.toContain('https://ddoskey.com/');
 	});

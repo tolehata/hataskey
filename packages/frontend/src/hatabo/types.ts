@@ -5,6 +5,7 @@
 
 import type { Endpoints, entities } from 'cherrypick-js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { SettingChanger } from '@/settings/change.js';
 
 export type Turn = Endpoints['hata/hatabo/history']['res'][number];
 export type Begin = Endpoints['hata/hatabo/begin']['res'];
@@ -43,6 +44,8 @@ export type Intent = {
 	value?: string | boolean; section?: string; how?: string; ids?: string[]; item?: string; option?: string; field?: string; on?: boolean;
 	mode?: string; family?: string; preview?: string[]; current?: boolean; awaiting?: boolean; all?: boolean;
 	unknown?: boolean; pinned?: boolean; enabled?: boolean; key?: string; position?: number; step?: number;
+	/** 設定の依頼。phrase は「動きを減らす」のような言い方、misskeyTheme は Misskey のテーマを選ぶ依頼 */
+	phrase?: string; misskeyTheme?: boolean;
 	notify?: boolean; timings?: string[]; durationDays?: number; emoji?: string; children?: string[]; rsvp?: boolean;
 	reference?: string; folder?: string; frequency?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'; interval?: number; allDay?: boolean; aliases?: string; license?: string; action?: string; color?: string; tag?: string; format?: string;
 };
@@ -115,6 +118,8 @@ export type Mutation = {
 };
 export type Resolution = Result | Question | Mutation;
 export type Recent = { intent: Intent; effect: Effect; kind: string };
+/** 設定画面の板から HATabo を開いたときの、変更の受け口。changer で変えると見本・知らせ・失敗の戻しが画面と揃う。staged ならほかのサーバーに送る項目もためられる */
+export type SettingHost = { changer?: SettingChanger; staged?: boolean };
 export type ResolveContext = {
 	turnId: string;
 	raw: string;
@@ -123,5 +128,6 @@ export type ResolveContext = {
 	previous?: Receipt;
 	recent?: Recent[];
 	phase: (text: string, search?: boolean) => void;
+	settingHost?: SettingHost;
 };
 export type Resolver = (d: Intent, ctx: ResolveContext) => Promise<Resolution>;

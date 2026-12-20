@@ -1949,8 +1949,64 @@
       "generatedOn": "2026-11-13",
       "license": "MIT",
       "prompt": "Use case: photorealistic-natural. Asset type: Hataskey flower collection, one original botanical cutout. Subject: Winter heath (エリカ・カルネア). Square centered composition of one complete compact specimen or flowering sprig, generous clear margin on all sides, natural detailed petals and leaves, realistic botanical studio photograph, soft diffuse light, carefully recognizable silhouette at small size. Genuinely transparent alpha background. No ground, no scene, no labels, no text, no watermark, no border, no cartoon or emoji style. Include a simple pot only if potted plant is the subject. This is a distinct asset for an MIT-licensed collection."
+    },
+    {
+      "id": "limited-dimorphotheca",
+      "file": "limited-dimorphotheca.webp",
+      "name": "ディモルフォセカ",
+      "source": "exec-b971d51b-39d6-48d5-87fc-fed84debb510.png",
+      "sourceSha256": "13420f4b81e907f60370247337ece10bf8e105f4c052ac1cdb4ba0784643ded1",
+      "sha256": "c1f3b18442481134753f37cbeae8e7ade7aefe4f5e96a93a915ac6943ffa2aa9",
+      "width": 768,
+      "height": 768,
+      "bytes": 184340,
+      "generatedOn": "2026-12-11",
+      "license": "MIT",
+      "prompt": "Use case: photorealistic-natural. Asset type: Hatask seasonal flower reward botanical cutout. Subject: Dimorphotheca sinuata, a compact branching sprig with three golden orange daisy flowers with dark brown centers, slender green leaves (ディモルフォセカ). One complete compact botanical specimen centered in a square composition, generous clear margin all around, recognizable silhouette at thumbnail size. Realistic botanical studio photograph with natural petal and leaf textures and soft diffuse light, matching a premium botanical collection. Transparent alpha background, including gaps between leaves and flowers. No ground, pot, scene, labels, text, watermark, frame, cartoon or emoji. Original illustration for an MIT-licensed asset collection."
+    },
+    {
+      "id": "limited-egret-orchid",
+      "file": "limited-egret-orchid.webp",
+      "name": "サギソウ",
+      "source": "exec-cd8a2b23-7c24-432b-ab65-319108f78285.png",
+      "sourceSha256": "ec3d09fbf090517d647f5057e966fd3e9ab6ab6a15c349c64a267aa61b3ce698",
+      "sha256": "9c421a4092c8b156967f0e05a8cb70a724eb39144ac64dd8ee608f94d884c52f",
+      "width": 768,
+      "height": 768,
+      "bytes": 140690,
+      "generatedOn": "2026-12-11",
+      "license": "MIT",
+      "prompt": "Use case: photorealistic-natural. Asset type: Hatask seasonal flower reward botanical cutout. Subject: White egret orchid (Pecteilis radiata), a compact graceful plant with three pure white flowers whose finely fringed lateral petals resemble flying white egrets, narrow green leaves (サギソウ). One complete compact botanical specimen centered in a square composition, generous clear margin all around, recognizable silhouette at thumbnail size. Realistic botanical studio photograph with natural petal and leaf textures and soft diffuse light, matching a premium botanical collection. Transparent alpha background, including gaps between leaves and flowers. No ground, pot, scene, labels, text, watermark, frame, cartoon or emoji. Original illustration for an MIT-licensed asset collection."
+    },
+    {
+      "id": "limited-nerine",
+      "file": "limited-nerine.webp",
+      "name": "ネリネ",
+      "source": "exec-a68d7321-e1b3-4d61-b1d5-cf137eb73cba.png",
+      "sourceSha256": "3910f229be11a55afd74cb1f169ca179ef37a1fb2b3d9e512b8775ef9dd114af",
+      "sha256": "ae6ddfa0862f82e8d8ba0eb5d6cc6a86cb045b8f0b9c93d7d18457684b324bba",
+      "width": 768,
+      "height": 768,
+      "bytes": 167538,
+      "generatedOn": "2026-12-11",
+      "license": "MIT",
+      "prompt": "Use case: photorealistic-natural. Asset type: Hatask seasonal flower reward botanical cutout. Subject: Nerine bowdenii, one compact flowering stem topped by an umbel of pink flowers with six narrow recurved wavy petals and long stamens, a few slender green leaves (ネリネ). One complete compact botanical specimen centered in a square composition, generous clear margin all around, recognizable silhouette at thumbnail size. Realistic botanical studio photograph with natural petal and leaf textures and soft diffuse light, matching a premium botanical collection. Transparent alpha background, including gaps between leaves and flowers. No ground, pot, scene, labels, text, watermark, frame, cartoon or emoji. Original illustration for an MIT-licensed asset collection."
+    },
+    {
+      "id": "limited-cymbidium",
+      "file": "limited-cymbidium.webp",
+      "name": "シンビジウム",
+      "source": "exec-a5d6648e-34bd-40b4-a2eb-0c7dd703cbcb.png",
+      "sourceSha256": "418b4df744d1bd28a3c22ae9980a2aa5978ec4b7d5829f1400b5005de1992525",
+      "sha256": "8a00f58ce2df7d1a5fa73636fd4fb37d5168797bffc247f9e9c60aac8db9a72c",
+      "width": 768,
+      "height": 768,
+      "bytes": 168744,
+      "generatedOn": "2026-12-11",
+      "license": "MIT",
+      "prompt": "Use case: photorealistic-natural. Asset type: Hatask seasonal flower reward botanical cutout. Subject: Cymbidium orchid, a compact arching flowering stem with creamy pale yellow flowers, burgundy speckled lips, and elegant strap shaped green leaves (シンビジウム). One complete compact botanical specimen centered in a square composition, generous clear margin all around, recognizable silhouette at thumbnail size. Realistic botanical studio photograph with natural petal and leaf textures and soft diffuse light, matching a premium botanical collection. Transparent alpha background, including gaps between leaves and flowers. No ground, pot, scene, labels, text, watermark, frame, cartoon or emoji. Original illustration for an MIT-licensed asset collection."
     }
   ],
   "license": "MIT",
-  "updatedOn": "2026-11-13"
+  "updatedOn": "2026-12-11"
 }

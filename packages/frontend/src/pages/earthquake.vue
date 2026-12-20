@@ -47,7 +47,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :class="$style.cellHead"><i class="ti ti-map-pin"></i> 付近の地震<span v-if="myPref" :class="$style.prefTag">{{ myPref }}</span><button v-if="embedded" type="button" :class="[$style.headBtn, $style.settingsHeadBtn]" aria-label="地震情報の設定" title="設定" @click="openSettings"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
 				<div v-if="!myPref" :class="$style.notice">
 					<p>歯車（右上）で<b>お住いの都道府県</b>を指定すると、付近の地震をここに表示します。</p>
-					<MkButton small inline @click="openSettings"><i class="ti ti-settings"></i> 都道府県を設定</MkButton>
+					<MkButton small inline @click="openSettings('pref')"><i class="ti ti-settings"></i> 都道府県を設定</MkButton>
 					<p :class="$style.privacy">※ お住いの都道府県は<b>この端末にのみ保存</b>され、サーバーには送信されません。</p>
 				</div>
 				<div v-else-if="quakes.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">地震情報を取得できませんでした。</div>
@@ -141,6 +141,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref, nextTick, watch } from 'vue';
 import { definePage } from '@/page.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import * as os from '@/os.js';
 import MkButton from '@/components/MkButton.vue';
@@ -347,8 +348,12 @@ watch(latestQuake, (q) => {
 	if (q && selectedKey.value !== q._key) selectedKey.value = q._key;
 }, { immediate: true });
 
-function openSettings() {
-	const { dispose } = os.popup(MkEarthquakeSettings, {}, { closed: () => dispose() });
+/** 押したボタンからはイベントが届くので、節の名前（字）だけを使う */
+function openSettings(section?: unknown) {
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	void openAppSettings('quake', typeof section === 'string' ? section : undefined, () => {
+		const { dispose } = os.popup(MkEarthquakeSettings, {}, { closed: () => dispose() });
+	});
 }
 
 const headerActions = computed(() => [

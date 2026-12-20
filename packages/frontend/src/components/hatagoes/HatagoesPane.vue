@@ -20,7 +20,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRe
 import HataAppLoading from '@/components/HataAppLoading.vue';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import type { HataGoesAppearance, HataGoesBridge, HataGoesTheme } from '@/utility/hatagoes-context.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import { HATA_GOES_HOST, HATA_GOES_THEME } from '@/utility/hatagoes-context.js';
 import { hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import { hatadyTheme } from '@/utility/hatady-prefs.js';
@@ -35,7 +35,7 @@ import { $i } from '@/i.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 
-const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookTheme | null; lookChosen?: boolean; windowed?: boolean; homeLayout?: HataskHomeLayout; saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>; homeEditing?: boolean; darkSync?: boolean; feedHeader?: HTMLElement | null; feedCase?: HTMLElement | null; feedOverlay?: HTMLElement | null; hatadyLookActions?: HTMLElement | null; hatadyLookRow2?: HTMLElement | null; hatadyLookPop?: HTMLElement | null }>();
+const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookInput | null; lookChosen?: boolean; windowed?: boolean; homeLayout?: HataskHomeLayout; saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>; homeEditing?: boolean; darkSync?: boolean; feedHeader?: HTMLElement | null; feedCase?: HTMLElement | null; feedOverlay?: HTMLElement | null; hatadyLookActions?: HTMLElement | null; hatadyLookRow2?: HTMLElement | null; hatadyLookPop?: HTMLElement | null }>();
 const emit = defineEmits<{
 	navigate: [path: string, replace?: boolean];
 	register: [app: HatagoesApp, bridge: HataGoesBridge];

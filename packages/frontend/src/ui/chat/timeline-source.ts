@@ -43,7 +43,7 @@ export function accepts(item: ChatItem, note: Note) {
 function options(item: ChatItem) {
 	return {
 		withRenotes: item.withRenotes ?? store.s.tl.filter.withRenotes,
-		withFiles: item.id === 'media' || (item.onlyFiles ?? store.s.tl.filter.onlyFiles) || undefined,
+		withFiles: (item.onlyFiles ?? store.s.tl.filter.onlyFiles) || undefined,
 	};
 }
 
@@ -65,11 +65,9 @@ export async function readNotes(item: ChatItem, seed: number, untilId?: string, 
 	let notes: Note[];
 	switch (source) {
 		case 'home': notes = await misskeyApi('notes/timeline', params, undefined, signal); break;
-		case 'local':
-		case 'media': notes = await misskeyApi('notes/local-timeline', { ...params, withReplies: params.withFiles ? false : item.withReplies }, undefined, signal); break;
+		case 'local': notes = await misskeyApi('notes/local-timeline', { ...params, withReplies: params.withFiles ? false : item.withReplies }, undefined, signal); break;
 		case 'social': notes = await misskeyApi('notes/hybrid-timeline', { ...params, withReplies: params.withFiles ? false : item.withReplies }, undefined, signal); break;
 		case 'global': notes = await misskeyApi('notes/global-timeline', params, undefined, signal); break;
-		case 'bubble': notes = await misskeyApi('notes/bubble-timeline', params, undefined, signal); break;
 		case 'list': notes = await misskeyApi('notes/user-list-timeline', { ...params, listId: id }, undefined, signal); break;
 		case 'antenna': notes = await misskeyApi('antennas/notes', { antennaId: id, limit: pageSize, untilId }, undefined, signal); break;
 		case 'channel': notes = await misskeyApi('channels/timeline', { channelId: id, limit: pageSize, untilId }, undefined, signal); break;
@@ -117,11 +115,9 @@ export function subscribe(item: ChatItem, receive: (n: Note) => void) {
 	const connect = () => {
 		switch (source) {
 			case 'home': return stream.useChannel('homeTimeline', params);
-			case 'media':
 			case 'local': return stream.useChannel('localTimeline', { ...params, withReplies: params.withFiles ? false : item.withReplies });
 			case 'social': return stream.useChannel('hybridTimeline', { ...params, withReplies: params.withFiles ? false : item.withReplies });
 			case 'global': return stream.useChannel('globalTimeline', params);
-			case 'bubble': return stream.useChannel('bubbleTimeline', params);
 			case 'list': return stream.useChannel('userList', { ...params, listId: id });
 			case 'antenna': return stream.useChannel('antenna', { antennaId: id });
 			case 'channel': return stream.useChannel('channel', { channelId: id });
@@ -142,6 +138,5 @@ export function shouldAppendPost(item: ChatItem, n: Note) {
 	if (type === 'channel') return n.channelId === id;
 	if (n.channelId) return false;
 	if (type === 'home' || type === 'social') return true;
-	if (type === 'media') return !!n.files?.length && n.visibility === 'public';
 	return (type === 'local' || type === 'global') && n.visibility === 'public';
 }

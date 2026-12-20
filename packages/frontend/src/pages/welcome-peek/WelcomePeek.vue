@@ -41,7 +41,7 @@
 									<h2 style="margin:0;font-family:&#x27;HkBrand&#x27;,&#x27;HkHead&#x27;,sans-serif;font-weight:400;font-size:2rem;line-height:.95;letter-spacing:-.025em;color:var(--hk-fgStrong);overflow-wrap:anywhere;text-wrap:balance">{{ v.serverName }}</h2>
 								</div>
 							</div>
-							<p style="margin:0;font-size:.92rem;line-height:1.75;text-align:center;text-wrap:pretty;overflow-wrap:anywhere">{{ descriptionText }}</p>
+							<WelcomeServerDescription :text="descriptionText" :lines="6" :slack="2" :motion="motion" :toggle="true" textId="peek-server-description" style="font-size:.92rem;line-height:1.75"/>
 							<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
 							<div v-if="statsEnabled" class="peek-stats">
 								<div class="peek-stat">
@@ -165,9 +165,9 @@
 		<div ref="botM" :inert="chromeHidden" class="peek-mobile-rail peek-mobile-bottom-rail" :style="`position:absolute;left:12px;right:12px;bottom:var(--peek-mobile-rail-bottom);z-index:5;transform:${v.chromeBotT};opacity:${v.chromeOp};transition:transform 420ms cubic-bezier(.22,1,.36,1),opacity 300ms ease;display:flex;flex-direction:column;padding:4px 10px 10px;border-radius:32px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 16px 40px -12px var(--hk-shadow)`">
 			<WelcomeEntrancePanels v-model="entrancePanel" :mobile="true" :motion="motion" :lang="styleLang">
 				<template #login>
-					<button type="button" :aria-expanded="v.sheetOpen" aria-controls="peek-server-summary" :aria-label="language !== 'en' ? peekCopy.aboutServer : 'Server introduction'" style="display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:44px;padding:4px 8px 10px;border:0;background:transparent;color:var(--hk-fgStrong);font:inherit;cursor:pointer" @click="v.toggleSheet">
+					<button type="button" :aria-expanded="v.sheetOpen" aria-controls="peek-server-summary" aria-describedby="peek-server-description" :aria-label="language !== 'en' ? peekCopy.aboutServer : 'Server introduction'" style="display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:44px;padding:4px 8px 10px;border:0;background:transparent;color:var(--hk-fgStrong);font:inherit;cursor:pointer" @click="v.toggleSheet">
 						<i class="ti ti-chevron-up" :style="`font-size:18px;color:var(--hk-muted);transition:transform 360ms cubic-bezier(.22,1,.36,1);transform:${v.sheetRot}`"></i>
-						<span style="font-size:.86rem;line-height:1.65;text-align:center;text-wrap:pretty;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ descriptionText }}</span>
+						<WelcomeServerDescription :text="descriptionText" :lines="2" :motion="motion" :expanded="v.sheetOpen" textId="peek-server-description" style="font-size:.86rem;line-height:1.65"/>
 					</button>
 					<WelcomeMenuBody id="peek-server-summary" :open="sheetOpen" panel="server" :motion="motion">
 						<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:10px">
@@ -208,6 +208,7 @@ import WelcomeNote from './WelcomeNote.vue';
 import WelcomeMenuBody from './WelcomeMenuBody.vue';
 import WelcomeEntrancePanels from './WelcomeEntrancePanels.vue';
 import WelcomeAppMark from './WelcomeAppMark.vue';
+import WelcomeServerDescription from './WelcomeServerDescription.vue';
 import WelcomeAppPage from './WelcomeAppPage.vue';
 import WelcomeFediPage from './WelcomeFediPage.vue';
 import { computeSink, createWelcomeTokens, getWelcomePhase, mountWelcomeWaves } from './welcome-peek-motion.js';

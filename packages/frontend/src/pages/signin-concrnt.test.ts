@@ -408,7 +408,7 @@ describe('ログインの窓と同じ画面', () => {
 		expect(has(container, proof.ccid)).toBe(true);
 		await typeAndSubmit(container, 'fuyu');
 		await typeAndSubmit(container, 'password');
-		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-SECRET', '/settings/external-account?tab=login');
+		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-SECRET', '/settings/account/security?open=concrntSignin');
 		expect(readPendingLink('user1')).toEqual({ ...proof, receivedAt: expect.any(Number) });
 	});
 

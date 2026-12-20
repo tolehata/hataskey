@@ -13,14 +13,25 @@ const memoryStorage = () => { const m = new Map(); return { m, getItem: k => m.g
 
 test('with nothing saved, the clock, the seasons, sound on and floating notifications on', () => {
 	assert.deepEqual(loadPrefs(memoryStorage()), DEFAULT_PREFS);
-	assert.deepEqual(DEFAULT_PREFS, { time: { mode: 'clock', hour: 21 }, weather: null, sound: true, volume: 0.7, floating: true, olive: 'auto', localOnlyInfoHidden: false, capsuleTimeline: 'local', favorites: null, pages: null, hatakyu: true, floor: 1, pagesUpper: null });
+	assert.deepEqual(DEFAULT_PREFS, { time: { mode: 'clock', hour: 21 }, weather: null, sound: true, volume: 0.7, floating: true, roofTour: 'auto', olive: 'auto', localOnlyInfoHidden: false, capsuleTimeline: 'local', favorites: null, pages: null, hatakyu: true, floor: 3, pagesUpper: null });
 });
 
 test('choices survive a reload', () => {
 	const s = memoryStorage();
-	const p = { time: { mode: 'fixed', hour: 6.5 }, weather: 'snow', sound: true, volume: 0.3, floating: false, olive: 'off', localOnlyInfoHidden: false, capsuleTimeline: 'global', favorites: ['meal', 'todo'], pages: null, hatakyu: true, floor: 1, pagesUpper: null };
+	const p = { time: { mode: 'fixed', hour: 6.5 }, weather: 'snow', sound: true, volume: 0.3, floating: false, roofTour: 'manual', olive: 'off', localOnlyInfoHidden: false, capsuleTimeline: 'global', favorites: ['meal', 'todo'], pages: null, hatakyu: true, floor: 3, pagesUpper: null };
 	savePrefs(s, p);
 	assert.deepEqual(loadPrefs(s), p);
+});
+
+test('旧1FのHATARIAは屋上に移し、書斎と他の設定は維持する', () => {
+	const s = memoryStorage();
+	for (const [floor, loungeTheme, target] of [[1, 'hataria', 3], [2, 'hataria', 2], [1, 'unknown', 1], [3, 'campfire', 3]]) {
+		s.setItem('campfire-mock:prefs', JSON.stringify({ floor, loungeTheme, volume: 0.3 }));
+		const p = loadPrefs(s);
+		assert.deepEqual(p, { ...DEFAULT_PREFS, floor: target, volume: 0.3 });
+		savePrefs(s, p);
+		assert.deepEqual(loadPrefs(s), p);
+	}
 });
 
 test('the no-federation notice can be turned off and stays off', () => {
@@ -39,15 +50,15 @@ test('sound someone turned off stays off', () => {
 
 test('a broken or foreign value falls back field by field', () => {
 	const s = memoryStorage();
-	s.setItem('campfire-mock:prefs', JSON.stringify({ time: { mode: 'warp', hour: 99 }, weather: 'lava', sound: 'yes', volume: 4, floating: false, olive: 'party' }));
-	assert.deepEqual(loadPrefs(s), { ...DEFAULT_PREFS, floating: false });
+	s.setItem('campfire-mock:prefs', JSON.stringify({ time: { mode: 'warp', hour: 99 }, weather: 'lava', sound: 'yes', volume: 4, floating: false, roofTour: 'unknown', olive: 'party' }));
+	assert.deepEqual(loadPrefs(s), { ...DEFAULT_PREFS, floor: 1, floating: false });
 	s.setItem('campfire-mock:prefs', '{not json');
-	assert.deepEqual(loadPrefs(s), DEFAULT_PREFS);
+	assert.deepEqual(loadPrefs(s), { ...DEFAULT_PREFS, floor: 1 });
 });
 
 test('unavailable storage falls back quietly', () => {
 	const throwing = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
-	assert.deepEqual(loadPrefs(throwing), DEFAULT_PREFS);
+	assert.deepEqual(loadPrefs(throwing), { ...DEFAULT_PREFS, floor: 1 });
 	assert.doesNotThrow(() => savePrefs(throwing, DEFAULT_PREFS));
 });
 
@@ -99,7 +110,7 @@ test('Hatakyu sits by the fire unless turned off, and stays off once turned off'
 	assert.equal(loadPrefs(s).hatakyu, true);
 });
 
-test('the floor is remembered as 1 or 2, and broken values fall back to 1', () => {
+test('the floor is remembered as 1, 2 or 3, and broken values fall back to 1', () => {
 	const s = memoryStorage();
 	savePrefs(s, { ...DEFAULT_PREFS, floor: 2 });
 	assert.equal(loadPrefs(s).floor, 2);

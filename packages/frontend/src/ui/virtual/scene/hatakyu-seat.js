@@ -95,7 +95,8 @@ export function createHatakyuSeat(scene, { fireLight, loadImage }) {
 
 	return {
 		get pickTargets() { return shown && art.ready ? [art.art] : []; },
-		get moving() { return (shown && t < APPEAR_MS) || (!shown && t > 0); },
+		// 画像がまだない間（または取得に失敗したとき）には椅子は伸びない。
+		get moving() { return shown && art.ready ? t < APPEAR_MS : t > 0; },
 		get shown() { return shown; },
 		/** 置く・外す。instant は動きなしで（開いたときにもう座っている）。置くときは絵を読んでから */
 		async show(on, { instant = false, wave = !instant } = {}) {

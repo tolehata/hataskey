@@ -25,6 +25,9 @@ vi.mock('../scene/presence.js', () => ({
 	},
 }));
 vi.mock('../data/avatar.js', () => ({ loadAvatarImage: mocks.loadAvatar }));
+// 名前の Mfm は実物を使う。リンクから開くウィンドウと画面遷移はここで扱わない。
+vi.mock('@/os.js', () => ({}));
+vi.mock('@/router.js', () => ({}));
 // 本文・名前の Mfm（本物）が描くカスタム絵文字の絵。本物の MkCustomEmoji は絵文字の控え・ミュートなどを読むので、渡された物を img にするだけの偽物にする
 vi.mock('@/components/global/MkCustomEmoji.vue', async () => {
 	const { defineComponent, h: el } = await import('vue');
@@ -40,7 +43,7 @@ const emitted: Array<[string, ...unknown[]]> = [];
 let app: App | undefined;
 let host: HTMLElement;
 
-function mount(o: { person?: VPerson; x?: number; y?: number; isMe?: boolean; below?: boolean; muted?: boolean } = {}) {
+function mount(o: { person?: VPerson; x?: number; y?: number; isMe?: boolean; below?: boolean; muted?: boolean; wrapName?: boolean } = {}) {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
 	app = createApp({
@@ -51,6 +54,7 @@ function mount(o: { person?: VPerson; x?: number; y?: number; isMe?: boolean; be
 			isMe: o.isMe ?? false,
 			below: o.below ?? false,
 			muted: o.muted ?? false,
+			wrapName: o.wrapName,
 			onProfile: () => emitted.push(['profile']),
 			onMute: (on: boolean) => emitted.push(['mute', on]),
 			onReport: () => emitted.push(['report']),
@@ -180,6 +184,19 @@ describe('操作と閉じる', () => {
 });
 
 describe('名前は本物の MFM（Mfm の plain）で描く', () => {
+	test('HATARIAでは名前の全文を折り返し、空欄ならユーザー名を見せる', () => {
+		const name = 'とても長い名前'.repeat(8);
+		mount({ person: { ...alice, name }, wrapName: true });
+		expect(card().querySelector('.name')!.textContent).toBe(name);
+		expect(card().querySelector<HTMLElement>('.name > *')!.style.whiteSpace).toBe('pre-wrap');
+		expect(buttons()).toHaveLength(3);
+		app!.unmount();
+		host.remove();
+		mount({ person: { ...alice, name: ' ', handle: '@alice@remote.example' }, wrapName: true });
+		expect(card().querySelector('.name')!.textContent).toBe('alice');
+		expect(card().getAttribute('aria-label')).toBe('alice のカード');
+	});
+
 	test('名前のカスタム絵文字は絵にする（ほかのサーバーの人は、その人のサーバーの絵文字）', () => {
 		mount({ person: { ...alice, name: 'Alice :wave:', handle: '@alice@remote.example' } });
 		const name = card().querySelector<HTMLElement>(':scope > .name')!;

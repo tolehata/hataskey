@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-if="layout === 'desktop'">
 			<button type="button" :class="[$style.readAll, $style.press]" :disabled="readingAll || !unreadInTab" @click="readAll"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4L15 8.5M10 16.5l1.5 1.5L21 8.5"/></svg>{{ noticeCopy.markAllAsRead }}</button>
 			<button type="button" :class="[$style.refresh, $style.press]" :aria-label="noticeCopy.refreshNotifications" :title="noticeCopy.refresh" :disabled="loading" @click="refreshAll"><svg :class="$style.spin" :data-spinning="loading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
-			<button type="button" :class="[$style.gear, $style.press]" :aria-label="noticeCopy.notificationSettings" :title="noticeCopy.notificationSettings" @click="emit('navigate', '/settings/notifications')"><HataFeatureIcon feature="hatady-settings" :size="20" mode="theme" :class="$style.gearIcon"/></button>
+			<button type="button" :class="[$style.gear, $style.press]" :aria-label="noticeCopy.notificationSettings" :title="noticeCopy.notificationSettings" @click="emit('navigate', '/settings/notify/receive')"><HataFeatureIcon feature="hatady-settings" :size="20" mode="theme" :class="$style.gearIcon"/></button>
 		</template>
 		<template v-else>
 			<button type="button" :class="[$style.roundButton, $style.press]" :aria-label="noticeCopy.markAllAsRead" :title="noticeCopy.markAllAsRead" :disabled="readingAll || !unreadInTab" @click="readAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4L15 8.5M10 16.5l1.5 1.5L21 8.5"/></svg></button>
@@ -66,7 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
+import type { HataLookInput, HataTodayWindowLayout } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import type { HataNoticeCounts, HataNoticeGroup, HataNoticeRow, HataNoticeTab } from '@/utility/hata-notifications.js';
 import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
@@ -82,7 +82,7 @@ const noticeCopy = i18n.ts._hata._hatask._notifications;
 
 const props = withDefaults(defineProps<{
 	/** 旗鯖fork(2026-11-19): null のときは新しいテーマの色を置かず、外側（呼び出し元のアプリの色）を受け継ぐ */
-	theme: HataLookTheme | null;
+	theme: HataLookInput | null;
 	layout?: HataTodayWindowLayout;
 	/** 通知ページを見ているか。見ているあいだだけ一覧を読み直す。 */
 	active?: boolean;

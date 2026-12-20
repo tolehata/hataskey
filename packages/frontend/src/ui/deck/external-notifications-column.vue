@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="!externalReady" :class="$style.notLinked">
 			<i class="ti ti-link-off" :class="$style.notLinkedIcon"></i>
 			<div>{{ copy.notConnected }}</div>
-			<MkA to="/settings/external-account" :class="$style.notLinkedLink">{{ copy.openConnectionSettings }}</MkA>
+			<MkA to="/settings/link/hata?focusSetting=extHost" :class="$style.notLinkedLink">{{ copy.openConnectionSettings }}</MkA>
 		</div>
 		<WidgetExternalNotifications v-else ref="bodyEl" :widget="widgetProps" :showHeader="false"/>
 	</div>
@@ -55,7 +55,7 @@ const menu = [{
 }, {
 	icon: 'ti ti-link',
 	text: copy.connectionSettings,
-	action: () => { window.location.href = '/settings/external-account'; },
+	action: () => { window.location.href = '/settings/link/hata?focusSetting=extHost'; },
 }];
 </script>
 

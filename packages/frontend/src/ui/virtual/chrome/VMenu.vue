@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="titleEl && chrome?.shownKey.value === KEY" :to="titleEl">
 	<!-- 頭は UI の名前（Hataskey UI V）。板の名前（aria-label）は「メニュー」のまま -->
 	<span :class="c('fp-title', 'mn-brand')">
-		<i class="ti ti-campfire" aria-hidden="true"></i>
+		<i :class="['ti', garden ? 'ti-plant-2' : 'ti-campfire']" aria-hidden="true"></i>
 		<span :class="c('mn-brand-word')">{{ T.brand }}</span>
 	</span>
 </Teleport>
@@ -58,11 +58,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<h3 :class="c('mn-h')">{{ T.stay }}</h3>
 			<VMenuToggle :text="T.hidden" :on="hidden" icon="eye-off" @change="on => emit('setHidden', on)"/>
 			<VMenuToggle :text="T.floating" :on="floating" icon="bell" @change="on => emit('setFloating', on)"/>
-			<!-- マスコットとは別に、いつも火のそばにいるハタキュ（既定はいる） -->
-			<VMenuToggle :text="T.hatakyu" :on="hatakyu" icon="paw" @change="on => emit('setHatakyu', on)"/>
-			<VMenuBand named :options="oliveOptions" :current="olive" :label="T.olive" @pick="m => emit('setOlive', m as VPrefs['olive'])"/>
+			<VMenuBand v-if="garden" named :options="tourOptions" :current="roofTour" :label="T.roofTour" @pick="m => emit('setRoofTour', m as VPrefs['roofTour'])"/>
+			<template v-else>
+				<VMenuToggle :text="T.hatakyu" :on="hatakyu" icon="paw" @change="on => emit('setHatakyu', on)"/>
+				<VMenuBand named :options="oliveOptions" :current="olive" :label="T.olive" @pick="m => emit('setOlive', m as VPrefs['olive'])"/>
+			</template>
 			<!-- 焚き火を押しても切り替えられる（キーボードではここから）。名前と絵は移した logic の CAPSULE_TIMELINES のまま -->
-			<VMenuBand named :options="timelineOptions" :current="capsuleTimeline" :label="T.capsuleTimeline" @pick="id => emit('setCapsuleTimeline', id as VCapsuleTimeline)"/>
+			<VMenuBand named :options="timelineOptions" :current="capsuleTimeline" :label="garden ? i18n.ts._hata._uiV.hataria.water.head : T.capsuleTimeline" @pick="id => emit('setCapsuleTimeline', id as VCapsuleTimeline)"/>
 		</section>
 
 		<!-- 音（マナーモードや音量 0 のときは鳴らない） -->
@@ -84,7 +86,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 			<div v-if="detailsOpen" id="mn-details" :class="c('mn-details')">
 				<VMenuSlider :text="T.resolution" :min="0.5" :max="1" :step="0.05" :value="quality.q.pixelRatio" :format="percent" @release="v => emit('setItem', 'pixelRatio', v)"/>
-				<VMenuBand named :options="seaOptions" :current="quality.q.sea" :label="T.sea" @pick="v => emit('setItem', 'sea', v as number)"/>
+				<VMenuBand v-if="!garden" named :options="seaOptions" :current="quality.q.sea" :label="T.sea" @pick="v => emit('setItem', 'sea', v as number)"/>
 				<VMenuBand named :options="sunShadowOptions" :current="quality.q.sunShadow" :label="T.sunShadow" @pick="v => emit('setItem', 'sunShadow', v as number)"/>
 				<VMenuToggle v-for="[key, text, icon] in switches" :key="key" :text="text" :on="!!quality.q[key]" :icon="icon" @change="on => emit('setItem', key, on)"/>
 				<VMenuSlider v-for="[part, key, text] in particleSliders" :key="key" :text="text" :min="0.2" :max="1" :step="0.05" :value="particlesOf(quality.q, part)" :format="percent" @update="v => emit('setItem', key, v)"/>
@@ -106,14 +108,15 @@ import VMenuSlider from './VMenuSlider.vue';
 import VMenuToggle from './VMenuToggle.vue';
 import type { MenuBandOption } from './VMenuBand.vue';
 import type { ParticlePart } from '../world/part-quality.js';
-import type { VCapsuleTimeline, VPrefs, VQualityState, VQualityTier, VQualityValues } from '../world-types.js';
+import type { VCapsuleTimeline, VFloor, VPrefs, VQualityState, VQualityTier, VQualityValues } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
 type VMenuTier = 'auto' | VQualityTier;
 /** 入り切りで選べる画質の項目（VQualityValues の真偽の項目） */
 type SwitchKey = 'bloom' | 'lensFlare' | 'dof' | 'shadows' | 'plantSway' | 'glassBlur';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+	floor?: VFloor;
 	/** 時間の選び（モードと、止める時刻） */
 	time: VPrefs['time'];
 	/** 空が移っている間（「時刻の移動中」） */
@@ -123,13 +126,14 @@ const props = defineProps<{
 	hidden: boolean;
 	floating: boolean;
 	hatakyu: boolean;
+	roofTour: VPrefs['roofTour'];
 	olive: VPrefs['olive'];
 	capsuleTimeline: VCapsuleTimeline;
 	sound: boolean;
 	volume: number;
 	/** 今の画質（景色の qualityChanged）。景色が始まるまでは null で、画質の節は出さない */
 	quality: VQualityState | null;
-}>();
+}>(), { floor: 1 });
 
 const emit = defineEmits<{
 	setTime: [mode: VPrefs['time']['mode'], hour: number];
@@ -137,6 +141,7 @@ const emit = defineEmits<{
 	setHidden: [on: boolean];
 	setFloating: [on: boolean];
 	setHatakyu: [on: boolean];
+	setRoofTour: [mode: VPrefs['roofTour']];
 	setOlive: [mode: VPrefs['olive']];
 	setCapsuleTimeline: [id: VCapsuleTimeline];
 	setSound: [on: boolean];
@@ -153,6 +158,7 @@ const KEY = 'menu';
 const MENU_W = 480;
 
 const T = computed(() => i18n.ts._hata._uiV.menu);
+const garden = computed(() => props.floor === 3);
 const tx = computed(() => i18n.tsx._hata._uiV.menu);
 const chrome = inject(V_CHROME, null);
 
@@ -171,19 +177,20 @@ const seaOptions = computed<MenuBandOption[]>(() => [[0, T.value.seaNone, 'circl
 // 日の光の影の細かさ：低＝512・中＝1024・高＝2048（絵の名前は icon-names.ts に ti-… の字で並べてある）
 const sunShadowOptions = computed<MenuBandOption[]>(() => [[512, T.value.tierLow, 'layout-grid'], [1024, T.value.tierMedium, 'grid-3x3'], [2048, T.value.tierHigh, 'grid-4x4']]);
 const fpsOptions = computed<MenuBandOption[]>(() => [[30, '30', 'feather'], [60, '60', 'wind'], [0, T.value.fpsUnlimited, 'infinity']]);
+const tourOptions = computed<MenuBandOption[]>(() => [['auto', T.value.tourAuto, 'refresh'], ['manual', T.value.tourManual, 'hand-click']]);
 const oliveOptions = computed<MenuBandOption[]>(() => [['auto', T.value.oliveAuto, 'calendar-event'], ['off', T.value.oliveOff, 'circle-off']]);
 // 絵は移した logic の CAPSULE_TIMELINES のまま。名前は id から言語ファイル（_hata._uiV.fire.timelines。焚き火の選び板と同じ）を引く
 const timelineOptions = computed(() => CAPSULE_TIMELINES.map((t): MenuBandOption => [t.id, i18n.ts._hata._uiV.fire.timelines[t.id as VCapsuleTimeline], t.icon]));
-const switches = computed<Array<readonly [SwitchKey, string, string]>>(() => [
+const switches = computed(() => ([
 	['bloom', T.value.bloom, 'sun-high'], ['lensFlare', T.value.lensFlare, 'aperture'], ['dof', T.value.dof, 'focus-2'],
 	['shadows', T.value.shadows, 'shadow'], ['plantSway', T.value.plantSway, 'plant'], ['glassBlur', T.value.glassBlur, 'blur'],
-]);
+] satisfies Array<readonly [SwitchKey, string, string]>).filter(([key]) => !garden.value || key !== 'shadows'));
 
 // 量のつまみ：[受け持ち, 画質の鍵, 名前]。新しい鍵がなければ今までの particles と同じ値を出す
-const particleSliders = computed<Array<readonly [ParticlePart, (typeof PARTICLE_KEYS)[ParticlePart], string]>>(() => [
+const particleSliders = computed(() => ([
 	['weather', PARTICLE_KEYS.weather, T.value.particlesWeather], ['fire', PARTICLE_KEYS.fire, T.value.particlesFire],
 	['plants', PARTICLE_KEYS.plants, T.value.particlesPlants], ['motes', PARTICLE_KEYS.motes, T.value.particlesMotes],
-]);
+] satisfies Array<readonly [ParticlePart, (typeof PARTICLE_KEYS)[ParticlePart], string]>).filter(([part]) => !garden.value || part === 'weather' || part === 'plants'));
 
 const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`;
 const percent = (v: number) => `${Math.round(v * 100)}%`;

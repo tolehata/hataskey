@@ -8,7 +8,7 @@
 // 景色は DOM の部品を持たない。Vue が描いた要素のうち、景色が書くのはカプセルの位置（[data-capsule-id] の transform など）と、
 // 景色が作って渡す入れ物（板の中身の入れ物・お知らせのダイアログの入れ物）を 3D に置くことだけ。
 
-export type VFloor = 1 | 2;
+export type VFloor = 1 | 2 | 3;
 
 /** 一緒にいる人（自分は含めない）。hue と motif は顔の絵が読めないときの作った顔の色と形（personLook で id から作る） */
 export type VPerson = {
@@ -28,7 +28,7 @@ export type VPerson = {
 /** 火から立ちのぼる投稿（Vue が本物の投稿を絞り込んでから渡す）。mine は自分の投稿（待たずにすぐ上がる） */
 export type VCapsuleNote = { id: string; text: string; mine: boolean; greeting: 'morning' | 'night' | null };
 /** 今出ているカプセル。Vue は [data-capsule-id="id"] の要素を capsuleLayer の中に描く */
-export type VCapsuleView = { id: string; text: string; mine: boolean };
+export type VCapsuleView = { arrival?: 'single' | 'stagger' | 'quiet'; id: string; text: string; mine: boolean };
 /** 火から湧く投稿のタイムライン（logic/capsule-timeline.js の CAPSULE_TIMELINES） */
 export type VCapsuleTimeline = 'home' | 'local' | 'social' | 'global';
 
@@ -56,6 +56,7 @@ export type VPrefs = {
 	sound: boolean;
 	volume: number;
 	floating: boolean;
+	roofTour: 'auto' | 'manual';
 	olive: 'auto' | 'off';
 	localOnlyInfoHidden: boolean;
 	capsuleTimeline: VCapsuleTimeline;
@@ -161,6 +162,8 @@ export type VAnnouncementPose = {
 export type VGoFloorResult = { ok: true } | { ok: false; reason: 'busy' | 'same' | 'locked' };
 
 export type VStartOptions = {
+	/** 軌道都市の通過時刻。庭園を読み込んだ間だけ問い合わせる */
+	serverTime?: (signal: AbortSignal) => Promise<number>;
 	canvas: HTMLCanvasElement;
 	/** CSS3D の層（ガラスの板とお知らせのダイアログ） */
 	css3d: HTMLElement;
@@ -192,6 +195,8 @@ export type VStartOptions = {
 };
 
 export type VWorldEvents = {
+	viewingChanged: { active: boolean; capture?: boolean };
+	seatWave: { userId: string };
 	/** 読み込みの段の進み（logic/boot-progress.js の set に渡したもの）。起動画面の進みは bootFrame.shown を使う */
 	bootProgress: { stage: string; value: number };
 	/** いま組んでいるもの（起動の画面の下の段に出す。描き手の準備のあと、景色の段の切り替わりごとに 1 度） */
@@ -242,7 +247,7 @@ export type VWorldEvents = {
 	/** 扉が開き切った */
 	rideEnded: Record<string, never>;
 	/** 階に着いた（扉が閉じている間に切り替えた）。quiet は読み上げない（開いたとき） */
-	floorArrived: { floor: VFloor; quiet: boolean };
+	floorArrived: { floor: VFloor; quiet: boolean; failedBootFloor?: 2 | 3 };
 	/** 行き先の階を読み込めなかった（元の階へ戻って開く） */
 	floorFailed: { floor: VFloor; from: VFloor };
 	/** 2F に入れなくなった（2F にいれば 1F へ下りる） */
@@ -265,6 +270,8 @@ export interface VWorld {
 	dispose(): void;
 	/** メニューの選択（時間・天気・ハタキュ・オリーブ・音）。輪（pages・pagesUpper・favorites）と capsuleTimeline と floor は見ない */
 	setPrefs(prefs: VPrefs): void;
+	setViewing(active: boolean): void;
+	setReduceMotion(reduced: boolean): void;
 	setSound(enabled: boolean, volume: number): void;
 	/** 画質を選ぶ（null は推奨）。保存して当て直す（モック main.js の chooseQuality） */
 	setQuality(saved: VSavedQuality | null): void;

@@ -34,6 +34,24 @@ test('joining twice keeps the same seat and does not count twice', () => {
 	assert.equal(room.leave('nobody'), null);
 });
 
+test('an early room snapshot survives later avatar and mute updates without moving returning members', () => {
+	const room = new PresenceRoom({ seats: 2 });
+	const seats = room.seats;
+	room.syncMembers([u('a'), u('b')]);
+	assert.equal(room.seatOf('b'), 1);
+	const image = {};
+	room.syncMembers([{ ...u('b'), image, muted: true }, u('c'), u('extra')]);
+	assert.equal(room.seats, seats);
+	assert.equal(room.seatOf('a'), null);
+	assert.equal(room.seatOf('c'), 0);
+	assert.equal(room.seatOf('b'), 1);
+	assert.equal(room.seats[1].image, image);
+	assert.equal(room.seats[1].muted, true);
+	assert.equal(room.seatOf('extra'), null);
+	room.syncMembers([]);
+	assert.deepEqual(seats, [null, null]);
+});
+
 test('the count always includes me', () => {
 	assert.equal(new PresenceRoom({ seats: 6 }).count, 1);
 });

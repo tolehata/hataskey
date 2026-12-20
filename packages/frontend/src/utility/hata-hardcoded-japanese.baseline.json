@@ -95,6 +95,10 @@
 		"count": 1,
 		"reason": "日本語の食事のまとめ文（「〜は、」）の区切りで改行するための照合"
 	},
+	"components/hatask/HataskFlowerFestival.vue": {
+		"count": 1,
+		"reason": "以前の花まつりの応答に特典の花の名前が無いときに使う、図鑑の元の名前（月見草）。表示の前に localizeFloraName で表示の言語の名前に直す"
+	},
 	"components/hatask/HataskJournal.vue": {
 		"count": 9,
 		"reason": "保存値（食べなかった理由・「ひとことなし」の印）。表示は言語ファイルで出す"
@@ -264,7 +268,7 @@
 		"reason": "移したモックの表（タイムラインの label・note）。本物の画面は VFirePicker・VMenu が id から言語ファイル（_hata._uiV.fire.timelines）を引き、この字は画面に出ない"
 	},
 	"ui/virtual/logic/floors.js": {
-		"count": 11,
+		"count": 14,
 		"reason": "移したモックの階の表と文。本物の画面は virtual.vue が data/floor-texts.ts で言語ファイル（_hata._uiV.elevator・people.places）から組み、この文は呼ばない。floors.test.ts が日本語の見本として読む"
 	},
 	"ui/virtual/logic/notify-filter.js": {
@@ -308,7 +312,7 @@
 		"reason": "フォールバック（本物の画面は翻訳を渡す）。臨時のページの × と [拡大｜×] のカプセルの名前の既定。world.js が start の labels.closePage・maximizePage・restorePage・pageControls（_hata._uiV.temp.close・maximize・restore・controls）を渡す。省いたときのモックの日本語"
 	},
 	"ui/virtual/world.js": {
-		"count": 57,
+		"count": 58,
 		"reason": "調べる板（VDebug。開発のときだけ、?debug=1。virtual.vue が _DEV_ の枝の中で読むので本番の束に入らない。台帳 R37）に出す字：ボタンの名前・行の字・画質の字。VDebug が名前で引くので字は合わせて残す。画面・読み上げ・コンソールに出る字は含めない"
 	},
 	"ui/virtual/world/readability.js": {
@@ -388,7 +392,7 @@
 		"reason": "花の名前・花言葉の日本語の原文（訳と対にして持つ）"
 	},
 	"utility/hatask-flora.ts": {
-		"count": 466,
+		"count": 478,
 		"reason": "花の図鑑のデータ（保存値と日本語の原文）"
 	},
 	"utility/hatask-flower-growth.ts": {
@@ -396,7 +400,7 @@
 		"reason": "保存される花の既定の名前（わかば）"
 	},
 	"utility/hatask-flower-image.ts": {
-		"count": 142,
+		"count": 146,
 		"reason": "保存された花の名前から画像を探すための対応表"
 	},
 	"utility/hatask-flower-widget.ts": {

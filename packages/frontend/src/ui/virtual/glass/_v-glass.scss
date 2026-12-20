@@ -43,12 +43,18 @@
 // ── .glass（モック 82 行 + 読みやすさ 87・88・90 行 + :root.no-blur の 476・477 行）──
 // 使う部品: add-sheet・favorites-page・fire-picker・low-spec-dialog・left-island・notifications・note-card・people・post-form・ring-editor・swipe-tip・snap-page・timeline-fake・main
 // ガラス（焚き火の世界の中の板。後ろの景色がにじんで透ける）
-@mixin glass {
+@mixin glass($post-form: false) {
 	background: linear-gradient(160deg, rgba(255,255,255,calc(.14 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 42%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0)));
-	-webkit-backdrop-filter: blur(18px) saturate(1.5);
-	backdrop-filter: blur(18px) saturate(1.5);
+	-webkit-backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5);
+	backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5);
 	border: 1px solid rgba(255,255,255,.18);
-	box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,200,150,.08), 0 12px 32px rgba(0,0,0,.35);
+	$shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,200,150,.08), 0 12px 32px rgba(0,0,0,.35);
+	@if $post-form {
+		// ガラス自身に重ねると、伸縮中の角丸に追従し、長文をスクロールしてもずれない。
+		box-shadow: var(--v-post-frame, inset 0 0 transparent), $shadow;
+	} @else {
+		box-shadow: $shadow;
+	}
 	color: var(--ink);
 
 	@include readability-ink-dim;

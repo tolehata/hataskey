@@ -5,6 +5,7 @@
 
 import { loadAutoDelete } from '../auto-delete.js';
 import { privacyDefs } from '../defs/privacy.js';
+import { noteVisibilityRow } from './post.js';
 import type { SettingCategory, SettingPage } from '../catalog.js';
 import type { FollowApproval } from '../defs/privacy.js';
 import SetDays from '@/components/settings-hub/SetDays.vue';
@@ -39,6 +40,8 @@ const visibility: SettingPage = {
 				{ key: 'followersVis', icon: 'ti ti-users' },
 				{ key: 'publicReactions', icon: 'ti ti-heart', map: { private: false, public: true } },
 			],
+		}, {
+			as: 'note', items: [{ key: 'publicReactions', text: i18n.ts.makeReactionsPublicDescription }],
 		}],
 	}, {
 		title: i18n.ts.follow,
@@ -50,8 +53,17 @@ const visibility: SettingPage = {
 				{ key: 'online', icon: 'ti ti-circle-dot', label: short.online },
 			],
 		}, {
+			as: 'note', items: [
+				{ key: 'locked', label: short.locked, text: i18n.ts.lockedAccountInfo },
+				{ key: 'online', label: short.online, text: i18n.ts.hideOnlineStatusDescription },
+			],
+		}, {
 			as: 'links', items: [{ key: 'lockNew', icon: 'ti ti-seeding', label: short.lockNew, value: followApprovalState }],
 		}],
+	}, {
+		// 持ち主は「投稿」の「公開範囲」
+		title: i18n.ts.note,
+		rows: [noteVisibilityRow],
 	}],
 };
 
@@ -63,6 +75,11 @@ const discover: SettingPage = {
 				{ key: 'explorable', icon: 'ti ti-compass', label: short.explorable },
 				{ key: 'noCrawle', icon: 'ti ti-search', label: short.noCrawle },
 				{ key: 'noAi', icon: 'ti ti-robot', label: short.noAi },
+			],
+		}, {
+			as: 'note', items: [
+				{ key: 'noCrawle', label: short.noCrawle, text: i18n.ts.noCrawleDescription },
+				{ key: 'noAi', label: short.noAi, text: i18n.ts.preventAiLearningDescription },
 			],
 		}],
 	}],
@@ -82,7 +99,13 @@ const dm: SettingPage = {
 		}],
 	}, {
 		title: i18n.ts.chat,
-		rows: [{ as: 'tiles', items: [{ key: 'chatSender', icon: 'ti ti-id', label: short.chatSender }] }],
+		// chatEnter の持ち主は「投稿」の「投稿フォーム」
+		rows: [{
+			as: 'tiles', items: [
+				{ key: 'chatSender', icon: 'ti ti-id', label: short.chatSender },
+				{ key: 'chatEnter', icon: 'ti ti-corner-down-left', label: i18n.ts._hata._settingsHub._post._short.chatEnter },
+			],
+		}],
 	}],
 };
 

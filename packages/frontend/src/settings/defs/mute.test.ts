@@ -84,7 +84,7 @@ function def(key: string): SettingDef {
 }
 
 function keysInRows(rows: readonly SettingRow[]): string[] {
-	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row ? row.items.map(item => item.key) : [row.key]);
+	return rows.flatMap(row => row.as === 'note' ? [] : 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
 }
 
 async function save(key: string, value: unknown): Promise<void> {

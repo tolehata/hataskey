@@ -5,7 +5,8 @@
 
 import { computed, ref, shallowRef } from 'vue';
 import type { ChatItem, ChatLayout, MenuSource, Section } from './layout-model.js';
-import { importChatLayout, withDefaultHatabo, timelineId, timelinePatch, visibleItems } from './layout-model.js';
+import { importChatLayout, isLinkedTimeline, supportedTimeline, withDefaultHatabo, withSupportedTimelines, timelineId, timelinePatch, visibleItems } from './layout-model.js';
+import { linkedTimelineEnabled } from './linked-timelines.js';
 import { configuredHighlight } from './highlight.js';
 import { initialMenu } from './studio.js';
 import { prefer } from '@/preferences.js';
@@ -28,7 +29,9 @@ export const layoutError = ref('');
 export const layoutSaving = ref(false);
 const look = useHataLook({ prefersDark: () => store.s.darkMode });
 export const chatTheme = computed(look.theme);
-export const themeVars = computed(() => hataLookVars(chatTheme.value));
+// 旗鯖fork(2026-12-19): 描く配色。テーマを引き継いだアカウントでは、当てているテーマの配色（chatTheme は保存した id のまま、選ぶ画面に使う）
+export const chatLook = computed(look.current);
+export const themeVars = computed(() => hataLookVars(chatLook.value));
 export const saveTheme = look.save;
 export const themeSaving = look.saving;
 export const loadTheme = () => look.ready.value ? Promise.resolve() : look.load();
@@ -63,7 +66,7 @@ async function read(id: string, seed: boolean) {
 	if (owner !== id || $i?.id !== id) return;
 	configuredHighlight.value = result.highlight;
 	if (result.layout != null) {
-		workspace.value = withDefaultHatabo(result.layout);
+		workspace.value = withSupportedTimelines(withDefaultHatabo(result.layout));
 		revision = result.revision;
 	} else if (seed) {
 		const layout = defaults();
@@ -111,7 +114,9 @@ export async function editWorkspace(change: (next: ChatLayout) => void | false, 
 		if (change(next) === false) return;
 		// 旧版との読み書きに必要な値だけを残し、次の保存からはすべて固定解除とする。
 		for (const item of [...next.menu, ...next.timelines, ...next.threads]) item.pinned = false;
-		if (!next.timelines.some(t => t.visible && allowedTimeline(t))) {
+		// 連携先しか残っていない別端末では、ホームを一時表示したままスレッドなどを保存できる。
+		const available = (t: ChatItem) => t.visible && allowedTimeline(t);
+		if (!next.timelines.some(t => t.visible) || (workspace.value.timelines.some(available) && !next.timelines.some(available))) {
 			layoutError.value = copy.keepOne;
 			throw new Error(copy.keepOne);
 		}
@@ -153,8 +158,9 @@ const tabs: Record<string, [string, string]> = {
 	local: [i18n.ts._timelines.local, 'planet'],
 	social: [i18n.ts._timelines.social, 'users'],
 	global: [i18n.ts._timelines.global, 'world'],
-	bubble: [i18n.ts._timelines.bubble, 'bubble'],
-	media: [i18n.ts._timelines.media, 'photo'],
+	ohtl: [i18n.ts._hata._timelineCustom.ohtlLabel, 'home-share'],
+	oltl: [i18n.ts._hata._timelineCustom.oltlLabel, 'world-share'],
+	ctl: [i18n.ts._hata._concrnt.ctlLabel, 'concrnt-icon'],
 	trending: [i18n.ts._hata._hataskeyUi3.tabTrending, 'flame'],
 	hatady: ['Hatady', 'book-2'],
 	list: [i18n.ts.lists, 'list'],
@@ -166,7 +172,8 @@ const tabs: Record<string, [string, string]> = {
 };
 
 export function allowedTimeline(t: ChatItem) {
-	return isHataskeyTimelineAllowed(t.id);
+	if (isLinkedTimeline(t.id)) return linkedTimelineEnabled(t.id);
+	return supportedTimeline(t.id) && isHataskeyTimelineAllowed(t.id);
 }
 
 export function allowedMenu(t: ChatItem) {
@@ -185,9 +192,17 @@ export function label(t: ChatItem, section: Section) {
 export function icon(t: ChatItem, section: Section) {
 	const [key] = t.id.split(':');
 	if (section === 'menu') return SIDEBAR_ICON_OVERRIDES[key] || navbarItemDef[key]?.icon || prefer.s['simpleUi.sidebar'].find(b => b.id === key)?.icon || 'ti ti-point';
-	return 'ti ti-' + (tabs[key]?.[1] ?? 'hash');
+	return key === 'ctl' ? 'concrnt-icon' : 'ti ti-' + (tabs[key]?.[1] ?? 'hash');
 }
 
-export const timelineItems = computed(() => visibleItems(workspace.value?.timelines ?? []).filter(allowedTimeline));
+export const timelineItems = computed<ChatItem[]>(() => {
+	const timelines = visibleItems(workspace.value?.timelines ?? []);
+	const allowed = timelines.filter(allowedTimeline);
+	// 別の端末で連携先だけを残していた場合も、未連携の端末で画面を空にしない。
+	if (!allowed.length && timelines.some(t => isLinkedTimeline(t.id))) {
+		return [{ id: 'home', visible: true, pinned: false }];
+	}
+	return allowed;
+});
 export const menuItems = computed(() => visibleItems(workspace.value?.menu ?? []).filter(allowedMenu));
 export const threadItems = computed(() => visibleItems(workspace.value?.threads ?? []));

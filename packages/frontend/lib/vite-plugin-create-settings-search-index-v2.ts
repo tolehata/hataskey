@@ -841,6 +841,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'旧preferenceから端末local keyへ移行済みの互換フラグ', ['src/boot/common.ts']);
 	add('preference', keys('enableLongPressOpenAccountMenu'), 'deprecated',
 		'現行UI・runtime参照がない旧表示操作の互換値', ['src/preferences/def.ts']);
+	// 旗鯖fork(2026-12-19): 新しい設定画面（外観 › テーマ）だけで変える値。以前の設定画面には出さない
+	add('preference', keys('themeReadableFix'), 'runtime',
+		'テーマの引き継ぎで Misskey のテーマを変換するときの読みやすさの調整。新しい設定画面の外観 › テーマで変える', ['src/theme/theme-entry.ts', 'src/settings/defs/look.ts']);
 	add('preference', keys('enableWidgetsArea'), 'runtime',
 		'設定画面からは廃止されたが、通常UIのwidget領域表示を決めるruntime値', ['src/ui/universal.vue']);
 	add('preference', keys('deck.profile'), 'runtime',
@@ -918,6 +921,10 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'ヒント表示の実行時状態', ['src/tips.ts'], 'base');
 	add('pizzax', keys('recentlyUsedEmojis recentlyUsedUsers'), 'cache',
 		'最近使った絵文字・ユーザー履歴キャッシュ', ['src/store.ts'], 'base');
+	add('pizzax', keys('settingsQuickToggles'), 'runtime',
+		'新しい設定画面のホームの簡易トグルの並び。ホームの編集が更新する端末の状態', ['src/settings/quick-store.ts'], 'base');
+	add('pizzax', keys('settingsRecent'), 'runtime',
+		'新しい設定画面の最近使用した設定の履歴。変更の窓口が記録する端末の状態', ['src/settings/recent.ts'], 'base');
 	add('pizzax', keys('showPreferencesAutoCloudBackupSuggestion'), 'internal',
 		'一度だけ表示する自動バックアップ提案の状態', ['src/pages/settings/index.vue'], 'base');
 	add('pizzax', keys('showMenuButtonInNavbar showHomeButtonInNavbar showExploreButtonInNavbar showSearchButtonInNavbar showNotificationButtonInNavbar showChatButtonInNavbar'), 'deprecated',
@@ -950,10 +957,13 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	add('local', keys('hataSideStudio hataSideStudioUiS'), 'runtime',
 		'独立feature内の実行時設定で、settings catalog target外', ['src/local-storage.ts']);
 	add('local', [...keys('hataskeyUi3Tab hataskeyUi3Live hataskeyUi3DeckMode hataskeyUi3PaneTab hataskeyUi3MobileOrder'), 'hataskeyUi3MobileGuideShown:' + dynamicKey], 'runtime',
-		'Hataskey UI S の画面内操作(タブ・LIVE・デッキ表示・右ペイン・モバイルTLの並びと初回案内)が更新する端末ローカルの表示状態', ['src/components/hataskey3/Hk3Timeline.vue', 'src/components/hataskey3/Hk3App.vue', 'src/components/hataskey3/Hk3RightPane.vue']);
+		// 旗鯖fork(2026-12-18): LIVE とデッキ表示は、設定画面からも変えられるよう hatasaba-device-prefs.ts の共有の ref に移した
+		'Hataskey UI S の画面内操作(タブ・LIVE・デッキ表示・右ペイン・モバイルTLの並びと初回案内)が更新する端末ローカルの表示状態', ['src/components/hataskey3/Hk3Timeline.vue', 'src/components/hataskey3/Hk3App.vue', 'src/components/hataskey3/Hk3RightPane.vue', 'src/utility/hatasaba-device-prefs.ts']);
 	// 旗鯖fork(2026-12-08): Hataskey UI V の端末の保存（ui/virtual/data/prefs.ts の vStorage が鍵の頭 hataUiV: を付ける）
 	add('local', ['hataUiV:' + dynamicKey], 'runtime',
 		'Hataskey UI V の画面内操作(メニューの選択・画質・低スペックの覚え・お知らせの既読・案内の表示済み・中のTLの選択・お気に入りの板の値)が更新する端末ローカルの状態で、設定画面の固定controlではない', ['src/ui/virtual/data/prefs.ts']);
+	add('local', ['hataUiCHighlight:' + dynamicKey], 'runtime',
+		'UI C の左メニューに表示した機能ごとに、案内の開始日時を端末に記録する', ['src/ui/chat/use-sidebar-highlight.ts']);
 	add('local', ['hataPostLongPressTipSeen'], 'runtime',
 		'投稿ボタンの長押しの案内（吹き出し）を見たかを保持する端末ローカルの表示状態', ['src/utility/hata-post-submit.ts']);
 	add('local', ['hataUpdateCelebrate'], 'internal',
@@ -965,11 +975,17 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	// 旗鯖fork(2026-12-13): Hatask Recap（1 年のふり返り）のはじめての案内を見たか
 	add('local', ['hatask-recap-guide-v1'], 'runtime',
 		'Hatask Recap のはじめての案内を見たかを保持する端末ローカルの表示状態', ['src/components/hatask/recap/HataskRecapReel.vue']);
+	// 旗鯖fork(2026-12-19): 設定のホームのテーマの統合の案内を小さくしたか
+	add('local', ['themeMoveNoticeFolded'], 'runtime',
+		'設定のホームのテーマの統合の案内を小さくしたかを保持する端末ローカルの表示状態', ['src/pages/settings-hub/HubHome.vue']);
 	add('local', ['hataMascotPosition:' + dynamicKey], 'runtime',
 		'ドラッグしたマスコットの位置を端末・アカウントごとに保持する表示状態', ['src/utility/hatasaba-device-prefs.ts']);
 	// 旗鯖fork(2026-12-17): 開発中の新しい設定画面を使うか（管理者だけ）。今の画面の検索には出さない
+	// 旗鯖fork(2026-12-20): 新しい設定画面が既定になり、もう読まない。切り替えたときに消すだけ。以前の設定画面を選んだ端末の印は settingsPrevious
 	add('local', ['settingsHub'], 'internal',
-		'管理者が開発中の新しい設定画面へ切り替えたことを端末ごとに保持する目印で、設定項目ではない', ['src/pages/settings-redesign/gateway.vue']);
+		'開発中に管理者が新しい設定画面へ切り替えた古い目印で、もう読まず、画面を切り替えたときに消す。設定項目ではない', ['src/utility/open-app-settings.ts']);
+	add('local', ['settingsPrevious'], 'internal',
+		'以前の設定画面を選んだことを端末ごとに保持する画面の目印で、設定項目ではない', ['src/utility/open-app-settings.ts']);
 	add('local', ['hataskAkatsukiUsage:' + dynamicKey], 'cache',
 		'暁ホームの優先表示に使う端末・アカウント別のツール利用履歴で、設定項目ではない', ['src/utility/hatask-akatsuki-usage.ts']);
 	add('local', ["hatagoes:${'state' | 'create' | 'scroll'}:" + dynamicKey], 'cache',
@@ -986,10 +1002,10 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	add('local', [
 		'aiscript:' + dynamicKey, 'bootloaderLocales', 'channelLastReadedAt:' + dynamicKey, 'chatMessageDrafts',
 		'colorScheme', 'drafts', 'hashtags',
-		'hataFormDrafts:' + dynamicKey, 'hatalyzeCooldownV1:' + dynamicKey,
+		'hataFormDrafts:' + dynamicKey, 'hataLookVars', 'hatalyzeCooldownV1:' + dynamicKey,
 		'hatasabaLastAntennaId', 'hatasabaLastListId', 'hatasabaUiLastTab', 'idbfallback::' + dynamicKey,
 		'instance', 'instanceCachedAt', 'lastUsed', 'latestPreferencesUpdate', 'loginBonusLastShown', 'preferences',
-		'scratchpad', 'theme', 'themeCachedVersion', 'themeId', 'ui:folder:' + dynamicKey,
+		'scratchpad', 'theme', 'themeCachedVersion', 'themeId', 'themeMakeDraft', 'themeMoveDraft', 'themeMoved', 'ui:folder:' + dynamicKey,
 	], 'cache',
 		'editor/history/cacheなどの実行時データ', ['src/local-storage.ts', 'src/utility/hata-form-draft.ts']);
 	return dispositions;
@@ -1745,7 +1761,7 @@ function interactiveClassification(sourceFile: string, node: ElementNode, ancest
 			return { classification: 'destructive', reason: 'アカウント・全設定・ログイン状態を明示的に破棄する操作で、確認UIへ直接到達できる', searchableControl: true };
 		}
 		if (isExplicitNonSettingActionV2(sourceFile, click)) {
-			return { classification: 'navigation-action', reason: '一度だけ表示する内部案内を閉じる操作で、設定値そのものではない', searchableControl: false };
+			return { classification: 'navigation-action', reason: '案内の開閉、表示の切り替え、再読み込みのための操作', searchableControl: false };
 		}
 		if (explicitControlStorageBindingV2(sourceFile, undefined, node) != null
 			|| isPersistentAssignment(click) || (handler != null && persistentHandlers.has(handler))) {

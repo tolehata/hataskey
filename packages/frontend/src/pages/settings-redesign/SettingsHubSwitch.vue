@@ -3,9 +3,9 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- 開発中の新しい設定画面（settings-hub）へ切り替えるボタン。gateway.vue が管理者にだけ渡す関数があるときだけ出る -->
+<!-- 以前の設定画面から、新しい設定画面（settings-hub）へ戻るボタン。gateway.vue が渡す関数があるときだけ出る -->
 <template>
-<button v-if="openSettingsHub != null" type="button" @click="open"><i class="ti ti-flask" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.openNew }}</button>
+<button v-if="openSettingsHub != null" type="button" @click="open"><i class="ti ti-arrow-back-up" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.openNew }}</button>
 </template>
 
 <script lang="ts" setup>

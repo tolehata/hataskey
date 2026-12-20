@@ -65,6 +65,16 @@ $phone: 700px;
 		opacity: .45;
 		pointer-events: none;
 	}
+
+	// 選べない理由（lock）は読む物なので、そのほかの所だけを薄くする
+	&:disabled:has([data-set-lock]) {
+		opacity: 1;
+
+		> :not([data-set-lock], :has([data-set-lock])),
+		> :has([data-set-lock]) > :not([data-set-lock]) {
+			opacity: .45;
+		}
+	}
 }
 
 /// 札の絵
@@ -133,6 +143,89 @@ $phone: 700px;
 	@keyframes pop {
 		from { scale: .5; }
 	}
+}
+
+/// 1 枚の中に置く見出し。前に絵を付けてもよい
+@mixin heading {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-height: 20px;
+	margin: 0 0 11px;
+	font-size: 13px;
+	line-height: 1.5;
+	font-weight: 700;
+
+	> i {
+		color: var(--hl-muted);
+		font-size: 17px;
+	}
+}
+
+/// 絵から選ぶ選択肢。絵の地は art、選んでいる間は art-on
+@mixin option {
+	@include control;
+
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: center;
+	align-content: start;
+	gap: 7px;
+	min-width: 0;
+	border-radius: 14px;
+	transition: scale .18s;
+
+	&:active {
+		scale: .97;
+	}
+}
+
+@mixin art {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	border-radius: 14px;
+	background: var(--hl-panel2);
+	color: var(--hl-muted);
+	transition: background .25s, color .25s, box-shadow .25s;
+}
+
+@mixin art-on {
+	background: var(--hl-accent-soft);
+	box-shadow: 0 0 0 2px var(--hl-accent);
+	color: var(--hl-accent);
+
+	> * {
+		@include pop;
+	}
+}
+
+@mixin option-name {
+	// 英語の Following などが 1 文字だけ折れないよう、隣とのすき間（8px）に少しはみ出してよい
+	max-width: calc(100% + 6px);
+	margin-inline: -3px;
+	overflow-wrap: anywhere;
+	color: var(--hl-sub);
+	font-size: 11.5px;
+	line-height: 1.35;
+	font-weight: 600;
+	text-align: center;
+	text-wrap: balance;
+}
+
+@mixin option-name-on {
+	// 差し色のままだと読みにくいテーマがあるので、地の字の色を混ぜる
+	color: color-mix(in oklab, var(--hl-accent) 70%, var(--hl-text));
+	font-weight: 700;
+}
+
+/// 選べない理由。選択肢の名前の下に、data-set-lock を付けて置く（薄くしない決まりは control）
+@mixin lock {
+	display: block;
+	color: var(--hl-sub);
+	font-size: 10.5px;
+	line-height: 1.35;
+	font-weight: 600;
 }
 
 /// カテゴリーの色。要素に --st-hue（色相）を付けて使う。テーマの差し色と同じ明るさ・鮮やかさのまま、色相だけを変える

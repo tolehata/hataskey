@@ -22,9 +22,19 @@ HataIgo の独自アイコン・ロゴ、盤・石の図形と質感（SVG・CSS
 
 リアクションの 👏（`1f44f.svg`）・😮（`1f62e.svg`）・🤔（`1f914.svg`）・😂（`1f602.svg`）・🔥（`1f525.svg`）・🙏（`1f64f.svg`）は、既存依存 `@discordapp/twemoji 16.0.1` の `dist/svg/` に含まれる [Twemoji](https://github.com/discord/twemoji) の原本です。Twemoji graphics © Twitter, Inc. and other contributors（Jason Sofonia & Justine De Caires を含む）。画像は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[法文・免責事項](https://creativecommons.org/licenses/by/4.0/legalcode.en)）、プログラムコードは MIT ライセンスです。SVG 原本は変更せず、表示サイズのみ CSS で調整します。制作者や管理者による Hataskey の公認・推奨を意味しません。
 
+## スポンジ工房
+
+Hataskey Games の `sponge-studio/banner-wide.webp` と `sponge-studio/banner-compact.webp` は、[スポンジ工房](../src/pages/sponge-studio/scene.js)で水を含ませたスポンジを絞り、左右に引き離した瞬間を、画面の幅に合わせて別々の構図で書き出したものです。タイトルは画面上で表示します。
+
+効果音は Web Audio API で生成しています。
+
+## 設定画面の UI の縮図
+
+設定画面で UI を選ぶときに表示する `settings/ui-*.jpg` の 9 枚は、Hataskey の各 UI の画面を撮影して縮小したものです。写っているユーザーとノートは撮影用の見本で、第三者の素材は使用していません。ハタキュの絵の権利は [ハタキュの NOTICE](./hatakyu/NOTICE.md)、Hataskey の画面は [AGPL-3.0-only](../../../LICENSE) に従います。
+
 ## Hataskey UI V の環境音
 
-Hataskey UI V の環境音（`ui-v/sounds/` の `.m4a` 38 点）は、次の 21 点の録音から切り出し、圧縮したものです。どれも [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)（権利を放棄した素材）で、配布前に元のページで CC0 のままであることを確かめています。
+Hataskey UI V の基本の環境音（`ui-v/sounds/` の `.m4a` 38 点）は、次の 21 点の録音から切り出し、圧縮したものです。どれも [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)（権利を放棄した素材）で、配布前に元のページで CC0 のままであることを確かめています。
 
 - Park ambiences: birds（Thimras（Adelaide の公園、冬））、CC0 1.0、[https://opengameart.org/content/park-ambiences](https://opengameart.org/content/park-ambiences)
 - Grillos Capilla Sant Jordi（Albert Murillo）、CC0 1.0、[https://archive.org/details/grillos-capilla-sant-jordi](https://archive.org/details/grillos-capilla-sant-jordi)

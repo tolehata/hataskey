@@ -8,7 +8,8 @@
 // 手を振ると、アイコンが左右に揺れ、手の絵が浮かぶ。
 
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, uv, length, smoothstep, float, vec3, color, texture, mix, clamp, pow, abs } from 'three/tsl';
+import { Fn, uniform, uv, length, smoothstep, float, vec3, color, texture, mix, clamp, abs } from 'three/tsl';
+import { flicker } from '../logic/flicker.js';
 import { SEATS, seatYaw } from '../logic/seats.js';
 import { makeChair } from './chair.js';
 
@@ -85,20 +86,47 @@ export function drawAvatar(person, size = 256, canvas = null) {
 		g.clearRect(0, 0, size, size);
 		g.drawImage(im, (size - w) / 2, (size - h) / 2, w, h);
 	}
-	// ガラスの球のような光沢
-	const hl = g.createRadialGradient(r * 0.7, r * 0.5, 0, r * 0.7, r * 0.5, r * 0.9);
-	hl.addColorStop(0, 'rgba(255,255,255,.35)');
-	hl.addColorStop(1, 'rgba(255,255,255,0)');
-	g.fillStyle = hl;
+	// 絵の中央の色はそのまま残し、曲面が光を拾う外周を描き込んでおく。
+	const shade = g.createRadialGradient(r, r * 0.91, r * 0.58, r, r, r);
+	shade.addColorStop(0, 'rgba(12,13,18,0)');
+	shade.addColorStop(0.76, 'rgba(14,16,24,.11)');
+	shade.addColorStop(1, 'rgba(20,17,16,.34)');
+	g.fillStyle = shade;
 	g.fillRect(0, 0, size, size);
+	const glint = g.createLinearGradient(0, r * 0.04, 0, r * 0.67);
+	glint.addColorStop(0, 'rgba(253,245,230,.36)');
+	glint.addColorStop(1, 'rgba(240,246,255,0)');
+	g.fillStyle = glint;
+	g.beginPath();
+	g.ellipse(r * 0.94, r * 0.467, r * 0.693, r * 0.36, -0.14, 0, Math.PI * 2);
+	g.fill();
 	g.restore();
-	// 縁
+	const rim = g.createLinearGradient(0, 0, r, size);
+	rim.addColorStop(0, '#edeff6');
+	rim.addColorStop(0.37, '#96816c');
+	rim.addColorStop(0.68, '#ffdfae');
+	rim.addColorStop(1, '#755337');
 	g.beginPath();
 	g.arc(r, r, r - 6, 0, Math.PI * 2);
-	g.lineWidth = 7;
-	g.strokeStyle = 'rgba(255,240,220,.85)';
+	g.lineWidth = size * 0.024;
+	g.strokeStyle = rim;
 	g.stroke();
 	return c;
+}
+
+/** 本人の絵を保ちながら、1F は焚き火、2F は読書灯の側に暖かな縁取りを出す。 */
+export function avatarLight(tex, dim, warmth, muted, side) {
+	const p = uv().sub(0.5).mul(2);
+	const radius2 = p.dot(p);
+	const facing = p.x.mul(side).add(p.y.mul(0.31));
+	const falloff = smoothstep(-0.39, 0.93, facing);
+	const rim = smoothstep(0.71, 0.969, radius2);
+	const amber = vec3(1.0, 0.453, 0.131);
+	const light = vec3(0.173, 0.086, 0.023).mul(falloff).sub(vec3(0.039, 0.052, 0.095));
+	const body = tex.rgb.mul(dim).mul(light.mul(warmth).add(1));
+	const highlight = amber.mul(falloff).mul(warmth).add(vec3(0.086, 0.127, 0.191).mul(dim));
+	const c = body.add(highlight.mul(rim).mul(0.67));
+	return mix(c, vec3(c.dot(vec3(0.3, 0.59, 0.11))), muted.mul(0.7));
 }
 
 function emojiTexture(ch) {
@@ -156,11 +184,7 @@ export function createPresence(scene, { fixedChairs }) {
 		const avTex = new THREE.CanvasTexture(avCanvas);
 		avTex.colorSpace = THREE.SRGBColorSpace;
 		const tex = texture(avTex);
-		avMat.colorNode = Fn(() => {
-			// 夜は火の色にほんのり染まり、景色より明るくなりすぎないように
-			const c = tex.rgb.mul(uDim).mul(mix(vec3(1, 1, 1), vec3(1.12, 0.9, 0.72), uWarm));
-			return mix(c, vec3(c.dot(vec3(0.3, 0.59, 0.11))), uMuted.mul(0.7));
-		})();
+		avMat.colorNode = avatarLight(tex, uDim, uWarm, uMuted, seat.x < 0 ? 1 : -1);
 		avMat.opacityNode = tex.a.mul(uAlpha).mul(mix(float(1), float(0.4), uMuted));
 		const avatar = new THREE.Sprite(avMat);
 		avatar.scale.setScalar(AVATAR_SIZE);
@@ -240,7 +264,7 @@ export function createPresence(scene, { fixedChairs }) {
 		update(dtMs, ctx) {
 			const night = 1 - ctx.sky.capsuleDay;
 			uDim.value = 0.62 + 0.38 * ctx.sky.capsuleDay + 0.12 * night * (ctx.sky.fireGlow ?? 0);
-			uWarm.value = night * 0.6;
+			uWarm.value = night * (ctx.sky.fireGlow ?? 1) * flicker(ctx.timeSec);
 			for (const s of slots) {
 				if (s.state === 'empty') continue;
 				if (s.state === 'arriving') {
@@ -255,6 +279,9 @@ export function createPresence(scene, { fixedChairs }) {
 						s.t = 0;
 						s.state = 'empty';
 						s.person = null;
+						s.waveT = -1;
+						s.hand.visible = false;
+						s.avMat.rotation = 0;
 					}
 				}
 				const t = s.t / ARRIVE_MS;
@@ -265,6 +292,7 @@ export function createPresence(scene, { fixedChairs }) {
 				s.ring.visible = s.uRing.value > 0.01;
 				if (!s.fixed) s.chair.setGrow(seg(t, 0.12, 0.7));
 				const av = seg(t, 0.5, 1);
+				s.chair.setSeated(av * av);
 				s.uAlpha.value = av;
 				s.avatar.visible = av > 0.001;
 				const bob = Math.sin(ctx.timeSec * 1.05 + s.phase) * 0.008;

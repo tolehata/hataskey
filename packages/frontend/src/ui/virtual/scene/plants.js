@@ -4,12 +4,13 @@
  */
 
 // 天井から垂れる植物（ポトス）と、マクラメの吊り鉢のシダ、水の筋。秘密基地らしさを出す。
-// つるも葉も1つの形にまとめ、頂点ごとに「根元・根元からの距離・揺れの位相」を持たせて、
+// つると葉は天井の区画でまとめ、頂点ごとに「根元・根元からの距離・揺れの位相」を持たせて、
 // 頂点シェーダーで「風の強さ × 根元からの距離²」だけ揺らす。
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, uniform, vec2, vec3, float, mix, sin, cos, time, attribute, positionLocal, smoothstep, fract, uv, step, color, instancedBufferAttribute, hash, instanceIndex, length, clamp, pow, abs, mx_noise_float } from 'three/tsl';
+import { Fn, If, uniform, vec2, vec3, float, mix, sin, cos, time, attribute, positionLocal, smoothstep, fract, uv, step, color, instancedBufferAttribute, hash, instanceIndex, length, clamp, pow, abs, texture, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { surfaceField } from './surface-field.js';
 import { withIndex } from './geometry-index.js';
 import { createRng, between } from '../logic/rng.js';
 import { setColor } from './sky.js';
@@ -31,15 +32,13 @@ function vineRoots(rng) {
 
 function tagged(geo, root, phase, dropOf) {
 	const n = geo.attributes.position.count;
-	const rootArr = new Float32Array(n * 3);
+	geo.userData.vineRoot = root;
 	const dropArr = new Float32Array(n);
 	const phaseArr = new Float32Array(n).fill(phase);
 	const p = geo.attributes.position;
 	for (let i = 0; i < n; i++) {
-		rootArr.set([root.x, root.y, root.z], i * 3);
 		dropArr[i] = dropOf(p.getX(i), p.getY(i), p.getZ(i));
 	}
-	geo.setAttribute('vineRoot', new THREE.BufferAttribute(rootArr, 3));
 	geo.setAttribute('drop', new THREE.BufferAttribute(dropArr, 1));
 	geo.setAttribute('phase', new THREE.BufferAttribute(phaseArr, 1));
 	return geo;
@@ -55,15 +54,13 @@ function kindOf(g, kind, seed) {
 
 /** まとめるときに、どの形にもある属性だけを残す。
  * index は外さない（外すと共有していた頂点が三角形ごとに増え、頂点シェーダーが本描きと日の影で 3〜4 倍走る。2026-12-10）。
- * mergeGeometries は全部に index があるか全部ないかを求めるので、index のない形（シダの小葉）には順番どおりの index を付ける */
-const KEEP = ['position', 'normal', 'uv', 'vineRoot', 'drop', 'phase', 'aKind', 'aSeed', 'shade'];
+ * mergeGeometries は全部に index があるか全部ないかを求めるので、index のない形には順番どおりの index を付ける */
+const KEEP = ['position', 'normal', 'uv', 'drop', 'phase', 'aKind', 'aSeed'];
 function onlyKeep(g) {
 	const ng = withIndex(g);
 	for (const name of Object.keys(ng.attributes)) if (!KEEP.includes(name)) ng.deleteAttribute(name);
 	const n = ng.attributes.position.count;
 	if (!ng.attributes.uv) ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-	if (!ng.attributes.aKind) kindOf(ng, 0, -1);
-	if (!ng.attributes.shade) ng.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(n).fill(-1), 1));
 	return ng;
 }
 
@@ -71,12 +68,15 @@ function onlyKeep(g) {
 function pothosLeaf() {
 	const L = 0.1;
 	const W = 0.042;
-	const rows = 9;
-	const cols = 6;
+	// 根元と先の曲率が高いところへ断面を寄せる。
+	const stations = [0, 0.095, 0.28, 0.54, 0.774, 0.913, 1];
+	const rows = stations.length - 1;
+	// 各断面は中央から左右の縁まで直線。葉脈と両端を残せば、ハート形の輪郭はそのまま。
+	const cols = 2;
 	const pos = [];
 	const uvs = [];
 	for (let i = 0; i <= rows; i++) {
-		const v = i / rows;
+		const v = stations[i];
 		const w = W * Math.pow(Math.sin(Math.PI * (v * 0.85 + 0.15)), 0.7) * (1 - 0.2 * v);
 		for (let j = 0; j <= cols; j++) {
 			const u = (j / cols) * 2 - 1;
@@ -106,7 +106,7 @@ function pothosLeaf() {
 	return g;
 }
 
-export function createPlants(scene, quality) {
+export function createPlants(scene, quality, visibility = null) {
 	const rng = createRng(1225);
 	const uWind = uniform(0.2);
 	const uWindDir = uniform(new THREE.Vector2(0, 1));
@@ -130,23 +130,23 @@ export function createPlants(scene, quality) {
 		const segs = 8;
 		for (let i = 0; i <= segs; i++) {
 			const t = i / segs;
-			pts.push(new THREE.Vector3(r.x + Math.sin(t * 3 + phase) * 0.05 * t, r.y - t * r.len, r.z + Math.cos(t * 2 + phase) * 0.04 * t));
+			pts.push(new THREE.Vector3(r.x + Math.sin(t * 3.75 + phase) * 0.123 * t, r.y - t * r.len, r.z + Math.cos(t * 3 + phase) * 0.086 * t));
 		}
 		const curve = new THREE.CatmullRomCurve3(pts);
 		const tube = new THREE.TubeGeometry(curve, 12, 0.0045, 4, false);
 		stems.push(kindOf(tagged(tube, r, phase, (x, y) => r.y - y), 0, -1));
 		// ポトスの葉：節ごとに互い違いに付き、根元ほど大きく、先ほど小さい。葉は外と下を向いて垂れる
-		const count = Math.max(4, Math.round(r.len / 0.06));
+		const count = Math.max(4, Math.round(r.len / (0.066 + 0.019 * Math.sin(phase) ** 2)));
 		for (let i = 0; i < count; i++) {
 			const t = (i + 0.3 + rng() * 0.4) / count;
 			const at = curve.getPoint(t);
 			const g = pothos.clone();
-			const s = between(rng, 0.9, 1.2) * (1.25 - 0.6 * t);
+			const s = between(rng, 0.78, 1.21) * (1.23 - 0.69 * t);
 			g.scale(s, s, s);
 			// 葉先が下と外を向くように回す（茎の左右へ交互に）
 			const side = i % 2 ? 1 : -1;
 			g.rotateX(Math.PI + between(rng, -0.35, 0.35)); // 先を下へ
-			g.rotateZ(side * between(rng, 0.35, 0.8));
+			g.rotateZ(side * between(rng, 0.34, 1.29));
 			// 表が部屋の内側（見る人の側）を向くように。前の縁は手前、左右の壁ぎわは部屋の真ん中へ
 			const baseYaw = r.x < -3.8 ? -Math.PI / 2 : r.x > 3.8 ? Math.PI / 2 : Math.PI;
 			g.rotateY(baseYaw + side * between(rng, 0.35, 0.85) + between(rng, -0.35, 0.35));
@@ -156,14 +156,17 @@ export function createPlants(scene, quality) {
 			leaves.push(tagged(g, r, phase, () => r.y - at.y));
 		}
 	}
-	for (const g of stems) g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(-1), 1));
-	for (const g of leaves) g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(0.5), 1));
 
 	// ── マクラメの吊り鉢と、シダ（ネフロレピス）。前に3つ、右の奥に1つ ──
 	const ropeParts = [];
 	const bowlParts = [];
 	const fernParts = [];
-	for (const [hx, hz, bowlY, seedN] of [[-2.95, -1.78, 1.92, 3], [2.32, -2.0, 1.98, 7], [-1.6, -1.98, 2.02, 11], [3.45, 2.15, 1.95, 5]]) {
+	for (const [hx, hz, bowlY, seedN, fronds, reach, arch] of [
+		[-2.95, -1.78, 1.91, 3, 19, 0.86, 1.34],
+		[2.32, -2.0, 1.85, 7, 25, 1.15, 0.81],
+		[-1.6, -1.98, 2.11, 11, 21, 0.94, 1.06],
+		[3.45, 2.15, 1.95, 5, 22, 1, 0.91],
+	]) {
 		const hook = { x: hx, y: CEIL_Y - 0.02, z: hz };
 		const phase = rng() * Math.PI * 2;
 		const dropOf = (x, y) => hook.y - y;
@@ -187,9 +190,9 @@ export function createPlants(scene, quality) {
 			const bottom = new THREE.Vector3(hx, bottomY, hz);
 			for (const path of [[top, knot, rim, mid1, bottom], [top, knot.clone().add(new THREE.Vector3(0.006, 0, 0.006)), rim.clone().add(new THREE.Vector3(0.008, 0, 0)), mid2, bottom]]) {
 				const curve = new THREE.CatmullRomCurve3(path, false, 'chordal');
-				ropeParts.push(tagged(new THREE.TubeGeometry(curve, 28, 0.0035, 4, false), hook, phase, dropOf));
+				ropeParts.push(tagged(new THREE.TubeGeometry(curve, 18, 0.0035, 3, false), hook, phase, dropOf));
 			}
-			const bead = new THREE.SphereGeometry(0.011, 8, 6);
+			const bead = new THREE.SphereGeometry(0.011, 6, 4);
 			bead.translate(knot.x, knot.y, knot.z);
 			ropeParts.push(tagged(bead, hook, phase, dropOf));
 		}
@@ -215,46 +218,67 @@ export function createPlants(scene, quality) {
 
 		// シダ：鉢から放射状に出た葉軸が弧を描いて垂れ、左右に小葉が並ぶ
 		const frng = createRng(seedN * 97 + 13);
-		const fronds = 26;
+		// 小葉ごとに Geometry や法線・根元の配列を作らず、一鉢分を直接書き出す。
+		const positions = [], uvs = [], seeds = [], indices = [];
+		const tangent = new THREE.Vector3(), side = new THREE.Vector3();
+		const at = new THREE.Vector3(), dir = new THREE.Vector3(), rim = new THREE.Vector3();
+		const tip = new THREE.Vector3(), mid = new THREE.Vector3();
 		for (let f = 0; f < fronds; f++) {
-			const a = (f / fronds) * Math.PI * 2 + between(frng, -0.15, 0.15);
-			const L = between(frng, 0.42, 0.72);
-			const lift = between(frng, 0.08, 0.26);
+			const a = f * 2.399963 + between(frng, -0.19, 0.19);
+			const young = f % 5 === 0;
+			const L = between(frng, 0.41, 0.77) * reach * (young ? 0.57 : 1);
+			const lift = between(frng, 0.071, 0.243) * arch + (young ? 0.116 : 0);
+			const curl = between(frng, -0.46, 0.46);
+			const end = new THREE.Vector3(Math.cos(a + curl), 0, Math.sin(a + curl));
 			const o = new THREE.Vector3(hx + Math.cos(a) * 0.04, bowlY + 0.06, hz + Math.sin(a) * 0.04);
 			const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
 			const p1 = o.clone().addScaledVector(out, L * 0.25).add(new THREE.Vector3(0, lift, 0));
 			const p2 = o.clone().addScaledVector(out, L * 0.55).add(new THREE.Vector3(0, lift * 0.6, 0));
-			const p3 = o.clone().addScaledVector(out, L * 0.72).add(new THREE.Vector3(0, -L * 0.25, 0));
-			const p4 = o.clone().addScaledVector(out, L * 0.8).add(new THREE.Vector3(0, -L * 0.62, 0));
+			const p3 = o.clone().addScaledVector(out, L * 0.41).addScaledVector(end, L * 0.3);
+			p3.y += young ? lift * 0.42 : -L * 0.16;
+			const p4 = o.clone().addScaledVector(end, L * (young ? 0.68 : 0.79));
+			p4.y += young ? lift * 0.31 : -L * between(frng, 0.4, 0.83);
 			const curve = new THREE.CatmullRomCurve3([o, p1, p2, p3, p4]);
-			const rachis = new THREE.TubeGeometry(curve, 16, 0.0018, 3, false);
+			const rachis = new THREE.TubeGeometry(curve, young ? 7 : 10, 0.0018, 3, false);
 			fernParts.push(kindOf(tagged(rachis, hook, phase, dropOf), 3, -1));
-			const pinnae = 34;
+			const pinnae = Math.round(12 + L * 22);
 			const fseed = frng();
 			for (let i = 1; i < pinnae; i++) {
-				const t = i / pinnae;
-				const at = curve.getPointAt(t);
-				const tan = curve.getTangentAt(t);
-				const sideV = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
-				const len = 0.052 * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.7 + 0.008;
-				for (const sgn of [1, -1]) {
-					// 小葉：細長い葉。先が少し葉先側へ向き、少し下へ垂れる
-					const dir = sideV.clone().multiplyScalar(sgn).addScaledVector(tan, 0.35).add(new THREE.Vector3(0, -0.15, 0)).normalize();
-					const w = len * 0.32;
-					const nrm = new THREE.Vector3().crossVectors(dir, tan).normalize().multiplyScalar(w);
-					const tip = at.clone().addScaledVector(dir, len);
-					const m1 = at.clone().addScaledVector(dir, len * 0.45).add(nrm);
-					const m2 = at.clone().addScaledVector(dir, len * 0.45).sub(nrm);
-					const g = new THREE.BufferGeometry();
-					g.setAttribute('position', new THREE.Float32BufferAttribute([at.x, at.y, at.z, m1.x, m1.y, m1.z, tip.x, tip.y, tip.z, at.x, at.y, at.z, tip.x, tip.y, tip.z, m2.x, m2.y, m2.z], 3));
-					g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0.45, 0, 1, 0, 0, 0, 1, -1, 0.45], 2));
-					g.computeVertexNormals();
-					fernParts.push(kindOf(tagged(g, hook, phase, dropOf), 2, fseed + t * 0.1));
+				const t = (i + between(frng, -0.18, 0.18)) / pinnae;
+				curve.getPointAt(t, at);
+				curve.getTangentAt(t, tangent);
+				side.set(-tangent.z, 0, tangent.x).normalize();
+				const len = 0.062 * Math.sin(Math.PI * t) ** 0.72 + 0.006;
+				for (let sign = -1; sign <= 1; sign += 2) {
+					const size = len * between(frng, 0.73, 1.14);
+					dir.copy(side).multiplyScalar(sign).addScaledVector(tangent, 0.25 + t * 0.39);
+					dir.y -= between(frng, 0.04, 0.39);
+					dir.normalize();
+					// 葉軸に沿う縁をねじり、中央を持ち上げた稜に空の光を受ける。
+					rim.copy(tangent).multiplyScalar(0.314 * size);
+					rim.y += size * between(frng, -0.12, 0.09);
+					mid.copy(at).addScaledVector(dir, size * 0.42);
+					mid.y -= size * 0.068;
+					tip.copy(at).addScaledVector(dir, size);
+					const n = seeds.length;
+					positions.push(at.x, at.y, at.z, mid.x + rim.x, mid.y + rim.y, mid.z + rim.z,
+						tip.x, tip.y, tip.z, mid.x - rim.x, mid.y - rim.y, mid.z - rim.z);
+					uvs.push(0, 0, 1, 0.42, 0, 1, -1, 0.42);
+					indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+					const tone = (young ? 0.58 : 0.02) + fseed * 0.31 + t * 0.09;
+					seeds.push(tone, tone, tone, tone);
 				}
 			}
 		}
+		const blades = new THREE.BufferGeometry();
+		blades.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+		blades.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+		blades.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(seeds.length).fill(2), 1));
+		blades.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
+		blades.setIndex(indices);
+		blades.computeVertexNormals();
+		fernParts.push(tagged(blades, hook, phase, dropOf));
 	}
-	for (const g of fernParts) g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(0.5), 1));
 
 	// 揺れ：風の向きへ寄りながら、根元から遠いほど大きく揺れる
 	const sway = Fn(() => {
@@ -272,10 +296,11 @@ export function createPlants(scene, quality) {
 	});
 
 	// 葉の色：ポトスは艶のある緑に黄色い斑、シダは明るい黄緑。茎は緑がかった茶
-	const plantMat = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.5, sheen: 0.25, sheenColor: new THREE.Color('#cfe8a8') });
+	const uSkyHorizon = uniform(new THREE.Color());
+	const plantMat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
 	plantMat.positionNode = sway();
-	// 葉の種類ごとに、その種類の色だけを計算する（ほかの種類の計算、特にポトスの斑のノイズをしない）。
-	// 1 枚の葉の中は同じ種類なので、分かれ道は揃って進み、見た目は全部計算して選ぶのと同じ
+	// 葉ごとにずらした斑と凹凸。葉脈、艶、水を含んだ縁で同じ一回の参照を使う。
+	const pattern = texture(surfaceField(), vec2(uv().x.mul(0.143).add(uv().y.mul(0.17)), uv().y.mul(0.339)).add(attribute('aSeed', 'float').mul(3.71)));
 	plantMat.colorNode = Fn(() => {
 		const kind = attribute('aKind', 'float');
 		const seed = attribute('aSeed', 'float');
@@ -284,24 +309,42 @@ export function createPlants(scene, quality) {
 		If(kind.greaterThanEqual(0.5).and(kind.lessThanEqual(2.5)), () => {
 			If(kind.greaterThanEqual(1.5), () => {
 				// シダ：葉軸のまわりが少し濃く、先へ行くほど明るい
-				col.assign(mix(color('#3f7a2a'), color('#7db04a'), seed.fract()).mul(mix(0.85, 1.12, q.y)));
+				const fresh = mix(color('#244d29'), color('#a4bc58'), seed.mul(0.79).add(pattern.r.mul(0.18)));
+				const rib = float(1).sub(smoothstep(0.0, 0.14, abs(q.x)));
+				col.assign(fresh.mul(q.y.mul(0.67).add(0.58)).mul(rib.mul(0.32).add(0.92)));
 			}).Else(() => {
 				// ポトス：葉ごとに緑の濃さを変え、葉脈に沿った金色の斑を流す
-				const green = mix(color('#24561f'), color('#3f7a2c'), seed);
-				const streak = mx_noise_float(vec3(q.x.mul(2.2).add(q.y.mul(1.3)), q.y.mul(7.0), seed.mul(31.0))).mul(0.5).add(0.5);
+				const green = mix(color('#123d2b'), color('#5c8539'), seed);
+				const streak = pattern.r.mul(0.81).add(pattern.g.mul(0.19));
 				const vari = smoothstep(0.58, 0.82, streak).mul(smoothstep(0.25, 0.75, fract(seed.mul(7.3))));
 				const midrib = smoothstep(0.06, 0.0, abs(q.x)).mul(step(0.08, q.y)).mul(0.35);
 				const veins = smoothstep(0.08, 0.0, abs(fract(q.y.mul(5.0).sub(abs(q.x).mul(1.6))).sub(0.5))).mul(abs(q.x)).mul(0.12);
-				col.assign(mix(green, color('#d6cf6e'), vari).add(midrib.add(veins).mul(color('#b8d27a'))));
+				col.assign(mix(green, color('#c4c47b'), vari.mul(0.68)).add(midrib.add(veins).mul(color('#819657'))));
 			});
 		});
-		return col;
+		return col.mul(pattern.b.mul(0.186).add(pattern.g.mul(0.25)).add(0.79));
 	})();
-	plantMat.roughnessNode = mix(mix(float(0.42), float(0.7), step(1.5, attribute('aKind', 'float'))), float(0.22), uWet);
-	const plants = new THREE.Mesh(mergeGeometries([...stems, ...leaves, ...fernParts].map(g => onlyKeep(g))), plantMat);
-	plants.frustumCulled = false;
-	plants.castShadow = true;
-	scene.add(plants);
+	plantMat.roughnessNode = pattern.g.mul(0.21).add(0.474).add(step(1.5, attribute('aKind', 'float')).mul(0.075)).sub(uWet.mul(0.22));
+	plantMat.emissiveNode = plantMat.colorNode.mul(uSkyHorizon).mul(float(0.31).sub(abs(normalWorld.y).mul(0.23)));
+	const sections = new Map();
+	for (const g of [...stems, ...leaves, ...fernParts]) {
+		const { x, z } = g.userData.vineRoot;
+		const key = z < -1.65 ? (x < -1.2 ? 0 : x > 1.2 ? 2 : 1) : (x < 0 ? 3 : 5) + (z > 1.15 ? 1 : 0);
+		if (!sections.has(key)) sections.set(key, []);
+		sections.get(key).push(onlyKeep(g));
+	}
+	for (const parts of sections.values()) {
+		const geometry = mergeGeometries(parts);
+		// 最大の風（0.7）でも横揺れは落差の二乗×0.1m以内。下がる量と微風の分も含める。
+		let drop = 0;
+		for (const d of geometry.attributes.drop.array) drop = Math.max(drop, Math.abs(d));
+		geometry.computeBoundingSphere();
+		geometry.boundingSphere.radius += 0.11 * drop * drop + 0.03;
+		const plants = new THREE.Mesh(geometry, plantMat);
+		visibility?.add(plants, 0.11 * drop * drop + 0.03);
+		plants.castShadow = true;
+		scene.add(plants);
+	}
 
 	// 紐と鉢も同じ揺れで動く（吊り鉢は振り子のようにゆっくり）
 	const ropeMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
@@ -317,8 +360,9 @@ export function createPlants(scene, quality) {
 	const bowlMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.55, clearcoat: 0.25 });
 	bowlMat.positionNode = sway();
 	bowlMat.colorNode = Fn(() => {
-		const n = mx_noise_float(positionLocal.mul(40)).mul(0.5).add(0.5);
-		return mix(color('#cfc4b2'), color('#e6ddcd'), n);
+		const clay = texture(surfaceField(), vec2(positionLocal.x.add(positionLocal.z).mul(0.863), positionLocal.y.mul(3.76)));
+		const spin = sin(positionLocal.y.mul(649).add(clay.r.mul(1.91))).mul(0.038).add(0.951);
+		return mix(color('#956341'), color('#dfc6a0'), clay.g.mul(0.51).add(clay.r.mul(0.44))).mul(spin);
 	})();
 	const bowls = new THREE.Mesh(mergeGeometries(bowlParts.map(g => onlyKeep(g))), bowlMat);
 	bowls.frustumCulled = false;
@@ -340,7 +384,6 @@ export function createPlants(scene, quality) {
 		streakXs.push({ x, bottom: CEIL_Y - 0.16 - len });
 	}
 	const uStreaks = uniform(5);
-	const uSkyHorizon = uniform(new THREE.Color());
 	const waterMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
 	waterMat.colorNode = mix(uSkyHorizon, vec3(1, 1, 1), 0.55);
 	waterMat.opacityNode = Fn(() => {

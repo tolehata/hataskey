@@ -131,8 +131,8 @@ defineExpose({ measure });
 	border-radius: 999px;
 	color: var(--ink);
 	background: linear-gradient(170deg, rgba(255,255,255,calc(.13 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 46%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.3);
-	-webkit-backdrop-filter: blur(18px) saturate(1.5);
-	backdrop-filter: blur(18px) saturate(1.5);
+	-webkit-backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5);
+	backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5);
 	transition: opacity .6s ease;
 
 	@include g.readability-ink-dim;

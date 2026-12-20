@@ -6,7 +6,7 @@
 import { alertApiError } from '../alert-api-error.js';
 import { canUseConcrntSignin } from '../link-concrnt.js';
 import { account, pizzax, serverStore, updateAccount } from '../server-stores.js';
-import { settleAccountChanges } from '../settle-staged.js';
+import { settleBeforeReload } from '../settle-staged.js';
 import { staged } from '../staged.js';
 import { once, panel, setting, words } from './define.js';
 import type * as Misskey from 'cherrypick-js';
@@ -283,7 +283,7 @@ async function regenerateToken(): Promise<void> {
 	if (canceled) return;
 	const auth = await os.authenticateDialog();
 	if (auth.canceled) return;
-	if (!await settleAccountChanges()) return;
+	if (!await settleBeforeReload()) return;
 
 	const hideWaiting = os.waiting();
 	// トークンが消えるので、先に控えを取り終える
@@ -359,7 +359,7 @@ const security: SettingDef[] = [
 // #region アカウントの管理
 async function logout(title: string, leave: () => Promise<void>): Promise<void> {
 	const { canceled } = await os.confirm({ type: 'warning', title, text: i18n.ts.logoutWillClearClientData });
-	if (!canceled && await settleAccountChanges()) await leave();
+	if (!canceled && await settleBeforeReload()) await leave();
 }
 
 async function closeAccount(): Promise<void> {

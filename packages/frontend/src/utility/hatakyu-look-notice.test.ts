@@ -35,6 +35,8 @@ vi.mock('@/utility/misskey-api.js', () => ({
 	}),
 }));
 vi.mock('@/utility/hatakyu-assets.js', () => ({ useHatakyuBranding: () => fixture.branding }));
+const moved = vi.hoisted(() => ({ value: false }));
+vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved }));
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -43,6 +45,7 @@ beforeEach(async () => {
 	fixture.readFails = false;
 	fixture.writes = [];
 	fixture.branding = true;
+	moved.value = false;
 	fixture.popupEvents = [];
 	fixture.popupProps = [];
 	const { resetHatakyuLookNoticeSession } = await import('@/utility/hatakyu-look-notice.js');
@@ -102,6 +105,13 @@ describe('ハタキュテーマのお知らせ', () => {
 		await run('yofukashi');
 		expect(fixture.popupEvents).toHaveLength(0);
 		expect(fixture.stored).toEqual(expect.objectContaining({ choice: 'already' }));
+	});
+
+	test('テーマを引き継いだ人には出さず、印も残さない', async () => {
+		moved.value = true;
+		await run('night');
+		expect(fixture.popupEvents).toHaveLength(0);
+		expect(fixture.writes).toEqual([]);
 	});
 
 	test('ハタキュ表示をオフにしている人には出さず、印も残さない', async () => {

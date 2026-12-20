@@ -86,15 +86,23 @@ import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import { ensureSignin } from '@/i.js';
-import { addTheme, applyTheme } from '@/theme.js';
+import { applyTheme, previewEditingTheme } from '@/theme.js';
+import { saveNewTheme } from '@/theme/theme-entry.js'; // 旗鯖fork(2026-12-19)
 import * as os from '@/os.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { useLeaveGuard } from '@/composables/use-leave-guard.js';
 import { definePage } from '@/page.js';
-import { prefer } from '@/preferences.js';
+import { useRouter } from '@/router.js'; // 旗鯖fork(2026-12-20)
+import { themeEditorTarget } from '@/settings/legacy-paths.js'; // 旗鯖fork(2026-12-20)
+import { themeMoved } from '@/theme/theme-moved.js'; // 旗鯖fork(2026-12-20)
+import { usesNewSettings } from '@/utility/open-app-settings.js'; // 旗鯖fork(2026-12-20)
 
 const $i = ensureSignin();
+
+// 旗鯖fork(2026-12-20): 新しい設定画面の端末と、テーマを引き継いだ人には、新しい画面のテーマのカスタマイズを開く（履歴に残さない）
+const movedTo = themeEditorTarget(usesNewSettings(), themeMoved.value);
+if (movedTo != null) useRouter().replaceByPath(movedTo);
 
 const bgColors = [
 	{ color: '#f5f5f5', kind: 'light', forPreview: '#f5f5f5' },
@@ -170,7 +178,8 @@ function setFgColor(color) {
 
 function apply() {
 	themeCode.value = JSON5.stringify(theme.value, null, '\t');
-	applyTheme(theme.value, false);
+	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは、保存したあとと同じ変換した形で見せる（Misskey のテーマを当てない）
+	previewEditingTheme(theme.value);
 	changed.value = true;
 }
 
@@ -200,13 +209,9 @@ async function saveAs() {
 	theme.value.id = genId();
 	theme.value.name = name;
 	if (description.value) theme.value.desc = description.value;
-	await addTheme(theme.value);
-	applyTheme(theme.value);
-	if (store.s.darkMode) {
-		prefer.commit('darkTheme', theme.value);
-	} else {
-		prefer.commit('lightTheme', theme.value);
-	}
+	// 旗鯖fork(2026-12-19): 保存は入口（theme-entry.ts）を通す。引き継いだアカウントでは変換したテーマを入れて使う
+	const saved = await saveNewTheme(theme.value, store.s.darkMode ? 'dark' : 'light');
+	applyTheme(saved);
 	changed.value = false;
 	os.alert({
 		type: 'success',

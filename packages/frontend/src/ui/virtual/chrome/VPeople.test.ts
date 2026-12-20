@@ -46,7 +46,7 @@ const BOXES: Array<[string, Box]> = [
 const rectOf = (b: Box) => ({ ...b, x: b.left, y: b.top, right: b.left + b.width, bottom: b.top + b.height, toJSON: () => b }) as DOMRect;
 
 const person = (id: string, name = id): VPerson => ({ id, name, handle: `@${id}`, avatarUrl: `https://example.test/${id}.webp`, muted: false, ...personLook(id) });
-type Online = VPerson & { place: 'lounge' | 'other-fire' | 'upper' | 'other-study' | 'hataskey' };
+type Online = VPerson & { place: 'lounge' | 'other-fire' | 'upper' | 'other-study' | 'roof' | 'other-roof' | 'hataskey' };
 const ME = person('me', 'わたし');
 
 const state = reactive({
@@ -135,6 +135,25 @@ afterEach(() => {
 });
 
 describe('左上のカプセルの人の所（people.js）', () => {
+	test('HATARIA では一覧の場所と見出しが庭園に替わり、書斎の一覧には影響しない', async () => {
+		state.floor = 3;
+		state.onlinePeople = [{ ...person('other'), place: 'other-roof' }];
+		mount();
+		expect(peopleBtn().getAttribute('aria-label')).toContain('この庭園');
+		await openRoster();
+		expect(roster().querySelector('#lc-fire')!.textContent).toBe('この庭園にいる人');
+		expect(roster().querySelector('.lc-place span')!.textContent).toBe('この庭園');
+		expect(roster().querySelector('.lc-wave')).not.toBeNull();
+		expect(roster().querySelector('.other-roof span')!.textContent).toBe('ほかの庭園');
+		state.floor = 2;
+		state.onlinePeople = [{ ...person('other'), place: 'roof' }];
+		await nextTick();
+		expect(roster().querySelector('.roof span')!.textContent).toBe('3F 屋上 HATARIA');
+		expect(roster().querySelector('.roof .ti-plant-2')).not.toBeNull();
+		expect(roster().querySelector('#lc-study')!.textContent).toBe('この閲覧室にいる人');
+		expect(roster().querySelector('.lc-wave')).toBeNull();
+	});
+
 	test('カプセルの並びは [ ≡ | ⇅ 1F ラウンジ | 👥 数 ]。数は届くまで「–」', async () => {
 		state.fire = [person('a'), person('b')];
 		mount();

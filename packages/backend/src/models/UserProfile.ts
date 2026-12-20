@@ -91,8 +91,9 @@ export class MiUserProfile {
 	})
 	public emailVerified: boolean;
 
+	// 旗鯖fork: 通知のメールはすべてオフから始める
 	@Column('jsonb', {
-		default: ['follow', 'receiveFollowRequest', 'groupInvited'],
+		default: [],
 	})
 	public emailNotificationTypes: string[];
 
@@ -133,6 +134,10 @@ export class MiUserProfile {
 	/** Hatask ranking participation, controlled by its owner through the dedicated API. */
 	@Column('boolean', { default: true })
 	public hataskRankingParticipating: boolean;
+
+	/** 旗鯖fork: 最後に宴を始めた時刻。ノートを削除してもクールタイムが消えないよう、宴の記録とは別に残す。 */
+	@Column('timestamp with time zone', { nullable: true })
+	public lastUtageStartedAt: Date | null;
 
 	@Column('enum', {
 		enum: followingVisibilities,

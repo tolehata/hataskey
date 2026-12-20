@@ -126,7 +126,7 @@ import HataskWateringCan from '@/components/hatask/HataskWateringCan.vue';
 import HataskDropSources from '@/components/hatask/HataskDropSources.vue';
 import HatagoesAppsView from '@/components/hatagoes/HatagoesAppsView.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName, hataLookVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { htsActions, htsCalendarDays, htsCalendarLabels, htsCalendarTitle, htsDateKey, htsHataskApps, htsHataskeyApps, htsHome, htsHomeLayout, htsMoodEntries, htsNow, htsTodoFilters, htsTodoItems, htsTodoLabels, htsWeekdays } from '@/utility/hatask-tutorial-samples.js';
 import { prefer } from '@/preferences.js';
@@ -149,7 +149,9 @@ const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reducedMotion = ref(reducedMotionQuery.matches);
 const motion = computed(() => prefer.r.animation.value && !reducedMotion.value);
 const cycle = ref(0);
-const look = computed<HataLookTheme>(() => props.scene === 'design' && cycle.value > 0 ? CYCLE[cycle.value] : theme.value);
+// 旗鯖fork(2026-12-19): 見本は組み込みのテーマで見せる。当てているテーマが組み込みでなければ、明暗の合う昼・夜
+const ownLook = computed<HataLookTheme>(() => { const l = toHataLook(theme.value); return l.look ?? (l.light ? 'day' : 'night'); });
+const look = computed<HataLookTheme>(() => props.scene === 'design' && cycle.value > 0 ? CYCLE[cycle.value] : ownLook.value);
 const colorMode = computed(() => isLightHataLook(look.value) ? 'light' as const : 'dark' as const);
 /**
  * 絵の窓と、その中の「画面」。案内の絵の枠はほぼ正方形（PC で 430×446 ほど）なので、PC の窓は 760×720。

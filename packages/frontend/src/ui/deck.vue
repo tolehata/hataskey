@@ -177,7 +177,8 @@ watch(route, () => {
 function showSettings() {
 	haptic();
 
-	os.pageWindow('/settings/deck');
+	// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+	os.pageWindow('/settings/ui/each?focusSetting=dkAlign');
 }
 
 const columnsEl = useTemplateRef('columnsEl');

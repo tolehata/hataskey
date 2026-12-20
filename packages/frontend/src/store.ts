@@ -75,6 +75,15 @@ export const store = markRaw(new Pizzax('base', {
 		where: 'device',
 		default: [] as string[],
 	},
+	// 旗鯖fork(2026-12-20): 新しい設定画面の簡易トグルの並びと、最近使用した設定（項目の鍵だけ）。端末の中・アカウントごと。null は既定の並び（settings/quick.ts）
+	settingsQuickToggles: {
+		where: 'deviceAccount',
+		default: null as string[] | null,
+	},
+	settingsRecent: {
+		where: 'deviceAccount',
+		default: [] as string[],
+	},
 	menuDisplay: {
 		where: 'device',
 		default: 'sideFull' as 'sideFull' | 'sideIcon' | 'top',

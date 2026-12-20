@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
 				<p :class="$style.emptyTitle">{{ state.connection ? timelineCopy.checkConnection : timelineCopy.link }}</p>
 				<p :class="$style.emptyText">{{ state.error || timelineCopy.linkLead }}</p>
-				<MkButton link to="/settings/external-account?service=concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
+				<MkButton link to="/settings/link/hata?focusSetting=ccProfile" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
 			</div>
 			<div v-else-if="invalid" :class="$style.empty" role="alert">
 				<p :class="$style.emptyText">{{ copy.invalidUri }}</p>

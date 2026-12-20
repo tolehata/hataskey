@@ -52,8 +52,9 @@ class FakeResizeObserver {
 const fireResize = () => {
 	for (const o of [...observers]) if (o.targets.size) o.cb([], o as unknown as ResizeObserver);
 };
+const nextFrame = () => new Promise<number>(resolve => window.requestAnimationFrame(resolve));
 
-const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false, canPost: false, addOpen: false });
+const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false, viewing: false, canPost: false, addOpen: false });
 /** VChrome を出しているか（外したあとの知らせの口を確かめる） */
 const ui = reactive({ chrome: true });
 const events: Array<[string, ...unknown[]]> = [];
@@ -125,7 +126,7 @@ beforeEach(() => {
 	events.length = 0;
 	registry.removed.length = 0;
 	ui.chrome = true;
-	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false, addOpen: false });
+	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, viewing: false, canPost: false, addOpen: false });
 });
 afterEach(() => {
 	app?.unmount();
@@ -136,6 +137,25 @@ afterEach(() => {
 });
 
 describe('右上の並び（chrome.js・notifications.js）', () => {
+	test('3F での階の札と戻るボタンは屋上の庭園、2F では書斎になる', async () => {
+		state.calm = true;
+		mount();
+		const home = btn('cap-home');
+		state.floor = 3;
+		await nextTick();
+		expect(host.querySelector('.lc-floor-no')!.textContent).toBe('3F');
+		expect(host.querySelector('.lc-floor-word')!.textContent).toBe('屋上 HATARIA');
+		expect(host.querySelector('.lc-floor')!.getAttribute('aria-label')).toBe('階を移る（いまは 3F 屋上 HATARIA）');
+		expect(home.title).toBe('空中庭園へ戻る');
+		expect(home.getAttribute('aria-label')).toBe(home.title);
+		expect(home.querySelector('.ti-plant-2')).not.toBeNull();
+		state.floor = 2;
+		await nextTick();
+		expect(home.title).toBe('書斎へ戻る');
+		expect(home.querySelector('.ti-books')).not.toBeNull();
+		expect(home.getAttribute('aria-label')).toBe('書斎へ戻る');
+	});
+
 	test('モックの順・クラス名・名前で並ぶ（焚き火へ戻る・砂時計・お知らせ・鐘・音・⋯）', () => {
 		mount();
 		const b = rowButtons();
@@ -718,7 +738,7 @@ describe('しばらく操作がないと薄れる（idle-fade.js）', () => {
 describe('並びを詰める（chrome.js の fit）', () => {
 	const rect = (o: Partial<DOMRect>) => ({ x: 0, y: 0, top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...o, toJSON() { return this; } }) as DOMRect;
 
-	test('右上の並びが左上の 1 行目に重なるなら tight（左上も）、さらに足りなければ compact・short・mini', () => {
+	test('右上の並びが左上の 1 行目に重なるなら tight（左上も）、さらに足りなければ compact・short・mini', async () => {
 		mount();
 		const row = cap().querySelector<HTMLElement>('.lc-row')!;
 		const word = cap().querySelector<HTMLElement>('.lc-floor-word')!;
@@ -740,12 +760,116 @@ describe('並びを詰める（chrome.js の fit）', () => {
 
 		rowRight = 300;
 		fireResize();
+		await nextFrame();
 		expect(flags(cap())).toEqual(['tight', 'compact', 'short', 'mini']);
 
 		rowRight = 100;
 		measure();
 		expect(flags(cluster())).toEqual([]);
 		expect(flags(cap())).toEqual([]);
+	});
+
+	test('横から縦へ回した最初の計算で、階名と顔を畳んだ幅を使う', () => {
+		state.announcementsRead = true;
+		mount();
+		const row = cap().querySelector<HTMLElement>('.lc-row')!;
+		let right = 828;
+		cluster().getBoundingClientRect = () => rect({ right });
+		// 横向きのままの幅で計算すると、残り時間の横のボタンが数pxまで縮む。
+		row.getBoundingClientRect = () => rect({
+			right: root().classList.contains('resizing') && cap().classList.contains('mini') ? 158 : 303,
+		});
+		const focus = btn('focus-btn');
+		focus.classList.add('live');
+		focus.getBoundingClientRect = () => rect({ width: 48 });
+		measure();
+		right = 374;
+		measure();
+		expect(cluster().style.maxWidth).toBe('202px');
+		expect(root().classList.contains('resizing')).toBe(false);
+	});
+
+	test('周回中の幅ゼロを採用せず、周回中に画面を回しても庭園に戻る最初の描画に間に合わせる', async () => {
+		state.floor = 3;
+		state.announcementsRead = true;
+		mount();
+		const row = cap().querySelector<HTMLElement>('.lc-row')!;
+		let right = 828;
+		let rowRight = 343;
+		cluster().getBoundingClientRect = () => rect({ right });
+		row.getBoundingClientRect = () => rect({ right: rowRight });
+		measure();
+		expect(cluster().style.maxWidth).toBe('471px');
+		state.viewing = true;
+		await nextTick();
+		right = 0;
+		rowRight = 0;
+		measure();
+		fireResize();
+		await nextFrame();
+		expect(cluster().style.maxWidth).toBe('471px');
+		right = 304;
+		rowRight = 134;
+		state.viewing = false;
+		await nextTick();
+		expect(cluster().style.maxWidth).toBe('156px');
+		expect(cluster().style.getPropertyValue('--cap-gap')).toBe('0px');
+	});
+
+	test('動きを減らす設定で参加者が一度に戻っても、その場で右のカプセルに幅を割り当て直す', () => {
+		state.announcementsRead = true;
+		state.calm = true;
+		mount();
+		const row = cap().querySelector<HTMLElement>('.lc-row')!;
+		cluster().getBoundingClientRect = () => rect({ right: 304 });
+		row.getBoundingClientRect = () => rect({ right: cap().classList.contains('off-fire') ? 96 : 134 });
+		api.setCapFlag('off-fire', true);
+		measure();
+		expect(cluster().style.maxWidth).toBe('194px');
+		api.setCapFlag('off-fire', false);
+		expect(cluster().style.maxWidth).toBe('156px');
+	});
+
+	test('狭い端末では左右のガラスの縁を8px離し、戻る・お知らせ・残り時間・回転に追従する', async () => {
+		state.announcementsRead = true;
+		mount();
+		const row = cap().querySelector<HTMLElement>('.lc-row')!;
+		let right = 374;
+		let rowRight = 161;
+		cluster().getBoundingClientRect = () => rect({ right });
+		row.getBoundingClientRect = () => rect({ right: rowRight, width: rowRight - 12 });
+		const gap = () => cluster().style.getPropertyValue('--cap-gap');
+		const checkEdges = () => {
+			const max = Number.parseFloat(cluster().style.maxWidth);
+			expect(right - max - 5 - (rowRight + 1)).toBeGreaterThanOrEqual(8);
+		};
+		measure();
+		expect(cluster().style.maxWidth).toBe('199px');
+		expect(gap()).toBe('2px');
+		checkEdges();
+		state.away = true;
+		await nextTick();
+		expect(gap()).toBe('0px');
+		checkEdges();
+		rowRight = 119.75;
+		fireResize();
+		await nextFrame();
+		expect(gap()).toBe('2px');
+		checkEdges();
+		const focus = btn('focus-btn');
+		focus.classList.add('live');
+		focus.getBoundingClientRect = () => rect({ width: 54 });
+		fireResize();
+		await nextFrame();
+		expect(gap()).toBe('0px');
+		checkEdges();
+		right = 304;
+		measure();
+		checkEdges();
+		right = 804;
+		measure();
+		expect(gap()).toBe('8px');
+		expect(cap().classList.contains('tight')).toBe(false);
 	});
 
 	test('見えているボタンの間に細い区切りを置く（伸び縮みする 2 つの区切りは、伸びた分だけ）', () => {

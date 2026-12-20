@@ -259,6 +259,8 @@ import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModal from '@/components/MkModal.vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
+import { switchUi } from '@/utility/switch-ui.js';
+import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
@@ -355,14 +357,11 @@ async function choose(type: Ui) {
 	}
 	busy.value = true;
 	try {
+		// 旗鯖fork: 設定画面でためた変更が残っていれば、反映／破棄／キャンセルを聞いてから移る（キャンセルなら移らない）
+		if (!await settleBeforeReload() || disposed) return;
 		if (!await playExit() || disposed) return;
-		miLocalStorage.setItem('ui', type);
-		miLocalStorage.setItem('ui_setup_completed', 'true');
 		navigating = true;
-		// UI V は焚き火から始める（今の住所のまま開くと、その画面を臨時のページで開いた状態から始まるため。設計 6.5.6）
-		// 一時指定のまま再読み込みすると、保存した UI よりも URL の指定が優先される。
-		if (type === 'hataskey3' || type === 'virtual' || type === 'code' || currentUi === 'code' || new URLSearchParams(window.location.search).has('ui')) window.location.assign('/');
-		else window.location.reload();
+		switchUi(type, currentUi);
 	} catch (error) {
 		navigating = false;
 		exitAnimation?.cancel();

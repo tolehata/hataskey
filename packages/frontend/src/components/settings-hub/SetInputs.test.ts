@@ -229,6 +229,65 @@ describe('入力欄', () => {
 	});
 });
 
+describe('数の入力欄', () => {
+	const row: SettingRow = { as: 'fields', items: [{ key: 'gap', icon: 'ti ti-clock' }] };
+
+	test('number field keeps the value in range', async () => {
+		add({ key: 'gap', kind: 'text', store: memory<number>(12), field: { type: 'number', unit: '秒' }, range: { min: 5, max: 1800, step: 1 } });
+		await mount(row);
+		expect(field('gap').type).toBe('number');
+		expect(field('gap').getAttribute('inputmode')).toBe('numeric');
+		const input = field('gap') as HTMLInputElement;
+		expect([input.min, input.max, input.step]).toEqual(['5', '1800', '1']);
+		// 単位は欄の右に出す
+		expect(item('gap').textContent).toContain('秒');
+		type('gap', '3');
+		field('gap').dispatchEvent(new FocusEvent('blur'));
+		await settle();
+		expect(sets).toEqual([5]);
+		expect(field('gap').value).toBe('5');
+		type('gap', '2000');
+		press(field('gap'), 'Enter');
+		await settle();
+		expect(sets).toEqual([5, 1800]);
+		// 数でない字は保存せず、元の値を出す
+		const validity = vi.spyOn(field('gap'), 'validity', 'get').mockReturnValue({ badInput: true } as ValidityState);
+		type('gap', '');
+		field('gap').dispatchEvent(new FocusEvent('blur'));
+		await settle();
+		expect(sets).toEqual([5, 1800]);
+		expect(field('gap').value).toBe('1800');
+		validity.mockReturnValue({ badInput: false } as ValidityState);
+		// 空にしても保存しない
+		type('gap', '');
+		field('gap').dispatchEvent(new FocusEvent('blur'));
+		await settle();
+		expect(sets).toEqual([5, 1800]);
+		expect(field('gap').value).toBe('1800');
+		// 刻みに合わない値は、近い刻みに寄せる
+		type('gap', '12.4');
+		field('gap').dispatchEvent(new FocusEvent('blur'));
+		await settle();
+		expect(sets).toEqual([5, 1800, 12]);
+	});
+});
+
+describe('1 色の行', () => {
+	test('single color reads and writes one color', async () => {
+		const { singleColor } = await import('@/settings/stores.js');
+		const inner = memory('#000000');
+		const store = singleColor(inner);
+		expect(store.get()).toEqual(['#000000']);
+		expect(store.initial()).toEqual(['#000000']);
+		await store.set(['#ff0000']);
+		expect(sets).toEqual(['#ff0000']);
+		expect(inner.get()).toBe('#ff0000');
+		expect(store.get()).toEqual(['#ff0000']);
+		await store.reset();
+		expect(inner.get()).toBe('#000000');
+	});
+});
+
 describe('1 行の選択', () => {
 	const row: SettingRow = { as: 'select', key: 'accept', icon: 'ti ti-mood-happy', label: '受け取る' };
 	const options = [{ value: null, label: 'すべて' }, { value: 'likeOnly', label: 'いいねのみ' }];

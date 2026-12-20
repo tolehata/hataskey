@@ -742,7 +742,8 @@ async function continueToLink(res: Misskey.entities.SigninFlowResponse & { finis
 	bindPendingLink(res.id);
 	linkHandedOver = true;
 	try {
-		await login(res.i, '/settings/external-account?tab=login');
+		// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+		await login(res.i, '/settings/account/security?open=concrntSignin');
 	} catch (err) {
 		linkHandedOver = false;
 		throw err;

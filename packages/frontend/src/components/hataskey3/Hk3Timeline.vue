@@ -255,7 +255,7 @@ import type { TimelineHighlightNavigationState } from '@/utility/timeline-highli
 import { filterHighlightNotes } from '@/utility/timeline-highlights.js';
 import type { HighlightEndpoint } from '@/utility/timeline-highlights.js';
 import { isMutedUser, mutedUsersRevision } from '@/utility/muted-users.js';
-import { tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
+import { hk3Live, setHk3Live, tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { getExternalEmojiUrlMapForHost } from '@/utility/external-api.js';
 import { useGlobalEvent } from '@/events.js';
@@ -344,7 +344,8 @@ const tabs = computed(() => [
 ]);
 const storedTab = miLocalStorage.getItem('hataskeyUi3Tab') as TabId | null;
 const tab = ref<TabId>(storedTab && (tabs.value.some(t => t.id === storedTab) || ($i && (storedTab === 'list' || storedTab === 'antenna'))) ? storedTab : (tabs.value.some(t => t.id === 'local') ? 'local' : 'following'));
-const live = ref(miLocalStorage.getItem('hataskeyUi3Live') === 'true');
+// 設定の画面からも変わる
+const live = hk3Live;
 const isExternalTab = computed(() => tab.value === 'ohtl' || tab.value === 'oltl');
 const isConcrntTab = computed(() => tab.value === 'ctl');
 const concrntMounted = ref(isConcrntTab.value);
@@ -705,7 +706,7 @@ const rssEffectPaused = computed(() => !props.active || props.confirmationActive
 
 function openRssSettings() {
 	optionsOpen.value = false;
-	mainRouter.pushByPath('/settings/preferences?destination=hataskey-ui-s#hataskey-ui-s-rss-heading');
+	mainRouter.pushByPath('/settings/ui/rss');
 }
 
 // 消える演出の間も直前の内容を描き続けるため、表示状態と最後の中身を別に持つ。
@@ -1573,11 +1574,13 @@ function toggleFilter(key: FilterKey) {
 }
 
 function toggleLive() {
-	live.value = !live.value;
-	miLocalStorage.setItem('hataskeyUi3Live', live.value ? 'true' : 'false');
+	setHk3Live(!live.value);
 	if (live.value && queue.value.length > 0) flushQueue();
 	pushHk3Toast({ icon: live.value ? 'zap' : 'zapOff', text: live.value ? copy.liveOn : copy.liveOff });
 }
+
+// 設定の画面でオンにしたときも、待っている新着を表示する
+watch(live, on => { if (on && queue.value.length > 0) flushQueue(); });
 
 function flushQueue() {
 	if (!props.active || highlightSwitching.value || highlightsOpen.value || highlightHistory.value || punchBusy.value) return;
@@ -1921,9 +1924,12 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 
 .root[data-desktop-rail] {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 56px;
+	grid-template-columns: minmax(0, 1fr) calc(56px + var(--hk3-rail-edge-inset, 0px));
 	grid-template-rows: auto minmax(0, 1fr) auto;
 	grid-template-areas: 'header rail' 'scroll rail' 'composer rail';
+	transition: grid-template-columns 280ms cubic-bezier(0.22, 1, 0.36, 1);
+	&[data-motion='false'] { transition: none; }
+	@media (prefers-reduced-motion: reduce) { transition: none; }
 	&[data-composer-position='top'] {
 		grid-template-rows: auto auto minmax(0, 1fr);
 		grid-template-areas: 'header rail' 'composer rail' 'scroll rail';
@@ -1958,12 +1964,12 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 .desktopRail {
 	--hk3-rail-width: 56px;
 	position: absolute;
-	inset: 0 0 0 auto;
+	inset: 0 var(--hk3-rail-edge-inset, 0px) 0 auto;
 	width: var(--hk3-rail-width);
 	isolation: isolate;
 	border: 0;
 	box-sizing: border-box;
-	transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+	transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), right 280ms cubic-bezier(0.22, 1, 0.36, 1);
 	// Keep the blur on a separate layer so fixed menus retain viewport coordinates.
 	&::before {
 		content: '';

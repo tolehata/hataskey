@@ -7,10 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import type { Locale } from '../../../../../locales/index.js';
 import HighlightSettings from './settings.ui-c-highlight.vue';
+import HighlightPanel from './ui-c-highlight.vue';
 import { configuredHighlight } from '@/ui/chat/highlight.js';
 import { i18n } from '@/i18n.js';
 
 const save = vi.hoisted(() => vi.fn());
+const load = vi.hoisted(() => vi.fn());
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: load }));
 vi.mock('@/i.js', () => ({ $i: null }));
 vi.mock('@/os.js', () => ({ apiWithDialog: save }));
 vi.mock('@/utility/hatask-recap-status.js', () => ({ hataskRecapScreenVisible: () => true, loadHataskRecapStatus: vi.fn() }));
@@ -27,7 +30,8 @@ vi.mock('@/i18n.js', async () => {
 });
 vi.mock('@/components/MkFolder.vue', () => ({
 	default: defineComponent({
-		setup: (_, { slots }) => () => h('section', [slots.label?.(), slots.default?.(), slots.footer?.()]),
+		props: ['defaultOpen', 'canPage'],
+		setup: (props, { slots }) => () => h('section', { 'data-inline-open': props.defaultOpen && !props.canPage }, [slots.label?.(), slots.default?.(), slots.footer?.()]),
 	}),
 }));
 vi.mock('@/components/MkSelect.vue', () => ({
@@ -64,6 +68,20 @@ async function type(text: string) {
 	await nextTick();
 }
 
+const start = '2026-12-16T10:00';
+const end = '2026-12-27T17:00';
+const period = { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
+
+async function dates(from: string, to: string) {
+	const fields = root.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+	expect(fields).toHaveLength(2);
+	for (const [i, value] of [from, to].entries()) {
+		fields[i].value = value;
+		fields[i].dispatchEvent(new Event('input'));
+	}
+	await nextTick();
+}
+
 beforeEach(() => {
 	save.mockReset().mockResolvedValue(undefined);
 	root = window.document.createElement('div');
@@ -77,6 +95,43 @@ afterEach(() => {
 });
 
 describe('コンパネの UI C 機能ハイライト', () => {
+	it('統合ページのタブで現在の機能・本文・端末の現地時刻を読み込む', async () => {
+		app.unmount();
+		load.mockResolvedValueOnce({ uiCHighlight: { target: 'hatabo', text: '相談してみよう', ...period }, uiCHighlightTargets: ['off', 'hatabo'] });
+		const dirty = vi.fn();
+		app = createApp(HighlightPanel, { 'onUpdate:dirty': dirty });
+		app.directive('adaptive-border', {});
+		app.component('MkLoading', defineComponent({ setup: () => () => h('div') }));
+		app.mount(root);
+		await vi.waitFor(() => expect(field()?.value).toBe('相談してみよう'));
+		expect(load).toHaveBeenCalledExactlyOnceWith('admin/meta');
+		expect(root.querySelector('[data-inline-open="true"]')).not.toBeNull();
+		expect(root.querySelector('select')!.value).toBe('hatabo');
+		expect(Array.from(root.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]'), el => el.value)).toEqual([start, end]);
+		expect(button(i18n.ts.save)).toBeUndefined();
+		await type('変更した文');
+		expect(dirty).toHaveBeenLastCalledWith(true);
+		button(i18n.ts.discard)!.click();
+		await nextTick();
+		await nextTick();
+		expect(dirty).toHaveBeenLastCalledWith(false);
+	});
+
+	it('開始と終了が揃い、順序が正しいときだけ案内を保存できる', async () => {
+		await choose('hatabo');
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		await dates(start, '');
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		await dates(start, start);
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		await dates(end, start);
+		expect(button(i18n.ts.save)!.disabled).toBe(true);
+		expect(root.querySelector('[role=alert]')?.textContent).toBe(i18n.ts._hata._uiC.highlightInvalidPeriod);
+		await dates(start, end);
+		expect(button(i18n.ts.save)!.disabled).toBe(false);
+		expect(save).not.toHaveBeenCalled();
+	});
+
 	it('指定した機能だけを選択でき、空欄の案内をプレビューしてから破棄できる', async () => {
 		expect(Array.from(root.querySelectorAll('option'), option => option.value)).toEqual(['off', 'hatabo', 'hatask.recap', 'hatask.garden']);
 		expect(field()).toBeNull();
@@ -92,6 +147,7 @@ describe('コンパネの UI C 機能ハイライト', () => {
 	});
 	it('吹き出しの上限を文字数で判定し、変更した案内だけを保存できる', async () => {
 		await choose('hatabo');
+		await dates(start, end);
 		await type('\u{1F33B}'.repeat(181));
 		expect(button(i18n.ts.save)!.disabled).toBe(true);
 		await type('\u{1F33B}'.repeat(180));
@@ -102,8 +158,8 @@ describe('コンパネの UI C 機能ハイライト', () => {
 		expect(root.querySelector('b')).toBeNull();
 		button(i18n.ts.save)!.click();
 		await vi.waitFor(() => expect(button(i18n.ts.save)).toBeUndefined());
-		expect(save).toHaveBeenCalledExactlyOnceWith('admin/update-meta', { uiCHighlight: { target: 'hatabo', text } });
-		expect(configuredHighlight.value).toEqual({ target: 'hatabo', text });
+		expect(save).toHaveBeenCalledExactlyOnceWith('admin/update-meta', { uiCHighlight: { target: 'hatabo', text, ...period } });
+		expect(configuredHighlight.value).toEqual({ target: 'hatabo', text, ...period });
 		await choose('off');
 		expect(field()).toBeNull();
 		button(i18n.ts.save)!.click();

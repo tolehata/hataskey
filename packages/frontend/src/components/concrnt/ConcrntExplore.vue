@@ -18,7 +18,7 @@ Hataskey の検索（pages/search.vue）には混ぜない。見た目だけを�
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
 		<b :class="$style.emptyTitle">{{ timelineCopy.link }}</b>
 		<p :class="$style.emptyText">{{ timelineCopy.linkLead }}</p>
-		<MkButton link to="/settings/external-account?service=concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
+		<MkButton link to="/settings/link/hata?focusSetting=ccProfile" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
 	</div>
 	<template v-else>
 		<!-- ===== 検索のカプセル（search.vue の形を写す） ===== -->

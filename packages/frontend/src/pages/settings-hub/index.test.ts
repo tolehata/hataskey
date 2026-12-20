@@ -23,8 +23,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
-vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: mocks.alert, toast: vi.fn(), actions: mocks.actions, select: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/instance.js', () => ({ instance: { federation: 'all', policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } } }));
 vi.mock('@/i.js', () => ({ $i: null, iAmAdmin: true }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.misskeyApi }));
 vi.mock('@/utility/idb-proxy.js', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => undefined) }));
@@ -40,7 +40,7 @@ vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).
 // 見本は scenes/scenes.test.ts で、本物の部品を描いて確かめる
 vi.mock('./scenes/index.js', () => {
 	const scene = { load: async () => ({ default: { render: () => null } }) };
-	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene, profile: scene, badges: scene, security: scene, accounts: scene, visibility: scene, discover: scene, message: scene, pastNotes: scene, mutedWords: scene, mutedUsers: scene, mutedReactions: scene } };
+	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene, profile: scene, badges: scene, security: scene, accounts: scene, visibility: scene, discover: scene, message: scene, pastNotes: scene, mutedWords: scene, mutedUsers: scene, mutedReactions: scene, text: scene, glass: scene, scroll: scene, ui: scene, nav: scene, rss: scene, parts: scene, postForm: scene, picker: scene, receive: scene, toast: scene, push: scene, sound: scene, hata: scene, motion: scene, control: scene, lang: scene, data: scene, linkApi: scene, linkExt: scene, linkHata: scene, dataDrive: scene, dataBackup: scene, dataExport: scene, dataCache: scene } };
 });
 vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/router.js', async () => {
@@ -51,7 +51,7 @@ vi.mock('@/router.js', async () => {
 
 const { DI } = await import('@/di.js');
 const { Nirax } = await import('@/lib/nirax.js');
-const { hasShownRows, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { currentUiId, groupsFor, hasShownRows, isPageShown, isRevealOpen, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { i18n } = await import('@/i18n.js');
 const { serverStore } = await import('@/settings/server-stores.js');
 const { staged } = await import('@/settings/staged.js');
@@ -132,7 +132,7 @@ describe('移動', () => {
 		await mount('/settings');
 		const push = vi.spyOn(router, 'pushByPath');
 		button('タイムラインとノート', root.querySelector(where)!).click();
-		expect(push.mock.calls).toEqual([['/settings/timeline', 'forcePage']]);
+		expect(push.mock.calls).toEqual([['/settings/timeline/timeline', 'forcePage']]);
 		await settle();
 		expect(heading().textContent).toContain('タイムラインとノート');
 		expect(currentPage()).toBe('タイムライン');
@@ -448,7 +448,7 @@ describe('検索', () => {
 
 	test('ホームでは欄が初めから出ていて、ボタンと / はその欄に移る。板は開かない', async () => {
 		await mount('/settings');
-		for (const open of [() => opener().click(), () => opener('[data-hub-bar]').click(), () => press('/')]) {
+		for (const open of [() => opener().click(), () => press('/')]) {
 			heading().focus();
 			open();
 			await settle();
@@ -457,6 +457,16 @@ describe('検索', () => {
 		}
 		expect(opener().hasAttribute('aria-expanded')).toBe(false);
 		expect(root.querySelectorAll('[role="search"]')).toHaveLength(1);
+	});
+
+	test('一覧を出さない幅のホームでは、帯に検索のボタンを出さない。すぐ下に欄があるため。カテゴリーへ移ると出る', async () => {
+		await mount('/settings');
+		expect(root.querySelector('[data-hub-bar]')).not.toBeNull();
+		expect(root.querySelector('[data-hub-bar] [data-hub-search]')).toBeNull();
+		expect(main().contains(input())).toBe(true);
+		router.pushByPath('/settings/timeline', 'forcePage');
+		await settle();
+		expect(root.querySelector('[data-hub-bar] [data-hub-search]')).not.toBeNull();
 	});
 
 	test('ウィンドウの中のホームには、帯とそのボタンが無い。/ は本文の欄に移る。カテゴリーへ移ると帯とボタンが出る', async () => {
@@ -523,6 +533,21 @@ describe('検索', () => {
 		expect(panel()).not.toBeNull();
 	});
 
+	test('changes on the hub are recorded as recent settings', async () => {
+		const { store } = await import('@/store.js');
+		await store.set('settingsRecent', []);
+		await mount('/settings/timeline/media');
+		toggle('imgNewTab').click();
+		await settle();
+		expect(store.s.settingsRecent).toEqual(['imgNewTab']);
+		// 「元に戻す」は数えない
+		await store.set('settingsRecent', []);
+		button('元に戻す').click();
+		await settle();
+		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('false');
+		expect(store.s.settingsRecent).toEqual([]);
+	});
+
 	test('板を開いたまま戻ると、板は閉じて、見出しに移る', async () => {
 		await mount('/settings/timeline');
 		press('/');
@@ -531,6 +556,65 @@ describe('検索', () => {
 		await settle();
 		expect(panel()).toBeNull();
 		expect(focused()).toBe(heading());
+	});
+});
+
+describe('「？」', () => {
+	const dialog = () => root.querySelector<HTMLElement>('[data-hub-help]');
+	const helpButton = () => root.querySelector<HTMLButtonElement>('[data-setting="separateQuote"] [data-help-open]')!;
+	const focused = () => window.document.activeElement;
+	const press = (key: string) => (focused() ?? window.document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+	beforeEach(() => {
+		const def = settingDefs.get('separateQuote')!;
+		const before = def.help;
+		(def as { help?: SettingDef['help'] }).help = { sentence: '引用を、リノートと分けて表示します。', sample: 'none' };
+		onTestFinished(() => { (def as { help?: SettingDef['help'] }).help = before; });
+	});
+
+	test('one overlay at a time', async () => {
+		await mount('/settings/timeline/buttons');
+		helpButton().click();
+		await settle();
+		expect(dialog()).not.toBeNull();
+		expect(focused()).toBe(dialog());
+		expect(helpButton().getAttribute('aria-expanded')).toBe('true');
+		expect(main().hasAttribute('inert')).toBe(true);
+		// 検索の板を開くと、説明は閉じる
+		button('設定を検索', root.querySelector('nav')!).click();
+		await settle();
+		expect(dialog()).toBeNull();
+		expect(root.querySelector('[role="dialog"][aria-label="設定を検索"]')).not.toBeNull();
+		// 説明を開くと、検索の板は閉じる
+		helpButton().click();
+		await settle();
+		expect(dialog()).not.toBeNull();
+		expect(root.querySelector('[role="dialog"][aria-label="設定を検索"]')).toBeNull();
+		expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+	});
+
+	test('Esc and the scrim close it and focus returns', async () => {
+		await mount('/settings/timeline/buttons');
+		for (const close of [() => press('Escape'), () => root.querySelector<HTMLElement>('[data-hub-help-veil]')!.click()]) {
+			helpButton().click();
+			await settle();
+			expect(dialog()).not.toBeNull();
+			close();
+			await settle();
+			expect(dialog()).toBeNull();
+			expect(focused()).toBe(helpButton());
+			expect(helpButton().getAttribute('aria-expanded')).toBe('false');
+			expect(main().hasAttribute('inert')).toBe(false);
+		}
+	});
+
+	test('moving to another page closes it', async () => {
+		await mount('/settings/timeline/buttons');
+		helpButton().click();
+		await settle();
+		router.pushByPath('/settings/post/form', 'forcePage');
+		await settle();
+		expect(dialog()).toBeNull();
 	});
 });
 
@@ -547,7 +631,7 @@ describe('focusSetting 付きの URL', () => {
 		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(250);
 		const heights: string[] = [];
 		vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element) {
-			if (this.tagName === 'MAIN') heights.push(this.querySelector('[data-hub-group]')!.parentElement!.style.getPropertyValue('--st-stage'));
+			if (this.tagName === 'MAIN') heights.push(this.querySelector('[data-hub-group]')!.closest<HTMLElement>('[data-from]')!.style.getPropertyValue('--st-stage'));
 		});
 		await mount('/settings?focusSetting=gap');
 		expect(heights).toEqual(['250px']);
@@ -923,17 +1007,20 @@ test('離れたあとに、反映とその場の保存の両方が失敗した�
 test('どの UI でも、空のページと、見出しだけのまとまりを出さない', async () => {
 	for (const ui of ['simple', 'hataskey3', 'code', 'virtual', 'default']) {
 		setActiveUi(ui);
-		for (const page of settingCategories.flatMap(category => category.pages)) {
+		for (const [category, page] of settingCategories.flatMap(category => category.pages.map(page => [category, page] as const))) {
 			await mount(`/settings/${page.path}`);
+			// ロールで使えない機能だけのページ（マスコットなど）は開かず、カテゴリーの先頭のページを出す
+			const at = isPageShown(page) ? page : category.pages[0];
 			const groups = [...root.querySelectorAll('[data-hub-group]')];
-			expect(groups, `${ui} ${page.path}`).toHaveLength(page.groups.filter(group => hasShownRows(group.rows)).length);
+			expect(groups, `${ui} ${page.path}`).toHaveLength(groupsFor(at, currentUiId()).filter(group => hasShownRows(group.rows, group.ui != null)).length);
 			expect(groups.length, `${ui} ${page.path}`).toBeGreaterThan(0);
 			for (const group of groups) expect(group.querySelector('button, input, textarea')).not.toBeNull();
 			unmount();
 		}
 	}
 	unmount = () => {};
-}, 20000);
+	// 5 つの UI で全ページを開くので、ほかの試しと並べて回すと 20 秒を超えることがある
+}, 40000);
 
 test('新しい画面の外で outlet を描くと、そのルーターだけを /settings へ置き換える', async () => {
 	const replace = vi.spyOn(Nirax.prototype, 'replaceByPath');

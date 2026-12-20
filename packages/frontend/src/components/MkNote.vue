@@ -432,7 +432,6 @@ import { miLocalStorage } from '@/local-storage.js';
 import { haptic, hapticConfirm } from '@/utility/haptic.js';
 import { store } from '@/store.js';
 import { scrollToVisibility } from '@/utility/scroll-to-visibility.js';
-import detectLanguage from '@/utility/detect-language.js';
 import MkInfo from '@/components/MkInfo.vue';
 import MkNoteCharm from '@/components/MkNoteCharm.vue';
 import { useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
@@ -1924,8 +1923,9 @@ function emitUpdReaction(emoji: string, delta: number) {
      ダーク/ライトで accent tint 濃度を出し分け (18%/8%)。 -->
 <style lang="scss">
 /* Hatady・Hatask・ウェルカム画面は、それぞれのテーマでノートの背景を描く。
-   旗鯖fork(2026-11-25): Hatask のシェル（data-hatagoes-root）の中は、滑り込む面などが .hatady-scope の外に出るので、シェルごと除く。 */
-html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *)) {
+   旗鯖fork(2026-11-25): Hatask のシェル（data-hatagoes-root）の中は、滑り込む面などが .hatady-scope の外に出るので、シェルごと除く。
+   旗鯖fork(2026-12-20): HATabo の会話（data-hatabo-log）の一往復も article なので除く。設定画面の欄では、依頼と答えに謎の外枠が付いていた。 */
+html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *, [data-hatabo-log] *)) {
 	border-radius: 20px;
 	background: color-mix(in srgb,
 		color-mix(in srgb, var(--MI_THEME-accent) 18%, var(--MI_THEME-panel))
@@ -1937,7 +1937,7 @@ html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes
 	-webkit-backdrop-filter: var(--MI-blur, blur(22px)) saturate(1.6);
 	backdrop-filter: var(--MI-blur, blur(22px)) saturate(1.6);
 }
-html[data-color-scheme=light].hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *)) {
+html[data-color-scheme=light].hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *, [data-hatabo-log] *)) {
 	background: color-mix(in srgb,
 		color-mix(in srgb, var(--MI_THEME-accent) 8%, var(--MI_THEME-panel))
 		var(--htk-glass-card-opacity, 55%),

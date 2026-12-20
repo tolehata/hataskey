@@ -167,3 +167,14 @@ describe('Hatask flower identity', () => {
 		if (flower) expect(findHataskFlora({ name: generateFlowerNickname(flower.name), emoji: flower.emoji })).toBe(flower);
 	});
 });
+
+test.each([
+  ['ディモルフォセカ', 'Cape marigold', '異果菊'],
+  ['サギソウ', 'White egret orchid', '白鷺蘭'],
+  ['ネリネ', 'Nerine', '尼潤花'],
+  ['シンビジウム', 'Cymbidium', '大花蕙蘭'],
+])('localizes the exclusive reward %s without adding it to random flora', (name, en, zhTW) => {
+  expect(localizeFloraName(name, 'en-US')).toBe(en);
+  expect(localizeFloraName(name, 'zh-TW')).toBe(zhTW);
+  expect(floraData.some(flower => flower.name === name)).toBe(false);
+});

@@ -7,11 +7,54 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { createElevator, ELEVATOR_TIMING } from '../elevator.js';
+import { createElevator, ELEVATOR_TIMING, FLOOR_RIDE_TIMING } from '../elevator.js';
+
+test('動きの設定は乗車中の行き先を変えず、次の乗車から反映する', () => {
+	const lift = createElevator();
+	lift.setReduceMotion(true);
+	lift.request(3);
+	assert.equal(lift.state.phase, 'riding');
+	lift.setReduceMotion(false);
+	lift.loaded();
+	const arrivals = run(lift, 1000).filter(e => e.type === 'arrived');
+	assert.deepEqual(arrivals, [{ type: 'arrived', floor: 3 }]);
+	lift.request(1);
+	assert.equal(lift.state.phase, 'closing');
+});
+
+test('屋上に直接行っても書斎は通過せず、2Fに入る権限は変わらない', () => {
+	for (const reduceMotion of [false, true]) {
+		const lift = createElevator({ reduceMotion });
+		assert.ok(lift.request(3, { upperRole: false }).ok);
+		lift.loaded();
+		const arrivals = run(lift, 5000).filter(e => e.type === 'arrived');
+		assert.deepEqual(arrivals, [{ type: 'arrived', floor: 3 }]);
+		assert.equal(lift.state.lamp, 3);
+		assert.deepEqual(lift.request(2, { upperRole: false }), { ok: false, reason: 'locked' });
+		assert.ok(lift.request(2, { upperRole: true }).ok);
+		lift.failed();
+		run(lift, 5000);
+		assert.equal(lift.state.floor, 3);
+	}
+});
+
+test.each([true, false])('書斎を出た後に権限が消え、屋上の読込が失敗したら1Fへ移る（動きの軽減 %s）', reduceMotion => {
+	const lift = createElevator({ floor: 2, reduceMotion });
+	assert.ok(lift.request(3).ok);
+	lift.roleLost();
+	lift.failed();
+	const events = run(lift, 5000);
+	assert.ok(events.some(e => e.type === 'start' && e.to === 1));
+	lift.loaded();
+	run(lift, 5000);
+	assert.equal(lift.state.floor, 1);
+});
 
 /** ms だけ 1 コマ step ms で進め、出たイベントを順に集める */
-function run(e, ms, step = 16) {
-	const out = [];
+type Elevator = ReturnType<typeof createElevator>;
+type Events = ReturnType<Elevator['update']>;
+function run(e: Elevator, ms: number, step = 16) {
+	const out: Events = [];
 	for (let t = 0; t < ms; t += step) out.push(...e.update(Math.min(step, ms - t)));
 	return out;
 }
@@ -19,7 +62,7 @@ const types = evs => evs.map(v => v.type);
 /** 指定の段に入るまで 1ms ずつ進め、かかった時間を返す */
 function until(e, phase, limit = 20000) {
 	let t = 0;
-	const evs = [];
+	const evs: Events = [];
 	while (e.state.phase !== phase && t < limit) { evs.push(...e.update(1)); t++; }
 	return { t, evs };
 }
@@ -75,7 +118,7 @@ test('the ride takes at least 1400 ms, and the needle waits short of 2 until loa
 	assert.ok(e.state.needle > 1 && e.state.needle < 1.9, `needle mid-ride ${e.state.needle}`);
 	e.update(700); // 閉じてから 1400ms
 	assert.equal(e.state.phase, 'waiting');
-	const seen = [];
+	const seen: number[] = [];
 	for (let i = 0; i < 300; i++) { e.update(16); seen.push(e.state.needle); }
 	assert.ok(Math.min(...seen) >= 1.8 && Math.max(...seen) <= 1.95, `sway ${Math.min(...seen)}..${Math.max(...seen)}`);
 	assert.ok(Math.max(...seen) - Math.min(...seen) > 0.02, 'the needle sways while it waits');
@@ -83,13 +126,13 @@ test('the ride takes at least 1400 ms, and the needle waits short of 2 until loa
 	e.update(8000 - 2600 - 4800 + 1); // start から 8001ms
 	assert.equal(e.state.slowNote, true);
 	e.loaded();
-	const evs = [];
+	const evs: Events = [];
 	evs.push(...e.update(299));
 	assert.ok(e.state.needle < 2);
 	evs.push(...e.update(1));
 	assert.equal(e.state.needle, 2);
 	assert.equal(e.state.slowNote, false);
-	const sink = [];
+	const sink: number[] = [];
 	for (let i = 0; i < 300; i++) { evs.push(...e.update(1)); sink.push(e.state.settle); }
 	assert.ok(Math.abs(Math.max(...sink) - 2) < 0.05, `settle peak ${Math.max(...sink)}`);
 	assert.equal(e.state.settle, 0);
@@ -244,7 +287,7 @@ test('with reduced motion the doors never close and the scene swaps in 300 ms on
 	assert.equal(e.state.slowNote, false);
 	e.loaded();
 	evs = [];
-	const fades = [];
+	const fades: number[] = [];
 	for (let i = 0; i < 300; i++) {
 		const got = e.update(1);
 		evs.push(...got);
@@ -321,4 +364,27 @@ test('two layers on low settings close and open with the same timing', () => {
 	e.loaded();
 	const { t } = until(e, 'idle');
 	assert.equal(t, 1400 + 300 + 300 + 900);
+});
+
+test.each([[4, 1400], [2, 1220]])('UI V の %i 枚扉は準備済みなら %i ms で開き切る', (layers, ms) => {
+	const lift = createElevator({ layers, timing: FLOOR_RIDE_TIMING });
+	assert.ok(lift.request(3).ok);
+	lift.loaded();
+	const events = lift.update(ms - 1);
+	assert.deepEqual(events.filter(e => e.type === 'arrived'), [{ type: 'arrived', floor: 3 }]);
+	assert.equal(lift.blocksInput, true);
+	assert.deepEqual(lift.update(1), [{ type: 'opened', floor: 3 }]);
+	assert.equal(lift.blocksInput, false);
+});
+
+test.each([true, false])('UI V の短い移動でも未準備の景色は出さない（動きの軽減 %s）', reduceMotion => {
+	const lift = createElevator({ reduceMotion, timing: FLOOR_RIDE_TIMING });
+	assert.ok(lift.request(3).ok);
+	assert.deepEqual(lift.update(9000), [{ type: 'start', to: 3 }]);
+	assert.equal(lift.state.floor, 1);
+	assert.equal(lift.blocksInput, true);
+	if (!reduceMotion) assert.deepEqual(lift.state.layers, [1, 1, 1, 1]);
+	lift.loaded();
+	assert.deepEqual(lift.update(reduceMotion ? 300 : 685), [{ type: 'arrived', floor: 3 }, { type: 'opened', floor: 3 }]);
+	assert.equal(lift.blocksInput, false);
 });

@@ -573,7 +573,7 @@ async function toggleFollow() {
 
 function editProfile() {
 	// プロフィール(名前/アイコン/自己紹介)は hataskey 本体の設定に準ずる。
-	os.pageWindow('/settings/profile');
+	os.pageWindow('/settings/account/profile');
 }
 
 const designOpen = ref(false),

@@ -84,6 +84,12 @@ describe('searchSettings', () => {
 		expect(searchSettings('確認 画像と動画')[0]).toMatchObject({ page: { path: 'timeline/media' }, category: { id: 'timeline' } });
 	});
 
+	test('Hataskeyアプリの項目も見つかる', () => {
+		expect(keys('週の始まり')).toContain('week');
+		expect(keys('マスコット').length).toBeGreaterThan(0);
+		expect(keys('mascot').length).toBeGreaterThan(0);
+	});
+
 	test('上限を渡すと、その数まで', () => {
 		expect(keys('表示', 5)).toEqual(keys('表示').slice(0, 5));
 		expect(keys('表示', 5)).toHaveLength(5);
@@ -108,8 +114,11 @@ describe('searchSettings', () => {
 	});
 });
 
-test('どの項目にも、ページの中の場所がある', () => {
-	expect([...settingPlaces.keys()].sort()).toEqual([...settingDefs.keys()].sort());
+/** 保存せず、書き出し・読み込みの確認の中で聞くスイッチ。ページに行が無いので、場所も無い */
+const ASKED_IN_DIALOG = ['impReplies', 'expNoMute', 'expNoIdle'];
+
+test('どの項目にも、ページの中の場所がある（確認の中で聞く 3 つを除く）', () => {
+	expect([...settingPlaces.keys()].sort()).toEqual([...settingDefs.keys()].filter(key => !ASKED_IN_DIALOG.includes(key)).sort());
 	for (const [key, { page, category }] of settingPlaces) {
 		expect(page.path, key).toBe(settingDefs.get(key)!.page);
 		expect(category.pages).toContain(page);

@@ -13,9 +13,10 @@ export function createProbeSchedule({ everyMs = 400 } = {}) {
 	let staleUpTo = 0;
 	return {
 		/** 時間を進める。測る時になったら true（読み取りの途中は false） */
-		update(dtMs) {
+		update(dtMs, canRead = true) {
 			waited = Math.min(everyMs, waited + dtMs);
-			if (busy || waited < everyMs) return false;
+			// 扉が開くまで読み取りを保留し、戻ったコマで測れるよう待ち時間は残す。
+			if (!canRead || busy || waited < everyMs) return false;
 			waited = 0;
 			return true;
 		},

@@ -27,7 +27,8 @@ export type Keys = (
 	'noteCharmDisplay' |
 	'ui_temp' |
 	'ui_setup_completed' |
-	'settingsHub' | // 旗鯖fork: 開発中の新しい設定画面を使うか（管理者だけ。端末ごと）
+	'settingsHub' | // 旗鯖fork: 開発中に管理者が新しい設定画面を使った印。もう読まず、切り替えたときに消す
+	'settingsPrevious' | // 旗鯖fork(2026-12-20): 設定のトップで「以前の設定画面」を出すか（端末ごと。次の版で無くなる）
 	'bootloaderLocales' |
 	'theme' |
 	'themeId' |
@@ -108,11 +109,17 @@ export type Keys = (
 	`channelLastReadedAt:${string}` |
 	`idbfallback::${string}` |
 	'neverShowNoteEditInfo' |
-	'showPushNotificationDialog'
+	'showPushNotificationDialog' |
+	'themeMoved' | // 旗鯖fork: テーマの引き継ぎの印の控え（アカウントの id 付き。theme/theme-moved.ts）
+	'hataLookVars' | // 旗鯖fork: 起動の最初に <html> に書く --hl-*（引き継いだアカウントごと。theme.ts の applyTheme が書く）
+	'themeMoveDraft' | // 旗鯖fork: テーマの引き継ぎのウィザードで選んだ内容と段（アカウントの id 付き。続きから再開する。pages/settings-hub/panels/theme-move-steps.ts）
+	'themeMakeDraft' | // 旗鯖fork(2026-12-19): テーマのカスタマイズの下書き（アカウントの id 付き。pages/settings-hub/panels/theme-make-draft.ts）
+	'themeMoveNoticeFolded' // 旗鯖fork: 設定のホームのテーマの統合の案内を小さくしたか（pages/settings-hub/HubHome.vue）
 	| `hataFormDrafts:${string}` // 旗鯖fork: HataFeed/Hatady 独自フォームの端末・アカウント別下書き
 	| `hataskAkatsukiUsage:${string}` // 暁ホームのツール利用頻度（端末・アカウント別）
 	| `hatagoes:${'state' | 'create' | 'scroll'}:${string}` // HataGoes の端末・アカウント別画面キャッシュ
 	| `hataUiV:${string}` // Hataskey UI V が端末に覚える値（ui/virtual/data/prefs.ts の vStorage が頭を付ける）
+	| `hataUiCHighlight:${string}` // この端末で表示した機能ごとの開始時刻
 );
 
 // セッション毎に廃棄されるLocalStorage代替（セーフモードなどで使用できそう）

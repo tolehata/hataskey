@@ -183,7 +183,8 @@ async function onClick() {
 }
 
 function editProfile() {
-	router.push('/settings/profile');
+	// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+	router.pushByPath('/settings/account/profile');
 }
 
 onMounted(() => {

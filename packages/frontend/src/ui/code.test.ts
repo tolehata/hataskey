@@ -12,6 +12,8 @@ import { mainRouter } from '@/router.js';
 import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
 import { editWorkspace, layoutError, workspace } from './chat/workspace.js';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import { rightWidgetsCollapsed, setRightWidgetsCollapsed } from '@/utility/hatasaba-device-prefs.js';
 
 const { access, post, postDirect, openInstanceMenu, openRoute, popupMenu, update, rename, remove } = vi.hoisted(() => ({
 	access: { isAdmin: false, isModerator: false, id: 'me', username: 'sora', policies: { canUseHatabo: true, chatAvailability: 'available' } },
@@ -30,7 +32,31 @@ vi.mock('@/i18n.js', async () => {
 	const { I18n } = await import('@@/js/i18n.js');
 	return { i18n: new I18n(load(readFileSync(resolve(process.cwd(), '../../locales/ja-JP.yml'), 'utf8')) as Locale, true) };
 });
-vi.mock('@/os.js', () => ({ post, postDirect, popupMenu }));
+const linked = vi.hoisted(() => ({
+	refresh: vi.fn(), compose: vi.fn(), release: vi.fn(), closeExternal: vi.fn(), registerPostFormInterceptor: vi.fn(),
+}));
+vi.mock('@/os.js', () => ({ post, postDirect, popupMenu, registerPostFormInterceptor: linked.registerPostFormInterceptor }));
+vi.mock('@/utility/concrnt/runtime.js', () => ({ concrntState: { connection: { ccid: 'test' }, settings: { enabled: true } } }));
+vi.mock('@/components/MkExternalTimeline.vue', async () => {
+	const { defineComponent, h, onUnmounted } = await import('vue');
+	return { __esModule: true, default: defineComponent({
+		props: ['src', 'host', 'token', 'simpleUi', 'hataskeyUi', 'sound'],
+		setup(props, { expose }) {
+			onUnmounted(linked.closeExternal);
+			expose({ reloadTimeline: linked.refresh });
+			return () => h('div', { id: 'external' }, [props.src, ' ', props.host]);
+		},
+	}) };
+});
+vi.mock('@/components/concrnt/ConcrntTimeline.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { __esModule: true, default: defineComponent({
+		setup(_, { expose }) {
+			expose({ reloadTimeline: linked.refresh, focusComposer: linked.compose });
+			return () => h('div', { id: 'concrnt' });
+		},
+	}) };
+});
 vi.mock('@/accounts.js', () => ({ getAccountMenu: async () => [] }));
 vi.mock('@/navbar.js', () => ({ navbarItemDef: { notifications: { to: '/my/notifications' }, drive: { to: '/my/drive' } } }));
 vi.mock('@/page.js', () => ({ provideReactiveMetadata: vi.fn(), provideMetadataReceiver: vi.fn() }));
@@ -44,13 +70,27 @@ vi.mock('@/router.js', async () => {
 		currentRoute.value = { path: path.replace(/\/chat\/user\/[^/?]+/, '/chat/user/:userId') };
 	} } };
 });
-vi.mock('@/preferences.js', () => ({ prefer: { s: { 'simpleUi.hideBotsInTimeline': true } } }));
+vi.mock('@/preferences.js', async () => {
+	const { ref } = await import('vue');
+	const s = {
+		'simpleUi.hideBotsInTimeline': true, 'hataConsent.externalTl': true,
+		'external.enabled': true, 'external.host': 'linked.example.test', 'external.token': 'token-fixture',
+		'external.userId': '12', 'external.username': 'name', 'external.avatarUrl': null, 'external.enableOHTL': true, 'external.enableOLTL': true,
+	};
+	return { prefer: { s, r: Object.fromEntries(Object.entries(s).map(([key, value]) => [key, ref(value)])) } };
+});
 vi.mock('@/store.js', () => ({ store: { s: { tl: { filter: {} } } } }));
 vi.mock('@/utility/ios-viewport-recovery.js', () => ({ attachIOSViewportRecovery: () => vi.fn() }));
 vi.mock('@/utility/hatask-recap-status.js', () => ({ hataskRecapScreenVisible: () => false, loadHataskRecapStatus: vi.fn() }));
 vi.mock('@/utility/hatask-recap-open.js', () => ({ openHataskRecap: vi.fn() }));
 vi.mock('@/components/MkLaunchPad.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/components/hataskey3/Hk3RightPane.vue', () => ({ default: () => h('div', { id: 'widgets' }) }));
+vi.mock('@/components/hataskey3/Hk3RightPane.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({
+		props: { mobile: Boolean, collapsible: Boolean, collapsed: Boolean }, emits: ['toggleCollapse'],
+		setup: (props, { emit }) => () => h('div', { id: 'widgets', 'data-can-collapse': props.collapsible, 'data-closed': props.collapsed, onClick: () => emit('toggleCollapse') }),
+	}) };
+});
 vi.mock('@/components/MkModalWindow.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({
@@ -115,7 +155,7 @@ vi.mock('./chat/workspace.js', async () => {
 	const { importChatLayout, visibleItems } = await import('./chat/layout-model.js');
 	const layout = ref(importChatLayout([{ id: 'notifications' }, { id: 'drive' }], [{ id: 'home' }, { id: 'local' }], false, false));
 	return {
-		workspace: layout, themeVars: ref({}), chatTheme: ref('night'), motion: ref(false), themeSaving: ref(false), saveTheme: vi.fn(),
+		workspace: layout, themeVars: ref({}), chatTheme: ref('night'), chatLook: ref('night'), motion: ref(false), themeSaving: ref(false), saveTheme: vi.fn(),
 		layoutError: ref(''), ensureWorkspace: vi.fn(), label: (item: { id: string; name?: string }) => item.id === 'hatabo' ? 'HATabo' : item.name || item.id,
 		icon: () => 'ti', updateItem: update, editWorkspace: vi.fn((callback: (value: typeof layout.value) => void) => callback(layout.value)),
 		timelineItems: computed(() => visibleItems(layout.value.timelines)), threadItems: computed(() => visibleItems(layout.value.threads)),
@@ -162,6 +202,7 @@ async function mount(width = 1300) {
 beforeEach(() => {
 	previousWidth = window.innerWidth;
 	vi.clearAllMocks();
+	linked.registerPostFormInterceptor.mockReturnValue(linked.release);
 	openRoute.mockImplementation(({ menuId }, _event, go) => {
 		if (menuId === 'hatabo') go('/hatabo');
 	});
@@ -181,6 +222,56 @@ afterEach(() => {
 });
 
 describe('UI Cのサイドメニューと切り替え', () => {
+	it('連携先は専用の画面・更新・新規投稿を使い、ローカルのノートや返信先と混ぜない', async () => {
+		await mount();
+		for (const id of ['ohtl', 'oltl', 'ctl']) {
+			button(id)!.click();
+			await vi.waitFor(() => {
+				if (id === 'ctl') expect(root.querySelector('#concrnt')).not.toBeNull();
+				else expect(root.querySelector('#external')?.textContent).toBe(id + ' linked.example.test');
+			});
+			expect(root.querySelector('#timeline')).toBeNull();
+			expect(button(id)!.getAttribute('aria-current')).toBe('page');
+			const intercept = linked.registerPostFormInterceptor.mock.calls.at(-1)![0];
+			expect(intercept({ reply: { id: 'local' } })).toBe(false);
+			expect(intercept({})).toBe(true);
+			button(i18n.ts._hata._uiC.refresh)!.click();
+			if (id === 'ctl') {
+				expect(root.querySelector('#external')).toBeNull();
+				expect(linked.compose).toHaveBeenCalledOnce();
+			} else {
+				expect(root.innerHTML).not.toContain('token-fixture');
+				expect(postDirect).toHaveBeenCalledWith({ initialUseExternalAccount: true });
+			}
+		}
+		button('home')!.click();
+		await nextTick();
+		expect(root.querySelector('#concrnt')).toBeNull();
+		expect(root.querySelector('#timeline')).not.toBeNull();
+		expect(linked.refresh).toHaveBeenCalledTimes(3);
+		expect(linked.release).toHaveBeenCalledTimes(3);
+		expect(postDirect).toHaveBeenCalledTimes(2);
+	});
+
+	it('連携先や認証情報を変更したら、以前の購読を破棄して再接続する', async () => {
+		await mount();
+		button('ohtl')!.click();
+		await vi.waitFor(() => expect(root.querySelector('#external')).not.toBeNull());
+		const host = prefer.r['external.host'];
+		const token = prefer.r['external.token'];
+		try {
+			token.value = 'new-fixture';
+			await vi.waitFor(() => expect(linked.closeExternal).toHaveBeenCalledOnce());
+			expect(root.innerHTML).not.toContain('new-fixture');
+			host.value = 'other.example.test';
+			await vi.waitFor(() => expect(root.querySelector('#external')?.textContent).toBe('ohtl other.example.test'));
+			expect(linked.closeExternal).toHaveBeenCalledTimes(2);
+		} finally {
+			host.value = prefer.s['external.host'];
+			token.value = prefer.s['external.token'];
+		}
+	});
+
 	it('タイムライン、機能、スレッドの順で独立して開閉できる', async () => {
 		await mount();
 		const sections = Array.from(root.querySelectorAll('nav section'));
@@ -545,6 +636,48 @@ describe('UI Cのサイドメニューと切り替え', () => {
 		await nextTick();
 		await nextTick();
 		expect(window.document.activeElement).toBe(collapse);
+	});
+
+	it('右のウィジェットの開閉は Hataskey UI と同じ設定に残し、HataGoes では閉じて始める', async () => {
+		setRightWidgetsCollapsed(false);
+		try {
+			await mount();
+			const closed = () => root.querySelector<HTMLElement>('#widgets')!.dataset.closed;
+			expect(closed()).toBe('false');
+			click('#widgets');
+			await nextTick();
+			expect(closed()).toBe('true');
+			expect(rightWidgetsCollapsed.value).toBe(true);
+			click('#widgets');
+			mainRouter.pushByPath('/hatagoes');
+			await nextTick();
+			expect(closed()).toBe('true');
+			click('#widgets');
+			await nextTick();
+			expect(closed()).toBe('false');
+			click('#widgets');
+			await nextTick();
+			expect(rightWidgetsCollapsed.value).toBe(false);
+			mainRouter.pushByPath('/');
+			await nextTick();
+			expect(closed()).toBe('false');
+		} finally {
+			setRightWidgetsCollapsed(false);
+		}
+	});
+
+	it('小さい画面の引き出しは、広い画面で閉じていても中身を出す', async () => {
+		setRightWidgetsCollapsed(true);
+		try {
+			await mount(360);
+			button(i18n.ts._hata._uiC.showWidgets)!.click();
+			await nextTick();
+			const pane = root.querySelector<HTMLElement>('#widgets')!;
+			expect(pane.dataset.canCollapse).toBe('false');
+			expect(pane.dataset.closed).toBe('false');
+		} finally {
+			setRightWidgetsCollapsed(false);
+		}
 	});
 
 	it('小さい画面では左右のメニューを同時に表示せず、Escで閉じてフォーカスを戻す', async () => {

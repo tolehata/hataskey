@@ -228,41 +228,51 @@ import { definePage } from '@/page.js';
 import { prefer } from '@/preferences.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { checkDragDataType, getDragData, getPlainDragData, setDragData, setPlainDragData } from '@/drag-and-drop.js';
+// 旗鯖fork(2026-12-19): 引き継いだアカウントでは Hataskey のテーマだけを出し、選んだテーマは入口（theme-entry.ts）を通して保存する
+import { admitTheme, builtinThemeChoices, commitSchemeTheme, listedThemes } from '@/theme/theme-entry.js';
+import { builtinDefaultTheme } from '@/theme/theme-defaults.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
-const installedThemes = getThemesRef();
-const builtinThemes = getBuiltinThemesRef();
+const savedThemes = getThemesRef();
+const misskeyBuiltinThemes = getBuiltinThemesRef();
+const installedThemes = computed(() => listedThemes(savedThemes.value)); // 旗鯖fork(2026-12-19)
+const builtinThemes = computed(() => builtinThemeChoices(misskeyBuiltinThemes.value)); // 旗鯖fork(2026-12-19)
+// 旗鯖fork(2026-12-19): サーバーの既定のテーマも、引き継いだアカウントでは変換して出す
+const instanceTheme = (code: string | null): Theme | null => code ? admitTheme(JSON5.parse(code)) : null;
 
-const instanceDarkTheme = computed<Theme | null>(() => instance.defaultDarkTheme ? JSON5.parse(instance.defaultDarkTheme) : null);
+const instanceDarkTheme = computed<Theme | null>(() => instanceTheme(instance.defaultDarkTheme));
 const installedDarkThemes = computed(() => installedThemes.value.filter(t => t.base === 'dark' || t.kind === 'dark'));
 const builtinDarkThemes = computed(() => builtinThemes.value.filter(t => t.base === 'dark' || t.kind === 'dark'));
-const instanceLightTheme = computed<Theme | null>(() => instance.defaultLightTheme ? JSON5.parse(instance.defaultLightTheme) : null);
+const instanceLightTheme = computed<Theme | null>(() => instanceTheme(instance.defaultLightTheme));
 const installedLightThemes = computed(() => installedThemes.value.filter(t => t.base === 'light' || t.kind === 'light'));
 const builtinLightThemes = computed(() => builtinThemes.value.filter(t => t.base === 'light' || t.kind === 'light'));
 const themes = computed(() => uniqueBy([instanceDarkTheme.value, instanceLightTheme.value, ...builtinThemes.value, ...installedThemes.value].filter(x => x != null), theme => theme.id));
 
 const darkTheme = prefer.r.darkTheme;
-const darkThemeName = computed(() => darkTheme.value?.name ?? defaultDarkTheme.name);
+// 旗鯖fork(2026-12-19): 引き継いだアカウントの既定は Hataskey の組み込み
+const fallbackTheme = (scheme: 'light' | 'dark') => themeMoved.value ? builtinDefaultTheme(scheme, true) : (scheme === 'light' ? defaultLightTheme : defaultDarkTheme);
+const darkThemeName = computed(() => darkTheme.value?.name ?? fallbackTheme('dark').name);
 const darkThemeId = computed({
 	get() {
-		return darkTheme.value ? darkTheme.value.id : defaultDarkTheme.id;
+		return darkTheme.value ? darkTheme.value.id : fallbackTheme('dark').id;
 	},
 	set(id) {
 		const t = themes.value.find(x => x.id === id);
 		if (t) { // テーマエディタでテーマを作成したときなどは、themesに反映されないため undefined になる
-			prefer.commit('darkTheme', t);
+			commitSchemeTheme('dark', t); // 旗鯖fork(2026-12-19)
 		}
 	},
 });
 const lightTheme = prefer.r.lightTheme;
-const lightThemeName = computed(() => lightTheme.value?.name ?? defaultLightTheme.name);
+const lightThemeName = computed(() => lightTheme.value?.name ?? fallbackTheme('light').name);
 const lightThemeId = computed({
 	get() {
-		return lightTheme.value ? lightTheme.value.id : defaultLightTheme.id;
+		return lightTheme.value ? lightTheme.value.id : fallbackTheme('light').id;
 	},
 	set(id) {
 		const t = themes.value.find(x => x.id === id);
 		if (t) { // テーマエディタでテーマを作成したときなどは、themesに反映されないため undefined になる
-			prefer.commit('lightTheme', t);
+			commitSchemeTheme('light', t); // 旗鯖fork(2026-12-19)
 		}
 	},
 });

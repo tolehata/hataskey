@@ -16,8 +16,8 @@ const user = (id: string, lastActiveDate: Date | null, extra: Partial<U> = {}): 
 
 function fixture(opts: {
 	users: U[];
-	places?: Record<string, { floor: 1 | 2; roomId: string }>;
-	myPlace?: { floor: 1 | 2; roomId: string; hidden: boolean } | null;
+	places?: Record<string, { floor: 1 | 2 | 3; roomId: string }>;
+	myPlace?: { floor: 1 | 2 | 3; roomId: string; hidden: boolean } | null;
 	blocking?: string[];
 	blocked?: string[];
 	hidden?: string[];
@@ -59,6 +59,15 @@ describe('hata/ui-v/online-users', () => {
 			myPlace: { floor: 1, roomId: 'r1', hidden: false },
 		});
 		await expect(f.run()).resolves.toEqual([['a', 'hataskey'], ['b', 'other-fire'], ['c', 'upper'], ['d', 'upper'], ['e', 'hataskey']]);
+	});
+
+	test('rooftop visitors are grouped by room independently of the lounge and study', async () => {
+		const users = [user('a', recent(1)), user('b', recent(2)), user('c', recent(3))];
+		const places = { a: { floor: 3, roomId: 'r3' }, b: { floor: 3, roomId: 'r4' }, c: { floor: 1, roomId: 'r1' } } as const;
+		const roof = fixture({ users, places, myPlace: { floor: 3, roomId: 'r3', hidden: false } });
+		const lounge = fixture({ users, places, myPlace: { floor: 1, roomId: 'r1', hidden: false } });
+		await expect(roof.run()).resolves.toEqual([['b', 'other-roof'], ['c', 'lounge']]);
+		await expect(lounge.run()).resolves.toEqual([['a', 'roof'], ['b', 'roof']]);
 	});
 
 	test('caller on 2F sees 1F people as lounge and 2F people in other rooms as other-study', async () => {

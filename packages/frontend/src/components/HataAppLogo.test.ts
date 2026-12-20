@@ -91,6 +91,15 @@ test.each([false, true])('initial loading takes priority over startup in bare=%s
 	expect(tile?.querySelector('[class*=startWave]')).toBeNull();
 });
 
+test.each([false, true])('HATabo draws a flag with two eyes and a mouth in bare=%s mode', (bare) => {
+	const root = mount(() => h(HataAppLogo, { app: 'hatabo', bare, size: 16 }));
+	const tile = root.querySelector<HTMLElement>('[data-app=hatabo]');
+	const cut = bare ? '#000000' : '#ffffff';
+	expect(tile?.querySelectorAll(`rect[rx="4"][fill="${cut}"]`)).toHaveLength(2);
+	expect(tile?.querySelectorAll(`path[stroke="${cut}"]`)).toHaveLength(1);
+	expect(tile?.querySelector('circle')).toBeNull();
+});
+
 test('the loading wrapper exposes status while active and keeps the logo decorative', async () => {
 	const loading = ref(true);
 	const root = mount(() => h(HataAppLoading, { app: 'hatady', loading: loading.value, label: '同期中' }));
@@ -100,4 +109,17 @@ test('the loading wrapper exposes status while active and keeps the logo decorat
 	await nextTick();
 	expect(root.querySelector('[role=status]')).toBeNull();
 	expect(root.querySelector('[class*=loadShape]')).toBeNull();
+});
+
+test('Hataskey is the flag-shaped key, and HATabo is the flag with a face', () => {
+	const root = mount(() => h('div', [h(HataAppLogo, { app: 'hataskey', size: 22 }), h(HataAppLogo, { app: 'hatabo', size: 22 })]));
+	const key = root.querySelector('[data-app=hataskey] svg')!;
+	// 鍵の輪と、そのまま旗になる軸。ほかのアプリの竿（rect）は無い
+	expect(key.querySelector('circle')).not.toBeNull();
+	expect(key.querySelectorAll('path')).toHaveLength(2);
+	expect(key.querySelector('rect')).toBeNull();
+	const face = root.querySelector('[data-app=hatabo] svg')!;
+	// 竿と、顔の形の旗に 2 つの目と口
+	expect(face.querySelectorAll('rect')).toHaveLength(3);
+	expect(face.querySelectorAll('path')).toHaveLength(2);
 });

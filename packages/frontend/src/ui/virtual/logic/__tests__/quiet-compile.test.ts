@@ -5,12 +5,12 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { compileQuietly, compilePassQuietly } from '../quiet-compile.js';
+import { compileQuietly, compilePassQuietly, createCompileQueue } from '../quiet-compile.js';
 
 // three の Nodes と同じく、updateBefore は原型（prototype）の上の関数
 class FakeNodes {
-	constructor() { this.passes = 0; }
-	updateBefore() { this.passes++; }
+	passes = 0;
+	updateBefore(_object: unknown) { this.passes++; }
 }
 const fakeRenderer = () => ({ _nodes: new FakeNodes() });
 
@@ -52,10 +52,14 @@ test('a renderer without the node manager just makes the call', () => {
 function targetRenderer() {
 	const r = {
 		_nodes: new FakeNodes(),
-		rt: 'screen', mrt: null, seen: null,
-		getRenderTarget() { return this.rt; }, setRenderTarget(v) { this.rt = v; },
-		getMRT() { return this.mrt; }, setMRT(v) { this.mrt = v; },
-		compileAsync(scene, camera) { this.seen = { rt: this.rt, mrt: this.mrt, scene, camera }; this._nodes.updateBefore({}); return new Promise(() => {}); },
+		rt: 'screen' as unknown, mrt: null as unknown, seen: null as { rt: unknown; mrt: unknown; scene: unknown; camera: unknown } | null,
+		getRenderTarget() { return this.rt; }, setRenderTarget(v: unknown) { this.rt = v; },
+		getMRT() { return this.mrt; }, setMRT(v: unknown) { this.mrt = v; },
+		compileAsync(scene: unknown, camera: unknown) {
+			this.seen = { rt: this.rt, mrt: this.mrt, scene, camera };
+			this._nodes.updateBefore({});
+			return new Promise<void>(() => {});
+		},
 	};
 	return r;
 }
@@ -81,4 +85,20 @@ test('the screen target comes back even when the pass compile throws', () => {
 	assert.throws(() => compilePassQuietly(r, fakePass), /lost/);
 	assert.equal(r.rt, 'screen');
 	assert.equal(r.mrt, null);
+});
+
+test('分割準備は途中のエラーを受け取り、残りの処理も完了してから失敗を伝える', async () => {
+	const queue = createCompileQueue();
+	const error = new Error('pipeline failed');
+	let resolve = () => {};
+	queue.add(Promise.reject(error));
+	await Promise.resolve();
+	queue.add(new Promise<void>(done => { resolve = done; }));
+	let finished = false;
+	const checked = assert.rejects(queue.finish(), error).then(() => { finished = true; });
+	await Promise.resolve();
+	assert.equal(finished, false);
+	resolve();
+	await checked;
+	assert.ok(finished);
 });

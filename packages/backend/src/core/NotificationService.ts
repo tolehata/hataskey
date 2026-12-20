@@ -23,6 +23,8 @@ import type { Config } from '@/config.js';
 import { UserListService } from '@/core/UserListService.js';
 import { FilterUnionByProperty, groupedNotificationTypes, obsoleteNotificationTypes } from '@/types.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
+import type { NotificationEmailType } from '@/misc/notification-email-digest.js'; // 旗鯖fork: 通知のメールのため
+import type { Packed } from '@/misc/json-schema.js'; // 旗鯖fork: 通知のメールのため
 // import { escapeHtml } from '@/misc/escape-html.js';
 
 // Keep the stream write and its deduplication marker atomic. Delivery after the
@@ -416,6 +418,28 @@ export class NotificationService implements OnApplicationShutdown {
 	public async getUnreadNotificationBrands(userId: string): Promise<Map<string, Exclude<NotificationBrand, 'all'>>> {
 		const unread = await this.collectUnreadNotifications(userId);
 		return new Map(unread.map(notification => [notification.id, notificationBrand(notification)]));
+	}
+
+	/**
+	 * 旗鯖fork: 通知のメールのため。
+	 * 未読の通知のうち、種類が types にあり since < createdAt <= until のものだけを詰めて返す（新しい順）。
+	 * 未読でない物・範囲の外の物・種類の外の物は packMany に渡さない。
+	 */
+	@bindThis
+	public async getUnreadNotificationsForEmail(
+		userId: string,
+		range: { since: number; until: number; types: readonly NotificationEmailType[] },
+	): Promise<Packed<'Notification'>[]> {
+		if (range.types.length === 0) return [];
+		const types = new Set<string>(range.types);
+		const unread = (await this.collectUnreadNotifications(userId)).filter(notification => {
+			if (!types.has(notification.type)) return false;
+			const createdAt = Date.parse(notification.createdAt);
+			return range.since < createdAt && createdAt <= range.until;
+		});
+		if (unread.length === 0) return [];
+		// packMany は型の宣言が MiNotification[] だが、実際には詰めた通知（Packed）を返す。
+		return await this.notificationEntityService.packMany(unread, userId) as unknown as Packed<'Notification'>[];
 	}
 
 	/** 通知タイムラインのうち未読のもの（既読の目印・1件ずつの既読・各アプリ側の既読で判定）。 */

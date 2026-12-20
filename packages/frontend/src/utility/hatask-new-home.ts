@@ -27,7 +27,9 @@ export type HataskNewHomeActions = {
 	openEvent: (id: string) => void;
 	createEvent: () => void;
 	completeTodo: (id: string, done: boolean) => Promise<void>;
+	skipTodo?: (id: string) => Promise<void>;
 	undo: () => Promise<void>;
+	undoSkip?: () => Promise<void>;
 	addTodo: (text: string, folder: string | null) => Promise<void>;
 	answerRsvp: (eventId: string, status: 'going' | 'maybe' | 'declined') => Promise<void>;
 	recordMood: (level: HataMoodLevel, note: string) => Promise<void>;
@@ -39,7 +41,7 @@ export type HataskNewHomeActions = {
 };
 
 export type HtnEvent = { id: string; title: string; date: string; dateEnd?: string; timeStart?: string; timeEnd?: string; allDay?: boolean; archivedAt?: string | null };
-export type HtnTodo = { id: string; text: string; done: boolean; due?: string; time?: string; folder?: string; priority?: string; subtasks?: readonly { done: boolean }[]; doneAt?: string; archivedAt?: string | null; position?: number };
+export type HtnTodo = { id: string; text: string; done: boolean; due?: string; time?: string; folder?: string; priority?: string; subtasks?: readonly { done: boolean }[]; recurrence?: { frequency?: string }; doneAt?: string; archivedAt?: string | null; position?: number };
 export type HtnFolder = { id: string; name: string; color?: string; position?: number; archivedAt?: string | null };
 export type HtnMood = { date: string; time?: string; level: number };
 export type HtnMeal = { date: string; time?: string; slot?: string; note?: string; level?: string };
@@ -225,7 +227,7 @@ export function htnFolderChips(todos: readonly HtnTodo[], folders: readonly HtnF
 	];
 }
 
-export type HtnTodoRow = { id: string; title: string; due: string; overdue: boolean; done: boolean; flag: boolean; sub: string; folderLabel: string; folderColor: string | null };
+export type HtnTodoRow = { id: string; title: string; due: string; overdue: boolean; done: boolean; canSkip: boolean; flag: boolean; sub: string; folderLabel: string; folderColor: string | null };
 export type HtnTodoSection = { id: 'today' | 'upcoming' | 'done'; title: 'TODAY' | 'UPCOMING' | 'DONE'; items: HtnTodoRow[] };
 
 function todoOrder(a: HtnTodo, b: HtnTodo): number {
@@ -254,6 +256,7 @@ export function htnTodoSections(todos: readonly HtnTodo[], folders: readonly Htn
 			due: htnDueLabel(todo, today),
 			overdue: !todo.done && !!todo.due && todo.due < today,
 			done: todo.done,
+			canSkip: !todo.done && !todo.archivedAt && (todo.recurrence?.frequency ?? 'none') !== 'none',
 			flag: !todo.done && todo.priority === 'high',
 			sub: subs.length ? `${subs.filter(s => s.done).length}/${subs.length}` : '',
 			folderLabel: (todo.folder && names.get(todo.folder)) || '',
@@ -348,10 +351,10 @@ export function htnQuakeBand(quakes: readonly any[], tsunami: readonly any[] = [
 
 /** アプリの一覧（キャンバスの Hatask App / Hataskey App と、既存の HataskAkatsukiApps の並び）。 */
 export const HTN_HATASK_APPS = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'settings'] as const;
-export const HTN_TOOL_APPS = ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings'] as const;
+export const HTN_TOOL_APPS = ['hatabo', 'feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings'] as const;
 
-export function htnToolApps(options: { canAccessHataFeed: boolean; canUseMascot: boolean; embedded: boolean }): string[] {
-	return HTN_TOOL_APPS.filter(id => (id !== 'feed' || options.canAccessHataFeed) && (id !== 'mascot' || options.canUseMascot) && (!options.embedded || (id !== 'games' && id !== 'hatasettings')));
+export function htnToolApps(options: { canUseHatabo: boolean; canAccessHataFeed: boolean; canUseMascot: boolean; embedded: boolean }): string[] {
+	return HTN_TOOL_APPS.filter(id => (id !== 'hatabo' || options.canUseHatabo) && (id !== 'feed' || options.canAccessHataFeed) && (id !== 'mascot' || options.canUseMascot) && (!options.embedded || (id !== 'games' && id !== 'hatasettings')));
 }
 
 export type HtnRecipe = { id: string; title: string; minutes: number | null; owner: string };

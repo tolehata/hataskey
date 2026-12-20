@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 	pushByPath: vi.fn(),
 	setItem: vi.fn(),
 	closed: undefined as (() => void) | undefined,
+	// Happy DOM は字を組まないので、説明の高さと 1 行の高さは試しから決める
+	metrics: vi.fn(() => ({ fullHeight: 20, lineHeight: 24 })),
 	data: undefined as unknown as {
 		notes: Ref<WelcomePublicNote[]>;
 		status: Ref<'loading' | 'ready' | 'empty' | 'error' | 'disabled'>;
@@ -50,6 +52,10 @@ vi.mock('@/utility/scoped-popup-theme.js', () => ({ useScopedPopupTheme: (dark: 
 vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { impressum: '運営者情報', termsOfService: '利用規約', privacyPolicy: 'プライバシーポリシー' } } }))().i18n));
 vi.mock('@/utility/welcome-public-notes.js', () => ({ publicAssetUrl: (value: unknown) => typeof value === 'string' ? value : null }));
 vi.mock('@/utility/sanitize-server-description.js', () => ({ sanitizeServerDescription: (value: string) => value }));
+vi.mock('./welcome-server-description.js', async importOriginal => ({
+	...await importOriginal<typeof import('./welcome-server-description.js')>(),
+	readDescriptionMetrics: mocks.metrics,
+}));
 vi.mock('@/components/MkSigninDialog.vue', () => ({ default: { name: 'ExistingSigninDialog', render: () => null } }));
 vi.mock('@/components/MkSignupBranchDialog.vue', () => ({ default: { name: 'ExistingSignupDialog', render: () => null } }));
 vi.mock('./WelcomeNote.vue', async () => {
@@ -73,7 +79,7 @@ vi.mock('./WelcomeAppPage.vue', async () => {
 	}) };
 });
 
-const instance = productionInstance as unknown as { registrationClosed: boolean; disableRegistration: boolean; tosUrl: string | null; privacyPolicyUrl: string | null; impressumUrl: string | null };
+const instance = productionInstance as unknown as { description: string; registrationClosed: boolean; disableRegistration: boolean; tosUrl: string | null; privacyPolicyUrl: string | null; impressumUrl: string | null };
 const animationPreference = prefer.r.animation as Ref<boolean>;
 const observers: TestResizeObserver[] = [];
 class TestResizeObserver implements ResizeObserver {
@@ -149,6 +155,8 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	width = 1280; frameId = 0; frames = new Map(); observers.length = 0; controllers.length = 0;
 	instance.registrationClosed = false; instance.disableRegistration = false;
+	instance.description = 'テスト用のサーバーです。';
+	mocks.metrics.mockImplementation(() => ({ fullHeight: 20, lineHeight: 24 }));
 	animationPreference.value = true;
 	instance.tosUrl = null; instance.privacyPolicyUrl = null; instance.impressumUrl = null;
 	mocks.closed = undefined;
@@ -249,6 +257,45 @@ describe('welcome entrance integration', () => {
 		expect(summary.inert).toBe(true);
 		expect(summary.getAttribute('aria-hidden')).toBe('true');
 		expect(summary.textContent).toContain('サーバー人数');
+	});
+
+	// 利用者の指摘: ログイン画面で、長いサーバーの説明が途中で途切れて続きが読めない
+	test('folds a long mobile server description and opens it with the introduction', async () => {
+		mocks.metrics.mockImplementation(() => ({ fullHeight: 240, lineHeight: 24 }));
+		const page = await mount(390);
+		const trigger = button(page.root, 'サーバー紹介');
+		const description = trigger.querySelector<HTMLElement>('[data-server-description]')!;
+		expect(description.textContent).toBe('テスト用のサーバーです。');
+		// 既定は縮めておき、紹介のボタンが展開のボタンを兼ねる（ボタンの中にボタンは置かない）
+		expect(description.dataset.collapsible).toBe('true');
+		expect(description.dataset.expanded).toBe('false');
+		expect(description.querySelector('button')).toBeNull();
+		const text = description.querySelector<HTMLElement>('.peek-description-text')!;
+		expect(trigger.getAttribute('aria-describedby')).toBe(text.id);
+		trigger.click(); await flush();
+		expect(description.dataset.expanded).toBe('true');
+		trigger.click(); await flush();
+		expect(description.dataset.expanded).toBe('false');
+	});
+
+	test('folds a long desktop server description behind its own toggle', async () => {
+		mocks.metrics.mockImplementation(() => ({ fullHeight: 480, lineHeight: 24 }));
+		const page = await mount(1280);
+		const description = page.root.querySelector<HTMLElement>('.peek-server-card [data-server-description]')!;
+		expect(description.dataset.collapsible).toBe('true');
+		expect(description.dataset.expanded).toBe('false');
+		button(description, 'もっと見る').click(); await flush();
+		expect(description.dataset.expanded).toBe('true');
+		button(description, '閉じる').click(); await flush();
+		expect(description.dataset.expanded).toBe('false');
+	});
+
+	test.each([390, 1280])('keeps a short server description whole without a toggle at %ipx', async initialWidth => {
+		const page = await mount(initialWidth);
+		const description = page.root.querySelector<HTMLElement>('[data-server-description]')!;
+		expect(description.textContent).toBe('テスト用のサーバーです。');
+		expect(description.dataset.collapsible).toBe('false');
+		expect(description.querySelector('button')).toBeNull();
 	});
 
 	test.each([390, 1280])('starts animated independently of OS/global settings and keeps playback local at %ipx', async initialWidth => {

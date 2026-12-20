@@ -27,6 +27,13 @@ export const paramDef = {
 				canCreateFavoriteSubfolders: { type: 'boolean' },
 				canUseNoteCharm: { type: 'boolean' },
 				canAutoRenote: { type: 'boolean' },
+				// 旗鯖fork: 通知のメールのため
+				emailNotifyMention: { type: 'boolean' },
+				emailNotifyReply: { type: 'boolean' },
+				emailNotifyQuote: { type: 'boolean' },
+				emailNotifyFollow: { type: 'boolean' },
+				emailNotifyFollowRequest: { type: 'boolean' },
+				emailNotifyGroupInvited: { type: 'boolean' },
 				canUseUiC: { type: 'boolean' },
 				canUseHatabo: { type: 'boolean' },
 				hataboLimit: { type: 'integer', minimum: 0, maximum: 9999 },

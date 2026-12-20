@@ -5,6 +5,7 @@ import { DI } from '@/di-symbols.js';
 import type { NotesRepository, UtageSessionsRepository } from '@/models/_.js';
 import { MiNote } from '@/models/Note.js';
 import { MiUser } from '@/models/User.js';
+import { MiUserProfile } from '@/models/UserProfile.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
 import { MiUtageSession } from '@/models/UtageSession.js';
 import { IdService } from '@/core/IdService.js';
@@ -12,7 +13,7 @@ import { QueueService } from '@/core/QueueService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { AchievementService } from '@/core/AchievementService.js';
 import { USER_ONLINE_THRESHOLD } from '@/const.js';
-import { isUtageEligible } from '@/misc/utage.js';
+import { isUtageEligible, UTAGE_COOLDOWN_MS } from '@/misc/utage.js';
 import { drawRevival, UTAGE_REVIVAL_RULES, utageSnapshot } from '@/misc/utage-revival.js';
 import type { EntityManager } from 'typeorm';
 
@@ -57,6 +58,19 @@ export class UtageService {
 		return manager.save(MiUtageSession, session);
 	}
 
+	/**
+	 * クールタイムが明けていれば、今回の開始時刻を書き込んで true を返す。
+	 * 条件付きの UPDATE 1 回で判定するので、同時に投稿しても始まる宴は 1 つになる。
+	 */
+	private async claimStart(manager: EntityManager, userId: MiUser['id'], startedAt: Date): Promise<boolean> {
+		const result = await manager.createQueryBuilder().update(MiUserProfile)
+			.set({ lastUtageStartedAt: startedAt })
+			.where('"userId" = :userId', { userId })
+			.andWhere('("lastUtageStartedAt" IS NULL OR "lastUtageStartedAt" <= :availableSince)', { availableSince: new Date(startedAt.getTime() - UTAGE_COOLDOWN_MS) })
+			.execute();
+		return result.affected === 1;
+	}
+
 	/** Called inside the note insert transaction, before it becomes visible. */
 	public async onNoteSaved(manager: EntityManager, note: MiNote, user: Actor, parents: { note: MiNote; kind: ReactionKind }[] = []): Promise<MiUtageSession[]> {
 		const changed: MiUtageSession[] = [];
@@ -67,6 +81,8 @@ export class UtageService {
 		}
 		if (user.host == null && isUtageEligible(note)) {
 			const startedAt = this.idService.parse(note.id).date;
+			// クールタイム中は宴を始めず、普通のノートとして扱う。
+			if (!await this.claimStart(manager, user.id, startedAt)) return changed;
 			const session = manager.create(MiUtageSession, {
 				id: this.idService.gen(), noteId: note.id, userId: user.id, startedAt,
 				expiresAt: new Date(startedAt.getTime() + 900_000), status: 'running', resolvedAt: null,

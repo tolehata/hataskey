@@ -15,8 +15,10 @@ export function useSettingRadio<T extends { value: unknown; label: string } = { 
 	const options = computed(choices);
 	/** 選んでいる選択肢の番号。どれでもなければ -1 */
 	const selected = computed(() => options.value.findIndex(option => option.value === changer.valueOf(def())));
-	/** Tab で止まる選択肢。どれも選ばれていなければ先頭 */
-	const tabStop = computed(() => Math.max(0, selected.value));
+	/** 選択肢ごとの、選べない理由。選べるなら null */
+	const locks = computed(() => options.value.map(option => def().locked?.(option.value) ?? null));
+	/** Tab で止まる選択肢。選ばれている物に触れなければ、選べる物の先頭 */
+	const tabStop = computed(() => selected.value >= 0 && locks.value[selected.value] == null ? selected.value : Math.max(0, locks.value.indexOf(null)));
 	const disabled = computed(() => def().enabled?.() === false);
 
 	function choose(index: number): Promise<void> {
@@ -30,10 +32,11 @@ export function useSettingRadio<T extends { value: unknown; label: string } = { 
 		const from = radios.indexOf(ev.target as HTMLElement);
 		if (from < 0) return;
 		ev.preventDefault();
-		const to = (from + step + radios.length) % radios.length;
+		let to = from;
+		do to = (to + step + radios.length) % radios.length; while (to !== from && locks.value[to] != null);
 		choose(to);
 		radios[to].focus();
 	}
 
-	return { options, selected, tabStop, disabled, choose, onKeydown };
+	return { options, selected, locks, tabStop, disabled, choose, onKeydown };
 }

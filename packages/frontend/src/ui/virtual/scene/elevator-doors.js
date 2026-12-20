@@ -4,18 +4,21 @@
  */
 
 // エレベーターの扉（フロアの設計 5.3）。カメラの子として景色の中に置き、景色と同じ色の調子・後処理（にじみ・粒・周辺の暗さ）で仕上げる。
-// 奥から すりガラス（細い真鍮の枠と横桟 2 本。奥の景色が透過でにじむ）→ 真鍮の蛇腹の格子（閉まるにつれて菱形が横に伸び、影がすりガラスに落ちる）
-// → 胡桃の木（木目・漆の艶・真鍮の象嵌の縁取り 2 重）→ ブロンズ（縦の細い筋と筋に沿って伸びる光沢・合わせ目の真鍮の帯・合わせ目の下から扇に広がる彫りの線）。
+// 奥から すりガラス（細い真鍮の枠と横桟 2 本。乳白の畝越しに奥が透ける）→ 真鍮の蛇腹の格子（閉まるにつれて菱形が横に伸び、影がすりガラスに落ちる）
+// → 胡桃の木（木目・漆の艶・真鍮の象嵌の縁取り 2 重）→ ブロンズ（縦の細い筋と筋に沿って伸びる光沢・合わせ目の真鍮の帯・左右で対になる街並みの浮き彫り）。
 // 上にブロンズのまぐさと針の階数計（真鍮の縁・ガラスの蓋・数字 1・2・針の影）。縦長の画面では、まぐさの上のかごの胡桃の壁と、足もとの真鍮の敷居と床が見える。
 // 光らせるのは state.lamp の数字だけ。上がる（下がる）間は、まぐさの下の隙間と合わせ目から通り過ぎる階の明かりが流れる（上がるときは上から下）。
 // 光は扉の素材だけに当てる（かごの天井の灯り 1 つと、弱い回り込み。景色の灯りは当てない。灯りを景色に足すと景色の素材がすべて組み直しになるため、
 // 灯りは景色の木に入れず、位置を毎コマ自分で合わせる）。映り込みは、かごの中を描いた小さな絵から。
 // 寸法は logic/doorway.js（出入口の幅を 1 とした比）。カメラの前 DIST の所に、画面の幅いっぱいに置く（カメラの画角と縦横比から毎コマ大きさを合わせる）。
-// 画面の縦横比が変わったら、扉が開いて見えていない間に組み直す（閉じている間は縦に伸ばしてしのぐ）。低い段（すりガラスのにじみなし）は格子とブロンズの 2 重。
-// 模様（木目・筋・日輪・象嵌）は画面の画素に合わせてシェーダーで描くので、組み直しても絵を描き直さない。
+// 画面の縦横比が変わったら、扉が開いて見えていない間に組み直す（閉じている間は縦に伸ばしてしのぐ）。低い段（すりガラスなし）は格子とブロンズの 2 重。
+// 木目と筋は素材の座標で描く。扉の浮き彫りは縦横比が変わったときだけ同じ型に焼き直す。
 
 import * as THREE from 'three/webgpu';
-import { uniform, float, vec2, vec3, positionLocal, abs, atan, fract, smoothstep, mix, fwidth, length, max, min, exp, mx_noise_float, lights, uv, texture } from 'three/tsl';
+import { uniform, float, vec2, vec3, positionLocal, abs, fract, smoothstep, step, mix, fwidth, max, min, exp, mx_noise_float, lights, uv, texture } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fitInstanceBuffers } from './instance-buffers.js';
+import { castRelief, newRelief } from './elevator-relief.js';
 import { doorwayFit } from '../logic/doorway.js';
 
 /** カメラから扉の表（ブロンズ）までの距離（m）。景色の物はこれより近くに来ない */
@@ -34,18 +37,18 @@ const L_ANCHOR = 0.72;
 const L_MIN = 0.13;
 const BAR = { w: 0.0042, d: 0.004, post: 0.0062, postD: 0.009, rail: 0.011, railD: 0.01, dz: 0.0024 };
 /** 階の数字の灯り（琥珀色・一点の光）と、灯る・消える速さ（秒） */
-const AMBER = new THREE.Color(0.584, 0.195, 0.006);
-const LAMP_GAIN = 3.4;
+const AMBER = new THREE.Color(0.86, 0.335, 0.037);
+const LAMP_GAIN = 1.65;
 const LAMP_TAU = 0.16;
-/** 針の振れ（1F は左、2F は右。操作盤と同じ）。書斎の奥の壁の扉の階数計も同じ */
-export const NEEDLE_DEG = 50;
+/** 針の振れ（1F は左、2F は中央、3F は右。操作盤と同じ）。書斎の奥の壁の扉の階数計も同じ */
+export const NEEDLE_DEG = 64;
 /** 天井の灯りが扉の真ん中に当てる明るさ（扉の大きさ・画角が変わっても同じになるよう、距離の 2 乗で強さを合わせる） */
 const CEIL_E = 1.1;
 const FILL = 0.32;
 
 // ── 色（線形） ──
-const BRONZE = new THREE.Color(0.5, 0.32, 0.17);
-const BRASS = new THREE.Color(0.62, 0.44, 0.19);
+const BRONZE = new THREE.Color(0.41, 0.245, 0.135);
+const BRASS = new THREE.Color(0.79, 0.545, 0.243);
 const WALNUT_DARK = new THREE.Color(0.042, 0.021, 0.011);
 const WALNUT_LIGHT = new THREE.Color(0.13, 0.068, 0.034);
 
@@ -117,53 +120,63 @@ export function dialFaceTexture() {
 	const g = cv.getContext('2d');
 	const c = s / 2;
 	const face = g.createRadialGradient(c, c, 10, c, c, c);
-	face.addColorStop(0, '#2c1f14');
-	face.addColorStop(0.8, '#1d140c');
-	face.addColorStop(1, '#130d08');
+	face.addColorStop(0, '#161e23');
+	face.addColorStop(0.73, '#102227');
+	face.addColorStop(1, '#070f13');
 	g.fillStyle = face;
 	g.fillRect(0, 0, s, s);
-	// 細い同心の筋（琺瑯の下地の仕上げ）
-	g.strokeStyle = 'rgba(210,170,110,.05)';
-	g.lineWidth = 1;
-	for (let r = 14; r < c; r += 5) {
+	const arc = (r, w, color) => {
 		g.beginPath();
-		g.arc(c, c, r, Math.PI, 2 * Math.PI);
+		g.arc(c, c, r * c, Math.PI, Math.PI * 2);
+		g.strokeStyle = color;
+		g.lineWidth = w;
+		g.stroke();
+	};
+	for (let r = 14; r < c; r += 5) arc(r / c, 1, 'rgba(180,205,207,.065)');
+	arc(0.958, 4, '#d5b979');
+	arc(0.872, 2, '#a07a3c');
+	arc(0.43, 2, '#947144');
+	for (let k = -12; k <= 12; k++) {
+		const a = k * NEEDLE_DEG / 10 * Math.PI / 180;
+		const major = k % 10 === 0;
+		const r = major ? 0.827 : k % 5 === 0 ? 0.85 : 0.88;
+		g.beginPath();
+		g.moveTo(c + Math.sin(a) * c * r, c - Math.cos(a) * c * r);
+		g.lineTo(c + Math.sin(a) * c * 0.93, c - Math.cos(a) * c * 0.93);
+		g.lineWidth = major ? 8 : 3;
+		g.strokeStyle = major ? '#ffe6a7' : '#cca371';
 		g.stroke();
 	}
-	g.strokeStyle = '#a07a3c';
-	g.lineCap = 'round';
-	g.lineWidth = 6;
-	g.beginPath();
-	g.arc(c, c, c * 0.86, Math.PI * 1.06, Math.PI * 1.94);
-	g.stroke();
-	g.lineWidth = 7;
-	for (const sgn of [-1, 1]) {
-		const a = (sgn * NEEDLE_DEG * Math.PI) / 180;
-		g.beginPath();
-		g.moveTo(c + Math.sin(a) * c * 0.73, c - Math.cos(a) * c * 0.73);
-		g.lineTo(c + Math.sin(a) * c * 0.86, c - Math.cos(a) * c * 0.86);
-		g.stroke();
-	}
-	g.lineWidth = 3;
-	for (let k = -4; k <= 4; k++) {
-		if (k === 0) continue;
-		const a = (k * 12.5 * Math.PI) / 180;
-		if (Math.abs(k * 12.5) === NEEDLE_DEG) continue;
-		g.beginPath();
-		g.moveTo(c + Math.sin(a) * c * 0.8, c - Math.cos(a) * c * 0.8);
-		g.lineTo(c + Math.sin(a) * c * 0.86, c - Math.cos(a) * c * 0.86);
-		g.stroke();
-	}
+	const light = g.createLinearGradient(c * 0.4, c * 0.6, c * 1.6, c);
+	light.addColorStop(0, 'rgba(222,227,240,.09)');
+	light.addColorStop(0.4, 'rgba(222,227,240,0)');
+	g.fillStyle = light;
+	g.fillRect(0, 0, s, c);
 	const t = new THREE.CanvasTexture(cv);
 	t.colorSpace = THREE.SRGBColorSpace;
 	t.anisotropy = 4;
 	return t;
 }
 
-/** 数字 1 枚の形（白の字。不透明度として使う）。Righteous が読めたら描き直す（書斎の扉の上の階数計も使う） */
+/** 階数計の 3 文字を 1 枚にまとめる。原点は針の軸、UV の各 1/3 が 1 文字。 */
+export function dialNumbers(width, height, reach, drop) {
+	const tiles = [-1, 0, 1].map((sign, i) => {
+		const a = sign * NEEDLE_DEG * Math.PI / 180;
+		const tile = new THREE.PlaneGeometry(width, height);
+		const st = tile.attributes.uv;
+		for (let k = 0; k < st.count; k++) st.setX(k, (st.getX(k) + i) / 3);
+		return tile.translate(Math.sin(a) * reach, Math.cos(a) * reach - drop, 0);
+	});
+	const geometry = mergeGeometries(tiles);
+	for (const tile of tiles) tile.dispose();
+	return geometry;
+}
+
+/** 階数計の数字（白の字。不透明度として使う）。Righteous が読めたら描き直す（書斎の扉の上の階数計も使う） */
 export function digitTexture(ch) {
+	const digits = [...ch];
 	const cv = document.createElement('canvas');
-	cv.width = 128;
+	cv.width = 128 * digits.length;
 	cv.height = 160;
 	const t = new THREE.CanvasTexture(cv);
 	const draw = () => {
@@ -173,7 +186,7 @@ export function digitTexture(ch) {
 		g.textAlign = 'center';
 		g.textBaseline = 'middle';
 		g.font = '400 132px "Camp Righteous", system-ui, sans-serif';
-		g.fillText(ch, 64, 84);
+		digits.forEach((digit, i) => g.fillText(digit, 64 + 128 * i, 84));
 		t.needsUpdate = true;
 	};
 	draw();
@@ -185,7 +198,7 @@ export function digitTexture(ch) {
  * @param {THREE.Scene} scene
  * @param {THREE.PerspectiveCamera} camera
  * @param {{ glassBlur?: boolean }} quality
- * @param {{ layers?: 2|4, renderer?: THREE.WebGPURenderer }} [opts] layers を省くと画質から（すりガラスのにじみがあれば 4 重、なければ 2 重）。
+ * @param {{ layers?: 2|4, renderer?: THREE.WebGPURenderer }} [opts] layers を省くと画質から（すりガラスがあれば 4 重、なければ 2 重）。
  *   renderer：映り込みの絵を先に PMREM にする（素材に任せた自動の PMREM は、この組み立てでは黒のままだった）
  */
 export function createElevatorDoors(scene, camera, quality, { layers, renderer = null } = {}) {
@@ -212,18 +225,22 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 	const lightsNode = lights([ceil, fill]);
 	const metalLights = lights([fill]);
 	const envSrc = interiorEnv();
-	const env = renderer ? new THREE.PMREMGenerator(renderer).fromEquirectangular(envSrc).texture : envSrc;
+	const generator = renderer ? new THREE.PMREMGenerator(renderer) : null;
+	const reflections = generator?.fromEquirectangular(envSrc);
+	generator?.dispose();
+	const env = reflections?.texture ?? envSrc;
+	if (reflections) envSrc.dispose();
 	let lightK = 1;
 	const dialC = new THREE.Vector3();
 	const dialE = new THREE.Vector3();
 
 	const uYb = uniform(-0.3); // 扉の下端（出入口の座標）
 	const uYt = uniform(0.2); // 扉の上端（まぐさの下）
-	const uFanR = uniform(0.38); // 日輪の半径
-	const uRays = uniform(26); // 扉 1 枚の日輪の線の数
+	const relief = newRelief();
 	const uRide = uniform(0); // 通り過ぎる階の明かりの強さ（0〜1）
 	const uRidePhase = uniform(0);
-	const uLit = [uniform(0), uniform(0)]; // 数字 1・2 の灯り
+	const uLight = uniform(1);
+	const uLit = [uniform(0), uniform(0), uniform(0)]; // 数字 1・2・3 の灯り
 
 	/** 映り込みの絵を使う素材（起動の灯りが点く間は、映り込みも灯りと一緒に弱める） */
 	const envMats = [];
@@ -250,26 +267,16 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		const p = positionLocal;
 		const x = abs(p.x); // 合わせ目からの距離
 		const y = p.y.sub(uYb); // 扉の下端からの高さ
-		const streak = mx_noise_float(vec3(x.mul(240), p.y.mul(0.7), 0.0)).mul(0.6).add(mx_noise_float(vec3(x.mul(860), p.y.mul(2.2), 3.0)).mul(0.4));
-		const BAND = 0.008;
-		const band = line(x, BAND);
-		const groove = line(abs(x.sub(BAND)), 0.0011);
-		// 日輪：合わせ目の下（x=0, y=0）から扇に広がる線と、内と外の弧、内側の半円は磨いた面
-		const r = length(vec2(x, max(y, 0)));
-		const theta = atan(max(y, 0), max(x, 1e-4));
-		const step = float(Math.PI / 2).div(uRays);
-		const dRay = abs(fract(theta.div(step)).sub(0.5)).mul(step).mul(r);
-		const r0 = uFanR.mul(0.17);
-		const reach = smoothstep(r0, r0.add(0.012), r).mul(float(1).sub(smoothstep(uFanR.sub(0.03), uFanR, r)));
-		const rays = line(dRay, 0.0011).mul(reach);
-		const arcs = max(line(abs(r.sub(r0)), 0.0012), line(abs(r.sub(uFanR)), 0.0012));
-		const below = smoothstep(-0.002, 0.002, y);
-		const engrave = max(rays, arcs).mul(float(1).sub(band)).mul(below);
-		const sun = float(1).sub(smoothstep(r0.sub(0.002), r0, r)).mul(below).mul(float(1).sub(band));
-		const base = c3(BRONZE).mul(streak.mul(0.1).add(1)).mul(sun.mul(0.14).add(1));
-		const brass = c3(BRASS).mul(streak.mul(0.04).add(0.78));
-		m.colorNode = mix(mix(base, brass, band), base.mul(0.32), max(engrave, groove));
-		m.roughnessNode = mix(mix(float(0.3).add(streak.mul(0.09)), float(0.3), band), float(0.62), max(engrave, groove)).sub(sun.mul(0.14));
+		const st = vec2(x.mul(2), y.div(uYt.sub(uYb))).clamp(0, 1);
+		const patina = texture(relief, st).rgb;
+		const streak = mx_noise_float(vec3(x.mul(470), y.mul(4.5), 0.0));
+		const band = line(x, 0.004);
+		const groove = line(abs(x.sub(0.005)), 0.0012);
+		const matte = max(groove, patina.b);
+		const bright = max(band, patina.g);
+		const base = c3(BRONZE).mul(streak.mul(0.18).add(1)).mul(patina.r.mul(1.66).add(0.11));
+		m.colorNode = mix(base, c3(BRASS), bright).mul(float(1).sub(matte.mul(0.6)));
+		m.roughnessNode = mix(float(0.34).add(streak.mul(0.12)), float(0.19), bright).add(matte.mul(0.26));
 		return m;
 	})();
 	// まぐさ：同じブロンズ。筋は横（長い向き）
@@ -287,9 +294,9 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		const p = positionLocal;
 		const a = along === 'y' ? abs(p.x) : p.x; // 木目を横切る向き
 		const b = along === 'y' ? p.y : p.z; // 木目に沿う向き
-		const warp = mx_noise_float(vec3(a.mul(3.0), b.mul(0.55), 1.7)).mul(0.07).add(mx_noise_float(vec3(a.mul(11.0), b.mul(2.1), 5.1)).mul(0.012));
-		const g = fract(a.add(warp).mul(52));
-		const ring = smoothstep(0.0, 0.55, g).mul(smoothstep(1.0, 0.6, g));
+		const warp = mx_noise_float(vec3(a.mul(3.0), b.mul(0.55), 1.7)).mul(0.16).add(mx_noise_float(vec3(a.mul(11.0), b.mul(2.1), 5.1)).mul(0.035));
+		const g = fract(a.add(warp).mul(89));
+		const ring = smoothstep(0.0, 0.67, g).mul(float(1).sub(smoothstep(0.7, 1, g)));
 		const pores = mx_noise_float(vec3(a.mul(380), b.mul(12), 9.0)).mul(0.5).add(0.5);
 		const figure = mx_noise_float(vec3(a.mul(1.6), b.mul(0.3), 2.0)).mul(0.5).add(0.5);
 		let color = mix(c3(WALNUT_DARK), c3(WALNUT_LIGHT), ring.mul(0.5).add(figure.mul(0.5))).mul(pores.mul(0.16).add(0.9));
@@ -347,23 +354,29 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		m.roughnessNode = mix(float(0.34), float(0.7), gr);
 		return m;
 	})();
-	// すりガラス：透過でにじむ（奥の景色を粗さの分だけぼかして透かす）。少し暖かい乳白
+	// 縦の細い畝をつけたすりガラス。背景を複写して縮小する透過パスは使わず、
+	// かごの映り込みと半透明の乳白を重ねる。HDR の階からも同じ材質で開閉できる。
 	const glassMat = (() => {
-		const m = prep(new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.46, transmission: 1, thickness: 0.004, ior: 1.5 }));
-		const n = mx_noise_float(positionLocal.mul(vec3(900, 900, 900)));
-		m.colorNode = vec3(0.93, 0.86, 0.76);
-		m.roughnessNode = float(0.46).add(n.mul(0.04));
+		const m = prep(new THREE.MeshStandardNodeMaterial({
+			transparent: true, depthWrite: false, metalness: 0.18, roughness: 0.52,
+		}));
+		const x = abs(positionLocal.x);
+		const rib = line(abs(fract(x.mul(78)).sub(0.5)), 0.084);
+		const frost = mx_noise_float(vec3(x.mul(513), positionLocal.y.mul(95), 0.7));
+		m.colorNode = mix(vec3(0.48, 0.49, 0.42), vec3(0.87, 0.79, 0.61), rib);
+		m.roughnessNode = float(0.55).add(frost.mul(0.08)).sub(rib.mul(0.16));
+		m.opacityNode = float(0.56).add(frost.mul(0.082)).add(rib.mul(0.22));
 		return m;
 	})();
-	// 格子の影：棒の形をぼかした暗い帯をすりガラスの上に
 	const latticeShadowMat = (() => {
 		const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
 		m.colorNode = vec3(0.01, 0.006, 0.003);
-		m.opacityNode = smoothstep(0.5, 0.12, abs(uv().y.sub(0.5))).mul(0.34);
+		m.opacityNode = float(1).sub(smoothstep(0.12, 0.5, abs(uv().y.sub(0.5)))).mul(0.34);
 		m.fog = false;
 		return m;
 	})();
-	const hubMat = prep(new THREE.MeshStandardNodeMaterial({ color: 0x3a2812, metalness: 0.9, roughness: 0.55 }));
+	const hubMat = prep(new THREE.MeshStandardNodeMaterial({ color: 0xc69350, metalness: 0.72, roughness: 0.28, emissive: 0x79481e }));
+	const needleMat = prep(new THREE.MeshStandardNodeMaterial({ color: 0xffd59a, metalness: 0.54, roughness: 0.22, emissive: 0xe7994a }));
 	const needleShadowMat = (() => {
 		const m = new THREE.MeshBasicNodeMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
 		m.fog = false;
@@ -372,28 +385,33 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 	const faceMat = (() => {
 		const m = prep(new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.62 }));
 		m.map = dialFaceTexture();
+		m.emissiveMap = m.map;
+		m.emissive.setScalar(0.46);
 		return m;
 	})();
 	const dialGlassMat = (() => {
-		const m = prep(new THREE.MeshStandardNodeMaterial({ color: 0xffffff, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false }));
+		const m = prep(new THREE.MeshStandardNodeMaterial({ color: 0xffffff, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.075, depthWrite: false }));
 		m.envMapIntensity = 1.2;
 		m.lightsNode = metalLights; // ガラスの蓋も映り込みだけ（点の灯りの照り返しは光の輪になる）
 		return m;
 	})();
 	// 数字：真鍮色の字。灯ると琥珀色（光らせるのはこれだけ）
-	const digitMats = ['1', '2'].map((ch, i) => {
+	// 数字ごとの点灯は維持し、3枚の小さな平面を一つの素材と画像にまとめる。
+	const digits = digitTexture('123');
+	const digitMat = (() => {
 		const m = prep(new THREE.MeshStandardNodeMaterial({ metalness: 0.2, roughness: 0.5, transparent: true, depthWrite: false }));
-		const tex = digitTexture(ch);
-		m.colorNode = mix(vec3(0.3, 0.2, 0.085), vec3(0.3, 0.12, 0.02), uLit[i]);
-		m.emissiveNode = c3(AMBER).mul(uLit[i].mul(LAMP_GAIN));
-		m.opacityNode = texture(tex).a;
+		const x = uv().x;
+		const lit = mix(mix(uLit[0], uLit[1], step(1 / 3, x)), uLit[2], step(2 / 3, x));
+		m.colorNode = vec3(0.27, 0.19, 0.09);
+		m.emissiveNode = mix(vec3(0.24, 0.217, 0.19), c3(AMBER).mul(LAMP_GAIN), lit).mul(uLight);
+		m.opacityNode = texture(digits).a;
 		return m;
-	});
+	})();
 	// 通り過ぎる階の明かり：合わせ目の奥とまぐさの下の隙間。動いていないときは暗い隙間に見える
 	const rideColor = y => {
 		const f = fract(y.mul(0.95).add(uRidePhase));
 		const bandL = exp(f.sub(0.5).mul(f.sub(0.5)).mul(-38));
-		return vec3(1.0, 0.64, 0.33).mul(bandL.mul(uRide).mul(0.85)).add(vec3(0.004, 0.003, 0.002));
+		return vec3(1.0, 0.64, 0.33).mul(bandL.mul(uRide).mul(0.44)).add(vec3(0.004, 0.003, 0.002));
 	};
 	const seamMat = (() => {
 		const m = new THREE.MeshBasicNodeMaterial();
@@ -414,7 +432,6 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 	// ── 組み立て（寸法が変わったら作り直す） ──
 	let built = null; // { aspect, viewH, fit, layers, leaves, gates, top, bottom, geos }
 	const unitBox = new THREE.BoxGeometry(1, 1, 1);
-	const unitPlane = new THREE.PlaneGeometry(1, 1);
 	const shadowPlane = new THREE.PlaneGeometry(1, 2.6);
 	const mat4 = new THREE.Matrix4();
 	const qz = new THREE.Quaternion();
@@ -432,11 +449,34 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		return mesh;
 	}
 
-	function build(aspect, layerCount) {
-		if (built) {
-			body.remove(...body.children);
-			for (const g of built.geos) g.dispose();
+	// 位置を頂点に焼いた箱だけをまとめる。動く針・扉の異なる層は別のまま。
+	function joinTrim(group, geos, mat) {
+		const parts = group.children.filter(child => child.material === mat);
+		if (parts.length < 2) return;
+		const merged = mergeGeometries(parts.map(p => p.geometry));
+		geos.push(merged);
+		group.remove(...parts);
+		for (const part of parts) {
+			geos.splice(geos.indexOf(part.geometry), 1);
+			part.geometry.dispose();
 		}
+		const mesh = new THREE.Mesh(merged, mat);
+		mesh.frustumCulled = false;
+		group.add(mesh);
+	}
+	function clearBody() {
+		body.remove(...body.children);
+		for (const gate of built.gates) {
+			for (const side of gate.sides) {
+				side.bars.dispose();
+				side.shadow?.dispose();
+			}
+		}
+		for (const g of built.geos) g.dispose();
+	}
+
+	function build(aspect, layerCount) {
+		if (built) clearBody();
 		const fit = doorwayFit({ aspect });
 		const viewH = 1 / Math.max(0.2, Math.min(5, aspect));
 		const yTop = viewH / 2;
@@ -446,8 +486,7 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		const geos = [];
 		uYb.value = yb;
 		uYt.value = yt;
-		uFanR.value = Math.min(fit.doorH * 0.78, 0.9);
-		uRays.value = fit.rays;
+		if (!built || Math.abs(fit.doorH - built.fit.doorH) > 1e-4) castRelief(relief, fit.doorH);
 		const kinds = layerCount >= 4 ? ['glass', 'lattice', 'walnut', 'bronze'] : ['lattice', 'bronze'];
 		// 扉の下の逃がし：床が見える縦長では床の下へ少し、横長では画面の下の外まで
 		const below = fit.floorBelow > 0.01 ? 0.02 : 0.08;
@@ -481,6 +520,7 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 						const ym = yb + fit.doorH * k;
 						grp.add(boxMesh(geos, brassMat, x0, x1, ym - 0.004, ym + 0.004, fz0, fz1));
 					}
+					joinTrim(grp, geos, brassMat);
 				} else {
 					const mat = kind === 'bronze' ? bronzeLeafMat : walnutLeafMat;
 					grp.add(boxMesh(geos, mat, x0, x1, yb - below, yt + 0.012, z0, z1));
@@ -499,14 +539,14 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		const W = 0.9; // 横の端（画面の外まで）
 		const lz0 = -0.004, lz1 = 0.026;
 		top.add(boxMesh(geos, bronzePlainMat, -W, W, yt, lintelTop, lz0, lz1));
-		top.add(boxMesh(geos, brassDimMat, -W, W, yt - 0.001, yt + 0.0055, lz0, lz1 + 0.003));
-		top.add(boxMesh(geos, brassDimMat, -W, W, lintelTop - 0.007, lintelTop, lz0, lz1 + 0.003));
+		top.add(boxMesh(geos, brassDimMat, -W, W, yt - 0.001, yt + 0.0055, lz0, lz1 + 0.0003));
+		top.add(boxMesh(geos, brassDimMat, -W, W, lintelTop - 0.007, lintelTop, lz0, lz1 + 0.0003));
 		top.add(boxMesh(geos, slitMat, -W, W, yt - 0.006, yt - 0.001, 0.0004, 0.0016));
 		// かごの壁（胡桃の板張り。縦長で見える）
 		top.add(boxMesh(geos, walnutWallMat, -W, W, lintelTop, yTop * 1.3 + 0.1, lz0 - 0.004, 0.012));
 		// 階数計：半円の文字盤・真鍮の縁と台・ガラスの蓋・数字・針と針の影
-		const R = fit.lintelH * 0.6;
-		const piv = new THREE.Vector3(0, yt + fit.lintelH * 0.17, lz1);
+		const R = fit.dialR;
+		const piv = new THREE.Vector3(0, lintelTop - fit.dialDrop, lz1);
 		const dial = new THREE.Group();
 		dial.position.copy(piv);
 		const faceGeo = new THREE.CircleGeometry(R, 64, 0, Math.PI);
@@ -514,25 +554,28 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		const face = new THREE.Mesh(faceGeo, faceMat);
 		face.position.z = 0.0008;
 		dial.add(face);
-		const ringGeo = new THREE.TorusGeometry(R, R * 0.07, 12, 64, Math.PI);
+		const ringGeo = new THREE.TorusGeometry(R, R * 0.061, 8, 52, Math.PI);
 		geos.push(ringGeo);
 		const ring = new THREE.Mesh(ringGeo, brassMat);
 		ring.position.z = 0.002;
 		dial.add(ring);
-		dial.add(boxMesh(geos, brassMat, -R * 1.07, R * 1.07, -R * 0.1, R * 0.02, 0, 0.005));
-		const digitGeo = new THREE.PlaneGeometry(R * 0.3, R * 0.375);
+		dial.add(boxMesh(geos, brassMat, -R * 1.07, R * 1.07, -R * 0.095, 0, 0, 0.0028));
+		const digitGeo = dialNumbers(R * 0.39, R * 0.485, R * 0.635, R * 0.012);
 		geos.push(digitGeo);
-		for (const [i, sgn] of [[0, -1], [1, 1]]) {
-			const a = (sgn * 64 * Math.PI) / 180;
-			const d = new THREE.Mesh(digitGeo, digitMats[i]);
-			d.position.set(Math.sin(a) * R * 0.6, Math.cos(a) * R * 0.6 - R * 0.02, 0.0012);
-			d.renderOrder = 3;
-			dial.add(d);
-		}
-		const needleGeo = new THREE.BoxGeometry(R * 0.045, R * 0.8, 0.0012);
-		needleGeo.translate(0, R * 0.4 - R * 0.06, 0);
+		const numbers = new THREE.Mesh(digitGeo, digitMat);
+		numbers.position.z = 0.0012;
+		numbers.renderOrder = 3;
+		dial.add(numbers);
+		const hand = new THREE.Shape();
+		hand.moveTo(-0.023 * R, -0.06 * R);
+		hand.lineTo(-0.043 * R, 0.28 * R);
+		hand.lineTo(0, 0.47 * R);
+		hand.lineTo(0.043 * R, 0.28 * R);
+		hand.lineTo(0.023 * R, -0.06 * R);
+		hand.closePath();
+		const needleGeo = new THREE.ShapeGeometry(hand);
 		geos.push(needleGeo);
-		const needle = new THREE.Mesh(needleGeo, brassMat);
+		const needle = new THREE.Mesh(needleGeo, needleMat);
 		needle.position.z = 0.0032;
 		const needleShadow = new THREE.Mesh(needleGeo, needleShadowMat);
 		needleShadow.position.set(R * 0.03, -R * 0.045, 0.0015);
@@ -546,6 +589,16 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		glass.position.z = 0.0062;
 		glass.renderOrder = 4;
 		dial.add(needleShadow, needle, hub, glass);
+		// 計器の台座の三段の飾り。扉本体とは一緒に動かさない。
+		for (const side of [-1, 1]) {
+			for (let i = 0; i < 3; i++) {
+				const inner = side * R * (1.02 - 0.05 * i);
+				const outer = side * R * (2.28 - 0.35 * i);
+				const y = piv.y + R * (0.06 + i * 0.104);
+				top.add(boxMesh(geos, brassDimMat, Math.min(inner, outer), Math.max(inner, outer), y, y + R * 0.067, lz1, lz1 + 0.0026));
+			}
+		}
+		joinTrim(top, geos, brassDimMat);
 		top.add(dial);
 		body.add(top);
 
@@ -555,6 +608,7 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		bottom.add(boxMesh(geos, floorMat, -1.6, 1.6, yb - 0.03, yb - 0.0005, 0.05, 3.2));
 		body.add(bottom);
 
+		fitInstanceBuffers(body, renderer);
 		built = { aspect, viewH, fit, layers: layerCount, kinds, leaves, gates, top, bottom, seam, needle, needleShadow, dial, dialR: R, geos, yb, yt, topLift: fit.wallAbove + fit.lintelH + 0.06, bottomDrop: fit.floorBelow + 0.06 };
 	}
 
@@ -636,6 +690,8 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 	let wantAspect = camera.aspect || 16 / 10;
 	build(wantAspect, wantLayers);
 	let shown = false;
+	let sealed = false;
+	const covered = [];
 	let rideDir = 1;
 	let lastT = performance.now();
 
@@ -651,6 +707,7 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 			// 見えていない間に、向き・画質の変化を組み直す
 			if (!vis && (Math.abs(wantAspect - built.aspect) > 1e-3 || wantLayers !== built.layers)) build(wantAspect, wantLayers);
 			shown = vis;
+			sealed = false;
 			root.visible = vis;
 			if (!vis) {
 				uRide.value = 0;
@@ -670,10 +727,13 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 			body.position.y = -(state.settle ?? 0) * pxToDoor;
 			// 扉
 			const n = built.kinds.length;
+			// 閉まった手前の扉に隠れる格子と半透明の層は描かない。
+			sealed = layerValue(L, n - 1, n) >= 1 && state.lintel >= 1;
 			built.leaves.forEach((leaf, i) => {
-				const v = layerValue(L, i, n);
+				const v = sealed && i < n - 1 ? 0 : layerValue(L, i, n);
 				if (leaf.gate) {
-					layoutGate(leaf.gate, v);
+					for (const side of leaf.gate.sides) side.grp.visible = v > 0.0005;
+					if (v > 0.0005) layoutGate(leaf.gate, v);
 					return;
 				}
 				const off = (1 - v) * OPEN;
@@ -681,7 +741,6 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 				leaf.pair[1].position.x = off;
 				leaf.pair[0].visible = leaf.pair[1].visible = v > 0.0005;
 			});
-			for (const g of built.gates) for (const s of g.sides) s.grp.visible = g.last > 0.0005;
 			// 合わせ目の奥の明かりは、ブロンズが閉じきっているときだけ（細い隙間から見える）
 			built.seam.visible = layerValue(L, n - 1, n) > 0.995;
 			// まぐさ・壁は上から、敷居・床は下から
@@ -691,16 +750,18 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 			built.top.visible = built.bottom.visible = lt > 0.0005;
 			// 針と数字
 			const needle = Number.isFinite(state.needle) ? state.needle : 1;
-			const deg = -NEEDLE_DEG + (needle - 1) * 2 * NEEDLE_DEG;
+			const deg = (needle - 2) * NEEDLE_DEG;
 			built.needle.rotation.z = built.needleShadow.rotation.z = -THREE.MathUtils.degToRad(deg);
 			const k = 1 - Math.exp(-dt / LAMP_TAU);
-			uLit[0].value += ((state.lamp === 1 ? 1 : 0) - uLit[0].value) * k;
-			uLit[1].value += ((state.lamp === 2 ? 1 : 0) - uLit[1].value) * k;
+			for (let i = 0; i < uLit.length; i++) {
+				uLit[i].value += ((state.lamp === i + 1 ? 1 : 0) - uLit[i].value) * k;
+			}
 			// 通り過ぎる階の明かり（上がるときは上から下へ流れる）
 			const moving = (state.phase === 'riding' || state.phase === 'waiting') && state.from !== state.to;
 			if (moving) rideDir = state.to > state.from ? 1 : -1;
-			// 止まったら（かごが沈む 300ms のうちに）消えきる。開く扉の上に明かりが残ると、画面の端の色ずれで青い筋に見える
-			uRide.value += ((moving ? 1 : 0) - uRide.value) * (1 - Math.exp(-dt / (moving ? 0.35 : 0.09)));
+			// 停止時の短い沈み込みで減衰させる。停止を飛ばした場合も、開く扉の端に明かりを残さない。
+			if (state.phase === 'opening') uRide.value = 0;
+			else uRide.value += ((moving ? 1 : 0) - uRide.value) * (1 - Math.exp(-dt / (moving ? 0.35 : 0.03)));
 			uRidePhase.value = (uRidePhase.value + dt * 1.15 * rideDir) % 1000;
 			// 灯り：天井の灯り 1 つ（カメラの後ろ上）と弱い回り込み。位置は root に合わせて毎コマ
 			root.updateWorldMatrix(true, false);
@@ -716,7 +777,8 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		},
 		/** かごの天井の灯り（0〜1）。起動で「ふっと点く」ときに使う。金属は映り込みの絵で光るので、映り込みの強さも同じ割合にする */
 		setLight(k) {
-			lightK = clamp01(k);
+			lightK = uLight.value = clamp01(k);
+			faceMat.emissiveIntensity = needleMat.emissiveIntensity = hubMat.emissiveIntensity = lightK;
 			for (const m of envMats) {
 				m.userData.envBase ??= m.envMapIntensity;
 				m.envMapIntensity = m.userData.envBase * lightK;
@@ -739,8 +801,10 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 		 * 初めて扉を出すときにコマが止まらないよう、扉の素材を先にコンパイルする。
 		 * compile は景色のコンパイル（同期の部分で描く物を集める）を呼ぶ関数。その間だけ全部を見える状態にする
 		 */
-		prewarm(compile) {
+		prewarm(compile, innerOnly = false) {
 			const was = root.visible;
+			const hidden = body.children.filter(child => !child.visible);
+			const front = innerOnly ? body.children.filter(child => child.visible) : [];
 			root.visible = true;
 			for (const leaf of built.leaves) {
 				if (leaf.gate) {
@@ -749,18 +813,48 @@ export function createElevatorDoors(scene, camera, quality, { layers, renderer =
 				} else for (const g of leaf.pair) g.visible = true;
 			}
 			built.top.visible = built.bottom.visible = true;
+			for (const child of front) child.visible = false;
 			let out;
 			try {
 				out = compile();
 			} finally {
 				root.visible = was;
+				for (const child of hidden) child.visible = false;
+				for (const child of front) child.visible = true;
 			}
 			return out;
 		},
+		dispose() {
+			root.removeFromParent();
+			clearBody();
+			unitBox.dispose();
+			shadowPlane.dispose();
+			for (const m of [...envMats, latticeShadowMat, needleShadowMat, seamMat, slitMat]) m.dispose();
+			for (const map of [relief, faceMat.map, digits]) map.dispose();
+			if (reflections) reflections.dispose();
+			else envSrc.dispose();
+		},
 		get visible() { return shown; },
+		// かごはカメラの子で、灯りも映り込みも専用。完全に閉じた間だけ
+		// 背後の景色を描画対象から外す。別の階の準備や次の描画には持ち越さない。
+		drawCabin(draw) {
+			if (!sealed || !camera.parent) return draw();
+			try {
+				for (const obj of camera.parent.children) {
+					if (obj === camera || !obj.visible || obj.isLight) continue;
+					covered.push(obj);
+					obj.visible = false;
+				}
+				return draw();
+			} finally {
+				for (const obj of covered) obj.visible = true;
+				covered.length = 0;
+			}
+		},
 		/** まぐさの下の縁の、画面の上からの位置（px）。閉じている間の「読み込んでいます…」をこの下に置く */
 		get lintelScreenY() {
-			const ndc = (built.yt * 2) / built.viewH;
+			const y = Math.min(built.yt, built.dial.position.y - built.dialR * 0.15);
+			const ndc = (y * 2) / built.viewH;
 			return ((1 - ndc) / 2) * innerHeight;
 		},
 		/**

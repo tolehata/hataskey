@@ -16,16 +16,17 @@ const holder = vi.hoisted(() => ({ prefer: null as unknown }));
 const outside = vi.hoisted(() => ({ api: vi.fn(async () => []), apiGet: vi.fn(async () => []), stream: vi.fn(), fetch: vi.fn() }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', instanceName: 'Hataskey', version: 'test', lang: 'ja-JP', ui: 'simple', prefersReducedMotion: false }));
-vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), toast: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn(), claimZIndex: () => 1000 }));
 vi.mock('@/instance.js', () => ({ instance: { federation: 'all', iconUrl: null, enableConcrntSignin: true } }));
-vi.mock('@/i.js', async () => ({
-	$i: (await import('vue')).reactive({
+vi.mock('@/i.js', async () => {
+	const $i = (await import('vue')).reactive({
 		id: 'viewer', username: 'viewer', name: '見る人', description: '自己紹介です', host: null, mutedWords: [], hardMutedWords: [], policies: {},
 		avatarId: 'a', avatarUrl: 'https://example.test/a.png', avatarBlurhash: null, bannerId: null, bannerUrl: null, avatarDecorations: [], isCat: false, isBot: false,
 		notesCount: 1, followingCount: 2, followersCount: 3, onlineStatus: 'online', utageSuccessCount: 4, utageInterruptionCount: 5, hataskFlowerCount: 6,
-	}),
-	iAmAdmin: true,
-}));
+	});
+	// 投稿フォームの見本が読む
+	return { $i, iAmAdmin: true, ensureSignin: () => $i, notesCount: 1, incNotesCount: () => {} };
+});
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: outside.api, misskeyApiGet: outside.apiGet }));
 vi.mock('@/stream.js', () => ({ useStream: outside.stream }));
 vi.mock('broadcast-channel', () => ({
@@ -37,8 +38,10 @@ vi.mock('broadcast-channel', () => ({
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => {
 	const { store } = await (await import('@/settings/test-fixtures.js')).storeModule();
-	Object.assign(store.s, { realtimeMode: true });
-	return { store };
+	// 投稿フォームの見本が読む値（visibility・localOnly は、端末に覚えた前回の公開範囲）
+	Object.assign(store.s, { realtimeMode: true, visibility: 'public', localOnly: false, postFormWithHashtags: false, postFormHashtags: '' });
+	const makeGetterSetter = (key: string) => ({ get: () => store.s[key], set: (value: unknown) => store.set(key as never, value) });
+	return { store: Object.assign(store, { makeGetterSetter }) };
 });
 vi.mock('@/router.js', () => ({ mainRouter: { currentRoute: { value: { name: 'settings' } } }, useRouter: () => ({}) }));
 // ノートの並びの見た目（CSS）のためだけに読み込まれる
@@ -62,7 +65,7 @@ const { sampleNote } = await import('./sample-notes.js');
 await Promise.all(Object.values(scenes).map(scene => scene.load()));
 
 const pages = settingCategories.flatMap(c => c.pages);
-const NOTE_SCENES: SettingPage['scene'][] = ['timeline', 'note', 'buttons', 'arrival', 'reply'];
+const NOTE_SCENES: SettingPage['scene'][] = ['timeline', 'note', 'buttons', 'arrival', 'reply', 'text'];
 const fixture = createPreferFixture();
 let changer: ReturnType<typeof createSettingChanger>;
 let state: { page: SettingPage; shown: boolean };
@@ -92,9 +95,11 @@ const icons = (name: string) => sample().querySelectorAll(`footer .ti-${name}`).
 const heading = () => root.querySelector('h1')!;
 const toggle = (key: string) => root.querySelector<HTMLButtonElement>(`[data-setting="${key}"] [role="switch"]`)!;
 
-/** 見本は外に出ない。自動削除の日数は、見本ではなくページが、開いたときに聞く */
+/** 見本は外に出ない。自動削除の日数と、Hataskey の通知の設定と、マスコットのデータと、連携アプリと Webhook の件数と、ドライブの使用量は、見本ではなくページが、開いたときに聞く */
+const PAGE_ASKS = ['i/auto-delete-settings', 'i/registry/get', 'hata/earthquake/notification-settings', 'hata/mascot/get', 'i/apps', 'i/webhooks/list', 'drive', 'drive/folders/show'];
+
 function expectQuiet(): void {
-	expect(outside.api.mock.calls.filter(([endpoint]: string[]) => endpoint !== 'i/auto-delete-settings')).toEqual([]);
+	expect(outside.api.mock.calls.filter(([endpoint]: string[]) => !PAGE_ASKS.includes(endpoint))).toEqual([]);
 	for (const name of ['apiGet', 'stream', 'fetch'] as const) expect(outside[name], name).not.toHaveBeenCalled();
 }
 
@@ -114,7 +119,7 @@ async function mount(path: string, wait = true): Promise<void> {
 	state = reactive({ page: pageOf(path)!, shown: true }) as typeof state;
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(KeepAlive, null, [state.shown ? h(HubPage, { category, page: state.page, panel: null, theme: 'day', from: 'next' }) : h('p')]) });
+	const app = createApp({ render: () => h(KeepAlive, null, [state.shown ? h(HubPage, { category, page: state.page, panel: null, theme: 'day', viewedUi: 'simple', from: 'next' }) : h('p')]) });
 	for (const [name, component] of Object.entries(components)) app.component(name, component);
 	for (const [name, directive] of Object.entries(directives)) app.directive(name, directive);
 	app.provide(settingChangerKey, changer);
@@ -378,6 +383,60 @@ describe('プライバシーとミュートの見本', () => {
 	});
 });
 
+describe('投稿フォームの見本', () => {
+	const visibilityText = () => [...sample().querySelectorAll('button')].find(button => button.querySelector(':scope > span > :is(.ti-world, .ti-home, .ti-lock, .ti-mail)'))!.textContent!.trim();
+
+	test('選んだ公開範囲で出し、「前回と同じ」なら前回の公開範囲を出す。端末に覚えた値・下書き・通信には触れない', async () => {
+		const set = vi.spyOn(store, 'set');
+		Object.assign(store.s, { visibility: 'followers', localOnly: true });
+		window.localStorage.removeItem('drafts');
+		try {
+			await mount('post/visibility');
+			expect(sample().querySelector('textarea')).not.toBeNull();
+			expect(visibilityText()).toBe('パブリック');
+			await change('defaultNoteVisibility', 'home');
+			expect(visibilityText()).toBe('ホーム');
+			await change('defaultNoteVisibility', 'last');
+			expect(visibilityText()).toBe('フォロワー');
+			expect(sample().querySelector('.ti-rocket-off')).not.toBeNull();
+			await change('defaultNoteVisibility', 'specified');
+			for (const [key, value] of [['postDelay', 5], ['borderEnabled', true], ['bodyPreview', true], ['nya', true], ['sendKey', true]] as const) await change(key, value);
+			expect(visibilityText()).toBe('指名');
+			unmount();
+			unmount = () => {};
+		} finally {
+			Object.assign(store.s, { visibility: 'public', localOnly: false });
+		}
+		// 最近使用した設定（settingsRecent）は、見本ではなく変更の窓口が記録する
+		expect(set.mock.calls.map(([key]) => key).filter(key => key !== 'settingsRecent')).toEqual([]);
+		expect(window.localStorage.getItem('drafts')).toBeNull();
+		expectQuiet();
+	});
+});
+
+describe('ピッカーの見本', () => {
+	test('投稿で使用するパレットを先頭に出し、大きさと列の数が変わる。最近使った絵文字には触れない', async () => {
+		const set = vi.spyOn(store, 'set');
+		const palettes = [{ id: 'a', name: 'A', emojis: ['👍'] }, { id: 'b', name: 'B', emojis: ['🍮', '😇'] }];
+		const { prefer } = await import('@/preferences.js');
+		await prefer.commit('emojiPalettes', palettes);
+		await prefer.commit('emojiPaletteForMain', 'b');
+		await mount('reaction/picker');
+		const picker = () => sample().querySelector<HTMLElement>('.omfetrab')!;
+		expect([...picker().querySelectorAll<HTMLElement>('[data-emoji]')].slice(0, 2).map(el => el.dataset.emoji)).toEqual(['🍮', '😇']);
+		expect(picker().closest('[inert]')).not.toBeNull();
+		expect(picker().classList).toContain('s3');
+		await change('pickerSize', 5);
+		await change('pickerCols', 4);
+		expect([...picker().classList]).toEqual(expect.arrayContaining(['s5', 'w4']));
+		unmount();
+		unmount = () => {};
+		// 最近使用した設定（settingsRecent）は、見本ではなく変更の窓口が記録する
+		expect(set.mock.calls.map(([key]) => key).filter(key => key !== 'settingsRecent')).toEqual([]);
+		expectQuiet();
+	});
+});
+
 describe('見本は飾り', () => {
 	test('どのページでも、通信も購読もしない', async () => {
 		// ミュートした人のリアクションを隠す設定がオンだと、ノートは、だれのリアクションかを取りに行く
@@ -386,6 +445,8 @@ describe('見本は飾り', () => {
 			for (const page of pages) {
 				await mount(page.path);
 				if (NOTE_SCENES.includes(page.scene)) expect(sample().querySelector('article'), page.path).not.toBeNull();
+				// ピッカーの絵文字は、見える所に入ってから描く（happy-dom では入らない）
+				else if (page.scene === 'picker') expect(sample().querySelector('[data-emoji]'), page.path).not.toBeNull();
 				else expect(sample().querySelector('img'), page.path).not.toBeNull();
 				unmount();
 			}

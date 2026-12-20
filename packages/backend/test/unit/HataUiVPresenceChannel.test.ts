@@ -55,6 +55,7 @@ function setup() {
 			.map(m => m.body.type);
 		return { connection, subscriber, channel, received, types, typesOn };
 	}
+
 	return { f, roleService, connect, subscribers };
 }
 
@@ -73,6 +74,18 @@ test('join answers with room (members include the joiner)', async () => {
 	expect(a.received()).toHaveLength(1);
 	expect(a.received()[0]).toMatchObject({ type: 'room', body: { floor: 1, members: [{ id: 'a' }] } });
 	expect(typeof a.received()[0].body.roomId).toBe('string');
+});
+
+test('3F has its own room and waves do not cross floors', async () => {
+	const { connect } = setup();
+	const a = await connect('a'), b = await connect('b'), c = await connect('c');
+	await a.channel.onMessage('join', { floor: 3, hidden: false });
+	await b.channel.onMessage('join', { floor: 1, hidden: false });
+	await c.channel.onMessage('join', { floor: 3, hidden: false });
+	expect(c.received()[0]).toMatchObject({ type: 'room', body: { floor: 3, members: [{ id: 'a' }, { id: 'c' }] } });
+	await a.channel.onMessage('wave', null);
+	expect(c.types()).toContain('waved');
+	expect(b.types()).toEqual(['room']);
 });
 
 test('another connection in the same room receives joined', async () => {
@@ -144,7 +157,7 @@ test('ignores malformed join and unknown messages', async () => {
 	const { f, connect } = setup();
 	const join = vi.spyOn(f.service, 'join');
 	const a = await connect('a');
-	for (const body of [null, 1, 'x', {}, { floor: 3, hidden: false }, { floor: 1 }, { floor: 1, hidden: 'no' }]) {
+	for (const body of [null, 1, 'x', {}, { floor: 4, hidden: false }, { floor: 1 }, { floor: 1, hidden: 'no' }]) {
 		await a.channel.onMessage('join', body as never);
 	}
 	await a.channel.onMessage('nope', null);

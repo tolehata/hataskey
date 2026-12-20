@@ -20,6 +20,8 @@ import { CheckHataskFlowersProcessorService } from './processors/CheckHataskFlow
 import { CheckHataskMoodRemindersProcessorService } from './processors/CheckHataskMoodRemindersProcessorService.js';
 // 旗鯖fork: Hatask Recap
 import { RefreshHataskRecapProcessorService } from './processors/RefreshHataskRecapProcessorService.js';
+// 旗鯖fork: 通知のメールのため
+import { SendNotificationEmailDigestProcessorService } from './processors/SendNotificationEmailDigestProcessorService.js';
 import { CheckExpiredMutingsProcessorService } from './processors/CheckExpiredMutingsProcessorService.js';
 import { ArchiveAnnouncementProcessorService } from './processors/ArchiveAnnouncementProcessorService.js';
 import { BakeBufferedReactionsProcessorService } from './processors/BakeBufferedReactionsProcessorService.js';
@@ -66,6 +68,7 @@ import { RebuildTrendingProcessorService } from './processors/RebuildTrendingPro
 		CheckHataskFlowersProcessorService,
 		CheckHataskMoodRemindersProcessorService,
 		RefreshHataskRecapProcessorService, // 旗鯖fork: Hatask Recap
+		SendNotificationEmailDigestProcessorService, // 旗鯖fork: 通知のメールのため
 		TickChartsProcessorService,
 		ResyncChartsProcessorService,
 		CleanChartsProcessorService,

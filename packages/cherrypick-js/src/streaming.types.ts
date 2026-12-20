@@ -332,14 +332,14 @@ export type Channels = {
 	hataUiVPresence: {
 		params: null;
 		events: {
-			room: (p: { roomId: string; floor: 1 | 2; members: UserLite[] }) => void;
+			room: (p: { roomId: string; floor: 1 | 2 | 3; members: UserLite[] }) => void;
 			joined: (p: { user: UserLite }) => void;
 			left: (p: { userId: string }) => void;
 			waved: (p: { userId: string }) => void;
 			floorRevoked: () => void;
 		};
 		receives: {
-			join: { floor: 1 | 2; hidden: boolean };
+			join: { floor: 1 | 2 | 3; hidden: boolean };
 			wave: null;
 			ping: null;
 		};

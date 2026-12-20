@@ -19,12 +19,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span :class="$style.chip">{{ categoryLabel[issue.category] }}</span>
 			<span v-if="issue.pinned" :class="$style.chip"><HataFeedIcon name="pin" :size="12" :stroke="2"/>{{ detailCopy.pinned }}</span>
 			<span :class="$style.spring"></span>
-			<button type="button" class="hfl-press" :class="$style.ghost" :aria-label="detailCopy.copyTitle" :title="detailCopy.copyTitle" @click="copyText(issue.title, copy.title)"><HataFeedIcon name="copy" :size="18"/></button>
+			<button type="button" class="hfl-press" :class="$style.ghost" aria-haspopup="menu" :aria-label="copy.copy" :title="copy.copy" @click="openCopyMenu"><HataFeedIcon name="copy" :size="18"/></button>
 			<button v-if="!fullPage" type="button" class="hfl-press" :class="$style.ghost" :aria-label="detailCopy.showFullScreen" :title="detailCopy.showFullScreen" @click="emit('fullscreen', issue.id)"><HataFeedIcon name="expand" :size="18"/></button>
 		</div>
 
 		<div ref="scroller" class="hfl-scroll" :class="$style.body">
-			<h3 :class="$style.title">{{ issue.title }}</h3>
+			<h3 class="_selectable" :class="$style.title">{{ issue.title }}</h3>
 			<div :class="$style.byline">
 				<HfAvatar :user="issue.createdBy" :size="24"/>
 				<span><b v-if="issue.createdBy"><MkUserName :user="issue.createdBy"/></b> ・ <MkTime :time="issue.createdAt" mode="relative"/></span>
@@ -35,11 +35,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<HataFeedSteps :status="issue.status"/>
 
-			<div v-if="issue.description" :class="$style.text"><Mfm :text="linkifyRefs(issue.description)"/></div>
+			<div v-if="issue.description" class="_selectable" :class="$style.text"><Mfm :text="linkifyRefs(issue.description)"/></div>
 			<MkMediaList v-if="issue.files?.length" :mediaList="issue.files"/>
 			<div v-if="issue.code" :class="$style.code">
 				<div :class="$style.codeHead"><span><HataFeedIcon name="code" :size="15" :stroke="2"/>{{ copy.submittedCode }}</span><button type="button" class="hfl-press" :class="$style.codeCopy" @click="copyText(issue.code, copy.code)"><HataFeedIcon name="copy" :size="13" :stroke="2"/>{{ copy.copy }}</button></div>
-				<pre><code>{{ issue.code }}</code></pre>
+				<pre class="_selectable"><code>{{ issue.code }}</code></pre>
 			</div>
 
 			<div :class="$style.likeRow">
@@ -74,7 +74,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<button type="button" class="hfl-press" :class="$style.mini" :aria-label="detailCopy.commentActions" @click="openCommentMenu(comment, $event)"><HataFeedIcon name="dots" :size="16" :stroke="2.4"/></button>
 						</div>
 						<button v-if="comment.replyTo" type="button" class="hfl-press" :class="$style.reply" @click="goReply(comment.replyTo.id)"><HataFeedIcon name="replyArrow" :size="12" :stroke="2"/><b><MkUserName :user="comment.replyTo.user"/></b><span class="hfl-ell">{{ comment.replyTo.text }}</span></button>
-						<div :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)" :author="comment.user"/></div>
+						<div class="_selectable" :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)" :author="comment.user"/></div>
 						<MkMediaList v-if="comment.files?.length" :mediaList="comment.files"/>
 						<div :class="$style.reactions">
 							<button v-for="(count, emoji) in comment.reactions" :key="emoji" type="button" class="hfl-press" :class="$style.reaction" :aria-pressed="comment.myReaction === String(emoji)" :data-on="comment.myReaction === String(emoji)" :aria-label="detailCopyX.reactionCount({ emoji, count })" @click="react(comment, String(emoji))"><MkReactionIcon :reaction="String(emoji)"/><span :class="$style.number">{{ count }}</span></button>
@@ -91,7 +91,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.composer" :data-focus="focused">
 				<div v-if="replyTarget" :class="$style.replyBar"><HataFeedIcon name="replyArrow" :size="13" :stroke="2"/><I18n :src="detailCopy.replyingTo" tag="span" :class="$style.replyTo"><template #user><b><MkUserName :user="replyTarget.user as never"/></b></template></I18n><button type="button" class="hfl-press" :class="$style.mini" :aria-label="detailCopy.cancelReply" @click="cancelReply"><HataFeedIcon name="x" :size="14" :stroke="2"/></button></div>
 				<div v-if="files.length" :class="$style.files"><span v-for="(file, index) in files" :key="file.id" :class="$style.file"><img v-if="file.thumbnailUrl" :src="file.thumbnailUrl" alt=""><HataFeedIcon v-else name="image" :size="20" :stroke="1.6"/><button type="button" :aria-label="detailCopyX.removeImage({ p: index + 1 })" @click="removeFile(file.id)"><HataFeedIcon name="x" :size="12" :stroke="2.6"/></button></span></div>
-				<div v-if="preview" :class="$style.preview" aria-live="polite"><Mfm v-if="draft.trim()" :text="linkifyRefs(draft)"/><span v-else>{{ detailCopy.preview }}</span></div>
+				<div v-if="preview" class="_selectable" :class="$style.preview" aria-live="polite"><Mfm v-if="draft.trim()" :text="linkifyRefs(draft)"/><span v-else>{{ detailCopy.preview }}</span></div>
 				<label :class="$style.inputWrap"><span :class="$style.sr">{{ detailCopy.writeComment }}</span><textarea ref="textarea" v-model="draft" rows="2" :placeholder="replyTarget ? detailCopyX.replyTo({ p: hfPlainName(replyTarget.user) }) : detailCopy.writeComment" @focus="focused = true" @blur="focused = false" @keydown="onKeydown"></textarea></label>
 				<div :class="$style.tools">
 					<button type="button" class="hfl-press" :class="$style.tool" :aria-label="detailCopy.insertEmoji" :title="detailCopy.insertEmoji" @click="insertEmoji($event, textarea)"><HataFeedIcon name="smile" :size="19" :stroke="1.9"/></button>
@@ -117,6 +117,7 @@ import MkMediaList from '@/components/MkMediaList.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import { HATAFEED_ICONS } from '@/utility/hatafeed-icons.js';
 import { categoryLabel, editableStatusKeys, hfPlainName, priorityLabel, statusLabel } from '@/utility/hatafeed.js';
+import { useHataGoesPopupMenu } from '@/utility/hatagoes-popup.js';
 import { useGrowingTextarea } from '@/utility/use-growing-textarea.js';
 import { useHataFeedIssue } from '@/utility/use-hatafeed-issue.js';
 import { i18n } from '@/i18n.js';
@@ -144,6 +145,7 @@ const emit = defineEmits<{
 
 const me = $i;
 const copy = i18n.ts._hata._hatafeed._issue;
+const popupMenu = useHataGoesPopupMenu();
 const scroller = useTemplateRef('scroller');
 const textarea = useTemplateRef('textarea');
 const focused = ref(false);
@@ -151,7 +153,7 @@ const preview = ref(false);
 
 const {
 	loading, loadError, issue, canManage, canAssign, moderators, participants, comments, draft, files, replyTarget, sending, flashCommentId,
-	load, isModeratorUser, linkifyRefs, copyText, toggleAgree, attachFiles, removeFile, insertEmoji, send: sendComment, startReply: beginReply, cancelReply,
+	load, isModeratorUser, linkifyRefs, copyText, copyBody, copyTitleAndBody, toggleAgree, attachFiles, removeFile, insertEmoji, send: sendComment, startReply: beginReply, cancelReply,
 	openCommentMenu, react, openReactionPicker, changeStatus, changePriority, togglePin, toggleClose, grant, flash,
 } = useHataFeedIssue(toRef(props, 'issueId'), { onChanged: () => emit('changed'), onDeleted: () => emit('deleted') });
 
@@ -188,6 +190,20 @@ function onKeydown(event: KeyboardEvent): void {
 	if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
 	event.preventDefault();
 	void send();
+}
+
+/** 右上のコピーボタンのメニュー。題名・本文のそれぞれ、または両方をコピーする */
+function openCopyMenu(event: MouseEvent): void {
+	if (!issue.value) return;
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- メニューの項目はユニオンが大きい
+	const items: any[] = [{ text: detailCopy.copyTitle, icon: 'ti ti-copy', action: () => { void copyText(issue.value?.title, copy.title); } }];
+	if (issue.value.description) {
+		items.push(
+			{ text: copy.copyBody, icon: 'ti ti-copy', action: () => { void copyBody(); } },
+			{ text: detailCopy.copyTitleAndBody, icon: 'ti ti-copy', action: () => { void copyTitleAndBody(detailCopy.titleAndBody); } },
+		);
+	}
+	popupMenu(items, event.currentTarget as HTMLElement);
 }
 
 watch(() => props.issueId, () => {
@@ -288,7 +304,7 @@ defineExpose({ reload: load });
 
 .body > * { flex: none; }
 
-.title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.45; }
+.title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.45; user-select: text; -webkit-user-select: text; }
 
 .byline {
 	display: flex;
@@ -300,7 +316,7 @@ defineExpose({ reload: load });
 
 .byline b { color: var(--hl-text); }
 
-.text { font-size: 14px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+.text { font-size: 14px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .code {
 	overflow: hidden;
@@ -336,7 +352,7 @@ defineExpose({ reload: load });
 	cursor: pointer;
 }
 
-.code > pre { margin: 0; padding: 10px 12px 12px; overflow: auto; font-size: 12px; line-height: 1.6; }
+.code > pre { margin: 0; padding: 10px 12px 12px; overflow: auto; font-size: 12px; line-height: 1.6; user-select: text; -webkit-user-select: text; }
 
 .likeRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
@@ -501,7 +517,7 @@ defineExpose({ reload: load });
 
 .reply > b { color: var(--hl-sub); }
 
-.commentText { font-size: 13px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+.commentText { font-size: 13px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .reactions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
@@ -618,7 +634,7 @@ defineExpose({ reload: load });
 	cursor: pointer;
 }
 
-.preview { max-height: min(180px, 24vh); overflow-y: auto; scrollbar-width: thin; margin: 10px 12px 0; padding: 8px 12px; border-radius: 12px; background: var(--hl-panel); font-size: 13px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview { max-height: min(180px, 24vh); overflow-y: auto; scrollbar-width: thin; margin: 10px 12px 0; padding: 8px 12px; border-radius: 12px; background: var(--hl-panel); font-size: 13px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .preview > span { color: var(--hl-muted); }
 

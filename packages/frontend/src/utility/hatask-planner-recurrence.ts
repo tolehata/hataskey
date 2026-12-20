@@ -207,3 +207,82 @@ export function createNextRecurringTodo(
 		recurrenceParentId: todo.id,
 	};
 }
+
+/**
+ * 繰り返しToDoをスキップし、履歴を残さず次回の期限へ進めた新しいオブジェクトを返す。
+ * 期限切れ（due < 今日）の場合は今日以降の最初の回へ進め、今日以降（または期限なし）の場合は1回分次へ進める。
+ * 終了条件（count / until）に達して次回が無い場合は null を返す。
+ */
+export function skipRecurringTodo(
+	todo: HataskPlannerTodo,
+	now: Date,
+): HataskPlannerTodo | null {
+	if (todo.recurrence.frequency === 'none') return null;
+	const today = toLocalDateKey(now);
+	const hasDue = Boolean(todo.due && /^\d{4}-\d{2}-\d{2}$/.test(todo.due));
+	const baseDue = hasDue ? todo.due! : today;
+	const overdue = hasDue && baseDue < today;
+	const anchorValue = typeof todo.recurrence.anchorDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todo.recurrence.anchorDate)
+		? todo.recurrence.anchorDate
+		: baseDue;
+	const anchor = parseLocalDate(anchorValue);
+	const currentIndex = typeof todo.recurrence.occurrenceIndex === 'number' && Number.isSafeInteger(todo.recurrence.occurrenceIndex) && todo.recurrence.occurrenceIndex >= 0
+		? todo.recurrence.occurrenceIndex
+		: 0;
+	const countLimit = typeof todo.recurrence.count === 'number' ? todo.recurrence.count : Number.POSITIVE_INFINITY;
+	const until = typeof todo.recurrence.until === 'string' ? todo.recurrence.until.slice(0, 10) : null;
+
+	let nextIndex = currentIndex + 1;
+	let due: string | null = null;
+
+	if (anchor == null) {
+		let cursor = baseDue;
+		for (let step = 0; step < 5000; step++) {
+			if (nextIndex >= countLimit) return null;
+			const candidate = nextRecurrenceDate(cursor, todo.recurrence);
+			if (candidate == null || candidate <= cursor) return null;
+			cursor = candidate;
+			if (!overdue || cursor >= today) {
+				due = cursor;
+				break;
+			}
+			nextIndex++;
+		}
+	} else {
+		const parsedToday = parseLocalDate(today);
+		if (overdue && parsedToday != null) {
+			const estimated = estimateOccurrenceIndex(anchor, parsedToday, todo.recurrence);
+			if (estimated > nextIndex) {
+				const estimatedDue = toLocalDateKey(recurrenceDateAt(anchor, todo.recurrence, estimated));
+				if (estimatedDue < today) nextIndex = estimated;
+			}
+		}
+		let previousDue = baseDue;
+		for (let step = 0; step < 5000; step++) {
+			if (nextIndex >= countLimit) return null;
+			const candidate = toLocalDateKey(recurrenceDateAt(anchor, todo.recurrence, nextIndex));
+			if (until != null && candidate > until) return null;
+			const meetsTarget = overdue ? candidate >= today : candidate > baseDue;
+			if (meetsTarget) {
+				due = candidate;
+				break;
+			}
+			if (step > 0 && candidate <= previousDue) return null;
+			previousDue = candidate;
+			nextIndex++;
+		}
+	}
+
+	if (due == null) return null;
+	if (until != null && due > until) return null;
+	const nextTodo: HataskPlannerTodo = {
+		...todo,
+		done: false,
+		due,
+		archivedAt: null,
+		subtasks: todo.subtasks.map(subtask => ({ ...subtask, done: false })),
+		recurrence: { ...todo.recurrence, anchorDate: anchorValue, occurrenceIndex: nextIndex },
+	};
+	delete nextTodo.doneAt;
+	return nextTodo;
+}

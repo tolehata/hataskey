@@ -9,6 +9,7 @@
 // - 印はアカウントの registry（`client/hatagoes` の `kyuNotice`）。出す前に残し、ほかのタブ・端末と二重に出さない
 // - もうハタキュテーマを使っている人・最初のテーマ選択（HataLookWelcome）で一覧を見た人には出さない
 // - ハタキュ表示（hataBranding.useHatakyu）をオフにしている人には出さない（ハタキュの絵が主役の案内なので）
+// - テーマを引き継いだ人には出さない（2026-12-19）
 // - ほかの窓が開いている間は待ち、起動の案内の待ち行列（hata-dialog-queue）に並んで1枚ずつ出す
 
 import { defineAsyncComponent } from 'vue';
@@ -21,6 +22,7 @@ import type { HataLookTheme } from '@/utility/hata-look.js';
 import { hataKyuLook } from '@/utility/hata-kyu-look.js';
 import type { HataKyuLook } from '@/utility/hata-kyu-look.js';
 import { useHatakyuBranding } from '@/utility/hatakyu-assets.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
 type RegistryApi = (endpoint: 'i/registry/get' | 'i/registry/set', params: Record<string, unknown>) => Promise<unknown>;
 
@@ -77,6 +79,8 @@ export async function maybeShowHatakyuLookNotice(options: HatakyuLookNoticeOptio
 	running = true;
 	try {
 		if (!useHatakyuBranding()) return;
+		// 2026-12-19: テーマを引き継いだ人には出さない（Hatask のテーマは適用中のテーマから描くので、ここで選んでも意味が変わる）
+		if (themeMoved.value) return;
 		const seen = await loadHatakyuLookNoticeSeen();
 		checked = true;
 		if (seen) return;

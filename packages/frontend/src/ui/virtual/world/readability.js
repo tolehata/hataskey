@@ -113,7 +113,7 @@ export function createReadability({ probe, estimate, isLow, debug }) {
 		// 読む：見えているか・位置・後ろの明るさ（ここでは書かない）。小さな板は、動いていれば行く先でも測る
 		const found = [];
 		for (const el of list) {
-			if (!visible(el)) continue;
+			if (el.classList.contains('gp-far') || !visible(el)) continue;
 			const big = el.classList.contains('gpage');
 			const r = el.getBoundingClientRect();
 			const rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
@@ -203,6 +203,7 @@ export function createReadability({ probe, estimate, isLow, debug }) {
 			}
 			// 寄せて、変わった分だけ書く
 			for (const [el, it] of items) {
+				if (el.classList.contains('gp-far')) continue;
 				for (const k in it.target) {
 					if (k === 'lb') continue;
 					const v = easeSafer(it.cur[k], it.target[k], dtMs, SAFER[k], ATTACK_MS, RELEASE_MS, RELEASE_RATE);

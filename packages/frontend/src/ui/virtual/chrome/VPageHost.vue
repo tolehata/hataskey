@@ -214,6 +214,11 @@ function backToAnchor() {
 		-webkit-backdrop-filter: blur(22px) saturate(1.5);
 		backdrop-filter: blur(22px) saturate(1.5);
 
+		@media (pointer: coarse) {
+			-webkit-backdrop-filter: blur(11px) saturate(1.5);
+			backdrop-filter: blur(11px) saturate(1.5);
+		}
+
 		@include g.readability-ink-dim;
 		@include g.readability-text-shadow;
 	}

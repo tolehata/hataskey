@@ -342,7 +342,8 @@ export async function getAccountMenu(opts: {
 			type: 'link',
 			icon: 'ti ti-users',
 			text: i18n.ts.manageAccounts,
-			to: '/settings/accounts',
+			// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+			to: '/settings/account/manage?open=accounts',
 		});
 
 		menuItems.push({

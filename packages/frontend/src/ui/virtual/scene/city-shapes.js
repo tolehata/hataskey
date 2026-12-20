@@ -9,7 +9,6 @@
 //   aFacade（壁に沿った横 m・高さ m・窓を描かない印）、aMeta（seed・glass・edge・crown）、aEdgeU、aKind（KIND）、aStyle（窓の並び）。
 
 import * as THREE from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA_Y, LAND_Y, LAND_X, landFrontZ, landOutline, RIVER, riverX, ARCH, ARCH_RIB_DZ, archY, INNER_BRIDGES, cityLayout, treeRow, lampRow } from '../logic/city-plan.js';
 import { createRng, between } from '../logic/rng.js';
 
@@ -17,7 +16,7 @@ import { createRng, between } from '../logic/rng.js';
 export const KIND = { building: 0, land: 1, wall: 2, tree: 3, bridge: 4, crane: 5, stack: 6, shed: 7, lamp: 8 };
 
 const unitBox = (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; })();
-const unitCyl = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 24, 1); g.translate(0, 0.5, 0); return g; })();
+const tank = new THREE.CylinderGeometry(1, 1, 1, 8, 1).translate(0, 0.5, 0);
 
 /** 壁の座標を頂点に焼き込む。横は uv.x × 面の幅、高さは足もとからの実際の高さ（yOffset は下の段から続く階） */
 function facade(g, faceWidth, isRound, yOffset = 0) {
@@ -50,29 +49,120 @@ function plain(g, along = null) {
 		fac[i * 3 + 2] = 1;
 	}
 	g.setAttribute('aFacade', new THREE.BufferAttribute(fac, 3));
-	g.setAttribute('aEdgeU', new THREE.BufferAttribute(new Float32Array(n), 1));
 	return g;
 }
 
-/** 残りの属性を付ける（形はすべて index つきで作り、まとめるときに揃える。index を外すと組む時間が延びる） */
-function tag(g, kind, { seed = 0, glass = 0, edge = 0, crown = 0, style = 0 } = {}) {
-	const out = g;
-	const n = out.attributes.position.count;
-	if (!out.attributes.uv) out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-	if (!out.attributes.normal) out.computeVertexNormals();
-	const meta = new Float32Array(n * 4);
-	for (let i = 0; i < n; i++) meta.set([seed, glass, edge, crown], i * 4);
-	out.setAttribute('aMeta', new THREE.BufferAttribute(meta, 4));
-	out.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(kind), 1));
-	out.setAttribute('aStyle', new THREE.BufferAttribute(new Float32Array(n).fill(style), 1));
-	return out;
+// 壁ごとに aMeta、aKind、aStyle の配列を作らず、建物ごとの値を結合時に一度だけ展開する。
+function tag(g, kind, meta = {}) {
+	if (!g.attributes.normal) g.computeVertexNormals();
+	return { g, kind, meta };
 }
 
-/** 足もと（x, y, z）に置いた、幅 w・高さ h・奥行き d の箱（ローカルの y は 0〜h） */
+function joinCity(parts) {
+	let points = 0, faces = 0;
+	for (const { g } of parts) {
+		points += g.attributes.position.count;
+		faces += g.index.count;
+	}
+	const city = new THREE.BufferGeometry();
+	const field = (name, size) => {
+		const data = new Float32Array(points * size);
+		city.setAttribute(name, new THREE.BufferAttribute(data, size));
+		return data;
+	};
+	const positions = field('position', 3), normals = field('normal', 3);
+	const facades = field('aFacade', 3), edges = field('aEdgeU', 1);
+	const metadata = field('aMeta', 4), kinds = field('aKind', 1), styles = field('aStyle', 1);
+	const index = points > 65535 ? new Uint32Array(faces) : new Uint16Array(faces);
+	let offset = 0, cursor = 0;
+	for (const { g, kind, meta } of parts) {
+		const { position, normal, aFacade, aEdgeU } = g.attributes;
+		const end = offset + position.count;
+		positions.set(position.array, offset * 3);
+		normals.set(normal.array, offset * 3);
+		facades.set(aFacade.array, offset * 3);
+		if (aEdgeU) edges.set(aEdgeU.array, offset);
+		const { seed = 0, glass = 0, edge = 0, crown = 0, style = 0 } = meta;
+		for (let i = offset * 4; i < end * 4; i += 4) {
+			metadata[i] = seed;
+			metadata[i + 1] = glass;
+			metadata[i + 2] = edge;
+			metadata[i + 3] = crown;
+		}
+		if (kind) kinds.fill(kind, offset, end);
+		if (style) styles.fill(style, offset, end);
+		const ids = g.index.array;
+		for (let i = 0; i < ids.length; i++) index[cursor++] = offset + ids[i];
+		offset = end;
+		g.dispose();
+	}
+	city.setIndex(new THREE.BufferAttribute(index, 1));
+	return city;
+}
+
+/** 箱を再構築せず、読み取り専用の索引と窓割り用 UV を共有する。傾斜や回転は棟ごとに独立。 */
 function boxAt(w, h, d) {
-	const g = unitBox.clone();
-	g.scale(w, h, d);
+	const g = new THREE.BufferGeometry();
+	const p = unitBox.attributes.position.array;
+	const scaled = new Float32Array(p.length);
+	for (let i = 0; i < p.length; i += 3) {
+		scaled[i] = p[i] * w;
+		scaled[i + 1] = p[i + 1] * h;
+		scaled[i + 2] = p[i + 2] * d;
+	}
+	g.setAttribute('position', new THREE.BufferAttribute(scaled, 3));
+	g.setAttribute('normal', unitBox.attributes.normal.clone());
+	g.setAttribute('uv', unitBox.attributes.uv);
+	g.setIndex(unitBox.index);
 	return g;
+}
+
+// 柱間の幅を面ごとに保つ八角形の外壁。上階の後退と張り出し方向は
+// 棟ごとに変え、斜めの縁を受ける小口に夕日が当たるようにする。
+function foldedTower(b, out, meta) {
+	const { w, d, h, seed } = b;
+	const bevel = Math.min(w, d) * (0.081 + 0.176 * seed);
+	const half = w * 0.5, depth = d * 0.5;
+	const plan = [
+		[-half + bevel, depth], [half - bevel, depth], [half, depth - bevel], [half, -depth + bevel],
+		[half - bevel, -depth], [-half + bevel, -depth], [-half, -depth + bevel], [-half, depth - bevel],
+	];
+	const taper = 0.64 + 0.29 * Math.abs(Math.cos(seed * 31));
+	const dx = (1 - taper) * half * Math.sin(seed * 24);
+	const p = [], ids = [], dimensions = [], edges = [];
+	for (let i = 0; i < plan.length; i++) {
+		const [x, z] = plan[i], [xx, zz] = plan[(i + 1) % plan.length];
+		const width = Math.hypot(xx - x, zz - z);
+		const k = p.length / 3;
+		p.push(x, 0, z, xx, 0, zz, xx * taper + dx, h, zz * taper, x * taper + dx, h, z * taper);
+		ids.push(k, k + 1, k + 2, k, k + 2, k + 3);
+		dimensions.push(0, 0, 0, width, 0, 0, width, h, 0, 0, h, 0);
+		edges.push(0, 1, 1, 0);
+	}
+	const cap = p.length / 3;
+	for (const [x, z] of plan) {
+		p.push(x * taper + dx, h, z * taper);
+		dimensions.push(x, h, 1);
+		edges.push(0);
+	}
+	for (let i = 1; i < 7; i++) ids.push(cap, cap + i, cap + i + 1);
+	const g = new THREE.BufferGeometry();
+	g.setIndex(ids);
+	g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+	g.setAttribute('aFacade', new THREE.Float32BufferAttribute(dimensions, 3));
+	g.setAttribute('aEdgeU', new THREE.Float32BufferAttribute(edges, 1));
+	g.translate(b.x, LAND_Y, b.z);
+	out.push(tag(g, KIND.building, meta));
+	return { w: w * taper * 0.804, d: d * taper * 0.804, y: h, x: dx };
+}
+
+// 張り出した展望階の上下に庇の厚みを残す。円錐台の側面に沿う座標で窓を切る。
+function lantern(b, out, meta, height, radius, depth, taper = 0.87) {
+	const g = new THREE.CylinderGeometry(radius * taper, radius, depth, 16, 1, true);
+	g.translate(0, depth / 2, 0);
+	facade(g, Math.PI * 2 * radius, true);
+	g.translate(b.x, LAND_Y + height, b.z);
+	out.push(tag(g, KIND.building, { ...meta, crown: 0.74, style: 2 }));
 }
 
 /** 頂を斜めに切った箱（片側の上の縁を s だけ下げる） */
@@ -152,11 +242,30 @@ function building(b, rng, out) {
 	let roof = { w: b.w, d: b.d, y: b.h };
 	if (b.kind === 'round') {
 		const r = Math.min(b.w, b.d) * 0.55;
-		const g = unitCyl.clone();
-		g.scale(r, b.h, r);
+		const taper = b.layer === 'core' ? 0.723 + b.seed * 0.26 : 1;
+		const g = new THREE.CylinderGeometry(r * taper, r, b.h, b.layer === 'core' ? 16 : 12, 1);
+		g.translate(0, b.h / 2, 0);
 		facade(g, Math.PI * 2 * r, true);
 		out.push(tag(put(g, b.x, LAND_Y, b.z), KIND.building, meta));
-		roof = { w: r * 1.2, d: r * 1.2, y: b.h };
+		if (b.layer === 'core') lantern(b, out, meta, b.h - 8.4, r * taper + 2.81, 6.22, 0.924);
+		roof = { w: r * taper * 1.13, d: r * taper * 1.13, y: b.h };
+	} else if (b.kind === 'box' && b.layer === 'core' && b.w > 31 && b.seed < 0.72) {
+		// 対岸から空の抜けが読める双塔。オフィスの高層階だけ桁で渡り、足元で基壇を共有する。
+		const section = (x, y, w, h, d, face) => {
+			const g = facade(boxAt(w, h, d), [w, d], false, y);
+			out.push(tag(put(g, b.x + x, LAND_Y + y, b.z), KIND.building, face));
+		};
+		const dir = b.seed < 0.39 ? 1 : -1;
+		const base = 14.4, link = Math.floor((b.h * 0.62) / 3.6) * 3.6;
+		const offset = 0.262 * dir * b.w;
+		section(0, 0, b.w, base, b.d, { ...meta, glass: 0, style: 1 });
+		section(offset, base, 0.476 * b.w, b.h - base, b.d * 0.76, meta);
+		section(-0.315 * dir * b.w, base, 0.37 * b.w, b.h * 0.84 - base, b.d * 0.93,
+			{ ...meta, seed: 1 - b.seed, style: 1 });
+		section(-dir * b.w * 0.053, link, b.w * 0.158, 7.2, b.d * 0.37, { ...meta, glass: 1, style: 2 });
+		roof = { w: 0.476 * b.w, d: b.d * 0.76, y: b.h, x: offset };
+	} else if (b.kind === 'box' && (b.layer === 'core' || (b.layer === 'mid' && b.seed > 0.668))) {
+		roof = foldedTower(b, out, meta);
 	} else if (b.kind === 'step') {
 		const tiers = b.h > 120 ? [0.5, 0.3, 0.2] : [0.62, 0.38];
 		const shrink = b.h > 120 ? 0.8 : 0.7;
@@ -166,6 +275,10 @@ function building(b, rng, out) {
 			const g = boxAt(w, h, d);
 			facade(g, [w, d], false, y);
 			out.push(tag(put(g, b.x, LAND_Y + y, b.z), KIND.building, meta));
+			if (w > 19 && b.seed > 0.296) {
+				const eave = facade(boxAt(w + 1.96, 2.93, d + 1.96), [w, d], false);
+				out.push(tag(put(eave, b.x, LAND_Y + y + h - 2.87, b.z), KIND.building, { ...meta, crown: 0.74 }));
+			}
 			y += h;
 			roof = { w, d, y };
 			w *= shrink;
@@ -179,19 +292,24 @@ function building(b, rng, out) {
 		return;
 	} else if (b.kind === 'spire') {
 		// 高い塔：円い胴、頂に光の輪、細い先端
-		const r = 15;
-		const body = unitCyl.clone();
-		body.scale(r, b.h, r);
+		const r = 15, neck = b.x < 0 ? 9.63 : b.x < 1000 ? 11.44 : 12.32;
+		const body = new THREE.CylinderGeometry(neck, r, b.h, 20, 1);
+		body.translate(0, b.h * 0.5, 0);
 		facade(body, Math.PI * 2 * r, true);
 		out.push(tag(put(body, b.x, LAND_Y, b.z), KIND.building, meta));
+		lantern(b, out, meta, b.h - 14, neck + 0.124, 11.99, 16.15 / (neck + 0.124));
+		if (b.x < 1000) {
+			const height = b.x < 0 ? b.h * 0.52 : b.h * 0.69;
+			lantern(b, out, meta, height, 17.96, 4.92);
+			lantern(b, out, meta, height - 5.82, 14.01, 5.82, 1.281);
+		}
 		const ring = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true);
 		ring.translate(0, 0.5, 0);
 		ring.scale(r + 1.2, 7, r + 1.2);
 		facade(ring, Math.PI * 2 * r, true);
 		out.push(tag(put(ring, b.x, LAND_Y + b.h - 2, b.z), KIND.building, { ...meta, crown: 1 }));
-		const cone = new THREE.ConeGeometry(1, 1, 16);
-		cone.translate(0, 0.5, 0);
-		cone.scale(r * 0.7, 18, r * 0.7);
+		const cone = new THREE.CylinderGeometry(1.89, 16.23, 13.11, 16);
+		cone.translate(0, 11.445, 0);
 		facade(cone, Math.PI * 2 * r, true);
 		out.push(tag(put(cone, b.x, LAND_Y + b.h, b.z), KIND.building, { ...meta, crown: 0.5 }));
 		const mast = new THREE.CylinderGeometry(0.6, 1, 1, 6);
@@ -207,14 +325,14 @@ function building(b, rng, out) {
 	}
 	// 屋上：機械の箱・給水塔（低い建物と中くらいの建物）、アンテナ（高層）
 	if (b.h < 20) return;
-	const onRoof = (g, w, d) => put(g, b.x + between(rng, -0.35, 0.35) * Math.max(0, roof.w - w), LAND_Y + roof.y, b.z + between(rng, -0.35, 0.35) * Math.max(0, roof.d - d));
+	const onRoof = (g, w, d) => put(g, b.x + (roof.x ?? 0) + between(rng, -0.35, 0.35) * Math.max(0, roof.w - w), LAND_Y + roof.y, b.z + between(rng, -0.35, 0.35) * Math.max(0, roof.d - d));
 	const boxes = 1 + Math.floor(rng() * 3);
 	for (let i = 0; i < boxes; i++) {
 		const w = between(rng, 2, 6), h = between(rng, 2, 4), d = between(rng, 2, 6);
 		out.push(tag(plain(onRoof(boxAt(w, h, d), w, d)), KIND.building, { seed: b.seed }));
 	}
 	if ((b.layer === 'low' || b.layer === 'mid') && rng() < 0.3) {
-		const t = unitCyl.clone();
+		const t = tank.clone();
 		t.scale(2.2, 3.5, 2.2);
 		out.push(tag(plain(onRoof(t, 4.4, 4.4)), KIND.building, { seed: b.seed }));
 	}
@@ -224,7 +342,7 @@ function building(b, rng, out) {
 		const a = plain(boxAt(1, ah, 1));
 		const fy = a.attributes.aFacade;
 		for (let i = 0; i < fy.count; i++) fy.setY(i, (fy.getY(i) / ah) * 34);
-		out.push(tag(put(a, b.x, LAND_Y + roof.y, b.z), KIND.building, { seed: b.seed, crown: 0.25 }));
+		out.push(tag(put(a, b.x + (roof.x ?? 0), LAND_Y + roof.y, b.z), KIND.building, { seed: b.seed, crown: 0.25 }));
 	}
 }
 
@@ -309,7 +427,7 @@ export function buildCityGeometry() {
 		if (b.layer === 'port') portPiece(b, out);
 		else building(b, rng, out);
 	}
-	const crown = new THREE.SphereGeometry(1, 6, 4);
+	const crown = new THREE.SphereGeometry(1, 5, 3);
 	for (const t of treeRow()) {
 		const g = crown.clone();
 		g.scale(t.r, t.h / 2, t.r);
@@ -325,7 +443,6 @@ export function buildCityGeometry() {
 	}
 	bridges(out);
 	// 建物と港の物の足もとの高さ（aFacade.y）は物ごとのローカルな値のまま（並木と街灯は置いてから記すが、高さは使わない）。まとめる
-	const geometry = mergeGeometries(out);
-	for (const g of out) g.dispose();
+	const geometry = joinCity(out);
 	return { geometry, ms: performance.now() - t0 };
 }

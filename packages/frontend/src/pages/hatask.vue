@@ -69,6 +69,7 @@
 		:countsKnown="newHomeCountsKnown"
 		:tools="newHomeTools"
 		:undoCount="completedUndoItems.length"
+		:skipUndoCount="skippedUndoItems.length"
 	/>
 </template>
 <template #home-feedback>
@@ -88,11 +89,15 @@
 		</div>
 	</section>
 </template>
-<template v-if="completedUndoItems.length || pendingRsvps.length || (settings.showEarthquake !== false && rawQuakes.length)" #home-extra>
+<template v-if="completedUndoItems.length || skippedUndoItems.length || pendingRsvps.length || (settings.showEarthquake !== false && rawQuakes.length)" #home-extra>
   <div class="htk-akatsuki-extras">
     <div v-if="completedUndoItems.length" class="htk-planner-undo htk-complete-undo" role="status">
       <i class="ti ti-circle-check-filled" aria-hidden="true"></i><span>{{plannerCopyx.completedCount({count:completedUndoItems.length.toString()})}}</span>
       <button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoCompletedTodos">{{plannerCopy.restore}}</button>
+    </div>
+    <div v-if="skippedUndoItems.length" class="htk-planner-undo" role="status">
+      <i class="ti ti-player-skip-forward" aria-hidden="true"></i><span>{{plannerCopyx.skippedCount({count:skippedUndoItems.length.toString()})}}</span>
+      <button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoSkippedTodos">{{plannerCopy.restore}}</button>
     </div>
     <section v-if="pendingRsvps.length" class="htk-akatsuki-extra">
       <h3>{{copy.rsvp}}</h3>
@@ -117,6 +122,7 @@
   :counts="akatsukiAppCounts"
   :canAccessHataFeed="canAccessHataFeed"
   :canUseMascot="canUseMascot"
+  :canUseHatabo="canUseHatabo"
   :countsKnown="dataLoaded && plannerMigrationReady && loadedKeys.has('events') && loadedKeys.has('todos') && journalValidKeys.includes('meals')"
   @open="openAkatsukiApp"
 />
@@ -518,6 +524,7 @@
 	    </section>
 	  </Transition>
 	  <div v-if="completedUndoItems.length" class="htk-planner-undo htk-complete-undo" role="status"><i class="ti ti-circle-check-filled" aria-hidden="true"></i><span>{{plannerCopyx.completedCount({count:completedUndoItems.length.toString()})}}</span><button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoCompletedTodos">{{plannerCopy.restore}}</button></div>
+	  <div v-if="skippedUndoItems.length" class="htk-planner-undo" role="status"><i class="ti ti-player-skip-forward" aria-hidden="true"></i><span>{{plannerCopyx.skippedCount({count:skippedUndoItems.length.toString()})}}</span><button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoSkippedTodos">{{plannerCopy.restore}}</button></div>
 		  <div v-if="lastArchivedTodoId" class="htk-planner-undo" role="status"><span>{{plannerCopy.archivedNotice}}</span><button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="restoreTodo(lastArchivedTodoId)">{{plannerCopy.restore}}</button></div>
 	  </Teleport>
 	  <HataskTodoPlanner
@@ -542,6 +549,7 @@
 	    @update:mobileTabOrder="setPlannerTodoMobileTabOrder"
 	    @toggle-filter="togglePlannerTodoFilter"
 	    @complete="completePlannerTodo"
+	    @skip="skipPlannerTodo"
 	    @move-up="movePlannerTodo($event,-1)"
 	    @move-down="movePlannerTodo($event,1)"
 	    @edit="editPlannerTodo"
@@ -813,12 +821,14 @@
 <script lang="ts" setup>
 import { ref, shallowRef, computed, inject, onMounted, onUnmounted, onBeforeUnmount, onActivated, onDeactivated, nextTick, watch, defineAsyncComponent } from 'vue';
 import type { HataskTutorialKind } from '@/utility/hatask-tutorial-content.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
+import { hataskSettingsRefresher } from '@/utility/hatask-settings-refresh.js';
 import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
 import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { fallbackHataLook, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import { fallbackHataLook, hataLookVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import type * as Misskey from 'cherrypick-js';
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
@@ -913,7 +923,8 @@ import type { HataskPlannerCollectionKey, HataskPlannerEvent, HataskPlannerFolde
 import { normalizeHataskPlannerTemplates } from '@/utility/hatask-planner-templates.js';
 import { parseHataskCapture } from '@/utility/hatask-capture-parser.js';
 import { expandHataskEventOccurrences } from '@/utility/hatask-planner-recurrence.js';
-import { completeHataskTodos } from '@/utility/hatask-todo-completion.js';
+import { completeHataskTodos, skipHataskTodos, undoSkippedHataskTodos } from '@/utility/hatask-todo-completion.js';
+import type { HataskTodoSkipUndo } from '@/utility/hatask-todo-completion.js';
 import { hatakMascotActive } from '@/utility/mascot-store.js';
 import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
 const pageCopy = i18n.ts._hata._hatask._page;
@@ -1020,6 +1031,15 @@ function storePlannerRecoveryCopy(key: HataskPlannerCollectionKey, value: unknow
 	}
 }
 
+// 旗鯖fork(2026-12-20): 新しい設定画面で変えた settings は changed で届かないので、戻ったとき（onActivated）に読み直す。
+// 読み直さないと、次に settings をまるごと書くときに古い値で戻してしまう（utility/hatask-settings-refresh.ts）
+const settingsRefresher = hataskSettingsRefresher({
+	read: () => misskeyApi('i/registry/get', { key: 'settings', scope: SCOPE }),
+	// 以前の窓の changed と同じく、今の値に重ねる
+	apply: value => { settings.value = { ...settings.value, ...value }; },
+	canRefresh: () => dataLoaded.value && loadedKeys.has('settings'),
+});
+
 async function registryGet<T>(key:string,fb:T):Promise<T>{
 	try {
 		if (isPlannerCollectionKey(key)) {
@@ -1074,7 +1094,9 @@ async function registrySet(key:string,value:unknown):Promise<void>{
 		}
 	}
 	try {
-		await misskeyApi('i/registry/set',{key,value,scope:SCOPE});
+		// 旗鯖fork(2026-12-20): settings を書いている間と、読み直している間に書いたときは、読み直した値を当てない
+		const writing = misskeyApi('i/registry/set', { key, value, scope: SCOPE });
+		await (key === 'settings' ? settingsRefresher.track(writing) : writing);
 		if (props.embedded && dataLoaded.value) queueMicrotask(() => hataGoesHost?.changed());
 	} catch (error) {
 		if ((error as { code?: string } | null)?.code === 'HATASK_RECORD_MODERATED') {
@@ -1225,7 +1247,8 @@ function playBoot(){
 }
 
 // 旗鯖fork(2026-11-19 利用者の選択「まず新テーマの色を当てる」): シェルの中では新しいテーマ（18種）の色を使う。旧テーマの飾り（ハタキュの紙の模様など）も使わない
-const shellLook = computed<HataLookTheme | null>(() => props.embedded ? hataGoesHost?.newLook?.value ?? null : null);
+// 旗鯖fork(2026-12-19): シェルの描く配色（組み込みの id か、当てているテーマの配色）
+const shellLook = computed<HataLookInput | null>(() => props.embedded ? hataGoesHost?.newLook?.value ?? null : null);
 const isHatakyu = computed(() => !shellLook.value && settings.value.theme === 'hatakyu');
 const isAkatsuki = computed(() => (settings.value.theme || 'akatsuki') === 'akatsuki');
 const hatakyuThemeStyle = computed(() => isHatakyu.value ? getHataskHatakyuStyle() : undefined);
@@ -1445,6 +1468,15 @@ function openHataSideStudio(){cleanupHataskState();routeRouter.push('/hata-side-
 function openHataWhatsNew(){
   const {dispose}=popup(defineAsyncComponent(()=>import('@/components/MkHataWhatsNew.vue')),{}, {closed:()=>dispose()});
 }
+
+const canUseHatabo = computed(() => $i?.policies.canUseHatabo === true);
+
+function openHatabo() {
+  if (!canUseHatabo.value) return;
+  cleanupHataskState();
+  if (hataGoesHost?.openStandalone) hataGoesHost.openStandalone('/hatabo');
+  else routeRouter.push('/hatabo');
+}
 function openHatalyze(){cleanupHataskState();routeRouter.push('/hatask/emotion-analysis')}
 // 旗鯖fork: HataFeed / 地震・津波情報ビューアを旗鯖独自アプリから開く
 	const canAccessHataFeed=computed(()=>($i?.policies as Record<string, unknown> | undefined)?.canAccessHataFeed===true||$i?.isModerator===true||$i?.isAdmin===true);
@@ -1456,6 +1488,7 @@ const homeApps=computed(()=>{
     { id: 'hatasettings', label: copy.appHataSettings, short: copy.appHataSettingsShort, icon: 'ti ti-flag', color: '#f472b6', fn: openHataSettings },
     { id: 'analyze', label: emotionCopy.title, short: emotionCopy.title, icon: 'ti ti-mood-search', color: '#f59e0b', fn: openHatalyze },
   ];
+  if (canUseHatabo.value) a.push({ id: 'hatabo', label: 'HATabo', short: 'HATabo', icon: 'ti ti-message-chatbot', color: '#f5b48f', fn: openHatabo });
   if (canAccessHataFeed.value)a.push({ id: 'feed', label: 'HataFeed', short: 'HataFeed', icon: 'ti ti-message-report', color: '#34d399', fn: openHataFeed });
   a.push({ id: 'hatady', label: 'Hatady', short: 'Hatady', icon: 'ti ti-book-2', color: '#e79b5e', fn: openHatady });
   a.push({ id: 'earthquake', label: '地震・津波情報', short: '地震', icon: 'ti ti-activity', color: '#f87171', fn: openEarthquake });
@@ -1483,6 +1516,11 @@ function openHataskSettings(focus?: 'moodReminder', initialSection?: string){
     hataGoesHost.openSettings('hatask', focus === 'moodReminder' ? focus : typeof initialSection === 'string' ? initialSection : undefined);
     return;
   }
+  // 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+  void openAppSettings('hatask', focus === 'moodReminder' ? focus : typeof initialSection === 'string' ? initialSection : undefined, () => openHataskSettingsWindow(focus, initialSection));
+}
+
+function openHataskSettingsWindow(focus?: 'moodReminder', initialSection?: string) {
   const { dispose } = popup(defineAsyncComponent(()=>import('@/pages/HataskSettings.vue')), { focus: focus === 'moodReminder' ? focus : undefined, initialSection }, {
     closed: () => dispose(),
 		reopenTutorial: (kind?: HataskTutorialKind) => { window.setTimeout(() => reopenTutorial(kind), 250); },
@@ -1605,9 +1643,13 @@ const currentTime=ref('');const currentDate=ref('');const eyePhrase=ref(getDefau
 const clockMD=ref('');const clockDow=ref('');const clockDot=ref('');const clockEn=ref('');
 // 旗鯖fork: マスコット機能の利用可否(ロールポリシー)。App一覧のアクセス制御に使う。
 	const canUseMascot=computed(() => ($i?.policies as Record<string, unknown> | undefined)?.canUseMascot === true);
+
 // マスコット専用設定(論点③)。/mascot は表示ページなので、設定は hata-custom と同じく
 // MkMascotSettings をポップアップで開く(Haskを離れないのでcleanup不要)。
-	function goToMascotSettings(){popup(defineAsyncComponent(()=>import('@/pages/MkMascotSettings.vue')),{},{});}
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	function goToMascotSettings() {
+		void openAppSettings('mascot', undefined, () => popup(defineAsyncComponent(() => import('@/pages/MkMascotSettings.vue')), {}, {}));
+	}
 const closedRsvpNotifs=ref<{eventId:string,emoji:string,title:string,goCount:number}[]>([]);
 const dismissedRsvpNotifs=ref<string[]>([]);
 const sharedEvents=ref<any[]>([]);
@@ -3204,7 +3246,7 @@ const plannerTodoItems=computed<HataskTodoItem[]>(()=>plannerFilteredTodos.value
 		id:todo.id,text:todo.text,done:todo.done,due:todo.due,time:todo.time,dueLabel:todo.due?formatDue(todo.due,todo.time):undefined,
 		folder:todo.folder,folderLabel:folder?.name,folderEmoji:folder?.emoji,comment:todo.comment,commentPreview:todo.comment?.split('\n')[0],
 		priority:todo.priority||'none',recurrenceLabel:recurrenceLabel(todo.recurrence?.frequency||'none'),subtasks:todo.subtasks||[],archivedAt:todo.archivedAt,
-		archivedLabel:todo.archivedAt?formatSearchDate(localDateKey(new Date(todo.archivedAt))):undefined,canMoveUp:index>0,canMoveDown:index<plannerFilteredTodos.value.length-1,
+		archivedLabel:todo.archivedAt?formatSearchDate(localDateKey(new Date(todo.archivedAt))):undefined,canSkip:!todo.done&&todo.archivedAt==null&&(todo.recurrence?.frequency??'none')!=='none',canMoveUp:index>0,canMoveDown:index<plannerFilteredTodos.value.length-1,
 	};
 }));
 const plannerTodoFilters=computed<HataskPlannerFilter[]>(()=>[
@@ -3216,12 +3258,12 @@ const plannerTodoLabels=computed<HataskTodoLabels>(()=>({
 	search: plannerCopy.search, searchPlaceholder: pageCopy.searchTodos, addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
 	readOnly: plannerStorageDetail.value || plannerCopy.readOnly,
 	priorities:{none:plannerCopy.priorityNone,low:plannerCopy.priorityLow,medium:plannerCopy.priorityMedium,high:plannerCopy.priorityHigh},
-		completeTask:title=>plannerCopyx.completeTaskLabel({title}),reopenTask:title=>plannerCopyx.reopenTaskLabel({title}),editTask:title=>plannerCopyx.editTaskLabel({title}),
+		completeTask:title=>plannerCopyx.completeTaskLabel({title}),skipTask:title=>plannerCopyx.skipTaskLabel({title}),reopenTask:title=>plannerCopyx.reopenTaskLabel({title}),editTask:title=>plannerCopyx.editTaskLabel({title}),
 		archiveTask:title=>plannerCopyx.archiveTaskLabel({title}),restoreTask:title=>plannerCopyx.restoreTaskLabel({title}),deleteTask:title=>plannerCopyx.deleteTaskLabel({title}),
 		moveUp:title=>plannerCopyx.moveTaskUpLabel({title}),moveDown:title=>plannerCopyx.moveTaskDownLabel({title}),
 	subtaskProgress:(completed,total)=>plannerCopyx.subtaskProgress({completed:completed.toString(),total:total.toString()}),
 	sort:plannerCopy.sort,sortOptions:{manual:plannerCopy.sortManual,dueAsc:plannerCopy.sortDueAsc,priority:plannerCopy.sortPriority,createdDesc:plannerCopy.sortCreatedDesc},folders:plannerCopy.folders,
-		selectedCount:count=>plannerCopyx.selectedCount({count:count.toString()}),bulkComplete:plannerCopy.bulkComplete,bulkMove:plannerCopy.bulkMove,bulkDue:plannerCopy.bulkDue,bulkPriority:plannerCopy.bulkPriority,bulkArchive:plannerCopy.bulkArchive,clearSelection:plannerCopy.clearSelection,
+		selectedCount:count=>plannerCopyx.selectedCount({count:count.toString()}),bulkComplete:plannerCopy.bulkComplete,bulkSkip:plannerCopy.bulkSkip,bulkMove:plannerCopy.bulkMove,bulkDue:plannerCopy.bulkDue,bulkPriority:plannerCopy.bulkPriority,bulkArchive:plannerCopy.bulkArchive,clearSelection:plannerCopy.clearSelection,
 			addFolder:plannerCopy.addFolder,manageFolder:name=>plannerCopyx.manageFolderLabel({name}),moreActions:title=>plannerCopyx.moreTaskActionsLabel({title}),moreViews:plannerCopy.todoMore,reorderViews:plannerCopy.reorderTodoTabs,reorderView:viewName=>plannerCopyx.reorderTodoTabLabel({name:viewName}),
 	customizeViews: plannerCopy.customizeTodoTabs,
 	customizeViewsHint: plannerCopy.customizeTodoTabsHint,
@@ -3628,6 +3670,8 @@ type CompletedTodoUndoItem={before:HataskPlannerTodo;after:HataskPlannerTodo;gen
 const todoCompletionIds=ref<string[]>([]);
 const completedUndoItems=ref<CompletedTodoUndoItem[]>([]);
 let completedUndoTimer:number|null=null;
+const skippedUndoItems=ref<HataskTodoSkipUndo[]>([]);
+let skippedUndoTimer:number|null=null;
 function clonePlannerTodo(todo:HataskPlannerTodo):HataskPlannerTodo{return{...todo,subtasks:(todo.subtasks||[]).map(subtask=>({...subtask})),recurrence:{...(todo.recurrence||{frequency:'none',interval:1})}}}
 function resetTodoEditor():void{editingTodoId.value=null;newTodo.value='';newTodoDue.value='';newTodoTime.value='';newTodoFolder.value='';newTodoComment.value='';newTodoPriority.value='none';newTodoRecurrence.value='none';newTodoSubtasks.value=[];newSubtaskText.value='';showTodoExtra.value=false;todoCaptureEditor.value=null}
 function addTodoSubtask():void{const text=newSubtaskText.value.trim();if(!text)return;newTodoSubtasks.value.push({id:generateId(),text,done:false});newSubtaskText.value=''}
@@ -3675,6 +3719,24 @@ function registerCompletedUndo(entries:CompletedTodoUndoItem[]):void{
 	if(entries.length===0)return;completedUndoItems.value=[...completedUndoItems.value,...entries];
 	if(completedUndoTimer)window.clearTimeout(completedUndoTimer);completedUndoTimer=window.setTimeout(()=>{completedUndoItems.value=[];completedUndoTimer=null},8000);
 }
+function registerSkippedUndo(entries:HataskTodoSkipUndo[]):void{
+	if(entries.length===0)return;skippedUndoItems.value=[...skippedUndoItems.value,...entries];
+	if(skippedUndoTimer)window.clearTimeout(skippedUndoTimer);skippedUndoTimer=window.setTimeout(()=>{skippedUndoItems.value=[];skippedUndoTimer=null},8000);
+}
+async function skipTodosByIds(ids:readonly string[]):Promise<HataskTodoSkipUndo[]>{
+	if(plannerReadOnly.value||ids.length===0)return[];
+	const skipped=skipHataskTodos(todos.value,ids);
+	if(skipped.undo.length===0)return[];
+	await registrySet('todos',skipped.next);
+	todos.value=skipped.next;
+	return skipped.undo;
+}
+async function undoSkippedTodos():Promise<void>{
+	if(plannerReadOnly.value||skippedUndoItems.value.length===0)return;
+	const {next,restored}=undoSkippedHataskTodos(todos.value,skippedUndoItems.value);
+	if(restored>0){await registrySet('todos',next);todos.value=next}
+	skippedUndoItems.value=[];if(skippedUndoTimer)window.clearTimeout(skippedUndoTimer);skippedUndoTimer=null;
+}
 async function toggleTodo(id:string,done?:boolean):Promise<CompletedTodoUndoItem[]>{
 	if(plannerReadOnly.value)return[];
 	const index=todos.value.findIndex(item=>item.id===id);if(index<0)return[];
@@ -3716,6 +3778,14 @@ async function completePlannerTodo(item:HataskTodoItem,done:boolean):Promise<voi
 	if(done)todoCompletionIds.value=[...new Set([...todoCompletionIds.value,item.id])];
 	try{const entries=await toggleTodo(item.id,done);if(done&&entries)registerCompletedUndo(entries)}
 	finally{window.setTimeout(()=>{todoCompletionIds.value=todoCompletionIds.value.filter(id=>id!==item.id)},520)}
+}
+async function skipPlannerTodo(item:HataskTodoItem):Promise<void>{
+	const entries=await skipTodosByIds([item.id]);
+	registerSkippedUndo(entries);
+}
+async function skipPlannerTodos(ids:readonly string[]):Promise<void>{
+	const entries=await skipTodosByIds(ids);
+	registerSkippedUndo(entries);
 }
 async function undoCompletedTodos():Promise<void>{
 	if(plannerReadOnly.value||completedUndoItems.value.length===0)return;
@@ -3776,9 +3846,10 @@ async function handleTodoDropTarget(ids:string[],targetId:string):Promise<void>{
 	if(targetId==='completed'){await completePlannerTodos(ids);return}
 	if(targetId==='templates'){await saveTodosAsTemplates(ids)}
 }
-async function handleTodoBulkAction(action:'complete'|'move'|'due'|'priority'|'archive',ids:string[]):Promise<void>{
+async function handleTodoBulkAction(action:'complete'|'skip'|'move'|'due'|'priority'|'archive',ids:string[]):Promise<void>{
 	if(plannerReadOnly.value||ids.length===0)return;
 	if(action==='complete'){await completePlannerTodos(ids);return}
+	if(action==='skip'){await skipPlannerTodos(ids);return}
 	if(action==='move'){
 		const {canceled,result}=await dialogs.actions({type:'question',title:plannerCopy.bulkMove,actions:[{value:'',text:copy.noFolder},...activeFolders.value.map(folder=>({value:folder.id,text:`${folder.emoji||'📁'} ${folder.name}`}))]});
 		if(!canceled&&typeof result==='string')await updatePlannerTodos(ids,todo=>({...todo,folder:result}));return;
@@ -4164,7 +4235,7 @@ const newHomeRsvps = computed<HataskNewHomeRsvp[]>(() => pendingRsvps.value.map(
 	const owner = sharedEvents.value.find(event => event.id === row.eventId)?.userId;
 	return { eventId: row.eventId, title: row.title, dateLabel: row.dateLabel, host: owner && owner !== $i?.id && row.creatorUsername ? `@${row.creatorUsername}` : '', myStatus: row.myStatus };
 }));
-const newHomeTools = computed(() => htnToolApps({ canAccessHataFeed: canAccessHataFeed.value, canUseMascot: canUseMascot.value, embedded: props.embedded }));
+const newHomeTools = computed(() => htnToolApps({ canUseHatabo: canUseHatabo.value, canAccessHataFeed: canAccessHataFeed.value, canUseMascot: canUseMascot.value, embedded: props.embedded }));
 const newHomeCountsKnown = computed(() => dataLoaded.value && plannerMigrationReady && loadedKeys.has('events') && loadedKeys.has('todos') && journalValidKeys.value.includes('meals'));
 
 function newHomeSaveFailed(error: unknown): never {
@@ -4184,8 +4255,18 @@ const newHomeActions: HataskNewHomeActions = {
 			if (done) registerCompletedUndo(entries);
 		} catch (error) { newHomeSaveFailed(error); }
 	},
+	async skipTodo(id) {
+		if (plannerReadOnly.value) throw new Error('Hatask planner is read-only');
+		try {
+			const entries = await skipTodosByIds([id]);
+			registerSkippedUndo(entries);
+		} catch (error) { newHomeSaveFailed(error); }
+	},
 	async undo() {
 		try { await undoCompletedTodos(); } catch (error) { newHomeSaveFailed(error); }
+	},
+	async undoSkip() {
+		try { await undoSkippedTodos(); } catch (error) { newHomeSaveFailed(error); }
 	},
 	async addTodo(text, folder) {
 		const title = text.trim();
@@ -4277,6 +4358,7 @@ function openAkatsukiApp(id: string): void {
     studio: openHataSideStudio,
     whatsnew: openHataWhatsNew,
     hatasettings: openHataSettings,
+    hatabo: openHatabo,
     analyze: openHatalyze,
     feed: () => { if (canAccessHataFeed.value) openHataFeed(); },
     hatady: openHatady,
@@ -4285,7 +4367,7 @@ function openAkatsukiApp(id: string): void {
     games: () => { cleanupHataskState(); routeRouter.push('/games'); },
   };
   if (actions[id]) {
-    if ((id === 'feed' && !canAccessHataFeed.value) || (id === 'mascot' && !canUseMascot.value)) return;
+    if ((id === 'hatabo' && !canUseHatabo.value) || (id === 'feed' && !canAccessHataFeed.value) || (id === 'mascot' && !canUseMascot.value)) return;
     trackAkatsukiTool(id);
     actions[id]();
   }
@@ -4526,6 +4608,7 @@ invalidateCommunityFlowers();
 });
 onActivated(() => {
 	hataskPageActive = !props.embedded || props.paneActive;
+	void settingsRefresher.refresh();
 	refreshSharedEventAccess();
 	invalidateCommunityFlowers();
 // HataFeedから戻ったときも未読とおすすめ表示を更新する。初回のタイマーとは重複させない。
@@ -4565,6 +4648,7 @@ if (clockInterval) clearInterval(clockInterval);
 if (eyeTimer) clearInterval(eyeTimer);
 	if (archiveUndoTimer) window.clearTimeout(archiveUndoTimer);
 	if (completedUndoTimer) window.clearTimeout(completedUndoTimer);
+	if (skippedUndoTimer) window.clearTimeout(skippedUndoTimer);
 	flowerMainConnection.dispose();
 	useStream().off('_connected_', invalidateCommunityFlowers);
 	window.document.removeEventListener('visibilitychange', invalidateCommunityFlowers);
@@ -4753,7 +4837,7 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 	},
 	// Recap は外枠の Apps のタイルから。テーマは外枠の見た目（UI V の臨時のページでは night）。無ければ端末の明暗から決める
 	openTool: tool => tool === 'recap'
-		? openHataskRecap({ popup, theme: shellLook.value ?? fallbackHataLook(prefersDark.value), motion: settings.value.animations !== false && prefer.r.animation.value })
+		? openHataskRecap({ popup, theme: (shellLook.value ? toHataLook(shellLook.value).look : null) ?? fallbackHataLook(prefersDark.value), motion: settings.value.animations !== false && prefer.r.animation.value })
 		: openHataWhatsNew(),
 	create: openGoesCapture,
 	// This owner already applies its own writes; do not rehydrate mutable arrays

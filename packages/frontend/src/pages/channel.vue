@@ -157,6 +157,7 @@ import { favoritedChannelsCache } from '@/cache.js';
 import MkButton from '@/components/MkButton.vue';
 import MkSwiper from '@/components/MkSwiper.vue';
 import { prefer } from '@/preferences.js';
+import { horizontalSwipeEnabled } from '@/utility/horizontal-swipe-preference.js';
 import MkNote from '@/components/MkNote.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
@@ -194,7 +195,8 @@ const searchQueryEl = useTemplateRef('searchQueryEl');
 
 // 旗鯖fork: コンテンツを MkSwiper でラップしてタブ左右スワイプを有効化するか。
 // enableHorizontalSwipe が OFF の場合は素の div にフォールバック (スワイプなし)。
-const swiperEnabled = computed(() => prefer.s.enableHorizontalSwipe && headerTabs.value.length > 1);
+// 旗鯖fork: Hataskey UI と UI S は、この端末の値（設定の「スワイプでタブを切り替え」）を見る
+const swiperEnabled = computed(() => horizontalSwipeEnabled.value && headerTabs.value.length > 1);
 // component :is が MkSwiper の時だけ v-model:tab (= tab + onUpdate:tab) と tabs を渡す。
 // div の時は空オブジェクトにして [object Object] 等の余分な属性が付かないようにする。
 const swiperBinds = computed(() => swiperEnabled.value ? {

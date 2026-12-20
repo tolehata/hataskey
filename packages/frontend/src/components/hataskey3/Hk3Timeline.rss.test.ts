@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, inject, nextTick, reactive } from 'vue';
 import type { Component } from 'vue';
 import Hk3Timeline from './Hk3Timeline.vue';
-import { hk3Toasts, hk3PostedNote, setHk3ToastsPaused } from './hk3-state.js';
+import { hk3Toasts, hk3PostedNote, pushHk3Toast, setHk3ToastsPaused } from './hk3-state.js';
 import { prefer } from '@/preferences.js';
 import { welcomeBackState } from '@/utility/welcome-back-display.js';
-import { tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
+import { hk3Live, setHk3Live, tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
 import { setMobileMascotRestore } from '@/utility/mascot-restore.js';
 import { hk3PostContextKey } from './hk3-post-context.js';
 import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
@@ -16,7 +16,7 @@ import type * as Misskey from 'cherrypick-js';
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn(), sound: vi.fn(), api: vi.fn(), channel: vi.fn(), dispose: vi.fn(), lists: vi.fn(), antennas: vi.fn(),
-	note: null as null | ((note: unknown) => void), rssMounts: 0, live: false,
+	note: null as null | ((note: unknown) => void), rssMounts: 0,
 	storage: new Map<string, string>(),
 	externalNotice: null as any,
 	externalReload: vi.fn(),
@@ -54,7 +54,8 @@ vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-o
 } }));
 vi.mock('@/utility/hatasaba-device-prefs.js', async () => {
 	const { ref } = await import('vue');
-	return { tabSwipeEnabled: ref(true) };
+	const hk3Live = ref(false);
+	return { tabSwipeEnabled: ref(true), hk3Live, setHk3Live: vi.fn((value: boolean) => { hk3Live.value = value; }) };
 });
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
@@ -81,7 +82,7 @@ vi.mock('@/instance.js', async importOriginal => {
 	return { ...original, instance: { ...original.instance, notesPerOneAd: 2 } };
 });
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
-	getItem: (key: string) => key === 'hataskeyUi3Live' && mocks.live ? 'true' : mocks.storage.get(key) ?? null,
+	getItem: (key: string) => mocks.storage.get(key) ?? null,
 	setItem: (key: string, value: string) => mocks.storage.set(key, value),
 } }));
 vi.mock('@/utility/external-api.js', () => ({ getExternalEmojiUrlMapForHost: () => ({}) }));
@@ -188,7 +189,7 @@ beforeEach(() => {
 	mocks.rssMounts = 0;
 	mocks.navigate.mockClear();
 	mocks.sound.mockClear();
-	mocks.live = false;
+	hk3Live.value = false;
 	mocks.storage.clear();
 	mocks.blockedTabs.clear();
 	mocks.highlightNote = null;
@@ -668,7 +669,7 @@ describe('UI S highlights', () => {
 	});
 
 	it('holds LIVE arrivals in the queue while the map is open and releases them after returning', async () => {
-		mocks.live = true;
+		hk3Live.value = true;
 		mocks.api.mockResolvedValue([note('100')]);
 		mocks.highlightNote = note('020');
 		const host = await mount();
@@ -829,7 +830,7 @@ describe('UI S highlights', () => {
 
 describe('UI S streamed note sounds', () => {
 	it.each([false, true])('plays once for a new note (LIVE=%s), without replaying duplicates or released queues', async live => {
-		mocks.live = live;
+		hk3Live.value = live;
 		const host = await mount();
 		expect(mocks.sound).not.toHaveBeenCalled();
 		const note = { id: 'new-note', userId: 'other', user: { id: 'other' }, text: 'hello' };
@@ -841,6 +842,27 @@ describe('UI S streamed note sounds', () => {
 		await settle();
 		mocks.note?.(note);
 		expect(mocks.sound).toHaveBeenCalledTimes(1);
+	});
+
+	it('設定でオンにすると、待っている新着を表示して取り込みに切り替わり、知らせは出ない', async () => {
+		const stream = (id: string) => ({ id, userId: 'other', user: { id: 'other' }, text: 'hello' });
+		vi.mocked(pushHk3Toast).mockClear();
+		const host = await mount();
+		mocks.note?.(stream('waiting'));
+		await settle();
+		expect(host.querySelector('[data-kind="queue"]')).not.toBeNull();
+		setHk3Live(true);
+		await settle();
+		expect(host.querySelector('[data-kind="queue"]')).toBeNull();
+		expect(host.querySelector('[data-rendered-note="waiting"]')).not.toBeNull();
+		mocks.note?.(stream('live'));
+		await settle();
+		expect(host.querySelector('[data-rendered-note="live"]')).not.toBeNull();
+		setHk3Live(false);
+		mocks.note?.(stream('queued'));
+		await settle();
+		expect(host.querySelector('[data-kind="queue"]')?.getAttribute('aria-label')).toBe('1 new notes');
+		expect(pushHk3Toast).not.toHaveBeenCalled();
 	});
 
 	it('uses the configured own-note sound for an own note received from the stream', async () => {
@@ -875,7 +897,7 @@ describe('retained timeline visibility and narrow layout', () => {
 	});
 
 	it('queues hidden LIVE arrivals without sound, scroll changes or reload, then resumes the retained stream', async () => {
-		mocks.live = true;
+		hk3Live.value = true;
 		mocks.api.mockResolvedValue([note('original')]);
 		const props = reactive({ active: true });
 		const host = await mount(false, undefined, props);
@@ -1060,7 +1082,7 @@ describe('composer to timeline arrival', () => {
 	});
 
 	it('releases buffered stream notes on failure without a success animation', async () => {
-		mocks.live = true;
+		hk3Live.value = true;
 		const { host, context } = await withComposer();
 		const receipt = context.begin();
 		mocks.note?.(ownNote('another-device'));
@@ -1093,7 +1115,7 @@ describe('composer to timeline arrival', () => {
 	});
 
 	it('keeps a server-confirmed collection echo without forcing an unrelated arrival', async () => {
-		mocks.live = true;
+		hk3Live.value = true;
 		mocks.lists.mockResolvedValue([{ id: 'saved', name: 'My list' }]);
 		const { host, context } = await withComposer();
 		navButton(host, 'Lists').click();
@@ -1223,7 +1245,7 @@ describe('UI S shared RSS banner', () => {
 		host.querySelector<HTMLButtonElement>('[aria-label="Options"]')?.click();
 		await settle();
 		host.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
-		expect(mocks.navigate).toHaveBeenCalledWith('/settings/preferences?destination=hataskey-ui-s#hataskey-ui-s-rss-heading');
+		expect(mocks.navigate).toHaveBeenCalledWith('/settings/ui/rss');
 	});
 });
 
@@ -1396,7 +1418,7 @@ describe('UI S mobile capsule navbar', () => {
 		rss.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
 		expect(menu.isConnected).toBe(true);
 		rss.dispatchEvent(new MouseEvent('click', { bubbles: true })); await settle();
-		expect(mocks.navigate).toHaveBeenLastCalledWith('/settings/preferences?destination=hataskey-ui-s#hataskey-ui-s-rss-heading');
+		expect(mocks.navigate).toHaveBeenLastCalledWith('/settings/ui/rss');
 		expect(menu.isConnected).toBe(false);
 	});
 

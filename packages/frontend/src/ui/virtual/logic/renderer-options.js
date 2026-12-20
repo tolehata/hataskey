@@ -20,8 +20,10 @@ export const SCENE_SAMPLES = 4;
 
 /**
  * @param {boolean} hasWebGPU navigator.gpu があるか
+ * @param {boolean} mobile タッチ端末では表示密度と画面効果で縁をならし、色と深度の4重書き込みを避ける。
  * @returns {{ antialias: boolean, samplesAfterInit: number | null }} samplesAfterInit が null でなければ、init のあとで renderer.samples に入れる
  */
-export function rendererOptions(hasWebGPU) {
+export function rendererOptions(hasWebGPU, mobile = false) {
+	if (mobile) return { antialias: false, samplesAfterInit: null };
 	return hasWebGPU ? { antialias: true, samplesAfterInit: null } : { antialias: false, samplesAfterInit: SCENE_SAMPLES };
 }

@@ -14,7 +14,7 @@
 		<!-- In capsule tabs, black details cut through to the actual tab background. -->
 		<component :is="bare ? 'mask' : 'g'" :id="bare ? maskId : undefined" :maskUnits="bare ? 'userSpaceOnUse' : undefined" :x="bare ? 0 : undefined" :y="bare ? 0 : undefined" :width="bare ? 100 : undefined" :height="bare ? 100 : undefined" :style="bare ? { maskType: 'luminance' } : undefined">
 			<rect
-				v-if="app !== 'hataigo'"
+				v-if="app !== 'hataigo' && app !== 'hataskey'"
 				:class="{ [$style.startPole]: starting }"
 				:x="app === 'hatagoes' ? 19 : 20"
 				:y="app === 'hatagoes' ? 16 : 18"
@@ -52,6 +52,19 @@
 								<circle cx="63" cy="37" r="9" :fill="cutColor"/>
 								<circle cx="67.5" cy="32.5" r="4.6" :fill="markColor"/>
 							</template>
+							<template v-else-if="app === 'hataskey'">
+								<!-- 立てた鍵が、そのまま旗になる -->
+								<path d="M32 60V18" fill="none" :stroke="markColor" stroke-width="8" stroke-linecap="round"/>
+								<circle cx="32" cy="72" r="11" fill="none" :stroke="markColor" stroke-width="8"/>
+								<path d="M33 18H77V26H67V35H77V43H33Z" :fill="markColor" :stroke="markColor" stroke-width="5" stroke-linejoin="round"/>
+							</template>
+							<template v-else-if="app === 'hatabo'">
+								<!-- 旗が顔になる。目と口は抜く -->
+								<path d="M30 25H69a13 13 0 0 1 13 13V56a13 13 0 0 1-13 13H30Z" :fill="markColor"/>
+								<rect x="41" y="37" width="8" height="14" rx="4" :fill="cutColor"/>
+								<rect x="62" y="37" width="8" height="14" rx="4" :fill="cutColor"/>
+								<path d="M50 59H61" fill="none" :stroke="cutColor" stroke-width="5" stroke-linecap="round"/>
+							</template>
 							<template v-else>
 								<circle cx="52" cy="42" r="19" :fill="markColor"/>
 								<circle cx="66" cy="62" r="14" :fill="cutColor" :stroke="markColor" stroke-width="5"/>
@@ -68,10 +81,10 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue';
-import type { HataApp } from '@/utility/hata-app-brand.js';
+import type { HataBrand } from '@/utility/hata-app-brand.js';
 
 const props = withDefaults(defineProps<{
-	app: HataApp;
+	app: HataBrand;
 	size?: number;
 	monochrome?: boolean;
 	bare?: boolean;
@@ -94,7 +107,7 @@ const starting = ref(props.motion === 'startup' && !props.loading);
 const tapping = ref(false);
 const tapGroup = ref<SVGGElement | null>(null);
 const isLoading = computed(() => props.loading || props.motion === 'loading');
-const markColor = computed(() => props.bare || props.monochrome ? '#ffffff' : props.app === 'hatagoes' ? '#fff7f2' : '#2b1f2c');
+const markColor = computed(() => props.bare || props.monochrome ? '#ffffff' : props.app === 'hatagoes' || props.app === 'hataskey' ? '#fff7f2' : '#2b1f2c');
 const cutColor = computed(() => props.bare ? '#000000' : props.monochrome ? '#1d1b1f' : '#ffffff');
 const parentBands = computed(() => props.size <= 16
 	? ['31,21 74.862,45 31,45', '31,55 74.862,55 31,79']
@@ -139,6 +152,7 @@ defineExpose({ replayTap, replayStartup });
 .tile[data-app='hatady'] { background: #9fdcc4; }
 .tile[data-app='hatafeed'] { background: #b9d7f2; }
 .tile[data-app='hataigo'] { background: #d6cbf3; }
+.tile[data-app='hatabo'] { background: #f5b48f; }
 .tile[data-monochrome='true'] { background: #1d1b1f; }
 .tile[data-bare='true'] { border-radius: 0; background: transparent; overflow: visible; }
 .tile svg { display: block; }

@@ -651,3 +651,183 @@ describe('別の項目を続けて変えたとき', () => {
 		expect([a.get(), b.get()]).toEqual([1, 1]);
 	});
 });
+
+describe('まとめて初期値に戻す', () => {
+	/** 初期値から変えてある項目 */
+	function changed(key: string) {
+		const item = fakeItem(key, 'initial');
+		item.def.store!.set('changed');
+		item.writes.length = 0;
+		return item;
+	}
+
+	test('知らせは 1 つで、「元に戻す」で全部が前の値に戻る。初期値のままの物は書かない', async () => {
+		const [a, b, same] = [changed('a'), changed('b'), fakeItem('same', 'initial')];
+		await c.resetAll([a.def, same.def, b.def]);
+		expect([a.get(), b.get(), same.writes]).toEqual(['initial', 'initial', []]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: '2件の変更' });
+		await c.notice.value!.undo!();
+		expect([a.get(), b.get(), same.writes]).toEqual(['changed', 'changed', []]);
+		expect(c.notice.value).toBeNull();
+		expect([...c.saving.value]).toEqual([]);
+	});
+
+	test('1 つが失敗したら、それだけを戻して 1 つの知らせにする。再試行と、残りを元に戻すことができる', async () => {
+		const [a, b, d] = [changed('a'), changed('b'), changed('d')];
+		b.failOnce();
+		await c.resetAll([a.def, b.def, d.def]);
+		expect([a.get(), b.get(), d.get()]).toEqual(['initial', 'changed', 'initial']);
+		const failed = c.notice.value!;
+		expect(failed).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+		await failed.retry!();
+		expect(b.get()).toBe('initial');
+		await failed.undo!();
+		expect([a.get(), d.get()]).toEqual(['changed', 'changed']);
+	});
+
+	test('失敗した項目を個別に変えたら、知らせからその項目だけを外す。全部変えたら閉じる', async () => {
+		const [a, b, d] = [changed('a'), changed('b'), changed('d')];
+		a.failOnce();
+		b.failOnce();
+		await c.resetAll([a.def, b.def, d.def]);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'aの名前 / bの名前' });
+		await c.change(a.def, 'newer');
+		c.dismiss();
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		await c.notice.value!.retry!();
+		expect([a.get(), b.get()]).toEqual(['newer', 'initial']);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: 'bの名前' });
+
+		await c.change(b.def, 'changed');
+		b.failOnce();
+		await c.resetAll([b.def]);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+		await c.change(b.def, 'newer');
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+	});
+
+	test('ほかの項目を待っている間に、失敗した項目を個別に変えたら、失敗として知らせない', async () => {
+		const [a, b] = [changed('a'), changed('b')];
+		a.failOnce();
+		const waiting = b.defer();
+		const all = c.resetAll([a.def, b.def]);
+		await vi.advanceTimersByTimeAsync(0);
+		await c.change(a.def, 'newer');
+		waiting.resolve();
+		await all;
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: 'aの名前' });
+		c.dismiss();
+		expect(c.notice.value).toBeNull();
+	});
+
+	test('保存のあとの処理が投げても、結果を知らせる', async () => {
+		const [a, b] = [changed('a'), changed('b')];
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		a.def.applied = () => { throw new Error('applied'); };
+		await c.resetAll([a.def, b.def]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: '2件の変更' });
+		expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'applied' }));
+		expect([...c.saving.value]).toEqual([]);
+	});
+
+	test('あとから変えた項目は、「元に戻す」で上書きしない', async () => {
+		const [a, b] = [changed('a'), changed('b')];
+		await c.resetAll([a.def, b.def]);
+		const undo = c.notice.value!.undo!;
+		await c.change(a.def, 'newer');
+		await undo();
+		expect([a.get(), b.get()]).toEqual(['newer', 'changed']);
+	});
+
+	test('同じ保存値を持つ 2 つの項目も、元に戻すと初めの値になる', async () => {
+		const both = ref({ x: 1, y: 1 });
+		const part = (key: 'x' | 'y'): SettingDef<number> => {
+			const partStore: SettingStore<number> = {
+				get: () => both.value[key],
+				set: async v => { both.value = { ...both.value, [key]: v }; },
+				reset: () => partStore.set(0),
+				initial: () => 0,
+				snapshot: () => {
+					const before = both.value;
+					return async () => { both.value = before; };
+				},
+				prefKeys: [],
+			};
+			return { key, page: 'test/test', label: key, kind: 'range', store: partStore };
+		};
+		await c.resetAll([part('x'), part('y')]);
+		expect(both.value).toEqual({ x: 0, y: 0 });
+		await c.notice.value!.undo!();
+		expect(both.value).toEqual({ x: 1, y: 1 });
+	});
+
+	test('初期値に戻せない項目と、ほかのサーバーに送信される項目は変えない。1 つも無ければ知らせない', async () => {
+		const [a, b, d] = [changed('a'), changed('b'), changed('d')];
+		await c.resetAll([{ ...a.def, resettable: false }, { ...b.def, federated: { patch: () => ({}) } }, { ...d.def, confirm: async () => false }]);
+		expect([a.writes, b.writes, d.writes]).toEqual([[], [], []]);
+		expect(c.notice.value).toBeNull();
+	});
+});
+
+describe('まとめて変える', () => {
+	test('5 つを変えると知らせは 1 つで、「元に戻す」で 5 つとも前の値に戻る。同じ値の物は書かない', async () => {
+		const items = ['a', 'b', 'd', 'e', 'f'].map(key => fakeItem(key, false));
+		const same = fakeItem('same', true);
+		await c.changeAll([...items.map(item => [item.def, true] as const), [same.def, true]]);
+		expect(items.map(item => item.get())).toEqual([true, true, true, true, true]);
+		expect(same.writes).toEqual([]);
+		expect(c.notice.value).toMatchObject({ kind: 'saved', label: '5件の変更' });
+		await c.notice.value!.undo!();
+		expect(items.map(item => item.get())).toEqual([false, false, false, false, false]);
+	});
+
+	test('1 つが失敗したら、それだけを前の値に戻して知らせる', async () => {
+		const [a, b] = [fakeItem('a', false), fakeItem('b', false)];
+		b.failOnce();
+		await c.changeAll([[a.def, true], [b.def, true]]);
+		expect([a.get(), b.get()]).toEqual([true, false]);
+		expect(c.notice.value).toMatchObject({ kind: 'failed', label: 'bの名前' });
+	});
+});
+
+describe('最近使用した設定の記録', () => {
+	const recordRecent = vi.fn();
+	beforeEach(() => {
+		c = createSettingChanger({ onUsed: recordRecent });
+	});
+
+	test('records a setting only after it saved', async () => {
+		const a = fakeItem('a', 0);
+		a.failOnce();
+		await c.change(a.def, 1);
+		expect(recordRecent).not.toHaveBeenCalled();
+		// 続けて変えて、最後の 1 回だけが成功したときは 1 回
+		const first = a.defer();
+		const changing1 = c.change(a.def, 2);
+		const changing2 = c.change(a.def, 3);
+		first.resolve();
+		await Promise.all([changing1, changing2]);
+		expect(recordRecent.mock.calls).toEqual([['a']]);
+	});
+
+	test('staged federated changes count as used', async () => {
+		const a = fakeItem('a', false);
+		const federated = { ...a.def, federated: { patch: () => ({}) } };
+		await c.change(federated, true);
+		await c.changeAll([[{ ...fakeItem('b', false).def, federated: { patch: () => ({}) } }, true]]);
+		expect(recordRecent.mock.calls).toEqual([['a'], ['b']]);
+		expect(a.writes).toEqual([]);
+	});
+
+	test('undo from the toast does not record again', async () => {
+		const a = fakeItem('a', false);
+		await c.change(a.def, true);
+		expect(recordRecent).toHaveBeenCalledTimes(1);
+		await c.notice.value!.undo!();
+		expect(a.get()).toBe(false);
+		expect(recordRecent).toHaveBeenCalledTimes(1);
+	});
+});

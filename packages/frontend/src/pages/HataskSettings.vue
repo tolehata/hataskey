@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 				<div v-if="appNotificationsOff" :class="$style.warn" role="status">
 					<i class="ti ti-bell-off" aria-hidden="true"></i>
-					<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notifications" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
+					<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notify/receive" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
 				</div>
 				<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderDelivery({ name: serverName }) }}</div>
 			</div>
@@ -101,7 +101,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 					<div v-if="appNotificationsOff" :class="$style.warn" role="status">
 						<i class="ti ti-bell-off" aria-hidden="true"></i>
-						<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notifications" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
+						<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notify/receive" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
 					</div>
 					<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderDelivery({ name: serverName }) }}</div>
 				</template>
@@ -218,17 +218,14 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { useRouter } from '@/router.js';
 import * as os from '@/os.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
-import { createHataskPlannerApiStoragePort } from '@/utility/hatask-planner-api.js';
-import { createHataskPlannerIntegrity, HATASK_PLANNER_SCOPE, migrateHataskPlannerStorage, normalizeHataskPlannerData, stablePlannerJson, verifyHataskPlannerIntegrity } from '@/utility/hatask-planner-storage.js';
-import type { HataskPlannerCollectionKey, HataskPlannerEvent, HataskPlannerRawData, HataskPlannerTemplate } from '@/utility/hatask-planner-storage.js';
-import { normalizeHataskPlannerTemplates } from '@/utility/hatask-planner-templates.js';
+import { exportHataskPlannerData, exportHataskRecordData, importHataskPlannerData, importHataskRecordData, readHataskPlannerLastBackup } from '@/utility/hatask-data-transfer.js';
+import type { HataskTransferConfirm } from '@/utility/hatask-data-transfer.js';
 import { createHataskMoodReminderPatch, formatHataskTimeZone, getHataskDeviceTimeZone, getHataskMoodReminderTimeZone, HATASK_MOOD_REMINDER_TIMES } from '@/utility/hatask-mood-reminder.js';
 import { $i } from '@/i.js';
 import { instance } from '@/instance.js';
 import { host } from '@@/js/config.js';
 import { store } from '@/store.js';
-import { acquireHataskRecordOperation, downloadHataskRecords, exportHataskRecords, finishHataskRecordImport, importHataskRecords, markHataskRecordViewsUnsafe, parseHataskRecordsFile, refreshHataskRecordViews, waitForHataskRecordWrites, HATASK_RECORD_MAX_BYTES } from '@/utility/hatask-record-transfer.js';
-import { markHataskExported, readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
+import { readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
 const exportSettingCopy = i18n.ts._hata._hatask._settingsExport;
 
 const dialogs = useHataGoesDialogs();
@@ -248,7 +245,6 @@ const moodCopy = i18n.ts._hata._hatask._moodReview;
 const plannerCopy = i18n.ts._hata._hatask._planner;
 const plannerTx = i18n.tsx._hata._hatask._planner;
 const recordCopy = i18n.ts._hata._hatask._records;
-const recordTx = i18n.tsx._hata._hatask._records;
 
 // Hatask本体と同じ registry スコープ/キーを使うことでデータを共有・同期する
 const SCOPE = ['client', 'hatask'];
@@ -317,25 +313,14 @@ async function toggleExportReminder(): Promise<void> {
 }
 
 /** 書き出しが済んだ印。次のお知らせは30日後（失敗しても書き出しそのものは成功のまま） */
-function noteHataskExported(): void {
-	void markHataskExported(misskeyApi).catch(error => { console.warn('Hatask export date was not saved:', error); });
-}
+const confirmTransfer: HataskTransferConfirm = async text => !(await dialogs.confirm({ type: 'warning', text })).canceled;
 
 async function exportRecordData(): Promise<void> {
 	if (recordBusy.value) return;
-	const token = acquireHataskRecordOperation();
-	if (token == null) { recordMessage.value = recordCopy.operationBusy; return; }
 	recordBusy.value = true; recordMessage.value = '';
 	try {
-		await waitForHataskRecordWrites(token);
-		downloadHataskRecords(await exportHataskRecords());
-		recordMessage.value = recordCopy.exported;
-		noteHataskExported();
-	} catch (error) {
-		console.error('Hatask records export failed:', error);
-		recordMessage.value = recordCopy.exportFailed;
+		recordMessage.value = await exportHataskRecordData();
 	} finally {
-		finishHataskRecordImport(token);
 		recordBusy.value = false;
 	}
 }
@@ -345,32 +330,9 @@ async function importRecordData(event: Event): Promise<void> {
 	const file = input.files?.[0]; input.value = '';
 	if (!file || recordBusy.value) return;
 	recordBusy.value = true; recordMessage.value = '';
-	let saved = false;
-	let sent = false;
-	let token: symbol | null = null;
 	try {
-		if (file.size > HATASK_RECORD_MAX_BYTES) throw new TypeError('File too large');
-		const transfer = parseHataskRecordsFile(await file.text());
-		const counts = transfer.data;
-		const { canceled } = await dialogs.confirm({ type: 'warning', text: recordTx.mergeWarning({ moods: String(counts.moods.length), meals: String(counts.meals.length), flowers: String(counts.flowers.length) }) });
-		if (canceled) return;
-		token = acquireHataskRecordOperation();
-		if (token == null) { recordMessage.value = recordCopy.operationBusy; return; }
-		await waitForHataskRecordWrites(token);
-		markHataskRecordViewsUnsafe(token);
-		sent = true;
-		const result = await importHataskRecords(transfer);
-		saved = true;
-		await refreshHataskRecordViews(token);
-		const total = Object.values(result.added).reduce((sum, count) => sum + count, 0);
-		const duplicates = Object.values(result.duplicates).reduce((sum, count) => sum + count, 0);
-		const conflicts = Object.values(result.conflicts).reduce((sum, count) => sum + count, 0);
-		recordMessage.value = recordTx.imported({ added: String(total), duplicates: String(duplicates), conflicts: String(conflicts) });
-	} catch (error) {
-		console.error('Hatask records import failed:', error);
-		recordMessage.value = saved ? recordCopy.refreshFailed : sent ? recordCopy.unknownState : recordCopy.importFailed;
+		recordMessage.value = await importHataskRecordData(file, confirmTransfer) ?? '';
 	} finally {
-		if (token != null) finishHataskRecordImport(token);
 		recordBusy.value = false;
 	}
 }
@@ -396,151 +358,35 @@ async function loadSettings(): Promise<void> {
 }
 
 onMounted(async () => {
-	const [, plannerSnapshot] = await Promise.all([
+	const [, lastBackup] = await Promise.all([
 		loadSettings(),
-		loadPlannerSnapshot().catch(() => null),
+		readHataskPlannerLastBackup(),
 		loadExportReminderSetting(),
 	]);
 	void revealFocusedSetting();
-	if(plannerSnapshot){
-		const dates=plannerCollectionEntries(plannerSnapshot).map(([,collection])=>collection.latestBackupAt).filter((date):date is string=>typeof date==='string').sort();
-		plannerLastBackup.value=dates.length?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(dates[dates.length-1])):'';
-	}
+	plannerLastBackup.value = lastBackup;
 });
 
-type PlannerCollectionSnapshot={exists:boolean;updatedAt:string|null;revision:string|null;value:unknown;hash?:string;backupCount?:number;latestBackupAt?:string|null};
-type PlannerApiSnapshot={
-	version:number;
-	collections:Record<HataskPlannerCollectionKey,PlannerCollectionSnapshot>&{templates?:PlannerCollectionSnapshot};
-};
-
-function plannerCollectionEntries(snapshot:PlannerApiSnapshot):Array<[string,PlannerCollectionSnapshot]>{
-	return Object.entries(snapshot.collections).filter((entry):entry is [string,PlannerCollectionSnapshot]=>entry[1]!=null);
-}
-
-const plannerStoragePort=createHataskPlannerApiStoragePort((endpoint,params)=>misskeyApi(endpoint as never,params as never));
-
-async function loadPlannerSnapshot():Promise<PlannerApiSnapshot>{
-	return await misskeyApi('hatask/planner/get' as never,{} as never) as PlannerApiSnapshot;
-}
-
-async function preparePlannerImportStorage():Promise<PlannerApiSnapshot>{
-	// 取り込みより先に必ず既存3コレクションを再読込し、移行前原本のshadow作成と
-	// 正規化後の完全性検証を完了させる。blocked/failed時は一切取り込まない。
-	await plannerStoragePort.refresh();
-	const migration=await migrateHataskPlannerStorage(plannerStoragePort,{scope:HATASK_PLANNER_SCOPE});
-	if(migration.status!=='noop'&&migration.status!=='migrated'){
-		const detail=migration.issues[0]?.detail??migration.stage??'planner migration failed';
-		throw new Error(detail);
+async function exportPlannerData(): Promise<void> {
+	plannerSafetyBusy.value = true; plannerSafetyMessage.value = '';
+	try {
+		plannerSafetyMessage.value = await exportHataskPlannerData();
+	} finally {
+		plannerSafetyBusy.value = false;
 	}
-	return await plannerStoragePort.refresh() as PlannerApiSnapshot;
 }
 
-function plannerRawData(snapshot:PlannerApiSnapshot):HataskPlannerRawData{
-	return{todos:snapshot.collections.todos.value,folders:snapshot.collections.folders.value,events:snapshot.collections.events.value};
-}
-
-function downloadJson(filename:string,value:unknown):void{
-	const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'});
-	const url=URL.createObjectURL(blob);
-	const link=window.document.createElement('a');
-	link.href=url;link.download=filename;link.click();
-	window.setTimeout(()=>URL.revokeObjectURL(url),0);
-}
-
-async function exportPlannerData():Promise<void>{
-	plannerSafetyBusy.value=true;plannerSafetyMessage.value='';
-	try{
-		const snapshot=await loadPlannerSnapshot();
-		const raw=plannerRawData(snapshot);
-		const normalized=normalizeHataskPlannerData(raw);
-		const normalizedTemplates=normalizeHataskPlannerTemplates(snapshot.collections.templates?.value??[]);
-		if(normalizedTemplates.invalidCount>0)throw new TypeError('Invalid Hatask planner templates');
-		const exportedAt=new Date();
-		downloadJson(`hatask-planner-${exportedAt.toISOString().slice(0,10)}.json`,{
-			format:'hatask-planner-export',version:1,exportedAt:exportedAt.toISOString(),
-			data:{...raw,templates:normalizedTemplates.templates},
-			integrity:normalized.issues.length===0?createHataskPlannerIntegrity(normalized.data):null,
-			issues:normalized.issues,
-			server: { version:snapshot.version, collections:Object.fromEntries(plannerCollectionEntries(snapshot).map(([key,value])=>[key,{updatedAt:value.updatedAt,hash:value.hash,backupCount:value.backupCount,latestBackupAt:value.latestBackupAt}])) },
-		});
-		plannerSafetyMessage.value=plannerCopy.dataExported;
-		noteHataskExported();
-	}catch(error){
-		console.error('Hatask planner export failed:',error);
-		plannerSafetyMessage.value=plannerCopy.dataExportFailed;
-	}finally{plannerSafetyBusy.value=false}
-}
-
-function mergePlannerCollection<T extends {id:string}>(current:T[],incoming:T[]):{value:T[];added:number;collisions:number}{
-	const currentById=new Map(current.map(item=>[item.id,item]));
-	const value=[...current];let added=0;let collisions=0;
-	for(const item of incoming){
-		const existing=currentById.get(item.id);
-		if(existing){if(stablePlannerJson(existing)!==stablePlannerJson(item))collisions++;continue}
-		value.push(item);currentById.set(item.id,item);added++;
+async function importPlannerData(event: Event): Promise<void> {
+	const input = event.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = '';
+	if (!file) return;
+	plannerSafetyBusy.value = true; plannerSafetyMessage.value = '';
+	try {
+		plannerSafetyMessage.value = await importHataskPlannerData(file, confirmTransfer) ?? '';
+	} finally {
+		plannerSafetyBusy.value = false;
 	}
-	return{value,added,collisions};
-}
-
-async function importPlannerData(event:Event):Promise<void>{
-	const input=event.target as HTMLInputElement;
-	const file=input.files?.[0];
-	input.value='';
-	if(!file)return;
-	plannerSafetyBusy.value=true;plannerSafetyMessage.value='';
-	try{
-		const parsed=JSON.parse(await file.text()) as {data?:unknown};
-		const source=(parsed&&typeof parsed==='object'&&parsed.data!=null?parsed.data:parsed) as HataskPlannerRawData&{templates?:unknown};
-		const incoming=normalizeHataskPlannerData(source);
-		if(incoming.issues.length)throw new TypeError(incoming.issues[0].message);
-		const incomingTemplates=normalizeHataskPlannerTemplates(source.templates??[]);if(incomingTemplates.invalidCount>0)throw new TypeError('Invalid Hatask planner templates');
-		const {canceled}=await dialogs.confirm({type:'warning',text:plannerCopy.mergeOnlyWarning});
-		if(canceled)return;
-
-		const before=await preparePlannerImportStorage();
-		const current=normalizeHataskPlannerData(plannerRawData(before));
-		if(current.issues.length)throw new TypeError(current.issues[0].message);
-		const currentTemplates=normalizeHataskPlannerTemplates(before.collections.templates?.value??[]);if(currentTemplates.invalidCount>0)throw new TypeError('Invalid stored Hatask planner templates');
-		// インポートした公開予定のserverEventIdは所有確認前に操作へ使わない。原値は別名で保持する。
-		const safeIncomingEvents:HataskPlannerEvent[]=incoming.data.events.map((eventItem):HataskPlannerEvent=>{
-			if(eventItem.visibility!=='public'&&!eventItem.publicSyncState)return eventItem;
-			const item={
-				...eventItem,
-				...(eventItem.serverEventId?{importedServerEventId:eventItem.serverEventId}:{}),
-				...(eventItem.publicSyncState?{importedPublicSyncState:eventItem.publicSyncState}:{}),
-				publicSyncState:'unlinked' as const,
-			};
-			delete item.serverEventId;delete item.serverEventRevision;delete item.pendingVisibility;
-			return item;
-		});
-			const merges={
-				todos:mergePlannerCollection(current.data.todos,incoming.data.todos),
-				folders:mergePlannerCollection(current.data.folders,incoming.data.folders),
-				events:mergePlannerCollection(current.data.events,safeIncomingEvents),
-				templates:mergePlannerCollection<HataskPlannerTemplate>(currentTemplates.templates,incomingTemplates.templates),
-			};
-			let added=0;let collisions=0;
-			const changes=(['todos','folders','events','templates'] as const).flatMap(key=>{
-				added+=merges[key].added;collisions+=merges[key].collisions;
-				const expectedRevision=key==='templates'
-					? before.collections.templates?.revision??null
-					: before.collections[key].revision;
-				return merges[key].added===0?[]:[{collection:key,expectedRevision,value:merges[key].value}];
-			});
-			if(added===0){plannerSafetyMessage.value=plannerCopy.dataNoChanges;return}
-			// 全revisionの照合後に1 transactionで反映し、途中適用を作らない。
-			await misskeyApi('hatask/planner/commit-batch' as never,{changes} as never);
-			const after=await loadPlannerSnapshot();
-			const expectedData={todos:merges.todos.value,folders:merges.folders.value,events:merges.events.value};
-			const verification=verifyHataskPlannerIntegrity(createHataskPlannerIntegrity(expectedData),plannerRawData(after));
-			if(!verification.ok)throw new Error(verification.issues[0]?.detail??'planner import verification failed');
-			const afterTemplates=normalizeHataskPlannerTemplates(after.collections.templates?.value??[]);if(afterTemplates.invalidCount>0||stablePlannerJson(afterTemplates.templates)!==stablePlannerJson(merges.templates.value))throw new Error('planner template import verification failed');
-		plannerSafetyMessage.value=plannerTx.dataImported({count:String(added),collisions:String(collisions)});
-	}catch(error){
-		console.error('Hatask planner import failed:',error);
-		plannerSafetyMessage.value=plannerCopy.dataImportFailed;
-	}finally{plannerSafetyBusy.value=false}
 }
 
 async function saveSettings(patch: Record<string, unknown>): Promise<void> {

@@ -488,6 +488,18 @@ export async function saveDisplaySettings(v: MascotDisplaySettings): Promise<voi
 	try { await misskeyApi('i/registry/set', { key: SETTINGS_KEY, value: shared, scope: SETTINGS_SCOPE }); } catch { /* noop */ }
 }
 
+// 旗鯖fork: 新しい設定画面用。saveDisplaySettings と違い、保存に失敗したら reject し、画面の値は保存できてから変える。
+export async function saveDisplaySettingsOrThrow(v: MascotDisplaySettings): Promise<void> {
+	const accountId = $i?.id ?? null;
+	if (accountId == null) throw new Error('No account');
+	syncDisplaySettingsAccount(accountId);
+	const shared = sharedDisplaySettings(v);
+	await misskeyApi('i/registry/set', { key: SETTINGS_KEY, value: shared, scope: SETTINGS_SCOPE });
+	if ($i?.id !== accountId) return;
+	displaySettings.value = { ...defaultDisplaySettings, ...shared, ...localFloatingPosition(accountId) };
+	displaySettingsLoaded.value = true;
+}
+
 // フローティング位置は端末内だけに保存する(ドラッグ終了時に呼ぶ)。
 export async function saveFloatingPosition(x: number, y: number): Promise<void> {
 	const accountId = $i?.id ?? null;

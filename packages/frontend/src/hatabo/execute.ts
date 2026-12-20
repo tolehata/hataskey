@@ -67,7 +67,7 @@ export function correctPrior(d: Intent, item: WorkItem): Intent | Result {
 
 export function needsReview(change: Mutation, mode: Mode, editing = false) {
 	if (editing || mode !== 'auto' || change.danger || change.confirm) return true;
-	return !/^(?:(?:task|subtask|folder|favoriteFolder|event|meal|log|subject|book|session|media|goal|memo|bookmark)\.(?:create|edit|complete|reopen|progress|restore)|(?:look|order|timelineOption|displayOption|pin)\.configure)$/.test(change.kind);
+	return !/^(?:(?:task|subtask|folder|favoriteFolder|event|meal|log|subject|book|session|media|goal|memo|bookmark)\.(?:create|edit|complete|reopen|progress|restore)|(?:look|order|timelineOption|displayOption|pin|setting)\.configure)$/.test(change.kind);
 }
 
 export type WriteHooks = {

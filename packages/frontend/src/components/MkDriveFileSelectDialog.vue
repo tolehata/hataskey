@@ -10,8 +10,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:height="500"
 	:withOkButton="true"
 	:okButtonDisabled="selected.length === 0"
+	:returnFocusTo="returnFocusTo"
 	@click="cancel()"
 	@close="cancel()"
+	@keydown.esc="returnFocusTo && onKeydown($event)"
 	@ok="ok()"
 	@closed="emit('closed')"
 >
@@ -25,15 +27,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, useTemplateRef } from 'vue';
-import * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'cherrypick-js';
 import MkDrive from '@/components/MkDrive.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
 import { i18n } from '@/i18n.js';
+import { makeHotkey } from '@/utility/hotkey.js';
 
 withDefaults(defineProps<{
 	initialFolder?: Misskey.entities.DriveFolder['id'] | null;
 	multiple?: boolean;
 	excludeSensitive?: boolean;
+	// 旗鯖fork: 写真選択後もキーボードで編集を続けられるよう、復帰先を指定した画面でのみ Escape でも閉じてフォーカスを戻す。
+	returnFocusTo?: HTMLElement;
 }>(), {
 	multiple: false,
 	excludeSensitive: false,
@@ -47,6 +52,9 @@ const emit = defineEmits<{
 const dialog = useTemplateRef('dialog');
 
 const selected = ref<Misskey.entities.DriveFile[]>([]);
+
+// 旗鯖fork: フォルダー作成など手前のダイアログの Escape で選択を失わないよう、この窓に届いたキーだけを扱う。
+const onKeydown = makeHotkey({ esc: cancel });
 
 function ok() {
 	emit('done', selected.value);

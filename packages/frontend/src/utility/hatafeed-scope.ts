@@ -11,7 +11,7 @@ import { computed, inject } from 'vue';
 import type { CSSProperties } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { hataLookControlVars, hataLookVars, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { HataLookInput } from '@/utility/hata-look.js';
 
 let outside: ReturnType<typeof useHataLook> | undefined;
 
@@ -23,14 +23,15 @@ function outsideLook(): ReturnType<typeof useHataLook> {
 }
 
 /** テーマの変数と明暗をまとめた属性。v-bind でルートに付ける */
-export function hataFeedScopeAttrs(theme: HataLookTheme): { 'data-hatady-theme': 'look'; style: CSSProperties } {
+export function hataFeedScopeAttrs(theme: HataLookInput): { 'data-hatady-theme': 'look'; style: CSSProperties } {
 	return { 'data-hatady-theme': 'look', style: { ...hataLookVars(theme), ...hataLookControlVars(theme), colorScheme: isLightHataLook(theme) ? 'light' : 'dark' } };
 }
 
 export function useHataFeedScope() {
 	const host = inject(HATA_GOES_HOST, null);
 	const look = host?.newLook == null ? outsideLook() : null;
-	const theme = computed<HataLookTheme>(() => host?.newLook?.value ?? (look ?? outsideLook()).theme());
+	// 2026-12-19: 描く配色（テーマを引き継いだアカウントでは、当てているテーマの配色）
+	const theme = computed<HataLookInput>(() => host?.newLook?.value ?? (look ?? outsideLook()).current());
 	const light = computed(() => isLightHataLook(theme.value));
 	return { theme, light, attrs: computed(() => hataFeedScopeAttrs(theme.value)) };
 }

@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.elsewhere" role="note" data-support-home-column-note>
 						<i class="ti ti-info-circle" aria-hidden="true"></i>
 						<p>{{ copy.homeColumnNote }}</p>
-						<MkA to="/admin/hatask-apps-carousel" :class="$style.elsewhereLink">{{ copy.homeColumnLink }}<i class="ti ti-arrow-right" aria-hidden="true"></i></MkA>
+						<MkA to="/admin/carousel-highlight?tab=apps" :class="$style.elsewhereLink">{{ copy.homeColumnLink }}<i class="ti ti-arrow-right" aria-hidden="true"></i></MkA>
 					</div>
 					<MkSwitch v-model="draft.enabled" data-support-field="enabled">
 						<template #label>{{ copy.enabled }}</template>

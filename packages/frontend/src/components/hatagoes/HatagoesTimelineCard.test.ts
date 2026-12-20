@@ -16,6 +16,8 @@ vi.mock('@/components/hataskey3/Hk3Composer.vue', async () => {
 // 段階⑥：カラムの中のプロフィールと、ノートの中のリンク（MkA は useRouter().pushByPath で移る）
 const swipePref = vi.hoisted(() => ({ value: true }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { get enableHorizontalSwipe() { return swipePref.value; } } } }));
+// 旗鯖fork: スワイプの判定は、UI に合わせて保存先を選ぶ値を読む
+vi.mock('@/utility/horizontal-swipe-preference.js', () => ({ horizontalSwipeEnabled: { get value() { return swipePref.value; } } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'me', username: 'me', avatarUrl: 'https://example.invalid/me.webp' } }));
 const outer = vi.hoisted(() => ({ pushByPath: vi.fn() }));
 vi.mock('@/router.js', () => ({ useRouter: () => outer }));

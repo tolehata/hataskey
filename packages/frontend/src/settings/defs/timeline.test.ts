@@ -67,9 +67,12 @@ function keysInRows(rows: readonly SettingRow[]): string[] {
 			case 'tiles':
 			case 'links':
 			case 'fields':
+			case 'whom':
 			case 'choices': return row.items.map(item => item.key);
 			case 'reveal':
 			case 'two': return keysInRows(row.rows);
+			case 'caution':
+			case 'note': return [];
 			default: return [row.key];
 		}
 	});
@@ -81,7 +84,9 @@ function rowsDeep(rows: readonly SettingRow[]): SettingRow[] {
 
 const pages = settingCategories.find(c => c.id === 'timeline')!.pages;
 const allRows = pages.flatMap(p => p.groups).flatMap(g => rowsDeep(g.rows));
-const keysOnPages = () => pages.flatMap(p => p.groups).flatMap(g => keysInRows(g.rows));
+/** 「外観」の項目で、「ノートの表示」にも添えた物 */
+const guests = ['squareAvatars'];
+const keysOnPages = () => pages.flatMap(p => p.groups).flatMap(g => keysInRows(g.rows)).filter(key => !guests.includes(key));
 
 describe('ページの並び', () => {
 	test('ページごとの項目の数', () => {
@@ -96,7 +101,7 @@ describe('ページの並び', () => {
 
 	test('どの項目も、定義に書いたページに置いてある', () => {
 		for (const page of pages) {
-			for (const key of page.groups.flatMap(g => keysInRows(g.rows))) expect(def(key).page, key).toBe(page.path);
+			for (const key of page.groups.flatMap(g => keysInRows(g.rows))) if (!guests.includes(key)) expect(def(key).page, key).toBe(page.path);
 			expect(pageOf(page.path)).toBe(page);
 		}
 		expect(pageOf('timeline/none')).toBeUndefined();
@@ -108,7 +113,7 @@ describe('ページの並び', () => {
 
 	test('行の種類と項目の種類が合う', () => {
 		for (const row of allRows) {
-			if (row.as === 'tiles') for (const item of row.items) expect(def(item.key).kind, item.key).toBe('switch');
+			if (row.as === 'tiles') for (const item of row.items) expect(allDefs.get(item.key)!.kind, item.key).toBe('switch');
 			if (row.as === 'links') for (const item of row.items) expect(def(item.key).kind, item.key).toBe('action');
 			if (row.as === 'reveal') expect(def(row.when).kind, row.when).toBe('switch');
 		}

@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { V_ACTIONS, V_WORLD, createVActions, registerActions } from '../inject.js';
 import { listenEsc } from '../esc.js';
@@ -18,9 +18,9 @@ import { createCapsuleNotes } from '../data/capsule-notes.js';
 import { personLook } from '../person-look.js';
 import VCapsules from './VCapsules.vue';
 import type * as Misskey from 'cherrypick-js';
-import type { App } from 'vue';
+import type { App, Ref } from 'vue';
 import type { VCapsuleNotes } from '../data/capsule-notes.js';
-import type { VCapsuleView, VEmitter, VFrame, VWorld, VWorldEvents } from '../world-types.js';
+import type { VCapsuleTimeline, VCapsuleView, VEmitter, VFrame, VWorld, VWorldEvents } from '../world-types.js';
 
 const mocks = vi.hoisted(() => ({
 	faces: [] as Array<{ id: string; hue: number; size: number; image: unknown }>,
@@ -85,14 +85,14 @@ let layer: HTMLElement;
 let unlistenEsc: (() => void) | null = null;
 
 /** 景色の capsuleLayer（virtual.vue の #v-capsules）の中に描く。calm は動きを減らす設定（大きさをすぐ変える） */
-function mount(o: { calm?: boolean } = {}) {
+function mount(o: { calm?: boolean; hataria?: boolean; timeline?: Ref<VCapsuleTimeline> } = {}) {
 	layer = window.document.createElement('div');
 	layer.id = 'v-capsules';
 	window.document.body.append(layer);
 	world = { events: createEmitter<VWorldEvents>(), setCapsuleOpen: vi.fn() };
 	const actions = createVActions({ goToPage: () => true });
 	registerActions(actions, { openNote, openComposer, toast });
-	app = createApp({ render: () => h(VCapsules, { notes, calm: o.calm ?? true }) });
+	app = createApp({ render: () => h(VCapsules, { notes, calm: o.calm ?? true, hataria: o.hataria, timeline: o.timeline?.value }) });
 	app.provide(V_WORLD, world as unknown as VWorld);
 	app.provide(V_ACTIONS, actions);
 	app.mount(layer);
@@ -239,6 +239,66 @@ describe('たたんだ札（モック spawn の DOM）', () => {
 		await show([]);
 		expect(notes.get('a')).toBeNull();
 		expect(notes.get('b')).not.toBeNull();
+	});
+});
+
+describe('HATARIA の投影', () => {
+	test('新着の粒子は採用済みの投稿だけ。切り替えでは旧カプセルへの操作をすぐ止め、600msで片付ける', async () => {
+		vi.useFakeTimers();
+		const timeline = ref<VCapsuleTimeline>('home');
+		mount({ hataria: true, calm: false, timeline });
+		notes.put(makeNote('old'));
+		await show([view('old')]);
+		const old = capOf('old');
+		expect(old.querySelector('[data-pixels]')?.textContent).toBe('');
+		expect(old.dataset.projection).toBe('arrival');
+		timeline.value = 'local';
+		await show([]);
+		expect(caps()).toHaveLength(0);
+		expect(old.hasAttribute('inert')).toBe(true);
+		expect(old.dataset.projection).toBe('split');
+		expect(notes.get('old')).toBeNull();
+		vi.advanceTimersByTime(150);
+		await show([view('new')]);
+		expect(capOf('new').dataset.projection).toBe('form');
+		expect(capOf('new').hasAttribute('inert')).toBe(true);
+		vi.advanceTimersByTime(250);
+		expect(capOf('new').hasAttribute('inert')).toBe(false);
+		expect(layer.contains(old)).toBe(true);
+		vi.advanceTimersByTime(200);
+		expect(layer.contains(old)).toBe(false);
+		expect(caps().map(c => c.dataset.capsuleId)).toEqual(['new']);
+	});
+
+	test('連打では前の消滅演出を残さず、遅れて届いた投稿は通常の新着にする', async () => {
+		vi.useFakeTimers();
+		const timeline = ref<VCapsuleTimeline>('home');
+		mount({ hataria: true, calm: false, timeline });
+		await show([view('a')]);
+		const first = capOf('a');
+		timeline.value = 'local';
+		await show([]);
+		vi.advanceTimersByTime(120);
+		timeline.value = 'social';
+		await show([]);
+		expect(layer.contains(first)).toBe(false);
+		vi.advanceTimersByTime(610);
+		await show([view('b', { arrival: 'quiet' })]);
+		expect(capOf('b').dataset.projection).toBe('arrival');
+		expect(capOf('b').querySelectorAll('[data-pixels] > *')).toHaveLength(1);
+	});
+
+	test('動きを減らしたときは粒子を作らず、キーボードで広げてカードを開ける', async () => {
+		notes.put(makeNote('a'));
+		mount({ hataria: true, calm: true });
+		await show([view('a')]);
+		expect(capOf('a').hasAttribute('data-hataria')).toBe(true);
+		expect(capOf('a').querySelector('[data-pixels]')).toBeNull();
+		mainOf('a').focus();
+		await flush();
+		expect(isOpen('a')).toBe(true);
+		world.events.emit('capsuleTap', { noteId: 'a' });
+		expect(openNote).toHaveBeenCalledOnce();
 	});
 });
 

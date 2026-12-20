@@ -39,18 +39,28 @@ export function installFakeWebAudio() {
 	class FakeAudioContext {
 		constructor() {
 			this.currentTime = 0;
+			this.sampleRate = 48000;
 			this.state = env.activation ? 'running' : 'suspended';
 			this.destination = node();
 			this.gains = [];
+			this.panners = [];
 			this.filters = [];
 			env.contexts.push(this);
 		}
 		createGain() { const g = node({ gain: new FakeParam(1) }); this.gains.push(g); return g; }
-		createStereoPanner() { return node({ pan: new FakeParam(0) }); }
+		createStereoPanner() { const p = node({ pan: new FakeParam(0) }); this.panners.push(p); return p; }
 		createBiquadFilter() { const f = node({ type: 'lowpass', frequency: new FakeParam(350), Q: new FakeParam(1) }); this.filters.push(f); return f; }
 		createMediaElementSource() { return node(); }
+		createBuffer(channels, length, sampleRate) {
+			const data = Array.from({ length: channels }, () => new Float32Array(length));
+			return { sampleRate, duration: length / sampleRate, getChannelData: i => data[i] };
+		}
 		createBufferSource() {
-			return node({ buffer: null, onended: null, start() { env.started.push(this); } });
+			return node({
+				buffer: null, playbackRate: new FakeParam(1), onended: null, stopped: false,
+				start() { env.started.push(this); },
+				stop() { this.stopped = true; this.onended?.(); },
+			});
 		}
 		async decodeAudioData() { return { duration: 0.2 }; }
 		resume() {
@@ -58,6 +68,7 @@ export function installFakeWebAudio() {
 			this.state = 'running';
 			return Promise.resolve();
 		}
+		close() { this.state = 'closed'; return Promise.resolve(); }
 		suspend() { this.state = 'suspended'; return Promise.resolve(); }
 	}
 
@@ -78,6 +89,7 @@ export function installFakeWebAudio() {
 		}
 		pause() { this.paused = true; }
 		load() {}
+		removeAttribute(name) { if (name === 'src') this.src = ''; }
 		addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
 	}
 

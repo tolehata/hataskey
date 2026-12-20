@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
-export type HataApp = 'hatagoes' | 'hatask' | 'hatady' | 'hatafeed' | 'hataigo';
+export type HataApp = 'hatagoes' | 'hatask' | 'hatady' | 'hatafeed' | 'hataigo' | 'hatabo';
 
 export const hataAppNames: Record<HataApp, { head: string; tail: string }> = {
 	hatagoes: { head: 'Hata', tail: 'Goes' },
@@ -8,6 +8,16 @@ export const hataAppNames: Record<HataApp, { head: string; tail: string }> = {
 	hatady: { head: 'Ha', tail: 'tady' },
 	hatafeed: { head: 'Hata', tail: 'Feed' },
 	hataigo: { head: 'Hata', tail: 'Igo' },
+	hatabo: { head: 'HATa', tail: 'bo' },
+};
+
+/** アプリに加え、Hataskey そのものと HATabo。ロゴと名前の字にだけ使い、メニューのアプリには入れない */
+export type HataBrand = HataApp | 'hataskey' | 'hatabo';
+
+export const hataBrandNames: Record<HataBrand, { head: string; tail: string }> = {
+	...hataAppNames,
+	hataskey: { head: 'Hatas', tail: 'key' },
+	hatabo: { head: 'HATa', tail: 'bo' },
 };
 
 const legacyMenuIcons: Record<HataApp, readonly string[]> = {
@@ -16,6 +26,7 @@ const legacyMenuIcons: Record<HataApp, readonly string[]> = {
 	hatady: ['ti ti-book-2'],
 	hatafeed: ['ti ti-message-report'],
 	hataigo: ['ti ti-circles'],
+	hatabo: ['ti ti-message-chatbot'],
 };
 
 // 旗鯖fork(2026-11-19): HataGoes は Hatask に統合した。メニューの id 'hatagoes'（保存済みのナビ・HataSideStudio の配置）は、Hatask のロゴと名前で出す
@@ -35,6 +46,7 @@ export function hataAppForSettingsBrand(brand?: string): HataApp | null {
 		case 'HataFeed': return 'hatafeed';
 		case 'HataIgo': return 'hataigo';
 		case 'HataGoes': return 'hatagoes';
+		case 'HATabo': return 'hatabo';
 		default: return null;
 	}
 }

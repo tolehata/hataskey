@@ -1210,7 +1210,7 @@ export type Channels = {
         events: {
             room: (p: {
                 roomId: string;
-                floor: 1 | 2;
+                floor: 1 | 2 | 3;
                 members: UserLite[];
             }) => void;
             joined: (p: {
@@ -1226,7 +1226,7 @@ export type Channels = {
         };
         receives: {
             join: {
-                floor: 1 | 2;
+                floor: 1 | 2 | 3;
                 hidden: boolean;
             };
             wave: null;
@@ -2680,6 +2680,21 @@ declare namespace entities {
         HataMascotGetResponse,
         HataMascotUpdateRequest,
         HataMascotUpdateResponse,
+        HataSpongeAdminListRequest,
+        HataSpongeAdminListResponse,
+        HataSpongeAdminModerateRequest,
+        HataSpongeAdminShowRequest,
+        HataSpongeAdminShowResponse,
+        HataSpongeListRequest,
+        HataSpongeListResponse,
+        HataSpongePlayRequest,
+        HataSpongePlayResponse,
+        HataSpongePublishRequest,
+        HataSpongePublishResponse,
+        HataSpongeReportRequest,
+        HataSpongeShowRequest,
+        HataSpongeShowResponse,
+        HataSpongeWithdrawRequest,
         HataUiCGetResponse,
         HataUiCSaveRequest,
         HataUiCSaveResponse,
@@ -4565,6 +4580,51 @@ type HataskSupportSupportersRequest = operations['hatask___support___supporters'
 type HataskSupportSupportersResponse = operations['hatask___support___supporters']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type HataSpongeAdminListRequest = operations['hata___sponge___admin___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminListResponse = operations['hata___sponge___admin___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminModerateRequest = operations['hata___sponge___admin___moderate']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminShowRequest = operations['hata___sponge___admin___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminShowResponse = operations['hata___sponge___admin___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeListRequest = operations['hata___sponge___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeListResponse = operations['hata___sponge___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePlayRequest = operations['hata___sponge___play']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePlayResponse = operations['hata___sponge___play']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePublishRequest = operations['hata___sponge___publish']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePublishResponse = operations['hata___sponge___publish']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeReportRequest = operations['hata___sponge___report']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeShowRequest = operations['hata___sponge___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeShowResponse = operations['hata___sponge___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeWithdrawRequest = operations['hata___sponge___withdraw']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
 type HataUiCGetResponse = operations['hata___ui-c___get']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
@@ -5700,7 +5760,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canUseUiC", "canUseHatabo", "hataboLimit", "hataboWindow", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canUseUiC", "canUseHatabo", "hataboLimit", "hataboWindow", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "emailNotifyMention", "emailNotifyReply", "emailNotifyQuote", "emailNotifyFollow", "emailNotifyFollowRequest", "emailNotifyGroupInvited", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];

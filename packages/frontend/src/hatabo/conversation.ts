@@ -80,7 +80,7 @@ export function domain(d: Intent) {
 		case 'activityReport': case 'hatadyComment': case 'hatadyStats': case 'hatadyFollow': case 'hatadySearch':
 		case 'book': case 'session': case 'log': case 'media': case 'memo': case 'bookmark': case 'subject': case 'goal': case 'study': return 'Hatady';
 		case 'issueQuery': case 'issueStats': case 'issue': case 'request': case 'project': case 'feedback': return 'HataFeed';
-		case 'displayOption': case 'settings': case 'order': case 'look': case 'timelineOption': return i18n.ts.settings;
+		case 'displayOption': case 'setting': case 'settings': case 'order': case 'look': case 'timelineOption': return i18n.ts.settings;
 		case 'driveUsage': return i18n.ts.drive;
 		case 'notifications': return i18n.ts.notifications;
 		default: return 'Hataskey';

@@ -50,6 +50,29 @@ function logAt(logger: SqlLogger, level: Level, query: string, parameters?: unkn
 	else logger.logQuerySlow(500, query, parameters, runner);
 }
 
+describe('スポンジ工房の SQL ログ', () => {
+	test.each(levels)('%s で型と通報理由を隠し、似た名前のテーブルはそのまま記録する', level => {
+		for (const disableQueryTruncation of [false, true]) {
+			const { logger, output } = createLogger({ enableQueryParamLogging: true, disableQueryTruncation, printReplicationMode: true });
+			const runner = { getReplicationMode: () => 'master' };
+			for (const query of [
+				'INSERT INTO hata_sponge_work (mold) VALUES ($1)',
+				'INSERT INTO hata_sponge_event (reason) VALUES ($1)',
+				`/* ${'padding '.repeat(30)} */ UPDATE public."HATA_SPONGE_WORK" SET title = '${sentinel}'`,
+				'SELECT * FROM "user" u JOIN public."hata_sponge_event" e ON e."actorId" = u.id',
+			]) {
+				logAt(logger, level, query, [sentinel], runner);
+				expect(output[level]).toHaveBeenCalledExactlyOnceWith('[master] [REDACTED hata_sponge SQL]', undefined);
+				expect(JSON.stringify(output[level].mock.calls)).not.toContain(sentinel);
+				output[level].mockClear();
+			}
+			const ordinary = 'SELECT * FROM hata_sponge_work_copy, old_hata_sponge_event WHERE id = $1';
+			logAt(logger, level, ordinary, [sentinel], runner);
+			expect(output[level]).toHaveBeenCalledExactlyOnceWith('[master] ' + ordinary, [sentinel]);
+		}
+	});
+});
+
 describe('registration SQL log privacy', () => {
 	test.each([
 		'INSERT INTO "registration_application" ("additionalContacts") VALUES ($1)',

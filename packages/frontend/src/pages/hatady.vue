@@ -164,6 +164,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import { store } from '@/store.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import HataAppLoading from '@/components/HataAppLoading.vue';
 import type { HatadyActivity, HatadyMediaAdvancedFilters, HatadyMediaKind, HatadyMediaWork } from '@/utility/hatady-media.js';
 import type { HatadyHomeWork } from '@/utility/hatady-home.js';
@@ -935,11 +936,14 @@ async function openStatsDetail(): Promise<void> {
 }
 
 async function openSettings(initialSection?: string): Promise<void> {
-	const { dispose } = popup(
-		(await import('@/components/HatadyDisplaySettings.vue')).default,
-		{ initialSection },
-		{ closed: () => dispose() },
-	);
+	// 旗鯖fork(2026-12-20): 新しい設定画面の端末では、設定画面のそのアプリのページへ移る（utility/open-app-settings.ts）
+	await openAppSettings('hatady', initialSection, async () => {
+		const { dispose } = popup(
+			(await import('@/components/HatadyDisplaySettings.vue')).default,
+			{ initialSection },
+			{ closed: () => dispose() },
+		);
+	});
 }
 
 /** 旗鯖fork(2026-11-27 段階8g): スマホの見出しの「…」（モデレーターだけ。設定・管理。ほかの入口があるものは置かない＝キャンバス HatadyMobile の menuDefs） */

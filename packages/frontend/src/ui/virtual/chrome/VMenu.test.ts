@@ -14,7 +14,7 @@ import VChrome from './VChrome.vue';
 import VMenu from './VMenu.vue';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
-import type { VEmitter, VPrefs, VQualityState, VWorldEvents } from '../world-types.js';
+import type { VEmitter, VFloor, VPrefs, VQualityState, VWorldEvents } from '../world-types.js';
 import { updateI18n } from '@/i18n.js';
 
 class FakeResizeObserver {
@@ -30,12 +30,14 @@ const qf = (saved: Parameters<typeof qualityFor>[0], recommended: string) => qua
 
 type Picked = Pick<VPrefs, 'time' | 'weather' | 'floating' | 'hatakyu' | 'olive' | 'capsuleTimeline' | 'volume'>;
 const state = reactive({
+	floor: 1 as VFloor,
 	time: { mode: 'clock', hour: 21 } as Picked['time'],
 	timeMoving: false,
 	weather: null as Picked['weather'],
 	hidden: false,
 	floating: true,
 	hatakyu: true,
+	roofTour: 'auto' as VPrefs['roofTour'],
 	olive: 'auto' as Picked['olive'],
 	capsuleTimeline: 'local' as Picked['capsuleTimeline'],
 	sound: true,
@@ -76,6 +78,7 @@ function mount() {
 					onSetHidden: record('setHidden'),
 					onSetFloating: record('setFloating'),
 					onSetHatakyu: record('setHatakyu'),
+					onSetRoofTour: record('setRoofTour'),
 					onSetOlive: record('setOlive'),
 					onSetCapsuleTimeline: record('setCapsuleTimeline'),
 					onSetSound: record('setSound'),
@@ -114,6 +117,7 @@ async function openMenu() {
 beforeEach(() => {
 	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 	Object.assign(state, {
+		floor: 1,
 		time: { mode: 'clock', hour: 21 }, timeMoving: false, weather: null, hidden: false, floating: true, hatakyu: true,
 		olive: 'auto', capsuleTimeline: 'local', sound: true, volume: 0.7, quality: qf(null, 'medium'),
 	});
@@ -179,6 +183,46 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		expect(body().textContent).not.toContain('確認用');
 		expect(body().textContent).not.toContain('デバッグ');
 		expect(body().textContent).not.toContain('連合');
+	});
+
+	test.each([
+		['en-US', 'Rooftop tour', 'Automatic', 'Manual'],
+		['zh-CN', '屋顶漫游', '自动开始', '手动开始'],
+		['zh-TW', '屋頂漫遊', '自動開始', '手動開始'],
+	])('屋上の周回の見出しと切り替えを選択した言語で表示する（%s）', async (lang, label, auto, manual) => {
+		updateI18n(locales[lang]);
+		state.floor = 3;
+		mount();
+		await openMenu();
+		const band = bandOf(label);
+		expect(bandNames(band)).toEqual([auto, manual]);
+		expect(pressedOf(band)).toEqual([auto]);
+		band.querySelectorAll('button')[1].click();
+		expect(events).toEqual([['setRoofTour', 'manual']]);
+	});
+
+	test('3F のメニューで水面の投稿を選べる。1F に戻ると焚き火の設定も戻る', async () => {
+		state.floor = 3;
+		mount();
+		await openMenu();
+		expect(body().querySelector('[data-lounge-theme]')).toBeNull();
+		expect(bandOf('木の飾り')).toBeNull();
+		expect(bandOf('焚き火から湧く投稿')).toBeNull();
+		expect(pressedOf(bandOf('水面から浮かぶ投稿'))).toEqual(['ローカル']);
+		bandOf('水面から浮かぶ投稿').querySelectorAll('button')[2].click();
+		expect(pressedOf(bandOf('屋上の周回'))).toEqual(['自動']);
+		bandOf('屋上の周回').querySelectorAll('button')[1].click();
+		expect(events).toEqual([['setCapsuleTimeline', 'social'], ['setRoofTour', 'manual']]);
+		keyed('details').click();
+		await settle();
+		expect(bandOf('海の映り込み')).toBeNull();
+		expect(body().textContent).not.toContain('火の明かりの影');
+		state.floor = 1;
+		await settle();
+		expect(bandOf('屋上の周回')).toBeNull();
+		expect(bandOf('木の飾り')).not.toBeNull();
+		expect(bandOf('焚き火から湧く投稿')).not.toBeNull();
+		expect(bandOf('海の映り込み')).not.toBeNull();
 	});
 
 	test('ページ：「ページを並べる」はテーマの行の形。押すと、フォーカスを戻さずに閉じて arrange を知らせる', async () => {
@@ -364,6 +408,20 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		await settle();
 		expect(gfx.querySelector('p.mn-note')?.textContent).toBe('Current graphics: Custom (set in detail)');
 		expect(body().textContent).not.toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+	});
+
+	test('屋上では光の筋のほこりを省き、1Fの詳細設定に戻す', async () => {
+		state.floor = 3;
+		mount();
+		await openMenu();
+		keyed('details').click();
+		await settle();
+		const details = () => body().querySelector('#mn-details')?.textContent;
+		expect(details()).toContain('植物と木の飾りの量');
+		expect(details()).not.toContain('光の筋に舞うほこりの量');
+		state.floor = 1;
+		await settle();
+		expect(details()).toContain('光の筋に舞うほこりの量');
 	});
 
 	test('画質：細かい項目は「細かく決める」で下に開く。項目の並びと値、推奨に戻す', async () => {

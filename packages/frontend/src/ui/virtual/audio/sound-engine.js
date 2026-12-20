@@ -11,9 +11,13 @@
 // - iPhone のマナーモードは、navigator.audioSession を ambient にして OS に任せる（ページからは消音スイッチを読めない）。
 // Web Audio を使う部分は createSoundEngine の中だけ。ほかの関数は node でも読み込める（テストする）。
 import { SOUNDS, SOUND_VERSION } from '../logic/sound-manifest.js';
+import { gardenLoops, mixAt } from '../logic/hataria-sound.ts';
 import { createSoundCache } from './sound-cache.js';
 import { createLoopPlayer } from './loop-player.js';
 import { createShotPlayer } from './shot-player.js';
+import { LIFE_FILE } from '../logic/life-sounds.ts';
+import { createLifePlayer } from './life-player.ts';
+import { createGardenMix } from './hataria-mix.js';
 
 const FADE_IN_SEC = 2;
 const FADE_OUT_SEC = 1;
@@ -118,6 +122,9 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 	const cache = createSoundCache({ version });
 	const gen = new Generation();
 	const pool = new Map();
+	const urls = new Set();
+	let disposed = false;
+	let life = null;
 	const players = new Map();
 	const loaded = new Set();
 	const loading = new Map();
@@ -125,7 +132,10 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 	let ctx = null;
 	let master = null;
 	let shots = null;
-	/** 2F の窓越しの音（フロアの設計 8）。主音量と出口の間の低域通過フィルタ。null は素通し */
+	/** @type {import('../logic/hataria-sound.ts').GardenAmbient | null} */
+	let garden = null;
+	let gardenMix = null;
+	/** 2F の窓越しの音（フロアの設計 8）。屋外の音にだけかける低域通過フィルタ。null は素通し */
 	let muffle = null;
 	let muffleHz = null;
 	let enabled = false;
@@ -135,7 +145,13 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 	let targets = {};
 	let lastLoops = -Infinity;
 	let stopTimer = null;
-	let cachedBytes = 0;
+	const sizes = new Map();
+	async function read(file) {
+		const blob = await cache.get(base + file);
+		// 再取得やデコードの再試行で同じ素材の容量を二重計上しない。
+		if (!disposed) sizes.set(file, blob.size);
+		return blob;
+	}
 	/** 鳴らし始めの上げ（2 秒）が終わる時刻（AudioContext の時計） */
 	let fadeUntil = 0;
 	/** まだ無音の WAV を持っている <audio>（ループの中身を渡す前）と、鳴らせるようにできたもの */
@@ -160,9 +176,9 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 		muffle.Q.value = MUFFLE_Q;
 		// 作る前に決まっていた値は、寄せずにそのまま入れる（起動直後に 2F なら最初からこもっている）
 		muffle.frequency.value = muffleHz ?? OPEN_HZ;
-		master.connect(muffle);
-		muffle.connect(ctx.destination);
-		shots = createShotPlayer(ctx, master);
+		muffle.connect(master);
+		master.connect(ctx.destination);
+		shots = createShotPlayer(ctx, muffle);
 		silent = silentWavUrl();
 		for (const id of loopIds) {
 			const pair = [new Audio(), new Audio()];
@@ -194,24 +210,27 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 	}
 
 	function load(id) {
-		if (loaded.has(id)) return Promise.resolve();
+		if (disposed || loaded.has(id)) return Promise.resolve();
 		if (loading.has(id)) return loading.get(id);
 		if (Date.now() - (failedAt.get(id) ?? -Infinity) < RETRY_AFTER_MS) return Promise.resolve();
 		const s = byId.get(id);
 		const p = (async () => {
-			const blob = await cache.get(`${base}${s.file}`);
-			cachedBytes += blob.size;
+			const blob = await read(s.file);
+			if (disposed) return;
 			if (s.kind === 'shot') {
 				await shots.load(id, blob);
 			} else {
 				for (const el of pool.get(id)) silentEls.delete(el);
-				const player = createLoopPlayer(ctx, master, pool.get(id));
-				player.setSource(URL.createObjectURL(blob), s.loopSec);
+				const player = createLoopPlayer(ctx, muffle, pool.get(id));
+				const url = URL.createObjectURL(blob);
+				urls.add(url);
+				player.setSource(url, s.loopSec);
 				players.set(id, player);
 				if (running) player.setGain(targets[id] ?? 0);
 			}
 			loaded.add(id);
 		})().catch(err => {
+			if (disposed) return;
 			failedAt.set(id, Date.now());
 			console.warn(`Could not prepare the sound (${id})`, err);
 		}).finally(() => loading.delete(id));
@@ -219,17 +238,17 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 		return p;
 	}
 
-	/** 今要るループと短い音を先に（並べて）落とし、残りのループはそのあと 1 本ずつ落とす。 */
+	/** 今要るループと短い音を先に落とす。別の季節・天候のループは必要になった時に apply から読む。 */
 	async function pump(n) {
 		const skip = new Set([...loaded, ...loading.keys()]);
+		if (garden) {
+			for (const s of sounds) {
+				if (s.kind === 'shot' || s.id === 'fire-a' || s.id === 'fire-b') skip.add(s.id);
+			}
+		}
 		const order = loadOrder(sounds, targets, skip);
 		const now = order.filter(id => byId.get(id).kind === 'shot' || (targets[id] ?? 0) > 0);
-		const later = order.filter(id => !now.includes(id));
-		await Promise.all(now.map(load));
-		for (const id of later) {
-			if (!running || !gen.isCurrent(n)) return;
-			await load(id);
-		}
+		if (running && gen.isCurrent(n)) await Promise.all(now.map(load));
 	}
 
 	function start() {
@@ -246,6 +265,9 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 
 	function stop() {
 		running = false;
+		life?.stop();
+		shots?.stop();
+		stopGarden();
 		const n = gen.next();
 		ramp(master.gain, 0, FADE_OUT_SEC);
 		clearTimeout(stopTimer);
@@ -255,6 +277,31 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 			for (const p of players.values()) p.stop();
 			ctx.suspend().catch(() => {});
 		}, FADE_OUT_SEC * 1000);
+	}
+
+	function stopGarden() {
+		// 音声ノードは止め、約 500 KB の原音だけは次の入場に使い回す。
+		gardenMix?.stop();
+		if (disposed) gardenMix = null;
+	}
+
+	/** @param {import('../logic/hataria-sound.ts').GardenAmbient | null} ambient */
+	function setGarden(ambient) {
+		const changed = Boolean(ambient) !== Boolean(garden);
+		garden = ambient;
+		if (!changed) return;
+		life?.stop();
+		lastLoops = -Infinity;
+		if (garden) {
+			// 読み込み途中の炎も、あとから音を上げない。
+			targets = gardenLoops(targets, mixAt(garden));
+			players.get('fire-a')?.stop();
+			players.get('fire-b')?.stop();
+			shots?.stop();
+		} else {
+			stopGarden();
+			if (running) pump(gen.next());
+		}
 	}
 
 	/** こもり具合を寄せる（周波数は耳に合わせて指数で）。同じ値なら何もしない（毎コマ呼ばれるため） */
@@ -272,7 +319,7 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 
 	/** 「出す・音量・タブ」の 3 つから、鳴らすか止めるかを決める。 */
 	function reconcile() {
-		if (!ctx) return;
+		if (!ctx || disposed) return;
 		const want = shouldRun({ enabled, volume, hidden });
 		if (want && !running) start();
 		else if (!want && running) stop();
@@ -287,6 +334,7 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 		 * 鳴り始められたら true。音量 0 などで鳴らさないとき、操作の外で断られたときは false（次の操作でもう一度呼ぶ）。
 		 */
 		async enable() {
+			if (disposed) return false;
 			try {
 				if (navigator.audioSession) navigator.audioSession.type = 'ambient';
 			} catch { /* 選べないブラウザでは何もしない */ }
@@ -298,7 +346,7 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 			// 前に操作の外で始めて止まったままなら、この操作の中で動かし直す
 			if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), wait(RESUME_WAIT_MS)]);
 			await Promise.race([Promise.all(tries), wait(RESUME_WAIT_MS)]);
-			return ctx.state === 'running' && [...silentEls].every(el => unlocked.has(el));
+			return !disposed && running && ctx.state === 'running' && [...silentEls].every(el => unlocked.has(el));
 		},
 		disable() {
 			enabled = false;
@@ -315,13 +363,29 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 		},
 		/** 2F の窓越しの音。hz（低域通過の周波数）へ 600ms で寄せる。null で素通し（20000Hz） */
 		setMuffle,
+		setGarden,
+		/** 水面を押した画面上の左右位置（-1〜1） */
+		waterDrop(pan) {
+			if (!garden || !running || ctx?.state !== 'running') return;
+			gardenMix ??= createGardenMix(ctx, muffle);
+			if (!life?.splash(pan)) gardenMix.waterDrop(pan);
+		},
 		/** sound-director の結果。短い音は毎回鳴らし、ループの大きさは 100 ms に 1 回まで寄せる。 */
-		apply(out) {
+		apply(out, floor = 0, stoke = 0) {
+			if (disposed) return;
 			if ('muffle' in out) setMuffle(out.muffle?.hz ?? null);
-			targets = out.loops;
+			if (!garden) targets = out.loops;
 			if (!ctx || !running) return;
+			// 生活音は室内でめくる紙も含むので、窓のフィルタを通さず主音量につなぐ。
+			if (floor && ctx.state === 'running') {
+				life ??= createLifePlayer(ctx, master, () => read(LIFE_FILE), () => {
+					sizes.delete(LIFE_FILE);
+					cache.discard(base + LIFE_FILE);
+				});
+				life.update(floor, garden, stoke > 0.06);
+			} else life?.stop();
 			// 時計が止まっている間（操作の外で断られた、など）は短い音を鳴らさない。たまって、動いた時にまとめて鳴るため
-			if (ctx.state === 'running') {
+			if (!garden && ctx.state === 'running') {
 				for (const s of out.shots) {
 					if (shots.has(s.id)) shots.play(s.id, s.gain, s.pan);
 					else load(s.id);
@@ -330,6 +394,14 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 			const now = performance.now();
 			if (now - lastLoops < APPLY_EVERY_MS) return;
 			lastLoops = now;
+			if (garden) {
+				const mix = mixAt(garden);
+				targets = gardenLoops(out.loops, mix);
+				if (ctx.state === 'running') {
+					gardenMix ??= createGardenMix(ctx, muffle);
+					gardenMix.update(mix);
+				}
+			}
 			for (const id of loopIds) {
 				const v = targets[id] ?? 0;
 				const player = players.get(id);
@@ -337,11 +409,36 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 				else if (v > 0) load(id);
 			}
 		},
+		dispose() {
+			if (disposed) return;
+			disposed = true;
+			enabled = running = false;
+			gen.next();
+			clearTimeout(stopTimer);
+			life?.dispose();
+			shots?.stop();
+			stopGarden();
+			garden = null;
+			for (const p of players.values()) p.stop();
+			for (const pair of pool.values()) {
+				for (const el of pair) {
+					el.pause();
+					el.removeAttribute('src');
+					el.load();
+				}
+			}
+			silentEls.clear();
+			for (const url of urls) URL.revokeObjectURL(url);
+			urls.clear();
+			pool.clear();
+			players.clear();
+			ctx?.close().catch(() => {});
+		},
 		status() {
 			return {
 				enabled,
 				state: ctx ? ctx.state : 'none',
-				cachedBytes,
+				cachedBytes: [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0),
 				playing: [...players].filter(([, p]) => p.playing).map(([id]) => id),
 				sounding: Object.fromEntries([...players].map(([id, p]) => [id, p.sounding]).filter(([, n]) => n > 0)),
 				master: master ? master.gain.value : 0,

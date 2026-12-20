@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<section :class="$style.section" :aria-label="projSetCopy.projectSettings">
-	<h2 :class="$style.title">{{ projSetCopy.project }}</h2>
+<section :class="[$style.section, { [$style.headless]: headless }]" :aria-label="projSetCopy.projectSettings">
+	<h2 v-if="!headless" :class="$style.title">{{ projSetCopy.project }}</h2>
 	<p v-if="loading" role="status">{{ projSetCopy.loading }}</p>
 	<p v-else-if="!available && !error">{{ projSetCopy.hatafeedIsntAvailable }}</p>
 	<template v-else-if="available">
@@ -36,6 +36,8 @@ const projSetCopy = i18n.ts._hata._hatafeed._projectSettings;
 const dialogs = useHataGoesDialogs();
 const popup = useHataGoesPopup();
 
+// 旗鯖fork(2026-12-20): 新しい設定画面の板では、板の名前が見出しになるので、見出しと上の仕切りを出さない
+defineProps<{ headless?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const copy = i18n.ts._hata._hatafeed._home;
 const copyx = i18n.tsx._hata._hatafeed._home;
@@ -162,6 +164,7 @@ onMounted(load);
 
 <style module>
 .section { display: grid; gap: 16px; padding-top: 20px; border-top: 1px solid var(--hy-border); }
+.headless { padding-top: 0; border-top: 0; }
 .title { margin: 0; font-size: 18px; }
 .selector { display: grid; gap: 8px; min-width: 0; }
 .selector > select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--hy-border); border-radius: 14px; background: var(--hy-surface); color: var(--hy-ink); font: inherit; text-align: center; }

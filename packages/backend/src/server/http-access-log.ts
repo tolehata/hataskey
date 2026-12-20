@@ -145,7 +145,8 @@ export function registerHttpAccessLog(fastify: FastifyInstance, manager: LogMana
 	// 送信前のpayloadを読み取りますが、元の値は変更せず、そのまま次のhookへ渡します。
 	fastify.addHook('onSend', (request, reply, payload, done) => {
 		if (isLtlEmojiVoteApiPath(request.routeOptions.url)) { done(null, payload); return; }
-		if (!manager.shouldWriteAccess(reply.statusCode)) {
+		// 旗鯖fork: 工房の型や通報履歴は開発時も記録しない。onResponse でアクセス情報は残す。
+		if (request.routeOptions.url?.startsWith('/api/hata/sponge/') || !manager.shouldWriteAccess(reply.statusCode)) {
 			done(null, payload);
 			return;
 		}

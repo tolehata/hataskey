@@ -6,13 +6,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 階を移る操作盤（フロアの設計 5.1・5.2・5.9。モック ui/elevator-panel.js 全部の写し）。
 左上のカプセルの札（VChrome の floorButton）を押すと、左上の島（V_LEFT_ISLAND）の胴が伸びて、この板が出る。開き閉めは virtual.vue が toggle を呼ぶ。
-真鍮の板（細い筋とねじ）に小さな針の階数計、丸いボタン 2 つ（上が「2」書斎、下が「1」ラウンジ）。いまいる階の数字だけ琥珀色に灯る。
+真鍮の板（細い筋とねじ）に小さな針の階数計、丸いボタン 3 つ（上から屋上・書斎・ラウンジ）。いまいる階の数字だけ琥珀色に灯る。
 押すと沈んで行き先の数字が灯り、320ms で胴を閉じてから pick を知らせる（virtual.vue が goFloor を呼ぶ）。
 2F に入れないときは「2」に鍵と沈んだ色。押せるまま（押すと理由が出る）で、板の中に鍵の絵と理由。
 札は開いている間 × に変わる（板に別の × は置かない）。閉じるのは札・Esc・外を押す。開いたら今の階のボタンにフォーカス、閉じたら札へ戻す。
 板の中の一行は、鍵の理由のほか、読み込みに失敗したときの知らせ（showNotice）と、動きを減らす設定で扉を出さずに待つ間の
 「移動しています…」（showStatus。その間はボタンを押せない）にも使う。
-板は左上の島の胴の置き場（モックの板の根 .ev-panel そのもの）に Teleport で描く。DOM・class 名・aria・CSS の値と時間はモックのまま。
+板は左上の島の胴の置き場（モックの板の根 .ev-panel そのもの）に Teleport で描く。針の角度と琥珀の灯りを扉の階数計に合わせる。
 要素には CSS モジュールの class とモックの素の class 名の両方を付ける。
 -->
 
@@ -20,14 +20,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="panelEl" :to="panelEl">
 	<div ref="innerEl" :class="c('ev-inner')">
 		<div :class="c('ev-plate')">
-			<!-- 小さな針の階数計（真鍮に刻んだ弧・目盛り・数字、黒鉄の針） -->
+			<!-- 扉と同じ琺瑯の階数計。針は現在階、選択中の数字は行き先を示す -->
 			<svg :class="c('ev-dial')" viewBox="0 0 120 64" aria-hidden="true">
 				<path :class="c('ev-dial-arc')" d="M8 62 A52 52 0 0 1 112 62"/>
-				<line :class="c('ev-dial-tick')" x1="20.2" y1="28.6" x2="25.8" y2="33.3"/>
-				<line :class="c('ev-dial-tick')" x1="99.8" y1="28.6" x2="94.2" y2="33.3"/>
-				<text :class="c('ev-dial-num')" x="31" y="47" text-anchor="middle">1</text>
-				<text :class="c('ev-dial-num')" x="89" y="47" text-anchor="middle">2</text>
-				<line :class="c('ev-needle')" x1="60" y1="60" x2="60" y2="19" :style="{ transform: `rotate(${needleDeg}deg)` }"/>
+				<path :class="c('ev-dial-inner')" d="M13 60 A47 47 0 0 1 107 60 M38 60 A22 22 0 0 1 82 60"/>
+				<line v-for="mark in MINOR_TICKS" :key="`mark-${mark}`" :class="c('ev-dial-minor')" x1="60" y1="12" x2="60" :y2="mark % 5 === 0 ? 16 : 14" :transform="`rotate(${mark * 6.4} 60 60)`"/>
+				<line v-for="tickAngle in DIAL_ANGLE" :key="tickAngle" :class="c('ev-dial-tick')" x1="60" y1="10" x2="60" y2="15" :transform="`rotate(${tickAngle} 60 60)`"/>
+				<text
+					v-for="n in 3" :key="`floor-${n}`"
+					:class="c('ev-dial-num')"
+					:data-lit="n === (lit ?? floor)"
+					:x="60 + (n - 2) * 31" :y="n === 2 ? 31 : 51" text-anchor="middle"
+				>{{ n }}</text>
+				<path :class="c('ev-dial-base')" d="M6 61 H114"/>
+				<line :class="c('ev-needle')" x1="60" y1="60" x2="60" y2="36" :style="{ transform: `rotate(${DIAL_ANGLE[floor]}deg)` }"/>
 				<circle :class="c('ev-dial-hub')" cx="60" cy="60" r="4.2"/>
 			</svg>
 			<div :class="c('ev-rows')">
@@ -45,7 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="c('ev-num')" aria-hidden="true">{{ n }}</span>
 						<i v-if="n === 2" class="ti ti-lock" :class="c('ev-lock')" aria-hidden="true"></i>
 					</button>
-					<span :class="c('ev-name')" aria-hidden="true">{{ floorName(n) }}</span>
+					<span :class="c('ev-name')" aria-hidden="true">{{ floorWord(n) }}</span>
 				</template>
 			</div>
 		</div>
@@ -63,6 +69,8 @@ import { canEnter } from '../logic/floors.js';
 import { escStack } from '../esc.js';
 import { setExpanded } from '../world/icons.js';
 import { V_CHROME, V_LEFT_ISLAND } from '../inject.js';
+import { preloadFloor } from '../logic/floor-modules.js';
+import { DIAL_ANGLE, floorWord } from './floor-display.js';
 import type { VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
@@ -100,10 +108,9 @@ const PICK_MS = 320;
 /** 板の幅と、胴の内側の余白 */
 const PLATE_W = 168;
 const PAD = 12;
-/** 針の振れ（1F は左、2F は右） */
-const NEEDLE_DEG = { 1: -50, 2: 50 } as const;
-/** ボタンの並び（上が 2、下が 1） */
-const ORDER = [2, 1] as const;
+/** 操作盤は最上階から並べる */
+const ORDER = [3, 2, 1] as const;
+const MINOR_TICKS = Array.from({ length: 25 }, (_, i) => i - 12).filter(i => i % 10 !== 0);
 
 const chrome = inject(V_CHROME, null);
 const island = inject(V_LEFT_ISLAND, null);
@@ -140,8 +147,6 @@ const msgText = ref(T.value.locked);
 let msgKind: 'lock' | 'notice' | 'status' | null = null;
 
 const locked = computed(() => !canEnter(2, { upperRole: props.upperAllowed }));
-const needleDeg = computed(() => NEEDLE_DEG[props.floor === 2 ? 2 : 1]);
-const floorName = (n: VFloor) => (n === 2 ? i18n.ts._hata._uiV.floors.study : i18n.ts._hata._uiV.floors.lounge);
 
 function buttonClass(n: VFloor): string[] {
 	return [
@@ -153,7 +158,7 @@ function buttonClass(n: VFloor): string[] {
 }
 
 function buttonLabel(n: VFloor): string {
-	return n === 2 && locked.value ? T.value.lockedLabel : `${n}F ${floorName(n)}`;
+	return n === 2 && locked.value ? T.value.lockedLabel : `${n}F ${floorWord(n)}`;
 }
 
 /** 板の中の一行を書き換えて見せる */
@@ -221,13 +226,15 @@ let focusTimer: number | null = null;
 let focusFrame: number | null = null;
 
 function press(to: VFloor) {
-	if (picking || busy.value) return;
+	if (picking || props.blocked || busy.value) return;
 	if (to === props.floor) return;
 	if (to === 2 && locked.value) {
 		showLocked();
 		return;
 	}
 	picking = true;
+	// 押した階が点灯している間にコードの読み込みだけを始める。
+	void preloadFloor(to);
 	msgShown.value = false;
 	lit.value = to;
 	pickTimer = window.setTimeout(() => {
@@ -325,44 +332,107 @@ defineExpose({ toggle, open, close, refresh, showNotice, showStatus });
 </script>
 
 <style lang="scss" module>
-/* 階を移る操作盤（モック 782〜816 行と 971 行）。真鍮の板に象牙色のボタン、いまの階の数字だけ琥珀色に灯る */
-.ev-panel { padding: 12px; }
+/* 扉と同じ真鍮と琺瑯。現在階には点灯に加えて名前の下に印を入れる。 */
+.ev-panel { padding: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ev-panel::-webkit-scrollbar { display: none; }
 .ev-inner { width: 168px; }
-.ev-plate { position: relative; box-sizing: border-box; width: 168px; padding: 12px 16px 16px; border-radius: 12px; color: #2a1d10;
+.ev-plate {
+	position: relative;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 10px 14px 16px;
+	border-radius: 14px;
+	color: #22170f;
 	background:
-		radial-gradient(circle at 9px 9px, #ead6a8 0 .8px, #9a773f 1.6px, #6e4f24 2.6px, transparent 3.1px),
-		radial-gradient(circle at calc(100% - 9px) 9px, #ead6a8 0 .8px, #9a773f 1.6px, #6e4f24 2.6px, transparent 3.1px),
-		radial-gradient(circle at 9px calc(100% - 9px), #ead6a8 0 .8px, #9a773f 1.6px, #6e4f24 2.6px, transparent 3.1px),
-		radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #ead6a8 0 .8px, #9a773f 1.6px, #6e4f24 2.6px, transparent 3.1px),
-		repeating-linear-gradient(90deg, rgba(255,248,228,.055) 0 1px, transparent 1px 2px, rgba(60,40,15,.04) 2px 3px),
-		linear-gradient(172deg, rgba(255,240,205,.22), transparent 38%),
-		linear-gradient(165deg, #c4a36b 0%, #a07b45 54%, #b38e57 100%);
-	box-shadow: inset 0 1px rgba(255,242,212,.55), inset 0 -1px rgba(58,38,14,.6), inset 0 0 0 1px rgba(84,58,22,.35), 0 2px 6px rgba(0,0,0,.38); }
-.ev-dial { display: block; width: 92px; margin: 0 auto 12px; overflow: visible; }
-.ev-dial-arc { fill: none; stroke: #5a4020; stroke-width: 2; }
-.ev-dial-tick { stroke: #5a4020; stroke-width: 1.6; }
-.ev-dial-num { font-family: var(--font); font-size: 13px; fill: #3a2a18; }
-.ev-needle { stroke: #22170b; stroke-width: 2; stroke-linecap: round; transform-origin: 60px 60px; transition: transform .5s cubic-bezier(.45,0,.55,1); }
-.ev-dial-hub { fill: #5a4020; stroke: rgba(255,236,200,.35); stroke-width: .8; }
-.ev-rows { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
-.ev-btn { position: relative; display: grid; place-items: center; width: 42px; height: 42px; margin: 4px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; font-family: var(--font); font-size: 19px; line-height: 1; color: #3a2a18;
-	background: radial-gradient(circle at 50% 34%, #f7f1e4, #e0d3b8 64%, #cbbb98);
-	box-shadow: 0 0 0 3px #7f5f33, 0 0 0 4px rgba(255,235,200,.35), 0 3px 4px rgba(0,0,0,.38), inset 0 -2px 3px rgba(96,64,26,.24), inset 0 1px 1px rgba(255,255,255,.75);
-	transition: transform .12s ease, box-shadow .12s ease, filter .2s ease; }
-.ev-btn:active, .ev-btn.lit { transform: translateY(1px) scale(.95); box-shadow: 0 0 0 3px #7f5f33, 0 0 0 4px rgba(255,235,200,.28), 0 1px 1.5px rgba(0,0,0,.4), inset 0 2px 4px rgba(96,64,26,.38); }
-.ev-btn:focus-visible { outline: 2px solid var(--cool); outline-offset: 5px; }
-.ev-num { transition: color .2s ease, text-shadow .2s ease; }
-.ev-btn.here .ev-num, .ev-btn.lit .ev-num { color: #c97a12; text-shadow: 0 0 5px rgba(255,160,50,.4); }
+		radial-gradient(ellipse at 32% 0%, #fff4d340, transparent 55%),
+		repeating-linear-gradient(94deg, #fffbe612 0 1px, transparent 1px 2px, #37200f12 2px 3px, transparent 3px 5px),
+		linear-gradient(110deg, #986536, #e7c688 23%, #c1945c 62%, #dab57c 87%, #ac7745);
+	box-shadow:
+		inset 0 1px #fff2d6bd, inset 0 -2px #3a260ebd, inset 0 0 0 2px #543a1659,
+		inset 0 0 0 4px #f9d28f70, inset 0 0 0 5px #52341b8f, 0 3px 6px #0007;
+}
+.ev-dial { display: block; width: 116px; margin: 0 auto 10px; overflow: visible; }
+.ev-dial-arc { fill: #152528; stroke: #604223; stroke-width: 3; }
+.ev-dial-inner { fill: none; stroke: #ac8852; stroke-width: .65; }
+.ev-dial-base { stroke: #815829; stroke-width: 2.5; stroke-linecap: round; }
+.ev-dial-minor { stroke: #c5a470; stroke-width: .75; }
+.ev-dial-tick { stroke: #ffdaa4; stroke-width: 2; }
+.ev-dial-num {
+	fill: #ddd4c0;
+	font: 500 16px var(--font);
+	font-variant-numeric: tabular-nums;
+	transition: fill .18s ease;
+}
+.ev-dial-num[data-lit='true'] { fill: #ffbb53; font-weight: 700; }
+.ev-needle {
+	stroke: #f8ca84;
+	stroke-width: 2.5;
+	stroke-linecap: round;
+	transform-origin: 60px 60px;
+	transition: transform .5s cubic-bezier(.45,0,.55,1);
+}
+.ev-dial-hub { fill: #b9793b; stroke: #f8d494; stroke-width: 1.5; }
+.ev-rows { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.ev-btn {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin: 4px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	cursor: pointer;
+	font: 600 19px/1 var(--font);
+	color: #382514;
+	background: radial-gradient(circle at 42% 30%, #fffdf2, #e7d9bb 61%, #bca077);
+	box-shadow:
+		0 0 0 2px #503319, 0 0 0 3px #a28151, 0 0 0 4px #ffe4a7ad,
+		0 4px 5px #0009, inset 0 -2px 3px #60401a52, inset 0 1px 2px #fff;
+	transition: transform .12s ease, box-shadow .12s ease;
+}
+.ev-btn::before {
+	content: '';
+	position: absolute;
+	inset: -2px;
+	pointer-events: none;
+	border-radius: inherit;
+	box-shadow: inset 0 0 0 2px #ffb846, 0 0 0 1px #57361d, inset 0 0 10px #e58506a6;
+	opacity: 0;
+	transition: opacity .18s ease;
+}
+.ev-btn.here::before, .ev-btn.lit::before { opacity: 1; }
+.ev-btn:active, .ev-btn.lit {
+	transform: translateY(1px) scale(.95);
+	box-shadow: 0 0 0 3px #79532d, 0 0 0 4px #ffebc847, 0 1px 2px #0006, inset 0 2px 4px #60401a60;
+}
+.ev-btn:focus-visible { outline: 2px solid #112e35; outline-offset: 5px; }
+.ev-num { transition: color .18s ease; }
+.ev-btn.here .ev-num, .ev-btn.lit .ev-num { color: #793507; }
+.ev-btn.here + .ev-name { font-weight: 750; }
+.ev-btn.here + .ev-name::after {
+	content: '';
+	display: block;
+	width: 15px;
+	height: 2px;
+	margin-top: 3px;
+	background: #704017;
+	box-shadow: 0 1px #f9d492;
+}
 .ev-lock { position: absolute; right: -6px; bottom: -6px; display: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; background: #3a2a18; color: #e9d3a6; box-shadow: 0 0 0 1px rgba(255,235,200,.25), 0 1px 2px rgba(0,0,0,.4); }
 .ev-btn.locked .ev-lock { display: grid; }
 .ev-btn.locked { filter: saturate(.35) brightness(.88); }
-.ev-name { font-size: 13px; font-weight: 600; letter-spacing: .08em; color: #2a1d10; text-shadow: 0 1px rgba(255,240,210,.4); }
+.ev-name { min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.4; letter-spacing: .02em; overflow-wrap: anywhere; color: #2a1d10; text-shadow: 0 1px rgba(255,240,210,.4); }
 .ev-locked { display: flex; gap: 6px; align-items: flex-start; margin: 10px 2px 0; font-size: 12px; line-height: 1.55; color: var(--ink); }
 .ev-locked[hidden] { display: none; }
 .ev-locked :global(.ti) { flex: none; margin-top: 2px; font-size: 14px; }
-.ev-panel.calm .ev-needle, .ev-panel.calm .ev-btn { transition: none; }
+.ev-panel.calm {
+	.ev-needle, .ev-dial-num, .ev-btn, .ev-btn::before, .ev-num { transition: none; }
+}
 /* 「移動しています…」の間は押せない（モック 971 行） */
 .ev-panel.busy .ev-btn { cursor: default; }
-/* モック 949 行の .ev-needle の分 */
-@media (prefers-reduced-motion: reduce) { .ev-needle { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+	.ev-needle, .ev-dial-num, .ev-btn, .ev-btn::before, .ev-num { transition: none; }
+}
 </style>

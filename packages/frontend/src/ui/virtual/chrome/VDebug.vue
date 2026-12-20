@@ -163,6 +163,7 @@ const buttons = computed<DebugButton[]>(() => {
 		{ id: 'pop', label: t.pop, run: () => live()?.fire?.pop(1) },
 		{ id: 'horn', label: t.horn, run: () => live()?.sound?.director.horn(0) },
 		{ id: 'role', label: i18n.tsx._hata._uiV.debug.role({ state: props.upperAllowed ? t.roleOn : t.roleOff }), run: () => emit('setUpper', !props.upperAllowed) },
+		{ id: 'go-3', label: t.goRoof, run: () => goFloor(3) },
 		{ id: 'go-2', label: t.goUpper, run: () => goFloor(2) },
 		{ id: 'go-1', label: t.goLounge, run: () => goFloor(1) },
 		{ id: 'delay', label: delayMs.value ? i18n.tsx._hata._uiV.debug.delayNext({ sec: delayMs.value / 1000 }) : t.delay, run: () => {

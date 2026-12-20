@@ -4,6 +4,7 @@
  */
 
 import { $i } from '@/i.js';
+import { openAppSettings } from '@/utility/open-app-settings.js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { commitSharedMascotDisplaySettings, defaultDisplaySettings, readSharedMascotDisplaySettings } from '@/utility/mascot-store.js';
@@ -17,8 +18,11 @@ const links = [{
 	label: labels.settingsTitle,
 	open: async () => {
 		if ($i?.policies.canUseMascot !== true) return;
-		const [os, modal] = await Promise.all([import('@/os.js'), import('@/pages/MkMascotSettings.vue')]);
-		const { dispose } = os.popup(modal.default, {}, { closed: () => dispose() });
+		// 新しい設定画面の端末では、設定画面のマスコットのページへ移る
+		await openAppSettings('mascot', undefined, async () => {
+			const [os, modal] = await Promise.all([import('@/os.js'), import('@/pages/MkMascotSettings.vue')]);
+			const { dispose } = os.popup(modal.default, {}, { closed: () => dispose() });
+		});
 	},
 }];
 

@@ -39,3 +39,14 @@ test('a reading that finishes after a rebuild is dropped', () => {
 	const u = s.begin();
 	assert.equal(s.finish(u), true);
 });
+
+test('移動中は測らず、待ち時間を満たしたら扉が開いた最初のコマで測る', () => {
+	const s = createProbeSchedule();
+	assert.equal(s.update(220, false), false);
+	assert.equal(s.update(200, false), false);
+	assert.equal(s.update(900, false), false);
+	assert.equal(s.update(0, true), true);
+	s.finish(s.begin());
+	assert.equal(s.update(399), false);
+	assert.equal(s.update(1), true);
+});

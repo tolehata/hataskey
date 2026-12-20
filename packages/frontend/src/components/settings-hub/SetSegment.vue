@@ -3,12 +3,12 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- 短い語から 1 つを選ぶ -->
+<!-- 短い語から 1 つを選ぶ。多いときは、名前の下に折り返して並べる -->
 <template>
-<SetRowTools :def="def" :class="$style.root">
+<SetRowTools :def="def" :class="[$style.root, many && $style.many]">
 	<span :class="$style.heading">{{ label ?? def.label }}</span>
 	<div role="radiogroup" :aria-label="def.label" :class="$style.options" :style="{ '--n': options.length, '--i': selected }" @keydown="onKeydown">
-		<span v-if="selected >= 0" :class="$style.knob"></span>
+		<span v-if="selected >= 0 && !many" :class="$style.knob"></span>
 		<button
 			v-for="(option, i) in options"
 			:key="i"
@@ -16,16 +16,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 			role="radio"
 			class="_button"
 			:class="$style.option"
+			:style="{ fontFamily: fonts?.[option.value] }"
 			:aria-checked="i === selected"
 			:tabindex="i === tabStop ? 0 : -1"
-			:disabled="disabled"
+			:disabled="disabled || locks[i] != null"
 			@click="choose(i)"
-		>{{ option.label }}</button>
+		><span>{{ option.label }}</span><small v-if="locks[i] != null" :class="$style.lock" data-set-lock>{{ locks[i] }}</small></button>
 	</div>
 </SetRowTools>
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue';
 import SetRowTools from './SetRowTools.vue';
 import { useSettingRadio } from './use-setting-radio.js';
 import type { SettingDef } from '@/settings/types.js';
@@ -33,9 +35,12 @@ import type { SettingDef } from '@/settings/types.js';
 const props = defineProps<{
 	def: SettingDef;
 	label?: string;
+	/** 名前を見せる書体。選択肢の値ごと */
+	fonts?: Record<string, string>;
 }>();
 
-const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
+const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
+const many = computed(() => options.value.length > 5);
 </script>
 
 <style lang="scss" module>
@@ -96,7 +101,15 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 
 	&[aria-checked="true"] {
 		color: var(--hl-on-accent);
+
+		.lock {
+			color: inherit;
+		}
 	}
+}
+
+.lock {
+	@include hub.lock;
 }
 
 @include hub.hover {
@@ -124,6 +137,36 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 
 	.option {
 		padding: 0 10px;
+	}
+}
+
+.many {
+	--set-tools-inset: 8px 14px auto auto;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 12px 14px;
+
+	.heading {
+		flex: 1 0 60%;
+	}
+
+	.options {
+		width: 100%;
+		grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+		gap: 6px;
+		padding: 0;
+		background: none;
+	}
+
+	.option {
+		min-height: 44px;
+		padding: 4px 10px;
+		background: var(--hl-panel2);
+		transition: background .2s, color .2s;
+
+		&[aria-checked="true"] {
+			background: var(--hl-accent);
+		}
 	}
 }
 </style>

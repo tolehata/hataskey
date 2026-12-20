@@ -95,7 +95,7 @@ function def(key: string): SettingDef {
 }
 
 function keysInRows(rows: readonly SettingRow[]): string[] {
-	return rows.flatMap(row => 'rows' in row ? keysInRows(row.rows) : 'items' in row ? row.items.map(item => item.key) : [row.key]);
+	return rows.flatMap(row => row.as === 'note' ? [] : 'rows' in row ? keysInRows(row.rows) : 'items' in row && Array.isArray(row.items) ? row.items.map(item => item.key) : 'key' in row ? [row.key] : []);
 }
 
 async function apply(changes: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -119,11 +119,13 @@ describe('項目の並び', () => {
 	const category = settingCategories.find(c => c.id === 'privacy')!;
 
 	test('付表のプライバシーの 18 の鍵が、定義とページの両方にある', () => {
-		expect(settingCategories.map(c => c.id)).toEqual(['account', 'privacy', 'mute', 'timeline']);
+		expect(settingCategories.map(c => c.id)).toEqual(['account', 'privacy', 'mute', 'look', 'ui', 'timeline', 'post', 'reaction', 'notify', 'system', 'apps', 'link', 'data']);
+		// 「投稿」の項目を添えた行
+		const guests: Record<string, string[]> = { 'privacy/visibility': ['defaultNoteVisibility'], 'privacy/dm': ['chatEnter'] };
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
 		for (const [path, keys] of Object.entries(KEYS)) {
 			expect([...settingDefs.values()].filter(d => d.page === path).map(d => d.key).sort(), path).toEqual([...keys].sort());
-			expect(pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).sort(), path).toEqual([...keys].sort());
+			expect(pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).sort(), path).toEqual([...keys, ...guests[path] ?? []].sort());
 			for (const key of keys) expect(hasRowOf(category, pageOf(path)!, key), key).toBe(true);
 		}
 		expect(Object.values(KEYS).flat()).toHaveLength(18);

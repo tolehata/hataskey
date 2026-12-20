@@ -7,6 +7,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { getInitialPrefValue } from '@/preferences/manager.js';
 import { deepEqual } from '@/utility/deep-equal.js';
+import type { WaitingStore } from './async-store.js';
 import type { DefaultValues, ValueOf } from '@/preferences/manager.js';
 import type { PrefKey, SettingStore } from './types.js';
 
@@ -60,6 +61,23 @@ export function prefNot(key: PrefKey): SettingStore<boolean> {
 	return self;
 }
 
+/** 1 つの色（#rrggbb）を、色の組の行（as: 'colors'）で読み書きする */
+export function singleColor(inner: SettingStore<string>): SettingStore<string[]> {
+	const self: SettingStore<string[]> = {
+		get: () => [inner.get()],
+		set: value => inner.set(value[0]),
+		reset: () => inner.reset(),
+		initial: () => [inner.initial()],
+		snapshot: () => inner.snapshot(),
+		prefKeys: inner.prefKeys,
+	};
+	if (inner.showSaved != null) self.showSaved = () => inner.showSaved!();
+	// 読み込みを待つ保存先なら、読むまで押せないのも引き継ぐ
+	const { loaded, busy } = inner as WaitingStore;
+	if (loaded != null || busy != null) Object.assign(self, { loaded, busy });
+	return self;
+}
+
 /** 2 つ以上の値でできている項目。read で見せる値を作り、write で書く値を返す */
 export function prefPair<T, K extends PrefKey>(
 	keys: readonly K[],
@@ -87,6 +105,18 @@ export function prefPair<T, K extends PrefKey>(
 		prefKeys: keys,
 	};
 	return self;
+}
+
+/** 呼ぶたびに、使う保存先を選ぶ。今の UI で保存先が違う項目に使う */
+export function chosenStore<T>(choose: () => SettingStore<T>): SettingStore<T> {
+	return {
+		get: () => choose().get(),
+		set: value => choose().set(value),
+		reset: () => choose().reset(),
+		initial: () => choose().initial(),
+		snapshot: () => choose().snapshot(),
+		get prefKeys() { return choose().prefKeys; },
+	};
 }
 
 type TlFilterName = 'withRenotes' | 'withReplies' | 'withSensitive' | 'onlyFiles' | 'onlyCats';

@@ -346,7 +346,7 @@ describe('useNotifyFeed: target', () => {
 	test.each([
 		[{ type: 'achievementEarned' }, '/my/achievements'],
 		[{ type: 'exportCompleted', fileId: 'f1' }, '/my/drive/file/f1'],
-		[{ type: 'login' }, '/settings/security'],
+		[{ type: 'login' }, '/settings/account/security'],
 		[{ type: 'createToken' }, '/settings/apps'],
 		[{ type: 'autoRenoteStopped' }, '/my/auto-renote'],
 		[{ type: 'pollEnded', note: note() }, '/notes/n1'],

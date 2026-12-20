@@ -506,7 +506,8 @@ function done(query?: string): boolean | void {
 
 function settings() {
 	emit('esc');
-	router.push('/settings/emoji-palette');
+	// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+	router.pushByPath('/settings/reaction/picker?open=palettes');
 }
 
 onMounted(() => {

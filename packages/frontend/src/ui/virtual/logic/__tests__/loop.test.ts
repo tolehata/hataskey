@@ -5,7 +5,7 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { shouldRender, clampDelta, FramePacer } from '../loop.js';
+import { backdropCap, shouldRender, clampDelta, FramePacer } from '../loop.js';
 import { createRng } from '../rng.js';
 
 test('shouldRender keeps to the 30fps cap', () => {
@@ -15,6 +15,19 @@ test('shouldRender keeps to the 30fps cap', () => {
 
 test('shouldRender with no cap renders every frame', () => {
 	assert.equal(shouldRender(1000, 999, 0), true);
+});
+
+test('ページを読む間だけ背景の更新を絞り、なぞり始めのコマは待たせない', () => {
+	assert.equal(backdropCap(0), 30);
+	assert.equal(backdropCap(60), 30);
+	assert.equal(backdropCap(30), 20);
+	assert.equal(backdropCap(15), 15);
+	const pacer = new FramePacer();
+	assert.equal(pacer.shouldRender(0, 30), true);
+	assert.equal(pacer.shouldRender(8, 30), false);
+	assert.equal(pacer.shouldRender(12, 60), true);
+	assert.equal(pacer.shouldRender(20, 60), false);
+	assert.equal(pacer.shouldRender(29, 60), true);
 });
 
 test('clampDelta keeps a frame step between 0 and 100ms', () => {

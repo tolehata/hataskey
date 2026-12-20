@@ -485,15 +485,23 @@ export const ROUTE_DEF = [{
 		name: 'hatask',
 		component: iAmAdmin ? page(() => import('@/pages/admin/hatask.vue')) : page(() => import('@/pages/not-found.vue')),
 	}, {
-		// 旗鯖fork: HataGoes 新ホームの「今日の窓」（カルーセル）
-		path: '/hatagoes-carousel',
-		name: 'hatagoes-carousel',
-		component: iAmAdmin ? page(() => import('@/pages/admin/hatagoes-carousel.vue')) : page(() => import('@/pages/not-found.vue')),
+		// 旗鯖fork: Hatask ホームのカルーセル・Apps のカルーセル・UI C の機能ハイライトを1ページにまとめた
+		path: '/carousel-highlight',
+		name: 'carousel-highlight',
+		component: iAmAdmin ? page(() => import('@/pages/admin/carousel-highlight.vue')) : page(() => import('@/pages/not-found.vue')),
+		query: {
+			tab: 'tab',
+		},
 	}, {
-		// 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセルと、統合ホームの支援の欄
+		// 旗鯖fork: まとめる前の URL。文字列で書くと元の query が「?」でつながって壊れるので、関数で書く。
+		path: '/hatagoes-carousel',
+		redirect: () => '/admin/carousel-highlight?tab=home',
+	}, {
 		path: '/hatask-apps-carousel',
-		name: 'hatask-apps-carousel',
-		component: iAmAdmin ? page(() => import('@/pages/admin/hatask-apps-carousel.vue')) : page(() => import('@/pages/not-found.vue')),
+		redirect: () => '/admin/carousel-highlight?tab=apps',
+	}, {
+		path: '/ui-c-highlight',
+		redirect: () => '/admin/carousel-highlight?tab=ui-c',
 	}, {
 		path: '/federation-job-queue',
 		name: 'federationJobQueue',
@@ -734,6 +742,11 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/reversi/g/:gameId',
 	component: page(() => import('@/pages/reversi/game.vue')),
+	loginRequired: false,
+}, {
+	// 旗鯖fork: スポンジ工房は未ログインでも遊べる。
+	path: '/sponge-studio',
+	component: page(() => import('@/pages/sponge-studio/index.vue')),
 	loginRequired: false,
 }, {
 	path: '/qr',

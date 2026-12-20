@@ -5,18 +5,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 値を持たず、押すと次の操作を開く項目 -->
 <template>
-<div :class="$style.links" :style="{ '--k': columns(items.length) }">
+<div :class="$style.links" :style="{ '--k': columns(items.length), '--k-narrow': Math.min(columns(items.length), 2) }">
 	<div v-for="{ def, icon, label, danger, value } in items" :key="def.key" :class="$style.item" :data-setting="def.key" :data-danger="danger ? '' : undefined">
 		<button
 			type="button"
 			class="_button"
 			:class="$style.link"
 			:aria-label="label == null ? undefined : [def.label, value?.()].filter(Boolean).join(': ')"
+			:aria-describedby="reasonOf(def) != null ? `${id}-${def.key}` : undefined"
 			:disabled="def.enabled?.() === false"
-			@click="ev => def.kind === 'nav' ? openPanel?.(def) : def.run?.({ anchor: ev.currentTarget as HTMLElement, router })"
+			@click="ev => def.kind === 'nav' ? openPanel?.(def) : def.run?.({ anchor: ev.currentTarget as HTMLElement, router, changer })"
 		>
 			<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
-			<span :class="$style.name">{{ label ?? def.label }}<span v-if="value != null" :class="$style.value">{{ value() }}</span></span>
+			<span :class="$style.name">{{ label ?? def.label }}<span v-if="value != null" :class="$style.value">{{ value() }}</span><small v-if="reasonOf(def) != null" :id="`${id}-${def.key}`" :class="$style.lock" data-set-lock>{{ reasonOf(def) }}</small></span>
 			<i class="ti ti-chevron-right" :class="$style.arrow" aria-hidden="true"></i>
 		</button>
 		<SetPending :def="def"/>
@@ -25,19 +26,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject } from 'vue';
+import { inject, useId } from 'vue';
 import SetPending from './SetPending.vue';
 import { openPanelKey } from './open-panel.js';
 import type { SettingDef } from '@/settings/types.js';
 import { DI } from '@/di.js';
+import { settingChangerKey } from '@/settings/change.js';
 
 defineProps<{
 	/** 出す項目だけ */
 	items: readonly { def: SettingDef; icon: string; label?: string; danger?: boolean; value?: () => string }[];
 }>();
 
+const changer = inject(settingChangerKey, undefined);
 const openPanel = inject(openPanelKey, undefined);
 const router = inject(DI.router, null);
+const id = useId();
+
+/** 押せない理由。押せる行には出さない */
+function reasonOf(def: SettingDef): string | null {
+	return def.enabled?.() === false ? def.reason?.() ?? null : null;
+}
 
 /** 1 行の枚数 */
 function columns(count: number): number {
@@ -105,6 +114,13 @@ function columns(count: number): number {
 	}
 }
 
+.lock {
+	@include hub.lock;
+
+	margin-top: 4px;
+	text-wrap: pretty;
+}
+
 .item[data-danger] :is(.icon, .name) {
 	color: var(--st-error);
 }
@@ -118,6 +134,13 @@ function columns(count: number): number {
 @include hub.hover {
 	.link:hover > .arrow {
 		translate: 3px 0;
+	}
+}
+
+// 枠が細いときは 1 行を 2 つまでにして、名前と押せない理由が細く折れないようにする
+@include hub.narrow {
+	.links {
+		grid-template-columns: repeat(var(--k-narrow), minmax(0, 1fr));
 	}
 }
 

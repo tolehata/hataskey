@@ -29,7 +29,7 @@ export function hatagoesAppForPath(path: string): HatagoesApp | null {
 	if (/^\/hatady(?:\/|$)/u.test(base)) return 'hatady';
 	if (/^\/hatafeed(?:\/|$)/u.test(base) || base === '/settings/hatafeed') return 'hatafeed';
 	if (/^\/hatask(?:\/|$)/u.test(base)) return 'hatask';
-	const match = HATAGOES_CATALOG.find(screen => screen.path.split('?')[0] === base);
+	const match = HATAGOES_CATALOG.find((screen: HatagoesCatalogEntry) => !screen.standalone && screen.path.split('?')[0] === base);
 	if (match) return match.app;
 	// Games and tools have their own detail URLs; keep their original semantics.
 	if (/^\/(?:reversi|bubble-game|flash|scratchpad|pages|play|gallery)(?:\/|$)/u.test(base)) return 'hatask';

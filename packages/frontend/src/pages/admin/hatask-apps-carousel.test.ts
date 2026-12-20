@@ -104,6 +104,32 @@ describe('control panel: Apps carousel (Hatask integration step 4)', () => {
 		expect(root.querySelector('[role="status"]')?.textContent).toBe('保存しました');
 	});
 
+	// 旗鯖fork: 「カルーセルとハイライト」で1ページになり、開いたまま隣のタブでホームのカルーセルを保存できる。
+	test('keeps the home carousel changes saved after this tab was opened', async () => {
+		const root = await mount();
+		const changed = { ...stored(), settings: { ...stored().settings, interval: 15 } };
+		api.mockImplementation(async (endpoint: string, params: { config?: unknown }) => endpoint === 'admin/hatagoes/carousel/update' ? params.config : changed);
+		input(root.querySelector('[data-apps-field="text"]'), '新しい紹介文');
+		await settle();
+		(root.querySelector('[data-apps-save]') as HTMLButtonElement).click();
+		await settle();
+		const config = (api.mock.calls.find(([endpoint]) => endpoint === 'admin/hatagoes/carousel/update')![1] as { config: ReturnType<typeof stored> }).config;
+		expect(config.settings.interval).toBe(15);
+		expect(config.apps[0].text).toBe('新しい紹介文');
+	});
+
+	test('does not save when the latest settings cannot be read', async () => {
+		const root = await mount();
+		input(root.querySelector('[data-apps-field="text"]'), '新しい紹介文');
+		await settle();
+		api.mockRejectedValue(new Error('offline'));
+		(root.querySelector('[data-apps-save]') as HTMLButtonElement).click();
+		await settle();
+		expect(alert).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text: 'offline' }));
+		expect(api.mock.calls.some(([endpoint]) => endpoint === 'admin/hatagoes/carousel/update')).toBe(false);
+		expect(root.querySelector<HTMLTextAreaElement>('[data-apps-field="text"]')!.value).toBe('新しい紹介文');
+	});
+
 	test('refuses to save an in-app path as a community link', async () => {
 		const root = await mount();
 		(root.querySelector('[data-community-add]') as HTMLButtonElement).click();

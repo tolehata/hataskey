@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<LegacySettings/>
 </section>
-<!-- 旗鯖fork: 開発中の新しい設定画面。管理者が切り替えた端末だけ -->
+<!-- 旗鯖fork(2026-12-20): 新しい設定画面。既定で、「以前の設定画面」を選んだ端末でも新しい道筋ではこちら -->
 <section v-else-if="isHubMode" ref="hubRegion" :class="$style.settingsRegion" role="region" :aria-label="i18n.ts.settings" tabindex="-1">
 	<SettingsHub @openPrevious="closeHub">
 		<!-- まだ新しい画面に移していない設定 -->
@@ -39,10 +39,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, nextTick, onActivated, onDeactivated, provide, ref, useTemplateRef } from 'vue';
+import { computed, defineAsyncComponent, inject, nextTick, onActivated, onDeactivated, provide, ref, useTemplateRef } from 'vue';
 import { i18n } from '@/i18n.js';
-import { iAmAdmin } from '@/i.js';
-import { miLocalStorage } from '@/local-storage.js';
+// 旗鯖fork(2026-12-20): 新しい設定画面を既定にした。「以前の設定画面」を選んだかは端末の印（アプリの設定の入口と同じ）
+import { choosePreviousSettings, usesNewSettings } from '@/utility/open-app-settings.js';
+import { isNewSettingsPath } from '@/pages/settings-hub/hub-route.js';
+import { DI } from '@/di.js';
 
 const LegacySettings = defineAsyncComponent(() => import('@/pages/settings/index.vue'));
 const SettingsRedesign = defineAsyncComponent(() => import('./index.vue'));
@@ -51,9 +53,17 @@ const SettingsHub = defineAsyncComponent(() => import('@/pages/settings-hub/entr
 // この状態は設定の親ルートが有効な間だけ保持する。設定内の子ルート遷移では維持し、
 // KeepAlive により親がキャッシュされる場合も、設定から離れた時点で保存せず初期化する。
 const isLegacyMode = ref(false);
-// 値は端末に残るので、管理者でないアカウントに切り替えたあとは、値があっても開かない
-const readHubMode = () => iAmAdmin === true && miLocalStorage.getItem('settingsHub') === 'true';
-const isHubMode = ref(readHubMode());
+// ⚠️`@/router.js` は先頭で読まない（openLegacyList の注記）。ルーターは差し込まれた物だけを見る
+const router = inject(DI.router, null);
+const currentPath = (): string => router?.getCurrentFullPath() ?? window.location.pathname + window.location.search;
+const previousChosen = ref(!usesNewSettings());
+const path = ref(currentPath());
+// 新しい道筋（HATabo・アプリの歯車・通知のリンク）は、以前の画面を選んだ端末でも新しい画面で開く
+const isHubMode = computed(() => !previousChosen.value || isNewSettingsPath(path.value));
+// 設定の外へ移ったときは変えない。隠れている画面（KeepAlive）が描き直される
+router?.useListener('change', ({ fullPath }) => {
+	if (fullPath.split(/[?#]/, 1)[0].split('/').filter(part => part !== '')[0] === 'settings') path.value = fullPath;
+});
 const copy = i18n.ts._hata._settingsRedesign;
 const legacyRegion = useTemplateRef<HTMLElement>('legacyRegion');
 const redesignedRegion = useTemplateRef<HTMLElement>('redesignedRegion');
@@ -94,23 +104,24 @@ function openRedesignedSettings() {
 }
 
 function openHub() {
-	miLocalStorage.setItem('settingsHub', 'true');
-	isHubMode.value = true;
+	choosePreviousSettings(false);
+	previousChosen.value = false;
 	focusSettingsContext('hub');
 }
 
-// 今の画面の切り替えるボタン（SettingsHubSwitch.vue）は、これがあるときだけ出る
-provide('openSettingsHub', iAmAdmin === true ? openHub : null);
+// 以前の画面の「新しい設定画面に戻る」（SettingsHubSwitch.vue）。だれにでも出す
+provide('openSettingsHub', openHub);
 
 function closeHub() {
-	miLocalStorage.removeItem('settingsHub');
-	isHubMode.value = false;
+	choosePreviousSettings(true);
+	previousChosen.value = true;
 	focusSettingsContext('redesigned');
 }
 
 // ほかのウィンドウで切り替えていることがある
 onActivated(() => {
-	isHubMode.value = readHubMode();
+	previousChosen.value = !usesNewSettings();
+	path.value = currentPath();
 });
 
 onDeactivated(() => {

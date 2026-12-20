@@ -53,6 +53,8 @@ import { CheckHataskFlowersProcessorService } from './processors/CheckHataskFlow
 import { CheckHataskMoodRemindersProcessorService } from './processors/CheckHataskMoodRemindersProcessorService.js';
 // 旗鯖fork: Hatask Recap
 import { RefreshHataskRecapProcessorService } from './processors/RefreshHataskRecapProcessorService.js';
+// 旗鯖fork: 通知のメールのため
+import { SendNotificationEmailDigestProcessorService } from './processors/SendNotificationEmailDigestProcessorService.js';
 import { CheckExpiredMutingsProcessorService } from './processors/CheckExpiredMutingsProcessorService.js';
 import { ArchiveAnnouncementProcessorService } from './processors/ArchiveAnnouncementProcessorService.js';
 import type { ArchiveAnnouncementJobData } from './types.js';
@@ -156,6 +158,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		private checkHataskFlowersProcessorService: CheckHataskFlowersProcessorService,
 		private checkHataskMoodRemindersProcessorService: CheckHataskMoodRemindersProcessorService,
 		private refreshHataskRecapProcessorService: RefreshHataskRecapProcessorService, // 旗鯖fork: Hatask Recap
+		private sendNotificationEmailDigestProcessorService: SendNotificationEmailDigestProcessorService, // 旗鯖fork: 通知のメールのため
 		private autoRenoteService: AutoRenoteService,
 		private checkExpiredMutingsProcessorService: CheckExpiredMutingsProcessorService,
 		private archiveAnnouncementProcessorService: ArchiveAnnouncementProcessorService,
@@ -208,6 +211,8 @@ export class QueueProcessorService implements OnApplicationShutdown {
 					case 'checkAutoRenotes': return this.autoRenoteService.process();
 					case 'checkHataskMoodReminders': return this.checkHataskMoodRemindersProcessorService.process();
 					case 'refreshHataskRecap': return this.refreshHataskRecapProcessorService.process(); // 旗鯖fork: Hatask Recap
+					// 旗鯖fork: 通知のメールのため。引数を渡さず、起きた時刻（Date.now()）で回を決める
+					case 'sendNotificationEmailDigest': return this.sendNotificationEmailDigestProcessorService.process();
 					case 'checkExpiredMutings': return this.checkExpiredMutingsProcessorService.process();
 					case 'archiveAnnouncement': return this.archiveAnnouncementProcessorService.process(job as Bull.Job<ArchiveAnnouncementJobData>);
 					case 'bakeBufferedReactions': return this.bakeBufferedReactionsProcessorService.process();

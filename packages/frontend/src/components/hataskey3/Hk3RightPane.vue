@@ -4,134 +4,136 @@ SPDX-License-Identifier: AGPL-3.0-only
 Hataskey UI 3: 右ペイン。「ウィジェット」(Hataskey UI と共通)と「Hatask」(今日の概況)をタブで切り替える。
 -->
 <template>
-<aside :class="$style.root" :data-glass="prefer.r.hataskeyUi3RightPaneBackground.value ? 'true' : undefined" :data-mobile="mobile ? 'true' : undefined">
-	<button v-if="collapsible && !mobile" type="button" :class="[$style.editButton, $style.collapseButton]" :title="collapseLabel" :aria-label="collapseLabel" :aria-expanded="!isCollapsed" :aria-controls="bodyId" @click="emit('toggleCollapse')">
-		<ChevronLeft v-if="isCollapsed" :size="20" aria-hidden="true"/><ChevronRight v-else :size="20" aria-hidden="true"/>
-	</button>
-	<header v-if="mobile" :class="$style.mobileHead">
-		<div :class="$style.mobileTitle">
-			<strong v-if="tab === 'widgets'">{{ copy.paneWidgets }}</strong><strong v-else :class="$style.mobileBrand"><HataAppLogo app="hatask" :size="23" :monochrome="store.r.darkMode.value"/><HataAppWordmark app="hatask" inheritColor/></strong>
-			<button
-				v-if="tab === 'widgets'" type="button" :class="$style.editButton" data-cy-widget-edit
-				:disabled="!widgetControls"
-				:aria-label="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
-				:title="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
-				:aria-pressed="widgetEditing" @click="widgetControls?.toggleWidgetEditMode()"
-			>
-				<Check v-if="widgetEditing" :size="18" aria-hidden="true"/><Pencil v-else :size="18" aria-hidden="true"/>
-			</button>
+<aside :class="$style.root" :data-glass="prefer.r.hataskeyUi3RightPaneBackground.value ? 'true' : undefined" :data-mobile="mobile ? 'true' : undefined" :data-collapsible="canCollapse ? 'true' : undefined" :data-collapsed="isCollapsed ? 'true' : undefined" :data-motion="prefer.r.animation.value">
+	<div :id="innerId" :class="$style.inner" :inert="isCollapsed" :aria-hidden="isCollapsed">
+		<header v-if="mobile" :class="$style.mobileHead">
+			<div :class="$style.mobileTitle">
+				<strong v-if="tab === 'widgets'">{{ copy.paneWidgets }}</strong><strong v-else :class="$style.mobileBrand"><HataAppLogo app="hatask" :size="23" :monochrome="store.r.darkMode.value"/><HataAppWordmark app="hatask" inheritColor/></strong>
+				<button
+					v-if="tab === 'widgets'" type="button" :class="$style.editButton" data-cy-widget-edit
+					:disabled="!widgetControls"
+					:aria-label="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
+					:title="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
+					:aria-pressed="widgetEditing" @click="widgetControls?.toggleWidgetEditMode()"
+				>
+					<Check v-if="widgetEditing" :size="18" aria-hidden="true"/><Pencil v-else :size="18" aria-hidden="true"/>
+				</button>
+			</div>
+			<slot name="close"/>
+		</header>
+		<div v-else :class="$style.head" :data-active="tab">
+			<span :class="$style.indicator" aria-hidden="true"></span>
+			<div :class="$style.tabs" role="tablist">
+				<button type="button" role="tab" :class="$style.tab" :aria-selected="tab === 'widgets'" @click="setTab('widgets')"><LayoutGrid :size="18"/>{{ copy.paneWidgets }}</button>
+				<button type="button" role="tab" :class="$style.tab" :aria-selected="tab === 'hatask'" @click="setTab('hatask')">
+					<HataAppLogo app="hatask" :size="20" :monochrome="store.r.darkMode.value"/><span :class="$style.brand"><HataAppWordmark app="hatask" inheritColor/></span>
+					<span v-if="pendingTodos.length > 0" :class="$style.badge">{{ pendingTodos.length > 99 ? '99+' : pendingTodos.length }}</span>
+				</button>
+			</div>
+			<div :class="$style.editSlot">
+				<button
+					v-if="tab === 'widgets'" type="button" :class="$style.editButton" data-cy-widget-edit
+					:disabled="!widgetControls"
+					:aria-label="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
+					:title="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
+					:aria-pressed="widgetEditing" @click="widgetControls?.toggleWidgetEditMode()"
+				>
+					<Check v-if="widgetEditing" :size="18" aria-hidden="true"/><Pencil v-else :size="18" aria-hidden="true"/>
+				</button>
+			</div>
 		</div>
-		<slot name="close"/>
-	</header>
-	<div v-else v-show="!isCollapsed" :class="$style.head" :data-active="tab">
-		<span :class="$style.indicator" aria-hidden="true"></span>
-		<div :class="$style.tabs" role="tablist">
-			<button type="button" role="tab" :class="$style.tab" :aria-selected="tab === 'widgets'" @click="setTab('widgets')"><LayoutGrid :size="18"/>{{ copy.paneWidgets }}</button>
-			<button type="button" role="tab" :class="$style.tab" :aria-selected="tab === 'hatask'" @click="setTab('hatask')">
-				<HataAppLogo app="hatask" :size="20" :monochrome="store.r.darkMode.value"/><span :class="$style.brand"><HataAppWordmark app="hatask" inheritColor/></span>
-				<span v-if="pendingTodos.length > 0" :class="$style.badge">{{ pendingTodos.length > 99 ? '99+' : pendingTodos.length }}</span>
-			</button>
-		</div>
-		<div :class="$style.editSlot">
-			<button
-				v-if="tab === 'widgets'" type="button" :class="$style.editButton" data-cy-widget-edit
-				:disabled="!widgetControls"
-				:aria-label="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
-				:title="widgetEditing ? i18n.ts.editWidgetsExit : i18n.ts.editWidgets"
-				:aria-pressed="widgetEditing" @click="widgetControls?.toggleWidgetEditMode()"
-			>
-				<Check v-if="widgetEditing" :size="18" aria-hidden="true"/><Pencil v-else :size="18" aria-hidden="true"/>
-			</button>
-		</div>
-	</div>
 
-	<div v-show="!isCollapsed" :id="bodyId" :class="$style.body" :data-active="tab" :inert="isCollapsed" :aria-hidden="isCollapsed">
-		<div :class="$style.track">
-			<!-- ===== ウィジェット ===== -->
-			<section :class="$style.view" :data-on="tab === 'widgets' ? 'true' : undefined" :inert="tab !== 'widgets'">
-				<div :class="$style.widgets"><XWidgets ref="widgetControls" :deckEmbedded="true"/></div>
-			</section>
+		<div :class="$style.body" :data-active="tab">
+			<div :class="$style.track">
+				<!-- ===== ウィジェット ===== -->
+				<section :class="$style.view" :data-on="tab === 'widgets' ? 'true' : undefined" :inert="tab !== 'widgets'">
+					<div :class="$style.widgets"><XWidgets ref="widgetControls" :deckEmbedded="true"/></div>
+				</section>
 
-			<!-- ===== Hatask ===== -->
-			<section :class="$style.view" :data-on="tab === 'hatask' ? 'true' : undefined" :inert="tab !== 'hatask'">
-				<div :class="$style.day">
-					<b>{{ dayLabel }}</b><span>{{ weekdayLabel }}</span>
-					<MkA to="/hatask" :class="$style.open" :title="copy.openInHatask"><HataAppLogo app="hatask" :size="20" :monochrome="store.r.darkMode.value"/><span :class="$style.brandSm"><HataAppWordmark app="hatask" inheritColor/></span><ChevronRight :size="16" :class="$style.openArrow"/></MkA>
-				</div>
+				<!-- ===== Hatask ===== -->
+				<section :class="$style.view" :data-on="tab === 'hatask' ? 'true' : undefined" :inert="tab !== 'hatask'">
+					<div :class="$style.day">
+						<b>{{ dayLabel }}</b><span>{{ weekdayLabel }}</span>
+						<MkA to="/hatask" :class="$style.open" :title="copy.openInHatask"><HataAppLogo app="hatask" :size="20" :monochrome="store.r.darkMode.value"/><span :class="$style.brandSm"><HataAppWordmark app="hatask" inheritColor/></span><ChevronRight :size="16" :class="$style.openArrow"/></MkA>
+					</div>
 
-				<div :class="$style.stats">
-					<MkA to="/hatask?tab=todo" :class="$style.stat"><small><ListChecks :size="13"/>{{ copy.todoLabel }}</small><b>{{ todoDoneCount }}<em>/{{ todoTotalCount }}</em></b></MkA>
-					<MkA to="/hatask?tab=cal" :class="$style.stat"><small><Calendar :size="13"/>{{ copy.statEvents }}</small><b>{{ todayEvents.length }}</b></MkA>
-					<MkA to="/hatask?tab=meal" :class="$style.stat"><small><Soup :size="13"/>{{ copy.statMeals }}</small><b>{{ mealsRecorded }}<em>/3</em></b></MkA>
-				</div>
+					<div :class="$style.stats">
+						<MkA to="/hatask?tab=todo" :class="$style.stat"><small><ListChecks :size="13"/>{{ copy.todoLabel }}</small><b>{{ todoDoneCount }}<em>/{{ todoTotalCount }}</em></b></MkA>
+						<MkA to="/hatask?tab=cal" :class="$style.stat"><small><Calendar :size="13"/>{{ copy.statEvents }}</small><b>{{ todayEvents.length }}</b></MkA>
+						<MkA to="/hatask?tab=meal" :class="$style.stat"><small><Soup :size="13"/>{{ copy.statMeals }}</small><b>{{ mealsRecorded }}<em>/3</em></b></MkA>
+					</div>
 
-				<div v-if="!loaded" :class="$style.loading"><MkLoading :em="true"/></div>
-				<template v-else>
-					<section :class="$style.sec">
-						<div :class="$style.secHead"><Calendar :size="18"/>{{ copy.todayEvents }}<span :class="$style.cnt">{{ todayEvents.length }}</span></div>
-						<MkA v-for="ev in todayEvents" :key="`${ev.sourceEventId}:${ev.occurrenceDate}`" to="/hatask?tab=cal" :class="$style.event" :data-next="ev.isNext ? 'true' : undefined">
-							<time>{{ ev.timeText }}</time>
-							<span :class="$style.eventBody">
-								<b><HataskEmoji v-if="ev.emoji" :emoji="ev.emoji" :class="$style.eventEmoji"/>{{ ev.title }}</b>
-								<small v-if="ev.hint">{{ ev.hint }}</small>
+					<div v-if="!loaded" :class="$style.loading"><MkLoading :em="true"/></div>
+					<template v-else>
+						<section :class="$style.sec">
+							<div :class="$style.secHead"><Calendar :size="18"/>{{ copy.todayEvents }}<span :class="$style.cnt">{{ todayEvents.length }}</span></div>
+							<MkA v-for="ev in todayEvents" :key="`${ev.sourceEventId}:${ev.occurrenceDate}`" to="/hatask?tab=cal" :class="$style.event" :data-next="ev.isNext ? 'true' : undefined">
+								<time>{{ ev.timeText }}</time>
+								<span :class="$style.eventBody">
+									<b><HataskEmoji v-if="ev.emoji" :emoji="ev.emoji" :class="$style.eventEmoji"/>{{ ev.title }}</b>
+									<small v-if="ev.hint">{{ ev.hint }}</small>
+								</span>
+							</MkA>
+							<p v-if="todayEvents.length === 0" :class="$style.empty">{{ copy.noEventsToday }}</p>
+						</section>
+
+						<section :class="$style.sec">
+							<div :class="$style.secHead"><ListChecks :size="18"/>{{ copy.todoLabel }}<span :class="$style.cnt">{{ todoDoneCount }}/{{ todoTotalCount }}</span></div>
+							<div :class="$style.bar"><i :style="{ width: `${todoPct}%` }"></i></div>
+							<div v-for="todo in shownTodos" :key="todo.id" :class="$style.todo" :data-leaving="leavingIds.has(todo.id) ? 'true' : undefined">
+								<button type="button" :class="$style.todoRow" :disabled="leavingIds.has(todo.id)" :title="writable ? copy.completeTodo : copy.openInHatask" @click="onTodoClick(todo)">
+									<span :class="$style.box"><Check :size="13"/></span>
+									<span :class="$style.todoText">{{ todo.text }}</span>
+									<span :class="$style.todoTime" :data-overdue="todo.overdue ? 'true' : undefined">{{ todo.timeText }}</span>
+								</button>
+							</div>
+							<p v-if="todoTotalCount > 0 && pendingTodos.length === 0" :class="[$style.empty, $style.allDone]">{{ copy.allTodosDone }}</p>
+							<p v-else-if="todoTotalCount === 0" :class="$style.empty">{{ copy.noTodosToday }}</p>
+						</section>
+
+						<section :class="$style.sec">
+							<div :class="$style.secHead"><Soup :size="18"/>{{ copy.mealRecords }}<span :class="$style.cnt">{{ mealsRecorded }}/3</span></div>
+							<div :class="$style.meals">
+								<MkA v-for="meal in mealRows" :key="meal.slot" :to="`/hatask?tab=meal&meal=${meal.slot}`" :class="$style.meal" :data-empty="meal.text ? undefined : 'true'">
+									<small>{{ meal.label }}</small><b>{{ meal.text || copy.notRecorded }}</b>
+								</MkA>
+							</div>
+						</section>
+
+						<section :class="$style.sec">
+							<div :class="$style.secHead"><Smile :size="18"/>{{ copy.todayMood }}<span :class="[$style.cnt, $style.cntMuted]">{{ todayMoodLevel ? moodLabels[todayMoodLevel - 1] : copy.notRecorded }}</span></div>
+							<div :class="$style.mood">
+								<MkA v-for="(emoji, i) in MOOD_EMOJIS" :key="emoji" :to="`/hatask?tab=mood&mood=${i + 1}`" :class="$style.moodBtn" :data-on="todayMoodLevel === i + 1 ? 'true' : undefined" :title="moodLabels[i]">
+									<HataskEmoji :emoji="emoji" :class="$style.moodEmoji"/>
+								</MkA>
+							</div>
+						</section>
+
+						<MkA v-if="flower" :to="hatagoesUrl('/hatask?tab=garden')" :class="[$style.sec, $style.flowerSec]">
+							<span :class="$style.secHead"><Flower2 :size="18"/>{{ copy.growingFlower }}<span :class="$style.cnt">{{ flower.progress }}%</span></span>
+							<span :class="$style.flower">
+								<span :class="$style.flowerEm"><HataskFlowerImage :flower="flower" :class="$style.flowerEmoji"/></span>
+								<span :class="$style.flowerBody">
+									<b>{{ localizeFloraName(flower.name) }}</b>
+									<span :class="$style.stages"><i v-for="i in 4" :key="i" :data-level="stageLevel(i)"></i></span>
+									<small>{{ flowerHint }}</small>
+								</span>
 							</span>
 						</MkA>
-						<p v-if="todayEvents.length === 0" :class="$style.empty">{{ copy.noEventsToday }}</p>
-					</section>
-
-					<section :class="$style.sec">
-						<div :class="$style.secHead"><ListChecks :size="18"/>{{ copy.todoLabel }}<span :class="$style.cnt">{{ todoDoneCount }}/{{ todoTotalCount }}</span></div>
-						<div :class="$style.bar"><i :style="{ width: `${todoPct}%` }"></i></div>
-						<div v-for="todo in shownTodos" :key="todo.id" :class="$style.todo" :data-leaving="leavingIds.has(todo.id) ? 'true' : undefined">
-							<button type="button" :class="$style.todoRow" :disabled="leavingIds.has(todo.id)" :title="writable ? copy.completeTodo : copy.openInHatask" @click="onTodoClick(todo)">
-								<span :class="$style.box"><Check :size="13"/></span>
-								<span :class="$style.todoText">{{ todo.text }}</span>
-								<span :class="$style.todoTime" :data-overdue="todo.overdue ? 'true' : undefined">{{ todo.timeText }}</span>
-							</button>
-						</div>
-						<p v-if="todoTotalCount > 0 && pendingTodos.length === 0" :class="[$style.empty, $style.allDone]">{{ copy.allTodosDone }}</p>
-						<p v-else-if="todoTotalCount === 0" :class="$style.empty">{{ copy.noTodosToday }}</p>
-					</section>
-
-					<section :class="$style.sec">
-						<div :class="$style.secHead"><Soup :size="18"/>{{ copy.mealRecords }}<span :class="$style.cnt">{{ mealsRecorded }}/3</span></div>
-						<div :class="$style.meals">
-							<MkA v-for="meal in mealRows" :key="meal.slot" :to="`/hatask?tab=meal&meal=${meal.slot}`" :class="$style.meal" :data-empty="meal.text ? undefined : 'true'">
-								<small>{{ meal.label }}</small><b>{{ meal.text || copy.notRecorded }}</b>
-							</MkA>
-						</div>
-					</section>
-
-					<section :class="$style.sec">
-						<div :class="$style.secHead"><Smile :size="18"/>{{ copy.todayMood }}<span :class="[$style.cnt, $style.cntMuted]">{{ todayMoodLevel ? moodLabels[todayMoodLevel - 1] : copy.notRecorded }}</span></div>
-						<div :class="$style.mood">
-							<MkA v-for="(emoji, i) in MOOD_EMOJIS" :key="emoji" :to="`/hatask?tab=mood&mood=${i + 1}`" :class="$style.moodBtn" :data-on="todayMoodLevel === i + 1 ? 'true' : undefined" :title="moodLabels[i]">
-								<HataskEmoji :emoji="emoji" :class="$style.moodEmoji"/>
-							</MkA>
-						</div>
-					</section>
-
-					<MkA v-if="flower" :to="hatagoesUrl('/hatask?tab=garden')" :class="[$style.sec, $style.flowerSec]">
-						<span :class="$style.secHead"><Flower2 :size="18"/>{{ copy.growingFlower }}<span :class="$style.cnt">{{ flower.progress }}%</span></span>
-						<span :class="$style.flower">
-							<span :class="$style.flowerEm"><HataskFlowerImage :flower="flower" :class="$style.flowerEmoji"/></span>
-							<span :class="$style.flowerBody">
-								<b>{{ localizeFloraName(flower.name) }}</b>
-								<span :class="$style.stages"><i v-for="i in 4" :key="i" :data-level="stageLevel(i)"></i></span>
-								<small>{{ flowerHint }}</small>
-							</span>
-						</span>
-					</MkA>
-				</template>
-			</section>
+					</template>
+				</section>
+			</div>
 		</div>
 	</div>
+	<button v-if="canCollapse" type="button" :class="$style.collapseButton" :title="collapseLabel" :aria-label="collapseLabel" :aria-expanded="!isCollapsed" :aria-controls="innerId" @click="emit('toggleCollapse')">
+		<i :class="isCollapsed ? 'ti ti-chevron-left' : 'ti ti-chevron-right'" aria-hidden="true"></i>
+	</button>
 </aside>
 </template>
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { Calendar, Check, ChevronLeft, ChevronRight, Flower2, LayoutGrid, ListChecks, Pencil, Smile, Soup } from '@lucide/vue';
+import { Calendar, Check, ChevronRight, Flower2, LayoutGrid, ListChecks, Pencil, Smile, Soup } from '@lucide/vue';
 import HataskEmoji from '@/components/HataskEmoji.vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import HataAppLogo from '@/components/HataAppLogo.vue';
@@ -164,8 +166,9 @@ const widgetEditing = computed(() => widgetControls.value?.getWidgetEditMode() ?
 type PaneTab = 'widgets' | 'hatask';
 const props = defineProps<{ initialTab?: PaneTab; mobile?: boolean; collapsible?: boolean; collapsed?: boolean }>();
 const emit = defineEmits<{ tabChange: [tab: PaneTab]; toggleCollapse: [] }>();
-const bodyId = useId();
-const isCollapsed = computed(() => !!props.collapsible && !props.mobile && !!props.collapsed);
+const innerId = useId();
+const canCollapse = computed(() => !!props.collapsible && !props.mobile);
+const isCollapsed = computed(() => canCollapse.value && !!props.collapsed);
 const collapseLabel = computed(() => `${i18n.ts.widgets}: ${isCollapsed.value ? i18n.ts.show : i18n.ts.hide}`);
 
 const copy = i18n.ts._hata._hataskeyUi3;
@@ -441,6 +444,43 @@ onBeforeUnmount(() => {
 	a { color: inherit; text-decoration: none; }
 }
 
+.inner {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+// 開閉は Hataskey UI の右のウィジェットバーと同じ。閉じると幅を取らず、右端の真ん中につまみだけを残す。
+// 幅は置く側が変える。中身は元の幅を保って右端から開閉し、カードや文字を押し潰さない。
+.root[data-collapsible] {
+	position: relative;
+	flex: 1;
+
+	> .inner {
+		align-self: flex-end;
+		width: var(--hk3-pane-width, 320px);
+		transition: opacity 220ms ease 60ms, transform 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+	}
+	// 右下のボタンが、いちばん下の項目に重ならないようにする。
+	.view {
+		box-sizing: border-box;
+		padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+	}
+}
+.root[data-collapsible][data-collapsed] {
+	overflow: visible;
+
+	> .inner {
+		opacity: 0;
+		visibility: hidden;
+		transform: translateX(12px);
+		transition: opacity 140ms ease, transform 180ms ease, visibility 0s 180ms;
+	}
+}
+.root[data-motion="false"] > .inner { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .root > .inner { transition: none !important; } }
+
 .mobileHead {
 	display: flex;
 	align-items: center;
@@ -512,11 +552,41 @@ onBeforeUnmount(() => {
 }
 
 .collapseButton {
-	align-self: flex-end;
-	flex: none;
+	position: absolute;
+	right: 12px;
+	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
 	width: 44px;
 	height: 44px;
-	margin: 8px 10px 6px;
+	padding: 0;
+	border: 1px solid var(--hk3-divider);
+	border-radius: 999px;
+	background: var(--hk3-bg);
+	color: var(--hk3-text);
+	font-size: 18px;
+	cursor: pointer;
+	transition: background 150ms ease, color 150ms ease;
+
+	> i, > i::before { line-height: 1; }
+	&:hover { background: var(--hk3-accent-100); color: var(--hk3-accent-800); }
+	&:focus-visible { outline: 2px solid var(--hk3-accent); outline-offset: 2px; }
+
+	// MkWidgetControls の閉じた形と同じつまみ。
+	.root[data-collapsed] & {
+		right: 0;
+		bottom: auto;
+		top: 50%;
+		width: 23px;
+		height: 66px;
+		border-right: 0;
+		border-radius: 14px 0 0 14px;
+		box-shadow: 0 6px 18px -10px #0006;
+		font-size: 16px;
+		transform: translateY(-50%);
+	}
 }
 
 .tab {

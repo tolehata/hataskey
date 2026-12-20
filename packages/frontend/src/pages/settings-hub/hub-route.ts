@@ -6,6 +6,7 @@
 import type { SettingPage } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
 import { hasRowOf, isPageShown, isSettingShown, pageOf, settingCategories, settingDefs } from '@/settings/catalog.js';
+import { LEGACY_SETTINGS_PATHS } from '@/settings/legacy-paths.js';
 
 export type HubPlace = {
 	/** null ならホーム */
@@ -42,8 +43,24 @@ export function isPreviousSettingsPath(fullPath: string): boolean {
 	return categoryId == null ? focus != null : !settingCategories.some(c => c.id === categoryId);
 }
 
+/**
+ * 新しい画面の道筋か（カテゴリーか、新しい項目の鍵を指す）。以前の設定画面を選んだ端末でも、新しい画面で開く。
+ * HATabo・アプリの歯車・通知のリンクを、選んだ画面ごとに出し分けずに済むように
+ */
+export function isNewSettingsPath(fullPath: string): boolean {
+	const parts = segments(fullPath);
+	const [root, categoryId] = parts;
+	if (root !== 'settings' || isPreviousSettingsPath(fullPath)) return false;
+	// 以前の道筋と同じ名前のカテゴリーだけの道筋（/settings/privacy・/settings/timeline・/settings/apps）は、以前の画面の道筋。
+	// 新しい画面は、このカテゴリーには先頭のページを付けて開く（hubPath）
+	if (parts.length === 2 && LEGACY_SETTINGS_PATHS.includes(categoryId!) && queryOf(fullPath).get('focusSetting') == null) return false;
+	return categoryId != null || queryOf(fullPath).get('focusSetting') != null;
+}
+
 /** 知らないカテゴリーはホーム、知らないページはカテゴリーの先頭。focusSetting があれば、その項目のあるページ */
 export function parseHubPath(fullPath: string): HubPlace {
+	// /settings/apps は以前から連携アプリの道筋。「Hataskeyアプリ」のカテゴリーと同じ名前なので、連携アプリの一覧に読み替える
+	if (segments(fullPath).join('/') === 'settings/apps') return { category: 'link', page: 'api', focus: null, panel: 'appsList' };
 	const query = queryOf(fullPath);
 	const focus = query.get('focusSetting');
 	const owner = focus == null ? undefined : settingDefs.get(focus)?.page;
@@ -78,5 +95,8 @@ export function hubPanelAt(fullPath: string): SettingDef | null {
 }
 
 export function hubPath(category: string, page?: string, panel?: string): string {
-	return [HUB_HOME, category, ...(page == null ? [] : [page])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
+	// 以前の道筋と同じ名前のカテゴリーは、先頭のページを付けて開く。/settings/apps は連携アプリ（parseHubPath）、
+	// /settings/timeline は以前の「タイムライン」（表示するタイムラインの並び）として読み替える（settings/legacy-paths.ts）
+	const at = page ?? (LEGACY_SETTINGS_PATHS.includes(category) ? settingCategories.find(c => c.id === category)?.pages[0]?.path.split('/')[1] : undefined);
+	return [HUB_HOME, category, ...(at == null ? [] : [at])].join('/') + (panel == null ? '' : `?open=${encodeURIComponent(panel)}`);
 }

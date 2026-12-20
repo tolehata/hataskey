@@ -36,12 +36,14 @@ export function resolveHighlight(config: HighlightConfig | undefined, navigate: 
 	const screen = getHatagoesScreen(target);
 	const allowed = () => {
 		if (!$i?.policies.canUseUiC) return false;
+		if (config.startsAt && Date.now() < Date.parse(config.startsAt)) return false;
+		if (config.endsAt && Date.now() >= Date.parse(config.endsAt)) return false;
 		if (screen) return !!visible(screen);
 		if (target === 'hatabo' && !$i.policies.canUseHatabo) return false;
 		return target === 'settings' || navbarItemDef[target]?.show !== false;
 	};
 	return {
-		id: target + ':' + text,
+		id: target + ':' + (config.startsAt ?? text),
 		title: option.title, icon: option.icon,
 		text: text.trim() || highlightDefault(target, option.title),
 		active: allowed,

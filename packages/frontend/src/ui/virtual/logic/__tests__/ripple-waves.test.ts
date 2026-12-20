@@ -7,7 +7,7 @@
 // 粗い波が数本しかないと、それが格子のように並んで見える（2F の窓から、1F の遠くの海で）。
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { rippleWaves, COARSE_K } from '../ripple-waves.js';
+import { rippleWaves, COARSE_K, rippleNormals } from '../ripple-waves.js';
 
 const kOf = w => Math.hypot(w.kx, w.ky);
 /** 傾きの強さ（波ごとの傾きの 2 乗の平均の和） */
@@ -54,4 +54,21 @@ test('most of the coarse ripples run across the wind (crests across the x axis)'
 	const total = slopeEnergy(coarse);
 	const along = coarse.reduce((s, w) => s + slopeEnergy([w]) * (w.kx / kOf(w)) ** 2, 0) / total;
 	assert.ok(along > 0.6, `along ${along}`);
+});
+
+test('縦の周波数を共有した RG8 法線が、全ての波を直接足した結果と量子化誤差の範囲で一致する', () => {
+	const n = 256, data = rippleNormals(n), waves = rippleWaves();
+	assert.equal(data.length, n * n * 2);
+	for (let j = 0; j < 1024; j++) {
+		const x = (j * 149) % n, y = Math.floor(j * 79 / 7) % n;
+		let dx = 0, dz = 0;
+		for (const { kx, ky, ph, a } of waves) {
+			const slope = Math.cos((kx * x + ky * y) * 2 * Math.PI / n + ph) * 2 * Math.PI * a * -0.055;
+			dx += kx * slope;
+			dz += ky * slope;
+		}
+		const i = 2 * (y * n + x), k = 127.5 / Math.hypot(1, dx, dz);
+		assert.ok(Math.abs(data[i] - (dx * k + 127.5)) <= 0.501);
+		assert.ok(Math.abs(data[i + 1] - (dz * k + 127.5)) <= 0.501);
+	}
 });

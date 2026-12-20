@@ -7,20 +7,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="rootEl" :class="[$style.root, staged.size.value > 0 && $style.staged]" :style="rootStyle">
 	<HubNav :current="category?.id ?? null" :showExit="!inWindow" :searchOpen="searchOpen" @go="go" @exit="exit" @search="toggleSearch"/>
+	<!-- 重ねる物は、この 1 か所に 1 つだけ出す（検索と HATabo の板、「？」の説明） -->
 	<HubSearchPanel v-if="searchOpen" @select="showSetting" @close="closeSearch"/>
+	<HubHelp v-else-if="help != null" :key="help.def.key" :def="help.def" :anchor="help.anchor" @close="closeHelp"/>
 	<div :class="$style.content" :style="{ '--st-hue': category?.hue }">
 		<!-- 帯は、一覧を出さない幅で見える。ウィンドウの中のホームには出さない。ウィンドウの見出しが同じ役をするため -->
-		<!-- 検索のボタンは、一覧の頭かこの帯のどちらかに、常に 1 つだけ見える。ただし、一覧を出さない幅のウィンドウの中のホームを除く。欄が本文の先頭に初めから出ていて、すぐ上に虫眼鏡だけの帯が重なるため -->
+		<!-- 検索のボタンは、一覧の頭かこの帯のどちらかに、常に 1 つだけ見える。ただし、一覧を出さない幅のホームを除く。欄が本文の先頭に初めから出ていて、すぐ上の虫眼鏡は要らないため -->
 		<div v-if="category != null || !inWindow" :class="$style.bar" data-hub-bar>
-			<button type="button" class="_button" :class="$style.back" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="panel != null ? closePanel() : category != null ? go(HUB_HOME) : exit()">
+			<button type="button" class="_button" :class="$style.back" :inert="searchOpen || help != null" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="panel != null ? closePanel() : category != null ? go(HUB_HOME) : exit()">
 				<i class="ti ti-arrow-left" aria-hidden="true"></i>
 			</button>
 			<span :class="$style.barTitle" aria-hidden="true">{{ panel?.label ?? category?.label ?? i18n.ts.settings }}</span>
-			<HubSearchButton :expanded="category == null ? undefined : searchOpen" @click="toggleSearch"/>
+			<HubSearchButton v-if="category != null" :expanded="searchOpen" @click="toggleSearch"/>
 		</div>
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
-		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen">
-			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.theme()" :from="from" @go="go" @closePanel="closePanel"/>
+		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen || help != null">
+			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.look()" :viewedUi="viewedUi" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }"/>
 			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
@@ -44,6 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import HubHelp from './HubHelp.vue';
 import HubHome from './HubHome.vue';
 import HubNav from './HubNav.vue';
 import HubPage from './HubPage.vue';
@@ -59,17 +62,20 @@ import { useHubKeys } from './use-hub-keys.js';
 import { useHubPanel } from './use-hub-panel.js';
 import { useStagedLeave } from './use-staged-leave.js';
 import type { SettingPage } from '@/settings/catalog.js';
-import type { SettingDef } from '@/settings/types.js';
-import { openPanelKey } from '@/components/settings-hub/open-panel.js';
+import type { SettingDef, UiId } from '@/settings/types.js';
+import { openedHelpKey, openHelpKey } from '@/components/settings-hub/open-help.js';
+import { closePanelKey, openPanelKey } from '@/components/settings-hub/open-panel.js';
 import SetToast from '@/components/settings-hub/SetToast.vue';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
-import { isSettingShown, settingCategories, settingDefs } from '@/settings/catalog.js';
+import { currentUiId, isSettingShown, isUiAvailable, settingCategories, settingDefs, settingPlaces } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
-import { finishSaving, flushAccount } from '@/settings/server-stores.js';
+import { recordRecent } from '@/settings/recent.js';
+import { flushAccount } from '@/settings/server-stores.js';
+import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
@@ -92,6 +98,7 @@ const changer = createSettingChanger({
 	onFailed: notice => {
 		if (away) alertFailure(notice);
 	},
+	onUsed: recordRecent,
 });
 provide(settingChangerKey, changer);
 
@@ -108,9 +115,10 @@ onBeforeUnmount(onLeave);
 const look = useHataLook();
 const lookView = hataLookView(look, inject(hataLookOverrideKey, null));
 const rootStyle = computed(() => ({
-	...hataLookVars(lookView.theme()),
-	'--st-error': hubProductVars(lookView.theme())['--MI_THEME-error'], // Hata Look には、誤りと危険な操作の色が無い
-	colorScheme: isLightHataLook(lookView.theme()) ? 'light' : 'dark',
+	...hataLookVars(lookView.look()),
+	'--st-error': hubProductVars(lookView.look())['--MI_THEME-error'], // Hata Look には、誤りと危険な操作の色が無い
+	'--st-warn': hubProductVars(lookView.look())['--MI_THEME-warn'], // 注意書きと警告の印
+	colorScheme: isLightHataLook(lookView.look()) ? 'light' : 'dark',
 }));
 onMounted(() => look.load());
 
@@ -132,9 +140,20 @@ const panel = shallowRef(hubPanelAt(place.value));
 const category = computed(() => settingCategories.find(c => page.value != null && c.pages.includes(page.value)) ?? null);
 const from = ref<'next' | 'prev' | 'below'>('below');
 const scroll = hubScroll(router);
-const { focusSetting, returnToSetting } = useHubFocus(mainEl);
+/** 「設定する UI」で選んでいる UI。ページを離れるまで覚える */
+const viewedUi = ref<UiId>(currentUiId());
+
+/** 項目が、ある UI を選んでいる間だけ出る物なら、その UI に切り替える */
+function viewUiOf(key: string | null | undefined): void {
+	const ui = key == null ? undefined : settingPlaces.get(key)?.ui;
+	if (ui != null && isUiAvailable(ui)) viewedUi.value = ui;
+}
+
+const { focusSetting, returnToSetting } = useHubFocus(mainEl, viewUiOf);
 /** 移った先で示す項目の key。隠れている画面（KeepAlive）に届いたときは、現れるまで残る */
 let target = parseHubPath(router.getCurrentFullPath()).focus;
+// パネルを閉じたときも、開いた行のある UI に戻る
+viewUiOf(panel.value?.key ?? target);
 /** 頼まれたときに、まだ出ていなかった項目。出す条件をサーバーに聞いている間（catalog.ts の onShown）は出ないので、出たら示す */
 const late = shallowRef<SettingDef | null>(null);
 /** 閉じたパネルの項目の key。同じページの、開いた行へ戻る */
@@ -149,7 +168,7 @@ function directionOf(before: SettingPage | null, after: SettingPage | null, open
 // 描き直す前に呼ばれるので、移る前の位置がまだ読める。隠れている画面（KeepAlive）にも届くが、その本文の位置は 0 なので記録しない
 router.useListener('change', ({ fullPath }) => {
 	const shown = mainEl.value?.isConnected === true;
-	if (shown) scroll.save(page.value, panel.value, mainEl.value!.scrollTop);
+	if (shown) scroll.save(page.value, panel.value, viewedUi.value, mainEl.value!.scrollTop);
 	if (!isHubPath(fullPath)) return;
 	const before = { page: page.value, panel: panel.value };
 	const after = { page: hubPageAt(fullPath), panel: hubPanelAt(fullPath) };
@@ -157,9 +176,12 @@ router.useListener('change', ({ fullPath }) => {
 	place.value = fullPath;
 	page.value = after.page;
 	panel.value = after.panel;
+	if (after.page !== before.page) viewedUi.value = currentUiId();
 	late.value = null;
 	searchOpen.value = false;
+	help.value = null;
 	target = parseHubPath(fullPath).focus;
+	viewUiOf(after.panel?.key ?? target);
 	opener = shown && after.page === before.page && after.panel == null ? before.panel?.key ?? null : null;
 	// 同じページの中の項目なら、下の watch は動かない
 	if (target != null && after.page === before.page && after.panel === before.panel) nextTick(() => arrive(false));
@@ -168,7 +190,7 @@ router.useListener('change', ({ fullPath }) => {
 /** 移った先の位置を決める。見ていた位置があればそこへ戻し、無ければ先頭から見せて、頼まれた項目を示す */
 async function arrive(moved: boolean): Promise<void> {
 	if (!mainEl.value?.isConnected) return;
-	const saved = scroll.read(router.getCurrentFullPath());
+	const saved = scroll.read(router.getCurrentFullPath(), viewedUi.value);
 	const key = saved == null ? target : null;
 	const back = opener;
 	target = opener = null;
@@ -183,7 +205,9 @@ async function arrive(moved: boolean): Promise<void> {
 
 watch([page, panel], () => arrive(true), { flush: 'post' });
 watch(() => panel.value == null ? hubPanelAt(place.value) : null, def => {
-	if (def != null) panel.value = def;
+	if (def == null) return;
+	panel.value = def;
+	viewUiOf(def.key);
 });
 watch(() => late.value != null && isSettingShown(late.value) ? late.value.key : null, key => {
 	if (key == null) return;
@@ -206,13 +230,17 @@ function pathOf(path: string, open?: string): string {
 	return hubPath(...path.split('/') as [string, string], open);
 }
 
-provide(openPanelKey, def => {
-	if (page.value != null) hubPanel.open(pathOf(page.value.path, def.key));
+provide(openPanelKey, (def, query) => {
+	const extra = query == null ? '' : Object.entries(query).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('');
+	if (page.value != null) hubPanel.open(pathOf(page.value.path, def.key) + extra);
 });
 
 function closePanel(): void {
 	if (page.value != null) hubPanel.close(pathOf(page.value.path));
 }
+
+// パネルの中から閉じる（テーマの引き継ぎの「中断」と「完了」）
+provide(closePanelKey, closePanel);
 
 function exit(): void {
 	router.pushByPath('/', 'forcePage');
@@ -224,14 +252,30 @@ async function openPrevious(): Promise<void> {
 	if (await confirmLeave()) emit('openPrevious');
 }
 
-/** ためた変更と保存の途中の変更を片付けてから、読み込み直す。保存に失敗したら、知らせを見せるために残る */
+/** 保存に失敗したら、知らせを見せるために残る */
 async function reload(): Promise<void> {
-	if (await confirmLeave() && await finishSaving()) unisonReload();
+	if (await settleBeforeReload(changer.applyStaged)) unisonReload();
 }
 // #endregion
 
 // #region 検索
 const searchOpen = ref(false);
+
+// 「？」の説明。検索の板と同じ所に出し、どちらか 1 つだけを開く
+const help = shallowRef<{ def: SettingDef; anchor: HTMLElement } | null>(null);
+provide(openHelpKey, (def, anchor) => {
+	searchOpen.value = false;
+	help.value = { def, anchor };
+});
+provide(openedHelpKey, computed(() => help.value?.def.key ?? null));
+
+/** 説明を閉じて、押した「？」へ戻る */
+async function closeHelp(): Promise<void> {
+	const anchor = help.value?.anchor;
+	help.value = null;
+	await nextTick();
+	if (anchor?.isConnected === true) anchor.focus({ preventScroll: true });
+}
 
 /** ホームでは本文の欄へ、ほかのページでは板の欄へ */
 function focusSearch(): void {
@@ -239,6 +283,7 @@ function focusSearch(): void {
 }
 
 async function openSearch(): Promise<void> {
+	help.value = null;
 	searchOpen.value = page.value != null;
 	await nextTick();
 	focusSearch();
@@ -274,6 +319,10 @@ async function showSetting(def: SettingDef): Promise<void> {
 useHubKeys(rootEl, inWindow, {
 	onSearch: openSearch,
 	onEscape: () => {
+		if (help.value != null) {
+			closeHelp();
+			return true;
+		}
 		if (!searchOpen.value) return false;
 		closeSearch();
 		return true;

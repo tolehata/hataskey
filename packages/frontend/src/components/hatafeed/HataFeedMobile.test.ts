@@ -51,7 +51,7 @@ function respond(data: Data) {
 			case 'hata/feedback/emoji-categories': return ['きもち'];
 			case 'hata/feedback/emoji-reviews': return { reviews: [], counts: params.since && params.limit === 0 ? { approved: 12, held: 3, rejected: 2 } : { approved: 0, held: 0, rejected: 0 }, reviewers: [], queue: { add: { pending: 1 }, change: {} } };
 			case 'hata/feedback/issues/show': return { issue: { ...row(Number(String(params.issueId).slice(1))), description: '本文', files: [], isAgreed: false, priority: 'normal' }, canManage: true, moderators: [], participants: [] };
-			case 'hata/feedback/comments': return [];
+			case 'hata/feedback/comments': return [{ id: 'c1', text: 'コメント本文', user: user('みなと'), createdAt: '2026-11-24T00:00:00.000Z', reactions: {}, myReaction: null, mark: null, files: [] }];
 			default: return {};
 		}
 	});
@@ -437,8 +437,24 @@ describe('HataFeed on the phone (new design)', () => {
 		textarea.dispatchEvent(new Event('input'));
 		await flush();
 		expect(textarea.style.height).toBe('96px');
+		const writeText = vi.fn(async () => {});
+		Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText } });
+		expect(panel().querySelector('h3')?.classList.contains('_selectable')).toBe(true);
+		expect([...panel().querySelectorAll('._selectable')].map(el => el.textContent)).toEqual(expect.arrayContaining(['題名148', '本文', 'コメント本文']));
+		expect(panel().querySelector('button[aria-label="copyBody"]')).toBeNull();
 		label(panel(), 'その他の操作').click();
-		expect((menu.open.mock.calls[0][0] as { text?: string }[]).map(item => item.text).filter(Boolean)).toEqual(['copyTitle', '状態', '優先度', '固定', '受付を終了']);
+		const menuItems = menu.open.mock.calls[0][0] as { text?: string; action?: () => void }[];
+		expect(menuItems.map(item => item.text).filter(Boolean)).toEqual(['copyTitle', 'copyBody', '状態', '優先度', '固定', '受付を終了']);
+		menuItems.find(item => item.text === 'copyBody')!.action!();
+		await flush();
+		expect(writeText).toHaveBeenLastCalledWith('本文');
+		expect(notify).toHaveBeenLastCalledWith('copied:{"label":"body"}');
+		panel().querySelector<HTMLButtonElement>('button[aria-label="コメントの操作"]')!.click();
+		const commentItems = menu.open.mock.calls[1][0] as { text?: string; action?: () => void }[];
+		commentItems.find(item => item.text === 'copyContent')!.action!();
+		await flush();
+		expect(writeText).toHaveBeenLastCalledWith('コメント本文');
+		expect(notify).toHaveBeenLastCalledWith('copied:{"label":"comment"}');
 		label(panel(), '戻る').click();
 		await flush();
 		expect(events).toContainEqual(['closeIssue']);

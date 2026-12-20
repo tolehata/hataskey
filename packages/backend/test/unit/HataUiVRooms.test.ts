@@ -11,7 +11,7 @@ const noBlock = () => false;
 const members = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
 
 test('picks the first room on the floor with space', () => {
-	const rooms = [{ id: 'a', floor: 1, members: ['u1','u2','u3','u4','u5','u6','u7'] }, { id: 'b', floor: 1, members: ['u8'] }] as UiVRoom[];
+	const rooms = [{ id: 'a', floor: 1, members: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'] }, { id: 'b', floor: 1, members: ['u8'] }] as UiVRoom[];
 	expect(chooseRoom(rooms, 1, 'me', noBlock)).toEqual({ roomId: 'b' });
 });
 test('a full floor asks for a new room', () => {
@@ -57,6 +57,6 @@ test('addMember and removeMember do not mutate the input room', () => {
 	expect(removed).not.toBe(room);
 	expect(added.members).not.toBe(room.members);
 });
-test('ROOM_CAPACITY is 7 on the 1F and 9 on the 2F', () => {
-	expect(ROOM_CAPACITY).toEqual({ 1: 7, 2: 9 });
+test('ROOM_CAPACITY is 7 on the 1F and rooftop, 9 in the study', () => {
+	expect(ROOM_CAPACITY).toEqual({ 1: 7, 2: 9, 3: 7 });
 });

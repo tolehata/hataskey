@@ -7,7 +7,7 @@
 // 段（コード・描き手・景色・字形・写し・最初のコマ）ごとの割合を受け取り、重みの和を「読めた量」にする。
 // 見せる値は減らない。読めた量へ半減期 250ms で近づき、追いついている間も止まらずに、
 // 読めた量＋0.12（0.97 まで）へ時定数 4 秒で忍び寄る（待たされている間も、字が少しずつ満ちていく）。
-// finish() のあとは、残りを 600ms で満たす。
+// finish() のあとは、残りを finishMs で満たす。
 
 /** 段の重み（足すと 1） */
 export const BOOT_STAGES = Object.freeze({ code: 0.05, renderer: 0.15, scene: 0.40, fonts: 0.10, snaps: 0.20, frame: 0.10 });
@@ -18,7 +18,7 @@ const CREEP_AHEAD = 0.12;
 const CREEP_CAP = 0.97;
 const FINISH_MS = 600;
 
-export function createBootProgress() {
+export function createBootProgress({ finishMs = FINISH_MS } = {}) {
 	const done = Object.fromEntries(Object.keys(BOOT_STAGES).map(k => [k, 0]));
 	let target = 0;
 	let shown = 0;
@@ -33,7 +33,7 @@ export function createBootProgress() {
 			done[stage] = f;
 			target = Object.entries(BOOT_STAGES).reduce((sum, [k, w]) => sum + w * done[k], 0);
 		},
-		/** 読み込みが済んだ。残りを 600ms で満たす */
+		/** 読み込みが済んだ。残りを指定時間で満たす */
 		finish() {
 			finish ??= { from: shown, t: 0 };
 		},
@@ -43,8 +43,8 @@ export function createBootProgress() {
 			let next = shown;
 			if (finish) {
 				finish.t += dt;
-				const k = Math.min(1, finish.t / FINISH_MS);
-				next = finish.t >= FINISH_MS ? 1 : finish.from + (1 - finish.from) * (1 - (1 - k) ** 3);
+				const k = finishMs > 0 ? Math.min(1, finish.t / finishMs) : 1;
+				next = k === 1 ? 1 : finish.from + (1 - finish.from) * (1 - (1 - k) ** 3);
 			} else {
 				if (next < target) next += (target - next) * (1 - 2 ** (-dt / HALF_LIFE_MS));
 				const cap = target >= 1 ? 1 : Math.min(CREEP_CAP, target + CREEP_AHEAD);

@@ -6,6 +6,7 @@
 import { readInstruction, interpret } from './intents.js';
 import { noteFromSuffix, commandIntent, interruptWord } from './commands.js';
 import { preferenceIntent } from './preference-intents.js';
+import { settingIntent } from './setting-intents.js';
 import { smallTalkIntent } from './smalltalk.js';
 import { noteFilters, restrictedPrompt } from './bot-filters.js';
 import { recordDetails } from './record-requests.js';
@@ -156,6 +157,8 @@ function planRequests(text, previous = null, now = new Date(), chatState = {}) {
 		const inbox = inboxIntent(raw, context);
 		const note = suffixPost(raw);
 		const pref = note ? null : parsePreference(raw, context);
+		// Misskey のテーマは、Hataskey のテーマ（look）より先に見る。ほかの設定の依頼は、アプリの依頼に当たらなかったときだけ（resolve.ts の enrichRequest）
+		const setting = note ? null : settingIntent(raw);
 		const chat = casual(raw, chatState);
 		const action = chat || note ? null : command(raw, context, now);
 		const countOnly =
@@ -190,6 +193,8 @@ function planRequests(text, previous = null, now = new Date(), chatState = {}) {
 			!/(?:設定|オン|オフ|有効|無効|非表示|隠|off|on)/i.test(clean)) {
 			// 「未読通知の数を表示して」は通知を調べる依頼。表示設定には触れない。
 			intent = inbox;
+		} else if (setting?.misskeyTheme) {
+			intent = setting;
 		} else if (pref && pref.kind !== 'look') {
 			// 並べ替えではタイムライン名だけを使い、投稿は取得しない。
 			intent = pref;

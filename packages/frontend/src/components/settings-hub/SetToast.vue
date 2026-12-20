@@ -183,5 +183,15 @@ const kinds = ['saved', 'failed'] as const satisfies readonly SettingNotice['kin
 	.root {
 		bottom: 20px;
 	}
+
+	// 「元に戻す」「再試行」「×」が並ぶと字の場所が無くなるので、字の下に折り返す
+	.pill:has(> .button ~ .button ~ .button) {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+
+		> .message {
+			flex: 1 0 100%;
+		}
+	}
 }
 </style>

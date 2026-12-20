@@ -17,7 +17,7 @@ VChrome の toast の知らせが virtual.vue の onToast に来て、ここへ�
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, ref, useCssModule } from 'vue';
+import { computed, onBeforeUnmount, ref, useCssModule } from 'vue';
 
 const css = useCssModule();
 /** モジュールの class と、モックの素の class 名を一緒に */
@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
 	timers.clear();
 });
 
-defineExpose({ show });
+defineExpose({ show, busy: computed(() => toasts.value.length > 0) });
 </script>
 
 <style lang="scss" module>

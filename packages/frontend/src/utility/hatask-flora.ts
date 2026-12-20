@@ -305,7 +305,7 @@ export function findHataskFlora(value: { speciesId?: unknown; emoji?: unknown; n
 }
 
 export function isRareHataskFlower(value: { speciesId?: unknown; emoji?: unknown; name?: unknown }): boolean {
-  return findHataskFlora(value)?.rare === true;
+  return (typeof value.speciesId === 'string' && festivalFlowerIds.has(value.speciesId)) || findHataskFlora(value)?.rare === true;
 }
 
 const hanakotobaIndex = new Map<string, number>();
@@ -313,9 +313,20 @@ for (const [index, item] of floraData.entries()) {
   if (item.hanakotoba != null && !hanakotobaIndex.has(item.hanakotoba)) hanakotobaIndex.set(item.hanakotoba, index);
 }
 
+const festivalFlowerIds = new Set(['limited-dimorphotheca', 'limited-egret-orchid', 'limited-nerine', 'limited-cymbidium']);
+
+const festivalFlowerNames: Record<string, { en: string; zh: string; zhTW: string }> = {
+  'ディモルフォセカ': { en: 'Cape marigold', zh: '异果菊', zhTW: '異果菊' },
+  'サギソウ': { en: 'White egret orchid', zh: '白鹭兰', zhTW: '白鷺蘭' },
+  'ネリネ': { en: 'Nerine', zh: '尼润花', zhTW: '尼潤花' },
+  'シンビジウム': { en: 'Cymbidium', zh: '大花蕙兰', zhTW: '大花蕙蘭' },
+};
+
 export function localizeFloraName(sourceName: string, locale?: string): string {
   const language = resolveContentLanguage(locale);
   if (language === 'ja') return sourceName;
+  const festivalName = festivalFlowerNames[sourceName];
+  if (festivalName) return festivalName[language];
 
   const exactIndex = floraNameIndex.get(sourceName);
   if (exactIndex != null) return floraTranslations[exactIndex]?.[language].name ?? sourceName;

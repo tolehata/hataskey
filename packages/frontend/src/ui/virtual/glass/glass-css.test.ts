@@ -16,23 +16,18 @@ const dir = `${resolve(process.cwd(), 'src/ui/virtual/glass')}/`;
 function selectorsOf(css: string): string[] {
 	const out: string[] = [];
 	const walk = (text: string) => {
-		let depth = 0;
 		let start = 0;
 		for (let i = 0; i < text.length; i++) {
-			const c = text[i];
-			if (c === '{') {
-				if (depth === 0) {
-					const head = text.slice(start, i).trim();
-					const close = matchBrace(text, i);
-					if (head.startsWith('@')) {
-						if (/^@(media|supports|layer)/.test(head)) walk(text.slice(i + 1, close));
-					} else {
-						out.push(head);
-					}
-					i = close;
-					start = close + 1;
-				}
+			if (text[i] !== '{') continue;
+			const head = text.slice(start, i).trim();
+			const close = matchBrace(text, i);
+			if (head.startsWith('@')) {
+				if (/^@(media|supports|layer)/.test(head)) walk(text.slice(i + 1, close));
+			} else {
+				out.push(head);
 			}
+			i = close;
+			start = close + 1;
 		}
 	};
 	const matchBrace = (text: string, open: number) => {
@@ -70,6 +65,18 @@ describe('glass-skin.scss', () => {
 });
 
 describe('_v-glass.scss', () => {
+	test('公開範囲色は投稿フォームの縁だけに重なり、ガラス本来の光と影も残る', () => {
+		const src = [
+			"@use './_v-glass' as g;",
+			'.panel { @include g.glass; }',
+			'.post { @include g.glass($post-form: true); }',
+		].join('\n');
+		const css = sass.compileString(src, { url: pathToFileURL(`${dir}x.scss`) }).css;
+		const shadows = [...css.matchAll(/box-shadow: ([^;]+);/g)].map(m => m[1]);
+		expect(shadows[0]).not.toContain('--v-post-frame');
+		expect(shadows[1]).toBe(`var(--v-post-frame, inset 0 0 transparent), ${shadows[0]}`);
+	});
+
 	const mixins = [
 		'readability-ink-dim', 'readability-text-shadow', 'readability-panel-btn',
 		'glass', 'glass-btn', 'icon-btn', 'morph',

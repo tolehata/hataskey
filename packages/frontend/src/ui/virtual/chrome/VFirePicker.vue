@@ -23,18 +23,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="ringEl" :class="[c('fire-ring'), tipShown ? c('on') : [], still ? c('still') : []]" aria-hidden="true"><span></span><span></span></div>
+<div ref="ringEl" :class="[c('fire-ring'), tipShown ? c('on') : [], still ? c('still') : []]" :data-water="garden || undefined" aria-hidden="true"><span></span><span></span></div>
 <div
 	ref="boxEl"
 	:class="[c('fire-picker', 'glass'), open ? c('on') : [], still ? c('still') : []]"
 	role="group"
-	:aria-label="T.label"
+	:aria-label="copy.label"
+	:data-water="garden || undefined"
 	@pointerenter="onPointer(true)"
 	@pointerleave="onPointer(false)"
 	@focusin="onFocusIn"
 	@focusout="onFocusOut"
 >
-	<div :class="c('fpk-head')"><i class="ti ti-flame" aria-hidden="true"></i><span>{{ T.head }}</span></div>
+	<div :class="c('fpk-head')"><i :class="['ti', garden ? 'ti-droplet' : 'ti-flame']" aria-hidden="true"></i><span>{{ copy.head }}</span></div>
 	<div :class="c('fpk-chips')">
 		<span ref="glowEl" :class="c('fpk-glow')"></span>
 		<button
@@ -53,11 +54,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<span :class="c('fpk-tail')"></span>
 	<span :class="c('fpk-live')" aria-live="polite">{{ live }}</span>
 </div>
-<div ref="nudgeEl" :class="[c('fire-nudge', 'glass'), hintOn ? c('on') : []]" role="status"><i class="ti ti-hand-finger" aria-hidden="true"></i><span>{{ T.nudge }}</span></div>
-<div ref="tipEl" :class="[c('fire-tip', 'glass'), tipShown ? c('on') : [], still ? c('still') : []]" role="status">
+<div ref="nudgeEl" :class="[c('fire-nudge', 'glass'), hintOn ? c('on') : []]" :data-water="garden || undefined" role="status"><i class="ti ti-hand-finger" aria-hidden="true"></i><span>{{ copy.nudge }}</span></div>
+<div ref="tipEl" :class="[c('fire-tip', 'glass'), tipShown ? c('on') : [], still ? c('still') : []]" :data-water="garden || undefined" role="status">
 	<i class="ti ti-hand-finger" aria-hidden="true"></i>
 	<!-- 言葉の途中で折り返さないよう、区切りで 2 行に分ける -->
-	<span :class="c('fire-tip-text')"><span>{{ T.tipA }}</span><span>{{ T.tipB }}</span></span>
+	<span :class="c('fire-tip-text')"><span>{{ copy.tipA }}</span><span>{{ copy.tipB }}</span></span>
 	<button type="button" :class="c('glass-btn', 'icon-btn', 'small')" :aria-label="T.close" :title="T.close" :tabindex="tipShown ? undefined : -1" @click="emit('closeTip')">
 		<i class="ti ti-x" aria-hidden="true"></i>
 	</button>
@@ -70,10 +71,11 @@ import { computed, onBeforeUnmount, ref, useCssModule, useTemplateRef, watch } f
 import { CAPSULE_TIMELINES } from '../logic/capsule-timeline.js';
 import type { ComponentPublicInstance, ShallowRef } from 'vue';
 import type { VFirePlace } from '../data/fire-flow.js';
-import type { VCapsuleTimeline } from '../world-types.js';
+import type { VCapsuleTimeline, VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
+	floor?: VFloor;
 	/** 選び板を出しているか */
 	open: boolean;
 	/** 今のタイムライン（押されている札） */
@@ -98,6 +100,8 @@ const emit = defineEmits<{
 }>();
 
 const T = computed(() => i18n.ts._hata._uiV.fire);
+const garden = computed(() => props.floor === 3);
+const copy = computed(() => garden.value ? i18n.ts._hata._uiV.hataria.water : T.value);
 const css = useCssModule();
 const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]));
 
@@ -327,6 +331,12 @@ defineExpose({
 .fire-ring span { position: absolute; left: -60px; top: -20px; width: 120px; height: 40px; border-radius: 50%; border: 2px solid rgba(255, 206, 150, .75); box-shadow: 0 0 14px rgba(255, 150, 60, .55), inset 0 0 10px rgba(255, 150, 60, .35); opacity: 0; }
 .fire-ring.on span { animation: fire-ring 2.6s cubic-bezier(.2, .6, .3, 1) infinite; }
 .fire-ring.on span + span { animation-delay: 1.3s; }
+.fire-ring[data-water] span { border-color: var(--cool); box-shadow: 0 0 14px rgba(113,229,255,.55), inset 0 0 10px rgba(113,229,255,.35); }
+.fire-picker[data-water] .fpk-glow { background: linear-gradient(rgba(156,239,255,.32), rgba(95,187,255,.15)); border-color: rgba(166,234,255,.5); box-shadow: 0 0 18px rgba(111,213,255,.32); }
+.fire-picker[data-water] .fpk-chip[aria-pressed="true"] { color: #dafbff; }
+.fire-nudge[data-water] > :global(.ti), .fire-tip[data-water] > :global(.ti), .fire-picker[data-water] .fpk-head :global(.ti), .fire-picker[data-water] .fpk-chip[aria-pressed="true"] :global(.ti) { color: var(--cool); filter: drop-shadow(0 0 6px rgba(113,229,255,.55)); }
+[data-water] .fpk-tail { background: linear-gradient(var(--cool), transparent); }
+[data-water] .fpk-tail::after { background: var(--cool); box-shadow: 0 0 8px 2px rgba(113,229,255,.65); }
 @keyframes fire-ring { 0% { transform: scale(.55); opacity: 0; } 18% { opacity: .95; } 100% { transform: scale(1.35); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
 	:global(#v-chrome) > .fire-picker, :global(#v-chrome) > .fire-tip, :global(#v-chrome) > .fire-picker.on, :global(#v-chrome) > .fire-tip.on { transform: translate(-50%, calc(-100% - 16px)); transition: opacity .2s ease; }

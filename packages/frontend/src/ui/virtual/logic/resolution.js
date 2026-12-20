@@ -10,6 +10,12 @@
 /** 3D を描く画素の数の上限（2560×1440 相当） */
 export const PIXEL_BUDGET = 3_700_000;
 
+// 推奨の中画質は最大約64万画素、低は36万画素。文字とボタンは常に端末本来の解像度。
+// 手動の解像度や画質指定は従来の上限を使う。
+export function scenePixelBudget(mobile, auto) {
+	return mobile && auto ? 1_000_000 : PIXEL_BUDGET;
+}
+
 /**
  * 3D を描くピクセル比
  * @param {{ cssW: number, cssH: number, dpr: number, budgetPx: number, scale?: number }} o
@@ -19,4 +25,23 @@ export const PIXEL_BUDGET = 3_700_000;
 export function renderPixelRatio({ cssW, cssH, dpr, budgetPx, scale = 1 }) {
 	const area = Math.max(1, cssW * cssH);
 	return Math.min(dpr, Math.sqrt(budgetPx / area)) * scale;
+}
+
+/**
+ * 同じ大きさで canvas を再設定すると、描画してあった絵まで消える。
+ * 幅・高さ・画素比をまとめて一度だけ確定し、縦横切替中の 0px は待つ。
+ * @param {{setDrawingBufferSize(width: number, height: number, ratio: number): void}} renderer
+ */
+export function createBufferSizer(renderer) {
+	let width = 0, height = 0, ratio = 0;
+	return (w, h, scale) => {
+		if (!(w >= 1 && h >= 1 && scale > 0) || !Number.isFinite(w + h + scale)) return false;
+		if (w !== width || h !== height || scale !== ratio) {
+			renderer.setDrawingBufferSize(w, h, scale);
+			width = w;
+			height = h;
+			ratio = scale;
+		}
+		return true;
+	};
 }

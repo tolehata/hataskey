@@ -10,20 +10,23 @@ import { bundledThemesInfo } from 'shiki/themes';
 import { bundledLanguagesInfo } from 'shiki/langs';
 import lightTheme from '@@/themes/_light.json5';
 import darkTheme from '@@/themes/_dark.json5';
-import defaultLightTheme from '@@/themes/l-cherrypick.json5';
-import defaultDarkTheme from '@@/themes/d-cherrypick.json5';
 import { unique } from '@@/js/array.js';
 import { deepClone } from './clone.js';
 import { deepMerge } from './merge.js';
 import type { HighlighterCore, LanguageRegistration, ThemeRegistration, ThemeRegistrationRaw } from 'shiki/core';
 import { prefer } from '@/preferences.js';
+// 旗鯖fork(2026-12-19): 当てているテーマを決める関数（theme/theme-defaults.ts）を使う
+import { isSafeMode } from '@@/js/config.js';
+import { effectiveTheme } from '@/theme/theme-defaults.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
 let _highlighter: HighlighterCore | null = null;
 
 export async function getTheme(mode: 'light' | 'dark', getName: true): Promise<string>;
 export async function getTheme(mode: 'light' | 'dark', getName?: false): Promise<ThemeRegistration | ThemeRegistrationRaw>;
 export async function getTheme(mode: 'light' | 'dark', getName = false): Promise<ThemeRegistration | ThemeRegistrationRaw | string | null> {
-	const theme = deepClone(mode === 'light' ? prefer.s.lightTheme ?? defaultLightTheme : prefer.s.darkTheme ?? defaultDarkTheme);
+	// 旗鯖fork(2026-12-19): 当てているテーマと同じものを、theme/theme-defaults.ts の 1 つの関数で決める
+	const theme = deepClone(effectiveTheme(mode, { safeMode: isSafeMode, moved: themeMoved.value, own: (mode === 'light' ? prefer.s.lightTheme : prefer.s.darkTheme) ?? null, fix: prefer.s.themeReadableFix }));
 
 	if (theme.base) {
 		const base = [lightTheme, darkTheme].find(x => x.id === theme.base);

@@ -84,6 +84,8 @@ const note: SettingPage = {
 		rows: [{
 			as: 'tiles', items: [
 				{ key: 'showAvatar', icon: 'ti ti-user-circle', label: short.showAvatar },
+				// 「文字とアイコン」の項目を、ここにも出す
+				{ key: 'squareAvatars', icon: 'ti ti-square-rounded', label: i18n.ts._hata._settingsHub._look._short.squareAvatars },
 				{ key: 'nickname', icon: 'ti ti-id', label: short.nickname },
 			],
 		}, {
@@ -205,7 +207,7 @@ const media: SettingPage = {
 };
 
 const hata: SettingPage = {
-	path: 'timeline/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'arrival',
+	path: 'timeline/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'arrival',
 	groups: [{
 		rows: [{
 			as: 'pictures', key: 'newNoteAnim', label: short.newNoteAnim, art: {

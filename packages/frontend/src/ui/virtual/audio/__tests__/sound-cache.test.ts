@@ -18,6 +18,7 @@ function fakeCaches() {
 			return {
 				async match(url) { return store.get(url)?.clone(); },
 				async put(url, res) { store.set(url, res); },
+				async delete(url) { return store.delete(url); },
 			};
 		},
 		async keys() { return [...stores.keys()]; },
@@ -88,6 +89,43 @@ test('a failed download is not saved and is reported', async () => {
 	assert.equal(caches.stores.get('hatabonfire-sound-v1')?.size ?? 0, 0);
 });
 
+test('破損した1件の保存中に再取得しても、古い書き込みや削除が新しい音を上書きしない', async () => {
+	const caches = fakeCaches();
+	const gate = Promise.withResolvers<void>();
+	const open = caches.open.bind(caches);
+	const writes: string[] = [];
+	caches.open = async name => {
+		const bucket = await open(name);
+		return {
+			...bucket,
+			async put(url, res) {
+				if (url === 'life' && !writes.includes('life')) {
+					writes.push(url);
+					await gate.promise;
+				}
+				return bucket.put(url, res);
+			},
+		};
+	};
+	const received: string[] = [];
+	const fetch = async (url: string) => {
+		received.push(url);
+		return new Response(new Blob([received.length === 2 ? 'broken' : 'ok']));
+	};
+	const cache = createSoundCache({ version: 'v1', caches, fetch });
+	await cache.get('wave');
+	assert.equal(await (await cache.get('life')).text(), 'broken');
+	cache.discard('life');
+	const retry = cache.get('life');
+	const same = cache.get('life');
+	gate.resolve();
+	assert.equal(await (await retry).text(), 'ok');
+	assert.equal(await (await same).text(), 'ok');
+	assert.equal(await (await cache.get('life')).text(), 'ok');
+	assert.equal(await (await cache.get('wave')).text(), 'ok');
+	assert.deepEqual(received, ['wave', 'life', 'life']);
+});
+
 test('a fresh download is handed back without waiting for the slow save to finish', async () => {
 	const caches = fakeCaches();
 	let release;
@@ -100,7 +138,7 @@ test('a fresh download is handed back without waiting for the slow save to finis
 	const fetch = fakeFetch();
 	const cache = createSoundCache({ version: 'v1', caches, fetch });
 	const got = await Promise.race([cache.get('audio/wave.m4a'), new Promise(r => setTimeout(() => r('timeout'), 200))]);
-	assert.notEqual(got, 'timeout');
+	assert.ok(got instanceof Blob, 'the first download did not finish before the timeout');
 	assert.equal(await got.text(), 'sound-bytes:audio/wave.m4a');
 	// 保存が終わるまでにもう一度頼まれても、落とし直さずに保存を待つ
 	const again = cache.get('audio/wave.m4a');

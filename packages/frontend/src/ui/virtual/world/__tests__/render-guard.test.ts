@@ -5,7 +5,7 @@
 
 // 描き込みを包む部品：投げても描き手の状態を戻し、呼んだ側へは投げ直さない
 import { describe, test, expect, vi } from 'vitest';
-import { createRenderGuard, type GuardedRenderer } from '../render-guard';
+import { createPostDraw, createRenderGuard, type GuardedRenderer } from '../render-guard';
 
 function fakeRenderer() {
 	const r: GuardedRenderer & { _target: unknown; _mrt: unknown } = {
@@ -101,5 +101,37 @@ describe('createRenderGuard', () => {
 			probe.run(() => {});
 		}
 		expect(warn).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('createPostDraw', () => {
+	test('一時的な失敗なら、同じコマを元の描き先に出し、次から仕上げも戻る', () => {
+		const r = fakeRenderer();
+		const warn = vi.fn();
+		const direct = vi.fn(() => expect(r.getRenderTarget()).toBe('canvas'));
+		const fail = () => {
+			r.setRenderTarget('blur');
+			throw new Error('interrupted');
+		};
+		const composite = vi.fn().mockImplementationOnce(fail).mockImplementationOnce(() => {}).mockImplementationOnce(fail);
+		const draw = createPostDraw(r, composite, direct, warn);
+		for (let i = 0; i < 4; i++) draw();
+		expect(composite).toHaveBeenCalledTimes(4);
+		expect(direct).toHaveBeenCalledTimes(2);
+		expect(warn).toHaveBeenCalledTimes(2);
+	});
+
+	test('効果に非対応なら再試行を止める。直接描画の異常は屋上などの呼び出し元に伝える', () => {
+		const r = fakeRenderer();
+		const warn = vi.fn();
+		const composite = vi.fn(() => { throw new Error('unavailable'); });
+		const direct = vi.fn();
+		const draw = createPostDraw(r, composite, direct, warn);
+		for (let i = 0; i < 12; i++) draw();
+		expect(composite).toHaveBeenCalledTimes(2);
+		expect(direct).toHaveBeenCalledTimes(12);
+		expect(warn).toHaveBeenCalledTimes(1);
+		direct.mockImplementationOnce(() => { throw new Error('lost'); });
+		expect(draw).toThrow('lost');
 	});
 });

@@ -66,6 +66,7 @@ import { HataskRecapStatsService } from './HataskRecapStatsService.js';
 import { HataskRecapService } from './HataskRecapService.js';
 import { HataskSupportService } from './HataskSupportService.js';
 import { HataboService } from './HataboService.js';
+import { HataSpongeService } from './HataSpongeService.js'; // 旗鯖fork: スポンジ工房
 import { HataskFlowerV2Service } from './HataskFlowerV2Service.js';
 import { HataskRecipeService } from './HataskRecipeService.js';
 import { HataskRecordReviewService } from './HataskRecordReviewService.js';
@@ -446,6 +447,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		HataskSupportService,
 		HataskRecipeService,
 		HataboService,
+		HataSpongeService, // 旗鯖fork: スポンジ工房
 		HataskFlowerV2Service,
 		HataskRecordReviewService,
 		FeedbackService,
@@ -821,6 +823,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		HataskSupportService,
 		HataskRecipeService,
 		HataboService,
+		HataSpongeService, // 旗鯖fork: スポンジ工房
 		HataskFlowerV2Service,
 		HataskRecordReviewService,
 		FeedbackService,

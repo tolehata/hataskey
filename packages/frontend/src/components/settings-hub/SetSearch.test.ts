@@ -8,7 +8,7 @@ import { createApp, h, nextTick } from 'vue';
 import type { SettingDef } from '@/settings/types.js';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 
-const holder = vi.hoisted(() => ({ prefer: null as unknown }));
+const holder = vi.hoisted(() => ({ prefer: null as unknown, loadUiC: vi.fn(async () => {}) }));
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N', versatileLang: 'ja-JP' }));
@@ -25,6 +25,7 @@ vi.mock('broadcast-channel', () => ({
 	},
 }));
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
+vi.mock('@/settings/v-store.js', async importOriginal => ({ ...await importOriginal<typeof import('@/settings/v-store.js')>(), loadUiC: (...args: []) => holder.loadUiC(...args) }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
 
 const { settingDefs } = await import('@/settings/catalog.js');
@@ -53,10 +54,10 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function mount(): void {
+function mount(props: Record<string, unknown> = {}): void {
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp({ render: () => h(SetSearch, { onSelect: select }) });
+	const app = createApp({ render: () => h(SetSearch, { onSelect: select, ...props }, { default: () => h('p', { 'data-idle': '' }) }) });
 	const changer = createSettingChanger();
 	change = vi.fn(changer.change);
 	app.provide(settingChangerKey, { ...changer, change });
@@ -101,6 +102,10 @@ function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
 	focused()!.dispatchEvent(ev);
 	return ev;
 }
+
+test('開いたときに UI C のサーバーの値を読み込む', () => {
+	expect(holder.loadUiC).toHaveBeenCalled();
+});
 
 describe('結果の一覧', () => {
 	test('名前と場所を出し、スイッチは切り替え、選ぶ項目は今の値の名前を添える', async () => {
@@ -395,5 +400,136 @@ describe('日本語の入力', () => {
 		await vi.waitFor(() => expect(keys()).not.toContain(key));
 		await settle();
 		expect(focused()).toBe(input());
+	});
+});
+
+describe('HATabo に送る', () => {
+	const send = vi.fn<(text: string) => void>();
+	beforeEach(async () => {
+		send.mockClear();
+		unmount();
+		mount({ hatabo: true, onSend: send });
+		await settle();
+		input().focus();
+	});
+
+	test('Enter on the field sends to HATabo, Enter on a hit selects it', async () => {
+		await type('  リノート ');
+		expect(press('Enter').defaultPrevented).toBe(true);
+		expect(send.mock.calls).toEqual([['リノート']]);
+		expect(select).not.toHaveBeenCalled();
+		// 候補へ移ってからの Enter は、その行のボタンのもの
+		press('ArrowDown');
+		expect(press('Enter').defaultPrevented).toBe(false);
+		expect(send).toHaveBeenCalledTimes(1);
+		// 送るボタンも同じ
+		input().focus();
+		root.querySelector<HTMLButtonElement>('button[aria-label="送信"]')!.click();
+		expect(send).toHaveBeenCalledTimes(2);
+		// 空のまま送らない
+		await type(' ');
+		press('Enter');
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	test('no hits say that sending asks HATabo', async () => {
+		expect(input().placeholder).toBe('設定を検索、または変更を依頼');
+		expect(input().getAttribute('aria-label')).toBe('設定を検索、または HATabo に依頼');
+		expect(input().getAttribute('enterkeyhint')).toBe('send');
+		await type('ありえない語');
+		expect(status()).toBe('送信すると、HATabo に依頼できます');
+		unmount();
+		mount();
+		await settle();
+		await type('ありえない語');
+		expect(status()).toBe('一致する設定がありません');
+		expect(root.querySelector('button[aria-label="送信"]')).toBeNull();
+	});
+
+	test('with HATabo the field is the HATabo card: the face, the field and a round send button beside it, with no examples', async () => {
+		expect(root.querySelector('[data-hub-face] [data-app="hatabo"]')).not.toBeNull();
+		expect(root.querySelector('.ti-search')).toBeNull();
+		const sendButton = root.querySelector<HTMLButtonElement>('button[aria-label="送信"]')!;
+		expect(input().closest('[data-hub-pill]')).not.toBeNull();
+		expect(sendButton.closest('[data-hub-pill]')).toBeNull();
+		expect(sendButton.querySelector('i')!.className).toBe('ti ti-arrow-up');
+		expect(root.textContent).not.toContain('すりガラス効果をオンにして');
+		unmount();
+		mount();
+		await settle();
+		expect(root.querySelector('.ti-search')).not.toBeNull();
+		expect(root.querySelector('[data-hub-face]')).toBeNull();
+		expect(root.querySelector('button[aria-label="HATabo について"]')).toBeNull();
+	});
+
+	test('the note that HATabo is not AI waits behind the i button, which turns into × while open', async () => {
+		const about = () => root.querySelector<HTMLButtonElement>('button[aria-label="HATabo について"]')!;
+		const note = () => root.querySelector<HTMLElement>(`#${about().getAttribute('aria-controls')}`);
+		expect(about().getAttribute('aria-expanded')).toBe('false');
+		// 閉じている間は、無い注記を指さない
+		expect(about().hasAttribute('aria-controls')).toBe(false);
+		expect(about().querySelector('i')!.className).toBe('ti ti-info-circle');
+		expect(root.textContent).not.toContain('AIではありません');
+		about().click();
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('true');
+		expect(about().querySelector('i')!.className).toBe('ti ti-x');
+		expect(note()!.textContent).toBe('AIではありません。決まった操作だけできます。');
+		expect(note()!.id).toBe(about().getAttribute('aria-controls'));
+		// Esc で閉じ、ボタンにとどまる。板などは閉じない
+		about().focus();
+		const esc = press('Escape');
+		await nextTick();
+		expect(esc.defaultPrevented).toBe(true);
+		expect(note()).toBeNull();
+		expect(focused()).toBe(about());
+		// 外を押しても閉じる
+		about().click();
+		await nextTick();
+		window.document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await nextTick();
+		expect(note()).toBeNull();
+	});
+
+	test('Esc on the open note closes only the note, even though the hub listens for Esc first on the document', async () => {
+		// 設定画面（use-hub-keys）は document の capture で Esc を受け、板を閉じる。注記はそれより先に受ける
+		const hub = vi.fn();
+		window.document.addEventListener('keydown', hub, true);
+		onTestFinished(() => window.document.removeEventListener('keydown', hub, true));
+		const about = () => root.querySelector<HTMLButtonElement>('button[aria-label="HATabo について"]')!;
+		const open = async () => {
+			about().click();
+			await nextTick();
+			expect(about().getAttribute('aria-expanded')).toBe('true');
+		};
+		await open();
+		about().focus();
+		press('Escape', { isComposing: true });
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('true');
+		hub.mockClear();
+		expect(press('Escape').defaultPrevented).toBe(true);
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('false');
+		expect(hub).not.toHaveBeenCalled();
+		// 注記の字を押して焦点が本文に移っていても、注記だけを閉じる
+		await open();
+		(window.document.activeElement as HTMLElement | null)?.blur();
+		press('Escape');
+		await nextTick();
+		expect(about().getAttribute('aria-expanded')).toBe('false');
+		expect(hub).not.toHaveBeenCalled();
+		// 閉じたあとの Esc は、今までどおり設定画面に渡す
+		press('Escape');
+		expect(hub).toHaveBeenCalledTimes(1);
+	});
+
+	test('the idle slot shows only while the field is empty', async () => {
+		const idle = () => root.querySelector<HTMLElement>('[data-idle]')!.parentElement!;
+		expect(idle().style.display).toBe('');
+		await type('リノート');
+		expect(idle().style.display).toBe('none');
+		await type('');
+		expect(idle().style.display).toBe('');
 	});
 });

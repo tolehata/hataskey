@@ -47,7 +47,7 @@ export class EmailService {
 		const message = createHataskeyEmail({ kind: 'admin-message', subject, text }, brand, this.emailLocale());
 		// The renderer sanitizes only this fragment, never the completed email layout.
 		const rendered = renderHataskeyEmail({ ...message, htmlBody: html }, brand);
-		await this.deliverEmail(to, rendered);
+		await this.deliverEmail(to, rendered, { log: true });
 	}
 
 	/** Templates accept plain data; recipient selection and eligibility remain with callers. */
@@ -57,7 +57,20 @@ export class EmailService {
 
 		const brand = this.emailBrand();
 		const message = createHataskeyEmail(input, brand, this.emailLocale(locale));
-		await this.deliverEmail(to, renderHataskeyEmail(message, brand));
+		await this.deliverEmail(to, renderHataskeyEmail(message, brand), { log: true });
+	}
+
+	/**
+	 * 旗鯖fork: 通知のメールのため。
+	 * 送信の失敗をそのまま投げ返し、ログには何も出さない（宛先のメールアドレスをログに残さないため）。
+	 */
+	@bindThis
+	public async sendTemplateEmailOrThrow(to: string, input: HataskeyEmailInput, locale?: string | null): Promise<void> {
+		if (!this.meta.enableEmail) return;
+
+		const brand = this.emailBrand();
+		const message = createHataskeyEmail(input, brand, this.emailLocale(locale));
+		await this.deliverEmail(to, renderHataskeyEmail(message, brand), { log: false });
 	}
 
 	private emailLocale(locale?: string | null): 'ja' | 'en' {
@@ -80,7 +93,7 @@ export class EmailService {
 		return { name: this.meta.name || this.config.host, url: this.config.url, iconUrl };
 	}
 
-	private async deliverEmail(to: string, message: { subject: string; html: string; text: string }) {
+	private async deliverEmail(to: string, message: { subject: string; html: string; text: string }, options: { log: boolean }) { // 旗鯖fork: 通知のメールのため（log を選べるようにした）
 		const enableAuth = this.meta.smtpUser != null && this.meta.smtpUser !== '';
 		const transporter = createTransport({
 			host: this.meta.smtpHost ?? undefined,
@@ -107,9 +120,10 @@ export class EmailService {
 				html: inlinedHtml,
 			});
 
-			this.logger.info(`Message sent: ${info.messageId}`);
+			// 旗鯖fork: 通知のメールのため
+			if (options.log) this.logger.info(`Message sent: ${info.messageId}`);
 		} catch (err) {
-			this.logger.error(err as Error);
+			if (options.log) this.logger.error(err as Error);
 			throw err;
 		}
 	}

@@ -124,6 +124,7 @@ export interface HataskTodoItem {
 	subtasks?: HataskTodoSubtask[];
 	archivedAt?: string | null;
 	archivedLabel?: string;
+	canSkip?: boolean;
 	canMoveUp?: boolean;
 	canMoveDown?: boolean;
 }
@@ -141,6 +142,7 @@ export interface HataskTodoLabels {
 	readOnly: string;
 	priorities: Record<HataskTodoPriority, string>;
 	completeTask: (taskTitle: string) => string;
+	skipTask: (taskTitle: string) => string;
 	reopenTask: (taskTitle: string) => string;
 	editTask: (taskTitle: string) => string;
 	archiveTask: (taskTitle: string) => string;
@@ -154,6 +156,7 @@ export interface HataskTodoLabels {
 	folders: string;
 	selectedCount: (count: number) => string;
 	bulkComplete: string;
+	bulkSkip: string;
 	bulkMove: string;
 	bulkDue: string;
 	bulkPriority: string;

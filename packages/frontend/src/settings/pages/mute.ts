@@ -60,7 +60,7 @@ const users: SettingPage = {
 };
 
 const hata: SettingPage = {
-	path: 'mute/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'mutedReactions',
+	path: 'mute/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'mutedReactions',
 	groups: [{
 		title: i18n.ts.reactions,
 		rows: [{

@@ -6,14 +6,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EventEmitter } from 'eventemitter3';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, nextTick, reactive } from 'vue';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { createApp, nextTick, reactive, ref } from 'vue';
 import locales from '../../../../locales/index.js';
 import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
 import { customize, qualityFor } from './virtual/logic/quality.js';
 import { announceArrive, announceStart, failText } from './virtual/logic/floors.js';
 import { personLook } from './virtual/person-look.js';
+import { liveV } from './virtual/data/live.js';
 import { vStorage } from './virtual/data/prefs.js';
+import { popups } from '@/os.js';
 import { registerActions } from './virtual/inject.js';
 import { escStack } from './virtual/esc.js';
 import { createHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
@@ -22,13 +24,14 @@ import { CLOSE_BELOW_WIDTH, CLOSE_ROOM } from './virtual/chrome/page-room.js';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
-import type { VBootFrame, VEmitter, VFrame, VQualityState, VRingEntry, VWorldEvents } from './virtual/world-types.js';
+import type { VBootFrame, VEmitter, VFloor, VFrame, VQualityState, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
 import { mainRouter } from '@/router.js';
 import { invalidateMutedUsers } from '@/utility/muted-users.js';
 import { shouldSuppressAnnouncementDialogs } from '@/utility/announcement-dialog-suppression.js';
 import { updateI18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
 
 /** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
 function must<T>(v: T | null | undefined): T {
@@ -44,6 +47,9 @@ type FakeWorld = {
 	dispose: ReturnType<typeof vi.fn>;
 	goToPage: ReturnType<typeof vi.fn>;
 	setPeople: ReturnType<typeof vi.fn>;
+	seatAnchor: ReturnType<typeof vi.fn>;
+	setViewing: ReturnType<typeof vi.fn>;
+	setReduceMotion: ReturnType<typeof vi.fn>;
 	setMascot: ReturnType<typeof vi.fn>;
 	wave: ReturnType<typeof vi.fn>;
 	emitCapsule: ReturnType<typeof vi.fn>;
@@ -141,6 +147,9 @@ vi.mock('./virtual/world.js', async () => {
 				dispose: vi.fn(),
 				goToPage: vi.fn(() => true),
 				setPeople: vi.fn(),
+				seatAnchor: vi.fn(() => ({ x: 300, y: 250, visible: true })),
+				setViewing: vi.fn(),
+				setReduceMotion: vi.fn(),
 				setMascot: vi.fn(),
 				wave: vi.fn(),
 				emitCapsule: vi.fn(),
@@ -179,6 +188,7 @@ vi.mock('./virtual/data/mascot.js', () => ({ loadMascotArt: mocks.loadMascotArt 
 vi.mock('./virtual/scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({
+	popups: reactive({ value: [] as unknown[] }),
 	popup: mocks.popup,
 	registerPostFormInterceptor: (fn: (props: Record<string, unknown>) => boolean) => {
 		mocks.interceptors.push(fn);
@@ -196,6 +206,7 @@ function post(props: Record<string, unknown>) {
 	}
 	mocks.popup('MkPostFormDialog', props);
 }
+
 vi.mock('./virtual/reload-page.js', () => ({ reloadPage: mocks.reload }));
 // お知らせを既読にしたあとのアカウントの書き換え（端末の保存）はしない
 vi.mock('@/accounts.js', async importOriginal => ({ ...await importOriginal<typeof import('@/accounts.js')>(), updateCurrentAccount: mocks.updateAccount }));
@@ -308,6 +319,8 @@ beforeEach(() => {
 	mocks.interceptors.length = 0;
 	invalidateMutedUsers();
 	window.localStorage.clear();
+	// 既存のラウンジ利用者。初回起動はこの保存値を外して試す。
+	vStorage.setItem('campfire-mock:prefs', '{"floor":1}');
 });
 afterEach(() => {
 	unmount();
@@ -474,18 +487,20 @@ describe('Hataskey UI V の入口', () => {
 		expect(host.querySelectorAll('.v-root')).toHaveLength(1);
 	});
 
-	test('既定の選択と 1F で景色を始め、景色と窓口を配り、外すと片付ける', async () => {
+	test('初めて開くと 3F で景色を始め、景色と窓口を配り、外すと片付ける', async () => {
+		vStorage.removeItem('campfire-mock:prefs');
 		const world = mount();
 		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
 		const o = world.start.mock.calls[0][0];
 		const canvas = host.querySelector('canvas#v-scene');
-		expect(canvas?.getAttribute('aria-label')).toBe('焚き火のあるバルコニーの景色');
+		expect(canvas?.getAttribute('aria-label')).toBe('HATARIAの空中庭園の景色');
 		expect(o.canvas).toBe(canvas);
 		expect(o.css3d).toBe(host.querySelector('#v-css3d'));
 		expect(o.capsuleLayer).toBe(host.querySelector('#v-capsules'));
 		expect(host.querySelector('#v-chrome')).not.toBeNull();
 		expect(o.prefs).toEqual(DEFAULT_PREFS);
-		expect(o.floor).toBe(1);
+		expect(o.floor).toBe(3);
+		expect(presenceChannel().sent[0]).toEqual(['join', { floor: 3, hidden: false }]);
 		// 画質・低スペックの覚えも端末に（hataUiV: の頭が付く）
 		o.storage.setItem('k', '1');
 		expect(window.localStorage.getItem('hataUiV:k')).toBe('1');
@@ -499,12 +514,26 @@ describe('Hataskey UI V の入口', () => {
 		expect(world.dispose).toHaveBeenCalledTimes(1);
 	});
 
+	test.each([{ floor: 3 }, { floor: 1, loungeTheme: 'hataria' }])('屋上の保存値 %o は 2F のロールがなくても 3F で始まる', async saved => {
+		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, ...saved }));
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		const options = world.start.mock.calls[0][0];
+		expect(options.floor).toBe(3);
+		expect(options.prefs).not.toHaveProperty('loungeTheme');
+		expect(options.labels.pageName({ uid: 'fire', kind: 'fire' })).toBe('空中庭園');
+		expect(host.querySelector('#v-scene')!.getAttribute('aria-label')).toBe('HATARIAの空中庭園の景色');
+		expect(presenceChannel().sent[0]).toEqual(['join', { floor: 3, hidden: false }]);
+	});
+
 	test('端末に覚えた階は、2F に入れるロールがあるときだけ 2F で始める（なければ 1F）', async () => {
 		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2, sound: false }));
 		mocks.me = { ...ME, policies: { canUseHatabonfireUpperFloor: true } };
 		let world = mount();
 		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
 		expect(world.start.mock.calls[0][0].floor).toBe(2);
+		expect(host.querySelector('#v-scene')?.getAttribute('aria-label')).toBe('2F 書斎');
+		expect(host.querySelector('.chat-tour')).toBeNull();
 		// 選択も端末から読む
 		expect(world.start.mock.calls[0][0].prefs.sound).toBe(false);
 		unmount();
@@ -982,7 +1011,38 @@ describe('一緒に火を囲む人（usePresence と景色のつなぎ）', () =
 		// 2F の方針が外れて、サーバーが 1F に入れた
 		ch.emit('room', { roomId: 'r1', floor: 1, members: [user('b')] });
 		await nextTick();
+		expect(world.setPeople).toHaveBeenLastCalledWith(2, []);
+		world.events.emit('floorArrived', { floor: 1, quiet: false });
+		await nextTick();
 		expect(world.setPeople.mock.calls.map(c => [c[0], c[1].map((p: { id: string }) => p.id)])).toEqual([[2, ['a']], [2, []], [1, ['b']]]);
+	});
+
+	test('屋上の入室待ちに前の階の顔や手振りを出さず、到着後に同じ利用者の画像が届いても階をまたがない', async () => {
+		let finish!: (image: HTMLImageElement) => void;
+		mocks.loadAvatar.mockReturnValueOnce(new Promise<HTMLImageElement>(resolve => { finish = resolve; }));
+		const world = mount();
+		const ch = presenceChannel();
+		ch.emit('room', { roomId: 'lounge', floor: 1, members: [user('a')] });
+		await nextTick();
+		expect(world.setPeople).toHaveBeenLastCalledWith(1, [expect.objectContaining({ id: 'a' })]);
+		world.events.emit('floorArrived', { floor: 3, quiet: false });
+		await nextTick();
+		expect(world.setPeople).toHaveBeenLastCalledWith(1, []);
+		expect(host.querySelector('.lc-people .faces canvas')).toBeNull();
+		world.setPeople.mockClear();
+		ch.emit('room', { roomId: 'lounge', floor: 1, members: [user('b')] });
+		ch.emit('waved', { userId: 'b' });
+		await nextTick();
+		expect(world.setPeople).not.toHaveBeenCalled();
+		expect(world.wave).not.toHaveBeenCalled();
+		ch.emit('room', { roomId: 'roof', floor: 3, members: [user('a')] });
+		await nextTick();
+		finish(window.document.createElement('img'));
+		await nextTick();
+		expect(world.setPeople).toHaveBeenCalledExactlyOnceWith(3, [expect.objectContaining({ id: 'a' })]);
+		expect(world.setPeople.mock.lastCall?.[1][0].image).toBeUndefined();
+		ch.emit('waved', { userId: 'a' });
+		expect(world.wave).toHaveBeenCalledExactlyOnceWith('a');
 	});
 
 	test('見るだけになった画面は、景色を押すと入り直す（座っている間は送らない・続けて押しても 1 回）', async () => {
@@ -1539,7 +1599,8 @@ describe('左上の島と人の所・知らせの層', () => {
 
 	test('2F の集まりでは「この閲覧室」で、手を振るはない', async () => {
 		apiWith();
-		mount();
+		const world = mount();
+		world.events.emit('floorArrived', { floor: 2, quiet: false });
 		presenceChannel().emit('room', { roomId: 'r2', floor: 2, members: [user('a')] });
 		await nextTick();
 		expect(peopleBtn().getAttribute('aria-label')).toContain('この閲覧室 2人');
@@ -1625,6 +1686,58 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 	const openRoute = vi.fn();
 	const upper = (allowed: boolean): FakeMe => ({ ...ME, username: 'me', name: 'わたし', policies: { canUseHatabonfireUpperFloor: allowed } });
 
+	test.each([
+		{ reduceMotion: false, fail: false }, { reduceMotion: true, fail: false },
+		{ reduceMotion: false, fail: true }, { reduceMotion: true, fail: true },
+	])('書斎から屋上への移動中に権限が外れても、到着した階だけに参加する（動き軽減 $reduceMotion / 読み込み失敗 $fail）', async ({ reduceMotion, fail }) => {
+		vi.useFakeTimers();
+		onTestFinished(() => { vi.useRealTimers(); });
+		const { createElevator } = await import('./virtual/logic/elevator.js');
+		vStorage.setItem('campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2 }));
+		mocks.me = upper(true);
+		const world = mount();
+		window.dispatchEvent(new Event('resize'));
+		const lift = createElevator({ floor: 2, reduceMotion });
+		world.goFloor.mockImplementation(n => lift.request(n));
+		world.setUpperAllowed.mockImplementation(allowed => { if (!allowed) lift.roleLost(); });
+
+		function advance(ms: number) {
+			for (const event of lift.update(ms)) {
+				if (event.type === 'start') world.events.emit('rideStarted', { to: event.to as VFloor, boot: false });
+				if (event.type === 'arrived') world.events.emit('floorArrived', { floor: event.floor as VFloor, quiet: false });
+				if (event.type === 'failed') world.events.emit('floorFailed', { floor: event.to as VFloor, from: event.from as VFloor });
+				if (event.type === 'opened') world.events.emit('rideEnded', {});
+			}
+		}
+
+		expect(lift.request(3).ok).toBe(true);
+		advance(16);
+		presenceChannel().emit('floorRevoked');
+		await vi.advanceTimersByTimeAsync(40);
+		expect(world.setUpperAllowed).toHaveBeenLastCalledWith(false);
+		expect(world.goFloor).not.toHaveBeenCalled();
+		expect(joins()).toEqual([2]);
+		expect(said()).not.toContain('1F');
+		const live = must(host.querySelector('#floor-live'));
+		expect(live.textContent).toContain('3F');
+		expect(live.textContent).not.toContain('1F');
+		if (fail) {
+			lift.failed();
+			advance(5000);
+			await nextTick();
+			expect(lift.state.to).toBe(1);
+			expect(said()).toContain('1F');
+		}
+		lift.loaded();
+		advance(5000);
+		await nextTick();
+		const arrived = fail ? 1 : 3;
+		expect(lift.state.floor).toBe(arrived);
+		expect(joins()).toEqual([2, arrived]);
+		expect(loadPrefs(vStorage).floor).toBe(arrived);
+		expect(lift.request(2)).toEqual({ ok: false, reason: 'locked' });
+	});
+
 	/** 本物の画面を開く口（中身は Task 28）に、押した道筋を控える物を入れて開く */
 	function mountWithRoute() {
 		const world = mount();
@@ -1679,6 +1792,46 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		expect(mount().setUpperAllowed).toHaveBeenCalledExactlyOnceWith(true);
 	});
 
+	test('書斎のロールがなくても 1F から屋上へ移れる。到着後に階を覚え、扉が開くと庭園の席を出す', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = mount();
+			world.events.emit('bootFrame', frame({ phase: 'done', shown: 1, fade: 1, numeralLit: true }));
+			floorBtn().click();
+			await nextTick();
+			expect(evBtn(2).classList.contains('locked')).toBe(true);
+			expect(evBtn(3).classList.contains('locked')).toBe(false);
+			evBtn(3).click();
+			vi.advanceTimersByTime(320);
+			expect(world.goFloor).toHaveBeenCalledExactlyOnceWith(3);
+			expect(joins()).toEqual([1]);
+			expect(loadPrefs(vStorage).floor).toBe(1);
+			world.events.emit('rideStarted', { to: 3, boot: false });
+			world.events.emit('ringChanged', { floor: 3, ring: [{ uid: 'fire', kind: 'fire' }], index: 0 });
+			world.events.emit('floorArrived', { floor: 3, quiet: false });
+			await nextTick();
+			expect(loadPrefs(vStorage).floor).toBe(3);
+			expect(joins()).toEqual([1, 3]);
+			expect(host.querySelector('#v-hataria-seats')).toBeNull();
+			world.events.emit('rideEnded', {});
+			await nextTick();
+			expect(host.querySelector('#v-hataria-seats')).not.toBeNull();
+			expect(evBtn(3).getAttribute('aria-current')).toBe('true');
+			expect(floorBtn().getAttribute('aria-label')).toContain('3F 屋上 HATARIA');
+			expect(window.document.documentElement.classList.contains('floor-2')).toBe(false);
+			presenceChannel().emit('floorRevoked');
+			await nextTick();
+			expect(world.goFloor).toHaveBeenCalledTimes(1);
+			expect(joins()).toEqual([1, 3]);
+			world.events.emit('floorArrived', { floor: 1, quiet: false });
+			await nextTick();
+			expect(host.querySelector('#v-hataria-seats')).toBeNull();
+			expect(joins()).toEqual([1, 3, 1]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	test('居場所の階は、着いた階に合わせて入り直す', async () => {
 		mocks.me = upper(true);
 		const world = mount();
@@ -1686,9 +1839,12 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		world.events.emit('floorArrived', { floor: 2, quiet: false });
 		await nextTick();
 		expect(joins()).toEqual([1, 2]);
+		world.events.emit('floorArrived', { floor: 3, quiet: false });
+		await nextTick();
+		expect(window.document.documentElement.classList.contains('floor-2')).toBe(false);
 		world.events.emit('floorArrived', { floor: 1, quiet: false });
 		await nextTick();
-		expect(joins()).toEqual([1, 2, 1]);
+		expect(joins()).toEqual([1, 2, 3, 1]);
 	});
 
 	test('floorRevoked を受けると「ロールが外れたため、1F ラウンジに戻ります」を出し、2F に入れないことにして goFloor(1)。居場所は 1F で入り直す', async () => {
@@ -1733,7 +1889,32 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		world.events.emit('floorArrived', { floor: 2, quiet: false });
 		await nextTick();
 		expect(evBtn(2).classList.contains('here')).toBe(true);
-		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(50deg)');
+		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(0deg)');
+	});
+
+	test.each([true, false])('3F の起動失敗で 1F に入室しても保存値は残し、起動後にだけ再試行を案内する（扉 %s）', async doors => {
+		const key = 'hataUiV:campfire-mock:prefs';
+		window.localStorage.setItem(key, JSON.stringify({ ...DEFAULT_PREFS, floor: 3 }));
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		world.events.emit('floorArrived', { floor: 1, quiet: true, failedBootFloor: 3 });
+		await nextTick();
+		expect(joins()).toEqual([3, 1]);
+		expect(expanded(floorBtn())).toBe('false');
+		expect(host.querySelector('#v-scene')?.getAttribute('aria-label')).toBe('焚き火のあるバルコニーの景色');
+		if (doors) world.events.emit('rideStarted', { to: 1, boot: true });
+		world.events.emit('bootFrame', frame({ phase: 'done', shown: 1, floor: 1 }));
+		await nextTick();
+		if (doors) {
+			expect(expanded(floorBtn())).toBe('false');
+			world.events.emit('rideEnded', {});
+		}
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('true');
+		expect(evMsg().textContent).toContain('HATARIAを読み込めませんでした');
+		expect(JSON.parse(window.localStorage.getItem(key)!).floor).toBe(3);
+		evBtn(3).click();
+		await vi.waitFor(() => expect(world.goFloor).toHaveBeenCalledExactlyOnceWith(3));
 	});
 
 	test('読み込めずに戻ったら（floorFailed）、扉が開き切ってから操作盤を開いて知らせる（次の移動では出さない）', async () => {
@@ -2052,6 +2233,16 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 		world.events.emit('floorArrived', { floor: 2, quiet: false });
 		await flush(40);
 		expect(live().textContent).toBe(announceArrive(2));
+	});
+
+	test('3F への移動と到着は屋上の名前を読み上げる', async () => {
+		const world = mount();
+		world.events.emit('rideStarted', { to: 3, boot: false });
+		await flush(40);
+		expect(live().textContent).toBe('3F 屋上 HATARIAへ移動しています');
+		world.events.emit('floorArrived', { floor: 3, quiet: false });
+		await flush(40);
+		expect(live().textContent).toBe('3F 屋上 HATARIAに着きました');
 	});
 
 	test('景色へ渡す字（labels）：日本語の設定では、景色の板の名前と臨時のページの × の名前が今のまま', async () => {
@@ -2516,6 +2707,28 @@ describe('⋯ の設定の板（VMenu と、保存・景色・人の集まりの
 		await nextTick();
 		await nextTick();
 		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
+	});
+
+	test('屋上の読み込みに失敗しても、元の階と投稿設定が残り、次の移動で屋上にも引き継ぐ', async () => {
+		const world = mount();
+		await openMenu();
+		pick('焚き火から湧く投稿', 'ソーシャル');
+		await nextTick();
+		menuBtn().click();
+		await nextTick();
+		world.events.emit('rideStarted', { to: 3, boot: false });
+		world.events.emit('floorFailed', { floor: 3, from: 1 });
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(loadPrefs(vStorage)).toMatchObject({ floor: 1, capsuleTimeline: 'social' });
+		expect(host.querySelector('#elevator-panel .ev-locked span')?.textContent).toBe(failText(1, 3));
+		world.events.emit('rideStarted', { to: 3, boot: false });
+		world.events.emit('floorArrived', { floor: 3, quiet: false });
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		await openMenu();
+		expect(band('水面から浮かぶ投稿').querySelector('[aria-pressed="true"]')?.textContent).toBe('ソーシャル');
+		expect(loadPrefs(vStorage)).toMatchObject({ floor: 3, capsuleTimeline: 'social' });
 	});
 
 	test('時間と天気を選ぶと、端末に覚えて、景色に setPrefs で渡す（時間の字は景色の timeMoving）', async () => {
@@ -3247,12 +3460,22 @@ describe('お知らせの帯とダイアログ', () => {
 		expect(tip().hidden).toBe(true);
 		const check = dialog(world)!.querySelector<HTMLButtonElement>(':scope > button.ann-check')!;
 		expect(check.getAttribute('aria-label')).toBe('読みました');
-		check.click();
-		await settle();
+		vi.useFakeTimers();
+		try {
+			check.click();
+			await vi.advanceTimersByTimeAsync(10);
+			frames(world, 3500);
+			await nextTick();
+			// 「読みました」の知らせと、閉じているお知らせの上には案内を重ねない。
+			expect(tip().hidden).toBe(true);
+			await vi.advanceTimersByTimeAsync(3000);
+		} finally {
+			vi.useRealTimers();
+		}
 		expect(mocks.api).toHaveBeenCalledWith('i/read-announcement', { announcementId: 'd1' });
 		// 全部読んだので、右上にお知らせを出す
 		expect(cluster().classList.contains('ann')).toBe(true);
-		frames(world, 3500);
+		frames(world, 2600);
 		await nextTick();
 		expect(world.shatter).toHaveBeenCalledTimes(1);
 		expect(dialog(world)).toBeNull();
@@ -3347,7 +3570,7 @@ describe('焚き火の選び板とはじめての案内（VFirePicker と data/f
 		await flush();
 	};
 	const pressOn = (target: EventTarget) => target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	const startWith = (capsuleTimeline: string) => window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, capsuleTimeline }));
+	const startWith = (capsuleTimeline: string) => window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 1, capsuleTimeline }));
 
 	test('選び板・吹き出し・案内・輪は #v-chrome の直下（なぞりの案内のあと）', () => {
 		mount();
@@ -3707,6 +3930,431 @@ describe('景色の軽い押しでまわりを隠す（chrome/chrome-hide.ts の
 		world.events.emit('sceneTap', { light });
 	};
 
+	async function mountGarden() {
+		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 3 }));
+		const world = mount();
+		presenceChannel().emit('room', { roomId: 'r', floor: 3, members: [user('me'), user('a', { name: 'Ann' })] });
+		world.events.emit('bootFrame', frame({ floor: 3, phase: 'done', shown: 1, fade: 1, numeralLit: true }));
+		await flush();
+		return world;
+	}
+
+	const tourButton = () => host.querySelector<HTMLButtonElement>('#v-people .chat-tour');
+	const tourTip = () => host.querySelector('#v-tour-tip');
+
+	test.each([true, false])('カプセルを開いている間は自動周回せず、最後の層を閉じて15秒待つ（履歴 %s）', async history => {
+		vi.useFakeTimers();
+		try {
+			const world = await mountGarden();
+			vi.advanceTimersByTime(14_900);
+			escStack.open('capsule', () => escStack.close('capsule'), { history });
+			await flush();
+			vi.advanceTimersByTime(18_000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			escStack.open('card', () => escStack.close('card'));
+			escStack.close('capsule');
+			await flush();
+			vi.advanceTimersByTime(16_000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			escStack.close('card');
+			await flush();
+			vi.advanceTimersByTime(14_999);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+		} finally {
+			escStack.close('card');
+			escStack.close('capsule');
+			vi.useRealTimers();
+		}
+	});
+
+	test('キーでボタンに移ったら読み終えるまで周回せず、フォーカスが外れてから待つ', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = await mountGarden();
+			const button = must(chrome().querySelector<HTMLButtonElement>('button.menu-btn'));
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+			button.focus();
+			await flush();
+			vi.advanceTimersByTime(32_000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			expect(window.document.activeElement).toBe(button);
+			button.blur();
+			vi.advanceTimersByTime(14_999);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('動き軽減の解除前にキーでメニューに移っていたら、解除後もフォーカスを奪わない', async () => {
+		vi.useFakeTimers();
+		const saved = Object.getOwnPropertyDescriptor(prefer.r, 'animation');
+		const animation = ref(false);
+		prefer.r.animation = animation;
+		try {
+			const world = await mountGarden();
+			const button = must(chrome().querySelector<HTMLButtonElement>('button.menu-btn'));
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+			button.focus();
+			animation.value = true;
+			await flush();
+			vi.advanceTimersByTime(15_001);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			expect(window.document.activeElement).toBe(button);
+			button.blur();
+			vi.advanceTimersByTime(15_001);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+		} finally {
+			if (saved) Object.defineProperty(prefer.r, 'animation', saved);
+			else Reflect.deleteProperty(prefer.r, 'animation');
+			vi.useRealTimers();
+		}
+	});
+
+	test.each(['戻す', '無効', '別の操作中'])('自動周回からEscで戻るときのフォーカス（%s）', async state => {
+		vi.useFakeTimers();
+		try {
+			const world = await mountGarden();
+			const button = must(chrome().querySelector<HTMLButtonElement>('button.menu-btn'));
+			button.focus();
+			vi.advanceTimersByTime(15_001);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			world.events.emit('viewingChanged', { active: true });
+			await flush();
+			const shield = must(part<HTMLButtonElement>(host, 'viewShield'));
+			expect(window.document.activeElement).toBe(shield);
+			shield.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+			expect(world.setViewing).toHaveBeenLastCalledWith(false);
+			if (state === '無効') button.setAttribute('inert', '');
+			if (state === '別の操作中') must(tourButton()).focus();
+			world.events.emit('viewingChanged', { active: false });
+			await flush();
+			expect(window.document.activeElement).toBe(state === '戻す' ? button : state === '無効' ? window.document.body : tourButton());
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('アプリの動き軽減を起動時と変更時に景色へ渡す。双眼鏡は使え、自動周回は解除から15秒待つ', async () => {
+		vi.useFakeTimers();
+		const saved = Object.getOwnPropertyDescriptor(prefer.r, 'animation');
+		const animation = ref(false);
+		prefer.r.animation = animation;
+		try {
+			const world = await mountGarden();
+			expect(world.start.mock.calls[0][0].reduceMotion).toBe(true);
+			vi.advanceTimersByTime(30_100);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			must(tourButton()).click();
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			world.events.emit('viewingChanged', { active: true });
+			await flush();
+			world.events.emit('viewingChanged', { active: false, capture: true });
+			await flush();
+			expect(window.document.activeElement).toBe(tourButton());
+			world.setViewing.mockClear();
+			animation.value = true;
+			await flush();
+			expect(world.setReduceMotion).toHaveBeenLastCalledWith(false);
+			vi.advanceTimersByTime(14_999);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			world.events.emit('viewingChanged', { active: true });
+			await flush();
+			animation.value = false;
+			await flush();
+			expect(world.setReduceMotion).toHaveBeenLastCalledWith(true);
+			expect(world.setViewing).toHaveBeenLastCalledWith(false);
+			world.events.emit('viewingChanged', { active: false });
+			await flush();
+			vi.advanceTimersByTime(30_000);
+			expect(world.setViewing).toHaveBeenCalledTimes(2);
+		} finally {
+			if (saved) Object.defineProperty(prefer.r, 'animation', saved);
+			else Reflect.deleteProperty(prefer.r, 'animation');
+			vi.useRealTimers();
+		}
+	});
+
+	test('OSとアプリのいずれかで動きを減らす間は自動周回を止める。破棄時は変更の監視を外す', async () => {
+		vi.useFakeTimers();
+		const saved = Object.getOwnPropertyDescriptor(prefer.r, 'animation');
+		const animation = ref(true);
+		prefer.r.animation = animation;
+		const original = window.matchMedia.bind(window);
+		const motion = '(prefers-reduced-motion: reduce)';
+		const query = original(motion);
+		const media = vi.spyOn(window, 'matchMedia').mockImplementation(q => q === motion ? query : original(q));
+		try {
+			const world = await mountGarden();
+			expect(world.start.mock.calls[0][0].reduceMotion).toBe(false);
+			const change = (matches: boolean) => {
+				Object.defineProperty(query, 'matches', { configurable: true, value: matches });
+				query.dispatchEvent(new Event('change'));
+			};
+			vi.advanceTimersByTime(14_000);
+			change(true);
+			await flush();
+			expect(world.setReduceMotion).toHaveBeenLastCalledWith(true);
+			vi.advanceTimersByTime(30_000);
+			animation.value = false;
+			change(false);
+			await flush();
+			vi.advanceTimersByTime(30_000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			animation.value = true;
+			await flush();
+			vi.advanceTimersByTime(15_000);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			expect(world.setReduceMotion.mock.calls).toEqual([[true], [false]]);
+			unmount();
+			change(true);
+			await flush();
+			expect(world.setReduceMotion).toHaveBeenCalledTimes(2);
+		} finally {
+			media.mockRestore();
+			if (saved) Object.defineProperty(prefer.r, 'animation', saved);
+			else Reflect.deleteProperty(prefer.r, 'animation');
+			vi.useRealTimers();
+		}
+	});
+
+	const gardenTime = (world: FakeWorld, ms: number, onFire = 1) => {
+		for (let t = 0; t < ms; t += 100) {
+			world.events.emit('frame', { dt: 100, floor: 3, onFire, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
+		}
+	};
+
+	test('初回は共通のポップアップと扉を待ち、双眼鏡を見せてからスワイプを案内する。次回は繰り返さない', async () => {
+		const world = await mountGarden();
+		const swipe = () => must(host.querySelector<HTMLElement>('.swipe-tip'));
+		expect(tourButton()?.getAttribute('aria-label')).toBe('街を眺める');
+		expect(tourButton()?.querySelector('.ti-binoculars')).not.toBeNull();
+		popups.value.push({ id: 1, component: {}, props: {}, events: {} });
+		try {
+			gardenTime(world, 9000);
+			await flush();
+			expect(tourTip()).toBeNull();
+			expect(swipe().hidden).toBe(true);
+		} finally {
+			popups.value.splice(0);
+		}
+		gardenTime(world, 2000);
+		world.events.emit('rideStarted', { to: 3, boot: true });
+		gardenTime(world, 9000);
+		world.events.emit('rideEnded', {});
+		gardenTime(world, 2100);
+		await flush();
+		expect(tourTip()).toBeNull();
+		gardenTime(world, 100);
+		await flush();
+		expect(tourTip()?.textContent).toContain('双眼鏡をタップすると');
+		expect(tourButton()?.getAttribute('aria-describedby')).toBe('v-tour-tip');
+		gardenTime(world, 6000);
+		await flush();
+		expect(swipe().hidden).toBe(true);
+		must(host.querySelector<HTMLButtonElement>('.tour-tip button')).click();
+		await flush();
+		expect(tourTip()).toBeNull();
+		expect(window.document.activeElement).toBe(tourButton());
+		gardenTime(world, 2600);
+		await flush();
+		expect(swipe().hidden).toBe(false);
+		expect(swipe().querySelector('.ti-plant-2')).not.toBeNull();
+		expect(swipe().querySelector('.ti-campfire')).toBeNull();
+		unmount();
+		host.remove();
+		const again = await mountGarden();
+		gardenTime(again, 3000);
+		await flush();
+		expect(tourTip()).toBeNull();
+		expect(swipe().hidden).toBe(false);
+	});
+
+	test('手動でも投稿欄の双眼鏡で周回し、閉じると同じボタンへ戻る。投稿も案内も出さない', async () => {
+		vStorage.setItem('campfire-mock:prefs', '{"floor":3,"roofTour":"manual"}');
+		const world = mount();
+		world.events.emit('bootFrame', frame({ floor: 3, phase: 'done', shown: 1, fade: 1, numeralLit: true }));
+		await flush();
+		const button = must(tourButton());
+		button.focus();
+		button.click();
+		await flush();
+		expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+		expect(host.querySelector('.chat.collapsed')).not.toBeNull();
+		expect(vStorage.getItem('campfire-mock:tour-tip')).toBe('seen');
+		world.events.emit('viewingChanged', { active: true });
+		await flush();
+		must(host.querySelector<HTMLButtonElement>('button[aria-label="空中庭園へ戻る"]')).click();
+		expect(world.setViewing).toHaveBeenLastCalledWith(false);
+		world.events.emit('viewingChanged', { active: false });
+		await flush();
+		expect(window.document.activeElement).toBe(button);
+		gardenTime(world, 2300);
+		await flush();
+		expect(tourTip()).toBeNull();
+		expect(loadPrefs(vStorage).roofTour).toBe('manual');
+		world.events.emit('floorArrived', { floor: 1, quiet: false });
+		await flush();
+		expect(tourButton()).toBeNull();
+		expect(scene().getAttribute('aria-label')).toBe('焚き火のあるバルコニーの景色');
+	});
+
+	test('双眼鏡を隠したり別ページを開いたりしている間は既読にしない。表示中は自動周回も待つ', async () => {
+		vi.useFakeTimers();
+		try {
+			vStorage.setItem('campfire-mock:swipe-tip', 'seen');
+			const world = await mountGarden();
+			must(host.querySelector<HTMLButtonElement>('.chat-hide')).click();
+			await flush();
+			gardenTime(world, 7000);
+			expect(vStorage.getItem('campfire-mock:tour-tip')).toBeNull();
+			must(host.querySelector<HTMLButtonElement>('.chat-show')).click();
+			await flush();
+			gardenTime(world, 3000, 0);
+			gardenTime(world, 2300);
+			await flush();
+			expect(tourTip()).not.toBeNull();
+			vi.advanceTimersByTime(16000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			gardenTime(world, 8500);
+			await flush();
+			expect(tourTip()).toBeNull();
+			vi.advanceTimersByTime(15000);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('HATARIA の席は顔や名前を押しても開かず、ⓘ からその人のカードを開く', async () => {
+		const world = await mountGarden();
+		expect(scene().getAttribute('aria-label')).toBe('HATARIAの空中庭園の景色');
+		world.events.emit('frame', { dt: 16, floor: 3, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
+		expect(world.seatAnchor).toHaveBeenCalledWith('a');
+		const seats = must(host.querySelector('#v-hataria-seats'));
+		const card = () => host.querySelector('#v-cards .person-card');
+		must(seats.querySelector('canvas')).click();
+		must(seats.querySelector('span')).click();
+		await flush();
+		expect(card()).toBeNull();
+		expect(world.setViewing).not.toHaveBeenCalled();
+		must(seats.querySelector('button')).click();
+		await flush();
+		expect(card()?.getAttribute('aria-label')).toBe('Ann のカード');
+	});
+
+	test('初回のスワイプ案内を放置しても、案内が出てから15秒待って周回する。案内を操作中は待つ', async () => {
+		vi.useFakeTimers();
+		try {
+			vStorage.setItem('campfire-mock:tour-tip', 'seen');
+			const world = await mountGarden();
+			vi.advanceTimersByTime(12000);
+			gardenTime(world, 2600);
+			await flush();
+			const close = must(host.querySelector<HTMLButtonElement>('.swipe-tip-close'));
+			expect(must(host.querySelector<HTMLElement>('.swipe-tip')).hidden).toBe(false);
+			vi.advanceTimersByTime(14999);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			close.focus();
+			vi.advanceTimersByTime(15000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			expect(vStorage.getItem('campfire-mock:swipe-tip')).toBeNull();
+			tourButton()?.focus();
+			vi.advanceTimersByTime(14999);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			expect(vStorage.getItem('campfire-mock:swipe-tip')).toBe('seen');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('屋上は操作が15秒途切れると周回し、鑑賞中は二重に開始しない', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = await mountGarden();
+			vi.advanceTimersByTime(12_000);
+			window.dispatchEvent(new Event('pointermove'));
+			vi.advanceTimersByTime(14_999);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			world.events.emit('viewingChanged', { active: true });
+			await flush();
+			vi.advanceTimersByTime(30_000);
+			expect(world.setViewing).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('屋上のメニューと手動設定は自動周回を止め、背景を押す操作は残す', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = await mountGarden();
+			const menu = must(chrome().querySelector<HTMLButtonElement>('button.menu-btn'));
+			menu.click();
+			await flush();
+			vi.advanceTimersByTime(16_000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			must(chrome().querySelector<HTMLButtonElement>('.mn-band[aria-label="屋上の周回"] button:last-child')).click();
+			menu.click();
+			await flush();
+			expect(loadPrefs(vStorage).roofTour).toBe('manual');
+			vi.advanceTimersByTime(32_000);
+			expect(world.setViewing).not.toHaveBeenCalled();
+			chrome().classList.remove('idle');
+			tapScene(world);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('HATARIA の背景を軽く押すと鑑賞に入り、帰還の 500ms は連打しても元の席へ戻れる', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = await mountGarden();
+			tapScene(world, false);
+			chrome().classList.add('idle');
+			tapScene(world);
+			chrome().classList.remove('idle');
+			expect(world.setViewing).not.toHaveBeenCalled();
+			tapScene(world);
+			expect(world.setViewing).toHaveBeenCalledExactlyOnceWith(true);
+			expect(hidden()).toBe(false);
+			world.events.emit('viewingChanged', { active: true });
+			await flush();
+			const shield = must(part<HTMLButtonElement>(host, 'viewShield'));
+			expect(window.document.activeElement).toBe(shield);
+			expect(host.querySelector('#v-hataria-seats')).toBeNull();
+			const drawImage = vi.fn();
+			Object.defineProperty(must(shield.querySelector('canvas')), 'getContext', { value: () => ({ drawImage }) });
+			shield.click();
+			expect(world.setViewing).toHaveBeenLastCalledWith(false);
+			world.events.emit('viewingChanged', { active: false, capture: true });
+			expect(drawImage).toHaveBeenCalledExactlyOnceWith(scene(), 0, 0);
+			await vi.advanceTimersByTimeAsync(499);
+			expect(part(host, 'viewShield')).toBe(shield);
+			shield.click();
+			shield.click();
+			expect(world.setViewing.mock.calls.filter(([on]) => on)).toHaveLength(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(part(host, 'viewShield')).toBeNull();
+			expect(host.querySelector('#v-hataria-seats button')?.getAttribute('aria-label')).toBe('Ann のカード');
+			expect(presenceChannel().sent.filter(([type]) => type === 'join')).toHaveLength(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	test('軽い押しの sceneTap で html に chrome-hidden が付き、どこかを押すかキーで外れる。軽くない押しでは隠さない', async () => {
 		const world = mount();
 		tapScene(world, false);
@@ -3956,5 +4604,112 @@ describe('調べる板（VDebug。開発のとき＝_DEV_ だけ、?debug=1 で�
 		expect(window.localStorage.getItem('hataUiV:hatabonfire-low-spec')).toBeNull();
 		// 窓の外（調べる板も）は押せない
 		expect(panel()!.inert).toBe(true);
+	});
+});
+
+describe('設定の画面との口（data/live.ts の liveV）', () => {
+	const KEY = 'hataUiV:campfire-mock:prefs';
+	const store = (value: unknown) => window.localStorage.setItem(KEY, JSON.stringify(value));
+	const liveNow = () => must(liveV.value);
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'home', kind: 'home' }, { uid: 'todo', kind: 'todo' }];
+
+	test('開いている間だけ置く。外れたら null に戻す', () => {
+		expect(liveV.value).toBeNull();
+		mount();
+		expect(liveV.value).not.toBeNull();
+		unmount();
+		expect(liveV.value).toBeNull();
+	});
+
+	test('先に外れる古い画面は、あとから開いた画面の口を消さない', () => {
+		mount();
+		const old = must(app);
+		const oldHost = host;
+		mount();
+		const current = liveV.value;
+		old.unmount();
+		oldHost.remove();
+		expect(liveV.value).toBe(current);
+	});
+
+	test('ほかのタブで変えた値を、天気だけの変更で消さない。止めていない間の時刻も、保存されている物を残す', async () => {
+		const world = mount();
+		store({ ...DEFAULT_PREFS, volume: 0.3, time: { mode: 'fixed', hour: 6 } });
+		liveNow().apply({ weather: 'rainLight' });
+		expect(loadPrefs(vStorage)).toEqual({ ...DEFAULT_PREFS, volume: 0.3, time: { mode: 'fixed', hour: 6 }, weather: 'rainLight' });
+		expect(world.setPrefs).toHaveBeenCalledTimes(1);
+		liveNow().apply({ time: { mode: 'cycle', hour: 21 } });
+		expect(loadPrefs(vStorage).time).toEqual({ mode: 'cycle', hour: 6 });
+		liveNow().apply({ time: { mode: 'fixed', hour: 21 } });
+		expect(loadPrefs(vStorage).time).toEqual({ mode: 'fixed', hour: 21 });
+	});
+
+	test.each([
+		['何も無い', null],
+		['前の版のお気に入りだけ', { favorites: ['a', 'b'], sound: false }],
+		['壊れた値が混じる', { volume: 9, weather: 'fog', time: { mode: 'x', hour: 99 }, pages: 'x', extra: 1, floor: 2 }],
+	])('1 つ変えたあとの保存は、画面の値を丸ごと書いていたときと同じ（%s）', (_, value) => {
+		if (value != null) store(value);
+		else window.localStorage.removeItem(KEY);
+		const before = loadPrefs(vStorage);
+		mount();
+		// 起動だけでは書かない
+		expect(window.localStorage.getItem(KEY)).toBe(value == null ? null : JSON.stringify(value));
+		liveNow().apply({ olive: 'off' });
+		expect(JSON.parse(window.localStorage.getItem(KEY)!)).toEqual({ ...before, olive: 'off' });
+	});
+
+	test('保存できなくても投げず、画面では使い続ける。保存できるようになったら、その分も書く', () => {
+		const world = mount();
+		const set = vi.spyOn(vStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+		try {
+			expect(() => liveNow().apply({ hatakyu: false })).not.toThrow();
+		} finally {
+			set.mockRestore();
+		}
+		expect(liveNow().prefs.hatakyu).toBe(false);
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ hatakyu: false }));
+		expect(loadPrefs(vStorage).hatakyu).toBe(true);
+		liveNow().apply({ olive: 'off' });
+		expect(loadPrefs(vStorage)).toMatchObject({ hatakyu: false, olive: 'off' });
+	});
+
+	test('音・音量・タイムライン・画質・姿は、メニューと同じ口へ渡る', async () => {
+		const world = mount();
+		liveNow().apply({ volume: 0.3 });
+		expect(world.setSound).toHaveBeenLastCalledWith(true, 0.3);
+		liveNow().apply({ sound: false });
+		expect(world.setSound).toHaveBeenLastCalledWith(false, 0.3);
+		expect(loadPrefs(vStorage)).toMatchObject({ sound: false, volume: 0.3 });
+		liveNow().apply({ capsuleTimeline: 'social' });
+		await nextTick();
+		expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith('social');
+		expect(loadPrefs(vStorage).capsuleTimeline).toBe('social');
+		expect(world.setPrefs).not.toHaveBeenCalled();
+		liveNow().setQuality({ tier: 'low', custom: null });
+		expect(world.setQuality).toHaveBeenLastCalledWith({ tier: 'low', custom: null });
+		expect(liveNow().quality.value).toBeNull();
+		const state = qualityFor(null, 'medium') as VQualityState;
+		world.events.emit('qualityChanged', { state });
+		expect(liveNow().quality.value).toEqual(state);
+		liveNow().hidden.value = true;
+		await vi.waitFor(() => expect(presenceChannel().sent.filter(([type]) => type === 'join').at(-1)?.[1]).toMatchObject({ hidden: true }));
+	});
+
+	test('今の階の輪を替えると、臨時のページを残し、見ていたページが消えたら焚き火へ回る', () => {
+		const world = mount();
+		const temp: VRingEntry = { uid: 'tmp-1', kind: 'app', app: 'x', temp: true, from: 'home' };
+		world.events.emit('ringChanged', { floor: 1, ring: [RING[0], RING[1], temp, RING[2]], index: 3 });
+		liveNow().apply({ pages: [RING[0], RING[1]] });
+		expect(world.setRing).toHaveBeenLastCalledWith(1, [RING[0], RING[1], temp]);
+		expect(loadPrefs(vStorage).pages).toEqual([RING[0], RING[1]]);
+		expect(world.goToPage).toHaveBeenLastCalledWith('fire');
+		world.goToPage.mockClear();
+		// ほかの階の輪は、今のページに触らない
+		const upper = [{ uid: 'study', kind: 'study' }, { uid: 'cal', kind: 'cal' }];
+		liveNow().apply({ pagesUpper: upper });
+		expect(world.setRing).toHaveBeenLastCalledWith(2, upper);
+		expect(loadPrefs(vStorage)).toMatchObject({ pages: [RING[0], RING[1]], pagesUpper: upper });
+		expect(world.goToPage).not.toHaveBeenCalled();
 	});
 });

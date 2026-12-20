@@ -19,10 +19,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.option"
 			:aria-checked="i === selected"
 			:tabindex="i === tabStop ? 0 : -1"
-			:disabled="disabled"
+			:disabled="disabled || locks[i] != null"
 			@click="choose(i)"
 		>
-			<i :class="choice.icon" aria-hidden="true"></i><span>{{ choice.label }}</span>
+			<i :class="choice.icon" aria-hidden="true"></i><span><span>{{ choice.label }}</span><small v-if="locks[i] != null" :class="$style.lock" data-set-lock>{{ locks[i] }}</small></span>
 		</button>
 	</div>
 </SetRowTools>
@@ -42,7 +42,7 @@ const props = defineProps<{
 	map?: Record<string, unknown>;
 }>();
 
-const { options: choices, selected, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def, () => props.options.flatMap(({ value, icon }) => {
+const { options: choices, selected, locks, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def, () => props.options.flatMap(({ value, icon }) => {
 	if (props.map != null && !Object.hasOwn(props.map, value)) return [];
 	const saved = props.map == null ? value : props.map[value];
 	const option = props.def.options?.find(o => o.value === saved);
@@ -125,7 +125,15 @@ const { options: choices, selected, tabStop, disabled, choose, onKeydown } = use
 
 	&[aria-checked="true"] {
 		color: var(--hl-on-accent);
+
+		.lock {
+			color: inherit;
+		}
 	}
+}
+
+.lock {
+	@include hub.lock;
 }
 
 // 名前の下に、選択肢を幅いっぱいに置く

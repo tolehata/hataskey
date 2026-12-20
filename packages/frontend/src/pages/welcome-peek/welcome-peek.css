@@ -77,8 +77,8 @@
 	flex-direction: column;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	scrollbar-width: thin;
-	scrollbar-gutter: stable;
+	/* 長い説明を開いて縦に余るときもスクロールはできるが、スクロールバーは見栄えが悪いので出さない */
+	scrollbar-width: none;
 	padding: 20px 0 20px 24px;
 	transition: transform 560ms cubic-bezier(.22, 1, .36, 1), opacity 380ms ease;
 }
@@ -176,8 +176,11 @@ button:disabled { opacity: .5; cursor: not-allowed !important; }
 .peek-mobile-bottom-rail .peek-stat { gap: 2px; padding-block: 6px; }
 [data-motion="false"] :deep(*) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 /* Keep enlarged text, landscape phones and long server descriptions reachable. */
-.peek-mobile-rail { max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; }
-.peek-mobile-bottom-rail { max-height: calc(100% - var(--peek-mobile-rail-bottom) - max(12px, env(safe-area-inset-top))); }
+.peek-mobile-rail { max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; scrollbar-width: none; }
+.peek-desktop-sidebar::-webkit-scrollbar,
+.peek-mobile-rail::-webkit-scrollbar { display: none; }
+/* 下の板は、上の帯（上端から max(12px, 安全域) に置いた高さ 60px の帯）の 8px 下までに収める。長い説明を開いても帯の下に頭が隠れず、板の中をスクロールして読める */
+.peek-mobile-bottom-rail { max-height: calc(100% - var(--peek-mobile-rail-bottom) - max(12px, env(safe-area-inset-top)) - 60px - 8px); }
 @container welcome-peek (max-width: 370px) {
 	.peek-mobile-rail :deep(button) { min-width: 36px; }
 	.peek-mobile-rail:not(.peek-mobile-bottom-rail) > div:first-child > div:last-child > button { width: 36px !important; }

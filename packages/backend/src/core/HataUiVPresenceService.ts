@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// Hataskey UI V で「同じ火を囲む人」の居場所を持つサービス（設計 6.7.2〜6.7.4）。
-// - 集まりは階ごと。定員は rooms.ts（1F 7 人・2F 9 人）。ブロックの関係がある人どうしは同じ集まりに入れない。
+// Hataskey UI V で一緒にいる人の居場所を持つサービス（設計 6.7.2〜6.7.4）。
+// - 集まりは階ごと。定員は rooms.ts（1F・3F は 7 人、2F は 9 人）。ブロックの関係がある人どうしは同じ集まりに入れない。
 // - 同じ人の画面が複数あるとき、ほかの人に見える居場所は 1 つ。最後に join した画面が勝ち、それより前の画面は見るだけになる。
 //   勝っている画面を閉じたら、残った画面のうち一番新しい画面の居場所に移る。全部を閉じたら退室。
 // - 姿を見せない画面は、座るときと同じ決まりで集まりを選んで見るが、席は取らない。
@@ -234,7 +234,7 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 		if (user.isSuspended || user.isDeleted) throw new UiVJoinDeniedError(user.id);
 
 		const revoked = req.floor === 2 && !(await this.roleService.getUserPolicies(user.id)).canUseHatabonfireUpperFloor;
-		const floor: UiVFloor = req.floor === 2 && !revoked ? 2 : 1;
+		const floor: UiVFloor = req.floor === 3 ? 3 : req.floor === 2 && !revoked ? 2 : 1;
 		const hidden = req.hidden;
 		const isBlockedPair = await this.blockedPairOf(user.id);
 		// 席に着いた知らせに載せる形は、ロックの外で先に作っておく
@@ -275,14 +275,14 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 	}
 
 	/**
-	 * 手を振る。居場所を決めている画面で、1F の席に座っているときだけ振れる。
+	 * 手を振る。居場所を決めている画面で、1F か 3F の席に着いているときだけ振れる。
 	 * 2F・姿を見せない画面・見るだけの画面・前に振ってから 4 秒の内は、捨てて false。
 	 */
 	@bindThis
 	public async wave(userId: string, connId: string): Promise<boolean> {
 		const sessions = await this.store.listSessions(userId);
 		const session = sessions.find(s => s.connId === connId);
-		if (session == null || session.hidden || session.floor !== 1) return false;
+		if (session == null || session.hidden || (session.floor !== 1 && session.floor !== 3)) return false;
 		if (sessions.some(s => s.order > session.order)) return false;
 		const room = await this.store.getRoom(session.roomId);
 		if (room == null || !room.members.includes(userId)) return false;

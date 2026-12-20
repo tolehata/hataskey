@@ -3,7 +3,38 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { EmailBrand, EmailDocument } from './render-hataskey-email.js';
+import { PHRASE } from './render-hataskey-email.js';
+import type { DigestItem, EmailBrand, EmailDocument } from './render-hataskey-email.js';
+import type { NotificationEmailType } from '@/misc/notification-email-digest.js';
+
+/** まとめの 1 行に添える投稿の冒頭。切り詰めと伏せ方は unread-digest-items.ts が済ませている */
+export type UnreadDigestExcerpt = { kind: 'text'; text: string } | { kind: 'cw'; text: string } | { kind: 'direct' } | { kind: 'group'; name: string };
+export type UnreadDigestItem = { avatarUrl?: string; name: string; account: string; createdAt: number; excerpt?: UnreadDigestExcerpt };
+/** items は新しい順 */
+export type UnreadDigestSection = { type: NotificationEmailType; count: number; items: UnreadDigestItem[] };
+
+const DIGEST_LABELS: Record<NotificationEmailType, [string, string]> = {
+	mention: ['メンション', 'Mentions'],
+	reply: ['返信', 'Replies'],
+	quote: ['引用', 'Quotes'],
+	follow: ['フォロー', 'New followers'],
+	receiveFollowRequest: ['フォロー申請', 'Follow requests'],
+	groupInvited: ['グループへの招待', 'Group invitations'],
+};
+
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 日本時間（UTC+9 固定）の各部分。夏時間が無いので足し算でよい */
+function jstParts(ms: number) {
+	const d = new Date(ms + 9 * 60 * 60 * 1000);
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), hm: `${d.getUTCHours()}:${pad(d.getUTCMinutes())}` };
+}
+
+function jstDateTime(ms: number, lang: 'ja' | 'en'): string {
+	const p = jstParts(ms);
+	return lang === 'ja' ? `${p.m + 1}月${p.d}日 ${p.hm}` : `${EN_MONTHS[p.m]} ${p.d}, ${p.hm}`;
+}
 
 /** Structured content only: no sender, tokens, eligibility checks, or side effects. */
 export type HataskeyEmailInput =
@@ -15,6 +46,7 @@ export type HataskeyEmailInput =
 	| { kind: 'moderator-inactive'; remaining: number; unit: 'days' | 'hours' }
 	| { kind: 'invitation-only' | 'public-note-disabled'; inactiveDays: number }
 	| { kind: 'admin-message'; subject: string; text: string }
+	| { kind: 'unread-digest'; since: number; slot: number; sections: UnreadDigestSection[] }
 	| { kind: 'follow' | 'follow-request'; displayName: string; account: string; profileUrl: string };
 
 export type HataskeyEmailKind = HataskeyEmailInput['kind'];
@@ -141,6 +173,60 @@ export function createHataskeyEmail(input: HataskeyEmailInput, brand: EmailBrand
 				subject: input.subject, category: t('サーバーからのお便り', 'FROM YOUR SERVER'), title: input.subject,
 				preheader: t(`${brand.name}からのメッセージです。`, `A message from ${brand.name}.`), intro: [input.text], showSettings: false,
 			});
+		case 'unread-digest': {
+			const phrases = (ja: string[], en: string) => lang === 'ja' ? ja.join(PHRASE) : en;
+			const count = (n: number) => t(`${n}件`, String(n));
+			const label = (type: NotificationEmailType) => DIGEST_LABELS[type][lang === 'ja' ? 0 : 1];
+			const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+			const sections = input.sections.filter(section => section.count > 0);
+			const total = sections.reduce((sum, section) => sum + section.count, 0);
+			const since = jstDateTime(input.since, lang);
+			const slotDay = jstParts(input.slot);
+			// 回と同じ日本時間の日付なら時刻だけ、違えば日付も添える
+			const time = (ms: number) => {
+				const p = jstParts(ms);
+				return p.y === slotDay.y && p.m === slotDay.m && p.d === slotDay.d ? p.hm : jstDateTime(ms, lang);
+			};
+			const toDigestItem = (item: UnreadDigestItem): DigestItem => {
+				const excerpt = item.excerpt;
+				const labelAndText = (): Pick<DigestItem, 'text' | 'textLabel'> => {
+					if (!excerpt) return {};
+					switch (excerpt.kind) {
+						case 'text': return { text: excerpt.text };
+						case 'cw': return { textLabel: t('注釈', 'CW'), text: excerpt.text };
+						case 'direct': return { text: t('ダイレクトの投稿です', 'Direct post') };
+						case 'group': return { textLabel: t('グループ', 'Group'), text: excerpt.name };
+					}
+				};
+				return { avatarUrl: item.avatarUrl, name: item.name, account: item.account, time: time(item.createdAt), ...labelAndText() };
+			};
+			const preheader = sections.slice(0, 3).map(section => `${label(section.type)}${t('', ' ')}${count(section.count)}`).join(t('・', ', ')) + (sections.length > 3 ? t(' など', ' and more') : '');
+			return document({
+				subject: t(`${brand.name}の未読の通知（${total}件）`, `[${brand.name}] ${plural(total, 'unread notification')}`),
+				category: t('通知のまとめ', 'NOTIFICATIONS'),
+				title: t(`未読の通知が${total}件あります。`, `You have ${plural(total, 'unread notification')}.`),
+				titleParts: japaneseTitleParts(['未読の通知が', `${total}件あります。`]),
+				preheader,
+				intro: [phrases([`${since}以降に`, '届いた、', 'まだ読んでいない', '通知です。'], `Here are the notifications you received since ${since} that you have not read yet.`)],
+				digest: {
+					summary: sections.map(section => ({ label: label(section.type), count: count(section.count) })),
+					sections: sections.map(section => ({
+						label: label(section.type), count: count(section.count),
+						items: section.items.slice(0, 3).map(toDigestItem),
+						more: section.count > 3 ? t(`ほか${section.count - 3}件`, `${section.count - 3} more`) : undefined,
+					})),
+				},
+				action: { label: t('通知を開く', 'Open notifications'), url: url('/my/notifications') },
+				secondaryAction: { label: t('メールの設定', 'Email settings'), url: url('/settings/email') },
+				notice: {
+					title: t('このメールについて', 'About this email'),
+					text: phrases(
+						['未読の通知が', 'あるときだけ、', '1日3回', 'お送りします。', '時刻は', '8:00・12:00・20:00', '（日本時間）です。', '受け取る種類は、', 'メールの設定で', '変更できます。'],
+						'We send this at 8:00, 12:00 and 20:00 (JST) only when unread notifications have arrived since the last email. You can choose which kinds to receive in your email settings.',
+					),
+				},
+			});
+		}
 		// Reference only: current NotificationService deliberately does not send these.
 		case 'follow':
 		case 'follow-request': {

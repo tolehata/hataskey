@@ -12,8 +12,11 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 -->
 
 <template>
-<div :class="[$style.root, vRootClass]" @pointerdown.capture="onScenePointerDown">
-	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
+<div :class="[$style.root, vRootClass, viewing && $style.viewing]" @pointerdown.capture="onScenePointerDown">
+	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="sceneLabel"></canvas>
+	<button v-if="viewing" ref="viewShield" type="button" :class="$style.viewShield" :aria-label="i18n.ts._hata._uiV.hataria.home" data-swipe-ignore @click.stop="world.setViewing(false)" @keydown.esc.stop="world.setViewing(false)">
+		<canvas ref="viewStill" aria-hidden="true"></canvas>
+	</button>
 	<!-- 板の外の ×（景色が自分で閉じる臨時のページ）は、閉じている途中として覚える（data/ring-edit.ts の createClosingTemps）。
 	     [拡大｜×] のカプセルを上のナビの段に出せる間は、板の外のものを隠す（data-temp-ctrl-up。VPageHost の CSS） -->
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]" :data-temp-ctrl-up="tempCtrlUp || undefined" @click.capture="closingTemps.panelClick"></div>
@@ -30,9 +33,19 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@done="annFlow.done(annCurrent.serial)"
 	/>
 	<!-- 火から立ちのぼる投稿のカプセル（景色の capsuleLayer。札と広げたカードは VCapsules が描き、位置は景色が書く） -->
-	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"><VCapsules :notes="capsuleNotes" :calm="reduceMotion"/></div>
+	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"><VCapsules :hataria="isHataria" :timeline="capsuleTimeline" :notes="capsuleNotes" :calm="reduceMotion"/></div>
 	<!-- 人の層：下の入力バー（中身は本物の投稿欄。#v-people は VInputBar が持つ。モックの #people）。上の段はお知らせの帯 -->
-	<VInputBar v-if="$i" ref="inputBar" :draftHeld="composer.floatingHolds" :annWanted="annWanted" @posted="composer.onPosted">
+	<VInputBar
+		v-if="$i"
+		ref="inputBar"
+		:draftHeld="composer.floatingHolds"
+		:annWanted="annWanted"
+		:hataria="isHataria"
+		:tourTip="tourTip.open.value"
+		@tour="startCityTour"
+		@closeTip="tourTip.finish"
+		@posted="composer.onPosted"
+	>
 		<template #ann><VAnnouncementBanner :items="annBanners" @open="annFlow.open"/></template>
 	</VInputBar>
 	<!-- 景色の上のまわり（#v-chrome は VChrome が持つ。右上の島・カプセル・左上のカプセルの殻のあとに、ほかの部品を口に置く） -->
@@ -46,6 +59,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		:announcementsRead="announcementsRead"
 		:calm="reduceMotion"
 		:booting="!bootDone"
+		:viewing="viewing"
 		:canPost="!!$i"
 		:addOpen="addOpen"
 		@home="onHome"
@@ -67,15 +81,16 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- 左上の島（ガラス・縁・胴）と、カプセルの人の所（札のあと）。一覧は島の胴に描く -->
 		<template #left><VLeftIsland :calm="reduceMotion"/></template>
 		<template #people>
-			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="rosterFloor" :annHeight="annBarHeight" @wave="onWave" @roster="onRoster" @person="onPersonRow"/>
+			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="floor" :annHeight="annBarHeight" @wave="onWave" @roster="onRoster" @person="onPersonRow"/>
 		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
-		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
+		<VSwipeTip :open="swipeTipOpen" :floor="floor" :still="reduceMotion" @close="endSwipeTip"/>
 		<!-- 臨時のページの [拡大｜×]。上のナビの段に入るときだけここに出す（入らなければ板の外のカプセル） -->
 		<VTempControls :open="onTempPage" :maxed="tempMaxed" @close="onTempControlsClose" @max="onTempControlsMax" @placed="v => tempCtrlUp = v"/>
 		<!-- 焚き火を押すと出る選び板・吹き出し・はじめての案内と輪（状態は data/fire-flow.ts。置き場は毎コマ替わるので、入れ物ごと渡す） -->
 		<VFirePicker
 			ref="firePicker"
+			:floor="floor"
 			:open="fireOpen"
 			:current="fireCurrent"
 			:tipShown="fireTipShown"
@@ -92,12 +107,14 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- ⋯ の設定の板（中身は右上の島の胴に描く） -->
 		<VMenu
 			ref="menu"
+			:floor="floor"
 			:time="prefs.time"
 			:timeMoving="timeMoving"
 			:weather="prefs.weather"
 			:hidden="presenceHidden"
 			:floating="prefs.floating"
 			:hatakyu="prefs.hatakyu"
+			:roofTour="prefs.roofTour"
 			:olive="prefs.olive"
 			:capsuleTimeline="capsuleTimeline"
 			:sound="soundOn"
@@ -108,6 +125,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 			@setHidden="onMenuHidden"
 			@setFloating="on => updatePrefs({ floating: on })"
 			@setHatakyu="on => applyPrefs({ hatakyu: on })"
+			@setRoofTour="mode => updatePrefs({ roofTour: mode })"
 			@setOlive="m => applyPrefs({ olive: m })"
 			@setCapsuleTimeline="onMenuCapsuleTimeline"
 			@setSound="onSound"
@@ -125,7 +143,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<VAddSheet v-if="$i" :open="addOpen" :items="addItemsShown" :focusBack="addFocusBack" :button="chrome?.postButton ?? null" @pick="addFlow.pick" @close="addFlow.close()"/>
 	</VChrome>
 	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身）と人の小さなカード（モックの #cards） -->
-	<VCardsLayer ref="cardsLayer"/>
+	<VHatariaSeats v-if="isHataria && !away && !riding && !viewing && bootDone" :people="firePeople" :calm="reduceMotion" @info="openSeat"/>
+	<VCardsLayer ref="cardsLayer" :hataria="isHataria"/>
 	<!-- 手前の板の層：ほかのページの浮かぶ投稿欄（openComposer・＋）と、ページを並べる画面（モックの #menus） -->
 	<div id="v-menus" :class="[$style.layer, $style.menus]">
 		<VPostForm v-if="$i" ref="postForm" :draftBusyElsewhere="composer.barBusyOn" @posted="composer.onPosted" @closed="composer.onFloatingClosed"/>
@@ -151,9 +170,12 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, re
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
-import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
+import { waitForRoofTour } from './virtual/logic/roof-tour-idle.js';
+import { useTourTip } from './virtual/data/tour-tip.js';
+import { escStack } from './virtual/esc.js';
+import { savePrefs } from './virtual/logic/prefs.js';
 import { customize } from './virtual/logic/quality.js';
-import { startFloor } from './virtual/logic/floors.js';
+import { loadBootPrefs } from './virtual/data/boot-floor.js';
 import { pageLabel } from './virtual/chrome/page-names.js';
 import { announceArrive, announceStart, failText, roleLostText } from './virtual/data/floor-texts.js';
 import { vStorage } from './virtual/data/prefs.js';
@@ -176,7 +198,8 @@ import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
 import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
-import { createClosingTemps, useRingEdit } from './virtual/data/ring-edit.js';
+import { createClosingTemps, ringAfterEdit, useRingEdit } from './virtual/data/ring-edit.js';
+import { createPrefsWriter, liveV } from './virtual/data/live.js';
 import { useAddFlow } from './virtual/data/add-flow.js';
 import { useLowSpecFlow } from './virtual/data/low-spec-flow.js';
 import { useWelcomeGreeting } from './virtual/data/welcome-greeting.js';
@@ -203,6 +226,7 @@ import VNotifyIsland from './virtual/chrome/VNotifyIsland.vue';
 import VNotifySheet from './virtual/chrome/VNotifySheet.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
+import VHatariaSeats from './virtual/chrome/VHatariaSeats.vue';
 import VCardsLayer from './virtual/chrome/VCardsLayer.vue';
 import VInputBar from './virtual/chrome/VInputBar.vue';
 import VPostForm from './virtual/chrome/VPostForm.vue';
@@ -217,6 +241,7 @@ import VAddSheet from './virtual/chrome/VAddSheet.vue';
 import VFocusTimer from './virtual/chrome/VFocusTimer.vue';
 import VLowSpecDialog from './virtual/chrome/VLowSpecDialog.vue';
 import type * as Misskey from 'cherrypick-js';
+import type { LiveV } from './virtual/data/live.js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
@@ -226,6 +251,8 @@ import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 import * as os from '@/os.js';
 import { useStream } from '@/stream.js';
@@ -273,21 +300,20 @@ provideMetadataReceiver((metadataGetter) => {
 provideReactiveMetadata(pageMetadata);
 
 // ── 起動 ──
-/** 端末に覚えたメニューの選択（vStorage）と、始める階。最後にいた階は 2F に入れるロールがあるときだけ 2F（なければ 1F から） */
-function loadBootPrefs(): { prefs: VPrefs; floor: VFloor } {
-	// loadPrefs は normalize 済み（形は VPrefs と同じ。JS の推論が緩いので型だけ合わせる）
-	const prefs = loadPrefs(vStorage) as VPrefs;
-	const upperRole = !!$i?.policies.canUseHatabonfireUpperFloor;
-	return { prefs, floor: startFloor(prefs.floor, { upperRole }) };
-}
-
 // 低スペックの警告（設計 4.8）。起動の前には出さず、景色を読み込んで猶予をおいてから、使っている間の景色の lowSpec で出す（前に警告を出した端末も同じ）
 const lowSpecFlow = useLowSpecFlow({ world, storage: vStorage, openUiSetup });
 const lowSpecDialog = lowSpecFlow.dialog;
 // 調べる板（開発のとき＝_DEV_ だけ、?debug=1 で出す）。本番の束に入らないよう、_DEV_ の枝の中で読む
 const VDebug = _DEV_ && new URLSearchParams(window.location.search).get('debug') === '1' ? defineAsyncComponent(() => import('./virtual/chrome/VDebug.vue')) : null;
 
-const boot = loadBootPrefs();
+const boot = loadBootPrefs($i?.policies.canUseHatabonfireUpperFloor === true);
+/** 画面に出ている階。サーバーの入室通知に先立ち、扉の向こうで切り替わる。 */
+const floor = ref<VFloor>(boot.floor);
+const isHataria = computed(() => floor.value === 3);
+const sceneLabel = computed(() => {
+	const T = i18n.ts._hata._uiV;
+	return isHataria.value ? T.hataria.sceneLabel : floor.value === 2 ? T.people.places.upper : T.sceneLabel;
+});
 const bootDone = ref(false);
 const failure = shallowRef<VWorldEvents['rendererFailed'] | null>(null);
 world.events.on('rendererFailed', f => { failure.value = f; });
@@ -314,8 +340,15 @@ if (presence) {
 
 	/** いまの人の並びに、読めた顔の絵を付けて景色に渡す。いなくなった人の分は捨てる */
 	function publishPeople() {
-		const floor = presence!.roomFloor.value;
-		if (floor == null) return;
+		const room = presence!.roomFloor.value;
+		// 到着と入室の通知はどちらが先でもよい。別の階の名札や読み込み中の顔は引き継がない。
+		if (peopleFloor != null && (peopleFloor !== room || peopleFloor !== floor.value || peopleFloor !== presenceFloor.value)) {
+			world.setPeople(peopleFloor, []);
+			peopleFloor = null;
+			firePeople.value = [];
+			avatars.clear();
+		}
+		if (room == null || room !== floor.value || room !== presenceFloor.value) return;
 		const others = presence!.others.value;
 		const ids = new Set(others.map(p => p.id));
 		for (const id of avatars.keys()) if (!ids.has(id)) avatars.delete(id);
@@ -334,14 +367,15 @@ if (presence) {
 			}
 			return entry.image ? { ...p, image: entry.image } : p;
 		});
-		if (peopleFloor != null && peopleFloor !== floor) world.setPeople(peopleFloor, []);
-		peopleFloor = floor;
-		world.setPeople(floor, next);
+		peopleFloor = room;
+		world.setPeople(room, next);
 		firePeople.value = next;
 	}
 
-	watch([presence.others, presence.roomFloor], publishPeople);
-	presence.waves.on('waved', ({ userId }) => world.wave(userId));
+	watch([presence.others, presence.roomFloor, floor, presenceFloor], publishPeople);
+	presence.waves.on('waved', ({ userId }) => {
+		if (presence.roomFloor.value === floor.value && presenceFloor.value === floor.value) world.wave(userId);
+	});
 }
 
 // ── 火から立ちのぼる投稿（設計 6.6 行 1） ──
@@ -379,22 +413,27 @@ const maxedTemps = ref<ReadonlySet<string>>(new Set());
 const tempMaxed = computed(() => tempUid.value != null && maxedTemps.value.has(tempUid.value));
 /** [拡大｜×] のカプセルを上のナビの段に置けるか（VTempControls が測る）。置ければ板の上に × の場所を取らず、板の外のカプセルを隠す */
 const tempCtrlUp = ref(false);
+
 function setTempTarget(entry: VRingEntry | undefined) {
 	onTempPage.value = entry?.temp === true;
 	tempUid.value = entry?.temp === true ? entry.uid : null;
 }
+
 world.events.on('tempMaxChanged', ({ uid, maxed }) => {
 	const next = new Set(maxedTemps.value);
 	if (maxed) next.add(uid);
 	else next.delete(uid);
 	maxedTemps.value = next;
 });
+
 function onTempControlsClose() {
 	if (tempUid.value != null) closingTemps.closeTemp(tempUid.value);
 }
+
 function onTempControlsMax() {
 	if (tempUid.value != null) world.setTempMax(tempUid.value, !tempMaxed.value);
 }
+
 world.events.on('ringChanged', r => {
 	setTempTarget(r.ring[r.index]);
 	if ([...maxedTemps.value].some(uid => !r.ring.some(entry => entry.uid === uid))) maxedTemps.value = new Set([...maxedTemps.value].filter(uid => r.ring.some(entry => entry.uid === uid)));
@@ -446,7 +485,8 @@ function syncCapsulesPaused() {
 const pagePortrait = ref(false);
 world.events.on('layoutChanged', l => { pagePortrait.value = l.portrait; });
 
-const dotNameList = computed(() => dotNames(ring.value));
+const viewing = ref(false);
+const dotNameList = computed(() => dotNames(ring.value, ringFloor.value));
 const dotIconMap = computed(() => dotIcons(ring.value, ringFloor.value));
 const dotCurrent = computed(() => dotOrder(ring.value.length).indexOf(pageIndex.value));
 
@@ -511,18 +551,21 @@ const addFocusBack = addFlow.focusBack;
 // ── 焚き火のページの「左右にスワイプ」の案内（設計 6.5。モック main.js の swipeTip・swipeGate） ──
 // 景色のコマ（frame）ごとに門（logic/swipe-tip.js）を進める。焚き火の正面に止まり、ほかの案内がない状態が少し続いたら一度だけ出す。
 // 自分でページを動かした・点を押した・閉じた・焚き火から離れたら、済ませる（この端末に覚え、もう出さない）。
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const systemReduced = ref(motionQuery.matches);
+const syncMotion = () => { systemReduced.value = motionQuery.matches; };
+motionQuery.addEventListener('change', syncMotion);
+onBeforeUnmount(() => motionQuery.removeEventListener('change', syncMotion));
+const reduceMotion = computed(() => systemReduced.value || (prefer.r.animation?.value ?? prefer.s.animation) === false);
 const swipeGate = createSwipeTipGate({ seen: loadSwipeTipSeen(vStorage) });
 const swipeTipOpen = ref(false);
-/**
- * お知らせのダイアログなど、ほかの案内が出ている間は true（案内を出し始めない）。お知らせは、最初のダイアログを待つ間と開いている間（下の annFlow の blocking）。
- * annFlow は下で作るが、読むのは景色のコマ（景色を始めたあと）なので間に合う
- */
-const swipeTipBlocked = computed(() => annFlow.blocking.value);
+const tourTip = useTourTip(vStorage);
+const tourFirst = computed(() => !!$i && isHataria.value && tourTip.pending.value);
 /** 階を移る間（起動の扉も）は出し始めない（扉の奥で出て、開いた途端に現れないように。着いてから待ち直す） */
-const riding = ref(false);
-world.events.on('rideStarted', () => { riding.value = true; });
-world.events.on('rideEnded', () => { riding.value = false; });
+const rideTo = ref<VFloor | null>(null);
+const riding = computed(() => rideTo.value !== null);
+world.events.on('rideStarted', r => { rideTo.value = r.to; });
+world.events.on('rideEnded', () => { rideTo.value = null; });
 
 function endSwipeTip() {
 	if (swipeGate.state === 'done') return;
@@ -530,8 +573,22 @@ function endSwipeTip() {
 	saveSwipeTipSeen(vStorage);
 }
 
+// 初期設定、お知らせ、歓迎の表示が終わってから、双眼鏡 → スワイプ → 水面（焚き火）の順にする。
+// 操作中は待ち直す。表示済みになれば案内のための DOM 検索もタイマーもいらない。
+const guideBusy = computed((): boolean => annFlow.blocking.value || annCurrent.value != null ||
+	riding.value || viewing.value || lowSpecDialog.value != null || failure.value != null || deviceLost.value != null ||
+	os.popups.value.length > 0 || !!chrome.value?.islandBusy || !!toastLayer.value?.busy ||
+	!!inputBar.value?.expanded || !!postForm.value?.isOpen || addOpen.value || fireOpen.value || rosterOpen.value || ringEditSession.value != null);
+
 world.events.on('frame', f => {
-	if (swipeGate.update(f.dt, { onFire: f.onFire, blocked: f.dim > 0.01 || swipeTipBlocked.value || riding.value })) swipeTipOpen.value = true;
+	if (swipeGate.state === 'done' && !tourFirst.value) return;
+	const busy = f.dim > 0.01 || guideBusy.value || escStack.size > 0 || window.document.hidden;
+	if (tourFirst.value) {
+		tourTip.update(f.dt, !busy && bootDone.value && !away.value && !swipeTipOpen.value && !fireTipShown.value &&
+			f.onFire >= 0.98 && !!inputBar.value?.barVisible && !chromeHide.hidden);
+		return;
+	}
+	if (swipeGate.update(f.dt, { onFire: f.onFire, blocked: busy })) swipeTipOpen.value = true;
 	// 案内を出している間に焚き火のページから離れたら（どの方法でも）、閉じる
 	if (swipeGate.state === 'showing' && f.onFire < 0.6) endSwipeTip();
 });
@@ -564,7 +621,7 @@ const fireFlow = useFireFlow({
 		updatePrefs({ capsuleTimeline: id });
 	},
 	swipeDone: () => swipeGate.state === 'done',
-	annBlocking: () => annFlow.blocking.value,
+	annBlocking: () => tourFirst.value || guideBusy.value || escStack.size > 0,
 	annDialogOpen: () => annFlow.dialogOpen.value,
 });
 // 置き場（fireFlow.place）は毎コマ替わるので、取り出さずに入れ物ごと渡す（テンプレートで値に開くと、VChrome が毎コマ描き直す）
@@ -592,22 +649,38 @@ function onNotifyPick(n: Misskey.entities.Notification) {
 /** 端末に覚えたメニューの選択。変えたら vStorage に書く */
 const prefs = reactive(boot.prefs) as VPrefs;
 
-/** 覚えを一部だけ変えて書く */
+const writePrefs = createPrefsWriter();
+
+/** 覚えを一部だけ変えて書く。ほかのタブや設定の画面で変えた値は消さない */
 function updatePrefs(patch: Partial<VPrefs>) {
+	writePrefs(prefs, patch);
 	Object.assign(prefs, patch);
-	savePrefs(vStorage, prefs);
 }
 
 const soundOn = ref(prefs.sound);
 
-/** 今の階（着いたときに変わる。左上の札・操作盤の灯りと針・焚き火へ戻るの行き先）。居場所の集まりも着いた階で入り直す */
-const floor = ref<VFloor>(boot.floor);
+// 読み込めなかった階を次回のために残す。起動の扉がない「動きを減らす」場合にも知らせる。
+let bootNotice: string | null = null;
+watch([bootDone, riding], ([ready, moving]) => {
+	if (!ready || moving || bootNotice == null) return;
+	elevatorLayer.value?.say(bootNotice);
+	elevatorPanel.value?.showNotice(bootNotice);
+	bootNotice = null;
+}, { flush: 'post' });
+
+let revokedOnWayToRoof = false;
+/** 到着時に居場所も新しい階へ移す */
 world.events.on('floorArrived', a => {
+	revokedOnWayToRoof = false;
 	floor.value = a.floor;
 	presenceFloor.value = a.floor;
 	// 2F の書斎では投稿のカプセルを立てない（html.floor-2。CSS は下）。最後にいた階を覚える（次の起動の startFloor が読む。モック main.js の applyFloor）
 	window.document.documentElement.classList.toggle('floor-2', a.floor === 2);
-	if (prefs.floor !== a.floor) updatePrefs({ floor: a.floor });
+	if (a.failedBootFloor != null) {
+		bootNotice = a.failedBootFloor === 3 ? i18n.ts._hata._uiV.hataria.loadFailed : failText(a.floor, a.failedBootFloor);
+	} else if (prefs.floor !== a.floor) {
+		updatePrefs({ floor: a.floor });
+	}
 	// 起動のとき（quiet）は読み上げない
 	if (!a.quiet) elevatorLayer.value?.say(announceArrive(a.floor));
 });
@@ -625,7 +698,7 @@ const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inpu
 const away = ref(false);
 world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });
 
-/** 焚き火へ戻る（1F は焚き火、2F は書斎） */
+/** いまいる階の先頭へ戻る（焚き火・書斎・空中庭園） */
 function onHome() {
 	world.goToPage(ringAnchor(floor.value));
 }
@@ -685,6 +758,33 @@ function onMenuQualityItem(key: keyof VQualityValues, value: number | boolean) {
 	if (quality.value) world.setQuality(customize(quality.value, key, value));
 }
 
+// ── 設定の画面との口（data/live.ts）。メニューで変えたときと同じ関数へ渡す ──
+/** 輪を替える。今の階なら、ページを並べる画面で決めたときと同じ（臨時のページを戻し、今のページが消えたら先頭へ回る） */
+function applyRing(to: VFloor, next: VRingEntry[]) {
+	const edited = ringAfterEdit({ next, ring: ring.value, floor: ringFloor.value, openedFloor: to, current: ring.value[pageIndex.value]?.uid ?? null, closing: uid => closingTemps.has(uid) });
+	writeRing(to, edited?.ring ?? next);
+	if (edited?.turned) world.goToPage(edited.keep);
+}
+
+const live: LiveV = {
+	prefs,
+	apply: ({ sound, volume, capsuleTimeline: timeline, pages, pagesUpper, ...rest }) => {
+		if (Object.keys(rest).length > 0) applyPrefs(rest);
+		if (sound !== undefined) onSound(sound);
+		if (volume !== undefined) onMenuVolume(volume);
+		if (timeline !== undefined) fireFlow.choose(timeline);
+		if (pages != null) applyRing(1, pages);
+		if (pagesUpper != null) applyRing(2, pagesUpper);
+	},
+	quality,
+	setQuality: value => world.setQuality(value),
+	hidden: presenceHidden,
+};
+liveV.value = live;
+onBeforeUnmount(() => {
+	if (liveV.value === live) liveV.value = null;
+});
+
 // 押したことの受け手。中身はそれぞれの課題がここに入れる（まだの物は何もしない）
 /** 鐘（と浮かぶ通知の「ほか N 件」）：通知の一覧の板を開く（開いている間の鐘は ×。閉じるのは VChrome） */
 function onBell() {
@@ -724,13 +824,22 @@ function setUpper(allowed: boolean) {
 
 watch(() => $i?.policies.canUseHatabonfireUpperFloor === true, setUpper, { immediate: true });
 
-// 2F にいる間に入れなくなった（サーバーが集まりから外した）：知らせて 1F ラウンジへ下りる（モック main.js 866〜868・1502 行）。
-// 知らせはここだけで出す（景色の roleLost では出さない。同じ知らせが二度出ないように）
+function announceRoleLost() {
+	const text = roleLostText();
+	actions.toast(text);
+	elevatorLayer.value?.say(text);
+}
+
+// 屋上は書斎の権限を使わない。2F → 3F の途中で取り消されたら、
+// 3F の読み込みに失敗してエレベーターが実際に 1F へ向かう場合だけ知らせる。
 presence?.revoked.on('floorRevoked', () => {
-	actions.toast(roleLostText());
-	// 知らせは読み上げにも出す（モック main.js 866〜868 行は toast と say を並べて呼ぶ）
-	elevatorLayer.value?.say(roleLostText());
 	setUpper(false);
+	if (floor.value === 3) return;
+	if (rideTo.value === 3) {
+		revokedOnWayToRoof = floor.value === 2;
+		return;
+	}
+	announceRoleLost();
 	presenceFloor.value = 1;
 	world.goFloor(1);
 });
@@ -743,7 +852,7 @@ let pendingNotice: string | null = null;
  * 景色に貼り付いたものとまわりに焦点が入らないようにする（人の層 #v-people は、ログインしていなければない）。
  * 手前の板の層 #v-menus も足す（浮かぶ投稿欄は扉が閉まり始めると閉じるが、消える動きの間に焦点が入らないように）
  */
-const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards', 'v-menus'];
+const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards', 'v-hataria-seats', 'v-menus'];
 
 function setLayersInert(on: boolean) {
 	for (const id of RIDE_INERT_LAYERS) window.document.getElementById(id)?.toggleAttribute('inert', on);
@@ -775,12 +884,16 @@ world.events.on('frame', f => {
 });
 
 world.events.on('rideStarted', r => {
+	if (revokedOnWayToRoof && r.to === 1) {
+		revokedOnWayToRoof = false;
+		announceRoleLost();
+	}
 	pendingNotice = null;
 	// 扉が閉まり始めたら、開いている板を静かに閉じる
 	sideMenu.value?.close({ quiet: true });
 	elevatorPanel.value?.close({ quiet: true });
 	// 動きを減らす設定では扉を出さないので、待つ間は操作盤に一行出す（起動の扉では出さない）
-	if (reduceMotion && !r.boot) elevatorPanel.value?.showStatus(i18n.ts._hata._uiV.elevator.moving);
+	if (reduceMotion.value && !r.boot) elevatorPanel.value?.showStatus(i18n.ts._hata._uiV.elevator.moving);
 	// 閉じたあとの焦点を控え、景色に貼り付いた層とまわりを inert に（html.in-elevator が全面の幕を出す。起動の扉でも同じ）
 	// 起動の扉では控えない（モックの起動の扉は hideForRide を通らず tripFocus が null のまま。開き切っても焦点を動かさない）
 	if (!r.boot) {
@@ -880,8 +993,6 @@ const releaseWelcomeSink = registerWelcomeBackSink(message => welcomeGreeting.re
 
 const onlineCounter = $i ? useOnlineCount() : null;
 const onlineCount = computed(() => onlineCounter?.count.value ?? null);
-/** 集まりの階（サーバーが入れた階。届く前は求めた階）。2F は「この閲覧室」になり、手を振るがない */
-const rosterFloor = computed<VFloor>(() => presence?.roomFloor.value ?? presenceFloor.value);
 const rosterOpen = ref(false);
 const onlineUsers = shallowRef<VOnlineUser[]>([]);
 const onlinePeople = computed(() => onlineUsers.value.map(u => ({ ...toPerson(u.user, isMutedUser(u.user.id)), place: u.place })));
@@ -899,7 +1010,12 @@ async function refreshOnlineUsers() {
 	}
 }
 
-watch([rosterOpen, onlineCount, () => presence?.others.value], () => {
+watch(floor, () => {
+	// 前の階で読み始めた一覧には、いまいる場所と違う「この火」「この庭園」が含まれる。
+	onlineSeq++;
+	onlineUsers.value = [];
+});
+watch([rosterOpen, onlineCount, () => presence?.others.value, floor], () => {
 	if (rosterOpen.value) void refreshOnlineUsers();
 });
 
@@ -907,7 +1023,7 @@ function onRoster(open: boolean) {
 	rosterOpen.value = open;
 }
 
-/** 手を振る（一覧の 1F の節から）。自分の姿は画面の手前なので、自分には短い知らせで伝える（モック main.js 404〜409 行） */
+/** 手を振る（一覧の 1F・3F の節から）。自分の姿は画面の手前なので、自分には短い知らせで伝える（モック main.js 404〜409 行） */
 function onWave() {
 	if (!presence || !$i) return;
 	if (presenceHidden.value) {
@@ -924,10 +1040,15 @@ function onWave() {
 
 // ── 人の小さなカード（モック main.js の seatTap と people.js の行の openCard） ──
 const cardsLayer = useTemplateRef<InstanceType<typeof VCardsLayer>>('cardsLayer');
+
 /** 景色の椅子を押したら、その人の小さなカードを押した点の上に開く（プロフィールはカードの中のボタンから） */
-world.events.on('seatTap', t => {
+function openSeat(t: { userId: string; x: number; y: number }) {
 	const p = firePeople.value.find(x => x.id === t.userId);
 	if (p) cardsLayer.value?.openPerson(p, t.x, t.y);
+}
+
+world.events.on('seatTap', t => {
+	if (t.floor === floor.value) openSeat(t);
 });
 
 /** 左上の一覧の行を押したら、行の下に開く */
@@ -956,6 +1077,7 @@ const tempPageEsc = createTempPageEsc({ world: { events: world.events, closeTemp
 world.setTapGate(() => chromeHide.pressCloses);
 world.events.on('sceneTap', t => {
 	if (fireOpen.value) fireFlow.closePicker();
+	else if (isHataria.value && !away.value && t.light && !chromeHide.pressBusy && !riding.value && bootDone.value && !annFlow.blocking.value) beginTour('scene');
 	else chromeHide.sceneTap(t.light);
 });
 
@@ -971,6 +1093,80 @@ function onScenePointerDown() {
 }
 
 const sceneEl = useTemplateRef<HTMLCanvasElement>('sceneEl');
+const viewShield = useTemplateRef<HTMLButtonElement>('viewShield');
+const viewStill = useTemplateRef<HTMLCanvasElement>('viewStill');
+let tourFrom: 'button' | 'scene' | 'auto' = 'scene';
+let tourFocus: HTMLElement | null = null;
+
+function beginTour(from: typeof tourFrom) {
+	tourFrom = from;
+	world.setViewing(true);
+}
+
+function startCityTour() {
+	if (!isHataria.value || away.value || riding.value || viewing.value || !bootDone.value || annFlow.blocking.value) return;
+	tourTip.finish();
+	beginTour('button');
+}
+
+watch(viewing, active => {
+	if (active) return;
+	const back = tourFocus;
+	tourFocus = null;
+	if (!isHataria.value || away.value || riding.value) return;
+	const focused = window.document.activeElement;
+	if (focused && focused !== window.document.body) return;
+	if (tourFrom === 'button') inputBar.value?.focusTour();
+	else if (back?.isConnected && !back.closest('[inert], [hidden], [aria-hidden="true"]') && !back.matches(':disabled')) back.focus({ preventScroll: true });
+}, { flush: 'post' });
+
+watch(reduceMotion, reduced => {
+	world.setReduceMotion(reduced);
+	if (reduced && viewing.value && tourFrom === 'auto') world.setViewing(false);
+});
+
+// カプセルは、履歴に載らないホバー展開も含めて最後の層を閉じてから待ち直す。
+// スワイプ案内は自分で閉じるまで残るので、表示から改めて15秒待つ。
+const canAutoTour = computed(() => prefs.roofTour === 'auto' && !reduceMotion.value && !away.value &&
+	!guideBusy.value && !tourTip.open.value && !fireTipShown.value);
+// 設定変更の前からキーボードで操作している場合もある。屋上にいる間は入力方法を引き継ぎ、タイマーだけ止める。
+watch(() => isHataria.value && bootDone.value, (enabled, _, onCleanup) => {
+	if (!enabled) return;
+	const idle = waitForRoofTour(() => canAutoTour.value && escStack.size === 0, () => {
+		if (chromeHide.popupOpen() || inputBar.value?.expanded || postForm.value?.isOpen) return;
+		if (swipeTipOpen.value) {
+			if (window.document.activeElement?.closest('.swipe-tip')) return;
+			endSwipeTip();
+		}
+		beginTour('auto');
+	});
+	const off = escStack.onChange(idle.schedule);
+	const stop = watch([canAutoTour, swipeTipOpen], idle.schedule);
+	onCleanup(() => {
+		stop();
+		off();
+		idle.dispose();
+	});
+}, { immediate: true });
+watch(viewShield, el => el?.focus({ preventScroll: true }), { flush: 'post' });
+let returnTimer: number | undefined;
+world.events.on('viewingChanged', ({ active, capture }) => {
+	window.clearTimeout(returnTimer);
+	const still = viewStill.value;
+	const canvas = sceneEl.value;
+	if (active && !viewing.value) {
+		const focused = window.document.activeElement;
+		tourFocus = focused instanceof HTMLElement && focused !== window.document.body ? focused : null;
+	}
+	if (!active && capture && !reduceMotion.value && still && canvas) {
+		// 描き終えた直後の1枚だけを残し、席へ戻ってから重ねて消す。
+		still.width = canvas.width;
+		still.height = canvas.height;
+		still.getContext('2d')?.drawImage(canvas, 0, 0);
+		still.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' });
+		returnTimer = window.setTimeout(() => { viewing.value = false; }, 500);
+	} else viewing.value = active;
+});
 const css3dEl = useTemplateRef<HTMLElement>('css3dEl');
 const capsulesEl = useTemplateRef<HTMLElement>('capsulesEl');
 let disposed = false;
@@ -985,7 +1181,7 @@ async function start() {
 	// 失敗しても投げない（rendererFailed で知らせる）
 	// マスコットの立ち絵（使えない人・決めていない人・読めないときは null で椅子を出さない）。景色の起動を待たせない
 	void loadMascotArt().catch(() => null).then(art => { if (!disposed) world.setMascot(art); });
-	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck, labels: { pageName: pageLabel, closePage: i18n.ts._hata._uiV.temp.close, maximizePage: i18n.ts._hata._uiV.temp.maximize, restorePage: i18n.ts._hata._uiV.temp.restore, pageControls: i18n.ts._hata._uiV.temp.controls } });
+	await world.start({ serverTime: async signal => (await misskeyApi('ping', {}, undefined, signal)).pong, canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, reduceMotion: reduceMotion.value, storage: vStorage, lowSpecRecheck, labels: { pageName: e => isHataria.value && e.kind === 'fire' ? i18n.ts._hata._uiV.hataria.garden : pageLabel(e), closePage: i18n.ts._hata._uiV.temp.close, maximizePage: i18n.ts._hata._uiV.temp.maximize, restorePage: i18n.ts._hata._uiV.temp.restore, pageControls: i18n.ts._hata._uiV.temp.controls } });
 }
 
 /** 窓の Esc（開いている板を閉じ、なければ前の臨時のページを閉じる）。UI V を開いている間だけ聞く */
@@ -1028,6 +1224,7 @@ onMounted(() => {
 	void start();
 });
 onBeforeUnmount(() => {
+	window.clearTimeout(returnTimer);
 	disposed = true;
 	unlistenEsc?.();
 	removeNavHook?.();
@@ -1077,6 +1274,23 @@ onBeforeUnmount(() => {
 	-webkit-tap-highlight-color: transparent;
 }
 .scene { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+@media (pointer: coarse) {
+	.root { --v-glass-radius: 9px; }
+}
+.viewing :global(:is(#v-css3d, #v-capsules, #v-chrome, #v-menus, #v-cards, #v-people, #v-toast)) {
+	display: none !important;
+}
+.viewShield {
+	position: fixed;
+	inset: 0;
+	z-index: 45;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	touch-action: none;
+	cursor: pointer;
+}
+.viewShield canvas { display: block; width: 100%; height: 100%; }
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .layer > * { pointer-events: auto; }
 /* 火から立ちのぼる投稿のカプセル（--day は景色が書く） */

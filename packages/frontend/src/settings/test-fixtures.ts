@@ -21,10 +21,22 @@ export async function storeModule() {
 				filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false },
 			},
 		},
+		darkMode: { where: 'device', default: false },
+		realtimeMode: { where: 'device', default: true },
+		searchEngine: { where: 'device', default: 'google' },
+		searchEngineUrl: { where: 'device', default: 'https://www.ecosia.org/search?' },
+		searchEngineUrlQuery: { where: 'device', default: 'q' },
+		menuDisplay: { where: 'device', default: 'sideFull' },
 		reactionAcceptance: { where: 'account', default: null },
 		enablePreferencesAutoCloudBackup: { where: 'device', default: false },
+		showPreferencesAutoCloudBackupSuggestion: { where: 'device', default: true },
+		tips: { where: 'device', default: {} },
 		accountInfos: { where: 'device', default: {} },
 		accountTokens: { where: 'device', default: {} },
+		recentlyUsedEmojis: { where: 'device', default: [] },
+		additionalUnicodeEmojiIndexes: { where: 'device', default: {} },
+		settingsQuickToggles: { where: 'deviceAccount', default: null },
+		settingsRecent: { where: 'deviceAccount', default: [] },
 	};
 	const keys = Object.keys(def) as (keyof typeof def)[];
 	const s: Record<string, unknown> = Object.fromEntries(keys.map(key => [key, copy(def[key].default)]));

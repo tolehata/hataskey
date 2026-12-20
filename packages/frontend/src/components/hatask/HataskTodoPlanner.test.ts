@@ -39,6 +39,7 @@ const labels: HataskTodoLabels = {
 	readOnly: '読み取り専用',
 	priorities: { none: 'なし', low: '低', medium: '中', high: '高' },
 	completeTask: title => `${title}を完了`,
+	skipTask: title => `${title}をスキップ`,
 	reopenTask: title => `${title}を未完了へ戻す`,
 	editTask: title => `${title}を編集`,
 	archiveTask: title => `${title}を保管`,
@@ -52,6 +53,7 @@ const labels: HataskTodoLabels = {
 	folders: 'フォルダ',
 	selectedCount: count => `${count}件を選択中`,
 	bulkComplete: '完了',
+	bulkSkip: 'スキップ',
 	bulkMove: '移動',
 	bulkDue: '期限',
 	bulkPriority: '優先度',
@@ -77,6 +79,7 @@ const items: HataskTodoItem[] = [
 		priority: 'high',
 		dueLabel: '今日 18:00',
 		recurrenceLabel: '毎週',
+		canSkip: true,
 		subtasks: [{ id: 'sub-1', text: '確認', done: true }, { id: 'sub-2', text: '送信', done: false }],
 	},
 	{
@@ -97,6 +100,7 @@ function mountTodo(options: Record<string, unknown> = {}) {
 		sort: vi.fn(),
 		filter: vi.fn(),
 		complete: vi.fn(),
+		skip: vi.fn(),
 		moveUp: vi.fn(),
 		moveDown: vi.fn(),
 		edit: vi.fn(),
@@ -124,6 +128,7 @@ function mountTodo(options: Record<string, unknown> = {}) {
 				'onUpdate:sort': handlers.sort,
 				onToggleFilter: handlers.filter,
 				onComplete: handlers.complete,
+				onSkip: handlers.skip,
 				onMoveUp: handlers.moveUp,
 				onMoveDown: handlers.moveDown,
 				onEdit: handlers.edit,
@@ -272,6 +277,32 @@ describe('HataskTodoPlanner', () => {
 		expect(handlers.archive).toHaveBeenCalledWith(items[0]);
 		expect(handlers.restore).toHaveBeenCalledWith(items[1]);
 		expect(handlers.search).toHaveBeenCalledWith('資料');
+	});
+
+	test('繰り返しToDoにのみスキップ操作を表示し、単体・メニュー・一括操作を親へ通知する', async () => {
+		const { container, handlers } = mountTodo();
+		await nextTick();
+		expect(container.querySelector('[aria-label="資料を仕上げるをスキップ"]')).not.toBeNull();
+		expect(container.querySelector('[aria-label="記録を見直すをスキップ"]')).toBeNull();
+
+		(container.querySelector('[aria-label="資料を仕上げるをスキップ"]') as HTMLButtonElement).click();
+		expect(handlers.skip).toHaveBeenCalledTimes(1);
+		expect(handlers.skip).toHaveBeenCalledWith(items[0]);
+
+		(container.querySelector('[aria-label="資料を仕上げるのその他の操作"]') as HTMLButtonElement).click();
+		await nextTick();
+		const skipButtons = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="資料を仕上げるをスキップ"]')];
+		expect(skipButtons).toHaveLength(2);
+		skipButtons[1].click();
+		expect(handlers.skip).toHaveBeenCalledTimes(2);
+
+		const row = container.querySelector<HTMLElement>('[data-todo-id="todo-1"]');
+		row?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+		await nextTick();
+		const bulkSkip = container.querySelector<HTMLButtonElement>('[aria-label="スキップ"]');
+		expect(bulkSkip).not.toBeNull();
+		bulkSkip?.click();
+		expect(handlers.bulk).toHaveBeenCalledWith('skip', ['todo-1']);
 	});
 
 	test('並べ替えにはドラッグ不要の上下ボタンがあり、端では無効になる', async () => {

@@ -21,6 +21,7 @@ type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; auto
 /** posted には、本物と同じく作った投稿を載せられる（下書きの保存などでは載らない） */
 type FormEntry = {
 	props: FormProps;
+	setBorder(shadow: string): void;
 	emit: (ev: 'posted' | 'esc', note?: Note | null) => void;
 	alive: boolean;
 	/** 本物と同じ送りの待ち（数え）。外すと本物の onUnmounted が dispose して送りを取り消す */
@@ -41,11 +42,13 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 			emits: ['posted', 'esc', 'cancel'],
 			setup(props, { emit, expose }) {
 				const posting = r(false);
+				const border = r('');
 				const counting = r(false);
 				const delay = createPostSendDelayController();
 				const dispose = vi.fn(() => delay.dispose());
 				const emitIt = (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note));
 				const entry: FormEntry = {
+					setBorder(shadow) { border.value = shadow; },
 					props: props as unknown as FormProps, emit: emitIt, alive: true, delay, dispose,
 					async send(note, seconds = 5) {
 						counting.value = true;
@@ -62,7 +65,10 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 				};
 				form.entries.push(entry);
 				// 本物の口（defineExpose の busy）
-				expose({ busy: cmp(() => posting.value || counting.value || delay.active.value) });
+				expose({
+					busy: cmp(() => posting.value || counting.value || delay.active.value),
+					visibilityBorderStyle: cmp(() => border.value && !delay.active.value ? { boxShadow: border.value } : undefined),
+				});
 				onUnmounted(() => {
 					entry.alive = false;
 					dispose();
@@ -174,6 +180,30 @@ afterEach(() => {
 });
 
 describe('1 行の「ノート」と、本物の投稿欄への入れ替わり', () => {
+	test('公開範囲の色枠は広げてもガラスに沿い、カウント中は消え、取り消すと戻る', async () => {
+		mount();
+		await flush();
+		const frame = () => box().style.getPropertyValue('--v-post-frame');
+		expect(frame()).toBe('');
+		current().setBorder('inset 0 0 0 3px #3b9eff');
+		await flush();
+		expect(frame()).toBe('inset 0 0 0 3px #3b9eff');
+		expect(postForm().style.boxShadow).toBe('none');
+		expect(box().style.height).toBe('48px');
+		textEl().focus();
+		current().setBorder('inset 0 0 0 5px #41b883');
+		await flush();
+		expect(frame()).toBe('inset 0 0 0 5px #41b883');
+		expect(box().style.height).toBe('260px');
+		const sending = current().send(makeNote('delayed'));
+		await flush();
+		expect(frame()).toBe('');
+		current().delay.cancel();
+		await sending;
+		await flush();
+		expect(frame()).toBe('inset 0 0 0 5px #41b883');
+	});
+
 	test('人の層（#v-people）に 1 行の入力バーが出る。中身は本物の投稿欄（fixed・自分でフォーカスしない）で、ガラスは 1 行の高さ', async () => {
 		mount();
 		await flush();

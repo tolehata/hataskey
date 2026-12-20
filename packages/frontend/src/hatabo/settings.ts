@@ -3,12 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { SearchIndexItem } from '@/utility/inapp-search.js';
-import { genSearchIndexes } from '@/utility/inapp-search.js';
-import { initIntlString } from '@/utility/intl-string.js';
-import { buildSettingsCatalogV2, searchSettingsV2 } from '@/utility/settings-search-v2.js';
-import { toSettingsControlCatalogItemsV2 } from '@/utility/settings-control-search-v2.js';
-import { mergeRedesignedPreferenceSearchItems, redesignedPreferenceStableIdAliases, settingsDestinationCatalogItemsV2, suppressLegacyPreferenceSearchMarkers } from '@/pages/settings-redesign/settings-preferences-search-index.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, isHataLookTheme, isLightHataLook } from '@/utility/hata-look.js';
@@ -23,42 +17,19 @@ import { invalidated, report } from './records.js';
 import type { Resolver } from './types.js';
 
 const ui = i18n.ts._hata._uiC;
-const links = [{ label: 'Hataskey UI C', path: '/settings/hataskey-ui-c' }];
+const links = [{ label: 'Hataskey UI C', path: '/settings/ui/each?focusSetting=cProgress' }];
 
-async function buildCatalog() {
-	await initIntlString(true);
-	const [legacy, current] = await Promise.all([import('search-index:settings'), import('search-index-v2:settings')]);
-	const generated = toSettingsControlCatalogItemsV2(current.settingsControlSearchIndexV2, i18n.ts as unknown as Record<string, unknown>);
-	const catalog = buildSettingsCatalogV2(genSearchIndexes(legacy.searchIndexes as SearchIndexItem[]), mergeRedesignedPreferenceSearchItems(generated, $i?.policies.canUseUiC === true), undefined,
-		settingsDestinationCatalogItemsV2(), redesignedPreferenceStableIdAliases(generated));
-	suppressLegacyPreferenceSearchMarkers(catalog);
-	return catalog;
-}
-
-let index: ReturnType<typeof buildCatalog> | undefined;
-let includesUiC = false;
+// 新しい設定画面の検索で探し、項目の場所へ直接移るリンクを返す。設定の一覧は重いので、動的に読む
 export const settings: Resolver = async (d, ctx) => {
 	const query = d.query?.trim();
 	if (!query) return ask(copy.whatSetting, 'query');
 	ctx.phase(copy.searching, true);
-	const allowed = $i?.policies.canUseUiC === true;
-	if (includesUiC !== allowed) {
-		includesUiC = allowed;
-		index = undefined;
-	}
-	index ??= buildCatalog().catch(e => { index = undefined; throw e; });
-	const catalog = await index;
-	const hits = searchSettingsV2(catalog, query, { limit: 24, suggestionsLimit: 6, includeSuggestions: true });
-	const matches = [...hits.results, ...hits.suggestions].filter(t => t.searchable);
-	const items = [...new Map(matches.map(t => [t.stableId, t])).values()].sort((a, b) => Number(b.source === 'control') - Number(a.source === 'control')).slice(0, 8);
-	return result(items.length ? copy.matchedSettings : copy.noMatch, { links: [
-		...items.map(t => ({ label: t.label + ' · ' + t.categoryLabel, path: '/settings?focusSetting=' + encodeURIComponent(t.stableId) })),
-		{ label: i18n.ts.settings, path: '/settings' },
-	] });
+	const found = await (await import('./setting-defs.js')).settingLinks(query, 8);
+	return result(found.length ? copy.matchedSettings : copy.noMatch, { links: [...found, { label: i18n.ts.settings, path: '/settings' }] });
 };
 
-export const preferences: Resolver = async d => {
-	if (d.kind === 'displayOption') return (await import('./display-option.js')).displayOption(d);
+export const preferences: Resolver = async (d, ctx) => {
+	if (d.kind === 'displayOption') return (await import('./display-option.js')).displayOption(d, ctx);
 	if (d.kind === 'look') {
 		await loadTheme();
 		const current = chatTheme.value;

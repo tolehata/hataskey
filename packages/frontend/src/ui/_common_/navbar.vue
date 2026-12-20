@@ -254,7 +254,8 @@ async function more(ev: MouseEvent) {
 }
 
 function menuEdit() {
-	router.push('/settings/navbar');
+	// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+	router.pushByPath('/settings/ui/nav?open=navMenu');
 }
 </script>
 

@@ -2,13 +2,13 @@
 import { computed, defineComponent, h, inject, onBeforeUnmount, provide } from 'vue';
 import lightBase from '@@/themes/_light.json5';
 import darkBase from '@@/themes/_dark.json5';
-import lightTheme from '@@/themes/l-cherrypick.json5';
-import darkTheme from '@@/themes/d-cherrypick.json5';
 import type { Ref } from 'vue';
 import type { Theme } from '@/theme.js';
 import * as os from '@/os.js';
 import { compile } from '@/theme.js';
 import { SCOPED_POPUP_THEME } from '@/utility/scoped-popup-theme-context.js';
+// 旗鯖fork(2026-12-19): ログインしていない人の既定（l-cherrypick・d-cherrypick）を theme/theme-defaults.ts から取る
+import { builtinDefaultTheme } from '@/theme/theme-defaults.js';
 
 const roots = new WeakMap<Element, typeof os.popup>();
 
@@ -19,7 +19,7 @@ function abandoned(events: object) {
 
 function palette(dark: boolean) {
 	const base = dark ? darkBase : lightBase;
-	const theme = dark ? darkTheme : lightTheme;
+	const theme = builtinDefaultTheme(dark ? 'dark' : 'light', false);
 	const values = compile({ ...theme, props: { ...base.props, ...theme.props } } as Theme);
 	return Object.fromEntries(Object.entries(values).map(([name, value]) => [`--MI_THEME-${name}`, value]));
 }

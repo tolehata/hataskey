@@ -613,7 +613,7 @@ describe('二要素認証', () => {
 
 describe('未連携の画面から続けるログイン', () => {
 	const unlinked = { status: 'unlinked', returnTo: '/', mode: 'switch', ...proof };
-	const TO = '/settings/external-account?tab=login';
+	const TO = '/settings/account/security?open=concrntSignin';
 
 	/** ふつうのログイン画面。連携の案内も、引き継ぎも残っていない */
 	function expectLoginScreen(container: Element) {

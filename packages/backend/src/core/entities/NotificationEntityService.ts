@@ -343,6 +343,13 @@ export class NotificationEntityService implements OnModuleInit {
 			return null;
 		}
 
+		// 旗鯖fork: 承諾・拒否・グループの削除で招待が消えていると pack が投げ、その人の通知の一覧や通知のメールが毎回失敗するので、消えた招待の通知は出さない
+		const needsGroupInvitation = notification.type === 'groupInvited';
+		const groupInvitation = needsGroupInvitation ? await this.userGroupInvitationEntityService.pack(notification.userGroupInvitationId).catch(() => null) : undefined;
+		if (needsGroupInvitation && !groupInvitation) {
+			return null;
+		}
+
 		return await awaitAll({
 			id: notification.id,
 			createdAt: new Date(notification.createdAt).toISOString(),
@@ -354,7 +361,7 @@ export class NotificationEntityService implements OnModuleInit {
 				reaction: notification.reaction,
 			} : {}),
 			...(notification.type === 'groupInvited' ? {
-				invitation: this.userGroupInvitationEntityService.pack(notification.userGroupInvitationId),
+				invitation: groupInvitation,
 			} : {}),
 			...(notification.type === 'roleAssigned' ? {
 				role: role,

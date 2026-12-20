@@ -9848,6 +9848,30 @@ export interface Locale extends ILocale {
              */
             "chatAvailability": string;
             /**
+             * 通知のメール（メンション）
+             */
+            "emailNotifyMention": string;
+            /**
+             * 通知のメール（返信）
+             */
+            "emailNotifyReply": string;
+            /**
+             * 通知のメール（引用）
+             */
+            "emailNotifyQuote": string;
+            /**
+             * 通知のメール（フォロー）
+             */
+            "emailNotifyFollow": string;
+            /**
+             * 通知のメール（フォロー申請）
+             */
+            "emailNotifyFollowRequest": string;
+            /**
+             * 通知のメール（グループへの招待）
+             */
+            "emailNotifyGroupInvited": string;
+            /**
              * アップロード可能なファイル種別
              */
             "uploadableFileTypes": string;
@@ -15658,7 +15682,99 @@ export interface Locale extends ILocale {
         "hasDeliveryTargets": string;
     };
     "_hata": {
+        "_emailDigest": {
+            /**
+             * この種類のメールは、ロールで使えません
+             */
+            "lockedByRole": string;
+            /**
+             * 未読の通知を 8:00・12:00・20:00（日本時間）にまとめて送ります
+             */
+            "schedule": string;
+            /**
+             * 未読の通知（{n}件）
+             */
+            "sampleSubject": ParameterizedString<"n">;
+            /**
+             * この時刻（日本時間）に、
+             */
+            "sceneScheduleA": string;
+            /**
+             * 未読の通知を
+             */
+            "sceneScheduleB": string;
+            /**
+             * まとめて送ります
+             */
+            "sceneScheduleC": string;
+            "_types": {
+                /**
+                 * メンション
+                 */
+                "mention": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 引用
+                 */
+                "quote": string;
+                /**
+                 * フォロー
+                 */
+                "follow": string;
+                /**
+                 * フォロー申請
+                 */
+                "receiveFollowRequest": string;
+                /**
+                 * グループへの招待
+                 */
+                "groupInvited": string;
+            };
+        };
         "_hatabo": {
+            /**
+             * どの設定を変更しますか？
+             */
+            "settingWhich": string;
+            /**
+             * この設定は、設定画面で変更できます。
+             */
+            "settingOpenHere": string;
+            /**
+             * この設定はほかのサーバーに送信されるため、設定画面で変更してください。
+             */
+            "settingFederated": string;
+            /**
+             * 「反映」を押すまで、ほかのサーバーには送信されません。
+             */
+            "settingStaged": string;
+            /**
+             * その選択肢はありません。次から選べます：{choices}
+             */
+            "settingNoChoice": ParameterizedString<"choices">;
+            /**
+             * {min}から{max}の間で指定してください。
+             */
+            "settingRange": ParameterizedString<"min" | "max">;
+            /**
+             * この設定は今は変更できません。
+             */
+            "settingLocked": string;
+            /**
+             * 変更をキャンセルしました。
+             */
+            "settingCancelled": string;
+            /**
+             * この設定は今の UI やロールでは使用できません。
+             */
+            "settingUnavailable": string;
+            /**
+             * Misskey のテーマは使用できません。
+             */
+            "settingMisskeyTheme": string;
             /**
              * HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。
              */
@@ -17542,6 +17658,14 @@ export interface Locale extends ILocale {
              */
             "highlightTitle": string;
             /**
+             * 左サイドメニュー
+             */
+            "highlightSideMenu": string;
+            /**
+             * サイドバー
+             */
+            "highlightSidebar": string;
+            /**
              * 紹介する機能
              */
             "highlightTarget": string;
@@ -17562,9 +17686,17 @@ export interface Locale extends ILocale {
              */
             "highlightPlaceholder": ParameterizedString<"name">;
             /**
-             * 利用できる人の左メニューに一時表示します。
+             * 利用できる人の左メニューに、期間中、端末ごとに1回だけ表示します。
              */
             "highlightHint": string;
+            /**
+             * 日時はこの端末の現地時間です。
+             */
+            "highlightLocalTime": string;
+            /**
+             * 終了日時は開始日時より後にしてください。
+             */
+            "highlightInvalidPeriod": string;
             /**
              * どこで返信しますか？
              */
@@ -18257,6 +18389,881 @@ export interface Locale extends ILocale {
             "newNotice": string;
         };
         "_games": {
+            "_sponge": {
+                /**
+                 * スポンジ工房
+                 */
+                "title": string;
+                /**
+                 * スポンジ工房を開くには WebGL 2 が必要です。対応するブラウザでハードウェア アクセラレーションを有効にしてください。
+                 */
+                "webgl": string;
+                /**
+                 * スポンジの作業台。矢印で視点を回し、プラスとマイナスで拡大縮小できます。
+                 */
+                "workbench": string;
+                /**
+                 * 工房のメニュー
+                 */
+                "menu": string;
+                /**
+                 * ミニゲーム
+                 */
+                "games": string;
+                /**
+                 * 遊び方
+                 */
+                "help": string;
+                /**
+                 * スポンジの道具
+                 */
+                "tools": string;
+                /**
+                 * さわる
+                 */
+                "hand": string;
+                /**
+                 * ひねる
+                 */
+                "twist": string;
+                /**
+                 * ちぎる
+                 */
+                "tear": string;
+                /**
+                 * 濡らす
+                 */
+                "wet": string;
+                /**
+                 * 写真から作る
+                 */
+                "photo": string;
+                /**
+                 * 手元に戻す
+                 */
+                "center": string;
+                /**
+                 * 新品に戻す
+                 */
+                "renew": string;
+                /**
+                 * 裂きたい所から外に引きます。
+                 */
+                "tearHint": string;
+                /**
+                 * 端をつまんで上下に動かします。
+                 */
+                "twistHint": string;
+                /**
+                 * 床にも水を垂らせます。「さわる」でゆっくり拭いてみましょう。
+                 */
+                "wetHint": string;
+                /**
+                 * 裂きたい所から少し長めに引きます。
+                 */
+                "pullFurther": string;
+                /**
+                 * 二本の指で
+                 */
+                "twoFingers": string;
+                /**
+                 * 指一本やマウスで
+                 */
+                "oneFinger": string;
+                /**
+                 * 視点を変える
+                 */
+                "view": string;
+                /**
+                 * 押し続けると指が沈みます。動かすとつまめます。勢いよく放して投げてみましょう。
+                 */
+                "guideHand": string;
+                /**
+                 * 二か所をつまんで寄せると、ぎゅっと縮みます。逆向きにひねったり、引き離してちぎったりできます。
+                 */
+                "guideTwo": string;
+                /**
+                 * 「ひねる」で端をつまみ、上下に動かしてひねったり、中央に寄せて絞ったりできます。「ちぎる」では裂きたい所から外に引きます。
+                 */
+                "guideOne": string;
+                /**
+                 * スポンジにも床にも水を垂らせます。「さわる」でゆっくり滑らせて水を拭き取り、押して絞ってみましょう。
+                 */
+                "guideWet": string;
+                /**
+                 * 余白をなぞって裏まで回せます。余白に二本の指を置いて広げるか、ホイールを回すと寄れます。
+                 */
+                "guideView": string;
+                /**
+                 * 切れ端を集めて、視点を戻します。「新品に戻す」と今の型で作り直せます。
+                 */
+                "guideCenter": string;
+                /**
+                 * 音
+                 */
+                "sound": string;
+                /**
+                 * 振動
+                 */
+                "vibration": string;
+                /**
+                 * 端末の傾き
+                 */
+                "tilt": string;
+                /**
+                 * 今の角度を基準にする
+                 */
+                "calibrate": string;
+                /**
+                 * レンズフレア
+                 */
+                "flare": string;
+                /**
+                 * 動きを減らす
+                 */
+                "reduce": string;
+                /**
+                 * この環境では振動を使えません。
+                 */
+                "noBuzz": string;
+                /**
+                 * 振動を利用できませんでした。
+                 */
+                "buzzFailed": string;
+                /**
+                 * この環境では音を出せません。
+                 */
+                "noSound": string;
+                /**
+                 * この環境では傾きを使えません。
+                 */
+                "noTilt": string;
+                /**
+                 * 端末の角度を測っています。
+                 */
+                "measuring": string;
+                /**
+                 * 今の持ち方を基準にしました。
+                 */
+                "tiltReady": string;
+                /**
+                 * 傾きのデータが届きませんでした。
+                 */
+                "tiltTimeout": string;
+                /**
+                 * 端末の傾きを取得できなくなりました。
+                 */
+                "tiltLost": string;
+                /**
+                 * 端末の傾きの使用が許可されませんでした。
+                 */
+                "tiltDenied": string;
+                /**
+                 * 加工をやめる
+                 */
+                "stopEditing": string;
+                /**
+                 * 前に戻る
+                 */
+                "previous": string;
+                /**
+                 * 写真を選ぶ
+                 */
+                "selectPhoto": string;
+                /**
+                 * 端末から
+                 */
+                "device": string;
+                /**
+                 * 今の型を直す
+                 */
+                "editCurrent": string;
+                /**
+                 * 見本を使う
+                 */
+                "useSample": string;
+                /**
+                 * 輪郭を整える
+                 */
+                "outline": string;
+                /**
+                 * 凹凸をつける
+                 */
+                "relief": string;
+                /**
+                 * 仕上げへ
+                 */
+                "finish": string;
+                /**
+                 * スポンジにする
+                 */
+                "make": string;
+                /**
+                 * 写真の輪郭
+                 */
+                "outlineCanvas": string;
+                /**
+                 * スポンジの凹凸
+                 */
+                "reliefCanvas": string;
+                /**
+                 * 見本のスポンジ
+                 */
+                "sampleCanvas": string;
+                /**
+                 * 輪郭の道具
+                 */
+                "outlineTools": string;
+                /**
+                 * 凹凸の道具
+                 */
+                "reliefTools": string;
+                /**
+                 * 縮小
+                 */
+                "zoomOut": string;
+                /**
+                 * 全体を表示
+                 */
+                "fit": string;
+                /**
+                 * 拡大
+                 */
+                "zoomIn": string;
+                /**
+                 * 取り消す
+                 */
+                "undo": string;
+                /**
+                 * やり直す
+                 */
+                "redo": string;
+                /**
+                 * 消す
+                 */
+                "erase": string;
+                /**
+                 * 残す
+                 */
+                "keep": string;
+                /**
+                 * 移動
+                 */
+                "pan": string;
+                /**
+                 * 全体を残す
+                 */
+                "keepAll": string;
+                /**
+                 * 盛る
+                 */
+                "raise": string;
+                /**
+                 * へこませる
+                 */
+                "dent": string;
+                /**
+                 * ならす
+                 */
+                "smooth": string;
+                /**
+                 * 回す
+                 */
+                "orbit": string;
+                /**
+                 * 筆幅
+                 */
+                "width": string;
+                /**
+                 * 見本
+                 */
+                "example": string;
+                /**
+                 * 見本と筆の目印を表示
+                 */
+                "guideMarks": string;
+                /**
+                 * {tool} 筆幅{size}% {count}回
+                 */
+                "brushMark": ParameterizedString<"tool" | "size" | "count">;
+                /**
+                 * {count}回
+                 */
+                "taps": ParameterizedString<"count">;
+                /**
+                 * 写真を読み込み中
+                 */
+                "loadingPhoto": string;
+                /**
+                 * 見本を開けませんでした。写真を選んでください。
+                 */
+                "sampleFailed": string;
+                /**
+                 * 写真を読み込めませんでした。別の写真を選んでください。
+                 */
+                "photoFailed": string;
+                /**
+                 * 32 MiB 以内の写真を選んでください。
+                 */
+                "photoFileLarge": string;
+                /**
+                 * PNG、JPEG、WebP の写真を選んでください。
+                 */
+                "photoFormat": string;
+                /**
+                 * 4800万画素以内で、長辺が16384ピクセル以下の写真を選んでください。
+                 */
+                "photoTooLarge": string;
+                /**
+                 * 写真の大きさを読み取れませんでした。別の写真を選んでください。
+                 */
+                "photoSizeMismatch": string;
+                /**
+                 * 写真がすべて透明です。別の写真を選んでください。
+                 */
+                "photoTransparent": string;
+                /**
+                 * 写真が薄すぎます。不透明度が50%以上の部分がある写真を選んでください。
+                 */
+                "photoLowOpacity": string;
+                /**
+                 * 残したところがありません。「残す」で塗り直してください。
+                 */
+                "photoEmpty": string;
+                /**
+                 * 形が小さすぎるか、細すぎます。「残す」で少し太くしてみてください。
+                 */
+                "photoTooThin": string;
+                /**
+                 * 輪郭が細かすぎます。細いところをつなぐか、余分な点を消してみてください。
+                 */
+                "photoComplex": string;
+                /**
+                 * 工房に戻る
+                 */
+                "returnStudio": string;
+                /**
+                 * スポンジ技能検定
+                 */
+                "exam": string;
+                /**
+                 * 重さを
+                 * 半分に
+                 */
+                "examOne": string;
+                /**
+                 * 38 mL
+                 *  残す
+                 */
+                "examTwo": string;
+                /**
+                 * 花を守って
+                 * 3割
+                 */
+                "examThree": string;
+                /**
+                 * 注文制作
+                 */
+                "order": string;
+                /**
+                 * しましま
+                 * 浮き輪
+                 */
+                "orderOne": string;
+                /**
+                 * おやすみ
+                 * 三日月
+                 */
+                "orderTwo": string;
+                /**
+                 * 肉球
+                 * スタンプ
+                 */
+                "orderThree": string;
+                /**
+                 * 水運びパズル
+                 */
+                "water": string;
+                /**
+                 * ぴったり
+                 * 10 mL
+                 */
+                "waterOne": string;
+                /**
+                 * 二つに
+                 * 分ける
+                 */
+                "waterTwo": string;
+                /**
+                 * 三つの
+                 * 器に挑戦
+                 */
+                "waterThree": string;
+                /**
+                 * 合格済み
+                 */
+                "solved": string;
+                /**
+                 * お題一覧
+                 */
+                "challenges": string;
+                /**
+                 * 視点を戻す
+                 */
+                "resetView": string;
+                /**
+                 * 最初から
+                 */
+                "restart": string;
+                /**
+                 * 合格
+                 */
+                "passed": string;
+                /**
+                 * もう一歩
+                 */
+                "almost": string;
+                /**
+                 * 再挑戦
+                 */
+                "retryGame": string;
+                /**
+                 * 型を直す
+                 */
+                "fixMold": string;
+                /**
+                 * 次のお題
+                 */
+                "nextChallenge": string;
+                /**
+                 * 提出する1片を選ぶ
+                 */
+                "selectPart": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * 輪郭 {outline} ・ 凹凸 {relief} 以上
+                 */
+                "orderGoal": ParameterizedString<"outline" | "relief">;
+                /**
+                 * すべての目印を仕上げる
+                 */
+                "finishMarks": string;
+                /**
+                 * 真ん中から引き、重さを半分に（±5%）
+                 */
+                "halfGoal": string;
+                /**
+                 * 花を裂かずに、小さい方を30%に（±3%）
+                 */
+                "flowerGoal": string;
+                /**
+                 * 絞って残す量
+                 */
+                "leaveWater": string;
+                /**
+                 * 目標
+                 */
+                "target": string;
+                /**
+                 * 残り
+                 */
+                "remaining": string;
+                /**
+                 * こぼれ
+                 */
+                "spilled": string;
+                /**
+                 * 提出する
+                 */
+                "submit": string;
+                /**
+                 * 計量する
+                 */
+                "weigh": string;
+                /**
+                 * 計量中
+                 */
+                "weighing": string;
+                /**
+                 * {bowl} が多すぎます
+                 */
+                "tooMuch": ParameterizedString<"bowl">;
+                /**
+                 * 水が足りません
+                 */
+                "notEnough": string;
+                /**
+                 * 器に重ねて長押し
+                 */
+                "holdAbove": string;
+                /**
+                 * 左上
+                 */
+                "topLeft": string;
+                /**
+                 * 中央上
+                 */
+                "topMiddle": string;
+                /**
+                 * 右上
+                 */
+                "topRight": string;
+                /**
+                 * 左
+                 */
+                "left": string;
+                /**
+                 * 中央
+                 */
+                "middle": string;
+                /**
+                 * 右
+                 */
+                "right": string;
+                /**
+                 * 左下
+                 */
+                "bottomLeft": string;
+                /**
+                 * 中央下
+                 */
+                "bottomMiddle": string;
+                /**
+                 * 右下
+                 */
+                "bottomRight": string;
+                /**
+                 * {where}をもう少し消そう
+                 */
+                "eraseMore": ParameterizedString<"where">;
+                /**
+                 * {where}をもう少し盛ろう
+                 */
+                "raiseMore": ParameterizedString<"where">;
+                /**
+                 * {where}をもう少しへこませよう
+                 */
+                "dentMore": ParameterizedString<"where">;
+                /**
+                 * 見本の輪郭に合わせよう
+                 */
+                "matchOutline": string;
+                /**
+                 * 筆幅と回数を見直そう
+                 */
+                "checkWidth": string;
+                /**
+                 * 輪郭
+                 */
+                "outlineScore": string;
+                /**
+                 * 凹凸
+                 */
+                "reliefScore": string;
+                /**
+                 * 超過
+                 */
+                "over": string;
+                /**
+                 * 不足
+                 */
+                "under": string;
+                /**
+                 * 最後の滴の分、早めに離そう
+                 */
+                "lastDrops": string;
+                /**
+                 * 湿った所を重ねて、もうひと押し
+                 */
+                "wetArea": string;
+                /**
+                 * もう少し絞ろう
+                 */
+                "squeezeMore": string;
+                /**
+                 * 少し早めに離そう
+                 */
+                "releaseSoon": string;
+                /**
+                 * 二つにちぎってみよう
+                 */
+                "twoPieces": string;
+                /**
+                 * 小さい方
+                 */
+                "smaller": string;
+                /**
+                 * 花は無傷
+                 */
+                "intact": string;
+                /**
+                 * 花が裂けました
+                 */
+                "torn": string;
+                /**
+                 * 反対側から試そう
+                 */
+                "opposite": string;
+                /**
+                 * 少し中央寄りから引こう
+                 */
+                "nearMiddle": string;
+                /**
+                 * 少し端から引こう
+                 */
+                "nearEdge": string;
+                /**
+                 * みんなのスポンジ
+                 */
+                "gallery": string;
+                /**
+                 * 今の型を公開…
+                 */
+                "publishMold": string;
+                /**
+                 * 作品の管理
+                 */
+                "reviewWorks": string;
+                /**
+                 * 公開中の作品はありません。
+                 */
+                "galleryEmpty": string;
+                /**
+                 * 該当する作品はありません。
+                 */
+                "reviewEmpty": string;
+                /**
+                 * 鑑賞のみ
+                 */
+                "onlyView": string;
+                /**
+                 * 手元で遊べる
+                 */
+                "canPlay": string;
+                /**
+                 * 手元で遊ぶ
+                 */
+                "playCopy": string;
+                /**
+                 * 公開の確認
+                 */
+                "publishPreview": string;
+                /**
+                 * 公開する型
+                 */
+                "publicMold": string;
+                /**
+                 * 公開する絵柄
+                 */
+                "publicPrint": string;
+                /**
+                 * 作品名
+                 */
+                "workName": string;
+                /**
+                 * 遊び方
+                 */
+                "access": string;
+                /**
+                 * パブリック　連合なし
+                 */
+                "scope": string;
+                /**
+                 * センシティブな内容を含む
+                 */
+                "sensitive": string;
+                /**
+                 * 画像を非表示中
+                 */
+                "hiddenPreview": string;
+                /**
+                 * 作品を表示
+                 */
+                "revealWork": string;
+                /**
+                 * 作品を隠す
+                 */
+                "coverWork": string;
+                /**
+                 * 公開する
+                 */
+                "publishWork": string;
+                /**
+                 * 作品を公開しました
+                 */
+                "publishedWork": string;
+                /**
+                 * 取り下げ
+                 */
+                "withdraw": string;
+                /**
+                 * 通報
+                 */
+                "report": string;
+                /**
+                 * 管理
+                 */
+                "manage": string;
+                /**
+                 * 非表示
+                 */
+                "hideWork": string;
+                /**
+                 * 復元
+                 */
+                "restoreWork": string;
+                /**
+                 * 削除
+                 */
+                "deleteWork": string;
+                /**
+                 * 対応不要
+                 */
+                "dismissReport": string;
+                /**
+                 * 未対応の通報 {count}件
+                 */
+                "reportCount": ParameterizedString<"count">;
+                /**
+                 * 未対応の通報のみ
+                 */
+                "pendingOnly": string;
+                /**
+                 * 公開中
+                 */
+                "publicWork": string;
+                /**
+                 * 非表示
+                 */
+                "hiddenWork": string;
+                /**
+                 * 削除済み
+                 */
+                "deletedWork": string;
+                /**
+                 * 取り下げ済み
+                 */
+                "withdrawnWork": string;
+                /**
+                 * 対象の作品
+                 */
+                "reviewTarget": string;
+                /**
+                 * 通報と対応履歴
+                 */
+                "reviewLog": string;
+                /**
+                 * 未対応
+                 */
+                "pendingReport": string;
+                /**
+                 * 対応済み
+                 */
+                "closedReport": string;
+                /**
+                 * 退会したユーザー
+                 */
+                "formerMember": string;
+                /**
+                 * 理由
+                 */
+                "reason": string;
+                /**
+                 * この操作は取り消せません。
+                 */
+                "irreversible": string;
+                /**
+                 * 未対応の通報をすべて対応済みにします。
+                 */
+                "resolveAll": string;
+                /**
+                 * 通報する
+                 */
+                "submitReport": string;
+                /**
+                 * 取り下げる
+                 */
+                "submitWithdraw": string;
+                /**
+                 * 削除する
+                 */
+                "submitDelete": string;
+                /**
+                 * 非表示にする
+                 */
+                "submitHide": string;
+                /**
+                 * 復元する
+                 */
+                "submitRestore": string;
+                /**
+                 * 対応不要にする
+                 */
+                "submitDismiss": string;
+                /**
+                 * 通報を受け付けました
+                 */
+                "reportSent": string;
+                /**
+                 * 掲載を取り下げました
+                 */
+                "workWithdrawn": string;
+                /**
+                 * 対応を記録しました
+                 */
+                "actionSaved": string;
+                /**
+                 * 読み込み中
+                 */
+                "galleryLoading": string;
+                /**
+                 * 送信中
+                 */
+                "gallerySaving": string;
+                /**
+                 * さらに読み込む
+                 */
+                "galleryMore": string;
+                /**
+                 * 再読み込み
+                 */
+                "galleryRefresh": string;
+                /**
+                 * 読み込めませんでした。もう一度お試しください。
+                 */
+                "galleryError": string;
+                /**
+                 * 送信結果を確認できませんでした。再送する前に、最新の状態を確認してください。
+                 */
+                "galleryWriteError": string;
+                /**
+                 * この作品は現在公開されていません。
+                 */
+                "workMissing": string;
+                /**
+                 * 作品や通報の状況が変わりました。もう一度ご確認ください。
+                 */
+                "workChanged": string;
+                /**
+                 * この操作を行う権限がありません。
+                 */
+                "workForbidden": string;
+                /**
+                 * 作品名や理由の長さと内容を確認してください。
+                 */
+                "workInvalid": string;
+                /**
+                 * 公開用に縮小すると形が崩れます。細い部分を太くするか、輪郭を簡単にしてください。
+                 */
+                "moldRejected": string;
+                /**
+                 * しばらく待ってから、もう一度お試しください。
+                 */
+                "galleryWait": string;
+            };
             "_index": {
                 /**
                  * Hataskey Games
@@ -19663,7 +20670,7 @@ export interface Locale extends ILocale {
                  */
                 "feastChallengeTitle": string;
                 /**
-                 * 「宴」「うたげ」「utage」を含む投稿をローカルへ出すと、15分間のチャレンジが始まります。誰からも反応されずに逃げ切ると成功です。阻止された際に復活チャンスが発動すると、制限時間内に目標人数の新しいリアクションを集めても成功します。
+                 * 「宴」「うたげ」「utage」を含む投稿をローカルへ出すと、15分間のチャレンジが始まります。誰からも反応されずに逃げ切ると成功です。阻止された際に復活チャンスが発動すると、制限時間内に目標人数の新しいリアクションを集めても成功します。次の宴を始められるのは、前の宴の開始から10時間後です。それまでの投稿は、通常のノートとして扱われます。
                  */
                 "feastChallengeBody": string;
                 /**
@@ -20976,7 +21983,7 @@ export interface Locale extends ILocale {
              */
             "ui3Description": string;
             /**
-             * 焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を
+             * 空中庭園から街を眺めたり、焚き火を囲んだり。V(Virtual)な体験を
              */
             "uiVDescription": string;
             /**
@@ -21147,6 +22154,82 @@ export interface Locale extends ILocale {
              * 焚き火のあるバルコニーの景色
              */
             "sceneLabel": string;
+            "hataria": {
+                /**
+                 * HATARIA
+                 */
+                "name": string;
+                /**
+                 * 空中庭園
+                 */
+                "garden": string;
+                /**
+                 * HATARIAの空中庭園の景色
+                 */
+                "sceneLabel": string;
+                /**
+                 * 街を眺める
+                 */
+                "viewCity": string;
+                /**
+                 * 双眼鏡をタップすると、街の様子をゆったり眺められます。
+                 */
+                "tourTip": string;
+                /**
+                 * 空中庭園へ戻る
+                 */
+                "home": string;
+                /**
+                 * HATARIAを読み込めませんでした。もう一度お試しください。
+                 */
+                "loadFailed": string;
+                "boot": {
+                    /**
+                     * 空中庭園を組み立てています
+                     */
+                    "balcony": string;
+                    /**
+                     * 軌道都市を描いています
+                     */
+                    "city": string;
+                    /**
+                     * 池と席を用意しています
+                     */
+                    "fire": string;
+                };
+                "people": {
+                    /**
+                     * この庭園にいる人
+                     */
+                    "group": string;
+                    /**
+                     * この庭園
+                     */
+                    "here": string;
+                };
+                "water": {
+                    /**
+                     * 水面から浮かぶ投稿のタイムライン
+                     */
+                    "label": string;
+                    /**
+                     * 水面から浮かぶ投稿
+                     */
+                    "head": string;
+                    /**
+                     * 水面を押すたびに、次のタイムラインへ
+                     */
+                    "nudge": string;
+                    /**
+                     * 水面を押すと、表示する投稿の
+                     */
+                    "tipA": string;
+                    /**
+                     * タイムラインを切り替えられます
+                     */
+                    "tipB": string;
+                };
+            };
             /**
              * ほかの UI に切り替える
              */
@@ -21278,6 +22361,10 @@ export interface Locale extends ILocale {
                  * 書斎
                  */
                 "study": string;
+                /**
+                 * 屋上 HATARIA
+                 */
+                "rooftop": string;
             };
             "chrome": {
                 /**
@@ -21442,6 +22529,18 @@ export interface Locale extends ILocale {
                  * ハタキュを火のそばに置く
                  */
                 "hatakyu": string;
+                /**
+                 * 屋上の周回
+                 */
+                "roofTour": string;
+                /**
+                 * 自動
+                 */
+                "tourAuto": string;
+                /**
+                 * 手動
+                 */
+                "tourManual": string;
                 /**
                  * 木の飾り
                  */
@@ -21679,6 +22778,14 @@ export interface Locale extends ILocale {
                      * ほかの閲覧室
                      */
                     "otherStudy": string;
+                    /**
+                     * 3F 屋上 HATARIA
+                     */
+                    "roof": string;
+                    /**
+                     * ほかの庭園
+                     */
+                    "otherRoof": string;
                 };
             };
             "elevator": {
@@ -22786,6 +23893,10 @@ export interface Locale extends ILocale {
                  * なし
                  */
                 "roleOff": string;
+                /**
+                 * 3F へ
+                 */
+                "goRoof": string;
                 /**
                  * 2F へ
                  */
@@ -33625,6 +34736,10 @@ export interface Locale extends ILocale {
                  */
                 "complete": string;
                 /**
+                 * スキップ
+                 */
+                "skip": string;
+                /**
                  * 再開
                  */
                 "reopen": string;
@@ -33684,6 +34799,10 @@ export interface Locale extends ILocale {
                  * 完了
                  */
                 "bulkComplete": string;
+                /**
+                 * スキップ
+                 */
+                "bulkSkip": string;
                 /**
                  * 移動
                  */
@@ -33808,6 +34927,10 @@ export interface Locale extends ILocale {
                  * {count}件完了
                  */
                 "completedCount": ParameterizedString<"count">;
+                /**
+                 * {count}件スキップ
+                 */
+                "skippedCount": ParameterizedString<"count">;
                 /**
                  * テンプレートデータを安全に読み込めませんでした
                  */
@@ -33968,6 +35091,10 @@ export interface Locale extends ILocale {
                  * 「{title}」を完了にする
                  */
                 "completeTaskLabel": ParameterizedString<"title">;
+                /**
+                 * 「{title}」をスキップ
+                 */
+                "skipTaskLabel": ParameterizedString<"title">;
                 /**
                  * 「{title}」を未完了に戻す
                  */
@@ -36738,9 +37865,9 @@ export interface Locale extends ILocale {
                  */
                 "rewardHeading": string;
                 /**
-                 * その回の花壇に1しずく以上注いだ人は、限定の「月見草」の種を1つもらえます。今のお花を収穫すると、受け取った順に育ちます。
+                 * その回の花壇に1しずく以上注いだ人は、限定の「{flower}」の種を1つもらえます。今のお花を収穫すると、受け取った順に育ちます。
                  */
-                "rewardHelp": string;
+                "rewardHelp": ParameterizedString<"flower">;
                 /**
                  * 目標に届かなかったら
                  */
@@ -36766,13 +37893,13 @@ export interface Locale extends ILocale {
                  */
                 "fullBloom": string;
                 /**
-                 *  · 限定の「月見草」の種が届きました
+                 *  · 限定の「{flower}」の種が届きました
                  */
-                "seedReceived": string;
+                "seedReceived": ParameterizedString<"flower">;
                 /**
-                 * 〜{date} · 満開で参加者全員に「月見草」の種
+                 * 〜{date} · 満開で参加者全員に「{flower}」の種
                  */
-                "endSummary": ParameterizedString<"date">;
+                "endSummary": ParameterizedString<"date" | "flower">;
                 /**
                  * {name}さんが注ぎました
                  */
@@ -37846,6 +38973,10 @@ export interface Locale extends ILocale {
                  * Hataskeyへの要望・不具合報告を送り、返信や対応状況を追えるフィードバック窓口。絵文字申請やベータ機能の入口もここにあります
                  */
                 "appFeedDescription": string;
+                /**
+                 * 予定の確認やToDoの追加、設定探しなどをチャットで頼めます
+                 */
+                "appHataboDescription": string;
                 /**
                  * 映画・ゲーム・学びの記録を、ひとつの活動タイムラインで振り返れます。本棚や作品の一覧、ノート、目標もまとめて管理できます
                  */
@@ -39732,6 +40863,18 @@ export interface Locale extends ILocale {
                  * {undoCount}件完了
                  */
                 "completed": ParameterizedString<"undoCount">;
+                /**
+                 * {skipUndoCount}件スキップ
+                 */
+                "skipped": ParameterizedString<"skipUndoCount">;
+                /**
+                 * スキップ
+                 */
+                "skip": string;
+                /**
+                 * 「{title}」をスキップ
+                 */
+                "skipTodo": ParameterizedString<"title">;
                 /**
                  * 復元
                  */
@@ -44809,6 +45952,18 @@ export interface Locale extends ILocale {
                  */
                 "description": string;
                 /**
+                 * 本文をコピー
+                 */
+                "copyBody": string;
+                /**
+                 * 本文
+                 */
+                "body": string;
+                /**
+                 * コメント
+                 */
+                "comment": string;
+                /**
                  * 提出されたコード
                  */
                 "submittedCode": string;
@@ -48520,6 +49675,14 @@ export interface Locale extends ILocale {
                  * 題名をコピー
                  */
                 "copyTitle": string;
+                /**
+                 * 題名と本文をコピー
+                 */
+                "copyTitleAndBody": string;
+                /**
+                 * 題名と本文
+                 */
+                "titleAndBody": string;
                 /**
                  * 全画面で表示
                  */
@@ -53476,6 +54639,10 @@ export interface Locale extends ILocale {
              * 「この連携を利用する」をオンにすると、この設定を利用できます。
              */
             "resumeToUse": string;
+            /**
+             * 外部アカウント（Misskey）の連携は、バックアップや書き出したファイルに含まれません。この端末の現在の連携状態は変わりません。
+             */
+            "notInBackup": string;
         };
         "_externalNotifications": {
             /**
@@ -55154,7 +56321,7 @@ export interface Locale extends ILocale {
              */
             "tipFailure": string;
             /**
-             * になります。復活チャンスが発動したら、制限時間内に目標人数のリアクションを集めると成功します。
+             * になります。復活チャンスが発動したら、制限時間内に目標人数のリアクションを集めると成功します。次の宴は、開始から10時間後に始められます。
              */
             "tipAfter": string;
             /**
@@ -61976,7 +63143,7 @@ export interface Locale extends ILocale {
                  */
                 "categories": string;
                 /**
-                 * 新しい設定画面（開発中）
+                 * 新しい設定画面に戻る
                  */
                 "openNew": string;
                 /**
@@ -61992,7 +63159,145 @@ export interface Locale extends ILocale {
                  */
                 "reload": string;
             };
+            "_help": {
+                /**
+                 * 「{name}」の説明
+                 */
+                "open": ParameterizedString<"name">;
+                /**
+                 * 機能の説明
+                 */
+                "title": string;
+                /**
+                 * オフ
+                 */
+                "off": string;
+                /**
+                 * オン
+                 */
+                "on": string;
+                /**
+                 * CherryPick の機能
+                 */
+                "cherrypick": string;
+                /**
+                 * Hataskey の機能
+                 */
+                "hataskey": string;
+                "_sentence": {
+                    /**
+                     * リノートと引用を、1回で選べるようになります。
+                     */
+                    "separateQuote": string;
+                    /**
+                     * マウスポインターを重ねたときに出るボタンに、ノートの詳細を開くボタンを加えます。
+                     */
+                    "btnDetail": string;
+                    /**
+                     * ノートの詳細で、返信の一つひとつにもボタンを表示します。
+                     */
+                    "btnSub": string;
+                    /**
+                     * リノートするときのメニューで、公開範囲を選べます。
+                     */
+                    "renoteVisOpt": string;
+                    /**
+                     * マウスポインターを重ねたノートにだけ、ボタンを表示します。
+                     */
+                    "hoverOnly": string;
+                    /**
+                     * ほかのユーザーに、自分だけに見える名前を付けられます。
+                     */
+                    "nickname": string;
+                    /**
+                     * 長いノートの一部だけを表示します。「もっと見る」で全文を表示できます。
+                     */
+                    "collapseLong": string;
+                    /**
+                     * ノートを吹き出しの形で表示します。
+                     */
+                    "bubble": string;
+                    /**
+                     * 投稿する前に、指定した秒数だけ待ちます。待っている間は取り消せます。
+                     */
+                    "postDelay": string;
+                    /**
+                     * 入力した言葉に合う絵文字を、候補として表示します。
+                     */
+                    "emojiSuggest": string;
+                    /**
+                     * ノートを、ほかのサーバーに送信しません。
+                     */
+                    "localOnly": string;
+                    /**
+                     * ほかのサーバーの絵文字でも、このサーバーに同じ名前の絵文字があればリアクションできます。
+                     */
+                    "reactRemote": string;
+                    /**
+                     * パネルを半透明にして、背景を透かして表示します。
+                     */
+                    "glass": string;
+                    /**
+                     * 通知をマスコットだけが伝え、画面の隅の通知は表示しません。
+                     */
+                    "msReplaceToast": string;
+                };
+                "_sample": {
+                    /**
+                     * たろちゃん
+                     */
+                    "nickname": string;
+                    /**
+                     * ねこ
+                     */
+                    "word": string;
+                    /**
+                     * このサーバー
+                     */
+                    "here": string;
+                    /**
+                     * ほかのサーバー
+                     */
+                    "there": string;
+                };
+            };
             "_search": {
+                /**
+                 * 検索と HATabo を開く
+                 */
+                "open": string;
+                /**
+                 * 検索・HATabo
+                 */
+                "short": string;
+                /**
+                 * 検索と HATabo
+                 */
+                "panel": string;
+                /**
+                 * 設定を検索、または変更を依頼
+                 */
+                "ask": string;
+                /**
+                 * 設定を検索、または HATabo に依頼
+                 */
+                "askLabel": string;
+                /**
+                 * 送信すると、HATabo に依頼できます
+                 */
+                "sendHint": string;
+                /**
+                 * HATabo のページで、初回の同意を済ませてください。
+                 */
+                "consent": string;
+                /**
+                 * HATabo を開く
+                 */
+                "openHatabo": string;
+                /**
+                 * HATabo について
+                 */
+                "about": string;
                 /**
                  * 設定を検索
                  */
@@ -62129,6 +63434,480 @@ export interface Locale extends ILocale {
                  * すでに追加されています
                  */
                 "duplicate": string;
+            };
+            "_order": {
+                /**
+                 * {name}、{n}番目。矢印キーで並べ替え
+                 */
+                "grip": ParameterizedString<"name" | "n">;
+                /**
+                 * {name}を{n}番目に移動しました
+                 */
+                "moved": ParameterizedString<"name" | "n">;
+                /**
+                 * 「{name}」を非表示
+                 */
+                "hide": ParameterizedString<"name">;
+                /**
+                 * 「{name}」を追加
+                 */
+                "add": ParameterizedString<"name">;
+            };
+            "_ui": {
+                /**
+                 * 設定する UI
+                 */
+                "target": string;
+                /**
+                 * 画面の構成
+                 */
+                "title": string;
+                /**
+                 * {n}秒
+                 */
+                "seconds": ParameterizedString<"n">;
+                "_pages": {
+                    /**
+                     * UI の種類
+                     */
+                    "kind": string;
+                    /**
+                     * ナビゲーション
+                     */
+                    "nav": string;
+                    /**
+                     * 表示するもの
+                     */
+                    "parts": string;
+                    /**
+                     * UI ごとの設定
+                     */
+                    "each": string;
+                };
+                "_groups": {
+                    /**
+                     * デッキのツールバー
+                     */
+                    "deckToolbar": string;
+                    /**
+                     * 景色
+                     */
+                    "scenery": string;
+                    /**
+                     * 環境音
+                     */
+                    "ambience": string;
+                };
+                "_items": {
+                    /**
+                     * 使用する UI
+                     */
+                    "ui": string;
+                    /**
+                     * タイムラインのタブ
+                     */
+                    "topNav": string;
+                    /**
+                     * 下部のバー
+                     */
+                    "bottomNav": string;
+                    /**
+                     * サイドメニュー
+                     */
+                    "sideStudio": string;
+                    /**
+                     * RSS を表示する UI
+                     */
+                    "rssAt": string;
+                    /**
+                     * RSS のフィード
+                     */
+                    "rssFeeds": string;
+                    /**
+                     * ウィジェットを表示する UI
+                     */
+                    "widgetAt": string;
+                    /**
+                     * デッキのツールバーに時計を表示
+                     */
+                    "clockAt": string;
+                    /**
+                     * デッキのツールバーにオンラインユーザーを表示
+                     */
+                    "onlineAt": string;
+                    /**
+                     * 画面幅に関係なくデッキを表示
+                     */
+                    "deckForce": string;
+                    /**
+                     * デッキで簡易表示
+                     */
+                    "deckSimple": string;
+                    /**
+                     * カラムの配置を固定
+                     */
+                    "hdLock": string;
+                    /**
+                     * デッキのツールバーの位置
+                     */
+                    "hdBar": string;
+                    /**
+                     * メニューを画面上部に表示
+                     */
+                    "topMenu": string;
+                    /**
+                     * 左右のスワイプでタブを切り替え
+                     */
+                    "tabSwipe": string;
+                    /**
+                     * 追加のページヘッダー
+                     */
+                    "pageHeader": string;
+                    /**
+                     * デッキのチュートリアル
+                     */
+                    "deckTutorial": string;
+                    /**
+                     * {ui} の設定を初期値に戻す
+                     */
+                    "resetUi": ParameterizedString<"ui">;
+                    /**
+                     * 通常表示とデッキ表示
+                     */
+                    "sMode": string;
+                    /**
+                     * 新しいノートをリアルタイムで表示
+                     */
+                    "sLive": string;
+                    /**
+                     * 投稿フォームのショートカット {n}
+                     */
+                    "sShort": ParameterizedString<"n">;
+                    /**
+                     * 投稿フォームの絵文字ボタンの位置
+                     */
+                    "sEmojiPos": string;
+                    /**
+                     * 自動取得の進行状況を表示
+                     */
+                    "cProgress": string;
+                    /**
+                     * 時間帯
+                     */
+                    "vTime": string;
+                    /**
+                     * 固定する時刻
+                     */
+                    "vHour": string;
+                    /**
+                     * 焚き火から表示するタイムライン
+                     */
+                    "vSource": string;
+                    /**
+                     * ハタキュを表示
+                     */
+                    "vMascot": string;
+                    /**
+                     * 通知を空間に表示
+                     */
+                    "vFloat": string;
+                    /**
+                     * 姿を表示せずに参加
+                     */
+                    "vInvisible": string;
+                    /**
+                     * 環境音を再生
+                     */
+                    "vSound": string;
+                    /**
+                     * 環境音の音量
+                     */
+                    "vVol": string;
+                    /**
+                     * 詳細な画質
+                     */
+                    "vDetail": string;
+                    /**
+                     * 表示するページと並び順
+                     */
+                    "vRing": string;
+                    /**
+                     * サイドメニューの表示
+                     */
+                    "menuDisplay": string;
+                    /**
+                     * デッキの壁紙
+                     */
+                    "dkWall": string;
+                    /**
+                     * リンクをウィンドウで開く
+                     */
+                    "dkWindow": string;
+                    /**
+                     * デッキの構成をデバイス間で同期
+                     */
+                    "dkSync": string;
+                };
+                "_short": {
+                    /**
+                     * 折りたたみ端末
+                     */
+                    "foldable": string;
+                    /**
+                     * ページのタブバーを下部に
+                     */
+                    "tabBarBottom": string;
+                    /**
+                     * 表示する UI
+                     */
+                    "rssAt": string;
+                    /**
+                     * 自動で切り替え
+                     */
+                    "sRssAuto": string;
+                    /**
+                     * 1件の表示時間
+                     */
+                    "sRssSec": string;
+                    /**
+                     * 記事を開いたとき
+                     */
+                    "sRssRead": string;
+                    /**
+                     * 画面幅に関係なく表示
+                     */
+                    "deckForce": string;
+                    /**
+                     * ノートを簡易表示
+                     */
+                    "deckSimple": string;
+                    /**
+                     * ツールバーの位置
+                     */
+                    "hdBar": string;
+                    /**
+                     * メニューを上部に表示
+                     */
+                    "topMenu": string;
+                    /**
+                     * スワイプで切り替え
+                     */
+                    "tabSwipe": string;
+                    /**
+                     * ページヘッダー
+                     */
+                    "pageHeader": string;
+                    /**
+                     * チュートリアル
+                     */
+                    "deckTutorial": string;
+                    /**
+                     * 表示形式
+                     */
+                    "sMode": string;
+                    /**
+                     * ショートカット {n}
+                     */
+                    "sShort": ParameterizedString<"n">;
+                    /**
+                     * 絵文字ボタンの位置
+                     */
+                    "sEmojiPos": string;
+                    /**
+                     * 取得の進行状況
+                     */
+                    "cProgress": string;
+                    /**
+                     * 依頼の例
+                     */
+                    "cExample": string;
+                    /**
+                     * 時刻
+                     */
+                    "vHour": string;
+                    /**
+                     * 姿を表示しない
+                     */
+                    "vInvisible": string;
+                    /**
+                     * 副ボタン
+                     */
+                    "navbarSub": string;
+                    /**
+                     * タイトルバー
+                     */
+                    "titlebar": string;
+                    /**
+                     * 構成を同期
+                     */
+                    "dkSync": string;
+                };
+                "_options": {
+                    /**
+                     * 標準
+                     */
+                    "standard": string;
+                    /**
+                     * 現在の時刻
+                     */
+                    "timeNow": string;
+                    /**
+                     * ゆっくり変化
+                     */
+                    "timeCycle": string;
+                    /**
+                     * 固定
+                     */
+                    "timeFixed": string;
+                };
+                "_state": {
+                    /**
+                     * 常に表示
+                     */
+                    "always": string;
+                    /**
+                     * 非対応
+                     */
+                    "unsupported": string;
+                    /**
+                     * ステータスバーで設定
+                     */
+                    "statusbar": string;
+                };
+                "_feeds": {
+                    /**
+                     * {n}番目のフィードの名前
+                     */
+                    "name": ParameterizedString<"n">;
+                    /**
+                     * {n}番目のフィードの URL
+                     */
+                    "url": ParameterizedString<"n">;
+                    /**
+                     * 「{name}」の色
+                     */
+                    "color": ParameterizedString<"name">;
+                    /**
+                     * 「{name}」を上へ
+                     */
+                    "up": ParameterizedString<"name">;
+                    /**
+                     * 「{name}」を下へ
+                     */
+                    "down": ParameterizedString<"name">;
+                };
+                "_reset": {
+                    /**
+                     * この UI の {n} 件の設定を初期値に戻しますか？
+                     */
+                    "confirm": ParameterizedString<"n">;
+                };
+                "_quality": {
+                    /**
+                     * Hataskey UI V を次に開いたときから反映されます。
+                     */
+                    "later": string;
+                };
+                "_statusbar": {
+                    /**
+                     * 背景を黒で表示
+                     */
+                    "black": string;
+                };
+                "_aliases": {
+                    /**
+                     * 切り替え/レイアウト/見た目/デザイン
+                     */
+                    "ui": string;
+                    /**
+                     * 横開き/フォルダブル
+                     */
+                    "foldable": string;
+                    /**
+                     * 端末/スマホ/パソコン
+                     */
+                    "deviceKind": string;
+                    /**
+                     * 上部ナビバー/並び順
+                     */
+                    "topNav": string;
+                    /**
+                     * 下部ナビバー/並び順/モバイル
+                     */
+                    "bottomNav": string;
+                    /**
+                     * サイドバー/左メニュー/並べ替え
+                     */
+                    "sideMenu": string;
+                    /**
+                     * タブ/下
+                     */
+                    "tabBarBottom": string;
+                    /**
+                     * ニュース/ティッカー/フィード
+                     */
+                    "rss": string;
+                    /**
+                     * 右側/サイドバー
+                     */
+                    "widgetAt": string;
+                    /**
+                     * 時刻
+                     */
+                    "clockAt": string;
+                    /**
+                     * 人数/オンライン
+                     */
+                    "onlineAt": string;
+                    /**
+                     * 幅/デスクトップ/スマートフォン
+                     */
+                    "deckForce": string;
+                    /**
+                     * 吹き出し/コンパクト
+                     */
+                    "deckSimple": string;
+                    /**
+                     * ロック/移動
+                     */
+                    "hdLock": string;
+                    /**
+                     * ナビゲーションバー/上
+                     */
+                    "topMenu": string;
+                    /**
+                     * リセット/デフォルト
+                     */
+                    "reset": string;
+                    /**
+                     * ライブ/自動更新
+                     */
+                    "sLive": string;
+                    /**
+                     * 季節/空/夜
+                     */
+                    "scenery": string;
+                    /**
+                     * オフライン/非表示
+                     */
+                    "invisible": string;
+                    /**
+                     * 音/焚き火/ミュート
+                     */
+                    "sound": string;
+                    /**
+                     * 軽量/負荷/低スペック/重い
+                     */
+                    "quality": string;
+                    /**
+                     * ページ/並べ替え/追加
+                     */
+                    "ring": string;
+                    /**
+                     * 背景/カラム
+                     */
+                    "deckLook": string;
+                };
             };
             "_tools": {
                 /**
@@ -62702,6 +64481,1168 @@ export interface Locale extends ILocale {
                     "bots": string;
                 };
             };
+            "_look": {
+                /**
+                 * 外観
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 文字とアイコン
+                     */
+                    "text": string;
+                    /**
+                     * ぼかしと演出
+                     */
+                    "effect": string;
+                };
+                "_groups": {
+                    /**
+                     * すりガラス
+                     */
+                    "glass": string;
+                    /**
+                     * ぼかし
+                     */
+                    "blur": string;
+                    /**
+                     * 演出
+                     */
+                    "effect": string;
+                };
+                "_items": {
+                    /**
+                     * 文字の大きさ
+                     */
+                    "fontSize": string;
+                    /**
+                     * フォント
+                     */
+                    "font": string;
+                    /**
+                     * フォントのアップロード
+                     */
+                    "fontUpload": string;
+                    /**
+                     * アイコンの装飾を表示
+                     */
+                    "avatarDeco": string;
+                    /**
+                     * すりガラス効果
+                     */
+                    "glass": string;
+                    /**
+                     * すりガラスの不透明度
+                     */
+                    "glassOpacity": string;
+                    /**
+                     * UI S のすりガラスの濃さ
+                     */
+                    "sGlass": string;
+                    /**
+                     * ぼかし効果
+                     */
+                    "blur": string;
+                    /**
+                     * ダイアログの背景をぼかす
+                     */
+                    "blurModal": string;
+                    /**
+                     * Hataskey オリジナルのアイコンを使用
+                     */
+                    "hatakyuIcon": string;
+                    /**
+                     * ウィジェットにテーマカラーの枠を表示
+                     */
+                    "widgetBorder": string;
+                    /**
+                     * 天気エフェクトの長さ
+                     */
+                    "weatherFxLen": string;
+                    /**
+                     * ヘッダー画像を背景に表示する場所
+                     */
+                    "bgAt": string;
+                    /**
+                     * スクロール中に非表示にする項目
+                     */
+                    "scrollHeader": string;
+                    /**
+                     * ダイアログの背景を暗くする
+                     */
+                    "modalDim": string;
+                    /**
+                     * モバイル環境で簡易ヘッダーを使用
+                     */
+                    "mobileHeader": string;
+                    /**
+                     * バナー画像の表示
+                     */
+                    "bannerDisplay": string;
+                    /**
+                     * アイコンの形をほかのサーバーにも反映
+                     */
+                    "avatarShapeFederation": string;
+                };
+                "_short": {
+                    /**
+                     * 書体
+                     */
+                    "font": string;
+                    /**
+                     * 書体を追加
+                     */
+                    "fontUpload": string;
+                    /**
+                     * 太字
+                     */
+                    "boldFont": string;
+                    /**
+                     * 四角形のアイコン
+                     */
+                    "squareAvatars": string;
+                    /**
+                     * 不透明度
+                     */
+                    "glassOpacity": string;
+                    /**
+                     * UI S の濃さ
+                     */
+                    "sGlass": string;
+                    /**
+                     * 画面
+                     */
+                    "blur": string;
+                    /**
+                     * ダイアログの背景
+                     */
+                    "blurModal": string;
+                    /**
+                     * 季節
+                     */
+                    "seasonal": string;
+                    /**
+                     * ハタキュの絵柄
+                     */
+                    "hatakyuIcon": string;
+                    /**
+                     * ウィジェットの枠
+                     */
+                    "widgetBorder": string;
+                    /**
+                     * 天気
+                     */
+                    "weatherFx": string;
+                    /**
+                     * 長さ
+                     */
+                    "weatherFxLen": string;
+                    /**
+                     * 背景にヘッダー画像
+                     */
+                    "bgAt": string;
+                    /**
+                     * スクロール中に隠す
+                     */
+                    "scrollHeader": string;
+                    /**
+                     * ダイアログの背景を暗く
+                     */
+                    "modalDim": string;
+                    /**
+                     * 簡易ヘッダー
+                     */
+                    "mobileHeader": string;
+                    /**
+                     * メニューのバナー画像
+                     */
+                    "bannerDisplay": string;
+                };
+                "_options": {
+                    /**
+                     * 端末の標準
+                     */
+                    "nativeEmoji": string;
+                    /**
+                     * 薄め
+                     */
+                    "light": string;
+                    /**
+                     * 濃いめ
+                     */
+                    "dense": string;
+                    /**
+                     * 長め
+                     */
+                    "long": string;
+                    /**
+                     * 短め
+                     */
+                    "short": string;
+                    /**
+                     * ヘッダー
+                     */
+                    "header": string;
+                    /**
+                     * ヘッダーとボタン
+                     */
+                    "headerAndButton": string;
+                    /**
+                     * ボタン
+                     */
+                    "button": string;
+                    /**
+                     * ボタンとバー
+                     */
+                    "buttonAndBar": string;
+                    /**
+                     * すべて
+                     */
+                    "everything": string;
+                };
+                "_state": {
+                    /**
+                     * 未追加
+                     */
+                    "notAdded": string;
+                };
+                "_sample": {
+                    /**
+                     * あ
+                     */
+                    "glyph": string;
+                };
+                "_aliases": {
+                    /**
+                     * 文字サイズ/大きく/小さく
+                     */
+                    "fontSize": string;
+                    /**
+                     * 書体/システムフォント
+                     */
+                    "font": string;
+                    /**
+                     * 書体/カスタムフォント
+                     */
+                    "fontUpload": string;
+                    /**
+                     * ボールド/太字
+                     */
+                    "boldFont": string;
+                    /**
+                     * 丸/四角/アバター
+                     */
+                    "squareAvatars": string;
+                    /**
+                     * フレーム/飾り/デコレーション
+                     */
+                    "avatarDeco": string;
+                    /**
+                     * 絵柄/端末
+                     */
+                    "emojiStyle": string;
+                    /**
+                     * 半透明/透過
+                     */
+                    "glass": string;
+                    /**
+                     * ブラー/重い/透過
+                     */
+                    "blur": string;
+                    /**
+                     * 雪/桜
+                     */
+                    "seasonal": string;
+                    /**
+                     * マスコット/ロゴ
+                     */
+                    "hatakyuIcon": string;
+                    /**
+                     * 雨/雪/アニメーション
+                     */
+                    "weatherFx": string;
+                    /**
+                     * 壁紙/バナー/背景
+                     */
+                    "bgAt": string;
+                    /**
+                     * ナビゲーションバー/投稿ボタン
+                     */
+                    "scrollHeader": string;
+                    /**
+                     * スマートフォン
+                     */
+                    "mobileHeader": string;
+                    /**
+                     * ナビゲーションバー/ヘッダー画像
+                     */
+                    "bannerDisplay": string;
+                    /**
+                     * 連合/丸/四角
+                     */
+                    "avatarShapeFederation": string;
+                };
+            };
+            "_theme": {
+                /**
+                 * テーマ
+                 */
+                "page": string;
+                /**
+                 * 明るさ
+                 */
+                "darkMode": string;
+                /**
+                 * テーマの種類
+                 */
+                "source": string;
+                /**
+                 * 追加
+                 */
+                "added": string;
+                /**
+                 * ライトのテーマ
+                 */
+                "lightList": string;
+                /**
+                 * ダークのテーマ
+                 */
+                "darkList": string;
+                /**
+                 * Misskey のテーマは使用できません
+                 */
+                "misskeyLocked": string;
+                /**
+                 * 読みやすさを自動で調整
+                 */
+                "readableFix": string;
+                /**
+                 * カスタマイズ
+                 */
+                "make": string;
+                /**
+                 * ファイルから追加
+                 */
+                "install": string;
+                /**
+                 * 追加したテーマ
+                 */
+                "manage": string;
+                /**
+                 * 探す
+                 */
+                "explore": string;
+                /**
+                 * 追加したテーマを端末間で同期
+                 */
+                "sync": string;
+                /**
+                 * 追加したテーマはありません
+                 */
+                "noAdded": string;
+                "_manage": {
+                    /**
+                     * 使用
+                     */
+                    "use": string;
+                    /**
+                     * 使用中
+                     */
+                    "inUse": string;
+                    /**
+                     * {name}を使用
+                     */
+                    "useX": ParameterizedString<"name">;
+                    /**
+                     * {name}をカスタマイズ
+                     */
+                    "editX": ParameterizedString<"name">;
+                    /**
+                     * テーマコードをコピー
+                     */
+                    "copyCode": string;
+                    /**
+                     * {name}のテーマコードをコピー
+                     */
+                    "copyX": ParameterizedString<"name">;
+                    /**
+                     * ファイルに保存
+                     */
+                    "download": string;
+                    /**
+                     * {name}をファイルに保存
+                     */
+                    "downloadX": ParameterizedString<"name">;
+                    /**
+                     * {name}を削除
+                     */
+                    "deleteX": ParameterizedString<"name">;
+                    /**
+                     * サーバーのテーマ
+                     */
+                    "server": string;
+                    /**
+                     * 「{name}」を削除しますか？
+                     */
+                    "deleteConfirm": ParameterizedString<"name">;
+                    /**
+                     * テーマのファイルをここにドロップしても追加できます。
+                     */
+                    "dropHint": string;
+                };
+                "_make": {
+                    /**
+                     * 編集中のテーマから移動しますか？
+                     */
+                    "leaveTitle": string;
+                    /**
+                     * 変更はまだ保存されていません。
+                     */
+                    "leaveText": string;
+                    /**
+                     * 保存せずに移動
+                     */
+                    "leaveDiscard": string;
+                    /**
+                     * 編集を続ける
+                     */
+                    "leaveKeep": string;
+                    /**
+                     * 前回の編集を復元しました
+                     */
+                    "restored": string;
+                    /**
+                     * {name}をもとにカスタマイズ
+                     */
+                    "customizeFrom": ParameterizedString<"name">;
+                    /**
+                     * {name} カスタム
+                     */
+                    "customName": ParameterizedString<"name">;
+                    /**
+                     * マイテーマ
+                     */
+                    "defaultName": string;
+                    /**
+                     * テーマの名前
+                     */
+                    "name": string;
+                    /**
+                     * 画面全体で確認
+                     */
+                    "tryOn": string;
+                    /**
+                     * 元に戻す
+                     */
+                    "undo": string;
+                    /**
+                     * やり直す
+                     */
+                    "redo": string;
+                    /**
+                     * テーマコードを編集
+                     */
+                    "code": string;
+                    /**
+                     * テーマコードをコピー
+                     */
+                    "copyCode": string;
+                    /**
+                     * テーマファイルを保存
+                     */
+                    "download": string;
+                    /**
+                     * 保存して使用
+                     */
+                    "save": string;
+                    /**
+                     * プレビューの画面
+                     */
+                    "scenes": string;
+                    /**
+                     * タイムライン
+                     */
+                    "sceneTimeline": string;
+                    /**
+                     * Misskey UI
+                     */
+                    "sceneMisskey": string;
+                    /**
+                     * Hatask
+                     */
+                    "sceneHatask": string;
+                    /**
+                     * プレビューの端末
+                     */
+                    "devices": string;
+                    /**
+                     * PC
+                     */
+                    "devicePc": string;
+                    /**
+                     * スマートフォン
+                     */
+                    "devicePhone": string;
+                    /**
+                     * プレビューを押すと、そこに使われている色を選べます
+                     */
+                    "sampleHint": string;
+                    /**
+                     * テーマコード
+                     */
+                    "codeTitle": string;
+                    /**
+                     * 説明
+                     */
+                    "desc": string;
+                    /**
+                     * コードを反映
+                     */
+                    "codeUse": string;
+                    /**
+                     * テーマコードの{line}行目を読み込めません
+                     */
+                    "errSyntax": ParameterizedString<"line">;
+                    /**
+                     * テーマファイルの形式ではありません
+                     */
+                    "errFormat": string;
+                    /**
+                     * ファイルが大きすぎます
+                     */
+                    "errTooLarge": string;
+                    /**
+                     * 色
+                     */
+                    "colors": string;
+                    /**
+                     * 細かい色
+                     */
+                    "more": string;
+                    /**
+                     * 自動
+                     */
+                    "auto": string;
+                    /**
+                     * 読みやすさ
+                     */
+                    "readability": string;
+                    /**
+                     * 調整
+                     */
+                    "fix": string;
+                    /**
+                     * {name}：読みやすい（{ratio}）
+                     */
+                    "readable": ParameterizedString<"name" | "ratio">;
+                    /**
+                     * {name}：読みにくい（{ratio}）
+                     */
+                    "hard": ParameterizedString<"name" | "ratio">;
+                    /**
+                     * 背景の模様
+                     */
+                    "pattern": string;
+                    /**
+                     * もとにするテーマ
+                     */
+                    "base": string;
+                    /**
+                     * 「{name}」を上書きしますか？
+                     */
+                    "overwriteTitle": ParameterizedString<"name">;
+                    /**
+                     * 上書き
+                     */
+                    "overwrite": string;
+                    /**
+                     * 別の名前で保存
+                     */
+                    "saveAs": string;
+                    /**
+                     * 保存しました
+                     */
+                    "saved": string;
+                    /**
+                     * 追加しました
+                     */
+                    "added": string;
+                    "_colors": {
+                        /**
+                         * 背景
+                         */
+                        "bg": string;
+                        /**
+                         * パネル
+                         */
+                        "panel": string;
+                        /**
+                         * 文字
+                         */
+                        "text": string;
+                        /**
+                         * アクセント
+                         */
+                        "accent": string;
+                        /**
+                         * ボタンの背景
+                         */
+                        "panel2": string;
+                        /**
+                         * 区切り線
+                         */
+                        "line": string;
+                        /**
+                         * 枠線
+                         */
+                        "line2": string;
+                        /**
+                         * 補助の文字
+                         */
+                        "sub": string;
+                        /**
+                         * 薄い文字
+                         */
+                        "muted": string;
+                        /**
+                         * アクセントの上の文字
+                         */
+                        "onAccent": string;
+                        /**
+                         * 選択中の背景
+                         */
+                        "accentSoft": string;
+                        /**
+                         * リンク
+                         */
+                        "link": string;
+                        /**
+                         * メンション
+                         */
+                        "mention": string;
+                        /**
+                         * ハッシュタグ
+                         */
+                        "hashtag": string;
+                        /**
+                         * リノート
+                         */
+                        "renote": string;
+                        /**
+                         * 成功
+                         */
+                        "success": string;
+                        /**
+                         * 警告
+                         */
+                        "warn": string;
+                        /**
+                         * エラー
+                         */
+                        "error": string;
+                    };
+                    "_read": {
+                        /**
+                         * 文字
+                         */
+                        "text": string;
+                        /**
+                         * 補助
+                         */
+                        "sub": string;
+                        /**
+                         * 薄い文字
+                         */
+                        "muted": string;
+                        /**
+                         * アクセント
+                         */
+                        "accent": string;
+                        /**
+                         * ボタン
+                         */
+                        "onAccent": string;
+                    };
+                    "_patterns": {
+                        /**
+                         * なし
+                         */
+                        "none": string;
+                        /**
+                         * にじみ
+                         */
+                        "blend": string;
+                        /**
+                         * 方眼
+                         */
+                        "grid": string;
+                        /**
+                         * 罫線
+                         */
+                        "rule": string;
+                        /**
+                         * ドット
+                         */
+                        "dots": string;
+                        /**
+                         * 雪
+                         */
+                        "snow": string;
+                    };
+                    "_sample": {
+                        /**
+                         * 買い物のメモを作る
+                         */
+                        "todo1": string;
+                        /**
+                         * 企画書のたたき台
+                         */
+                        "todo2": string;
+                        /**
+                         * 植物に水をやる
+                         */
+                        "todo3": string;
+                        /**
+                         * 朝のさんぽ
+                         */
+                        "event1": string;
+                        /**
+                         * 歯医者
+                         */
+                        "event2": string;
+                        /**
+                         * くらし
+                         */
+                        "folderLife": string;
+                        /**
+                         * しごと
+                         */
+                        "folderWork": string;
+                        /**
+                         * おにぎり
+                         */
+                        "meal": string;
+                        /**
+                         * ススキ
+                         */
+                        "flower": string;
+                    };
+                    "_picker": {
+                        /**
+                         * {name}の鮮やかさと明るさ
+                         */
+                        "pad": ParameterizedString<"name">;
+                        /**
+                         * 鮮やかさ{s}%、明るさ{v}%
+                         */
+                        "padValue": ParameterizedString<"s" | "v">;
+                        /**
+                         * {name}の色相
+                         */
+                        "hue": ParameterizedString<"name">;
+                        /**
+                         * {name}のカラーコード
+                         */
+                        "code": ParameterizedString<"name">;
+                        /**
+                         * 画面から色を取得
+                         */
+                        "eyedropper": string;
+                        /**
+                         * 自動に戻す
+                         */
+                        "auto": string;
+                        /**
+                         * 見本の色
+                         */
+                        "swatches": string;
+                    };
+                };
+                "_move": {
+                    /**
+                     * 現在と引き継ぎ後の境目
+                     */
+                    "split": string;
+                    /**
+                     * 以前のテーマの引き継ぎ
+                     */
+                    "label": string;
+                    /**
+                     * 以前のテーマを引き継ぐ
+                     */
+                    "card": string;
+                    /**
+                     * {version} で自動統合予定
+                     */
+                    "cardAuto": ParameterizedString<"version">;
+                    /**
+                     * 移行/変換/統合/Misskey のテーマ
+                     */
+                    "aliases": string;
+                    /**
+                     * はじめに
+                     */
+                    "stepIntro": string;
+                    /**
+                     * ライト
+                     */
+                    "stepLight": string;
+                    /**
+                     * ダーク
+                     */
+                    "stepDark": string;
+                    /**
+                     * ほかのテーマ
+                     */
+                    "stepMore": string;
+                    /**
+                     * 外観
+                     */
+                    "stepLook": string;
+                    /**
+                     * 確認
+                     */
+                    "stepAsk": string;
+                    /**
+                     * {i} / {n}
+                     */
+                    "stepCount": ParameterizedString<"i" | "n">;
+                    /**
+                     * 引き継ぎの段
+                     */
+                    "steps": string;
+                    /**
+                     * はじめる
+                     */
+                    "start": string;
+                    /**
+                     * 次へ
+                     */
+                    "next": string;
+                    /**
+                     * 引き継ぐ
+                     */
+                    "move": string;
+                    /**
+                     * テーマを 1 つに統合します
+                     */
+                    "introTitle": string;
+                    /**
+                     * 画面とアプリで別々に選んでいたテーマを、1 つにまとめます。
+                     */
+                    "introText": string;
+                    /**
+                     * 画面
+                     */
+                    "introScreen": string;
+                    /**
+                     * アプリ
+                     */
+                    "introApp": string;
+                    /**
+                     * Hataskey のテーマ
+                     */
+                    "introHataskey": string;
+                    /**
+                     * すること
+                     */
+                    "doTitle": string;
+                    /**
+                     * 使うテーマを選び、確認して引き継ぎます。
+                     */
+                    "doText": string;
+                    /**
+                     * できること
+                     */
+                    "canTitle": string;
+                    /**
+                     * 今の配色をそのまま使えます。ほかのテーマも選んで残せます。
+                     */
+                    "canText": string;
+                    /**
+                     * どうなるか
+                     */
+                    "resultTitle": string;
+                    /**
+                     * 画面とアプリが同じテーマになり、Misskey のテーマは使用できなくなります。
+                     */
+                    "resultText": string;
+                    /**
+                     * バージョン {version} で自動的に統合される予定です。自動統合では、現在のテーマのみ引き継がれます。
+                     */
+                    "autoNote": ParameterizedString<"version">;
+                    /**
+                     * ライトで使うテーマを選択
+                     */
+                    "pickLight": string;
+                    /**
+                     * ダークで使うテーマを選択
+                     */
+                    "pickDark": string;
+                    /**
+                     * ライトで引き継ぐテーマ
+                     */
+                    "pickLightGroup": string;
+                    /**
+                     * ダークで引き継ぐテーマ
+                     */
+                    "pickDarkGroup": string;
+                    /**
+                     * これまでの配色
+                     */
+                    "tagCurrent": string;
+                    /**
+                     * Hatask で使用中
+                     */
+                    "tagHatask": string;
+                    /**
+                     * 近い配色
+                     */
+                    "tagNear": string;
+                    /**
+                     * これらのテーマも引き継げます
+                     */
+                    "moreTitle": string;
+                    /**
+                     * 選択しなかったテーマは、統合後に使用できなくなります。
+                     */
+                    "moreText": string;
+                    /**
+                     * {n}件を選択中
+                     */
+                    "moreSelected": ParameterizedString<"n">;
+                    /**
+                     * 未選択
+                     */
+                    "moreNone": string;
+                    /**
+                     * すべて選択
+                     */
+                    "selectAll": string;
+                    /**
+                     * 選択を解除
+                     */
+                    "selectNone": string;
+                    /**
+                     * すべて表示（{n}件）
+                     */
+                    "showAll": ParameterizedString<"n">;
+                    /**
+                     * 一部だけ表示
+                     */
+                    "showSome": string;
+                    /**
+                     * 引き継ぐテーマ
+                     */
+                    "moreGroup": string;
+                    /**
+                     * 追加したテーマ{n}件は、すべて引き継がれます。
+                     */
+                    "addedAll": ParameterizedString<"n">;
+                    /**
+                     * 引き継ぎ後の外観を確認
+                     */
+                    "lookTitle": string;
+                    /**
+                     * 現在
+                     */
+                    "lookNow": string;
+                    /**
+                     * 引き継ぎ後
+                     */
+                    "lookAfter": string;
+                    /**
+                     * 画面全体で確認
+                     */
+                    "tryOn": string;
+                    /**
+                     * 引き継ぐ内容を確認
+                     */
+                    "askTitle": string;
+                    /**
+                     * {label}：{name}を変更
+                     */
+                    "askChange": ParameterizedString<"label" | "name">;
+                    /**
+                     * ほかのテーマ
+                     */
+                    "askMore": string;
+                    /**
+                     * ほかのテーマを変更
+                     */
+                    "askMoreChange": string;
+                    /**
+                     * {n}件
+                     */
+                    "count": ParameterizedString<"n">;
+                    /**
+                     * 引き継ぐと、Misskey のテーマは使用できなくなります
+                     */
+                    "warnTitle": string;
+                    /**
+                     * Hataskey のテーマに統合するためです。引き継いだ配色は、これまでどおり使用できます。すべての端末で、Misskey UI にも適用されます。
+                     */
+                    "warnText": string;
+                    /**
+                     * Misskey のテーマ {n}種
+                     */
+                    "lostMisskey": ParameterizedString<"n">;
+                    /**
+                     * 使用できなくなる
+                     */
+                    "unusable": string;
+                    /**
+                     * 使用できる
+                     */
+                    "usable": string;
+                    /**
+                     * 引き継いだ配色
+                     */
+                    "keptColors": string;
+                    /**
+                     * テーマのインストール
+                     */
+                    "keptInstall": string;
+                    /**
+                     * カスタマイズ
+                     */
+                    "keptCustomize": string;
+                    /**
+                     * この操作は取り消せません
+                     */
+                    "irreversible": string;
+                    /**
+                     * 元に戻せないことを確認しました
+                     */
+                    "confirmCheck": string;
+                    /**
+                     * テーマを引き継げませんでした。もう一度お試しください。
+                     */
+                    "failed": string;
+                    /**
+                     * テーマを統合しました
+                     */
+                    "doneTitle": string;
+                    /**
+                     * {n}件のテーマを引き継ぎました。画面とアプリに同じテーマが適用されています。
+                     */
+                    "doneText": ParameterizedString<"n">;
+                    /**
+                     * テーマを追加
+                     */
+                    "addTheme": string;
+                    /**
+                     * 完了
+                     */
+                    "done": string;
+                    /**
+                     * 引き継ぎを中断しますか？
+                     */
+                    "leaveTitle": string;
+                    /**
+                     * 選択した内容は残り、続きから再開できます。
+                     */
+                    "leaveText": string;
+                    /**
+                     * 中断して移動
+                     */
+                    "leaveOk": string;
+                    /**
+                     * 引き継ぎを続ける
+                     */
+                    "leaveCancel": string;
+                    /**
+                     * テーマの統合がまもなく実施されます
+                     */
+                    "noticeTitle": string;
+                    /**
+                     * バージョン {version} で自動的に統合される予定です。
+                     */
+                    "noticeText": ParameterizedString<"version">;
+                    /**
+                     * 小さく表示
+                     */
+                    "fold": string;
+                    /**
+                     * 詳細を表示
+                     */
+                    "unfold": string;
+                    /**
+                     * 今すぐ引き継ぐ
+                     */
+                    "nowTitle": string;
+                    /**
+                     * {version} の自動統合
+                     */
+                    "autoTitle": ParameterizedString<"version">;
+                    /**
+                     * 現在のテーマ
+                     */
+                    "rowCurrent": string;
+                    /**
+                     * 追加したテーマ
+                     */
+                    "rowAdded": string;
+                    /**
+                     * ほかのテーマ
+                     */
+                    "rowOther": string;
+                    /**
+                     * 引き継がれます
+                     */
+                    "kept": string;
+                    /**
+                     * 引き継がれません
+                     */
+                    "notKept": string;
+                    /**
+                     * 引き継ぎを始める
+                     */
+                    "begin": string;
+                };
+                "_aliases": {
+                    /**
+                     * ダークモード/ライトモード/明暗/端末に合わせる
+                     */
+                    "darkMode": string;
+                    /**
+                     * Hataskey/Misskey/テーマの種類
+                     */
+                    "source": string;
+                    /**
+                     * ライトテーマ
+                     */
+                    "light": string;
+                    /**
+                     * ダークテーマ
+                     */
+                    "dark": string;
+                    /**
+                     * コントラスト/文字/変換
+                     */
+                    "readableFix": string;
+                    /**
+                     * テーマの作成/テーマエディター
+                     */
+                    "make": string;
+                    /**
+                     * テーマのインストール/テーマコード
+                     */
+                    "install": string;
+                    /**
+                     * テーマの管理
+                     */
+                    "manage": string;
+                    /**
+                     * テーマを探す
+                     */
+                    "explore": string;
+                    /**
+                     * 同期/デバイス間
+                     */
+                    "sync": string;
+                };
+            };
             "_timeline": {
                 /**
                  * タイムラインとノート
@@ -63266,6 +66207,2205 @@ export interface Locale extends ILocale {
                     "random": string;
                 };
             };
+            "_post": {
+                /**
+                 * 投稿
+                 */
+                "title": string;
+                "_groups": {
+                    /**
+                     * 入力
+                     */
+                    "input": string;
+                    /**
+                     * ボタン
+                     */
+                    "buttons": string;
+                    /**
+                     * 枠の色
+                     */
+                    "border": string;
+                };
+                "_items": {
+                    /**
+                     * 新しいノートの既定の公開範囲
+                     */
+                    "defaultNoteVisibility": string;
+                    /**
+                     * 連合なしを既定にする
+                     */
+                    "localOnly": string;
+                    /**
+                     * リノートの既定の公開範囲
+                     */
+                    "renoteVis": string;
+                    /**
+                     * タイムラインの投稿フォーム
+                     */
+                    "formPos": string;
+                    /**
+                     * チャンネルの上部に投稿フォームを表示
+                     */
+                    "formCh": string;
+                    /**
+                     * ノートの送信キー
+                     */
+                    "sendKey": string;
+                    /**
+                     * ダイレクトメッセージを Enter で送信
+                     */
+                    "chatEnter": string;
+                    /**
+                     * 返信で注釈を引き継ぐ
+                     */
+                    "keepCw": string;
+                    /**
+                     * 本文のプレビューを表示
+                     */
+                    "bodyPreview": string;
+                    /**
+                     * プレビューにプロフィールを表示
+                     */
+                    "profilePop": string;
+                    /**
+                     * スマートフォンでも提案
+                     */
+                    "emojiSuggestMobile": string;
+                    /**
+                     * 公開範囲ごとの枠の色
+                     */
+                    "borderColors": string;
+                    /**
+                     * 枠の太さ
+                     */
+                    "borderWidth": string;
+                    /**
+                     * 「投稿」を「にゃ！」に変更
+                     */
+                    "nya": string;
+                    /**
+                     * 「にゃ！」を手動で設定
+                     */
+                    "nyaManualSet": string;
+                };
+                "_short": {
+                    /**
+                     * 新しいノート
+                     */
+                    "defaultNoteVisibility": string;
+                    /**
+                     * リノート
+                     */
+                    "renoteVis": string;
+                    /**
+                     * 投稿フォームの位置
+                     */
+                    "sFormPos": string;
+                    /**
+                     * チャンネルにも表示
+                     */
+                    "formCh": string;
+                    /**
+                     * ノートの送信
+                     */
+                    "sendKey": string;
+                    /**
+                     * DM は Enter で送信
+                     */
+                    "chatEnter": string;
+                    /**
+                     * 本文のプレビュー
+                     */
+                    "bodyPreview": string;
+                    /**
+                     * ハッシュタグボタン
+                     */
+                    "showHashtag": string;
+                    /**
+                     * MFC ボタン
+                     */
+                    "advMfm": string;
+                    /**
+                     * プレビューにプロフィール
+                     */
+                    "profilePop": string;
+                    /**
+                     * 言葉から提案
+                     */
+                    "emojiSuggest": string;
+                    /**
+                     * スマートフォンでも
+                     */
+                    "emojiSuggestMobile": string;
+                    /**
+                     * 投稿ボタンに文字
+                     */
+                    "postLabel": string;
+                    /**
+                     * 従来のチャンネル投稿
+                     */
+                    "legacyCh": string;
+                    /**
+                     * 公開範囲で色分け
+                     */
+                    "borderEnabled": string;
+                    /**
+                     * 公開範囲のキー操作
+                     */
+                    "visHotkey": string;
+                    /**
+                     * 返信の一覧に投稿フォーム
+                     */
+                    "formReply": string;
+                    /**
+                     * 「投稿」を「にゃ！」に
+                     */
+                    "nya": string;
+                };
+                "_options": {
+                    /**
+                     * 前回と同じ
+                     */
+                    "last": string;
+                    /**
+                     * 非表示
+                     */
+                    "hidden": string;
+                };
+                "_placeholders": {
+                    /**
+                     * 言葉を追加
+                     */
+                    "word": string;
+                };
+                "_aliases": {
+                    /**
+                     * デフォルト/初期値/パブリック/ホーム/フォロワー/記憶
+                     */
+                    "defaultNoteVisibility": string;
+                    /**
+                     * ローカルのみ/連合
+                     */
+                    "localOnly": string;
+                    /**
+                     * リノート/公開範囲
+                     */
+                    "renoteVis": string;
+                    /**
+                     * 投稿欄/上部/位置
+                     */
+                    "formPos": string;
+                    /**
+                     * チャンネル/投稿欄
+                     */
+                    "formCh": string;
+                    /**
+                     * エンター/キーボード/送信
+                     */
+                    "sendKey": string;
+                    /**
+                     * 取り消し/遅延/カウントダウン
+                     */
+                    "postDelay": string;
+                    /**
+                     * チャット/DM/エンター
+                     */
+                    "chatEnter": string;
+                    /**
+                     * CW/注釈/内容を隠す
+                     */
+                    "keepCw": string;
+                    /**
+                     * プレビュー
+                     */
+                    "bodyPreview": string;
+                    /**
+                     * MFM/MFC/装飾
+                     */
+                    "advMfm": string;
+                    /**
+                     * 絵文字/候補/提案
+                     */
+                    "emojiSuggest": string;
+                    /**
+                     * 投稿ボタン/文字
+                     */
+                    "postLabel": string;
+                    /**
+                     * チャンネル/デッキ
+                     */
+                    "legacyCh": string;
+                    /**
+                     * 枠/色/アクセシビリティ
+                     */
+                    "border": string;
+                    /**
+                     * リノート/予約
+                     */
+                    "autoRenote": string;
+                    /**
+                     * ショートカット/キーボード
+                     */
+                    "visHotkey": string;
+                    /**
+                     * 返信/投稿欄
+                     */
+                    "formReply": string;
+                    /**
+                     * ネコ/にゃ
+                     */
+                    "nya": string;
+                };
+            };
+            "_reaction": {
+                /**
+                 * リアクションと絵文字
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 絵文字パレットとピッカー
+                     */
+                    "picker": string;
+                };
+                "_items": {
+                    /**
+                     * リアクションの大きさ
+                     */
+                    "reactSize": string;
+                    /**
+                     * リアクションの件数を表示
+                     */
+                    "reactCount": string;
+                    /**
+                     * リアクションの横幅を制限
+                     */
+                    "reactLimit": string;
+                    /**
+                     * 使用できるリアクションを先頭に表示
+                     */
+                    "reactAvailFirst": string;
+                    /**
+                     * リアクションの前に確認
+                     */
+                    "reactConfirm": string;
+                    /**
+                     * 右クリックでピッカーを開く
+                     */
+                    "reactContext": string;
+                    /**
+                     * リモートの絵文字でもリアクション
+                     */
+                    "reactRemote": string;
+                    /**
+                     * パレットの編集
+                     */
+                    "palettes": string;
+                    /**
+                     * 投稿で使用するパレット
+                     */
+                    "paletteMain": string;
+                    /**
+                     * パレットをデバイス間で同期
+                     */
+                    "paletteSync": string;
+                    /**
+                     * ピッカーの大きさ
+                     */
+                    "pickerSize": string;
+                    /**
+                     * ピッカーの列の数
+                     */
+                    "pickerCols": string;
+                    /**
+                     * ピッカーの高さ
+                     */
+                    "pickerHeight": string;
+                    /**
+                     * ピッカーの表示方法
+                     */
+                    "pickerStyle": string;
+                    /**
+                     * ピッカーの表示を確認
+                     */
+                    "pickerPreview": string;
+                };
+                "_short": {
+                    /**
+                     * 大きさ
+                     */
+                    "reactSize": string;
+                    /**
+                     * 件数
+                     */
+                    "reactCount": string;
+                    /**
+                     * 横幅を制限
+                     */
+                    "reactLimit": string;
+                    /**
+                     * 使用できるものを先頭に
+                     */
+                    "reactAvailFirst": string;
+                    /**
+                     * リモートの絵文字でも
+                     */
+                    "reactRemote": string;
+                    /**
+                     * 送る前に確認
+                     */
+                    "reactConfirm": string;
+                    /**
+                     * 右クリックで開く
+                     */
+                    "reactContext": string;
+                    /**
+                     * 追加辞書
+                     */
+                    "emojiDict": string;
+                    /**
+                     * 投稿
+                     */
+                    "paletteMain": string;
+                    /**
+                     * 同期
+                     */
+                    "paletteSync": string;
+                    /**
+                     * 大きさ
+                     */
+                    "pickerSize": string;
+                    /**
+                     * 列
+                     */
+                    "pickerCols": string;
+                    /**
+                     * 開き方
+                     */
+                    "pickerStyle": string;
+                    /**
+                     * ピッカーを開く
+                     */
+                    "pickerPreview": string;
+                };
+                "_dictionary": {
+                    /**
+                     * 日本語
+                     */
+                    "ja": string;
+                    /**
+                     * ひらがな
+                     */
+                    "hira": string;
+                    /**
+                     * 英語
+                     */
+                    "en": string;
+                };
+                "_aliases": {
+                    /**
+                     * サイズ/表示
+                     */
+                    "reactSize": string;
+                    /**
+                     * 数/カウント
+                     */
+                    "reactCount": string;
+                    /**
+                     * 幅/縮小
+                     */
+                    "reactLimit": string;
+                    /**
+                     * 並び/順番
+                     */
+                    "reactAvailFirst": string;
+                    /**
+                     * 確認/誤操作
+                     */
+                    "reactConfirm": string;
+                    /**
+                     * 右クリック/コンテキストメニュー
+                     */
+                    "reactContext": string;
+                    /**
+                     * リモート/カスタム絵文字
+                     */
+                    "reactRemote": string;
+                    /**
+                     * パレット/よく使う絵文字/ピン留め
+                     */
+                    "palettes": string;
+                    /**
+                     * パレット/投稿/メイン
+                     */
+                    "paletteMain": string;
+                    /**
+                     * パレット/リアクション
+                     */
+                    "paletteReact": string;
+                    /**
+                     * 同期/デバイス
+                     */
+                    "paletteSync": string;
+                    /**
+                     * 辞書/検索/ひらがな
+                     */
+                    "emojiDict": string;
+                    /**
+                     * 絵文字ピッカー/ピッカー
+                     */
+                    "picker": string;
+                };
+            };
+            "_notify": {
+                /**
+                 * 通知とサウンド
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 受け取る通知
+                     */
+                    "receive": string;
+                    /**
+                     * 通知の表示
+                     */
+                    "display": string;
+                    /**
+                     * プッシュ通知とメール
+                     */
+                    "push": string;
+                    /**
+                     * サウンド
+                     */
+                    "sound": string;
+                };
+                "_groups": {
+                    /**
+                     * 通知を受け取る相手
+                     */
+                    "whom": string;
+                    /**
+                     * ノートへの反応
+                     */
+                    "noteWhom": string;
+                    /**
+                     * フォローと招待
+                     */
+                    "followWhom": string;
+                    /**
+                     * そのほかの通知
+                     */
+                    "others": string;
+                    /**
+                     * お知らせ
+                     */
+                    "notices": string;
+                    /**
+                     * プッシュ通知
+                     */
+                    "push": string;
+                    /**
+                     * メール通知
+                     */
+                    "mail": string;
+                    /**
+                     * 音の種類
+                     */
+                    "sounds": string;
+                    /**
+                     * Hataskey の通知を受け取る相手
+                     */
+                    "hataWhom": string;
+                    /**
+                     * Hataskey のそのほかの通知
+                     */
+                    "hataOthers": string;
+                    /**
+                     * Hatask のリマインド
+                     */
+                    "hatask": string;
+                    /**
+                     * 地震・津波
+                     */
+                    "quake": string;
+                    /**
+                     * マスコット
+                     */
+                    "mascot": string;
+                    /**
+                     * 外部サービス
+                     */
+                    "external": string;
+                };
+                "_items": {
+                    /**
+                     * フォロー済みの相手にフォローボタンを表示
+                     */
+                    "followBtn": string;
+                    /**
+                     * この端末でプッシュ通知を受け取る
+                     */
+                    "push": string;
+                    /**
+                     * サウンドを再生
+                     */
+                    "soundOn": string;
+                    /**
+                     * 音の種類を既定値に戻す
+                     */
+                    "soundReset": string;
+                    /**
+                     * 外部アカウントの通知をポップアップで表示
+                     */
+                    "extToast": string;
+                };
+                "_short": {
+                    /**
+                     * DM グループへの招待
+                     */
+                    "chatInvite": string;
+                    /**
+                     * グループへの招待
+                     */
+                    "group": string;
+                    /**
+                     * アンケート
+                     */
+                    "poll": string;
+                    /**
+                     * 予約投稿
+                     */
+                    "scheduled": string;
+                    /**
+                     * 予約投稿の失敗
+                     */
+                    "schedFail": string;
+                    /**
+                     * 実績
+                     */
+                    "achievement": string;
+                    /**
+                     * 連携アプリ
+                     */
+                    "app": string;
+                    /**
+                     * ログイン
+                     */
+                    "login": string;
+                    /**
+                     * トークンの作成
+                     */
+                    "token": string;
+                    /**
+                     * すべて既読
+                     */
+                    "readAll": string;
+                    /**
+                     * 履歴を削除
+                     */
+                    "resetNotif": string;
+                    /**
+                     * 位置
+                     */
+                    "toastPos": string;
+                    /**
+                     * 並べる方向
+                     */
+                    "toastAxis": string;
+                    /**
+                     * 同じ種類をまとめる
+                     */
+                    "grouped": string;
+                    /**
+                     * 未読の件数
+                     */
+                    "unreadCount": string;
+                    /**
+                     * 返信先を表示
+                     */
+                    "replyParent": string;
+                    /**
+                     * フォローボタン
+                     */
+                    "followBtn": string;
+                    /**
+                     * 再接続時のメッセージ
+                     */
+                    "welcomeBack": string;
+                    /**
+                     * 表示を確かめる
+                     */
+                    "toastTest": string;
+                    /**
+                     * プッシュ通知
+                     */
+                    "push": string;
+                    /**
+                     * 既読になったら消す
+                     */
+                    "pushClear": string;
+                    /**
+                     * テスト通知
+                     */
+                    "pushTest": string;
+                    /**
+                     * サウンド
+                     */
+                    "soundOn": string;
+                    /**
+                     * 表示中だけ再生
+                     */
+                    "soundActive": string;
+                    /**
+                     * 既定の音に戻す
+                     */
+                    "soundReset": string;
+                    /**
+                     * チャンネルへ追加
+                     */
+                    "chAdd": string;
+                    /**
+                     * チャンネルから除外
+                     */
+                    "chDel": string;
+                    /**
+                     * ToDoの期日
+                     */
+                    "htTodo": string;
+                    /**
+                     * 参加する予定
+                     */
+                    "htShared": string;
+                    /**
+                     * 記録のリマインド
+                     */
+                    "htMood": string;
+                    /**
+                     * 宴の実績通知
+                     */
+                    "htUtage": string;
+                    /**
+                     * 地震・津波
+                     */
+                    "eqNotify": string;
+                    /**
+                     * 標準の通知を隠す
+                     */
+                    "msReplaceToast": string;
+                    /**
+                     * 外部のポップアップ
+                     */
+                    "extToast": string;
+                };
+                "_confirm": {
+                    /**
+                     * 連携アプリからの通知を受け取らないと、Hatask のリマインドも届かなくなります。
+                     */
+                    "appOff": string;
+                };
+                "_hint": {
+                    /**
+                     * この UI では通知は鐘に入ります
+                     */
+                    "bell": string;
+                };
+                "_aliases": {
+                    /**
+                     * フォロー申請/フォローリクエスト/承認
+                     */
+                    "followReq": string;
+                    /**
+                     * DM/チャット/招待
+                     */
+                    "chatInvite": string;
+                    /**
+                     * グループ/招待
+                     */
+                    "group": string;
+                    /**
+                     * チャンネル/プライベート/メンバー
+                     */
+                    "channel": string;
+                    /**
+                     * アンケート/投票/結果
+                     */
+                    "poll": string;
+                    /**
+                     * 予約投稿/予約ノート
+                     */
+                    "scheduled": string;
+                    /**
+                     * 実績/トロフィー
+                     */
+                    "achievement": string;
+                    /**
+                     * 連携アプリ/リマインド/Hatask
+                     */
+                    "app": string;
+                    /**
+                     * ログイン/サインイン/セキュリティ
+                     */
+                    "login": string;
+                    /**
+                     * アクセストークン/API/セキュリティ
+                     */
+                    "token": string;
+                    /**
+                     * 自動リノート/停止
+                     */
+                    "autoRenote": string;
+                    /**
+                     * お花/花/Hatask
+                     */
+                    "flower": string;
+                    /**
+                     * 地震/津波/防災
+                     */
+                    "quake": string;
+                    /**
+                     * 既読/すべて/未読
+                     */
+                    "readAll": string;
+                    /**
+                     * 履歴/リセット/削除/消去
+                     */
+                    "resetNotif": string;
+                    /**
+                     * まとめる/グループ化
+                     */
+                    "grouped": string;
+                    /**
+                     * 未読/バッジ/数
+                     */
+                    "unreadCount": string;
+                    /**
+                     * 返信先/親ノート
+                     */
+                    "replyParent": string;
+                    /**
+                     * フォロー/ボタン
+                     */
+                    "followBtn": string;
+                    /**
+                     * ポップアップ/トースト/位置/並び
+                     */
+                    "toast": string;
+                    /**
+                     * テスト/確認/試す
+                     */
+                    "toastTest": string;
+                    /**
+                     * 歓迎/再接続/おかえり
+                     */
+                    "welcomeBack": string;
+                    /**
+                     * 絵文字/追加/ナビバー
+                     */
+                    "emojiAdd": string;
+                    /**
+                     * 時報/時計/毎時
+                     */
+                    "hourly": string;
+                    /**
+                     * ログイン日数/ボーナス/ポップアップ
+                     */
+                    "loginBonus": string;
+                    /**
+                     * プッシュ/スマホ/ブラウザ
+                     */
+                    "push": string;
+                    /**
+                     * 既読/削除/電池
+                     */
+                    "pushClear": string;
+                    /**
+                     * テスト/確認
+                     */
+                    "pushTest": string;
+                    /**
+                     * メール/メール通知
+                     */
+                    "mail": string;
+                    /**
+                     * 音/効果音/ミュート/消音
+                     */
+                    "soundOn": string;
+                    /**
+                     * 音量/ボリューム
+                     */
+                    "soundVol": string;
+                    /**
+                     * アクティブ/表示中/バックグラウンド
+                     */
+                    "soundActive": string;
+                    /**
+                     * 通知音/効果音/音の種類
+                     */
+                    "sounds": string;
+                    /**
+                     * 既定/デフォルト/リセット
+                     */
+                    "soundReset": string;
+                    /**
+                     * Hatask/リマインド/予定/ToDo/きもち/宴/実績/ランキング
+                     */
+                    "hatask": string;
+                    /**
+                     * マスコット/ハタキュ/通知を伝える
+                     */
+                    "mascot": string;
+                    /**
+                     * 外部アカウント/連携/ポップアップ/トースト
+                     */
+                    "external": string;
+                    /**
+                     * コンカレント/連携/ポップアップ/トースト
+                     */
+                    "concrnt": string;
+                };
+                "_inverted": {
+                    /**
+                     * 音を消す/音を止める/音を切る/効果音を消す
+                     */
+                    "soundOn": string;
+                };
+                "_push": {
+                    /**
+                     * プッシュ通知の状態を読み込めませんでした
+                     */
+                    "loadFailed": string;
+                };
+                "_mail": {
+                    /**
+                     * メールアドレスを登録すると届きます
+                     */
+                    "register": string;
+                    /**
+                     * メールアドレスを確認すると届きます
+                     */
+                    "verify": string;
+                };
+                "_whom": {
+                    /**
+                     * 受け取らない
+                     */
+                    "never": string;
+                    /**
+                     * リストが見つかりません
+                     */
+                    "listMissing": string;
+                    /**
+                     * {name}のリスト
+                     */
+                    "listOf": ParameterizedString<"name">;
+                };
+                "_sound": {
+                    /**
+                     * サウンドがオフです
+                     */
+                    "off": string;
+                    /**
+                     * 音量が 0 です
+                     */
+                    "muted": string;
+                    /**
+                     * {name}の音量
+                     */
+                    "volumeOf": ParameterizedString<"name">;
+                    /**
+                     * 音の種類と音量を既定値に戻しました
+                     */
+                    "resetDone": string;
+                };
+                "_sounds": {
+                    /**
+                     * Hataskey ノート
+                     */
+                    "note": string;
+                    /**
+                     * Hataskey 自分のノート
+                     */
+                    "noteMy": string;
+                    /**
+                     * Hataskey 通知
+                     */
+                    "notification": string;
+                    /**
+                     * Hataskey リアクション
+                     */
+                    "reaction": string;
+                    /**
+                     * Hataskey 編集
+                     */
+                    "noteEdited": string;
+                    /**
+                     * Hataskey 予約投稿
+                     */
+                    "noteSchedulePost": string;
+                    /**
+                     * Hataskey メッセージ
+                     */
+                    "chatMessage": string;
+                };
+                "_quake": {
+                    /**
+                     * 地震・津波の通知を受け取る
+                     */
+                    "notify": string;
+                    /**
+                     * 通知の条件
+                     */
+                    "mode": string;
+                    /**
+                     * 一定の震度以上
+                     */
+                    "modeIntensity": string;
+                    /**
+                     * お住まいの都道府県で揺れたら
+                     */
+                    "modePref": string;
+                    /**
+                     * 通知する最小の震度
+                     */
+                    "min": string;
+                    /**
+                     * 「地震情報と天気」でお住まいの都道府県を選ぶと使えます
+                     */
+                    "needPref": string;
+                    /**
+                     * 震度3以上
+                     */
+                    "s3": string;
+                    /**
+                     * 震度4以上
+                     */
+                    "s4": string;
+                    /**
+                     * 震度5弱以上
+                     */
+                    "s5l": string;
+                    /**
+                     * 震度5強以上
+                     */
+                    "s5h": string;
+                    /**
+                     * 震度6弱以上
+                     */
+                    "s6l": string;
+                    /**
+                     * 震度6強以上
+                     */
+                    "s6h": string;
+                    /**
+                     * 震度7
+                     */
+                    "s7": string;
+                    /**
+                     * お住まいの都道府県の取り扱い
+                     */
+                    "privacyLabel": string;
+                    /**
+                     * 送信先：お使いのサーバーだけです。P2PQuake などの外部サービスには送られません。
+                     * 送る内容：都道府県名（例：東京都）だけです。市区町村・住所・GPS などの位置情報は送りません。
+                     * 用途：地震が起きたとき、お住まいの都道府県で震度が観測されたかをサーバーで判定し、通知を送るためだけに使います。
+                     * 保存と削除：このモードがオンの間だけ保存されます。別のモードに変える・通知をオフにする・お住まいの都道府県の設定を外すと、サーバーから削除されます。
+                     */
+                    "privacy": string;
+                };
+                "_load": {
+                    /**
+                     * Hataskey の通知の設定を読み込めませんでした
+                     */
+                    "failed": string;
+                };
+            };
+            "_system": {
+                /**
+                 * 動作とアクセシビリティ
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 動き
+                     */
+                    "motion": string;
+                    /**
+                     * 操作
+                     */
+                    "control": string;
+                    /**
+                     * 通信と動作の軽さ
+                     */
+                    "perf": string;
+                    /**
+                     * 言語と地域
+                     */
+                    "lang": string;
+                };
+                "_groups": {
+                    /**
+                     * タッチ
+                     */
+                    "touch": string;
+                    /**
+                     * 更新
+                     */
+                    "update": string;
+                    /**
+                     * 読み込まない
+                     */
+                    "noLoad": string;
+                    /**
+                     * 描画
+                     */
+                    "draw": string;
+                    /**
+                     * 外部サイト
+                     */
+                    "external": string;
+                    /**
+                     * 検索
+                     */
+                    "search": string;
+                    /**
+                     * 接続
+                     */
+                    "connection": string;
+                };
+                "_items": {
+                    /**
+                     * 画面のアニメーション
+                     */
+                    "animation": string;
+                    /**
+                     * アニメーション画像の再生
+                     */
+                    "animImages": string;
+                    /**
+                     * 触覚フィードバック
+                     */
+                    "haptic": string;
+                    /**
+                     * 右クリックメニュー
+                     */
+                    "contextMenu": string;
+                    /**
+                     * データの節約をまとめて切り替え
+                     */
+                    "dsAll": string;
+                    /**
+                     * 表示言語
+                     */
+                    "lang": string;
+                };
+                "_short": {
+                    /**
+                     * 動く MFC
+                     */
+                    "animMfm": string;
+                    /**
+                     * スワイプで切り替え
+                     */
+                    "swipe": string;
+                    /**
+                     * 引っ張って更新
+                     */
+                    "pull": string;
+                    /**
+                     * 振動
+                     */
+                    "haptic": string;
+                    /**
+                     * 画面を常にオン
+                     */
+                    "keepOn": string;
+                    /**
+                     * 文字を選択可能に
+                     */
+                    "selectable": string;
+                    /**
+                     * フォロー前に確認
+                     */
+                    "followConfirm": string;
+                    /**
+                     * フォローした相手の返信を表示
+                     */
+                    "followReplies": string;
+                    /**
+                     * リアルタイム
+                     */
+                    "realtime": string;
+                    /**
+                     * 画像と動画
+                     */
+                    "dsMedia": string;
+                    /**
+                     * 動くアイコン
+                     */
+                    "dsAvatar": string;
+                    /**
+                     * リンク
+                     */
+                    "dsUrl": string;
+                    /**
+                     * リンクの画像
+                     */
+                    "dsThumb": string;
+                    /**
+                     * コードの色分け
+                     */
+                    "dsCode": string;
+                    /**
+                     * まとめて切り替え
+                     */
+                    "dsAll": string;
+                    /**
+                     * 高品質な仮画像
+                     */
+                    "hqPlaceholder": string;
+                    /**
+                     * アイコンを追従
+                     */
+                    "stickyIcons": string;
+                    /**
+                     * 開く前に確認
+                     */
+                    "extWarn": string;
+                };
+                "_animImages": {
+                    /**
+                     * 常に
+                     */
+                    "always": string;
+                    /**
+                     * 触れたとき
+                     */
+                    "interaction": string;
+                    /**
+                     * しばらくしてから
+                     */
+                    "inactive": string;
+                    /**
+                     * 再生しない
+                     */
+                    "never": string;
+                };
+                "_dsAll": {
+                    /**
+                     * すべて節約する
+                     */
+                    "on": string;
+                    /**
+                     * すべて元に戻す
+                     */
+                    "off": string;
+                    /**
+                     * データの節約をすべてオンにしました
+                     */
+                    "doneOn": string;
+                    /**
+                     * データの節約をすべてオフにしました
+                     */
+                    "doneOff": string;
+                };
+                "_reason": {
+                    /**
+                     * 「高度な MFC」がオフです
+                     */
+                    "advancedMfmOff": string;
+                    /**
+                     * このブラウザでは使えません
+                     */
+                    "noWakeLock": string;
+                    /**
+                     * URL プレビューを読み込まない設定です
+                     */
+                    "urlPreviewOff": string;
+                };
+                "_lang": {
+                    /**
+                     * その他の言語
+                     */
+                    "others": string;
+                };
+                "_aliases": {
+                    /**
+                     * アニメーション/動き/視差効果/動きを減らす
+                     */
+                    "animation": string;
+                    /**
+                     * 動くMFC/MFC/アニメ
+                     */
+                    "animMfm": string;
+                    /**
+                     * 動く画像/GIF/アニメーション画像/再生
+                     */
+                    "animImages": string;
+                    /**
+                     * スワイプ/タブ/切り替え
+                     */
+                    "swipe": string;
+                    /**
+                     * 引っ張って更新/プルダウン/リフレッシュ
+                     */
+                    "pull": string;
+                    /**
+                     * スリープ/画面オン/常時点灯
+                     */
+                    "keepOn": string;
+                    /**
+                     * 振動/バイブ/触覚
+                     */
+                    "haptic": string;
+                    /**
+                     * 文字選択/テキスト選択
+                     */
+                    "selectable": string;
+                    /**
+                     * フォロー/確認/返信
+                     */
+                    "follow": string;
+                    /**
+                     * 右クリック/コンテキストメニュー
+                     */
+                    "contextMenu": string;
+                    /**
+                     * メニュー/ポップアップ/ドロワー
+                     */
+                    "menuStyle": string;
+                    /**
+                     * リアルタイム/更新頻度/ポーリング
+                     */
+                    "realtime": string;
+                    /**
+                     * データセーバー/通信量/節約/データ節約
+                     */
+                    "dataSaver": string;
+                    /**
+                     * プレースホルダー/仮画像/ぼかし
+                     */
+                    "hqPlaceholder": string;
+                    /**
+                     * アイコン/追従/スティッキー
+                     */
+                    "stickyIcons": string;
+                    /**
+                     * ページキャッシュ/保持/戻る
+                     */
+                    "pageCache": string;
+                    /**
+                     * 言語/日本語/翻訳
+                     */
+                    "lang": string;
+                    /**
+                     * 地域/半球/南半球/北半球
+                     */
+                    "region": string;
+                    /**
+                     * 広告/アド
+                     */
+                    "ads": string;
+                    /**
+                     * 外部サイト/警告/リンク確認
+                     */
+                    "extWarn": string;
+                    /**
+                     * 信頼/ドメイン/ホワイトリスト
+                     */
+                    "trusted": string;
+                    /**
+                     * 切断/接続/再接続
+                     */
+                    "disconnected": string;
+                    /**
+                     * 検索エンジン/検索サイト
+                     */
+                    "searchEngine": string;
+                };
+                "_inverted": {
+                    /**
+                     * 動きを減らす/アニメーションを減らす/アニメーションを止める
+                     */
+                    "animation": string;
+                };
+            };
+            "_link": {
+                /**
+                 * 連携と拡張
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * アプリと API
+                     */
+                    "api": string;
+                    /**
+                     * プラグインと開発者向け
+                     */
+                    "ext": string;
+                };
+                "_groups": {
+                    /**
+                     * 開発者向け
+                     */
+                    "dev": string;
+                    /**
+                     * 外部アカウント
+                     */
+                    "external": string;
+                };
+                "_items": {
+                    /**
+                     * API コンソール
+                     */
+                    "apiConsole": string;
+                    /**
+                     * ノートの描画を省略して高速化
+                     */
+                    "expRender": string;
+                    /**
+                     * ページを重ねて表示
+                     */
+                    "expStack": string;
+                    /**
+                     * フォルダーをページで表示
+                     */
+                    "expFolder": string;
+                    /**
+                     * お気に入りの絵文字とキャッシュ
+                     */
+                    "extEmoji": string;
+                    /**
+                     * 外部アカウントとの連携を解除
+                     */
+                    "extUnlink": string;
+                    /**
+                     * プロフィールと接続情報
+                     */
+                    "ccProfile": string;
+                };
+                "_short": {
+                    /**
+                     * 描画を高速化
+                     */
+                    "expRender": string;
+                    /**
+                     * ページを重ねる
+                     */
+                    "expStack": string;
+                    /**
+                     * フォルダーをページで（スマホの幅）
+                     */
+                    "expFolder": string;
+                };
+                "_reason": {
+                    /**
+                     * 外部アカウントと連携すると設定できます
+                     */
+                    "notLinked": string;
+                };
+                "_aliases": {
+                    /**
+                     * 連携アプリ/アクセストークン/アプリ/権限
+                     */
+                    "apps": string;
+                    /**
+                     * アクセストークン/トークン/API キー
+                     */
+                    "token": string;
+                    /**
+                     * Webhook/ウェブフック
+                     */
+                    "webhook": string;
+                    /**
+                     * API/コンソール
+                     */
+                    "apiConsole": string;
+                    /**
+                     * プラグイン/AiScript/拡張
+                     */
+                    "plugins": string;
+                    /**
+                     * 開発者/実験的/デバッグ
+                     */
+                    "dev": string;
+                    /**
+                     * レジストリ/サーバーの設定
+                     */
+                    "registry": string;
+                    /**
+                     * 外部アカウント/Misskey/連携/OHTL/OLTL/MiAuth
+                     */
+                    "external": string;
+                    /**
+                     * コンカレント/Concrnt/連携
+                     */
+                    "concrnt": string;
+                };
+            };
+            "_apps": {
+                /**
+                 * Hataskeyアプリ
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 地震情報と天気
+                     */
+                    "quake": string;
+                    /**
+                     * マスコット
+                     */
+                    "mascot": string;
+                };
+                "_groups": {
+                    /**
+                     * きもちの記録
+                     */
+                    "mood": string;
+                    /**
+                     * データ
+                     */
+                    "data": string;
+                };
+                "_items": {
+                    /**
+                     * 週の始まり
+                     */
+                    "week": string;
+                    /**
+                     * 記録後にふりかえりを表示
+                     */
+                    "moodReview": string;
+                    /**
+                     * 平均スコアと傾向を表示
+                     */
+                    "moodAvg": string;
+                    /**
+                     * Hatask のアニメーション
+                     */
+                    "htAnim": string;
+                    /**
+                     * 通知の時刻の基準を端末に合わせる
+                     */
+                    "htTz": string;
+                    /**
+                     * 書き出しのリマインド
+                     */
+                    "htExportRemind": string;
+                    /**
+                     * 書き出しと読み込み
+                     */
+                    "htExport": string;
+                    /**
+                     * ホームの項目と並び順
+                     */
+                    "hgHome": string;
+                    /**
+                     * ＋メニューの項目
+                     */
+                    "hgPlus": string;
+                    /**
+                     * ナビゲーションに表示する項目
+                     */
+                    "hgNav": string;
+                    /**
+                     * 使い方と更新情報
+                     */
+                    "htHelp": string;
+                    /**
+                     * 分野
+                     */
+                    "hdField": string;
+                    /**
+                     * 記録の書き出し
+                     */
+                    "hdExport": string;
+                    /**
+                     * 使い方と更新情報
+                     */
+                    "hdHelp": string;
+                    /**
+                     * 対象のプロジェクト
+                     */
+                    "hfProject": string;
+                    /**
+                     * 書き出し
+                     */
+                    "hfExport": string;
+                    /**
+                     * 使い方と更新情報
+                     */
+                    "hfHelp": string;
+                    /**
+                     * キャラクターの編集
+                     */
+                    "msChars": string;
+                };
+                "_short": {
+                    /**
+                     * ふりかえり
+                     */
+                    "moodReview": string;
+                    /**
+                     * 平均と傾向
+                     */
+                    "moodAvg": string;
+                    /**
+                     * アニメーション
+                     */
+                    "htAnim": string;
+                    /**
+                     * 書き出しを知らせる
+                     */
+                    "htExportRemind": string;
+                    /**
+                     * 時刻を端末に合わせる
+                     */
+                    "htTz": string;
+                    /**
+                     * ホーム
+                     */
+                    "hgHome": string;
+                    /**
+                     * ＋メニュー
+                     */
+                    "hgPlus": string;
+                    /**
+                     * ナビゲーション
+                     */
+                    "hgNav": string;
+                    /**
+                     * 使い方
+                     */
+                    "htHelp": string;
+                    /**
+                     * 書き出し
+                     */
+                    "hdExport": string;
+                    /**
+                     * プロジェクト
+                     */
+                    "hfProject": string;
+                };
+                "_week": {
+                    /**
+                     * 月曜日
+                     */
+                    "mon": string;
+                    /**
+                     * 日曜日
+                     */
+                    "sun": string;
+                };
+                "_notes": {
+                    /**
+                     * 通知の時刻の基準が、この端末の地域と異なります。旅行や引っ越しで地域が変わったときは、合わせてください。
+                     */
+                    "htTz": string;
+                };
+                "_aliases": {
+                    /**
+                     * Hatask/ハタスク/予定/ToDo/カレンダー
+                     */
+                    "hatask": string;
+                    /**
+                     * 地震/津波/防災
+                     */
+                    "quake": string;
+                    /**
+                     * マスコット/ハタキュ/キャラクター
+                     */
+                    "mascot": string;
+                    /**
+                     * 使い方/チュートリアル/案内/ヘルプ/新機能
+                     */
+                    "help": string;
+                    /**
+                     * Hatady/ハタディ/学習/読書
+                     */
+                    "hatady": string;
+                    /**
+                     * HataFeed/ハタフィード/フィードバック/要望
+                     */
+                    "hatafeed": string;
+                };
+                "_transfer": {
+                    /**
+                     * 予定とToDo
+                     */
+                    "planner": string;
+                };
+                "_home": {
+                    /**
+                     * 表示するカード
+                     */
+                    "cards": string;
+                    /**
+                     * {n}つまで
+                     */
+                    "widgetLimit": ParameterizedString<"n">;
+                    /**
+                     * カードの並び順は、HataGoes のホームでドラッグして変更します。
+                     */
+                    "rearrangeHint": string;
+                    /**
+                     * カードの並び順は、PC の画面で変更できます。
+                     */
+                    "rearrangeOnPc": string;
+                };
+                "_pins": {
+                    /**
+                     * 表示する項目
+                     */
+                    "plusItems": string;
+                    /**
+                     * Hatask のナビゲーションを並べる端末
+                     */
+                    "device": string;
+                };
+                "_quake": {
+                    /**
+                     * お住まいの都道府県
+                     */
+                    "pref": string;
+                    /**
+                     * 情報を取得する間隔
+                     */
+                    "poll": string;
+                    "_poll": {
+                        /**
+                         * 10秒
+                         */
+                        "s10": string;
+                        /**
+                         * 30秒
+                         */
+                        "s30": string;
+                        /**
+                         * 1分
+                         */
+                        "m1": string;
+                        /**
+                         * 5分
+                         */
+                        "m5": string;
+                        /**
+                         * 10分
+                         */
+                        "m10": string;
+                    };
+                };
+                /**
+                 * PC
+                 */
+                "pc": string;
+                "_mascot": {
+                    /**
+                     * マスコットを表示する端末
+                     */
+                    "at": string;
+                    /**
+                     * 目で追う端末
+                     */
+                    "eyeAt": string;
+                    /**
+                     * 投稿フォームの装飾を表示する端末
+                     */
+                    "decoAt": string;
+                    /**
+                     * 名前を表示
+                     */
+                    "name": string;
+                    /**
+                     * セリフの頻度
+                     */
+                    "freq": string;
+                    /**
+                     * セリフの最短の間隔
+                     */
+                    "min": string;
+                    /**
+                     * セリフの最長の間隔
+                     */
+                    "max": string;
+                    /**
+                     * ログイン時の未読件数
+                     */
+                    "unread": string;
+                    /**
+                     * 誕生日
+                     */
+                    "birthday": string;
+                    /**
+                     * 登録したセリフ
+                     */
+                    "random": string;
+                    /**
+                     * 通知の表情を表示する時間
+                     */
+                    "face": string;
+                    /**
+                     * 背景の濃さ
+                     */
+                    "dim": string;
+                    /**
+                     * 背景の色
+                     */
+                    "dimColor": string;
+                    /**
+                     * 縁取りの太さ
+                     */
+                    "line": string;
+                    /**
+                     * 縁取りの色
+                     */
+                    "lineColor": string;
+                    /**
+                     * 正面に戻るまでの時間
+                     */
+                    "back": string;
+                    /**
+                     * マスコットを開く
+                     */
+                    "open": string;
+                    /**
+                     * マスコットを使うには、先に利用の条件への同意が必要です。マスコットの画面で同意すると、ここで設定できます。
+                     */
+                    "consentNote": string;
+                    /**
+                     * マスコットの設定を読み込めませんでした
+                     */
+                    "loadFailed": string;
+                    "_groups": {
+                        /**
+                         * セリフ
+                         */
+                        "phrases": string;
+                        /**
+                         * 見た目
+                         */
+                        "look": string;
+                    };
+                    "_short": {
+                        /**
+                         * 名前を表示
+                         */
+                        "msName": string;
+                        /**
+                         * 最短
+                         */
+                        "msMin": string;
+                        /**
+                         * 最長
+                         */
+                        "msMax": string;
+                        /**
+                         * 通知
+                         */
+                        "msNotify": string;
+                        /**
+                         * Hatask の通知
+                         */
+                        "msHatask": string;
+                        /**
+                         * 未読の件数
+                         */
+                        "msUnread": string;
+                        /**
+                         * 誕生日
+                         */
+                        "msBirthday": string;
+                        /**
+                         * 登録したセリフ
+                         */
+                        "msRandom": string;
+                        /**
+                         * キャラクター
+                         */
+                        "msChars": string;
+                    };
+                };
+                "_help": {
+                    /**
+                     * 使い方
+                     */
+                    "howTo": string;
+                    /**
+                     * 新しいところ
+                     */
+                    "whatsNew": string;
+                    /**
+                     * {app} の使い方を、はじめから順に案内します
+                     */
+                    "howToHint": ParameterizedString<"app">;
+                    /**
+                     * {app} で新しくなったところを案内します
+                     */
+                    "whatsNewHint": ParameterizedString<"app">;
+                    /**
+                     * 案内は設定画面の上に開きます。見直しても、見た記録は変わりません。
+                     */
+                    "note": string;
+                };
+            };
+            "_quick": {
+                /**
+                 * 簡易トグル
+                 */
+                "title": string;
+                /**
+                 * 簡易トグルを編集
+                 */
+                "edit": string;
+                /**
+                 * 編集を終了
+                 */
+                "editDone": string;
+                /**
+                 * 表示するトグル
+                 */
+                "shown": string;
+                /**
+                 * {n}/{max}
+                 */
+                "count": ParameterizedString<"n" | "max">;
+                /**
+                 * 追加できるトグル
+                 */
+                "available": string;
+                /**
+                 * {name}を追加
+                 */
+                "add": ParameterizedString<"name">;
+                /**
+                 * {name}を削除
+                 */
+                "remove": ParameterizedString<"name">;
+                /**
+                 * 追加できるトグルはありません
+                 */
+                "noMore": string;
+                "_names": {
+                    /**
+                     * ダーク
+                     */
+                    "darkMode": string;
+                    /**
+                     * サウンド
+                     */
+                    "soundOn": string;
+                    /**
+                     * プッシュ通知
+                     */
+                    "push": string;
+                    /**
+                     * リアルタイム
+                     */
+                    "realtime": string;
+                    /**
+                     * アニメー​ション
+                     */
+                    "animation": string;
+                    /**
+                     * データ​セーバー
+                     */
+                    "dsMedia": string;
+                    /**
+                     * 太字
+                     */
+                    "boldFont": string;
+                    /**
+                     * 閲覧注意を開く
+                     */
+                    "alwaysCw": string;
+                    /**
+                     * リノートの確認
+                     */
+                    "renoteConfirm": string;
+                    /**
+                     * ぼかし
+                     */
+                    "blur": string;
+                    /**
+                     * スワイプ
+                     */
+                    "swipe": string;
+                    /**
+                     * 振動
+                     */
+                    "haptic": string;
+                    /**
+                     * 常にオン
+                     */
+                    "keepOn": string;
+                    /**
+                     * 時報
+                     */
+                    "hourly": string;
+                    /**
+                     * 通知をまとめる
+                     */
+                    "grouped": string;
+                    /**
+                     * リノートを表示
+                     */
+                    "fRenote": string;
+                };
+            };
+            "_recent": {
+                /**
+                 * 最近使用した設定
+                 */
+                "title": string;
+                /**
+                 * 最近使用した設定を消去
+                 */
+                "clear": string;
+                /**
+                 * 履歴を消去
+                 */
+                "clearShort": string;
+            };
+            "_data": {
+                /**
+                 * ドライブとデータ
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * ドライブ
+                     */
+                    "drive": string;
+                    /**
+                     * バックアップ
+                     */
+                    "backup": string;
+                    /**
+                     * アカウントデータ
+                     */
+                    "export": string;
+                    /**
+                     * キャッシュと初期化
+                     */
+                    "cache": string;
+                };
+                "_groups": {
+                    /**
+                     * 圧縮
+                     */
+                    "compression": string;
+                    /**
+                     * アップロード
+                     */
+                    "upload": string;
+                    /**
+                     * ウォーターマーク
+                     */
+                    "watermark": string;
+                    /**
+                     * 端末間で同期
+                     */
+                    "sync": string;
+                    /**
+                     * 書き出し
+                     */
+                    "exportTitle": string;
+                    /**
+                     * 読み込み
+                     */
+                    "importTitle": string;
+                };
+                "_items": {
+                    /**
+                     * 保存先のフォルダー
+                     */
+                    "uploadFolder": string;
+                    /**
+                     * 画像の圧縮
+                     */
+                    "imgQ": string;
+                    /**
+                     * 動画の圧縮
+                     */
+                    "movQ": string;
+                    /**
+                     * 使用するウォーターマーク
+                     */
+                    "watermarkDefault": string;
+                    /**
+                     * ウォーターマークをデバイス間で同期
+                     */
+                    "watermarkSync": string;
+                    /**
+                     * 使用中のプロファイル
+                     */
+                    "profileNow": string;
+                    /**
+                     * 保存したプロファイル
+                     */
+                    "profilesList": string;
+                    /**
+                     * 今すぐバックアップ
+                     */
+                    "cloudBackup": string;
+                    /**
+                     * Hataskey 独自設定の書き出しと読み込み
+                     */
+                    "hataTransfer": string;
+                    /**
+                     * すべてのメッセージを既読にする
+                     */
+                    "readChats": string;
+                };
+                "_short": {
+                    /**
+                     * ファイル名を保持
+                     */
+                    "keepFilename": string;
+                    /**
+                     * 常にセンシティブ
+                     */
+                    "alwaysSensitive": string;
+                    /**
+                     * 自動で判定
+                     */
+                    "autoSensitive": string;
+                    /**
+                     * 同期
+                     */
+                    "watermarkSync": string;
+                    /**
+                     * ウォーターマークのプリセット
+                     */
+                    "watermarkPresets": string;
+                };
+                "_hint": {
+                    /**
+                     * 画質優先〜容量優先
+                     */
+                    "compression": string;
+                };
+                "_reason": {
+                    /**
+                     * ロールで設定されています
+                     */
+                    "role": string;
+                };
+                "_export": {
+                    /**
+                     * 依頼しました
+                     */
+                    "requested": string;
+                    /**
+                     * {name}を書き出す
+                     */
+                    "exportOf": ParameterizedString<"name">;
+                    /**
+                     * {name}を読み込む
+                     */
+                    "importOf": ParameterizedString<"name">;
+                    /**
+                     * {name}を読み込みますか？
+                     */
+                    "importConfirm": ParameterizedString<"name">;
+                    /**
+                     * フォローの申請やブロックは、ほかのサーバーへも送られます。
+                     */
+                    "importFederated": string;
+                };
+                "_profile": {
+                    /**
+                     * クラウドのバックアップから復元すると、この端末の設定がすべて置き換わります。
+                     */
+                    "restoreConfirm": string;
+                    /**
+                     * ファイルから読み込むと、この端末の設定がすべて置き換わります。
+                     */
+                    "importConfirm": string;
+                    /**
+                     * 設定のファイルとして読み込めませんでした
+                     */
+                    "importInvalid": string;
+                    /**
+                     * 「{name}」を削除しますか？
+                     */
+                    "deleteConfirm": ParameterizedString<"name">;
+                    /**
+                     * テキストでコピー
+                     */
+                    "copyText": string;
+                };
+                "_cache": {
+                    /**
+                     * キャッシュを削除して、再読み込みします。設定と下書きは消えません。
+                     */
+                    "clearConfirm": string;
+                };
+                "_aliases": {
+                    /**
+                     * ドライブ/ストレージ/容量/使用量
+                     */
+                    "drive": string;
+                    /**
+                     * ドライブクリーナー/整理/大きいファイル
+                     */
+                    "clean": string;
+                    /**
+                     * アップロード先/フォルダー/保存先
+                     */
+                    "uploadFolder": string;
+                    /**
+                     * ファイル名/オリジナル
+                     */
+                    "keepFilename": string;
+                    /**
+                     * センシティブ/メディア/NSFW
+                     */
+                    "sensitive": string;
+                    /**
+                     * 圧縮/画質/サイズ/容量
+                     */
+                    "compress": string;
+                    /**
+                     * ウォーターマーク/透かし/クレジット
+                     */
+                    "watermark": string;
+                    /**
+                     * バックアップ/自動/クラウド
+                     */
+                    "backup": string;
+                    /**
+                     * プロファイル/復元/書き出し/読み込み
+                     */
+                    "profile": string;
+                    /**
+                     * Hataskey/独自設定/書き出し/読み込み
+                     */
+                    "transfer": string;
+                    /**
+                     * 書き出し/エクスポート/アーカイブ
+                     */
+                    "export": string;
+                    /**
+                     * 読み込み/インポート
+                     */
+                    "import": string;
+                    /**
+                     * キャッシュ/再読み込み/初期化
+                     */
+                    "cache": string;
+                    /**
+                     * ヒント/ヒントとコツ
+                     */
+                    "tips": string;
+                    /**
+                     * 既読/メッセージ/チャット
+                     */
+                    "chat": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**
@@ -63668,15 +68808,15 @@ export interface Locale extends ILocale {
                  */
                 "legacyRegion": string;
                 /**
-                 * 新しい設定
+                 * 以前の設定画面
                  */
                 "redesignedRegion": string;
                 /**
-                 * 新しい設定画面に戻る
+                 * 以前の設定画面に戻る
                  */
                 "returnToRedesigned": string;
                 /**
-                 * 新しい設定に戻る
+                 * 以前の設定に戻る
                  */
                 "returnToRedesignedButton": string;
                 /**
@@ -70346,7 +75486,7 @@ export interface Locale extends ILocale {
                  */
                 "description": string;
                 /**
-                 * ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「Apps のカルーセル」で設定します。支援中と出す相手は、ここで登録した支援者です。
+                 * ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「カルーセルとハイライト」の「Apps」タブで設定します。支援中と出す相手は、ここで登録した支援者です。
                  */
                 "homeColumnNote": string;
                 /**
@@ -71293,6 +76433,28 @@ export interface Locale extends ILocale {
                  * Apps のカルーセル
                  */
                 "title": string;
+            };
+            "_carouselHighlight": {
+                /**
+                 * カルーセルとハイライト
+                 */
+                "title": string;
+                /**
+                 * Hatask ホーム
+                 */
+                "tabHome": string;
+                /**
+                 * Apps
+                 */
+                "tabApps": string;
+                /**
+                 * UI C ハイライト
+                 */
+                "tabHighlight": string;
+                /**
+                 * {name}（未保存）
+                 */
+                "unsavedTab": ParameterizedString<"name">;
             };
         };
         "_film": {

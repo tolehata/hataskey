@@ -52,3 +52,7 @@ mockups/
 
 # HataIgo の要件・参照デザイン・非公開の作業記録を出荷しない
 packages/frontend/hataigo/
+
+# 旗鯖fork: Git 管理外の設計書・モックと作業記録（合わせて 2GB 以上）を実行イメージへ含めない
+.superpowers/
+docs/superpowers/

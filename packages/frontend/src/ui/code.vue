@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button v-if="drawer" class="_button" type="button" :class="$style.backdrop" tabindex="-1" :aria-label="i18n.ts.close" @click="closeDrawers"></button>
 	</Transition>
 	<div ref="side" :class="$style.left" :data-open="drawer === 'menu'" :inert="compact ? drawer !== 'menu' : collapsed || !!drawer" tabindex="-1">
-		<Sidebar ref="sidebar" :path="path" :draft="draft" :selected="selected" @edit="openModal('menu')" @close="toggleLeft" @navigate="go" @select="select"/>
+		<Sidebar ref="sidebar" :visible="compact ? drawer === 'menu' : !collapsed && !drawer" :path="path" :draft="draft" :selected="selected" @edit="openModal('menu')" @close="toggleLeft" @navigate="go" @select="select"/>
 	</div>
 	<main :class="$style.main" :inert="!!drawer">
 		<header v-if="!hasAppHeader" :class="$style.header">
@@ -21,7 +21,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="routeThread && pageMetadata?.title && !threadItems.some(t => t.id === routeThread)" type="button" class="_button" :title="copy.addToThread" :aria-label="copy.addToThread" @click="choose({ id: routeThread, name: pageMetadata.title, visible: true, pinned: false })"><MessageSquarePlus :size="18"/></button>
 			<button v-if="onHome && current" type="button" class="_button" :title="copy.options" :aria-label="copy.options" aria-haspopup="menu" @click="options"><Ellipsis :size="18"/></button>
 			<div :class="$style.spacer"></div>
-			<button v-if="onHome && current && current.id !== 'hatady'" type="button" class="_button" :aria-label="copy.refresh" :title="copy.refresh" @click="timeline?.refresh()"><RefreshCw :size="16"/></button>
+			<button v-if="linked && linked !== 'ctl'" type="button" class="_button" :aria-label="i18n.ts.note" :title="i18n.ts.note" @click="linkedPane?.compose()"><SquarePen :size="16"/></button>
+			<button v-if="onHome && current && current.id !== 'hatady'" type="button" class="_button" :aria-label="copy.refresh" :title="copy.refresh" @click="linked ? linkedPane?.refresh() : timeline?.refresh()"><RefreshCw :size="16"/></button>
 			<button v-if="!wide && workspace?.showWidgets" ref="widgetToggle" type="button" class="_button" :aria-label="copy.showWidgets" :title="copy.showWidgets" @click="openDrawer('widgets')"><PanelRight :size="18"/></button>
 			<MkMascotRestoreButton priority/>
 		</header>
@@ -36,15 +37,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" :aria-label="i18n.ts.close" @click="pendingSave = null"><X :size="16"/></button>
 		</div>
 		<div ref="target" tabindex="-1" :class="$style.page">
+			<LinkedTimelinePane v-if="linked" ref="linkedPane" :key="linked" :source="linked" :title="title"/>
 			<KeepAlive :max="6">
-				<TimelinePane v-if="onHome && current" ref="timeline" :key="current.id" :item="current" :saveReply="draft ? saveThread : undefined" :compact="compact" @conversation="conversation" @message="message"/>
+				<TimelinePane v-if="onHome && current && !linked" ref="timeline" :key="current.id" :item="current" :saveReply="draft ? saveThread : undefined" :compact="compact" @conversation="conversation" @message="message"/>
 			</KeepAlive>
 			<RouterView v-if="!onHome" :class="$style.route"/>
 			<MkLoading v-if="onHome && !workspace && !layoutError"/>
 			<button v-if="onHome && workspace && !current" type="button" class="_button" :class="$style.recover" @click="openModal('menu')">{{ copy.editMenu }}</button>
 		</div>
 	</main>
-	<div v-if="workspace?.showWidgets && (wide || drawer === 'widgets')" ref="right" :class="$style.right" :data-collapsed="rightCollapsed" :inert="drawer === 'menu'" tabindex="-1">
+	<div v-if="workspace?.showWidgets && (wide || drawer === 'widgets')" ref="right" :class="$style.right" :data-collapsed="wide && rightCollapsed" :inert="drawer === 'menu'" tabindex="-1">
 		<Hk3RightPane :mobile="!wide" :collapsible="wide" :collapsed="wide && rightCollapsed" @toggleCollapse="rightCollapsed = !rightCollapsed">
 			<template #close>
 				<button type="button" class="_button" :class="$style.close" :aria-label="i18n.ts.close" @click="closeDrawers"><X :size="18"/></button>
@@ -64,30 +66,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { ArrowLeft, Ellipsis, MessageSquarePlus, PanelLeft, PanelRight, RefreshCw, X } from '@lucide/vue';
+import { ArrowLeft, Ellipsis, MessageSquarePlus, PanelLeft, PanelRight, RefreshCw, SquarePen, X } from '@lucide/vue';
 import type { entities } from 'cherrypick-js';
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createChatSession } from './chat/session.js';
 import { chatSessionKey, incomingThreadKey } from './chat/keys.js';
 import { chatHeaderKey } from './chat/route-header.js';
-import { hasThreadSpace, maxThreads, rememberThread } from './chat/layout-model.js';
+import { hasThreadSpace, isLinkedTimeline, maxThreads, rememberThread } from './chat/layout-model.js';
 import type { ChatItem } from './chat/layout-model.js';
-import { chatTheme, editWorkspace, ensureWorkspace, label, layoutError, motion, themeVars, threadItems, timelineItems, updateItem, workspace } from './chat/workspace.js';
+import { chatLook, editWorkspace, ensureWorkspace, label, layoutError, motion, themeVars, threadItems, timelineItems, updateItem, workspace } from './chat/workspace.js';
 import { addTimeline } from './chat/items.js';
 import Sidebar from './chat/Sidebar.vue';
 import LayoutEditor from './chat/LayoutEditor.vue';
 import ThreadChoice from './chat/ThreadChoice.vue';
 import TimelinePane from './chat/TimelinePane.vue';
+import LinkedTimelinePane from './chat/LinkedTimelinePane.vue';
 import { HK3_THEME_CONTEXT, hk3ThemeStyle } from '@/components/hataskey3/hk3-theme.js';
 import Hk3RightPane from '@/components/hataskey3/Hk3RightPane.vue';
-import { HATA_LOOK_TOKENS, hataLookControlVars, isLightHataLook } from '@/utility/hata-look.js';
+import { hataLookControlVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
 import type { PageMetadata } from '@/page.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { isHatagoesPath } from '@/utility/hatagoes-navigation.js';
+import { useHatagoesBarCollapse } from '@/utility/hatagoes-bar-collapse.js';
+import { rightWidgetsCollapsed as savedRightWidgetsCollapsed, setRightWidgetsCollapsed } from '@/utility/hatasaba-device-prefs.js';
 import { DI } from '@/di.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
+import { concrntPagePostContextKey } from '@/utility/concrnt/post-interceptor.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
@@ -109,18 +115,20 @@ const target = useTemplateRef('target');
 const saveNotice = useTemplateRef('saveNotice');
 const routeHeader = useTemplateRef('routeHeader');
 const timeline = useTemplateRef('timeline');
+const linkedPane = useTemplateRef('linkedPane');
 const menuToggle = useTemplateRef('menuToggle');
 const widgetToggle = useTemplateRef('widgetToggle');
 const compact = ref(window.innerWidth < 880);
 const wide = ref(window.innerWidth >= 1120);
 const collapsed = ref(false);
-const rightCollapsed = ref(false);
 const drawer = ref<'menu' | 'widgets' | null>(null);
 const modal = ref<'menu' | 'threads' | null>(null);
 const path = computed(() => mainRouter.currentRef.value._parsedRoute.fullPath.split(/[?#]/, 1)[0]);
 // /hatask はメインルーターでは /hatagoes に変換される。専用バーのあるアプリ本体でだけ隠す。
 const hasAppHeader = computed(() => isHatagoesPath(path.value) || path.value === '/hatask');
 const incoming = shallowRef<ChatItem | null>(null);
+// 開閉は Hataskey UI の右のウィジェットバーと同じ端末の設定に残し、HataGoes では閉じて始める。
+const rightCollapsed = useHatagoesBarCollapse(hasAppHeader, () => savedRightWidgetsCollapsed.value, setRightWidgetsCollapsed);
 const onHome = computed(() => path.value === '/' || !!incoming.value);
 const choice = shallowRef<{ item: ChatItem; reply?: entities.Note } | null>(null);
 const draft = shallowRef<ChatItem | null>(null);
@@ -136,6 +144,7 @@ const current = computed(() => incoming.value
 	? threadItems.value.find(t => t.id === incoming.value?.id) ?? incoming.value
 	: transient.value ?? [...timelineItems.value, ...threadItems.value].find(t => t.id === activeId.value && !isDm(t)) ?? timelineItems.value[0]);
 const selected = computed(() => onHome.value ? current.value?.id ?? '' : routeThread.value);
+const linked = computed(() => isLinkedTimeline(selected.value) ? selected.value : null);
 const pendingSave = shallowRef<ChatItem | null>(null);
 const retryingSave = ref(false);
 const limitHint = i18n.tsx._hata._uiC.threadLimit({ count: String(maxThreads) });
@@ -148,6 +157,7 @@ watch(unsaved, (next, before) => {
 });
 watch(selected, id => {
 	if (pendingSave.value?.id !== id) pendingSave.value = null;
+	if (onHome.value && isLinkedTimeline(activeId.value) && activeId.value !== id) activeId.value = id;
 });
 const isConversation = computed(() => current.value?.id.startsWith('note:'));
 const scope = computed(() => current.value?.id || 'home');
@@ -156,17 +166,19 @@ const branded = computed(() => /^(?:hatask|hatady|hatafeed|hatabo)$/i.test(title
 const chatScope = computed(() => path.value === '/hatabo' ? 'hatabo' : routeThread.value);
 const session = createChatSession(scope, target, onHome, chatScope);
 const themeStyle = computed(() => {
-	const t = HATA_LOOK_TOKENS[chatTheme.value];
+	// 旗鯖fork(2026-12-19): テーマを引き継いだアカウントでは、当てているテーマの配色
+	const t = toHataLook(chatLook.value).tokens;
 	return {
-		...hk3ThemeStyle(isLightHataLook(chatTheme.value) ? 'light' : 'dark', { bg: t.bg, fg: t.text, accent: t.accent }),
+		...hk3ThemeStyle(isLightHataLook(chatLook.value) ? 'light' : 'dark', { bg: t.bg, fg: t.text, accent: t.accent }),
 		'--hk3-bg': t.bg, '--hk3-surface': t.panel, '--hk3-text': t.text,
 		'--hk3-divider': t.line, '--hk3-accent': t.accent, '--hk3-ui-scale': '1',
 		'--MI_THEME-bg': t.bg, '--MI_THEME-windowHeader': t.panel, '--MI_THEME-panel': t.panel, '--MI_THEME-fg': t.text, '--MI_THEME-divider': t.line,
-		...hataLookControlVars(chatTheme.value),
+		...hataLookControlVars(chatLook.value),
 	};
 });
 provide(HK3_THEME_CONTEXT, themeStyle);
 provide(chatSessionKey, session);
+provide(concrntPagePostContextKey, () => !onHome.value);
 provide(incomingThreadKey, {
 	note(note) {
 		if (!$i || note.isHidden || note.userId === $i.id || path.value !== '/notes/' + note.id) return;
@@ -373,21 +385,21 @@ function options(ev: MouseEvent) {
 		const enabled = item[key] ?? fallback;
 		return { text, icon: enabled ? 'ti ti-checkbox' : 'ti ti-square', action: () => updateItem('timelines', item.id, { [key]: !enabled }).catch(() => {}) };
 	};
-	const configurable = !isConversation.value && item.id !== 'hatady';
+	const configurable = !isConversation.value && item.id !== 'hatady' && !isLinkedTimeline(item.id);
 	os.popupMenu([
 		...(configurable ? [
 			filter('withRenotes', copy.withRenotes, store.s.tl.filter.withRenotes),
-			...(item.id === 'media' ? [] : [filter('withReplies', i18n.ts.withReplies, !['local', 'social'].includes(item.id))]),
-			...(item.id === 'media' ? [] : [filter('onlyFiles', i18n.ts.withFiles, store.s.tl.filter.onlyFiles)]),
+			filter('withReplies', i18n.ts.withReplies, !['local', 'social'].includes(item.id)),
+			filter('onlyFiles', i18n.ts.withFiles, store.s.tl.filter.onlyFiles),
 			filter('hideBots', copy.hideBots, prefer.s['simpleUi.hideBotsInTimeline']),
 			filter('withSensitive', i18n.ts.withSensitive, store.s.tl.filter.withSensitive),
 			filter('formTop', copy.formTop, false),
-			...(['local', 'media'].includes(item.id) ? [] : [filter('localOnly', i18n.ts.localOnly, false)]),
+			...(item.id === 'local' ? [] : [filter('localOnly', i18n.ts.localOnly, false)]),
 			null,
 		] : []),
 		{ text: copy.addTimeline, icon: 'ti ti-plus', action: addTimeline },
 		{ text: copy.editMenu, icon: 'ti ti-adjustments', action: () => openModal('menu') },
-		{ text: i18n.ts.settings, icon: 'ti ti-settings', action: () => go('/settings/hataskey-ui-c') },
+		{ text: i18n.ts.settings, icon: 'ti ti-settings', action: () => go('/settings/ui/each?focusSetting=cProgress') },
 	], ev.currentTarget);
 }
 
@@ -488,7 +500,8 @@ onBeforeUnmount(() => {
 	.header { padding-inline: 10px; gap: 2px; }
 }
 @media (min-width: 1120px) {
-	.right[data-collapsed='true'] { width: 46px; }
+	.right { --hk3-pane-width: 290px; }
+	.right[data-collapsed='true'] { overflow: visible; width: 0; border-left-width: 0; }
 }
 @media (max-width: 1119px) {
 	.right { position: absolute; inset: 0 0 0 auto; z-index: 3; width: min(360px, 92%); box-sizing: border-box; }
@@ -496,7 +509,7 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: no-preference) {
 	.root[data-motion='true'] {
 		.left { transition: margin-left .22s ease, transform .24s cubic-bezier(.2,.8,.2,1); }
-		.right { transition: width .22s ease; }
+		.right { transition: width .28s cubic-bezier(.22,1,.36,1); }
 	}
 	.fadeIn { animation: fade .18s ease; }
 	.fadeOut { animation: fade .14s ease reverse; }

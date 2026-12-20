@@ -12,15 +12,19 @@
 // 質感：木は年輪と導管で描き（部材ごとに繊維の向きを持たせる）、家具の角は丸めて光の線を拾わせる。艶のある面（ニス・真鍮・釉薬）には、
 // 窓と灯った笠の映り込みを素材の中で計算して足す（景色の映り込みの絵は使わない）。机の上の物と椅子の下は、輪郭のまわりが陰る。
 // 人：来たら椅子が少し引かれ、ランプが灯り、アイコンが薄く浮かぶ（手を振るはない）。帰ると逆の順。
-// 部品は 1 つずつ組み、組んだ部品を step(part) に渡す（呼ぶ側がその部品だけコンパイルし、1 コマ譲る。読み込みの間も扉の描画を止めない）。
+// 部品を組みながら step(part) で素材を送る。呼び出し側が経過時間を見て、読み込み中も扉を描けるようにする。
 
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, vec2, vec3, vec4, float, mix, smoothstep, step, clamp, max, min, abs, atan, fwidth, floor, fract, sin, pow, normalize, hash, mx_noise_float, positionWorld, normalWorld, cameraPosition, positionGeometry, normalGeometry, instanceIndex, varying, color, time, length, frontFacing, select, instancedBufferAttribute, texture, uniformArray, Loop, lights, attribute, reflect, positionLocal, cross } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Fn, If, uniform, uv, vec2, vec3, vec4, float, mix, smoothstep, step, clamp, max, min, abs, atan, fwidth, floor, fract, sin, pow, normalize, hash, mx_noise_float, positionWorld, normalWorld, cameraPosition, positionGeometry, normalGeometry, instanceIndex, varying, color, time, length, frontFacing, select, instancedBufferAttribute, texture, uniformArray, Loop, lights, attribute, reflect, positionLocal, cross } from 'three/tsl';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STUDY_SEATS, STUDY_ORIGIN, STUDY_ROOM as R } from '../logic/study-seats.js';
-import { drawAvatar } from './presence.js';
-import { dialFaceTexture, digitTexture, NEEDLE_DEG } from './elevator-doors.js';
+import { withIndex } from './geometry-index.js';
+import { shelfVisibility } from './shelf-visibility.js';
+import { deskShadows } from './desk-shadows.js';
+import { surfaceField } from './surface-field.js';
+import { avatarLight, drawAvatar } from './presence.js';
+import { dialFaceTexture, dialNumbers, digitTexture } from './elevator-doors.js';
 
 const O = new THREE.Vector3(STUDY_ORIGIN.x, STUDY_ORIGIN.y, STUDY_ORIGIN.z);
 /** 机のランプの電球の色と強さ（素材の中の計算に使う） */
@@ -30,8 +34,8 @@ const LAMP_I = 0.5;
 const FILL_RGB = new THREE.Color(1.0, 0.6, 0.34);
 const FILL_K = 0.7;
 /** 部屋に回る昼の光の強さ（窓の空の光に対して・日の光に対して） */
-const ROOM_SKY = 0.6;
-const ROOM_SUN = 0.035;
+const ROOM_SKY = 0.51;
+const ROOM_SUN = 0.028;
 /** 椅子を引く長さ（m）と、来る・帰るの長さ（ms） */
 const PULL = 0.15;
 const ARRIVE_MS = 1100;
@@ -79,14 +83,14 @@ const local = () => positionWorld.sub(vec3(O.x, O.y, O.z));
 /**
  * @param {THREE.Scene} scene
  * @param {object} quality
- * @param {{ step?: (part?: THREE.Object3D) => Promise<void>, lights?: THREE.Light[] }} [opts]
+ * @param {{ step?: (part: THREE.Object3D) => Promise<void>, lights?: THREE.Light[], group?: THREE.Group }} [opts]
  *   lights：書斎の素材が受ける景色の光（日の平行光と空の半球の光）。1F の火やランプの光は書斎では消してあるので、素材に組み込まない
  *   （景色じゅうの光を組み込むと、素材 1 つの組み立てが 50〜130ms かかり、読み込みの間にコマが止まる）
  * @returns {Promise<StudyPart>}
  * @typedef {{ group: THREE.Group, update(dt: number, ctx: object): void, setQuality(q: object): void, setOccupied(seat: number, on: boolean): void,
  *   seatAnchor(seat: number): THREE.Vector3, people: object }} StudyPart
  */
-export async function buildStudy(scene, quality, { step: yieldStep = async () => {}, lights: skyLights = null } = {}) {
+export async function buildStudy(scene, quality, { step: yieldStep = async () => {}, lights: skyLights = null, group = new THREE.Group(), visibility = null } = {}) {
 	// 渡された step は yieldStep と呼ぶ（TSL の step と名前がぶつかるため）
 	const lightsN = skyLights ? lights(skyLights) : null;
 	const sunLight = skyLights?.find(l => l.isDirectionalLight) ?? null;
@@ -96,7 +100,6 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		if (lightsN) m.lightsNode = lightsN;
 		return m;
 	};
-	const group = new THREE.Group();
 	group.name = 'study';
 	group.position.copy(O);
 	group.visible = false;
@@ -129,16 +132,34 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	const seatLamp = STUDY_SEATS.map(s => addLamp(s.x + 0.34, R.tableNear[s.table] - 0.52));
 	const myLamp = addLamp(MY_DESK.x - 0.44, MY_DESK.z0 + 0.12);
 	const LAMP_N = lampV.length;
-	const lampArr = uniformArray(lampV, 'vec4');
+	// 光が残っているランプだけを先頭から詰める。空席の多い時は直射・反射とも 0〜1 灯。
+	// 笠の色と座席の番号は並べ替えず、ちらつきの出ない明るさまで消灯の余韻を残す。
+	const activeLights = lampV.map(() => new THREE.Vector4());
+	const lampArr = uniformArray(activeLights, 'vec4');
+	const lampCount = uniform(0, 'int');
+	const guestCount = uniform(0, 'int');
+	const reading = uniform(0);
 	const lit = lampV.map(() => 0);
 	const want = lampV.map(() => 0);
 
 	// 机の上に置いた本の重ね（並びは毎回同じ）。置く前に決めて、机の天板の素材が重ねの下の陰りに使う
 	const deskStacks = planDeskBooks();
-	const stackArr = uniformArray(deskStacks.map(st => new THREE.Vector4(st.x, st.z, st.hx, st.hz)), 'vec4');
+	// 開いた本を置く席は窓側と手前でずらす。机上の既存の積み本、ランプ、名札とは離す。
+	const spreads = [
+		{ x: 0, z: MY_DESK.z0 + 0.3, yaw: 0.06, scale: 1 },
+		{ x: -0.68, z: R.tableNear[0] - 0.246, yaw: -0.155, scale: 1.13 },
+		{ x: 2.06, z: R.tableNear[0] - 0.285, yaw: 0.09, scale: 0.89 },
+		{ x: 0.72, z: R.tableNear[1] - 0.26, yaw: 0.19, scale: 1.04 },
+		{ x: -2.06, z: R.tableNear[1] - 0.266, yaw: -0.173, scale: 0.94 },
+	];
+	const deskMasks = deskShadows(lampSpots, deskStacks, MY_DESK, R, spreads.slice(1));
 	// 椅子の位置（座の真ん中。引くと z が動く）。床の素材が椅子の下の陰りに使う
 	const chairV = STUDY_SEATS.map(st => new THREE.Vector4(st.x, st.z, 0, 0));
-	const chairArr = uniformArray(chairV, 'vec4');
+	// 影が隣の席に届かない間隔なので、床から見て手前→奥、左→右の順に参照できればよい。
+	const byPosition = [...chairV].sort((a, b) => b.y - a.y || a.x - b.x);
+	const chairArr = uniformArray(byPosition, 'vec4');
+	const seatPitch = byPosition[1].x - byPosition[0].x;
+	const splitRow = (byPosition[0].y + byPosition[4].y + PULL) * 0.5;
 
 	/** 机の下（天板の下）か。ランプの光は届かない */
 	const underTable = Fn(([p]) => {
@@ -155,10 +176,28 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const acc = Fn(() => {
 			const pw = positionWorld;
 			const V = normalize(cameraPosition.sub(pw));
-			const sum = float(0).toVar();
+			// 手元の読書灯は固定。座席の明かりと分け、笠の下から机・本・手前の器へ広く届かせる。
+			// 明るい紙と木の照り返しが、本の背やマグの陰になった面も照らす。
+			const coneCenter = vec3(lampSpots[myLamp].x, R.deskY + 0.37, lampSpots[myLamp].z);
+			const ray = coneCenter.sub(p);
+			const dist2 = ray.dot(ray).add(0.0001);
+			const dir = ray.mul(dist2.inverseSqrt());
+			const paper = smoothstep(0.65, 0.755, p.y).mul(float(1).sub(smoothstep(0.85, 1.19, p.y)));
+			const area = float(1).sub(smoothstep(0.5, 0.86, abs(p.x.sub(MY_DESK.x))))
+				.mul(smoothstep(MY_DESK.z0 - 0.14, MY_DESK.z0, p.z))
+				.mul(float(1).sub(smoothstep(MY_DESK.z1, MY_DESK.z1 + 0.31, p.z))).mul(paper);
+			const spill = smoothstep(0.065, 0.55, dir.y).mul(0.96).add(0.04);
+			const energy = reading.mul(spill).div(dist2.add(0.14));
+			const incidence = clamp(n.dot(dir).mul(0.84).add(0.16), 0, 1);
+			const sum = energy.mul(incidence).mul(area.mul(0.46).add(0.63)).toVar();
 			const shine = float(0).toVar();
-			const fill = float(0).toVar();
-			Loop(LAMP_N, ({ i }) => {
+			if (gloss) {
+				const H = normalize(dir.add(V));
+				shine.addAssign(pow(clamp(n.dot(H), 0, 1), gloss.power).mul(energy).mul(incidence).mul(0.61));
+			}
+			const bounce = n.y.mul(-0.39).add(0.82).mul(area);
+			const fill = reading.mul(bounce.mul(1.28).add(float(0.36).div(dist2.add(0.82)))).toVar();
+			Loop(guestCount, ({ i }) => {
 				const u = lampArr.element(i);
 				const L = u.xyz.sub(pw);
 				const d2 = L.dot(L);
@@ -314,7 +353,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		// 灯った机のランプの笠：反射した線が笠の軸（縦の線）にいちばん近づく所で、高さが笠の上下の間、軸からの距離が
 		// その高さの笠の半径（下 12.5cm・上 8.5cm）の内なら笠が映る（台形に映る）。下ほど明るい（電球に近い）
 		const shade = float(0).toVar();
-		Loop(LAMP_N, ({ i }) => {
+		Loop(lampCount, ({ i }) => {
 			const u = lampArr.element(i);
 			const d = u.xyz.add(vec3(0, 0.02, 0)).sub(pw);
 			const Rh = Rv.xz;
@@ -328,43 +367,53 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 				.mul(smoothstep(float(-0.075).sub(bl), float(-0.075).add(bl), hy)).mul(smoothstep(float(0.075).add(bl), float(0.075).sub(bl), hy));
 			shade.addAssign(inS.mul(mix(float(1.25), float(0.7), v)).mul(u.w).mul(step(0.05, tt)));
 		});
-		const winC = vec3(uSky).mul(1.1);
+		// 机の半艶面では、空に続いて暗い海岸線と窓ぎわの暖色が映る。
+		const horizon = smoothstep(1.04, 1.43, hy);
+		const winC = vec3(uSky).mul(horizon.mul(0.66).add(0.28))
+			.add(vec3(0.025, 0.032, 0.045).mul(uNight).mul(horizon));
 		const shadeC = vec3(1.0, 0.76, 0.52).mul(0.5);
 		const roomC = vec3(uRoom).mul(0.28).add(vec3(1.0, 0.72, 0.46).mul(uBounce.mul(1.2)));
 		return winC.mul(win).add(shadeC.mul(shade)).add(roomC);
 	})();
 
-	/** 机の上の物の下の陰り：ランプの台・本の重ね・マグ・砂時計（物の輪郭から数 cm でぼける）。返すのは 0〜1（1 は陰りなし） */
-	const deskAO = Fn(([pw]) => {
-		const pl = pw.sub(vec3(O.x, O.y, O.z));
-		const a = float(1).toVar();
-		Loop(LAMP_N, ({ i }) => {
-			const u = lampArr.element(i);
-			a.mulAssign(mix(float(0.45), float(1), smoothstep(0.066, 0.14, length(pw.xz.sub(u.xz)))));
-		});
-		Loop(deskStacks.length, ({ i }) => {
-			const st = stackArr.element(i);
-			const q = abs(pl.xz.sub(st.xy)).sub(st.zw);
-			const d = length(max(q, 0)).add(min(max(q.x, q.y), 0));
-			a.mulAssign(mix(float(0.5), float(1), smoothstep(-0.004, 0.05, d)));
-		});
-		const ring = (x, z, r, k) => mix(float(k), float(1), smoothstep(r, r + 0.045, length(pl.xz.sub(vec2(x, z)))));
-		a.mulAssign(ring(MY_DESK.x + 0.4, MY_DESK.z0 + 0.17, 0.036, 0.45));
-		a.mulAssign(ring(MY_DESK.x - 0.27, MY_DESK.z0 + 0.36, 0.028, 0.55));
-		return a;
-	});
+	/** 灯りが消えても残る天板の接地影。カメラの移動に関わらず実寸で読む。 */
+	const deskAO = Fn(([p]) => texture(deskMasks, vec2(
+		p.x.div(2 * R.tableHalfL).add(0.5),
+		p.z.sub(R.tableFar[1]).div(MY_DESK.z1 - R.tableFar[1]),
+	)).r);
 	/** 椅子の下の床の陰り：座の下はぼんやり、脚の足もとは小さく濃く */
 	const floorAO = Fn(([pl]) => {
-		const a = float(1).toVar();
-		Loop(STUDY_SEATS.length, ({ i }) => {
-			const c = chairArr.element(i);
-			const rel = abs(pl.xz.sub(c.xy));
-			const q = rel.sub(vec2(0.2, 0.19));
-			const d = length(max(q, 0)).add(min(max(q.x, q.y), 0));
-			a.mulAssign(mix(float(0.6), float(1), smoothstep(-0.06, 0.16, d)));
-			a.mulAssign(mix(float(0.45), float(1), smoothstep(0.014, 0.06, length(rel.sub(vec2(0.175, 0.156))))));
+		const column = clamp(floor(pl.x.sub(byPosition[0].x).div(seatPitch).add(0.5)), 0, 3);
+		const c = chairArr.element(column.add(step(pl.z, splitRow).mul(4)));
+		const rel = abs(pl.xz.sub(c.xy));
+		const q = rel.sub(vec2(0.2, 0.19));
+		const d = length(max(q, 0)).add(min(max(q.x, q.y), 0));
+		return mix(float(0.6), float(1), smoothstep(-0.06, 0.16, d))
+			.mul(mix(float(0.45), float(1), smoothstep(0.014, 0.06, length(rel.sub(vec2(0.175, 0.156))))));
+	});
+
+	// 梁の間接照明を机の高さに投影。奥の列は窓の明かりを残して控えめにする。
+	// 消灯席には笠と木部への反射だけが残る。机ごとの読書灯は在席中だけ点く。
+	const beamWash = Fn(([p, n]) => {
+		const across = abs(p.x).sub(1.37);
+		const front = p.z.add(1.5);
+		const far = p.z.add(3.7);
+		const distance = min(front.mul(front), far.mul(far).add(0.27)).mul(1.64).add(across.mul(across));
+		const falloff = float(1).div(distance.mul(1.45).add(1));
+		const tilt = n.y.mul(0.32).add(0.67);
+		const power = falloff.mul(0.56).add(0.086).mul(tilt).mul(uShelfLamp);
+		return vec3(1, 0.625, 0.357).mul(power);
+	});
+	const wallWash = Fn(([p, n]) => {
+		const power = float(0).toVar();
+		// 書架や後壁から離れた面では、灯りの円錐や棚板の影を計算しない。
+		If(abs(p.x).greaterThan(R.shelfX - 1.2), () => {
+			power.addAssign(shelfLight(p, n).mul(SHELF_I));
 		});
-		return a;
+		If(p.z.greaterThan(R.backZ - 2.6), () => {
+			power.addAssign(sconceLight(p, n).mul(SCONCE_I));
+		});
+		return vec3(SHELF_RGB.r, SHELF_RGB.g, SHELF_RGB.b).mul(uShelfLamp).mul(power);
 	});
 
 	/**
@@ -382,21 +431,25 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		m.colorNode = albedo;
 		// 隅の陰りと本棚の中の陰り（空の光・照り返しに掛ける。ランプの直の光には弱く）
 		const up = step(0.7, n.y);
-		const touch = contact === 'desk' ? mix(float(1), deskAO(positionWorld), up) : contact === 'floor' ? mix(float(1), floorAO(p), up) : float(1);
+		const touch = contact === 'desk' ? mix(float(1), deskAO(p), up) : contact === 'floor' ? mix(float(1), floorAO(p), up) : float(1);
 		const ao = roomAO(p, n).mul(shelfAO(p)).mul(touch);
+		// 昼の直射光でも小物の足元が浮かないよう、接触部だけは拡散光も抑える。
+		if (contact) m.colorNode = albedo.mul(mix(float(1), touch, 0.79));
 		// 半球の光（景色の空）は、窓から見える分だけ届く
 		m.aoNode = mix(float(0.1), float(1), clamp(openness(p).mul(2.2), 0, 1)).mul(ao);
 		const { light, spec, fillLight } = lampLight(p, n, gloss);
 		// 窓から入る空の光：窓に向いた面ほど多い
 		const facing = clamp(n.z.negate(), 0, 1).mul(0.7).add(clamp(n.y.mul(0.5).add(0.5), 0, 1).mul(0.3));
-		const winFill = vec3(uWin).mul(clamp(openness(p).mul(2.0), 0, 1)).mul(facing);
+		const openSky = clamp(openness(p).mul(2.0), 0, 1);
+		const winFill = vec3(uWin).mul(openSky).mul(facing)
+			.add(vec3(0.015, 0.023, 0.038).mul(uNight).mul(openSky).mul(n.y.mul(0.33).add(0.67)));
 		// 照り返し：どの向きの面にも届き、窓から離れるほどゆるやかに弱まる（いちばん奥で窓ぎわの半分ほど）
 		const fromWin = max(p.z.sub(R.windowZ), 0.0);
 		const roomFill = vec3(uRoom).mul(float(1).div(fromWin.mul(0.3).add(1)).mul(0.6).add(0.4));
 		// 本棚の灯りの照り返し：本棚の前の床と天井の隅をあたたかく
-		const shelfSpill = vec3(SHELF_RGB.r, SHELF_RGB.g, SHELF_RGB.b).mul(uShelfLamp.mul(0.03)).mul(smoothstep(1.6, 0.0, float(R.shelfX).sub(abs(p.x))));
-		const ambient = winFill.add(roomFill).add(fillLight).add(shelfSpill).add(vec3(1.0, 0.72, 0.46).mul(uBounce)).mul(ao);
-		const shelfLit = vec3(SHELF_RGB.r, SHELF_RGB.g, SHELF_RGB.b).mul(shelfLight(p, n).mul(uShelfLamp.mul(SHELF_I)).add(sconceLight(p, n).mul(uShelfLamp.mul(SCONCE_I))));
+		const shelfSpill = vec3(SHELF_RGB.r, SHELF_RGB.g, SHELF_RGB.b).mul(uShelfLamp.mul(0.084)).mul(smoothstep(1.6, 0.0, float(R.shelfX).sub(abs(p.x))));
+		const ambient = winFill.add(beamWash(p, n)).add(roomFill).add(fillLight).add(shelfSpill).add(vec3(1.0, 0.72, 0.46).mul(uBounce)).mul(ao);
+		const shelfLit = wallWash(p, n);
 		let emissive = albedo.mul(light.mul(mix(float(1), touch, 0.6)).add(ambient).add(shelfLit));
 		const tint = gloss?.tint ? color(gloss.tint) : null;
 		if (spec) emissive = emissive.add(tint ? spec.mul(tint) : spec);
@@ -408,7 +461,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			const F = F0.add(vec3(1, 1, 1).sub(F0).mul(fr));
 			emissive = emissive.add(roomReflect(p, nn, float(gloss.rough ?? roughness)).mul(F).mul(mix(float(0.55), float(1), ao)).mul(gloss.env));
 		}
-		m.emissiveNode = emissive;
+		m.emissiveNode = contact === 'desk' ? emissive.mul(mix(float(1), touch, 0.49)) : emissive;
 		return m;
 	}
 
@@ -421,8 +474,10 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	 * 返すのは晩材の濃さ（0〜1）と導管の黒い点の筋（0〜1）
 	 */
 	const woodRings = (q, pith, seed, ringsPerM = 110) => {
-		const warp = mx_noise_float(vec3(q.x.mul(0.7), q.y.mul(3), q.z.mul(3)).add(seed)).mul(0.008)
-			.add(mx_noise_float(vec3(q.x.mul(3.5), q.y.mul(16), q.z.mul(16)).add(seed.add(4.1))).mul(0.0018));
+		const section = q.y.add(q.z.mul(0.817));
+		const pores = texture(surfaceField(), vec2(q.x.mul(0.41), section.mul(6.51)).add(seed.mul(0.3721)));
+		const drift = texture(surfaceField(), vec2(q.x.mul(0.132), section.mul(0.61)).add(seed.mul(0.811)));
+		const warp = drift.r.sub(0.5).mul(0.011).add(drift.g.sub(0.5).mul(0.0029));
 		const r = length(vec2(q.y.sub(pith.x.add(q.x.mul(pith.z))), q.z.sub(pith.y.add(q.x.mul(pith.w))))).add(warp);
 		const k = r.mul(ringsPerM);
 		const rr = fract(k);
@@ -430,7 +485,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const aa = clamp(float(1).sub(fwidth(k).mul(1.4)), 0, 1);
 		const late = mix(float(0.4), smoothstep(0.3, 0.9, rr).mul(smoothstep(1.0, 0.93, rr)), aa);
 		const fine = smoothstep(0.004, 0.0012, pxSize());
-		const pore = smoothstep(0.6, 0.86, mx_noise_float(vec3(q.x.mul(10), q.y.mul(650), q.z.mul(650)).add(seed)).mul(0.5).add(0.5))
+		const pore = smoothstep(0.564, 0.767, pores.g.mul(0.67).add(pores.b.mul(0.33)))
 			.mul(fine).mul(float(1).sub(late.mul(0.5)));
 		return { late, pore };
 	};
@@ -450,16 +505,18 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	const oakTone = Fn(() => {
 		const q = oakQ();
 		const { late, pore } = woodRings(q, vec4(1.7, -2.3, 0.02, -0.015), float(3.3), 80);
-		const part = mx_noise_float(positionLocal.mul(1.1).add(9.2)).mul(0.5).add(0.5);
-		const fleck = smoothstep(0.8, 0.94, mx_noise_float(vec3(q.x.mul(28), q.y.mul(160), q.z.mul(8))).mul(0.5).add(0.5)).mul(smoothstep(0.004, 0.0015, pxSize()));
+		const burl = texture(surfaceField(), vec2(q.x.mul(0.28), q.y.add(q.z.mul(0.78)).mul(0.96)));
+		const part = burl.r;
+		const fleck = smoothstep(0.692, 0.89, burl.g).mul(burl.a).mul(smoothstep(0.004, 0.0015, pxSize()));
 		return vec4(late, pore, part, fleck);
 	});
+	const oak = oakTone();
 	const oakAlbedo = Fn(() => {
-		const t = oakTone();
+		const t = oak;
 		const lz = local().z;
 		const panel = max(step(abs(lz.sub(R.windowZ + REVEAL)), 0.003), step(abs(lz.sub(R.backZ - 0.02)), 0.003)).mul(step(0.8, abs(normalWorld.z)));
-		const base = mix(color('#8f7150'), color('#6a4d32'), t.x.mul(0.55).add(t.z.mul(0.35)));
-		return base.mul(float(1).sub(t.y.mul(0.28))).mul(float(1).add(t.w.mul(0.1))).mul(t.z.mul(0.12).add(0.94)).mul(float(1).sub(panel.mul(0.16)));
+		const base = mix(color('#936f4a'), color('#492814'), t.x.mul(0.52).add(t.z.mul(0.44)));
+		return base.mul(float(1).sub(t.y.mul(0.28))).mul(float(1).add(t.w.mul(0.1))).mul(t.z.mul(0.24).add(0.85)).mul(float(1).sub(panel.mul(0.16)));
 	})();
 	/**
 	 * 机の天板：板目の樫の板を接いだ天板（板の幅 21.5cm、木目は机の長さ x に沿う）。板ごとに年輪の芯の位置と傾き・色が違い、
@@ -470,7 +527,9 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const p = positionLocal;
 		const board = floor(p.z.div(TABLE_BOARD));
 		const h1 = hash(board.add(311)), h2 = hash(board.add(17.3)), h3 = hash(board.add(5.7)), h4 = hash(board.add(91.1));
-		const q = vec3(p.x, p.z, p.y.negate());
+		const burl = texture(surfaceField(), p.xz.mul(vec2(0.198, 0.86)).add(h1));
+		const flow = burl.r.sub(0.5).mul(0.032).add(burl.g.sub(0.5).mul(0.006));
+		const q = vec3(p.x, p.z.add(flow), p.y.negate());
 		const pith = vec4(board.add(0.5).mul(TABLE_BOARD).add(h1.sub(0.5).mul(0.34)), float(-R.deskY).add(0.05).add(h2.mul(0.13)), h3.sub(0.5).mul(0.05), h4.sub(0.5).mul(0.03));
 		const { late, pore } = woodRings(q, pith, board.mul(7.1), 120);
 		const across = fract(p.z.div(TABLE_BOARD));
@@ -478,10 +537,28 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const seam = float(1).sub(smoothstep(0.0005, pxSize().add(0.0005), dEdge)).mul(step(0.7, normalWorld.y));
 		return vec4(late, pore, h1.mul(0.6).add(h4.mul(0.4)), seam);
 	});
+	const boards = tableTone();
 	const tableAlbedo = Fn(() => {
-		const t = tableTone();
-		const base = mix(color('#8d6c48'), color('#5a3f25'), t.x.mul(0.65)).mul(t.z.mul(0.2).add(0.9));
-		return base.mul(float(1).sub(t.y.mul(0.35))).mul(float(1).sub(t.w.mul(0.45)));
+		const t = boards;
+		const grain = texture(surfaceField(), positionLocal.xz.mul(vec2(0.19, 2.25)).add(t.z));
+		// 放射組織の短い照りと、導管の濃い縁。板をまたいで同じ筋を繰り返さない。
+		const ray = smoothstep(0.68, 0.91, grain.g).mul(grain.a).mul(float(1).sub(smoothstep(0.002, 0.009, pxSize())));
+		const honey = t.z.mul(0.32).add(grain.r.mul(0.34)).add(grain.g.mul(0.34)).add(ray.mul(0.19));
+		const base = mix(color('#58311d'), color('#b28255'), honey).mul(float(1).sub(t.x.mul(0.302)));
+		const wood = base.mul(float(1).sub(t.y.mul(0.35))).mul(float(1).sub(t.w.mul(0.45)));
+		// 天板の端に二本の象嵌。手前の角だけに手ずれで明るくなった木肌が出る。
+		const p = positionLocal;
+		const own = step((R.tableNear[0] + MY_DESK.z0) / 2, p.z);
+		const center = t => float((R.tableNear[t] + R.tableFar[t]) / 2);
+		const z = select(p.z.lessThan((R.tableNear[1] + R.tableFar[0]) / 2), center(1), center(0));
+		const depth = mix(R.tableNear[0] - R.tableFar[0], MY_DESK.z1 - MY_DESK.z0, own);
+		const edge = min(mix(R.tableHalfL, MY_DESK.halfW, own).sub(abs(p.x)),
+			depth.mul(0.5).sub(abs(p.z.sub(mix(z, (MY_DESK.z0 + MY_DESK.z1) / 2, own)))));
+		const px = max(pxSize(), 0.00034);
+		const border = float(1).sub(smoothstep(0.00064, px.add(0.00064), abs(abs(edge.sub(0.026)).sub(0.0037))));
+		const inlay = border.mul(step(0.87, normalWorld.y)).mul(float(1).sub(smoothstep(0.003, 0.009, px)));
+		const wear = float(1).sub(smoothstep(0, 0.019, edge)).mul(grain.r).mul(0.27);
+		return mix(wood.mul(wear.add(1)), color('#c09858'), inlay.mul(0.76));
 	})();
 	/** 床：少し濃い樫の板張り（幅 16cm の板が奥行きの向きに。板の継ぎ目はずれる）。板ごとに年輪・色が違い、継ぎ目にすき間の影 */
 	const FLOOR_W = 0.16, FLOOR_RUN = 1.9;
@@ -502,23 +579,24 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const gapZ = float(1).sub(smoothstep(0.0012, px.add(0.0012), min(along, float(1).sub(along)).mul(FLOOR_RUN)));
 		return vec4(late, pore, h1.mul(0.5).add(h2.mul(0.5)), max(gapX, gapZ));
 	});
+	const parquet = floorTone();
 	const floorAlbedo = Fn(() => {
-		const t = floorTone();
+		const t = parquet;
 		const base = mix(color('#6f5236'), color('#3b2717'), t.x.mul(0.75)).mul(t.z.mul(0.3).add(0.85));
 		return base.mul(float(1).sub(t.y.mul(0.3))).mul(float(1).sub(t.w.mul(0.7)));
 	})();
 	/** 本棚・梁：濃い色に染めた古い木 */
 	const darkWoodAlbedo = Fn(() => {
 		const p = positionWorld;
-		const n1 = mx_noise_float(p.mul(4)).mul(0.5).add(0.5);
-		const streak = mx_noise_float(p.mul(vec3(30, 3, 30))).mul(0.5).add(0.5);
-		return mix(color('#1f130b'), color('#4a2f1c'), n1.mul(0.5).add(streak.mul(0.4)));
+		const grain = texture(surfaceField(), vec2(p.x.add(p.z.mul(0.883)).mul(2.73), p.y.mul(0.36)));
+		const age = grain.r.mul(0.628).add(grain.g.mul(0.372));
+		return mix(color('#211514'), color('#66412a'), age).mul(grain.b.mul(0.23).add(0.887));
 	})();
 	/** 漆喰：温かい白に、こてのむら */
 	const plasterAlbedo = Fn(() => {
 		const p = positionWorld;
-		const n1 = mx_noise_float(p.mul(1.3)).mul(0.5).add(0.5);
-		const n2 = mx_noise_float(p.mul(7)).mul(0.5).add(0.5);
+		const plaster = texture(surfaceField(), vec2(p.x.sub(p.y.mul(0.77)), p.z.add(p.y.mul(0.61))).mul(0.341));
+		const n1 = plaster.r, n2 = plaster.g;
 		// 上ほど少し暖かく濃い（長い年月の煤とランプの色）
 		const age = smoothstep(1.2, R.ceiling, p.y.sub(O.y)).mul(0.08);
 		return color('#bcab8f').mul(n1.mul(0.1).add(0.92)).mul(n2.mul(0.06).add(0.96)).mul(float(1).sub(age));
@@ -527,39 +605,44 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	const brassAlbedo = Fn(() => {
 		const p = positionWorld;
 		const vert = step(0.7, abs(normalWorld.x).add(abs(normalWorld.z)));
-		const brushV = mx_noise_float(vec3(p.x.mul(900), p.y.mul(6), p.z.mul(900))).mul(0.5).add(0.5);
-		const brushH = mx_noise_float(vec3(p.x.mul(6), p.y.mul(900), p.z.mul(6))).mul(0.5).add(0.5);
-		const brush = mix(brushH, brushV, vert).mul(smoothstep(0.003, 0.001, pxSize()));
-		const dull = smoothstep(0.35, 0.8, mx_noise_float(p.mul(14)).mul(0.5).add(0.5));
-		return mix(color('#8f6e3c'), color('#6a5232'), dull.mul(0.45)).mul(brush.mul(0.1).add(0.95));
+		const across = p.x.add(p.z.mul(0.821));
+		const brushed = texture(surfaceField(), mix(vec2(across, p.y), vec2(p.y, across), vert).mul(vec2(0.7, 15)));
+		const brush = brushed.g.mul(smoothstep(0.003, 0.001, pxSize()));
+		const dull = smoothstep(0.35, 0.8, brushed.r);
+		return mix(color('#bd9253'), color('#725432'), dull.mul(0.61)).mul(brush.mul(0.139).add(0.922));
 	})();
 	/** 麻の笠：粗い織り目 */
-	const linenAlbedo = Fn(() => {
-		const p = positionWorld;
-		const w = mx_noise_float(p.mul(vec3(420, 60, 420))).mul(0.5).add(0.5);
-		const slub = mx_noise_float(p.mul(vec3(30, 260, 30))).mul(0.5).add(0.5);
-		return color('#d9c9a8').mul(w.mul(0.1).add(0.9)).mul(slub.mul(0.08).add(0.95));
-	})();
+	const linen = texture(surfaceField(), uv().mul(vec2(3.0, 0.897)));
+	const linenAlbedo = color('#d9c7a1').mul(linen.g.mul(0.171).add(0.888)).mul(linen.b.mul(0.221).add(0.881));
 
 	const mats = {
 		oak: (() => {
 			const m = studyMat(oakAlbedo, { roughness: 0.42, gloss: { power: 40, k: 0.25, env: 0.35, rough: 0.35 } });
 			// 導管の筋は艶がなく、晩材の面はニスがよく乗る
-			const t = oakTone();
+			const t = oak;
 			m.roughnessNode = mix(float(0.32), float(0.6), t.y.add(t.x.mul(0.15)));
 			return m;
 		})(),
 		table: (() => {
 			// 使い込んだ半艶のニス：窓と灯った笠がぼんやり映る（映りすぎると樹脂の板に見える）
-			const m = studyMat(tableAlbedo, { roughness: 0.36, gloss: { power: 70, k: 0.3, env: 0.38, rough: 0.3 }, contact: 'desk' });
-			const t = tableTone();
-			m.roughnessNode = mix(float(0.3), float(0.52), t.y);
+			const m = studyMat(tableAlbedo, { roughness: 0.36, gloss: { power: 52, k: 0.19, env: 0.17, rough: 0.43 }, contact: 'desk' });
+			// 長机には書架の間接照明と夜空が帯状に映り込む。着席時の点灯は別に保つ。
+			const p = local();
+			const s = abs(p.x);
+			const along = float(1).sub(smoothstep(0.04, 0.63, abs(p.z.add(1.82))));
+			const pool = smoothstep(0.54, 1.86, s).mul(along).mul(uShelfLamp);
+			const moon = float(1).sub(smoothstep(0.09, 0.83, abs(p.x.add(p.z.mul(0.17)).sub(1.14))));
+			const rim = smoothstep(0.52, 0.97, normalWorld.y).mul(deskAO(p));
+			const wash = vec3(0.31, 0.151, 0.074).mul(pool).add(vec3(0.09, 0.128, 0.183).mul(moon).mul(uNight));
+			m.emissiveNode = m.emissiveNode.add(tableAlbedo.mul(wash).mul(rim));
+			const t = boards;
+			m.roughnessNode = mix(float(0.46), float(0.63), t.y).add(t.x.mul(0.06));
 			return m;
 		})(),
 		floor: (() => {
-			const m = studyMat(floorAlbedo, { roughness: 0.42, gloss: { power: 55, k: 0.3, env: 0.5, rough: 0.34 }, contact: 'floor' });
-			const t = floorTone();
-			m.roughnessNode = mix(float(0.36), float(0.62), t.y);
+			const m = studyMat(floorAlbedo, { roughness: 0.42, gloss: { power: 42, k: 0.14, env: 0.125, rough: 0.47 }, contact: 'floor' });
+			const t = parquet;
+			m.roughnessNode = mix(float(0.53), float(0.73), t.y).add(t.x.mul(0.05));
 			return m;
 		})(),
 		darkWood: studyMat(darkWoodAlbedo, { roughness: 0.6 }),
@@ -579,11 +662,13 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	/** 同じ素材の箱をまとめて 1 つの形にする */
 	const merged = (geos, mat, { cast = true, receive = true } = {}) => {
 		const m = new THREE.Mesh(mergeAll(geos), mat);
+		if (!mat.positionNode) visibility?.add(m);
 		m.castShadow = cast;
 		m.receiveShadow = receive;
 		for (const g of geos) g.dispose();
 		return m;
 	};
+	mats.table.addEventListener('dispose', () => deskMasks.dispose());
 	const part = name => {
 		const g = new THREE.Group();
 		g.name = name;
@@ -601,7 +686,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const BACK_WAIN = 1.1; // 奥の壁の腰板の高さ
 		// 床（バルコニーの天井の上の厚い床）
 		shell.add(merged([boxGeo(-W - T, W + T, -0.3, 0, R.windowZ - T, R.backZ + T)], mats.floor, { cast: false }));
-		// 新しい素材を 1 つ足すたびに組んで 1 コマ譲る（素材 1 つの組み立ては 20〜50ms。まとめると 100ms を超える）
+		// 新しい素材を 1 つ足すごとに区切り、壁と床の計算が同じコマに集中するのを防ぐ。
 		await yieldStep(shell);
 		// 天井の板と屋根の厚み（真上からの日を止める）・両側と奥の壁・窓の壁（窓の上と両わき。厚みは部屋の側へ）・回り縁
 		const cornice = (axis, a0, a1, face, dir) => {
@@ -702,6 +787,19 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		await yieldStep(shell);
 		// 開き窓の真鍮の取っ手（2 列目と 4 列目の窓の、下の段の真ん中の高さ）
 		const handles = [];
+		// 欄間の古い真鍮飾り。扇形の細い桟を鉄枠の前に重ね、海の見通しを残す。
+		for (let i = 0; i < 5; i++) {
+			const x = x0 + (x1 - x0) * (i + 0.5) / 5;
+			const arc = new THREE.TorusGeometry(0.425, 0.008, 4, 18, Math.PI);
+			arc.translate(x, transom + 0.019, zf + 0.018);
+			handles.push(arc);
+			for (const dir of [-1, 1]) {
+				const bar = new THREE.BoxGeometry(0.013, 0.425, 0.014);
+				bar.rotateZ(dir * 0.7854);
+				bar.translate(x - dir * 0.15, transom + 0.169, zf + 0.018);
+				handles.push(bar);
+			}
+		}
 		for (const i of [1, 3]) {
 			const x = x0 + (x1 - x0) * (i + 0.5) / 5 + (x1 - x0) / 5 * 0.4;
 			const y = y0 + (transom - y0) * 0.48;
@@ -713,9 +811,10 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	}
 
 	// ── 2. 窓のガラス（雨の日は雨粒が付いて流れる） ──
+	const glassPart = part('glass');
 	{
-		const glassPart = part('glass');
-		const m = withSkyLights(new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.08, metalness: 0 }));
+		// 明かりと雨はガラスに映った分だけ合成し、透明な窓には室内の照明を重ねない。
+		const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
 		const q = local().xy;
 		// 止まっている粒：大小のまるい粒。降りが強いほど多い
 		const g = q.mul(55);
@@ -737,15 +836,78 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const run = step(float(1).sub(uRain.mul(0.35)), hash(col.add(97)));
 		const head = smoothstep(0.2, 0.06, length(vec2(fx, ph.sub(0.5).mul(5.5)))).mul(run);
 		const trail = smoothstep(0.09, 0.0, abs(fx)).mul(smoothstep(0.5, 0.95, ph)).mul(0.35).mul(run);
-		const drop = clamp(still.add(head).add(trail), 0, 1).mul(smoothstep(0.0, 0.12, uRain));
-		// 粒は空を映して、上が暗く下が明るい（向こうの景色が逆さに入る）
-		const shade = mix(float(0.35), float(1.25), f.y.add(0.5));
-		m.colorNode = mix(vec3(0.82, 0.86, 0.9), vec3(uSky).mul(shade), drop);
-		m.opacityNode = float(0.035).add(drop.mul(0.4));
+		const rain = Fn(() => {
+			const drops = vec2(0).toVar();
+			If(uRain.greaterThan(0.001), () => {
+				const film = clamp(still.add(head).add(trail), 0, 1).mul(smoothstep(0.0, 0.12, uRain));
+				drops.assign(vec2(film, f.y.add(0.5)));
+			});
+			return drops;
+		})();
+		// 室内の灯りを窓の向こうへ鏡映し、机ごとの距離で位置と大きさを変える。
+		const reflected = Fn(() => {
+			const eye = cameraPosition.sub(vec3(O.x, O.y, O.z));
+			const distance = eye.z.sub(R.windowZ);
+			const glow = float(0).toVar();
+			Loop(lampCount, ({ i }) => {
+				const bulb = lampArr.element(i);
+				const scale = distance.div(distance.add(bulb.z.sub(O.z + R.windowZ)));
+				const offset = q.sub(eye.xy).div(max(scale, 0.1)).sub(bulb.xy.sub(vec2(O.x, O.y - 0.02)).sub(eye.xy));
+				const edge = max(abs(offset.y).mul(11), abs(offset.x).mul(8.37).add(offset.y.mul(2)));
+				const core = float(1).sub(smoothstep(0.62, 1.32, edge));
+				const haze = float(1).div(offset.dot(offset).mul(46).add(1));
+				glow.addAssign(core.mul(0.53).add(haze.mul(0.47)).mul(bulb.w));
+			});
+			return glow;
+		})();
+		const border = max(smoothstep(2.72, 3, abs(q.x)), float(1).sub(smoothstep(R.sill, R.sill + 0.24, q.y)));
+		const low = vec3(0.069, 0.119, 0.163);
+		const tint = mix(vec3(uSky).mul(0.37), low, uNight);
+		const wet = vec3(uSky).mul(rain.y.mul(1.39).add(0.45)).add(vec3(0.039, 0.058, 0.074));
+		m.colorNode = mix(tint, wet, rain.x).add(vec3(1, 0.514, 0.201).mul(reflected));
+		m.opacityNode = float(0.026).add(border.mul(0.092)).add(rain.x.mul(0.57)).add(reflected.mul(0.112));
 		const glass = new THREE.Mesh(new THREE.PlaneGeometry(R.windowHalfW * 2, R.windowTop - R.sill), m);
 		glass.position.set(0, (R.sill + R.windowTop) / 2, R.windowZ - 0.03);
 		glass.renderOrder = 3;
 		glassPart.add(glass);
+	}
+
+	// 窓際にのみ、ごく小さい塵が斜光を受けて浮かび上がる。CPU で粒を動かさない。
+	const dustMat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+	const dust = new THREE.Sprite(dustMat);
+	dust.name = 'study / window dust';
+	dust.frustumCulled = false;
+	dust.renderOrder = 4;
+	const setDust = q => {
+		dust.count = Math.round(116 * (q.particles ?? 1));
+		dust.visible = dust.count > 0 && q.plantSway !== false;
+	};
+	{
+		const a = hash(instanceIndex.add(433)), b = hash(instanceIndex.add(271)), c = hash(instanceIndex.add(778));
+		const phase = time.mul(0.124).add(a.mul(21.53));
+		const x = a.sub(0.5).mul(5.54).add(sin(phase).mul(0.136));
+		const y = b.mul(1.788).add(1.018).add(sin(phase.mul(0.713)).mul(0.112));
+		const z = c.mul(2.29).add(R.windowZ + 0.296);
+		// 同じ描画の先頭 14 粒だけは、読書机の紅茶から細く立つ湯気に使う。
+		const steam = instanceIndex.lessThan(14);
+		const rise = fract(time.mul(b.mul(0.166).add(0.324)).add(a));
+		const curl = sin(time.mul(1.8).sub(rise.mul(6.94)).add(c.mul(1.65)));
+		const mug = vec3(
+			c.sub(0.5).mul(0.036).add(curl.mul(rise).mul(0.028)).add(MY_DESK.x + 0.4),
+			rise.mul(0.162).add(R.deskY + 0.084),
+			b.mul(0.034).add(MY_DESK.z0 + 0.153),
+		);
+		dustMat.positionNode = select(steam, mug, vec3(x, y, z));
+		const size = rise.mul(0.049).add(0.017);
+		dustMat.scaleNode = select(steam, vec2(size, size.mul(1.68)), vec2(a.mul(0.0063).add(0.005)));
+		const sparkle = sin(phase.mul(4.21).add(c.mul(63))).mul(0.5).add(0.5);
+		const fleck = vec3(uWin).mul(0.86).add(vec3(0.32, 0.176, 0.072).mul(uNight));
+		const vapor = smoothstep(0.0, 0.21, rise).mul(float(1).sub(smoothstep(0.12, 1.0, rise))).mul(0.053);
+		const soft = float(1).sub(smoothstep(0.0, 0.5, length(uv().sub(0.5))));
+		dustMat.colorNode = select(steam, vec3(0.82, 0.74, 0.6), fleck);
+		dustMat.opacityNode = soft.mul(select(steam, vapor, sparkle.mul(sparkle).mul(0.51)));
+		glassPart.add(dust);
+		setDust(quality);
 		await yieldStep(glassPart);
 	}
 
@@ -759,6 +921,16 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		geos.push(boxGeo(-R.wallX, -R.wallX + 0.2, R.ceiling - 0.26, R.ceiling, R.windowZ, R.backZ));
 		geos.push(boxGeo(R.wallX - 0.2, R.wallX, R.ceiling - 0.26, R.ceiling, R.windowZ, R.backZ));
 		beams.add(merged(geos, mats.darkWood));
+		const louvers = [];
+		for (const z of [-3.7, -1.5]) {
+			for (const x of [-1.37, 1.37]) {
+				const y = R.ceiling - bh;
+				louvers.push(boxGeo(x - 0.395, x + 0.395, y - 0.009, y, z - 0.039, z + 0.039));
+			}
+		}
+		const diffuser = new THREE.MeshBasicNodeMaterial();
+		diffuser.colorNode = vec3(1.91, 1.12, 0.57).mul(uShelfLamp);
+		beams.add(merged(louvers, diffuser, { cast: false, receive: false }));
 		await yieldStep(beams);
 	}
 
@@ -772,14 +944,21 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	const BOOK_W = BOOK_WEIGHTS;
 	/** 本 1 冊ずつの値（色の番号・明るさ・背の飾りの種類・揃いの番号） */
 	const bookInfo = [];
+	const sections = [];
+	let bookDyes, updateBooks;
 	/** 本の素材（本 1 冊ずつの値は、置き終えてから作る bookInfoBuf から読む） */
 	const makeBookMat = () => {
 		const info = varying(instancedBufferAttribute(bookInfoBuf));
+		// 布の色は本を置いた時に一度だけ決まる。画素ごとの色見本の検索を省く。
+		const dyes = new Float32Array(bookMats.length * 3);
+		const tint = new THREE.Color();
+		for (let i = 0; i < bookMats.length; i++) {
+			tint.set(BOOK_PAL[bookInfo[4 * i]]).multiplyScalar(bookInfo[4 * i + 1]).toArray(dyes, 3 * i);
+		}
+		bookDyes = new THREE.InstancedBufferAttribute(dyes, 3);
+		const dye = varying(instancedBufferAttribute(bookDyes));
 		const m = studyMat(Fn(() => {
-			const ci = info.x;
-			let c = color(BOOK_PAL[0]);
-			for (let i = 1; i < BOOK_PAL.length; i++) c = select(ci.greaterThan(i - 0.5), color(BOOK_PAL[i]), c);
-			c = c.mul(info.y);
+			const c = dye;
 			const pg = positionGeometry;
 			const ng = normalGeometry;
 			const style = info.z;
@@ -787,7 +966,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			const spine = step(0.5, ng.x);
 			const round = float(1).sub(pow(abs(pg.z.mul(2)), 2.5).mul(0.42));
 			const hinge = smoothstep(0.43, 0.48, abs(pg.z)).mul(0.25);
-			const gilt = color('#8f6d31');
+			const gilt = color('#d9ad65').mul(hash(info.w.add(6.33)).mul(0.407).add(0.615));
 			const bandY = select(style.greaterThan(1.5), float(0.36), float(0.4));
 			const bands = smoothstep(0.011, 0.0, abs(abs(pg.y).sub(bandY))).add(smoothstep(0.008, 0.0, abs(abs(pg.y).sub(bandY.sub(0.035))))).mul(step(0.5, style));
 			const label = step(abs(pg.y.sub(0.2)), 0.07).mul(step(abs(pg.z), 0.3)).mul(step(2.5, style));
@@ -796,21 +975,28 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			const glyph = step(0.45, hash(floor(pg.z.mul(18)).add(floor(pg.y.mul(60)).mul(7)).add(info.w.mul(13))));
 			// 表紙の布：細かい織り目（遠くでは平らに）。革の本（飾り 2 以上）は織り目の代わりに細かいしぼ
 			const fineK = smoothstep(0.003, 0.001, pxSize());
-			const cloth = mx_noise_float(positionWorld.mul(vec3(900, 900, 900))).mul(0.5).add(0.5);
-			const grainL = mx_noise_float(positionWorld.mul(vec3(260, 260, 260))).mul(0.5).add(0.5);
+			const cover = texture(surfaceField(), pg.zy.mul(vec2(0.24, 1.19)).add(info.w.mul(0.0842)));
+			const cloth = cover.b;
+			const grainL = cover.g;
 			const tex = mix(cloth.mul(0.12).add(0.94), grainL.mul(0.16).add(0.92), step(1.5, style));
 			const cc = c.mul(mix(float(1), tex, fineK));
 			// 背の角は擦れて色が抜ける（背の両端の稜と、天地の縁）
 			const rub = max(smoothstep(0.43, 0.5, abs(pg.z)), smoothstep(0.46, 0.5, abs(pg.y))).mul(spine).mul(hash(info.w.add(3.3)).mul(0.6).add(0.4));
 			let sc = cc.mul(round).mul(float(1).sub(hinge));
+			// 背の盛り上がった革の帯と箔押しの菱形。遠くの本では細線を消す。
+			const raised = abs(pg.y).sub(bandY).add(0.017);
+			const tooling = float(1).sub(smoothstep(0.012, 0.036, abs(raised))).mul(step(1.5, style));
+			sc = sc.mul(float(1).add(tooling.mul(raised).mul(16)));
 			sc = mix(sc, gilt, bands.mul(0.8));
-			sc = mix(sc, color('#a8936c'), label.mul(0.55));
-			sc = mix(sc, gilt, titleRow.mul(glyph).mul(0.75));
+			const stamp = abs(abs(pg.y.add(0.213)).add(abs(pg.z).mul(0.294)).sub(0.055));
+			const foil = float(1).sub(smoothstep(0.004, 0.013, stamp)).mul(step(1.5, style)).mul(fineK);
+			sc = mix(sc, color('#955532'), label.mul(0.54));
+			sc = mix(sc, gilt, titleRow.add(label.mul(0.54)).mul(glyph).mul(0.75).add(foil.mul(0.64)));
 			sc = mix(sc, mix(sc, vec3(sc.dot(vec3(0.3, 0.59, 0.11))), 0.6).mul(1.5), rub.mul(0.45));
 			// 小口（背でない 3 つの面：前小口・天・地）は、表紙の板（両面の薄い縁）の内側に紙の重なり。
 			// 紙は少し引っ込み、ページの細い筋（遠くでは平らに）と、天ほど濃い埃の色
 			const edge = step(0.5, abs(ng.y)).mul(step(pg.x, 0.46)).add(step(ng.x, -0.5)).min(1).mul(step(abs(pg.z), 0.42));
-			const leaves = mx_noise_float(vec3(pg.z.mul(260), info.w, pg.x.add(pg.y).mul(3))).mul(0.5).add(0.5);
+			const leaves = texture(surfaceField(), vec2(pg.z.add(info.w), pg.x.add(pg.y).mul(0.031))).g;
 			const paperC = color('#cbbd9c').mul(mix(float(1), leaves.mul(0.2).add(0.88), fineK)).mul(float(1).sub(step(0.5, ng.y).mul(0.12)))
 				.mul(float(0.88).add(hash(info.w.add(1.7)).mul(0.14)));
 			// 小口と表紙の境は、紙が引っ込んだ影
@@ -833,6 +1019,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	 * （本は両側を 1 つにまとめて描く。物を分けると、物ごとに素材の組み立てが要る）
 	 */
 	const bookMats = [];
+	const fittings = [];
 	const dummy = new THREE.Object3D();
 	/** 本を 1 冊置く（dep：奥行き、h：高さ、t：厚み。info は [色, 明るさ, 飾り, 揃い]） */
 	const putBook = (m, info) => {
@@ -853,6 +1040,19 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			geos.push(boxGeo(xa, xb, PLINTH, SHELF_TOP0, z - 0.016, z + 0.016));
 			const f0 = xFront, f1 = xFront + toRoom * 0.02;
 			geos.push(boxGeo(Math.min(f0, f1), Math.max(f0, f1), 0, SHELF_TOP0 + 0.02, z - 0.03, z + 0.03));
+			// 柱の両端に造り出した台座と柱頭。縦の凹溝と見切りの金具が光を拾う。
+			const jamb = (out, bottom, top, half, list) => {
+				const edge = f0 + toRoom * out;
+				list.push(boxGeo(Math.min(f0, edge), Math.max(f0, edge), bottom, top, z - half, z + half));
+			};
+			jamb(0.048, 0, 0.19, 0.051, geos);
+			jamb(0.04, SHELF_TOP0 - 0.125, SHELF_TOP0, 0.046, geos);
+			jamb(0.052, SHELF_TOP0 - 0.129, SHELF_TOP0 - 0.112, 0.048, fittings);
+			jamb(0.053, 0.177, 0.193, 0.054, fittings);
+			for (const s of [-1, 1]) {
+				const edge = f0 + toRoom * 0.031;
+				geos.push(boxGeo(Math.min(f1, edge), Math.max(f1, edge), 0.19, SHELF_TOP0 - 0.12, z + s * 0.019 - 0.004, z + s * 0.019 + 0.004));
+			}
 		}
 		// 棚板と、前の小口（少し厚く見せる）
 		for (let l = 0; l <= SHELF_N; l++) {
@@ -871,6 +1071,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		// 本
 		const rnd = mulberry(side < 0 ? 0x5eed1 : 0x5eed2);
 		for (let b = 0; b < bayCount; b++) {
+			const start = bookMats.length;
 			for (let l = 0; l < SHELF_N; l++) {
 				const y0 = PLINTH + l * levelH + 0.022;
 				const maxH = levelH - 0.04;
@@ -937,6 +1138,10 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 					}
 				}
 			}
+			const z = sz0 + b * BAY;
+			// 傾いた本、平積みの端、画面端の色ずれと影も入るだけ余裕を取る。
+			const bounds = new THREE.Box3(new THREE.Vector3(xa, PLINTH, z), new THREE.Vector3(xb, R.shelfTop, z + BAY));
+			sections.push({ start, end: bookMats.length, bounds: bounds.expandByScalar(0.17) });
 		}
 	}
 	/** 机の上に置いた本（閉じて横に置いた本・2〜3 冊の重ね。並びは planDeskBooks で決めてある）。本棚の本と同じ素材で一緒に描く */
@@ -954,9 +1159,9 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 	let bookInfoBuf = null;
 	{
 		const sp = part('shelves');
+		deskBooks();
 		buildShelves(-1, sp);
 		buildShelves(1, sp);
-		deskBooks();
 		await yieldStep(sp);
 		bookInfoBuf = new THREE.InstancedBufferAttribute(new Float32Array(bookInfo), 4);
 		const books = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), makeBookMat(), bookMats.length);
@@ -964,7 +1169,10 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		books.instanceMatrix.needsUpdate = true;
 		books.castShadow = true;
 		books.receiveShadow = true;
+		books.name = 'study / books';
 		sp.add(books);
+		updateBooks = shelfVisibility(books, [bookInfoBuf, bookDyes], sections);
+		bookInfo.length = bookMats.length = 0;
 		await yieldStep(sp);
 		// 本棚の梯子（右の棚）：真鍮の手すりと、もたせかけた樫の梯子
 		const lad = [];
@@ -973,7 +1181,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const rail = new THREE.CylinderGeometry(0.011, 0.011, shelfLen - 0.6, 14);
 		rail.rotateX(Math.PI / 2);
 		rail.translate(xr, 2.36, sz0 + shelfLen / 2);
-		const brassLad = [rail];
+		const brassLad = [...fittings, rail];
 		for (let b = 1; b < bayCount; b += 2) {
 			const z = sz0 + b * BAY;
 			brassLad.push(boxGeo(xr, R.shelfX - 0.02, 2.35, 2.37, z - 0.008, z + 0.008));
@@ -1021,7 +1229,16 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 
 	// ── 6. 長い机 2 本と椅子 8 脚 ──
 	const chairGeo = makeChairGeometry();
-	const chairs = [];
+	const chairs = new THREE.InstancedMesh(chairGeo, mats.oak, STUDY_SEATS.length);
+	const pulls = [];
+	const seatMatrix = new THREE.Matrix4();
+	chairs.name = 'study / reading chairs';
+	function pullChair(index, z) {
+		if (chairV[index].y === z) return;
+		chairV[index].y = z;
+		chairs.setMatrixAt(index, seatMatrix.makeTranslation(STUDY_SEATS[index].x, 0, z));
+		chairs.instanceMatrix.needsUpdate = true;
+	}
 	{
 		const tables = part('tables');
 		const tops = [], frames = [];
@@ -1030,7 +1247,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			const block = 0.15 * s;
 			const pts = [[0.0, 0], [0.028, 0], [0.03, 0.015], [0.026, 0.03], [0.036, 0.08], [0.037, 0.11], [0.024, 0.16], [0.021, 0.19],
 				[0.026, 0.22], [0.029, 0.4], [0.026, h - block - 0.05], [0.033, h - block - 0.03], [0.034, h - block - 0.012], [0.03, h - block], [0.0, h - block]];
-			const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * s, y)), 20);
+			const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * s, y)), 12);
 			g.translate(x, 0, z);
 			const b = rbox(x - 0.036 * s, x + 0.036 * s, h - block, h, z - 0.036 * s, z + 0.036 * s, 0.005);
 			return [withGrain(g, [0, 1, 0]), withGrain(b, [0, 1, 0])];
@@ -1039,7 +1256,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			const zN = R.tableNear[t], zF = R.tableFar[t];
 			const L = R.tableHalfL;
 			// 天板：縁は丸く面を取る（縁が光の細い線を拾う）
-			tops.push(rbox(-L, L, R.deskY - 0.045, R.deskY, zF, zN, 0.009, 3));
+			tops.push(rbox(-L, L, R.deskY - 0.045, R.deskY, zF, zN, 0.009, 2));
 			// 天板の下の一段引っ込んだ板（縁に影の筋ができる）
 			tops.push(boxGeo(-L + 0.025, L - 0.025, R.deskY - 0.058, R.deskY - 0.045, zF + 0.025, zN - 0.025));
 			// 幕板と脚（両端と真ん中）。脚の間の下の貫
@@ -1051,7 +1268,16 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			}
 			frames.push(withGrain(rbox(-L + 0.11, L - 0.11, 0.135, 0.165, (zF + zN) / 2 - 0.02, (zF + zN) / 2 + 0.02, 0.006), [1, 0, 0]));
 		}
-		// 自分の机（小さめ、引き出しのある机）
+		// 長机の幕板に浅い筆記具用の引き出し。取っ手は机上灯と一緒に描く。
+		for (const { x, table } of STUDY_SEATS) {
+			const z = R.tableNear[table] - 0.057, y = R.deskY - 0.104;
+			frames.push(withGrain(boxGeo(x - 0.235, x + 0.235, y - 0.035, y + 0.035, z - 0.015, z), [1, 0, 0]));
+			const bow = new THREE.TorusGeometry(0.039, 0.004, 4, 8, Math.PI);
+			bow.scale(1, 0.7, 1).rotateX(Math.PI / 2).translate(x, y, z);
+			pulls.push(bow);
+			for (const u of [x - 0.039, x + 0.039]) pulls.push(boxGeo(u - 0.009, u + 0.009, y - 0.009, y + 0.009, z, z + 0.004));
+		}
+		// 自分の机
 		tops.push(rbox(MY_DESK.x - MY_DESK.halfW, MY_DESK.x + MY_DESK.halfW, R.deskY - 0.045, R.deskY, MY_DESK.z0, MY_DESK.z1, 0.009, 3));
 		tops.push(boxGeo(MY_DESK.x - MY_DESK.halfW + 0.02, MY_DESK.x + MY_DESK.halfW - 0.02, R.deskY - 0.056, R.deskY - 0.045, MY_DESK.z0 + 0.02, MY_DESK.z1 - 0.02));
 		frames.push(withGrain(rbox(MY_DESK.x - MY_DESK.halfW + 0.04, MY_DESK.x + MY_DESK.halfW - 0.04, R.deskY - 0.17, R.deskY - 0.056, MY_DESK.z0 + 0.03, MY_DESK.z1 - 0.03, 0.005), [1, 0, 0]));
@@ -1059,52 +1285,53 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			for (const z of [MY_DESK.z0 + 0.07, MY_DESK.z1 - 0.07]) frames.push(...turnedLeg(x, z, R.deskY - 0.056, 0.85));
 		}
 		tables.add(merged(tops, mats.table));
-		// 素材 1 つずつ組んで 1 コマ譲る（天板と樫を一度に組むと 100ms を超える）
+		// 天板と樫はそれぞれ別の素材として組む。
 		await yieldStep(tables);
 		tables.add(merged(frames, mats.oak));
 		await yieldStep(tables);
-		for (const s of STUDY_SEATS) {
-			const c = new THREE.Mesh(chairGeo, mats.oak);
-			c.position.set(s.x, 0, s.z);
-			c.castShadow = true;
-			c.receiveShadow = true;
-			tables.add(c);
-			chairs.push(c);
-		}
+		STUDY_SEATS.forEach((s, i) => chairs.setMatrixAt(i, seatMatrix.makeTranslation(s.x, 0, s.z)));
+		chairs.computeBoundingSphere();
+		chairs.boundingSphere.radius += PULL;
+		chairs.castShadow = true;
+		chairs.receiveShadow = true;
+		tables.add(chairs);
+		visibility?.addRow(chairs, PULL);
 		await yieldStep(tables);
 	}
 
 	// ── 7. 机のランプ（真鍮の台と軸、麻の笠。笠は灯るとあたたかく透ける） ──
 	// 笠と蓋は 9 つで 1 つの素材（灯り具合は 1 つずつの値で渡す。素材を分けると、その数だけ組み立てが要る）
 	const shadeGlow = new THREE.InstancedBufferAttribute(new Float32Array(LAMP_N), 1);
-	shadeGlow.setUsage(THREE.DynamicDrawUsage);
 	{
 		const lamps = part('lamps');
-		const brassGeos = [];
+		const brassGeos = pulls;
 		// 台：ろくろで挽いた真鍮（縁の段・なだらかな肩・首）。軸の途中に挽いた輪、笠の下に電球の受け
 		const basePts = [[0, 0], [0.074, 0], [0.0765, 0.0025], [0.0765, 0.006], [0.0735, 0.0085], [0.068, 0.01], [0.064, 0.0125], [0.056, 0.016],
 			[0.044, 0.019], [0.03, 0.0215], [0.021, 0.025], [0.0165, 0.03], [0.0155, 0.038], [0.0175, 0.042], [0.0175, 0.046], [0.012, 0.05], [0.0095, 0.052], [0, 0.052]]
 			.map(([r, y]) => new THREE.Vector2(r, y));
-		const collarPts = [[0.009, 0], [0.012, 0.002], [0.0135, 0.006], [0.0135, 0.01], [0.012, 0.014], [0.009, 0.016]].map(([r, y]) => new THREE.Vector2(r, y));
-		lampSpots.forEach(s => {
-			const base = new THREE.LatheGeometry(basePts, 40);
+		const distantBase = basePts.filter((_, i) => [1, 2, 3, 5, 8, 10, 12, 14, 16].includes(i));
+		lampSpots.forEach((s, i) => {
+			const near = i === myLamp;
+			const base = new THREE.LatheGeometry(near ? basePts : distantBase, near ? 28 : 14);
 			base.translate(s.x, R.deskY, s.z);
-			const stem = new THREE.CylinderGeometry(0.0085, 0.0085, 0.3, 14, 1, true);
-			stem.translate(s.x, R.deskY + 0.05 + 0.15, s.z);
-			const collar = new THREE.LatheGeometry(collarPts, 20);
-			collar.translate(s.x, R.deskY + 0.19, s.z);
-			const socket = new THREE.CylinderGeometry(0.016, 0.014, 0.04, 20);
-			socket.translate(s.x, R.deskY + 0.345, s.z);
-			const harp = new THREE.TorusGeometry(0.05, 0.004, 6, 24, Math.PI);
+			// 軸・カラー・口金を連続した 1 本の断面で挽く。
+			const stem = new THREE.LatheGeometry([
+				[0.0095, 0.049], [0.0085, 0.19], [0.013, 0.195], [0.013, 0.201], [0.0085, 0.206],
+				[0.0085, 0.324], [0.016, 0.328], [0.015, 0.363],
+			].map(([r, h]) => new THREE.Vector2(r, h)), near ? 14 : 8);
+			stem.translate(s.x, R.deskY, s.z);
+			brassGeos.push(base, stem);
+			if (!near) return;
+			// 手元だけ笠の内側が見えるので、支えと上下の真鍮の縁を立体にする。
+			const harp = new THREE.TorusGeometry(0.05, 0.004, 5, 16, Math.PI);
 			harp.translate(s.x, R.deskY + 0.38, s.z);
-			// 笠の上と下の縁の細い真鍮の輪
-			const rimLo = new THREE.TorusGeometry(0.1255, 0.0028, 6, 40);
+			const rimLo = new THREE.TorusGeometry(0.1255, 0.0028, 5, 32);
 			rimLo.rotateX(Math.PI / 2);
 			rimLo.translate(s.x, R.deskY + 0.39 - 0.075, s.z);
-			const rimHi = new THREE.TorusGeometry(0.0855, 0.0024, 6, 40);
+			const rimHi = new THREE.TorusGeometry(0.0855, 0.0024, 5, 32);
 			rimHi.rotateX(Math.PI / 2);
 			rimHi.translate(s.x, R.deskY + 0.39 + 0.075, s.z);
-			brassGeos.push(base, stem, collar, socket, harp, rimLo, rimHi);
+			brassGeos.push(harp, rimLo, rimHi);
 		});
 		lamps.add(merged(brassGeos, mats.brass));
 		await yieldStep(lamps);
@@ -1122,20 +1349,30 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const vv = gy.add(0.075).div(0.15);
 		const tape = max(smoothstep(0.012, 0.005, vv.mul(0.15)), smoothstep(0.012, 0.005, float(1).sub(vv).mul(0.15))).mul(float(1).sub(isCap));
 		const seam = smoothstep(0.004, 0.0, abs(atan(gp.z, gp.x).sub(2.2)).mul(0.1)).mul(float(1).sub(isCap));
-		const weave = mx_noise_float(positionWorld.mul(vec3(380, 70, 380))).mul(0.5).add(0.5);
-		const slub = mx_noise_float(gp.mul(vec3(40, 260, 40))).mul(0.5).add(0.5);
-		const fabric = weave.mul(0.3).add(slub.mul(0.18)).add(0.78);
+		// 灯りが透けた麻に、細い折り目と縫い合わせた骨の影を残す。
+		const fold = sin(uv().x.mul(Math.PI * 36)).mul(0.047);
+		const ribs = pow(abs(sin(uv().x.mul(Math.PI * 8))), 32).mul(0.122);
+		const fabric = linen.b.mul(0.242).add(linen.g.mul(0.23)).add(0.804).add(fold).sub(ribs);
 		const capGlow = float(1).sub(length(gp.xz).div(0.085)).mul(0.5).add(0.25);
 		const outside = glow.mul(mix(hot.mul(0.72).add(0.16).mul(float(1).sub(tape.mul(0.6))).mul(float(1).sub(seam.mul(0.45))), capGlow, isCap)).mul(fabric);
 		const inside = glow.mul(hot.mul(1.1).add(0.9));
 		// 灯っている間は、布の表に返る光（部屋の明かり）より透ける光が勝つ。布の色は表の明るさを少し抑える
-		sm.colorNode = linenAlbedo.mul(float(1).sub(glowAmt.mul(0.5)));
-		sm.emissiveNode = sm.emissiveNode.mul(float(1).sub(glowAmt.mul(0.5))).add(select(frontFacing, outside.mul(1.1), inside));
-		const tube = new THREE.CylinderGeometry(0.085, 0.125, 0.15, 40, 1, true);
-		const cap = new THREE.CircleGeometry(0.085, 40);
+		const tint = hash(instanceIndex.add(91));
+		const warm = mix(vec3(0.98, 0.75, 0.49), vec3(0.75, 0.59, 0.42), tint);
+		const rim = smoothstep(0.0705, 0.074, abs(gy)).mul(float(1).sub(isCap));
+		const backLight = normalGeometry.z.mul(-0.19).add(0.85).add(gy.mul(1.18));
+		const linenShade = fabric.mul(float(1).sub(tape.mul(0.32))).mul(float(1).sub(rim.mul(0.68)))
+			.mul(mix(backLight, float(1), isCap)).mul(tint.mul(0.121).add(0.93));
+		sm.colorNode = linenAlbedo.mul(float(1).sub(glowAmt.mul(0.5))).mul(linenShade);
+		const indirect = warm.mul(linenShade).mul(vv.mul(0.051).add(0.031)).mul(uShelfLamp);
+		const hem = vec3(0.072, 0.042, 0.014).mul(rim).mul(uShelfLamp);
+		sm.emissiveNode = sm.emissiveNode.mul(linenShade).mul(float(1).sub(glowAmt.mul(0.5)))
+			.add(indirect).add(hem).add(select(frontFacing, outside.mul(1.41), inside));
+		const tube = new THREE.CylinderGeometry(0.085, 0.125, 0.15, 30, 1, true);
+		const cap = new THREE.CircleGeometry(0.085, 30);
 		cap.rotateX(-Math.PI / 2);
 		cap.translate(0, 0.075, 0);
-		const shadeGeo = mergeGeometries([tube.toNonIndexed(), cap.toNonIndexed()]);
+		const shadeGeo = mergeGeometries([tube, cap]);
 		const shades = new THREE.InstancedMesh(shadeGeo, sm, LAMP_N);
 		const m4 = new THREE.Matrix4();
 		lampSpots.forEach((s, i) => shades.setMatrixAt(i, m4.makeTranslation(s.x, R.deskY + 0.39, s.z)));
@@ -1150,32 +1387,52 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const top = R.deskY;
 		// ノート：見開きの紙の束 2 つ（背へ向かって沈み、外の縁はわずかに反る）と、革の表紙。
 		// 紙は生成りで、細かい繊維のむら・薄い罫線・背のそばの陰り。束の側面はページの重なりの筋
-		const NB_Z = MY_DESK.z0 + 0.3;
+		// 左半分は手元の観測ノート、右半分は長机の海図。見開きの曲面に同じ座標で印刷する。
+		const engraving = readingPlates();
 		const paper = studyMat(Fn(() => {
 			const gp = positionGeometry;
-			const fineK = smoothstep(0.002, 0.0007, pxSize());
-			const fiber = mx_noise_float(gp.mul(vec3(700, 700, 700))).mul(0.5).add(0.5);
-			const ruled = smoothstep(0.0011, 0.0, abs(fract(gp.z.sub(NB_Z).div(0.0075)).sub(0.5)).sub(0.465)).mul(0.22).mul(step(abs(gp.z.sub(NB_Z)), 0.115));
-			const gutter = smoothstep(0.035, 0.0, abs(gp.x.sub(MY_DESK.x))).mul(0.3);
+			const page = uv();
+			const print = texture(engraving, page);
+			const fiber = texture(surfaceField(), gp.xz.mul(vec2(2.4, 4.8))).b;
+			const edge = abs(fract(page.x.mul(2)).sub(0.5)).mul(0.4);
+			const dz = page.y.sub(0.5).mul(0.27);
+			const ruleD = abs(fract(dz.div(0.0075)).sub(0.5)).mul(0.0075);
+			const pixel = max(fwidth(dz), 0.00025);
+			const ink = float(1).sub(smoothstep(0.00012, pixel.add(0.00012), ruleD)).mul(float(0.00024).div(pixel));
+			const ruled = ink.mul(smoothstep(0.014, 0.022, edge)).mul(step(abs(dz), 0.115)).mul(step(edge, 0.19));
+			const gutter = float(1).sub(smoothstep(0.001, 0.028, edge)).mul(0.56);
 			const sideF = float(1).sub(step(0.6, abs(normalGeometry.y)));
-			const leaves = mx_noise_float(vec3(gp.y.mul(3000), gp.x.add(gp.z).mul(2), 0.7)).mul(0.5).add(0.5);
-			const face = color('#ece2cc').mul(float(1).sub(ruled)).mul(mix(float(1), fiber.mul(0.06).add(0.97), fineK)).mul(float(1).sub(gutter));
-			return mix(face, color('#d8cdb4').mul(mix(float(1), leaves.mul(0.25).add(0.85), fineK)), sideF);
+			const sheetY = gp.y.sub(top);
+			const leaves = sin(sheetY.mul(3700).add(gp.x.mul(19))).mul(0.105).add(0.87);
+			const face = color('#efe4cd').mul(print.rgb).mul(float(1).sub(ruled.mul(0.36).mul(step(page.x, 0.5)))).mul(fiber.mul(0.089).add(0.953));
+			const cut = mix(color('#ae885f'), color('#efdfbc'), smoothstep(0.0067, 0.018, sheetY)).mul(leaves);
+			return mix(face, cut, sideF).mul(float(1).sub(gutter));
 		})(), { roughness: 0.88 });
-		const pageGeo = (cx, tilt) => {
-			const g = new THREE.BoxGeometry(0.2, 0.006, 0.27, 16, 1, 1);
-			const pos = g.attributes.position;
-			for (let i = 0; i < pos.count; i++) {
-				const x = pos.getX(i);
-				// 背（内側）へ向かって沈み、外の縁はわずかに反り上がる
-				const k = Math.min(1, Math.max(0, tilt > 0 ? (0.1 - x) / 0.2 : (x + 0.1) / 0.2));
-				pos.setY(i, pos.getY(i) - 0.007 * (1 - k) ** 2.2 + 0.0018 * k ** 6);
-			}
-			g.computeVertexNormals();
-			g.translate(cx, top + 0.0095, NB_Z);
+		paper.addEventListener('dispose', () => engraving.dispose());
+		const PAD = 0.0035;
+		const placeVolume = (g, index) => {
+			const { x, z, yaw, scale } = spreads[index];
+			g.scale(scale, index ? 1.62 : 1, scale);
+			g.rotateY(yaw);
+			g.translate(x, top + (index ? 0 : PAD), z);
 			return g;
 		};
-		const PAD = 0.0035;
+		const pageGeo = (index, tilt) => {
+			const g = new THREE.BoxGeometry(0.1992, 1, 0.27, index ? 7 : 16, 1, index ? 2 : 4);
+			const pos = g.attributes.position;
+			for (let i = 0; i < pos.count; i++) {
+				// 紙束の底は表紙に沿わせ、綴じ目から膨らんだ紙の手前の角だけを少し浮かせる。
+				const u = 0.5 + tilt * pos.getX(i) / 0.1992, v = pos.getZ(i) / 0.135;
+				const curl = 0.0028 * u ** 7 * (0.5 + v * 0.5) ** 3;
+				const wave = 0.0011 * Math.sin(v * 3 + tilt + u * 3) * u;
+				const arc = 0.0094 + 0.01 * (1 - Math.exp(-9 * u)) - 0.004 * u;
+				pos.setY(i, pos.getY(i) > 0 ? arc + wave + curl : 0.0066);
+				g.attributes.uv.setXY(i, (index ? 0.75 : 0.25) + tilt * u * 0.249, 0.5 - v * 0.498);
+			}
+			g.computeVertexNormals();
+			g.translate(tilt * 0.1, 0, 0);
+			return placeVolume(g, index);
+		};
 		const leather = studyMat(Fn(() => {
 			const p = local();
 			const grainL = mx_noise_float(p.mul(vec3(140, 140, 140))).mul(0.5).add(0.5);
@@ -1191,23 +1448,26 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		})(), { roughness: 0.5, gloss: { power: 30, k: 0.2, env: 0.35, rough: 0.3 }, contact: 'desk' });
 		desk.add(new THREE.Mesh(rbox(MY_DESK.x - 0.31, MY_DESK.x + 0.31, top, top + PAD, MY_DESK.z0 + 0.1, MY_DESK.z0 + 0.52, 0.0015, 2), leather));
 		await yieldStep(desk);
-		const nb = new THREE.Group();
-		nb.rotation.y = 0.06;
-		nb.position.y = PAD;
-		desk.add(nb);
-		nb.add(new THREE.Mesh(mergeGeometries([pageGeo(MY_DESK.x - 0.1, -1), pageGeo(MY_DESK.x + 0.1, 1)]), paper));
-		// 机の上の物は素材がそれぞれ違うので、1 つ置くたびに組んで 1 コマ譲る
+		const pages = spreads.flatMap((_, i) => [pageGeo(i, -1), pageGeo(i, 1)]);
+		desk.add(merged(pages, paper, { cast: false }));
+		// 机の上の物は素材がそれぞれ違うので、1 つ置くたびに区切る。
 		await yieldStep(desk);
 		// 表紙：焦げ茶の革（しぼと、角の擦れ）。紙より 5mm ほど大きい
 		const cover = studyMat(Fn(() => {
 			const gp = positionGeometry;
 			const grainC = mx_noise_float(gp.mul(vec3(320, 320, 320))).mul(0.5).add(0.5);
 			const mott = mx_noise_float(gp.mul(vec3(12, 12, 12))).mul(0.5).add(0.5);
-			const dx = float(0.205).sub(abs(gp.x.sub(MY_DESK.x))), dz = float(0.14).sub(abs(gp.z.sub(NB_Z)));
-			const corner = smoothstep(0.03, 0.0, dx.max(0).add(dz.max(0)).sub(0.0)).mul(0.25);
+			const corner = smoothstep(0.03, 0.0, float(0.345).sub(abs(uv().x)).sub(abs(uv().y))).mul(0.25);
 			return mix(color('#2e2019'), color('#4a3426'), mott.mul(0.55).add(grainC.mul(0.2))).mul(float(1).add(corner));
 		})(), { roughness: 0.5, gloss: { power: 40, k: 0.2, env: 0.35, rough: 0.28 } });
-		nb.add(new THREE.Mesh(rbox(MY_DESK.x - 0.205, MY_DESK.x + 0.205, top, top + 0.0065, NB_Z - 0.14, NB_Z + 0.14, 0.002, 2), cover));
+		const covers = spreads.map((_, i) => {
+			const g = i ? boxGeo(-0.205, 0.205, 0, 0.0065, -0.14, 0.14)
+				: rbox(-0.205, 0.205, 0, 0.0065, -0.14, 0.14, 0.002, 2);
+			const pos = g.attributes.position;
+			for (let j = 0; j < pos.count; j++) g.attributes.uv.setXY(j, pos.getX(j), pos.getZ(j));
+			return placeVolume(g, i);
+		});
+		desk.add(merged(covers, cover, { cast: false }));
 		await yieldStep(desk);
 		// ペン（黒い軸と金の留め具）
 		// ペン：黒い樹脂の軸（両端は丸い）と、真鍮の留め具と輪
@@ -1235,14 +1495,18 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const glaze = studyMat(Fn(() => {
 			const gp = positionGeometry;
 			const ang = atan(gp.z, gp.x);
-			const drip = mx_noise_float(vec3(ang.mul(3.2), gp.y.mul(26), 1.3)).mul(0.5).add(0.5);
+			const ceramic = texture(surfaceField(), vec2(ang.mul(1 / Math.PI), gp.y.mul(2.77)));
+			const drip = ceramic.r;
+			const ridge = sin(gp.y.mul(844).add(ceramic.g.mul(1.39))).mul(0.055).add(0.94);
+			const fleck = smoothstep(0.76, 0.94, ceramic.b).mul(0.18);
 			const pool = smoothstep(0.02, 0.0, gp.y.sub(0.012)).mul(0.25);
 			const inner = step(gp.xz.dot(normalGeometry.xz), 0).mul(step(0.004, gp.y));
 			const thin = smoothstep(MUG_H - 0.008, MUG_H - 0.001, gp.y);
 			const foot = smoothstep(0.0065, 0.0045, gp.y);
-			const g = mix(color('#16302a'), color('#2d5747'), drip.mul(0.8).add(pool));
-			const rim = mix(g, color('#7c6142'), thin.mul(0.55));
-			return mix(rim.mul(float(1).sub(inner.mul(0.45))), color('#a48b6a'), foot);
+			const g = mix(color('#1f453f'), color('#619a84'), drip.mul(0.8).add(pool)).mul(ridge);
+			const rim = mix(g, color('#cfa668'), thin.mul(0.77).add(fleck));
+			const lip = mix(rim, color('#f4e2c2'), smoothstep(MUG_H - 0.0012, MUG_H, gp.y));
+			return mix(lip.mul(float(1).sub(inner.mul(0.45))), color('#a48b6a'), foot);
 		})(), { roughness: 0.12, gloss: { power: 220, k: 0.9, env: 1.0, rough: 0.05 } });
 		// 外の壁を上へ・口の丸み・内の壁を下へ（面の向きが外を向く順）
 		const mugPts = [[0, 0.002], [0.025, 0.002], [0.026, 0.0], [0.031, 0.0], [0.0335, 0.004], [0.0365, 0.008], [0.0385, 0.016], [0.0398, 0.04],
@@ -1263,7 +1527,8 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		// 中の飲み物（濃い紅茶。面は鏡のように窓と笠を映し、縁は器の内の影で暗い）
 		const tea = new THREE.Mesh(new THREE.CircleGeometry(0.0356, 32), studyMat(Fn(() => {
 			const d = length(positionGeometry.xy).div(0.0356);
-			return mix(color('#2b1407'), color('#120804'), smoothstep(0.6, 1.0, d));
+			const meniscus = smoothstep(0.88, 0.94, d).mul(float(1).sub(smoothstep(0.96, 1, d)));
+			return mix(color('#341907'), color('#120804'), smoothstep(0.6, 1.0, d)).add(color('#804616').mul(meniscus));
 		})(), { roughness: 0.06, gloss: { power: 300, k: 0.8, env: 0.6, rough: 0.04 } }));
 		tea.rotation.x = -Math.PI / 2;
 		tea.position.set(MY_DESK.x + 0.4, top + 0.078, MY_DESK.z0 + 0.17);
@@ -1393,7 +1658,6 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		br.push(boxGeo(-Rd * 1.07, Rd * 1.07, pivY - Rd * 0.1, pivY + Rd * 0.02, pivZ - 0.005, pivZ));
 		const needle = new THREE.BoxGeometry(Rd * 0.045, Rd * 0.8, 0.0015);
 		needle.translate(0, Rd * 0.4 - Rd * 0.06, 0);
-		needle.rotateZ(NEEDLE_DEG * Math.PI / 180);
 		needle.translate(0, pivY, pivZ - 0.0035);
 		br.push(needle);
 		const hub = new THREE.CylinderGeometry(Rd * 0.075, Rd * 0.075, 0.005, 20);
@@ -1406,27 +1670,26 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		const faceTex = dialFaceTexture();
 		const face = new THREE.Mesh(new THREE.CircleGeometry(Rd, 48, 0, Math.PI), studyMat(texture(faceTex).rgb, { roughness: 0.62 }));
 		// 部屋の側（-z）へ向ける（y で半回転。部屋から見て絵は裏返らない）
+		face.material.addEventListener('dispose', () => faceTex.dispose());
 		face.position.set(0, pivY, pivZ - 0.0008);
 		face.rotation.y = Math.PI;
 		back.add(face);
 		await yieldStep(back);
-		// 数字 1・2（真鍮色の字。いまの階の 2 だけ琥珀色に灯る）
-		const digitGeo = new THREE.PlaneGeometry(Rd * 0.3, Rd * 0.375);
-		for (const [ch, sgn, lit] of [['1', -1, 0], ['2', 1, 1]]) {
-			const tex = digitTexture(ch);
-			const m = studyMat(mix(color('#4a3416'), color('#5a2a08'), float(lit)), { roughness: 0.5 });
-			m.transparent = true;
-			m.depthWrite = false;
-			m.opacityNode = texture(tex).a;
-			if (lit) m.emissiveNode = m.emissiveNode.add(vec3(0.584, 0.195, 0.006).mul(1.6));
-			const a = sgn * 64 * Math.PI / 180;
-			const d = new THREE.Mesh(digitGeo, m);
-			d.position.set(-Math.sin(a) * Rd * 0.6, pivY + Math.cos(a) * Rd * 0.6 - Rd * 0.02, pivZ - 0.0012);
-			d.rotation.y = Math.PI;
-			d.renderOrder = 3;
-			back.add(d);
-			await yieldStep(back);
-		}
+		// 数字 1・2・3（真鍮色の字。いまの階の 2 だけ琥珀色に灯る）
+		const digits = digitTexture('123');
+		const lit = step(1 / 3, uv().x).sub(step(2 / 3, uv().x));
+		const digitMat = studyMat(mix(color('#4a3416'), color('#5a2a08'), lit), { roughness: 0.5 });
+		digitMat.transparent = true;
+		digitMat.depthWrite = false;
+		digitMat.opacityNode = texture(digits).a;
+		digitMat.emissiveNode = digitMat.emissiveNode.add(vec3(0.584, 0.195, 0.006).mul(1.6).mul(lit));
+		digitMat.addEventListener('dispose', () => digits.dispose());
+		const d = new THREE.Mesh(dialNumbers(Rd * 0.3, Rd * 0.375, Rd * 0.6, Rd * 0.02), digitMat);
+		d.position.set(0, pivY, pivZ - 0.0012);
+		d.rotation.y = Math.PI;
+		d.renderOrder = 3;
+		back.add(d);
+		await yieldStep(back);
 		// 壁の灯り：真鍮の台と腕、布の筒の笠（上と下が開いていて、内側が明るい）。本棚の灯りと同じに灯る
 		const sc = [];
 		for (const sd of [-1, 1]) {
@@ -1484,10 +1747,8 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		tex.colorSpace = THREE.SRGBColorSpace;
 		const t = texture(tex);
 		const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
-		m.colorNode = Fn(() => {
-			const c = t.rgb.mul(uDim);
-			return mix(c, vec3(c.dot(vec3(0.3, 0.59, 0.11))), uMuted.mul(0.7));
-		})();
+		const lamp = uniform(0);
+		m.colorNode = avatarLight(t, uDim, lamp, uMuted, 1);
 		m.opacityNode = t.a.mul(uAlpha).mul(mix(float(0.92), float(0.4), uMuted));
 		const sprite = new THREE.Sprite(m);
 		sprite.scale.setScalar(AVATAR);
@@ -1496,7 +1757,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		sprite.userData.seatIndex = i;
 		sprite.position.set(s.x, SEAT_Y + AVATAR_LIFT, s.z);
 		group.add(sprite);
-		return { seat: s, sprite, cv, tex, uAlpha, uMuted, state: 'empty', t: 0, person: null, phase: Math.random() * 6 };
+		return { seat: s, sprite, cv, tex, uAlpha, uMuted, lamp, state: 'empty', t: 0, person: null, phase: Math.random() * 6 };
 	});
 	{
 		const people = part('people');
@@ -1547,8 +1808,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 				s.person = null;
 				s.uAlpha.value = 0;
 				s.sprite.visible = false;
-				chairs[i].position.z = s.seat.z;
-				chairV[i].y = s.seat.z;
+				pullChair(i, s.seat.z);
 				want[seatLamp[i]] = 0;
 				lit[seatLamp[i]] = 0;
 			});
@@ -1586,6 +1846,7 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 		update(dtMs, ctx) {
 			const dt = Math.min(100, Math.max(0, dtMs));
 			timeSec += dt / 1000;
+			updateBooks(ctx.camera);
 			const s = ctx.sky;
 			const day = s.capsuleDay ?? 0;
 			uNight.value = 1 - day;
@@ -1608,25 +1869,31 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			uRain.value += (rainNow - uRain.value) * (1 - Math.exp(-dt / 4000));
 			// 自分の机のランプは夜はいつも灯る
 			want[myLamp] = day < 0.55 ? 1 : 0;
-			let litSum = 0;
+			let litSum = 0, active = 0;
 			for (let i = 0; i < LAMP_N; i++) {
 				const tau = want[i] > lit[i] ? 350 : 600;
 				lit[i] += (want[i] - lit[i]) * (1 - Math.exp(-dt / tau));
 				// 昼は窓の光に負けて、灯りは控えめに見える
-				lampV[i].w = lit[i] * (1 - 0.55 * day);
-				const g = lit[i] * (0.62 - 0.3 * day);
+				const radiance = lit[i] * (1 - 0.55 * day);
+				if (radiance > 0.00012) activeLights[active++].copy(lampV[i]).setW(radiance);
+				if (i === myLamp) reading.value = radiance;
+				const g = lit[i] * (0.78 - 0.4 * day);
 				if (Math.abs(shadeGlow.array[i] - g) > 1e-4) {
 					shadeGlow.array[i] = g;
 					shadeGlow.needsUpdate = true;
 				}
 				litSum += lit[i];
 			}
+			lampCount.value = active;
+			// 自分の机は最後に登録される。ガラスへの映り込みは全席、直接光はほかの席だけループする。
+			guestCount.value = active - (reading.value > 0.00012 ? 1 : 0);
 			uBounce.value = litSum / LAMP_N * 0.05 * (1 - 0.7 * day);
 			// 本棚の灯りは日が落ちると点く（昼も消さずに、窓の光に負けて控えめ）
 			uShelfLamp.value = 0.2 + 0.8 * smooth((0.75 - day) / 0.5);
 			uDim.value = 0.6 + 0.4 * day;
 			// 人：来たら椅子が引かれ、アイコンが薄く浮かぶ。帰ると逆
-			for (const sl of slots) {
+			for (let idx = 0; idx < slots.length; idx++) {
+				const sl = slots[idx];
 				if (sl.state === 'empty') continue;
 				if (sl.state === 'arriving') {
 					sl.t += dt;
@@ -1638,25 +1905,116 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 				const k = sl.t / ARRIVE_MS;
 				const pull = smooth(k / 0.6);
 				const fade = smooth((k - 0.35) / 0.65);
-				const idx = slots.indexOf(sl);
-				chairs[idx].position.z = sl.seat.z + PULL * pull;
-				// 床の陰りも椅子についていく
-				chairV[idx].y = chairs[idx].position.z;
+				// 座面と接地影を同じ位置に保ち、止まっているときは行列を送らない。
+				pullChair(idx, sl.seat.z + PULL * pull);
 				sl.uAlpha.value = fade;
+				sl.lamp.value = lit[seatLamp[idx]] * (1 - 0.61 * day);
 				sl.sprite.visible = fade > 0.001;
 				const bob = Math.sin(timeSec * 0.9 + sl.phase) * 0.006;
 				sl.sprite.position.set(sl.seat.x, SEAT_Y + AVATAR_LIFT - (1 - fade) * 0.04 + bob, sl.seat.z + PULL * pull * 0.6);
 			}
 		},
-		setQuality() {},
+		setQuality: setDust,
 		/** 椅子が動いている（影を描き直す） */
 		get moving() { return people.moving; },
 	};
 }
 
+// 紙の線画は初期化時に一枚にまとめる。天体のスケッチと測量図は同じ海を眺める書斎の蔵書。
+function readingPlates() {
+	const canvas = document.createElement('canvas');
+	canvas.width = 1024;
+	canvas.height = 352;
+	const ctx = canvas.getContext('2d');
+	const rng = mulberry(1723);
+	ctx.fillStyle = '#ffffff';
+	ctx.fillRect(0, 0, 1024, 352);
+	const tau = Math.PI * 2;
+	const line = (x0, y0, x1, y1) => {
+		ctx.beginPath();
+		ctx.moveTo(x0, y0);
+		ctx.lineTo(x1, y1);
+		ctx.stroke();
+	};
+	const circle = (x, y, r, solid = false) => {
+		ctx.beginPath();
+		ctx.arc(x, y, r, 0, tau);
+		if (solid) ctx.fill();
+		else ctx.stroke();
+	};
+	const compass = (x, y, r) => {
+		ctx.strokeStyle = '#625945';
+		ctx.lineWidth = 1.1;
+		for (const scale of [0.28, 0.73, 0.934, 1]) circle(x, y, r * scale);
+		for (let i = 0; i < 72; i++) {
+			const a = i / 72 * tau;
+			const dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+			const k = i % 9 === 0 ? 0 : i % 3 === 0 ? 0.84 : 0.93;
+			line(x + dx * k, y + dy * k, x + dx, y + dy);
+		}
+	};
+	// 濃淡を分けた月、傾けた軌道と星の位置。右ページには余白を残す。
+	compass(132, 142, 93);
+	ctx.strokeStyle = '#597283';
+	for (let i = 0; i < 3; i++) {
+		ctx.beginPath();
+		ctx.ellipse(132, 142, 105, 34 + i * 12, -0.45 + i * 0.18, 0, tau);
+		ctx.stroke();
+	}
+	ctx.fillStyle = '#435867';
+	circle(132, 142, 24, true);
+	ctx.fillStyle = '#faf7ed';
+	circle(141, 138, 20, true);
+	for (let i = 0; i < 76; i++) {
+		const a = rng() * tau, r = 29 + rng() * 61;
+		ctx.fillStyle = i % 5 ? '#425366' : '#a44d34';
+		circle(132 + r * Math.cos(a), 142 + r * Math.sin(a), 0.6 + 1.65 * rng(), true);
+	}
+	ctx.fillStyle = '#52493f';
+	ctx.font = 'italic 16px serif';
+	ctx.fillText('Luna', 110, 37);
+	for (let i = 0; i < 7; i++) {
+		const x = 45 + i * 29;
+		ctx.fillStyle = '#4e5353';
+		circle(x, 267, 10, true);
+		ctx.fillStyle = '#fef8ea';
+		circle(x + 7 - i * 2.3, 267, 9.63, true);
+		circle(x, 267, 10);
+	}
+	// 右の見開きは浅瀬と島の海図。紙の汚れを細かな点で入れ、縮小時はミップへ任せる。
+	ctx.save();
+	ctx.translate(512, 0);
+	ctx.fillStyle = '#b4d1d2';
+	ctx.fillRect(21, 24, 470, 304);
+	ctx.strokeStyle = '#827154';
+	for (let i = 0; i < 15; i++) {
+		const x = 59 + rng() * 392, y = 62 + rng() * 228;
+		const r = i % 4 ? 8 + rng() * 13 : 23 + rng() * 16;
+		ctx.fillStyle = i % 3 ? '#c4c295' : '#e2d198';
+		ctx.beginPath();
+		for (let j = 0; j < 38; j++) {
+			const a = j * tau / 38;
+			const d = r * (0.49 + 0.45 * Math.sin(3 * a + i) ** 2 + rng() * 0.22);
+			ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.82);
+		}
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.strokeStyle = 'rgba(64,84,101,0.45)';
+	for (let i = 1; i < 15; i++) line(21 + 31.33 * i, 24, 21 + 31.33 * i, 328);
+	for (let i = 1; i < 10; i++) line(21, 24 + 30.4 * i, 491, 24 + 30.4 * i);
+	compass(424, 95, 41);
+	ctx.strokeRect(16, 19, 480, 314);
+	ctx.restore();
+	const map = new THREE.CanvasTexture(canvas);
+	map.colorSpace = THREE.SRGBColorSpace;
+	return map;
+}
+
 /** 角を丸めた箱（左右・下上・奥手前の端で指定。r は角の半径）。角が光を拾い、切りっぱなしの箱に見えないようにする */
-function rbox(x0, x1, y0, y1, z0, z1, r = 0.005, seg = 2) {
-	const g = new RoundedBoxGeometry(x1 - x0, y1 - y0, z1 - z0, seg, r);
+function rbox(x0, x1, y0, y1, z0, z1, r = 0.005, seg = 1) {
+	const g = mergeVertices(new RoundedBoxGeometry(x1 - x0, y1 - y0, z1 - z0, seg, r), 1e-6);
 	g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 	return g;
 }
@@ -1721,7 +2079,7 @@ function sweep(pts, profile) {
 }
 
 /** a から b への挽いた丸棒（半径 r。太さの変化は profile：[[0〜1 の位置, 半径の倍率]…]）。端は開いたまま（ほかの材に埋める） */
-function rod(a, b, r, profile = [[0, 1], [1, 1]], seg = 12) {
+function rod(a, b, r, profile = [[0, 1], [1, 1]], seg = 8) {
 	const len = a.distanceTo(b);
 	const g = new THREE.LatheGeometry(profile.map(([t, k]) => new THREE.Vector2(r * k, t * len)), seg);
 	const dir = new THREE.Vector3().subVectors(b, a).normalize();
@@ -1743,10 +2101,10 @@ function makeChairGeometry() {
 	const RAKE = 0.13; // 背の柱の倒れ（高さ 1m あたりの後ろへの出）
 	const postZ = y => backZ + Math.max(0, y - (sy - 0.02)) * RAKE;
 	// 座（繊維は前後）
-	geos.push(withGrain(rbox(-W, W, sy - ST, sy, D0 - 0.01, D1 + 0.01, 0.011, 3), [0, 0, 1]));
+	geos.push(withGrain(rbox(-W, W, sy - ST, sy, D0 - 0.01, D1 + 0.01, 0.011, 2), [0, 0, 1]));
 	// 前脚：足・玉・くびれ・長い胴・座の下の輪
 	const legPts = [[0, 0.8], [0.03, 0.86], [0.07, 1.0], [0.11, 1.02], [0.16, 0.78], [0.2, 0.74], [0.25, 0.9], [0.55, 1.0], [0.84, 0.86], [0.88, 1.1], [0.94, 1.1], [1, 1.0]];
-	for (const x of [-legX, legX]) geos.push(rod(v(x, 0, frontZ), v(x, sy - ST + 0.004, frontZ), 0.0165, legPts, 14));
+	for (const x of [-legX, legX]) geos.push(rod(v(x, 0, frontZ), v(x, sy - ST + 0.004, frontZ), 0.0165, legPts, 10));
 	// 後ろ脚と背の柱：床から座までまっすぐ、座の少し下から上は後ろへ倒れる（角の丸い角材を斜めに寄せる）
 	for (const x of [-legX, legX]) {
 		geos.push(withGrain(rbox(x - 0.017, x + 0.017, 0, sy - 0.01, backZ - 0.017, backZ + 0.017, 0.006), [0, 1, 0]));
@@ -1760,15 +2118,15 @@ function makeChairGeometry() {
 	const crestY = 0.835, CREST_H = 0.068;
 	const bow = (x, y) => postZ(y) + 0.032 * (1 - (x / legX) ** 2);
 	const crestPts = [];
-	for (let i = 0; i <= 16; i++) {
-		const x = -legX + (2 * legX) * i / 16;
+	for (let i = 0; i <= 10; i++) {
+		const x = -legX + (2 * legX) * i / 10;
 		crestPts.push(v(x, crestY, bow(x, crestY)));
 	}
-	geos.push(sweep(crestPts, roundRect(0.021, CREST_H, 0.009)));
+	geos.push(sweep(crestPts, roundRect(0.021, CREST_H, 0.009, 2)));
 	// 桟 5 本：座の上から笠木の下へ（後ろへ倒れ、笠木の反りに沿う）。真ん中が少し太い
 	for (const x of [-0.1, -0.05, 0, 0.05, 0.1]) {
 		const yTop = crestY - CREST_H / 2 + 0.006;
-		geos.push(rod(v(x, sy - 0.004, backZ - 0.004), v(x, yTop, bow(x, yTop)), 0.0078, [[0, 0.85], [0.12, 1.0], [0.55, 1.08], [1, 0.8]], 10));
+		geos.push(rod(v(x, sy - 0.004, backZ - 0.004), v(x, yTop, bow(x, yTop)), 0.0078, [[0, 0.85], [0.12, 1.0], [0.55, 1.08], [1, 0.8]], 8));
 	}
 	// 貫：両わきの前後と、前の左右、後ろの左右（挽いた丸棒、真ん中がふくらむ）
 	const swell = [[0, 0.85], [0.18, 1.0], [0.5, 1.15], [0.82, 1.0], [1, 0.85]];
@@ -1780,10 +2138,9 @@ function makeChairGeometry() {
 	return g;
 }
 
-/** 形をまとめて 1 つにする（角丸の箱は添字を持たないので、1 つでも持たない形があれば、みな添字なしにそろえる） */
+/** 挽き物や丸めた角の頂点を共有したまま家具をまとめる。 */
 function mergeAll(geos) {
-	const flat = geos.some(g => !g.index);
-	return mergeGeometries(flat ? geos.map(g => (g.index ? g.toNonIndexed() : g)) : geos);
+	return mergeGeometries(geos.map(withIndex));
 }
 
 /**
@@ -1802,7 +2159,6 @@ function planDeskBooks() {
 	const place = (x, z, yaw, count) => {
 		const books = [];
 		let yy = R.deskY;
-		let hx = 0, hz = 0;
 		for (let k = 0; k < count; k++) {
 			const t = 0.022 + rnd() * 0.02;
 			const w = 0.2 + rnd() * 0.06;
@@ -1810,14 +2166,9 @@ function planDeskBooks() {
 			const by = yaw + (rnd() - 0.5) * 0.25;
 			const bx = x + (rnd() - 0.5) * 0.02, bz = z + (rnd() - 0.5) * 0.02;
 			books.push({ x: bx, y: yy + t / 2, z: bz, yaw: by, dep, w, t, info: [pickColor(rnd()), 0.78 + rnd() * 0.3, rnd() < 0.5 ? 1 : 0, rnd() * 100] });
-			if (k === 0) {
-				const c = Math.abs(Math.cos(by)), sn = Math.abs(Math.sin(by));
-				hx = c * dep / 2 + sn * w / 2;
-				hz = sn * dep / 2 + c * w / 2;
-			}
 			yy += t;
 		}
-		stacks.push({ x, z, hx: hx * 0.92, hz: hz * 0.92, books });
+		stacks.push({ books });
 	};
 	for (const s of STUDY_SEATS) {
 		if (rnd() < 0.45) continue;

@@ -14,8 +14,11 @@ function controlOf(item: HTMLElement | null, except: string): HTMLElement | null
 	return item?.querySelector<HTMLElement>('[data-set-main]') ?? item?.querySelector<HTMLElement>(`:is(button, input, textarea):not(${except})`) ?? null;
 }
 
-/** 本文の中の項目を示す・フォーカスを戻す。scroller は、スクロールする本文 */
-export function useHubFocus(scroller: Ref<HTMLElement | null>) {
+/**
+ * 本文の中の項目を示す・フォーカスを戻す。scroller は、スクロールする本文。
+ * prepare は、項目を示す前に呼ぶ。「設定する UI」を切り替えないと出ない項目を出す所
+ */
+export function useHubFocus(scroller: Ref<HTMLElement | null>, prepare?: (key: string) => void) {
 	let marked: { item: HTMLElement; timer: number } | null = null;
 
 	function find(key: string | undefined): HTMLElement | null {
@@ -57,6 +60,7 @@ export function useHubFocus(scroller: Ref<HTMLElement | null>) {
 
 	/** 項目を中央に出し、フォーカスを移して、枠で示す。今のページに無ければ false */
 	async function focusSetting(key: string): Promise<boolean> {
+		prepare?.(key);
 		await nextTick();
 		const main = scroller.value;
 		if (main == null) return false;

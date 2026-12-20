@@ -51,7 +51,7 @@ const today = '2026-11-15';
 function actions(): HataskNewHomeActions & Record<string, ReturnType<typeof vi.fn>> {
 	return {
 		navigate: vi.fn(), openDate: vi.fn(), openEvent: vi.fn(), createEvent: vi.fn(),
-		completeTodo: vi.fn(async () => {}), undo: vi.fn(async () => {}), addTodo: vi.fn(async () => {}),
+		completeTodo: vi.fn(async () => {}), skipTodo: vi.fn(async () => {}), undo: vi.fn(async () => {}), undoSkip: vi.fn(async () => {}), addTodo: vi.fn(async () => {}),
 		answerRsvp: vi.fn(async () => {}), recordMood: vi.fn(async () => {}), recordMeal: vi.fn(), water: vi.fn(async () => {}),
 		openApp: vi.fn(), openEarthquake: vi.fn(), openRecipe: vi.fn(),
 	} as never;
@@ -81,6 +81,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
 		countsKnown: true,
 		tools: ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'whatsnew'],
 		undoCount: 0,
+		skipUndoCount: 0,
 		...overrides,
 	});
 }
@@ -621,6 +622,31 @@ describe('Hatask new home (PC)', () => {
 		button(root, '復元').click();
 		await flush();
 		expect(props.actions.undo).toHaveBeenCalled();
+	});
+
+	test('ToDo: recurring tasks can be skipped and undone from the home card', async () => {
+		const props = baseProps({
+			todos: [
+				{ id: 't1', text: '毎日のストレッチ', done: false, due: '2026-11-14', folder: 'life', recurrence: { frequency: 'daily' } },
+				{ id: 't2', text: '単発タスク', done: false, due: today, folder: 'work', recurrence: { frequency: 'none' } },
+			] as HtnTodo[],
+		});
+		const root = await mount(props);
+		const skipBtn = root.querySelector<HTMLButtonElement>('[aria-label="「毎日のストレッチ」をスキップ"]');
+		expect(skipBtn).not.toBeNull();
+		expect(root.querySelector('[aria-label="「単発タスク」をスキップ"]')).toBeNull();
+
+		skipBtn!.click();
+		await flush();
+		expect(props.actions.skipTodo).toHaveBeenCalledWith('t1');
+
+		props.todos = props.todos.map(todo => todo.id === 't1' ? { ...todo, due: today } : todo);
+		props.skipUndoCount = 1;
+		await flush();
+		expect(root.querySelector('[role="status"]')?.textContent?.replace(/\s+/g, '')).toBe('1件スキップ復元');
+		button(root, '復元').click();
+		await flush();
+		expect(props.actions.undoSkip).toHaveBeenCalled();
 	});
 
 	test('a failed quick add keeps what was typed', async () => {

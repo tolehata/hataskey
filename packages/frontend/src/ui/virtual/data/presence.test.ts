@@ -256,6 +256,24 @@ describe('usePresence', () => {
 		expect(stream.sent('join')).toHaveLength(1);
 	});
 
+	test('屋上への移動中、取り消された2Fには再接続でも参加しない', async () => {
+		const { stream, ch, floor, hidden } = setup({ floor: 2 });
+		ch.emit('floorRevoked');
+		stream.drop();
+		stream.reopen();
+		await settle();
+		hidden.value = true;
+		await settle();
+		expect(stream.sent('join')).toHaveLength(1);
+		floor.value = 3;
+		await settle();
+		floor.value = 2; // 権限が戻り、改めて選んだ場合
+		await settle();
+		expect(stream.sent('join').map(w => w.body)).toEqual([
+			{ floor: 2, hidden: false }, { floor: 3, hidden: true }, { floor: 2, hidden: true },
+		]);
+	});
+
 	test('rejoins after reconnect', async () => {
 		const { stream, p, ch } = setup();
 		ch.emit('room', { roomId: 'r1', floor: 1, members: [user('a'), user('me'), user('b')] });

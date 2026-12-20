@@ -44,3 +44,17 @@ test('unknown stages and out-of-range fractions are ignored or clamped', () => {
 	p.set('scene', 5); assert.ok(Math.abs(p.target - 0.4) < 1e-9);
 	p.set('fonts', -1); p.set('fonts', NaN); assert.ok(Math.abs(p.target - 0.4) < 1e-9);
 });
+
+test('短い仕上げ時間でも完了の合図より先に満たさない', () => {
+	const p = createBootProgress({ finishMs: 140 });
+	p.set('scene', 1);
+	p.step(9000);
+	assert.equal(p.complete, false);
+	p.finish();
+	assert.ok(p.step(139) < 1);
+	assert.equal(p.step(1), 1);
+	assert.ok(p.complete);
+	const immediate = createBootProgress({ finishMs: 0 });
+	immediate.finish();
+	assert.equal(immediate.step(0), 1);
+});

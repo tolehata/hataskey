@@ -13,7 +13,7 @@ afterEach(() => window.localStorage.clear());
 describe('vStorage', () => {
 	test('stores under hataUiV: and never reads mock keys', () => {
 		localStorage.setItem('campfire-mock:prefs', JSON.stringify({ floor: 2 }));
-		expect(loadPrefs(vStorage).floor).toBe(1);
+		expect(loadPrefs(vStorage).floor).toBe(3);
 		savePrefs(vStorage, { ...DEFAULT_PREFS, floor: 2 });
 		expect(Object.keys(localStorage).some(k => k.includes('hataUiV:') && k.includes('prefs'))).toBe(true);
 		expect(loadPrefs(vStorage).floor).toBe(2);

@@ -4,6 +4,7 @@
  */
 
 import { $i } from '@/i.js';
+import { appSettingsPath } from '@/utility/open-app-settings.js';
 import { isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import { hatagoesScreenPath } from '@/utility/hatagoes-navigation.js';
@@ -19,6 +20,7 @@ export function visible(screen: HatagoesCatalogEntry) {
 	switch (screen.access) {
 		case 'admin': return $i?.isAdmin;
 		case 'hatafeedStaff': case 'moderator': return $i?.isAdmin || $i?.isModerator;
+		case 'canUseHatabo': return $i?.policies.canUseHatabo === true;
 		case 'canUseMascot': return $i?.policies.canUseMascot !== false;
 		case 'hataskRecap': return hataskRecapScreenVisible();
 		default: return true;
@@ -34,15 +36,8 @@ export async function featureLink(screen: HatagoesCatalogEntry): Promise<{ label
 		const { dispose } = os.popup(dialog.default, {}, { closed: () => dispose() });
 	} };
 	if (screen.action === 'settings') {
-		if (screen.app === 'hatask') return { label, path: '/hatask?view=settings' };
-		return { label, open: async () => {
-			const os = await import('@/os.js');
-			if (screen.app === 'hatady') {
-				const { dispose } = os.popup((await import('@/components/HatadyDisplaySettings.vue')).default, {}, { closed: () => dispose() });
-			} else if (canFeed()) {
-				const { dispose } = os.popup((await import('@/components/HataFeedDisplaySettings.vue')).default, {}, { closed: () => dispose() });
-			}
-		} };
+		// 設定画面のそのアプリのページへ移る（以前の設定画面を選んだ端末でも、新しい道筋は新しい画面で開く）
+		return { label, path: appSettingsPath(screen.app) };
 	}
 	if (screen.action === 'recap') {
 		return { label, open: async () => {

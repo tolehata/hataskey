@@ -11,6 +11,7 @@ export function savingFailure(err: unknown): string | undefined {
 	switch ((err as { code?: string } | null)?.code) {
 		case 'TOO_MANY_MUTED_WORDS': return i18n.ts.youCannotCreateAnymore;
 		case 'INVALID_REGEXP': return i18n.ts.regexpError;
+		case 'UI_C_CONFLICT': return i18n.ts._hata._uiC.conflict;
 		case 'RATE_LIMIT_EXCEEDED': return i18n.ts.cannotPerformTemporaryDescription;
 	}
 	return undefined;

@@ -6,8 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 小さな絵から 1 つを選ぶ -->
 <template>
 <SetRowTools :def="def" :class="$style.root">
-	<h3 :class="$style.heading">{{ label ?? def.label }}</h3>
-	<div role="radiogroup" :aria-label="def.label" :class="$style.options" :style="{ '--n': options.length }" @keydown="onKeydown">
+	<h3 :class="$style.heading">{{ label ?? def.label }}<i v-if="def.caution != null" class="ti ti-alert-triangle" :class="$style.caution" aria-hidden="true" data-set-caution></i></h3>
+	<div role="radiogroup" :aria-label="def.label" :class="[$style.options, options.length > 5 && $style.many]" :style="{ '--n': options.length }" @keydown="onKeydown">
 		<button
 			v-for="(option, i) in options"
 			:key="i"
@@ -17,13 +17,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.option"
 			:aria-checked="i === selected"
 			:tabindex="i === tabStop ? 0 : -1"
-			:disabled="disabled"
+			:disabled="disabled || locks[i] != null"
 			@click="choose(i)"
 		>
 			<span :class="$style.art" aria-hidden="true"><SetArt v-if="art[String(option.value)]" :art="art[String(option.value)]"/></span>
-			<span :class="$style.name">{{ option.label }}</span>
+			<span :class="$style.name"><span>{{ option.label }}</span><small v-if="locks[i] != null" :class="$style.lock" data-set-lock>{{ locks[i] }}</small></span>
 		</button>
 	</div>
+	<small v-if="hint != null" :class="$style.hint" data-set-hint>{{ hint }}</small>
 </SetRowTools>
 </template>
 
@@ -39,9 +40,11 @@ const props = defineProps<{
 	label?: string;
 	/** 選択肢の値ごとの絵 */
 	art: Record<string, SettingArt>;
+	/** 選択肢の下に添える一言 */
+	hint?: string;
 }>();
 
-const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
+const { options, selected, locks, tabStop, disabled, choose, onKeydown } = useSettingRadio(() => props.def);
 </script>
 
 <style lang="scss" module>
@@ -62,6 +65,13 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 	font-weight: 700;
 }
 
+// 体・安全にかかわる注意がある項目の印。注意書きは行の下の枠に出す
+.caution {
+	margin-left: 5px;
+	color: var(--st-warn);
+	vertical-align: -1px;
+}
+
 @include hub.hover {
 	.heading {
 		padding-right: 34px;
@@ -74,32 +84,31 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 	gap: 8px;
 }
 
-.option {
-	@include hub.control;
-
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	justify-items: center;
-	align-content: start;
-	gap: 7px;
-	min-width: 0;
-	border-radius: 14px;
-	transition: scale .18s;
-
-	&:active {
-		scale: .97;
+@include hub.phone {
+	.many {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		row-gap: 14px;
 	}
 }
 
-.art {
-	display: grid;
-	place-items: center;
-	width: 100%;
-	height: 70px;
-	border-radius: 14px;
-	background: var(--hl-panel2);
+.hint {
+	display: block;
+	margin-top: 10px;
 	color: var(--hl-muted);
-	transition: background .25s, color .25s, box-shadow .25s;
+	font-size: 12px;
+	line-height: 1.5;
+	text-align: center;
+	text-wrap: balance;
+}
+
+.option {
+	@include hub.option;
+}
+
+.art {
+	@include hub.art;
+
+	height: 70px;
 }
 
 @include hub.hover {
@@ -109,33 +118,20 @@ const { options, selected, tabStop, disabled, choose, onKeydown } = useSettingRa
 }
 
 .name {
-	// 英語の Following などが 1 文字だけ折れないよう、隣とのすき間（8px）に少しはみ出してよい
-	max-width: calc(100% + 6px);
-	margin-inline: -3px;
-	overflow-wrap: anywhere;
-	color: var(--hl-sub);
-	font-size: 11.5px;
-	line-height: 1.35;
-	font-weight: 600;
-	text-align: center;
-	text-wrap: balance;
+	@include hub.option-name;
+}
+
+.lock {
+	@include hub.lock;
 }
 
 .option[aria-checked="true"] {
 	> .art {
-		background: var(--hl-accent-soft);
-		box-shadow: 0 0 0 2px var(--hl-accent);
-		color: var(--hl-accent);
-
-		> * {
-			@include hub.pop;
-		}
+		@include hub.art-on;
 	}
 
 	> .name {
-		// 差し色のままだと読みにくいテーマがあるので、地の字の色を混ぜる
-		color: color-mix(in oklab, var(--hl-accent) 70%, var(--hl-text));
-		font-weight: 700;
+		@include hub.option-name-on;
 	}
 }
 </style>

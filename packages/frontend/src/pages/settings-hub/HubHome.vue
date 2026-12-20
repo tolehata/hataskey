@@ -7,10 +7,59 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root">
 	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
-	<SetSearch :class="$style.search" @select="def => emit('select', def)"/>
-	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice @click="emit('go', hubPath('account', 'security', 'email'))">
+	<HubHatabo :class="$style.search" @select="def => emit('select', def)"/>
+	<!-- 案内の帯は、メール・自動バックアップ・テーマの統合の 3 つまで -->
+	<button v-if="emailMissing" type="button" class="_button" :class="$style.notice" data-hub-notice="email" @click="emit('go', hubPath('account', 'security', 'email'))">
 		<i class="ti ti-mail-exclamation" aria-hidden="true"></i><span>{{ i18n.ts._hata._settingsHub._frame.emailMissing }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i>
 	</button>
+	<div v-if="backupSuggested" :class="[$style.notice, $style.backup]" role="group" data-hub-notice="backup">
+		<i class="ti ti-cloud-upload" aria-hidden="true"></i><span>{{ i18n.ts._preferencesBackup.autoPreferencesBackupIsNotEnabledForThisDevice }}</span>
+		<div :class="$style.actions">
+			<button type="button" class="_button" :class="$style.action" data-backup-enable @click="enableAutoBackup()">{{ i18n.ts.enable }}</button>
+			<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
+		</div>
+	</div>
+	<!-- テーマの統合。引き継ぐまで出し、消せない（小さくはできる） -->
+	<section v-if="themeNotice" :class="$style.theme" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
+		<div :class="$style.themeHead">
+			<span :class="$style.themeIcon" data-notice-icon><i class="ti ti-calendar-event" aria-hidden="true"></i></span>
+			<div :class="$style.themeText">
+				<h2 :id="themeNoticeId">{{ moveCopy.noticeTitle }}</h2>
+				<p>{{ moveCopy.noticeText.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</p>
+			</div>
+			<button
+				type="button"
+				class="_button"
+				:class="$style.fold"
+				:aria-expanded="!themeNoticeFolded"
+				:aria-controls="themeNoticeBodyId"
+				:aria-label="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
+				:title="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
+				data-notice-fold
+				@click="toggleThemeNotice"
+			><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
+		</div>
+		<div v-if="!themeNoticeFolded" :id="themeNoticeBodyId" :class="$style.themeBody">
+			<div :class="$style.compare" data-move-compare>
+				<section v-for="plan in THEME_MOVE_PLANS" :key="plan.title" :class="$style.plan">
+					<h3>{{ plan.title }}</h3>
+					<ul>
+						<li v-for="row in plan.rows" :key="row.label" :data-kept="row.kept">
+							<i :class="row.kept ? 'ti ti-check' : 'ti ti-x'" aria-hidden="true"></i><span>{{ row.label }}</span><span :class="$style.unseen"> {{ row.kept ? moveCopy.kept : moveCopy.notKept }}</span>
+						</li>
+					</ul>
+				</section>
+			</div>
+			<button type="button" class="_button" :class="$style.begin" data-move-begin @click="emit('go', hubPath('look', 'theme', 'themeMove'))">
+				{{ moveCopy.begin }}<i class="ti ti-arrow-right" aria-hidden="true"></i>
+			</button>
+		</div>
+	</section>
+	<!-- 簡易トグルと最近使用した設定（設計書 7）。広い形では横に並べる -->
+	<div :class="$style.tools">
+		<HubQuick short/>
+		<HubRecent :class="$style.recent" home @select="def => emit('select', def)"/>
+	</div>
 	<div :class="$style.categories">
 		<button
 			v-for="category in settingCategories"
@@ -31,15 +80,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref, useId } from 'vue';
 import HubHeading from './HubHeading.vue';
+import HubHatabo from './HubHatabo.vue';
+import HubQuick from './HubQuick.vue';
+import HubRecent from './HubRecent.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingDef } from '@/settings/types.js';
-import SetSearch from '@/components/settings-hub/SetSearch.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
+import { enableAutoBackup } from '@/preferences/utility.js';
 import { settingCategories } from '@/settings/catalog.js';
+import { store } from '@/store.js';
+import { miLocalStorage } from '@/local-storage.js';
+import { THEME_AUTO_MOVE_VERSION } from '@/theme/theme-move-version.js';
+import { themeMoved } from '@/theme/theme-moved.js';
 
 const emit = defineEmits<{
 	go: [path: string];
@@ -50,6 +106,35 @@ const emit = defineEmits<{
 
 /** パスワードを忘れると、メールが無ければ戻れない */
 const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.email == null || !$i.emailVerified));
+
+/** この端末で設定の自動バックアップが無効で、案内をスキップしていないとき */
+const backupSuggested = computed(() => $i != null && !store.r.enablePreferencesAutoCloudBackup.value && store.r.showPreferencesAutoCloudBackupSuggestion.value);
+
+const moveCopy = i18n.ts._hata._settingsHub._theme._move;
+const themeNoticeId = useId();
+const themeNoticeBodyId = useId();
+
+/** テーマをまだ引き継いでいないとき。引き継ぐまで消せない */
+const themeNotice = computed(() => $i != null && !themeMoved.value);
+/** 小さくしたかは、この端末に控える */
+const themeNoticeFolded = ref(miLocalStorage.getItem('themeMoveNoticeFolded') === '1');
+
+function toggleThemeNotice(): void {
+	themeNoticeFolded.value = !themeNoticeFolded.value;
+	if (themeNoticeFolded.value) miLocalStorage.setItem('themeMoveNoticeFolded', '1');
+	else miLocalStorage.removeItem('themeMoveNoticeFolded');
+}
+
+/** 今すぐ引き継ぐときと、自動で統合されるときに、何が引き継がれるか */
+const THEME_MOVE_PLANS = [
+	{ title: moveCopy.nowTitle, rows: [{ label: moveCopy.rowCurrent, kept: true }, { label: moveCopy.rowAdded, kept: true }, { label: moveCopy.rowOther, kept: true }] },
+	{ title: moveCopy.autoTitle.replace('{version}', THEME_AUTO_MOVE_VERSION), rows: [{ label: moveCopy.rowCurrent, kept: true }, { label: moveCopy.rowAdded, kept: false }, { label: moveCopy.rowOther, kept: false }] },
+];
+
+/** 案内を、この端末では二度と出さない（自動バックアップは、設定から手動でオンにできる） */
+function skipAutoBackup(): void {
+	void store.set('showPreferencesAutoCloudBackupSuggestion', false);
+}
 </script>
 
 <style lang="scss" module>
@@ -65,6 +150,26 @@ const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.em
 
 .search {
 	padding-top: 12px;
+}
+
+.tools {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+	gap: 14px;
+	margin-top: 14px;
+
+	@include hub.phone {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+}
+
+// スマホの形では、最近使用した設定を簡易トグルより先に置く
+.recent {
+	@include hub.phone {
+		order: -1;
+	}
 }
 
 .notice {
@@ -98,6 +203,235 @@ const emailMissing = computed(() => $i != null && instance.enableEmail && ($i.em
 	> i:last-child {
 		color: var(--hl-muted);
 		font-size: 17px;
+	}
+}
+
+.backup {
+	flex-wrap: wrap;
+	cursor: default;
+
+	// 文が細くなるときは、ボタンを文の下に回す。文は語の途中で折らない
+	> span {
+		flex: 1 1 16em;
+		overflow-wrap: normal;
+		text-wrap: pretty;
+	}
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	gap: 4px;
+	margin-left: auto;
+
+	> .action {
+		@include hub.control;
+
+		flex: none;
+		min-height: 32px;
+		padding: 0 12px;
+		border-radius: 16px;
+		color: var(--hl-accent);
+		font-size: 13px;
+		font-weight: 700;
+	}
+}
+
+.theme {
+	box-sizing: border-box;
+	width: 100%;
+	margin-top: 12px;
+	padding: 16px 18px;
+	border: 2px solid var(--hl-accent);
+	border-radius: 22px;
+	background: var(--hl-panel);
+
+	@include hub.phone {
+		padding: 14px;
+	}
+}
+
+.themeHead {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+
+	@include hub.phone {
+		gap: 11px;
+	}
+}
+
+.themeIcon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	background: var(--hl-accent-fill);
+	color: var(--hl-on-accent);
+	font-size: 25px;
+
+	@include hub.phone {
+		width: 38px;
+		height: 38px;
+		border-radius: 12px;
+		font-size: 22px;
+	}
+}
+
+.themeText {
+	flex: 1;
+	min-width: 0;
+	word-break: auto-phrase;
+	line-break: strict;
+
+	> h2 {
+		margin: 0;
+		font-size: 17.5px;
+		font-weight: 800;
+		line-height: 1.45;
+		text-wrap: balance;
+
+		@include hub.phone {
+			font-size: 15.5px;
+		}
+	}
+
+	> p {
+		margin: 2px 0 0;
+		color: var(--hl-sub);
+		font-size: 13px;
+		line-height: 1.6;
+		text-wrap: pretty;
+
+		@include hub.phone {
+			font-size: 12px;
+		}
+	}
+}
+
+// 小さくしている間は、山形を下に向ける
+.fold {
+	@include hub.control;
+
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 20px;
+	color: var(--hl-sub);
+	font-size: 20px;
+
+	&:hover {
+		background: var(--hl-panel2);
+		color: var(--hl-text);
+	}
+
+	> i {
+		transition: rotate .3s hub.$ease;
+	}
+
+	&[aria-expanded='false'] > i {
+		rotate: 180deg;
+	}
+}
+
+.themeBody {
+	display: grid;
+	gap: 14px;
+	margin-top: 14px;
+}
+
+.compare {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+
+	@include hub.phone {
+		gap: 8px;
+	}
+}
+
+.plan {
+	padding: 13px 16px;
+	border-radius: 16px;
+	background: var(--hl-bg);
+
+	@include hub.phone {
+		padding: 11px 12px;
+	}
+
+	h3 {
+		margin: 0 0 8px;
+		font-size: 13.5px;
+		font-weight: 800;
+	}
+
+	ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 11px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		@include hub.phone {
+			display: grid;
+		}
+	}
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 12.5px;
+		font-weight: 600;
+
+		> i {
+			color: var(--hl-accent);
+			font-size: 17px;
+		}
+
+		&[data-kept='false'] {
+			color: var(--hl-muted);
+
+			> i {
+				color: var(--st-error, var(--hl-muted));
+			}
+		}
+	}
+}
+
+.unseen {
+	@include hub.unseen;
+}
+
+.begin {
+	@include hub.control;
+
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	justify-self: center;
+	gap: 8px;
+	min-width: 240px;
+	min-height: 46px;
+	padding: 0 22px;
+	border-radius: 23px;
+	background: var(--hl-accent-fill);
+	color: var(--hl-on-accent);
+	font-size: 14px;
+	font-weight: 700;
+
+	@include hub.phone {
+		width: 100%;
+		min-width: 0;
+	}
+
+	> i {
+		font-size: 18px;
 	}
 }
 

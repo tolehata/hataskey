@@ -150,6 +150,7 @@ export function createMountains(scene, quality, opts = {}) {
 		return body.add(warm.mul(lit).mul(dotv).mul(0.8).mul(uLights).mul(fade));
 	})();
 	const mesh = new THREE.Mesh(geometry, mat);
+	opts.visibility?.add(mesh);
 	mesh.frustumCulled = false;
 	scene.add(mesh);
 

@@ -78,6 +78,50 @@ afterEach(async () => {
 });
 
 describe('registerHttpAccessLog', () => {
+	// 旗鯖fork: 本体と同じ /api の配下へ登録し、送受信本文だけを記録から除く。
+	test('スポンジ工房の成功・失敗時に本文を残さずアクセス情報と通常 API の本文を保つ', async () => {
+		const { manager, writeAccess } = createManager({ requestBody: true, responseBody: true });
+		const trace = { traceId: 'trace', spanId: 'span', traceFlags: 1 };
+		manager.setTraceContextProvider(() => trace);
+		const fastify = Fastify({ logger: false });
+		servers.push(fastify);
+		registerHttpAccessLog(fastify, manager);
+		const endpoints = ['publish', 'report', 'admin/show', 'admin/moderate', 'list', 'show', 'play', 'withdraw', 'admin/list'];
+		const payload = { data: 'sponge-secret', reason: 'non-public' };
+		const result = { events: [{ reason: 'non-public' }] };
+		fastify.register(async api => {
+			for (const endpoint of endpoints) {
+				api.post('/hata/sponge/' + endpoint, async request => {
+					if (request.headers['x-test-error']) throw new TypeError('sponge-secret');
+					return result;
+				});
+			}
+			api.post('/hata/sponge-other/show', async () => result);
+		}, { prefix: '/api' });
+
+		for (const endpoint of endpoints) {
+			const url = '/api/hata/sponge/' + endpoint;
+			for (const failure of [false, true]) {
+				const response = await fastify.inject({ method: 'POST', url, headers: failure ? { 'x-test-error': '1' } : {}, payload });
+				expect(response.statusCode).toBe(failure ? 500 : 200);
+				if (!failure) expect(response.json()).toEqual(result);
+				expect(writeAccess).toHaveBeenCalledOnce();
+				const record = writeAccess.mock.calls[0][0];
+				expect(record).toMatchObject({
+					...trace, method: 'POST', route: url, statusCode: response.statusCode,
+					durationMs: expect.any(Number), responseSizeBytes: expect.any(Number),
+				});
+				if (failure) expect(record.errorType).toBe('TypeError');
+				expect(record).not.toHaveProperty('requestBody');
+				expect(record).not.toHaveProperty('responseBody');
+				expect(JSON.stringify(record)).not.toMatch(/sponge-secret|non-public/);
+				writeAccess.mockClear();
+			}
+		}
+		await fastify.inject({ method: 'POST', url: '/api/hata/sponge-other/show', payload });
+		expect(writeAccess).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ requestBody: payload, responseBody: result }));
+	});
+
 	test('omits only the two ephemeral vote routes, including errors, with body logging enabled', async () => {
 		const { manager, writeAccess } = createManager({ requestBody: true, responseBody: true });
 		const fastify = Fastify({ logger: false });

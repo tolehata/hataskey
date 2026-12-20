@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:aria-current="item === page ? 'page' : undefined"
 					@click="emit('go', hubPath(category.id, item.path.split('/')[1]))"
 				>
-					<i :class="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span>
+					<HataAppLogo v-if="item.app === 'hataskey'" app="hataskey" :size="22" :class="$style.logo"/><i v-else :class="item.icon" aria-hidden="true"></i><span><HubAppName v-if="item.app != null" :app="item.app"/><template v-else>{{ item.label }}</template></span>
 				</button>
 			</div>
 		</nav>
@@ -27,32 +27,48 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <div :key="`${page.path}?${panel?.key ?? ''}`" :class="$style.body" :style="{ '--st-stage': `${stageHeight}px` }" :data-from="from">
 	<HubPanel v-if="panel != null" :def="panel" :theme="theme" @close="emit('closePanel')"/>
-	<template v-for="(group, i) in page.groups" v-else :key="i">
-		<section v-if="hasShownRows(group.rows)" :class="$style.group" data-hub-group>
-			<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
-			<SetRows :rows="group.rows"/>
-		</section>
+	<template v-else>
+		<div v-if="hasUis" :class="$style.uis">
+			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :controls="panelId" :options="uiTabs" :selected="[viewedUi]" :art="UiArt" @select="ui => emit('viewUi', ui)"/>
+		</div>
+		<!-- 「設定する UI」を切り替えたら、操作の途中の状態を持ち越さないように作り直す -->
+		<div :id="hasUis ? panelId : undefined" :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-labelledby="hasUis ? `${panelId}-tab-${viewedUi}` : undefined">
+			<template v-for="(group, i) in groupsFor(page, viewedUi)" :key="i">
+				<section v-if="hasShownRows(group.rows, group.ui != null)" :class="$style.group" data-hub-group>
+					<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
+					<SetRows :rows="group.rows" :anyUi="group.ui != null"/>
+				</section>
+			</template>
+		</div>
 	</template>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
 import HubPanel from './HubPanel.vue';
+import UiArt from './UiArt.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
-import type { SettingDef } from '@/settings/types.js';
-import type { HataLookTheme } from '@/utility/hata-look.js';
+import type { SettingDef, UiId } from '@/settings/types.js';
+import type { HataLookInput } from '@/utility/hata-look.js'; // 旗鯖fork(2026-12-19): 組み込みの id のほか、当てているテーマの配色も受け取る
 import SetRows from '@/components/settings-hub/SetRows.vue';
-import { hasShownRows, isPageShown } from '@/settings/catalog.js';
+import SetUiCards from '@/components/settings-hub/SetUiCards.vue';
+import HubAppName from '@/components/settings-hub/HubAppName.vue';
+import HataAppLogo from '@/components/HataAppLogo.vue';
+import { i18n } from '@/i18n.js';
+import { allUis, currentUiId, groupsFor, hasShownRows, isPageShown, isUiAvailable, uiName } from '@/settings/catalog.js';
+import { loadUiC } from '@/settings/v-store.js';
 
 const props = defineProps<{
 	category: SettingCategory;
 	page: SettingPage;
 	/** ページの中身の代わりに開く項目 */
 	panel: SettingDef | null;
-	theme: HataLookTheme;
+	theme: HataLookInput;
+	/** 「設定する UI」で選んでいる UI */
+	viewedUi: UiId;
 	/** 中身が現れる向き。となりのページへ移ったときは、その側から */
 	from: 'next' | 'prev' | 'below';
 }>();
@@ -60,9 +76,20 @@ const props = defineProps<{
 const emit = defineEmits<{
 	go: [path: string];
 	closePanel: [];
+	viewUi: [ui: UiId];
 }>();
 
 const pages = computed(() => props.category.pages.filter(isPageShown));
+/** UI ごとの項目があるページか */
+const hasUis = computed(() => props.page.groups.some(group => group.ui != null));
+/** 「設定する UI」で切り替わる中身の id */
+const panelId = useId();
+const uiTabs = computed(() => allUis.map(value => ({
+	value,
+	label: uiName(value),
+	badge: value === currentUiId() ? i18n.ts.inUse : undefined,
+	lock: isUiAvailable(value) ? null : i18n.ts.unavailable,
+})));
 const stageEl = useTemplateRef('stageEl');
 const pagesEl = useTemplateRef('pagesEl');
 const trackEl = useTemplateRef('trackEl');
@@ -99,7 +126,11 @@ onMounted(() => {
 	showTab('instant');
 });
 onBeforeUnmount(() => observer.disconnect());
-watch(() => props.page, page => { void page.onShown?.(); }, { immediate: true });
+watch(() => props.page, page => { void page.onShown?.(props.viewedUi); }, { immediate: true });
+// 「設定する UI」を替えたときは、ページの問い合わせはやり直さず、サーバーにある UI C の値だけを読む
+watch(() => props.viewedUi, viewed => {
+	if (viewed === 'c' && props.page.groups.some(group => group.ui === 'c')) void loadUiC();
+});
 watch(() => props.page, () => {
 	placeKnob();
 	showTab('smooth');
@@ -191,6 +222,10 @@ watch(() => props.page, () => {
 	> i {
 		font-size: 18px;
 	}
+
+	> .logo {
+		margin-left: -2px;
+	}
 }
 
 // 独自機能のページの前に、仕切りを置く
@@ -228,6 +263,18 @@ watch(() => props.page, () => {
 	&[data-from='prev'] {
 		--st-from: -40px 0;
 	}
+}
+
+.groups {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: inherit;
+}
+
+.uis {
+	@include hub.card;
+
+	padding: 14px;
 }
 
 .group {
