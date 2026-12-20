@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 編集のボタンは、編集している間 × に変わり、同じ場所で並びを変えられる。short はスマホの形で 4 個だけを出す（ホーム）
 -->
 <template>
-<section :class="[$style.root, { [$style.short]: short }]" :aria-labelledby="headingId" data-hub-quick>
+<section :class="[$style.root, { [$style.short]: short, [$style.wide]: wide }]" :aria-labelledby="headingId" data-hub-quick>
 	<h2 :class="$style.heading">
 		<span :id="headingId">{{ copy.title }}</span>
 		<button
@@ -62,6 +62,8 @@ import { quickKeys } from '@/settings/quick-store.js';
 defineProps<{
 	/** スマホの形で、初めの 4 個だけを出す */
 	short?: boolean;
+	/** 広い形で、左右いっぱいに 1 行（8 列）で並べる */
+	wide?: boolean;
 }>();
 
 const copy = i18n.ts._hata._settingsHub._quick;
@@ -157,6 +159,12 @@ function toggleEdit(): void {
 	@include hub.option-name;
 
 	color: inherit;
+}
+
+@include hub.wide {
+	.wide .grid {
+		grid-template-columns: repeat(8, minmax(0, 1fr));
+	}
 }
 
 @include hub.phone {

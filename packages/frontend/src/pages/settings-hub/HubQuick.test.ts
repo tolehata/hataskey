@@ -42,10 +42,10 @@ const { i18n } = await import('@/i18n.js');
 
 const change = vi.fn(async (def: SettingDef, value: unknown) => { state.values[def.key].value = value; });
 
-function mount() {
+function mount(props: { short?: boolean; wide?: boolean } = {}) {
 	const root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp(HubQuick);
+	const app = createApp(HubQuick, props);
 	app.provide(settingChangerKey, { change } as never);
 	app.mount(root);
 	onTestFinished(() => {
@@ -152,5 +152,11 @@ describe('簡易トグル', () => {
 		const long = Object.values(names).filter(n => /^[\u30A0-\u30FF\u200B]{7,}$/.test(n));
 		expect(long.length).toBeGreaterThan(0);
 		for (const n of long) expect(n).toContain('\u200B');
+	});
+
+	test('wide mode switches the grid to eight columns on wide screens', () => {
+		const root = mount({ wide: true });
+		expect(root.querySelector('section')!.className).toMatch(/wide/);
+		expect(source).toMatch(/@include hub\.wide \{\s*\.wide \.grid \{\s*grid-template-columns: repeat\(8, minmax\(0, 1fr\)\);/);
 	});
 });
