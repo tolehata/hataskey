@@ -18,6 +18,15 @@ const allowed = [
 	'logic/capsule-timeline.js', 'logic/floors.js', 'logic/page-ring.js', 'logic/prefs.js', 'logic/quality.js', 'logic/timeline-kinds.js',
 ];
 
+type Import = { specifier: string; dynamic: boolean };
+
+/**
+ * たどらない import。スポンジ工房は three を使うページで、設定からはルーターの表を通って届くが、/sponge-studio を開くまで読み込まれない。
+ * 除くのはルーターの表からの動的な import だけ。静的な import に変わったときや、ほかの所から読み込んだときは、たどって落ちる
+ */
+const isSpongeStudioRoute = (from: string, { specifier, dynamic }: Import) =>
+	dynamic && from === join(src, 'router.definition.ts') && specifier === '@/pages/sponge-studio/index.vue';
+
 function isFile(path: string): boolean {
 	return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 }
@@ -30,15 +39,15 @@ function locate(from: string, specifier: string): string | null {
 }
 
 /** 実行するときに残る import の先（import type は消えるので除く） */
-function importsOf(path: string): string[] {
+function importsOf(path: string): Import[] {
 	if (!/\.(ts|js|vue)$/.test(path)) return [];
 	const file = readFileSync(path, 'utf8');
 	const code = (path.endsWith('.vue') ? [...file.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n') : file)
 		.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 	return [
-		...code.matchAll(/\b(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g),
-		...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]/g),
-	].map(match => match[1]);
+		...[...code.matchAll(/\b(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g)].map(match => ({ specifier: match[1], dynamic: false })),
+		...[...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]/g)].map(match => ({ specifier: match[1], dynamic: true })),
+	];
 }
 
 function trace(roots: readonly string[]): { files: Set<string>; packages: Set<string> } {
@@ -46,9 +55,10 @@ function trace(roots: readonly string[]): { files: Set<string>; packages: Set<st
 	const packages = new Set<string>();
 	// Set は、回している間に足した物も回る
 	for (const file of files) {
-		for (const specifier of importsOf(file)) {
-			const found = locate(file, specifier);
-			if (found != null) files.add(found); else packages.add(specifier);
+		for (const item of importsOf(file)) {
+			if (isSpongeStudioRoute(file, item)) continue;
+			const found = locate(file, item.specifier);
+			if (found != null) files.add(found); else packages.add(item.specifier);
 		}
 	}
 	return { files, packages };
