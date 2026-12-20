@@ -26,7 +26,7 @@ still は動きを減らす設定のとき（絵を止め、両向きの矢印�
 	<div :class="$style['swipe-tip-stage']" aria-hidden="true">
 		<i class="ti ti-chevron-left" :class="[$style['swipe-tip-chev'], $style.l]"></i>
 		<div :class="$style['swipe-tip-strip']">
-			<span v-for="p in STRIP" :key="p.icon" :class="[$style['st-card'], { [$style.fire]: p.fire }]">
+			<span v-for="p in strip" :key="p.icon" :class="[$style['st-card'], { [$style.fire]: p.fire }]">
 				<i :class="`ti ti-${p.icon}`"></i>
 			</span>
 		</div>
@@ -40,24 +40,27 @@ still は動きを減らす設定のとき（絵を止め、両向きの矢印�
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { anchorIcon } from './floor-display.js';
+import type { VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
-
-// 帯に並べるページ（左から）。真ん中が焚き火。本物の並びと同じ向き（左にタイムライン、右にお気に入り・ホーム）
-const STRIP = [
-	{ icon: 'messages', fire: false },
-	{ icon: 'campfire', fire: true },
-	{ icon: 'star', fire: false },
-	{ icon: 'home', fire: false },
-];
 
 const props = defineProps<{
 	/** 出しているか */
 	open: boolean;
+	floor?: VFloor;
 	/** 動きを減らす設定のとき（絵を止める） */
 	still?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
+
+// 案内の中央も、画面下のページの点と同じ階の絵にする。
+const strip = computed(() => [
+	{ icon: 'messages', fire: false },
+	{ icon: anchorIcon(props.floor ?? 1), fire: true },
+	{ icon: 'star', fire: false },
+	{ icon: 'home', fire: false },
+]);
 
 const isHidden = ref(true);
 const isOn = ref(false);

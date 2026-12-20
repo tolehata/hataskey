@@ -73,6 +73,44 @@ test('floor 2 without the policy falls back to floor 1 and revokes', async () =>
 	expect(ids(b.members)).toEqual(['b']);
 });
 
+test('the rooftop is public, keeps its own seven seats and sends waves only to that room', async () => {
+	const f = fixture();
+	const lounge = await f.service.join(user('lounge'), 'l', { floor: 1, hidden: false });
+	const roof = await f.service.join(user('a'), 'a1', { floor: 3, hidden: false });
+	expect(roof).toMatchObject({ floor: 3, revoked: false });
+	expect(roof.roomId).not.toBe(lounge.roomId);
+	const hidden = await f.service.join(user('hidden'), 'h1', { floor: 3, hidden: true });
+	expect(ids(hidden.members)).toEqual(['a']);
+	expect(await f.service.wave('hidden', 'h1')).toBe(false);
+	for (const id of ['b', 'c', 'd', 'e', 'f', 'g']) {
+		const neighbour = await f.service.join(user(id), id, { floor: 3, hidden: false });
+		expect(neighbour.roomId).toBe(roof.roomId);
+	}
+	const next = await f.service.join(user('other'), 'o', { floor: 3, hidden: false });
+	expect(next.roomId).not.toBe(roof.roomId);
+	expect(ids(next.members)).toEqual(['other']);
+	expect(await f.service.wave('a', 'a1')).toBe(true);
+	expect(f.of('waved')).toEqual([{ channel: `hataUiVRoom:${roof.roomId}`, type: 'waved', body: { roomId: roof.roomId, userId: 'a' } }]);
+	expect((await f.service.listUiVPlaces()).get('a')).toEqual({ floor: 3, roomId: roof.roomId });
+});
+
+test('revoking the study in another tab preserves the rooftop seat and the existing block separation', async () => {
+	const f = fixture();
+	f.upper.add('a');
+	f.blocks.push(['a', 'b']);
+	await f.service.join(user('a'), 'study', { floor: 2, hidden: false });
+	const roof = await f.service.join(user('a'), 'roof', { floor: 3, hidden: false });
+	const other = await f.service.join(user('b'), 'blocked', { floor: 3, hidden: false });
+	expect(other.roomId).not.toBe(roof.roomId);
+	f.upper.delete('a');
+	await f.service.revokeUpper('a');
+	expect(await f.service.getPlace('a')).toEqual({ floor: 3, roomId: roof.roomId, hidden: false });
+	expect(await f.service.wave('a', 'study')).toBe(false);
+	const resumed = await f.service.resume(user('a'), 'roof', { floor: 3, hidden: false });
+	expect(resumed).toMatchObject({ floor: 3, roomId: roof.roomId, revoked: false });
+	expect(ids(resumed!.members)).toEqual(['a']);
+});
+
 test('wave is limited to once per 4 seconds', async () => {
 	const f = fixture();
 	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });

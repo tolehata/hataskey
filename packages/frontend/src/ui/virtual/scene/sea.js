@@ -14,7 +14,7 @@ import { setColor } from './sky.js';
 import { cityLayout, SEA_Y } from './city.js';
 import { seaOutline, LAND_Y, ridgeHeight, ridgeZ, lampRow, archLights, hasWindows } from '../logic/city-plan.js';
 import { createRng } from '../logic/rng.js';
-import { rippleWaves } from '../logic/ripple-waves.js';
+import { rippleNormals } from '../logic/ripple-waves.js';
 
 const SIZE = 6000;
 const PANO_W = 2048;
@@ -31,52 +31,15 @@ const SWELL = [
 
 /**
  * つなぎ目のない、さざ波の法線の模様。整数の周波数の波だけを足すので、端と端がつながる（波の並びは ripple-waves.js）。
- * 波が 130 本ほどあるので、cos(a+b) = cos a·cos b − sin a·sin b で、横と縦の表を先に作ってから掛け合わせる
  */
 function rippleNormalTexture() {
 	const N = 256;
-	const waves = rippleWaves();
-	const dxs = new Float32Array(N * N);
-	const dys = new Float32Array(N * N);
-	const cu = new Float32Array(N), su = new Float32Array(N), cv = new Float32Array(N), sv = new Float32Array(N);
-	for (const w of waves) {
-		const amp = w.a * Math.PI * 2;
-		for (let i = 0; i < N; i++) {
-			const au = Math.PI * 2 * w.kx * i / N + w.ph;
-			const av = Math.PI * 2 * w.ky * i / N;
-			cu[i] = Math.cos(au); su[i] = Math.sin(au);
-			cv[i] = Math.cos(av); sv[i] = Math.sin(av);
-		}
-		const ax = amp * w.kx, ay = amp * w.ky;
-		for (let y = 0; y < N; y++) {
-			const cy = cv[y], sy = sv[y], row = y * N;
-			for (let x = 0; x < N; x++) {
-				const c = cu[x] * cy - su[x] * sy;
-				dxs[row + x] += c * ax;
-				dys[row + x] += c * ay;
-			}
-		}
-	}
-	const data = new Uint8Array(N * N * 4);
-	for (let j = 0; j < N * N; j++) {
-		const s = 0.055;
-		let nx = -dxs[j] * s;
-		let ny = -dys[j] * s;
-		const len = Math.hypot(nx, ny, 1);
-		nx /= len;
-		ny /= len;
-		const i = j * 4;
-		data[i] = Math.round((nx * 0.5 + 0.5) * 255);
-		data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-		data[i + 2] = Math.round((1 / len * 0.5 + 0.5) * 255);
-		data[i + 3] = 255;
-	}
-	const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+	const tex = new THREE.DataTexture(rippleNormals(N), N, N, THREE.RGFormat);
 	tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
 	tex.magFilter = THREE.LinearFilter;
 	tex.minFilter = THREE.LinearMipmapLinearFilter;
 	tex.generateMipmaps = true;
-	tex.anisotropy = 8;
+	tex.anisotropy = 2;
 	tex.colorSpace = THREE.NoColorSpace;
 	tex.needsUpdate = true;
 	return tex;
@@ -247,7 +210,8 @@ export function createSea(scene, quality) {
 		const Rs = reflect(V.negate(), Ns);
 		const az = atan(Rs.x, Rs.z.negate());
 		const pu = az.div(Math.PI).add(0.5);
-		const pv = R.y.div(PANO_EL);
+		// 街の灯りは長い波に沿って縦に伸びる。小波だけで遠い窓の像が飛ばないようにする。
+		const pv = mix(Rs.y, R.y, 0.28).div(PANO_EL);
 		const inPano = step(0, pv).mul(step(pv, 1)).mul(step(0.001, pu)).mul(step(pu, 0.999));
 		const city = texture(pano, vec2(pu, float(1).sub(pv)));
 		const cityA = city.a.mul(inPano).mul(float(1).sub(smoothstep(900, 2400, dist)));
@@ -262,17 +226,18 @@ export function createSea(scene, quality) {
 
 		// 月と太陽の光の道（画質 1 以上）。さざ波の細かい傾きで、きらきらと砕ける
 		const q1 = step(0.5, uSeaQ);
-		const sunSpec = pow(max(dot(R, uSunDir), 0), 260).mul(uSunVis).mul(6.0);
+		const sunSpec = pow(max(dot(R, uSunDir), 0), 179).mul(uSunVis).mul(2.31);
 		const sunWide = pow(max(dot(R, uSunDir), 0), 24).mul(uSunVis).mul(0.1);
 		// 日が低いほど、光の道は茜色に
 		const sunCol = mix(vec3(1.0, 0.9, 0.75), vec3(1.0, 0.62, 0.36), smoothstep(0.35, 0.05, uSunDir.y));
-		const moonSpec = pow(max(dot(R, uMoonDir), 0), 380).mul(uMoonVis).mul(3.4);
+		const moonSpec = pow(max(dot(R, uMoonDir), 0), 270).mul(uMoonVis).mul(1.56);
 		const moonWide = pow(max(dot(R, uMoonDir), 0), 30).mul(uMoonVis).mul(0.1);
 		col.addAssign(sunCol.mul(sunSpec.add(sunWide)).mul(q1));
 		col.addAssign(vec3(0.85, 0.9, 1.0).mul(moonSpec.add(moonWide)).mul(q1));
 
 		// 遠くは空の地平線の色にとかす
-		const far = smoothstep(1500, SIZE / 2, dist);
+		// 海岸線の直下へ薄い層を置き、空気で失うコントラストを遠景とそろえる。
+		const far = smoothstep(1500, SIZE / 2, dist).add(smoothstep(360, 1550, dist).mul(0.135)).min(1);
 		return mix(col, uHorizon.mul(0.95), far);
 	})();
 

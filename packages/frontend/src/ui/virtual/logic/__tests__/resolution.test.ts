@@ -5,7 +5,18 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { renderPixelRatio, PIXEL_BUDGET } from '../resolution.js';
+import { createBufferSizer, renderPixelRatio, PIXEL_BUDGET, scenePixelBudget } from '../resolution.js';
+
+test('スマホの推奨だけ描画面積を制限し、縦横を入れ替えても同じ画素数になる', () => {
+	assert.equal(scenePixelBudget(false, true), PIXEL_BUDGET);
+	assert.equal(scenePixelBudget(true, false), PIXEL_BUDGET);
+	const budgetPx = scenePixelBudget(true, true);
+	for (const [cssW, cssH] of [[390, 844], [844, 390], [440, 956]]) {
+		const ratio = renderPixelRatio({ cssW, cssH, dpr: 2, scale: 0.8, budgetPx });
+		assert.ok(ratio > 1 && ratio < 1.6);
+		assert.ok(Math.abs(cssW * cssH * ratio ** 2 - 640000) < 1e-5);
+	}
+});
 
 test('the pixel budget is 3.7 million pixels', () => {
 	assert.equal(PIXEL_BUDGET, 3_700_000);
@@ -37,4 +48,17 @@ test('the tiers land near 3.7, 2.4 and 1.3 million pixels on a 4.5K screen', () 
 	assert.ok(Math.abs(px(1) - 3_700_000) < 1000);
 	assert.ok(Math.abs(px(0.8) - 2_368_000) < 1000);
 	assert.ok(Math.abs(px(0.6) - 1_332_000) < 1000);
+});
+
+test('初回の扉と入室で描画先を共用し、回転途中の空画面や同寸の通知は反映しない', () => {
+	const writes: number[][] = [];
+	const size = createBufferSizer({ setDrawingBufferSize: (...values: number[]) => writes.push(values) });
+	assert.equal(size(390, 844, 1.5), true);
+	assert.equal(size(390, 844, 1.5), true);
+	assert.equal(size(844, 0, 1.5), false);
+	assert.equal(size(0, 390, 1.5), false);
+	assert.equal(size(844, 390, Number.NaN), false);
+	assert.equal(size(844, 390, 1.5), true);
+	assert.equal(size(844, 390, 1.2), true);
+	assert.deepEqual(writes, [[390, 844, 1.5], [844, 390, 1.5], [844, 390, 1.2]]);
 });

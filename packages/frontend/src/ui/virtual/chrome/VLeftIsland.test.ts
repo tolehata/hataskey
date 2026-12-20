@@ -105,6 +105,20 @@ describe('左上の島（left-island.js）', () => {
 		expect(island.headRect).toEqual({ right: 11 + 252, bottom: 11 + 52 });
 	});
 
+	test('横から縦へ回すと、次の3D描画を待たずガラスと縁もボタンの幅に縮む', () => {
+		mount();
+		frames(32);
+		const row = cap().querySelector<HTMLElement>('.lc-row')!;
+		const path = cap().querySelector('path.li-line')!;
+		const before = path.getAttribute('d');
+		row.getBoundingClientRect = () => rectOf({ left: 12, top: 12, width: 122, height: 46 });
+		window.dispatchEvent(new Event('resize'));
+		expect(cap().style.width).toBe('124px');
+		expect(cap().style.height).toBe('48px');
+		expect(path.getAttribute('d')).not.toBe(before);
+		expect(cap().querySelector<HTMLElement>('.li-glass')!.style.clipPath).toBe(body().style.clipPath);
+	});
+
 	test('入る前に頼んだ置き場は、入ったときに胴の中に作る（中身の根の形に li-panel を足し、押せない）', () => {
 		let el: HTMLElement | null = null;
 		let panel: ReturnType<VLeftIslandHub['panel']> | null = null;

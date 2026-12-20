@@ -5654,7 +5654,7 @@ _hata:
     hint: "Choose the UI you want to use"
     standardDescription: "Hataskey's default UI, designed to make every interaction enjoyable"
     ui3Description: "Beauty and ease of use, for an S (Special) experience"
-    uiVDescription: "Unwind by the campfire on a balcony, for a V (Virtual) experience"
+    uiVDescription: "Look out over the city from a sky garden or gather around a campfire in UI V (Virtual)"
     otherUis: "Other UIs"
     conflictNote: "May conflict with Hataskey customizations"
     switchAction: "Switch"
@@ -5698,6 +5698,27 @@ _hata:
       title: "Switch to Hataskey UI V?"
       body: "The first time you open it, it loads 3D scenery and sound, so it takes a while before anything appears. Even if the screen looks frozen in the meantime, please keep it open and wait."
     sceneLabel: "A balcony with a campfire"
+    hataria:
+      name: "HATARIA"
+      garden: "Sky garden"
+      sceneLabel: "View of the HATARIA sky garden"
+      viewCity: "Take a city tour"
+      tourTip: "Tap the binoculars to take a leisurely tour of the city."
+      home: "Back to the sky garden"
+      loadFailed: "Couldn’t load HATARIA. Please try again."
+      boot:
+        balcony: "Building the sky garden"
+        city: "Drawing the orbital city"
+        fire: "Setting up the pond and seats"
+      people:
+        group: "People in this garden"
+        here: "This garden"
+      water:
+        label: "Timeline of posts rising from the water"
+        head: "Posts rising from the water"
+        nudge: "Tap the water for the next timeline"
+        tipA: "Tap the water to switch"
+        tipB: "the timeline shown here"
     switchUi: "Switch to another UI"
     boot:
       label: "Loading Hataskey UI V"
@@ -5735,6 +5756,7 @@ _hata:
     floors:
       lounge: "Lounge"
       study: "Study"
+      rooftop: "HATARIA Rooftop"
     chrome:
       sideMenu: "Side menu"
       floorMove: "Change floors (now on {floor})"
@@ -5777,6 +5799,9 @@ _hata:
       hidden: "Stay out of sight"
       floating: "Float notifications in the space"
       hatakyu: "Keep Hatakyu by the fire"
+      roofTour: "Rooftop tour"
+      tourAuto: "Automatic"
+      tourManual: "Manual"
       olive: "Tree decoration"
       oliveAuto: "Follow the season"
       oliveOff: "None"
@@ -5838,6 +5863,8 @@ _hata:
         hataskey: "Hataskey"
         upper: "2F Study"
         otherStudy: "Another reading room"
+        roof: "3F HATARIA Rooftop"
+        otherRoof: "Another garden"
     elevator:
       label: "Elevator"
       locked: "The 2F Study is restricted by role"
@@ -6132,6 +6159,7 @@ _hata:
       role: "Role for 2F: {state}"
       roleOn: "yes"
       roleOff: "no"
+      goRoof: "To 3F"
       goUpper: "To 2F"
       goLounge: "To 1F"
       locked: "No role for 2F"

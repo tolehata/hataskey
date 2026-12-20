@@ -9,8 +9,8 @@
 // （組み立ての途中で手放したら、その結果は捨てる）。
 
 /**
- * @param {{ build: (floor: 1|2) => Promise<void> }} opts
- * @returns {{ load(floor: 1|2): Promise<void>, ready(floor: 1|2): boolean, forget(floor: 1|2): void }}
+ * @param {{ build: (floor: 1|2|3) => Promise<void> }} opts
+ * @returns {{ load(floor: 1|2|3): Promise<void>, ready(floor: 1|2|3): boolean, forget(floor: 1|2|3): void }}
  */
 export function createFloorLoader({ build }) {
 	/** 階ごとの { promise, done }。組み立て中は done が false */

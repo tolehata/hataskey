@@ -6,10 +6,10 @@
 // Hataskey UI V の「同じ火を囲む人の集まり」の決まり。
 // 純粋な関数だけを置く。Redis への読み書きは呼び出し側の役目。
 
-// 1F（ラウンジ）は 1 つの火に 7 人まで、2F（勉強部屋）は 9 人まで。
-export const ROOM_CAPACITY = { 1: 7, 2: 9 } as const;
+// 1F（ラウンジ）は 1 つの火に 7 人まで、2F（勉強部屋）は 9 人、3F（屋上）は 7 人まで。
+export const ROOM_CAPACITY = { 1: 7, 2: 9, 3: 7 } as const;
 
-export type UiVFloor = 1 | 2;
+export type UiVFloor = 1 | 2 | 3;
 
 // members は来た順の userId。姿を見せない人は入らない。
 export type UiVRoom = { id: string; floor: UiVFloor; members: string[] };

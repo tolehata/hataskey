@@ -13,7 +13,7 @@ import { i18n } from '@/i18n.js';
 /** 階の名前（左上の札と同じ「1F ラウンジ」「2F 書斎」） */
 function floorName(floor: VFloor): string {
 	const places = i18n.ts._hata._uiV.people.places;
-	return floor === 2 ? places.upper : places.lounge;
+	return floor === 2 ? places.upper : floor === 3 ? places.roof : places.lounge;
 }
 
 /** 移動の始まりの読み上げ */

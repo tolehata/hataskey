@@ -47366,7 +47366,7 @@ export interface operations {
                         users: {
                             user: components['schemas']['UserLite'];
                             /** @enum {string} */
-                            place: 'lounge' | 'other-fire' | 'upper' | 'other-study' | 'hataskey';
+                            place: 'lounge' | 'other-fire' | 'upper' | 'other-study' | 'roof' | 'other-roof' | 'hataskey';
                         }[];
                     };
                 };

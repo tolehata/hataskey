@@ -46,6 +46,11 @@ export class Pager {
 		this._lastX = 0;
 	}
 
+	setInstant(instant) {
+		this._instant = instant;
+		if (instant && !this._dragging) this._jump(this._target);
+	}
+
 	get position() { return this._pos; }
 	get pageCount() { return this._n; }
 	get dragging() { return this._dragging; }

@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, inject } from 'vue';
 import type { OrderItem } from '@/settings/catalog.js';
 import type { SettingDef } from '@/settings/types.js';
-import type { VRings } from '@/settings/v-store.js';
+import type { VRingFloor, VRings } from '@/settings/v-store.js';
 import type { VFloor, VRingEntry } from '@/ui/virtual/world-types.js';
 import MkButton from '@/components/MkButton.vue';
 import SetOrder from '@/components/settings-hub/SetOrder.vue';
@@ -65,7 +65,7 @@ function addable(ring: readonly VRingEntry[], floor: VFloor): VRingEntry[] {
 }
 
 /** 1 つの階の並べ替え。値は、先頭を除いた uid の並び */
-function orderDef(floor: VFloor, name: string): SettingDef {
+function orderDef(floor: VRingFloor, name: string): SettingDef {
 	const write = (ring: VRingEntry[]) => vRings.set({ ...vRings.get(), [floor]: ring });
 	return setting<string[]>({
 		key: `vRing${floor}`, page: def.page, label: `${def.label}: ${name}`, kind: 'order', resettable: false,
@@ -89,7 +89,7 @@ function orderDef(floor: VFloor, name: string): SettingDef {
 	});
 }
 
-function itemsOf(floor: VFloor): OrderItem[] {
+function itemsOf(floor: VRingFloor): OrderItem[] {
 	const [anchor, ...shown] = rings.value[floor];
 	return [...shown, ...addable([anchor, ...shown], floor)].map(entry => ({ id: entry.uid, label: labelOf(entry), icon: iconOf(entry) }));
 }

@@ -18,9 +18,13 @@ describe('描き手の作り方（canvas の MSAA。2026-12-10）', () => {
 		expect(rendererOptions(true)).toEqual({ antialias: true, samplesAfterInit: null });
 	});
 
-	test('景色は navigator.gpu の有無で作り方を選び、init のすぐあと（最初に描く前）に renderer.samples を戻す', () => {
+	test.each([false, true])('スマホは WebGPU の有無にかかわらず MSAA の追加バッファーを作らない (%s)', hasGpu => {
+		expect(rendererOptions(hasGpu, true)).toEqual({ antialias: false, samplesAfterInit: null });
+	});
+
+	test('端末と描画方式で初期値を選び、必要な場合だけ最初の描画前に renderer.samples を戻す', () => {
 		const src = readFileSync(resolve(__dirname, '../../world.js'), 'utf8');
-		expect(src).toContain('const rendererOpts = rendererOptions(!!navigator.gpu);');
+		expect(src).toContain('const rendererOpts = rendererOptions(!!navigator.gpu, mobile);');
 		expect(src).toContain('new THREE.WebGPURenderer({ canvas, antialias: rendererOpts.antialias, forceWebGL: false })');
 		const init = src.indexOf('await renderer.init();');
 		const set = src.indexOf('if (rendererOpts.samplesAfterInit != null) renderer.samples = rendererOpts.samplesAfterInit;');

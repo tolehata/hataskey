@@ -49,10 +49,10 @@ session が null になったら、消える動き（.closing）のあとに外�
 						<div v-for="(entry, i) in draft" :key="entry.uid" :class="c('home-slot')" data-editing="true" :data-uid="entry.uid" :data-fixed="isFixed(entry) ? '' : undefined">
 							<div :class="c('home-slot-head')">
 								<div :class="c('card-bar')" data-home-card-bar @pointerdown="onGrip($event, entry)">
-									<!-- 先頭（焚き火・書斎）は名前と「いつも最初」だけ -->
+									<!-- 先頭（焚き火・書斎・空中庭園）は名前と「いつも最初」だけ -->
 									<template v-if="isFixed(entry)">
-										<i :class="['ti', `ti-${FIXED_ICON[entry.kind] ?? 'pin'}`, ...c('re-lead')]" aria-hidden="true"></i>
-										<span :class="c('card-bar-label', 're-name')">{{ pageLabel(entry) }}</span>
+										<i :class="['ti', `ti-${anchorIcon(shown.floor)}`, ...c('re-lead')]" aria-hidden="true"></i>
+										<span :class="c('card-bar-label', 're-name')">{{ anchorName(shown.floor) }}</span>
 										<span :class="c('re-fixed')">{{ i18n.ts._hata._uiV.ringEd.fixed }}</span>
 									</template>
 									<template v-else>
@@ -80,7 +80,7 @@ session が null になったら、消える動き（.closing）のあとに外�
 							</div>
 						</div>
 					</div>
-					<p :class="c('re-note')">{{ i18n.tsx._hata._uiV.ringEd.note({ name: kindName(ringAnchor(shown.floor)) }) }}</p>
+					<p :class="c('re-note')">{{ i18n.tsx._hata._uiV.ringEd.note({ name: anchorName(shown.floor) }) }}</p>
 					<p :class="c('re-cap')">{{ i18n.ts._hata._uiV.ringEd.addable }}<span :class="c('re-full')" role="status" :hidden="!full">{{ i18n.tsx._hata._uiV.ringEd.max({ max: RING_MAX }) }}</span></p>
 					<div :class="c('re-tray')">
 						<!-- 足せるページ：名前・印・＋。札のどこを押しても後ろに入る（16 枚あるときは押せない） -->
@@ -117,9 +117,10 @@ session が null になったら、消える動き（.closing）のあとに外�
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
-import { PAGE_KINDS, RING_MAX, ringAdd, ringAddable, ringAnchor, ringHide, ringMove, ringNudge } from '../logic/page-ring.js';
+import { PAGE_KINDS, RING_MAX, ringAdd, ringAddable, ringHide, ringMove, ringNudge } from '../logic/page-ring.js';
 import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import { favoriteCardNames } from '../data/favorites-cards.js';
+import { anchorIcon, anchorName } from './floor-display.js';
 import { KIND_ICONS } from './page-dots.js';
 import { kindName, pageLabel, timelineName } from './page-names.js';
 import { startDrag } from './reorder-drag.js';
@@ -145,8 +146,6 @@ const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]
 
 /** 消える動きの長さ（モックの setTimeout 220。CSS の .closing の .22s） */
 const CLOSE_MS = 220;
-/** 先頭に固定のページの絵 */
-const FIXED_ICON: Record<string, string> = { fire: 'campfire', study: 'books' };
 // 暗い既定のテーマの変数は 1 度だけ作る
 const darkVars = darkBaseVars();
 
@@ -168,7 +167,7 @@ let closeTimer: number | null = null;
 const full = computed(() => draft.value.length >= RING_MAX);
 const addable = computed(() => (shown.value ? ringAddable(draft.value, { floor: shown.value.floor }) as { kind: string; why: string }[] : []));
 
-/** 先頭に固定のページ（1F の焚き火・2F の書斎）か */
+/** 先頭に固定のページ（焚き火・書斎・空中庭園）か */
 function isFixed(entry: VRingEntry): boolean {
 	return !!(PAGE_KINDS as Partial<Record<string, { fixed?: boolean }>>)[entry.kind]?.fixed;
 }
@@ -181,6 +180,7 @@ function whyText(why: string): string {
 
 /** 縮小の絵（モック main.js の ringThumb の icon）。タイムラインは種類の絵（足すときの種類のないものはホーム） */
 function thumbIcon(entry: Pick<VRingEntry, 'uid' | 'kind' | 'tl'>): string {
+	if (shown.value && isFixed(entry)) return `ti ti-${anchorIcon(shown.value.floor)}`;
 	if (entry.kind !== 'timeline') return `ti ti-${KIND_ICONS[entry.kind] ?? 'file'}`;
 	if (isBasicTimeline(entry.tl)) return basicTimelineIconClass(entry.tl);
 	return entry.tl === 'trending' ? trendingTimelineIconClass() : basicTimelineIconClass('home');

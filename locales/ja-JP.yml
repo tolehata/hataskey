@@ -5805,7 +5805,7 @@ _hata:
     hint: "使いたいUIを選んで切り替え"
     standardDescription: "HataskeyのデフォルトUIで、使う楽しさを追求します"
     ui3Description: "美しさと利便性を追求、S(Special)な体験を"
-    uiVDescription: "焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を"
+    uiVDescription: "空中庭園から街を眺めたり、焚き火を囲んだり。V(Virtual)な体験を"
     otherUis: "その他のUI"
     conflictNote: "独自カスタマイズと競合する場合があります"
     switchAction: "切り替える"
@@ -5849,6 +5849,27 @@ _hata:
       title: "Hataskey UI V に切り替えますか？"
       body: "はじめて開くときは、3D の景色や音を読み込むため、表示まで時間がかかります。そのあいだ画面が止まったように見えても、閉じずにそのままお待ちください。"
     sceneLabel: "焚き火のあるバルコニーの景色"
+    hataria:
+      name: "HATARIA"
+      garden: "空中庭園"
+      sceneLabel: "HATARIAの空中庭園の景色"
+      viewCity: "街を眺める"
+      tourTip: "双眼鏡をタップすると、街の様子をゆったり眺められます。"
+      home: "空中庭園へ戻る"
+      loadFailed: "HATARIAを読み込めませんでした。もう一度お試しください。"
+      boot:
+        balcony: "空中庭園を組み立てています"
+        city: "軌道都市を描いています"
+        fire: "池と席を用意しています"
+      people:
+        group: "この庭園にいる人"
+        here: "この庭園"
+      water:
+        label: "水面から浮かぶ投稿のタイムライン"
+        head: "水面から浮かぶ投稿"
+        nudge: "水面を押すたびに、次のタイムラインへ"
+        tipA: "水面を押すと、表示する投稿の"
+        tipB: "タイムラインを切り替えられます"
     switchUi: "ほかの UI に切り替える"
     boot:
       label: "Hataskey UI V を読み込んでいます"
@@ -5886,6 +5907,7 @@ _hata:
     floors:
       lounge: "ラウンジ"
       study: "書斎"
+      rooftop: "屋上 HATARIA"
     chrome:
       sideMenu: "サイドメニュー"
       floorMove: "階を移る（いまは {floor}）"
@@ -5928,6 +5950,9 @@ _hata:
       hidden: "姿を見せずに過ごす"
       floating: "通知を空間に浮かべる"
       hatakyu: "ハタキュを火のそばに置く"
+      roofTour: "屋上の周回"
+      tourAuto: "自動"
+      tourManual: "手動"
       olive: "木の飾り"
       oliveAuto: "季節に合わせる"
       oliveOff: "飾らない"
@@ -5989,6 +6014,8 @@ _hata:
         hataskey: "Hataskey"
         upper: "2F 書斎"
         otherStudy: "ほかの閲覧室"
+        roof: "3F 屋上 HATARIA"
+        otherRoof: "ほかの庭園"
     elevator:
       label: "エレベーター"
       locked: "2F 書斎はロールによって制御されています"
@@ -6283,6 +6310,7 @@ _hata:
       role: "2F に入れるロール：{state}"
       roleOn: "あり"
       roleOff: "なし"
+      goRoof: "3F へ"
       goUpper: "2F へ"
       goLounge: "1F へ"
       locked: "2F に入れるロールがありません"

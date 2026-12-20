@@ -12,6 +12,11 @@
 
 export const ELEVATOR_TIMING = Object.freeze({ stagger: 150, each: 750, rideMin: 1400, needleFinish: 300, settleMs: 300, settlePx: 2, slowNoteMs: 8000, fade: 300 });
 
+// UI V は読み込みを閉扉と重ねる。4 枚でも片道 465ms、針の仕上げと沈み込みを含めて 1.4 秒。
+export const FLOOR_RIDE_TIMING = Object.freeze({
+	...ELEVATOR_TIMING, stagger: 45, each: 330, rideMin: 250, needleFinish: 120, settleMs: 100,
+});
+
 /** 待つ間の針の位置（行き先までの割合）と揺れ幅：1→2 なら 1.875 を中心に ±0.06（1.815〜1.935） */
 const WAIT_K = 0.875;
 const SWAY_K = 0.06;
@@ -25,12 +30,12 @@ const smooth = x => {
 };
 
 /**
- * @param {{ floor?: 1|2, layers?: number, reduceMotion?: boolean, timing?: typeof ELEVATOR_TIMING, closed?: boolean }} [opts]
+ * @param {{ floor?: 1|2|3, layers?: number, reduceMotion?: boolean, timing?: Readonly<Record<keyof typeof ELEVATOR_TIMING, number>>, closed?: boolean }} [opts]
  */
 export function createElevator({ floor = 1, layers = 4, reduceMotion = false, timing = ELEVATOR_TIMING, closed = false } = {}) {
 	const T = timing;
 	const L = Math.max(1, Math.round(layers));
-	const doorDur = (L - 1) * T.stagger + T.each; // 閉まる・開くそれぞれの長さ（4 重で 1200ms、2 重で 900ms）
+	const doorDur = (L - 1) * T.stagger + T.each; // 閉まる・開くそれぞれの長さ
 
 	// 内側の段：idle・closing・travel・waiting・finish・settle・opening・back（針を元の階へ戻す）・still（動きを減らす設定の待ち）・fade・boot
 	let stage = closed ? 'boot' : 'idle';
@@ -77,6 +82,7 @@ export function createElevator({ floor = 1, layers = 4, reduceMotion = false, ti
 			enter('idle');
 			lamp = cur;
 			queue.push({ type: 'opened', floor: cur });
+			if (roleGone && cur === 2) begin(1);
 		}
 	}
 
@@ -216,10 +222,12 @@ export function createElevator({ floor = 1, layers = 4, reduceMotion = false, ti
 	const PHASE = { idle: 'idle', closing: 'closing', travel: 'riding', waiting: 'waiting', finish: 'riding', back: 'riding', settle: 'arriving', opening: 'opening', still: 'riding', fade: 'fading', boot: 'waiting' };
 
 	return {
-		request(dest, { upperRole, force = false } = {}) {
+		// 乗車中は現在の段を最後まで進める。次の begin が新しい設定を使う。
+		setReduceMotion(reduced) { reduceMotion = reduced; },
+		request(dest, { upperRole = false, force = false } = {}) {
 			if (stage !== 'idle') return { ok: false, reason: 'busy' };
 			if (dest === cur) return { ok: false, reason: 'same' };
-			if (dest !== 1 && dest !== 2) return { ok: false, reason: 'locked' };
+			if (dest !== 1 && dest !== 2 && dest !== 3) return { ok: false, reason: 'locked' };
 			if (!force && dest === 2 && !upperRole) return { ok: false, reason: 'locked' };
 			begin(dest);
 			return { ok: true };
@@ -238,14 +246,19 @@ export function createElevator({ floor = 1, layers = 4, reduceMotion = false, ti
 		},
 		/** 2F に入るロールが外れた */
 		roleLost() {
-			const goingUp = to === 2 && from !== 2;
+			const enteringStudy = to === 2 && from !== 2;
+			// 2F から屋上への移動に失敗しても、権限を失った書斎には留まらない。
+			if (stage !== 'idle' && cur === 2 && to === 3) {
+				roleGone = true;
+				return;
+			}
 			if (stage === 'idle') {
 				if (cur !== 2) return;
 				queue.push({ type: 'roleLost' });
 				begin(1);
 				return;
 			}
-			if (['closing', 'travel', 'waiting', 'still'].includes(stage) && goingUp) {
+			if (['closing', 'travel', 'waiting', 'still'].includes(stage) && enteringStudy) {
 				if (turnBack || didFail) return;
 				turnBack = true;
 				queue.push({ type: 'roleLost' });

@@ -7,15 +7,16 @@
 //   手すりの前のプランター（冬の穂の草・ローズマリー・シクラメン・ビオラ・手前へこぼれるアイビー）
 //   左の壁ぎわ：大きなモンステラ（葉の切れ込みと穴）と、小鉢を並べたチークのはしご棚（多肉・グリーンネックレス・小さなポトス）
 //   左の奥：籐のかごに入れたケンチャヤシ。右の奥：ストレリチア（極楽鳥花）とサンスベリア。サイドテーブルにはスイカペペロミア
-// 葉はすべて1つの形にまとめ、頂点ごとに「揺れの支点・支点からの長さ・しなりやすさ」を持たせて、風で揺らす。
+// 葉は置き場所ごとにまとめ、頂点ごとに「揺れの支点・支点からの長さ・しなりやすさ」を持たせて、風で揺らす。
 // 鉢は動かないので、別の1つの形にまとめる。
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, uniform, vec3, float, mix, sin, cos, time, attribute, positionLocal, positionWorld, smoothstep, fract, uv, step, color, abs, mx_noise_float, clamp, length, max, min, floor, hash, select, frontFacing, atan } from 'three/tsl';
+import { Fn, If, uniform, vec3, float, mix, sin, cos, time, attribute, positionLocal, positionWorld, smoothstep, fract, uv, step, color, abs, texture, normalWorld, vec2, clamp, length, max, min, floor, hash, select, frontFacing, atan } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withIndex } from './geometry-index.js';
 import { createRng, between } from '../logic/rng.js';
+import { surfaceField } from './surface-field.js';
 import { teakMaterial } from './chair.js';
 
 // 葉の種類（色・艶・切れ込みの出し分けに使う）
@@ -44,9 +45,10 @@ function orient(g, at, dir, face, roll = 0) {
 
 /**
  * 葉の網目。+y が付け根から先、+z が表。uv は x が真ん中の筋からの左右（-1〜1）、y が付け根から先（0〜1）。
+ * 小さな葉は中央の筋から両縁まで一直線。幅の途中の分割は、切れ込みを施す大きな葉などに使う。
  * width(v) は半分の幅、notch は付け根のハート形のくぼみ、fold は筋に沿った谷折り、curl は先の反り
  */
-function leafGrid({ L, width, rows = 8, cols = 6, notch = 0, fold = 0.2, curl = 0 }) {
+function leafGrid({ L, width, rows = 8, cols = 2, notch = 0, fold = 0.2, curl = 0 }) {
 	const pos = [];
 	const uvs = [];
 	for (let i = 0; i <= rows; i++) {
@@ -121,7 +123,7 @@ const soilDisc = (r, at) => {
 	return g;
 };
 
-export function createGreenery(scene, quality) {
+export function createGreenery(scene, quality, visibility = null) {
 	const rng = createRng(20261203);
 	const dense = quality.particles < 0.5 ? 0.55 : quality.particles < 0.8 ? 0.8 : 1;
 	const leaves = [];
@@ -249,7 +251,7 @@ export function createGreenery(scene, quality) {
 			const p0 = base.clone().addScaledVector(out, r0);
 			const H = h * between(rng, 0.6, 1.1);
 			const lean = between(rng, 0.25, 0.75);
-			const segs = 6;
+			const segs = 4;
 			const w0 = between(rng, 0.006, 0.011);
 			const pos = [];
 			const uvs = [];
@@ -311,7 +313,7 @@ export function createGreenery(scene, quality) {
 		for (let i = 1; i <= steps; i++) pts.push(lip.clone().addScaledVector(toward, 0.07 + 0.015 * i).add(V3(Math.sin(i + phase) * 0.02, -len * (i / steps), 0)));
 		const curve = new THREE.CatmullRomCurve3(pts);
 		add(new THREE.TubeGeometry(curve, 16, 0.002, 3, false), { base: lip, phase, stiff: 0.6, kind: K.stem, seed: 0.1 });
-		const leaf = leafGrid({ L: 0.045, width: v => 0.026 * Math.sin(Math.PI * (v * 0.82 + 0.18)) ** 0.6 * (1 + 0.22 * Math.sin(v * Math.PI * 3)), rows: 6, cols: 6, notch: 0.25, fold: 0.15, curl: 0.1 });
+		const leaf = leafGrid({ L: 0.045, width: v => 0.026 * Math.sin(Math.PI * (v * 0.82 + 0.18)) ** 0.6 * (1 + 0.22 * Math.sin(v * Math.PI * 3)), rows: 4, notch: 0.25, fold: 0.15, curl: 0.1 });
 		const n = Math.round(len / 0.035) + 4;
 		for (let i = 0; i < n; i++) {
 			const t = (i + 0.5) / n;
@@ -330,7 +332,7 @@ export function createGreenery(scene, quality) {
 	/** シクラメン：銀の模様のハート形の葉が低く茂り、上へ反り返った花びらの花がいくつも立つ。hue は 0 赤・0.5 桃・1 白 */
 	function cyclamen(base, hue) {
 		const phase = rng() * 6.28;
-		const leaf = leafGrid({ L: 0.05, width: v => 0.026 * Math.sin(Math.PI * (v * 0.85 + 0.15)) ** 0.6, rows: 6, cols: 6, notch: 0.3, fold: 0.12, curl: 0.15 });
+		const leaf = leafGrid({ L: 0.05, width: v => 0.026 * Math.sin(Math.PI * (v * 0.85 + 0.15)) ** 0.6, rows: 4, notch: 0.3, fold: 0.12, curl: 0.15 });
 		for (let i = 0; i < 11; i++) {
 			const a = (i / 11) * Math.PI * 2 + rng() * 0.4;
 			const out = V3(Math.cos(a), 0, Math.sin(a));
@@ -340,7 +342,7 @@ export function createGreenery(scene, quality) {
 			orient(g, top, out.clone().addScaledVector(UP, 0.2).normalize(), UP.clone().addScaledVector(out, 0.3), between(rng, -0.3, 0.3));
 			add(g, { base, phase, stiff: 0.3, kind: K.cyclamenLeaf, seed: rng() });
 		}
-		const petal = leafGrid({ L: 0.046, width: v => 0.013 * Math.sin(Math.PI * (v * 0.85 + 0.12)) ** 0.6, rows: 5, cols: 3, fold: 0.2, curl: -0.2 });
+		const petal = leafGrid({ L: 0.046, width: v => 0.013 * Math.sin(Math.PI * (v * 0.85 + 0.12)) ** 0.6, rows: 5, cols: 2, fold: 0.2, curl: -0.2 });
 		const flowers = 5 + Math.floor(rng() * 3);
 		for (let f = 0; f < flowers; f++) {
 			const a = rng() * Math.PI * 2;
@@ -362,7 +364,7 @@ export function createGreenery(scene, quality) {
 	/** ビオラ：丸い葉のこんもりした株に、見る人の側を向いた小さな花。tone は 0〜0.5 紫、0.5〜1 白に紫 */
 	function viola(base, tone) {
 		const phase = rng() * 6.28;
-		const leaf = leafGrid({ L: 0.03, width: v => 0.014 * Math.sin(Math.PI * (v * 0.9 + 0.08)) ** 0.55, rows: 4, cols: 4, fold: 0.15, curl: 0.15 });
+		const leaf = leafGrid({ L: 0.03, width: v => 0.014 * Math.sin(Math.PI * (v * 0.9 + 0.08)) ** 0.55, rows: 4, fold: 0.15, curl: 0.15 });
 		for (let i = 0; i < 16; i++) {
 			const a = rng() * Math.PI * 2;
 			const out = V3(Math.cos(a), 0, Math.sin(a));
@@ -370,7 +372,7 @@ export function createGreenery(scene, quality) {
 			orient(g, base.clone().addScaledVector(out, between(rng, 0.01, 0.06)).addScaledVector(UP, between(rng, 0.01, 0.06)), out.clone().addScaledVector(UP, 0.4).normalize(), UP, rng());
 			add(g, { base, phase, stiff: 0.2, kind: K.violaLeaf, seed: rng() });
 		}
-		const petal = leafGrid({ L: 0.025, width: v => 0.016 * Math.sin(Math.PI * (v * 0.8 + 0.2)) ** 0.5, rows: 4, cols: 4, fold: 0.05, curl: -0.1 });
+		const petal = leafGrid({ L: 0.025, width: v => 0.016 * Math.sin(Math.PI * (v * 0.8 + 0.2)) ** 0.5, rows: 4, fold: 0.05, curl: -0.1 });
 		const flowers = 6 + Math.floor(rng() * 4);
 		for (let f = 0; f < flowers; f++) {
 			const a = rng() * Math.PI * 2;
@@ -405,7 +407,7 @@ export function createGreenery(scene, quality) {
 			const mid = s0.clone().addScaledVector(out, r * 0.25).addScaledVector(UP, h * 0.7);
 			add(tube([s0, mid, top], 0.008, 12, 5), { base, phase, stiff: 0.22, kind: K.stem, seed: 0.6 });
 			const L = between(rng, 0.36, 0.55);
-			const leaf = leafGrid({ L, width: v => 0.52 * L * Math.sin(Math.PI * (v * 0.88 + 0.12)) ** 0.5, rows: 16, cols: 14, notch: 0.14, fold: 0.1, curl: 0.16 });
+			const leaf = leafGrid({ L, width: v => 0.52 * L * Math.sin(Math.PI * (v * 0.88 + 0.12)) ** 0.5, rows: 16, cols: 8, notch: 0.14, fold: 0.1, curl: 0.16 });
 			const dir = out.clone().addScaledVector(UP, between(rng, -0.45, 0.05)).normalize();
 			orient(leaf, top, dir, UP.clone().addScaledVector(out, 0.25), between(rng, -0.35, 0.35));
 			// 種：小さい葉（0.25 未満）は切れ込みなし、大きいほど穴が多い
@@ -427,7 +429,7 @@ export function createGreenery(scene, quality) {
 			const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
 			add(new THREE.TubeGeometry(curve, 18, 0.006, 4, false), { base, phase, stiff: 0.32, kind: K.stem, seed: 0.5 });
 			const n = Math.round(30 * dense);
-			const leaflet = leafGrid({ L: 1, width: v => 0.06 * Math.sin(Math.PI * Math.min(1, v * 1.1)) ** 0.5, rows: 4, cols: 2, fold: 0.5, curl: 0.12 });
+			const leaflet = leafGrid({ L: 1, width: v => 0.06 * Math.sin(Math.PI * Math.min(1, v * 1.1)) ** 0.5, rows: 3, fold: 0.5, curl: 0.12 });
 			for (let i = 3; i < n; i++) {
 				const t = 0.18 + 0.82 * (i / n);
 				const at = curve.getPointAt(t);
@@ -455,7 +457,7 @@ export function createGreenery(scene, quality) {
 			const top = s0.clone().addScaledVector(out, h * 0.28).addScaledVector(UP, h);
 			add(tube([s0, s0.clone().addScaledVector(UP, h * 0.5).addScaledVector(out, h * 0.06), top], 0.007, 10, 5), { base, phase, stiff: 0.2, kind: K.stem, seed: 0.45 });
 			const L = between(rng, 0.38, 0.55);
-			const leaf = leafGrid({ L, width: v => 0.17 * L * Math.sin(Math.PI * (v * 0.94 + 0.03)) ** 0.45, rows: 12, cols: 8, fold: 0.25, curl: 0.08 });
+			const leaf = leafGrid({ L, width: v => 0.17 * L * Math.sin(Math.PI * (v * 0.94 + 0.03)) ** 0.45, rows: 9, cols: 4, fold: 0.25, curl: 0.08 });
 			const dir = out.clone().multiplyScalar(0.45).addScaledVector(UP, 1).normalize();
 			orient(leaf, top, dir, out.clone().negate().addScaledVector(V3(-1, 0, 0.3), 0.4), between(rng, -0.6, 0.6));
 			add(leaf, { base, phase, stiff: 0.2, kind: K.strelitzia, seed: rng() });
@@ -506,7 +508,7 @@ export function createGreenery(scene, quality) {
 
 	function succulent(base, s = 1) {
 		const phase = rng() * 6.28;
-		const leaf = leafGrid({ L: 0.04, width: v => 0.017 * Math.sin(Math.PI * (v * 0.75 + 0.12)) ** 0.7, rows: 5, cols: 4, fold: 0.45, curl: -0.25 });
+		const leaf = leafGrid({ L: 0.04, width: v => 0.017 * Math.sin(Math.PI * (v * 0.75 + 0.12)) ** 0.7, rows: 4, fold: 0.45, curl: -0.25 });
 		for (let ring = 0; ring < 3; ring++) {
 			const n = 7 + ring * 2;
 			for (let i = 0; i < n; i++) {
@@ -544,7 +546,7 @@ export function createGreenery(scene, quality) {
 
 	function smallPothos(base) {
 		const phase = rng() * 6.28;
-		const leaf = leafGrid({ L: 0.055, width: v => 0.024 * Math.sin(Math.PI * (v * 0.85 + 0.15)) ** 0.7, rows: 6, cols: 4, notch: 0.12, fold: 0.25, curl: 0.12 });
+		const leaf = leafGrid({ L: 0.055, width: v => 0.024 * Math.sin(Math.PI * (v * 0.85 + 0.15)) ** 0.7, rows: 4, notch: 0.12, fold: 0.25, curl: 0.12 });
 		for (let s = 0; s < 4; s++) {
 			const out = V3(0.7 + rng() * 0.3, 0, between(rng, -0.7, 0.7)).normalize();
 			const len = between(rng, 0.15, 0.4);
@@ -566,7 +568,7 @@ export function createGreenery(scene, quality) {
 
 	function peperomia(base) {
 		const phase = rng() * 6.28;
-		const leaf = leafGrid({ L: 0.052, width: v => 0.03 * Math.sin(Math.PI * (v * 0.9 + 0.08)) ** 0.55, rows: 6, cols: 6, fold: 0.12, curl: 0.12 });
+		const leaf = leafGrid({ L: 0.052, width: v => 0.03 * Math.sin(Math.PI * (v * 0.9 + 0.08)) ** 0.55, rows: 4, fold: 0.12, curl: 0.12 });
 		for (let i = 0; i < 13; i++) {
 			const a = rng() * Math.PI * 2;
 			const out = V3(Math.cos(a), 0, Math.sin(a));
@@ -610,6 +612,8 @@ export function createGreenery(scene, quality) {
 	const seedA = attribute('aSeed', 'float');
 	const is = n => step(n - 0.5, kindA).mul(step(kindA, n + 0.5));
 	const isK = n => kindA.greaterThanEqual(n - 0.5).and(kindA.lessThanEqual(n + 0.5));
+	const skyFill = uniform(0.17);
+	const cells = texture(surfaceField(), uv().mul(vec2(0.297, 0.612)).add(seedA.mul(1.723)));
 	const leafColor = Fn(() => {
 		const q = uv();
 		const u = q.x;
@@ -634,7 +638,7 @@ export function createGreenery(scene, quality) {
 			col.assign(mix(mix(color('#1d3a1d'), color('#2f5428'), s), color('#a7b78e'), ivyVein.mul(0.45)));
 		}).ElseIf(isK(K.snake), () => {
 			// サンスベリア：濃い緑に灰緑の横縞、縁は黄色
-			const band = smoothstep(0.2, 0.85, sin(v.mul(46).add(mx_noise_float(vec3(u.mul(2.5), v.mul(9), s.mul(17))).mul(3.2))));
+			const band = smoothstep(0.2, 0.85, sin(v.mul(46).add(cells.r.mul(5.4))));
 			col.assign(mix(mix(color('#1f3a26'), color('#6f8a60'), band.mul(0.55)), color('#cfc35a'), smoothstep(0.78, 0.9, au)));
 		}).ElseIf(isK(K.palm), () => {
 			col.assign(mix(color('#355f28'), color('#5c8a39'), v.mul(0.6).add(s.mul(0.4))).add(vec3(0.06, 0.08, 0.02).mul(mid)));
@@ -649,10 +653,14 @@ export function createGreenery(scene, quality) {
 			const silver = smoothstep(0.35, 0.85, sin(ang.mul(9))).mul(smoothstep(0.0, 0.25, v));
 			col.assign(mix(color('#1d3b22'), color('#b8c4b0'), silver.mul(0.7)));
 		}).ElseIf(isK(K.strelitzia), () => {
-			col.assign(mix(mix(color('#2a5233'), color('#3c6a40'), s), color('#b7c27c'), smoothstep(0.045, 0.0, au).mul(step(0.05, v))));
+			const pleat = sin(v.mul(109).sub(au.mul(15)).add(cells.r.mul(1.16)));
+			const fold = pleat.mul(0.092).add(cells.g.mul(0.21)).add(0.831);
+			const veins = smoothstep(0.79, 0.975, pleat).mul(0.137).add(mid.mul(step(0.05, v)));
+			const blade = mix(color('#194234'), color('#557b3c'), v.mul(0.36).add(s.mul(0.64))).mul(fold);
+			col.assign(mix(blade, color('#b3ba73'), veins));
 		}).ElseIf(isK(K.cyclamenLeaf), () => {
 			// シクラメンの葉：濃い緑に、縁の内側を巡る銀の模様
-			const marble = smoothstep(0.45, 0.75, mx_noise_float(vec3(u.mul(4), v.mul(4), s.mul(9))).mul(0.5).add(0.5)).mul(smoothstep(0.25, 0.55, au.add(v.mul(0.4)))).mul(smoothstep(1.0, 0.75, au));
+			const marble = smoothstep(0.45, 0.75, cells.g).mul(smoothstep(0.25, 0.55, au.add(v.mul(0.4)))).mul(smoothstep(1.0, 0.75, au));
 			col.assign(mix(mix(color('#1e3a20'), color('#2a4a28'), s), color('#a9b5a2'), marble.mul(0.75)));
 		}).ElseIf(isK(K.cyclamen), () => {
 			// シクラメンの花：赤・桃・白。付け根は濃い紅
@@ -667,7 +675,8 @@ export function createGreenery(scene, quality) {
 			col.assign(mix(mix(color('#f1c22b'), outer, smoothstep(0.12, 0.3, v)), color('#20102a'), rays.mul(0.8)));
 		});
 		// 裏は少し白っぽく明るい
-		return select(frontFacing, col, col.mul(1.12).add(vec3(0.03, 0.035, 0.03)));
+		const under = col.mul(1.11).add(vec3(0.02, 0.033, 0.019));
+		return select(frontFacing, col, under).mul(cells.r.mul(0.32).add(cells.b.mul(0.21)).add(0.745));
 	});
 	// 切れ込み（モンステラとストレリチアだけ）。ほかの葉は切り抜かない
 	const leafOpacity = Fn(() => {
@@ -707,26 +716,46 @@ export function createGreenery(scene, quality) {
 		r.assign(mix(r, 0.4, is(K.cyclamenLeaf)));
 		r.assign(mix(r, 0.55, is(K.cyclamen).add(is(K.viola))));
 		r.assign(mix(r, 0.5, is(K.violaLeaf)));
-		return mix(r, 0.2, uWet.mul(smoothstep(-0.6, -2.2, positionWorld.z)));
+		return mix(r.mul(0.86).add(0.079), 0.28, uWet.mul(smoothstep(-0.6, -2.2, positionWorld.z))).add(cells.g.mul(0.175));
 	});
 	// 切れ込みのある葉だけ切り抜きの素材にする。切り抜き（discard）があると、GPU が隠れた所を省けなくなるため。
 	// ほかの葉は今も不透明度が 1 で切り抜かれていないので、分けても見た目は同じ
 	const CUT_KINDS = new Set([K.monstera, K.strelitzia]);
-	const leafMeshes = [];
 	for (const cutout of [true, false]) {
-		const list = leaves.filter(g => CUT_KINDS.has(g.attributes.aKind.array[0]) === cutout);
-		if (!list.length) continue;
-		const mat = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.5, sheen: 0.2, sheenColor: new THREE.Color('#d6eab0'), alphaTest: cutout ? 0.5 : 0 });
+		// 火を囲む四隅を別々に判定し、影の描画では各方向にある植栽だけを送る。
+		const groups = new Map();
+		for (const g of leaves) {
+			if (CUT_KINDS.has(g.attributes.aKind.getX(0)) !== cutout) continue;
+			const at = g.attributes.aBase;
+			const key = (at.getX(0) < 0 ? 0 : 2) + (at.getZ(0) < 0 ? 0 : 1);
+			if (!groups.has(key)) groups.set(key, []);
+			groups.get(key).push(g);
+		}
+		const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: cutout ? 0.5 : 0 });
 		mat.positionNode = sway();
 		mat.colorNode = leafColor();
+		// 薄い葉は逆光でも透ける。縁の乾きや凹凸と同じ模様で透過光の量も変える。
+		mat.emissiveNode = mat.colorNode.mul(skyFill).mul(float(1.13).sub(abs(normalWorld.y).mul(0.53)));
 		if (cutout) mat.opacityNode = leafOpacity();
 		mat.roughnessNode = leafRoughness();
-		const mesh = new THREE.Mesh(mergeGeometries(list), mat);
-		mesh.frustumCulled = false;
-		mesh.castShadow = true;
-		mesh.receiveShadow = true;
-		scene.add(mesh);
-		leafMeshes.push(mesh);
+		for (const parts of groups.values()) {
+			const geometry = mergeGeometries(parts);
+			// 風が最も強い時（0.7）のしなりと自重による下がりを含めて判定する。
+			const { position, aBase, aStiff } = geometry.attributes;
+			let reach = 0;
+			const p = new THREE.Vector3(), b = new THREE.Vector3();
+			for (let i = 0; i < position.count; i++) {
+				const l2 = p.fromBufferAttribute(position, i).distanceToSquared(b.fromBufferAttribute(aBase, i));
+				reach = Math.max(reach, l2 * aStiff.getX(i));
+			}
+			geometry.computeBoundingSphere();
+			geometry.boundingSphere.radius += 0.13 * reach + 0.025;
+			const mesh = new THREE.Mesh(geometry, mat);
+			visibility?.add(mesh, 0.13 * reach + 0.025);
+			mesh.castShadow = true;
+			mesh.receiveShadow = true;
+			scene.add(mesh);
+		}
 	}
 
 	// ────────── 鉢 ──────────
@@ -736,8 +765,9 @@ export function createGreenery(scene, quality) {
 	potMat.colorNode = Fn(() => {
 		const base = attribute('aPotCol', 'vec3');
 		const p = positionWorld;
-		const n1 = mx_noise_float(p.mul(9)).mul(0.5).add(0.5);
-		const n2 = mx_noise_float(p.mul(38)).mul(0.5).add(0.5);
+		const fired = texture(surfaceField(), p.xz.add(p.y.mul(vec2(0.39, 1.07))).mul(1.23));
+		const n1 = fired.r;
+		const n2 = fired.g;
 		const col = base.mul(n2.mul(0.08).add(0.96)).toVar();
 		// 素焼き：まだらと、縁の近くの白い吹き出し
 		col.assign(mix(col, base.mul(mix(0.84, 1.06, n1)).add(vec3(0.12, 0.11, 0.1).mul(smoothstep(0.62, 0.9, n2).mul(0.35))), isP(P.terracotta)));
@@ -751,7 +781,7 @@ export function createGreenery(scene, quality) {
 		const pore = step(0.86, hash(floor(p.mul(160)).dot(vec3(1, 57, 113)).add(9000)));
 		col.assign(mix(col, base.mul(n1.mul(0.14).add(0.9)).mul(float(1).sub(pore.mul(0.18))), isP(P.cement)));
 		// 土：黒っぽい土に、小石
-		const pebble = smoothstep(0.7, 0.78, mx_noise_float(p.mul(60)));
+		const pebble = smoothstep(0.69, 0.89, fired.b);
 		col.assign(mix(col, mix(base.mul(mix(0.7, 1.15, n2)), color('#8a8378'), pebble), isP(P.soil)));
 		return col;
 	})();
@@ -760,6 +790,7 @@ export function createGreenery(scene, quality) {
 	potMesh.castShadow = true;
 	potMesh.receiveShadow = true;
 	scene.add(potMesh);
+	visibility?.add(potMesh);
 
 	const ladder = new THREE.Mesh(mergeGeometries(ladderParts), teakMaterial());
 	ladder.castShadow = true;
@@ -769,6 +800,7 @@ export function createGreenery(scene, quality) {
 	return {
 		update(dtMs, ctx) {
 			const w = ctx.weather;
+			skyFill.value = 0.025 + 0.401 * Math.min(1, ctx.sky.ambientIntensity ?? 0.4);
 			uWind.value = w.wind.strength;
 			uWindDir.value.set(Math.sin(w.wind.dir), -Math.cos(w.wind.dir));
 			const rain = w.kind === 'rainLight' ? w.intensity * 0.6 : w.kind === 'rainHeavy' ? w.intensity : 0;

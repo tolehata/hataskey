@@ -15,6 +15,9 @@ import type { App } from 'vue';
 import type { VLeftIsland as VLeftIslandHub } from '../inject.js';
 import type { VEmitter, VFloor, VFrame, VWorldEvents } from '../world-types.js';
 
+const preloadFloor = vi.hoisted(() => vi.fn());
+vi.mock('../logic/floor-modules.js', () => ({ preloadFloor }));
+
 // ── happy-dom は大きさを測らないので、ResizeObserver は手で呼ぶ偽物、getBoundingClientRect は class ごとの決まった値にする ──
 class FakeResizeObserver {
 	public targets = new Set<Element>();
@@ -95,7 +98,7 @@ afterEach(() => {
 });
 
 describe('階を移る操作盤（elevator-panel.js）', () => {
-	test('板はモックと同じ入れ子（真鍮の板に針の階数計、上が「2」書斎・下が「1」ラウンジ、板の中の一行）', async () => {
+	test('真鍮の操作盤は屋上・書斎・ラウンジの順。階数計の目盛りは三つ', async () => {
 		mount();
 		// 中身は島が胴の置き場を作ってから描く
 		await nextTick();
@@ -112,18 +115,17 @@ describe('階を移る操作盤（elevator-panel.js）', () => {
 		expect(dial.getAttribute('viewBox')).toBe('0 0 120 64');
 		expect(dial.getAttribute('aria-hidden')).toBe('true');
 		expect(dial.querySelector('path.ev-dial-arc')!.getAttribute('d')).toBe('M8 62 A52 52 0 0 1 112 62');
-		const ticks = [...dial.querySelectorAll('line.ev-dial-tick')].map(l => ['x1', 'y1', 'x2', 'y2'].map(k => l.getAttribute(k)).join(' '));
-		expect(ticks).toEqual(['20.2 28.6 25.8 33.3', '99.8 28.6 94.2 33.3']);
-		const nums = [...dial.querySelectorAll('text.ev-dial-num')];
-		expect(nums.map(t => [t.textContent, t.getAttribute('x'), t.getAttribute('y'), t.getAttribute('text-anchor')])).toEqual([['1', '31', '47', 'middle'], ['2', '89', '47', 'middle']]);
+		const ticks = [...dial.querySelectorAll('line.ev-dial-tick')].map(l => l.getAttribute('transform'));
+		expect(ticks).toEqual(['rotate(-64 60 60)', 'rotate(0 60 60)', 'rotate(64 60 60)']);
+		expect([...dial.querySelectorAll('text.ev-dial-num')].map(t => t.textContent)).toEqual(['1', '2', '3']);
 		const needle = dial.querySelector<SVGLineElement>('line.ev-needle')!;
-		expect(['x1', 'y1', 'x2', 'y2'].map(k => needle.getAttribute(k))).toEqual(['60', '60', '60', '19']);
+		expect(['x1', 'y1', 'x2', 'y2'].map(k => needle.getAttribute(k))).toEqual(['60', '60', '60', '36']);
 		const hub = dial.querySelector('circle.ev-dial-hub')!;
 		expect(['cx', 'cy', 'r'].map(k => hub.getAttribute(k))).toEqual(['60', '60', '4.2']);
-		// 行：ボタンと名前の組が 2・1 の順
+		// 行：ボタンと名前の組が 3・2・1 の順
 		const rows = plate.querySelector(':scope > .ev-rows')!;
-		expect([...rows.children].map(e => (e.tagName === 'BUTTON' ? `btn${(e as HTMLElement).dataset.floor}` : e.textContent))).toEqual(['btn2', '書斎', 'btn1', 'ラウンジ']);
-		for (const n of [1, 2]) {
+		expect([...rows.children].map(e => (e.tagName === 'BUTTON' ? `btn${(e as HTMLElement).dataset.floor}` : e.textContent))).toEqual(['btn3', '屋上 HATARIA', 'btn2', '書斎', 'btn1', 'ラウンジ']);
+		for (const n of [1, 2, 3]) {
 			const b = evBtn(n);
 			expect(b.type).toBe('button');
 			expect(b.querySelector(':scope > span.ev-num')!.textContent).toBe(String(n));
@@ -143,7 +145,51 @@ describe('階を移る操作盤（elevator-panel.js）', () => {
 		expect(msg().querySelector(':scope > span')!.textContent).toBe('2F 書斎はロールによって制御されています');
 	});
 
-	test('いまの階のボタンだけ灯り（here・aria-current）、針はその階へ振れる。名前は「1F ラウンジ」「2F 書斎」', async () => {
+	test('2F に入れなくても 3F へ直接移れる。移動待ちの連打では別の階を選ばない', async () => {
+		vi.useFakeTimers();
+		preloadFloor.mockClear();
+		state.upperAllowed = false;
+		mount();
+		await openPanel();
+		expect(evBtn(3).querySelector('.ev-lock')).toBeNull();
+		expect(evBtn(3).getAttribute('aria-label')).toBe('3F 屋上 HATARIA');
+		evBtn(2).click();
+		await nextTick();
+		expect(msg().hidden).toBe(false);
+		expect(preloadFloor).not.toHaveBeenCalled();
+		evBtn(3).click();
+		expect(preloadFloor).toHaveBeenCalledExactlyOnceWith(3);
+		expect(picks).toEqual([]);
+		await nextTick();
+		expect(msg().hidden).toBe(true);
+		expect(evBtn(3).classList.contains('lit')).toBe(true);
+		evBtn(2).click();
+		vi.advanceTimersByTime(320);
+		expect(picks).toEqual([3]);
+		expect(preloadFloor).toHaveBeenCalledTimes(1);
+	});
+
+	test('3F で開くと屋上にフォーカスが移り、1F に直接戻れる', async () => {
+		vi.useFakeTimers();
+		state.floor = 3;
+		state.calm = true;
+		mount();
+		await openPanel();
+		frames(400);
+		vi.advanceTimersByTime(0);
+		expect(window.document.activeElement).toBe(evBtn(3));
+		const lamp = () => panel().querySelector('.ev-dial-num[data-lit="true"]')?.textContent;
+		expect(lamp()).toBe('3');
+		evBtn(1).click();
+		await nextTick();
+		expect(lamp()).toBe('1');
+		expect(evBtn(3).getAttribute('aria-current')).toBe('true');
+		expect(panel().querySelector<SVGLineElement>('.ev-needle')?.style.transform).toBe('rotate(64deg)');
+		vi.advanceTimersByTime(320);
+		expect(picks).toEqual([1]);
+	});
+
+	test('いまの階のボタンだけ灯り（here・aria-current）、針はその階へ振れる', async () => {
 		mount();
 		await nextTick();
 		expect(evBtn(1).classList.contains('here')).toBe(true);
@@ -152,13 +198,18 @@ describe('階を移る操作盤（elevator-panel.js）', () => {
 		expect(evBtn(2).hasAttribute('aria-current')).toBe(false);
 		expect(evBtn(1).getAttribute('aria-label')).toBe('1F ラウンジ');
 		expect(evBtn(2).getAttribute('aria-label')).toBe('2F 書斎');
-		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(-50deg)');
+		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(-64deg)');
 		state.floor = 2;
 		await nextTick();
 		expect(evBtn(2).classList.contains('here')).toBe(true);
 		expect(evBtn(2).getAttribute('aria-current')).toBe('true');
 		expect(evBtn(1).hasAttribute('aria-current')).toBe(false);
-		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(50deg)');
+		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(0deg)');
+		state.floor = 3;
+		await nextTick();
+		expect(evBtn(2).hasAttribute('aria-current')).toBe(false);
+		expect(evBtn(3).getAttribute('aria-current')).toBe('true');
+		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(64deg)');
 	});
 
 	test('札を押すと左上の島の胴が操作盤になり、札そのものが × になる（aria-expanded="true"・「エレベーターを閉じる」）', async () => {
@@ -348,6 +399,7 @@ describe('階を移る操作盤（elevator-panel.js）', () => {
 		expect(panel().classList.contains('busy')).toBe(true);
 		expect(evBtn(1).getAttribute('aria-disabled')).toBe('true');
 		expect(evBtn(2).getAttribute('aria-disabled')).toBe('true');
+		expect(evBtn(3).getAttribute('aria-disabled')).toBe('true');
 		expect(msg().querySelector('i')!.className).toBe('ti ti-elevator');
 		expect(msg().querySelector('span')!.textContent).toBe('移動しています…');
 		// フォーカスは動かさない

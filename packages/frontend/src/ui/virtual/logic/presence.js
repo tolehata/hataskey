@@ -11,6 +11,17 @@ export class PresenceRoom {
 		this.seats = Array(seats).fill(null);
 	}
 
+	/** 同席者の一覧を反映する。残った人の席を動かさず、名前、画像、ミュートも更新する。 */
+	syncMembers(others) {
+		for (const user of this.seats) {
+			if (user && !others.some(p => p.id === user.id)) this.leave(user.id);
+		}
+		for (const user of others) {
+			const seat = this.join(user);
+			if (seat != null) this.seats[seat] = { ...user };
+		}
+	}
+
 	/** 空いている一番前の席に座らせる。満員なら null（別の火に入る） */
 	join(user) {
 		const already = this.seatOf(user.id);

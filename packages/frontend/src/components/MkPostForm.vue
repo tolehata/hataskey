@@ -2140,6 +2140,8 @@ defineExpose({
 	abortUploader: () => uploader.abortAll(),
 	canClose,
 	busy,
+	// UI V では入力部分とボタンを包むガラスの縁に、同じ公開範囲色を描く。
+	visibilityBorderStyle,
 });
 </script>
 

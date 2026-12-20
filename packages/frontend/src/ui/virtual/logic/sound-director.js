@@ -124,7 +124,7 @@ export class SoundDirector {
 
 	/**
 	 * @param {number} dtMs
-	 * @param {{ hour: number, jumpTo: number|null, month: number, weather: { kind: string, intensity: number, wind: { strength: number } }, stoke: number, ship: { active: boolean, progress: number, x: number }, floor?: 1|2 }} s
+	 * @param {{ hour: number, jumpTo: number|null, month: number, weather: { kind: string, intensity: number, wind: { strength: number } }, stoke: number, ship: { active: boolean, progress: number, x: number }, floor?: 1|2|3 }} s
 	 * @returns {{ loops: Record<string, number>, shots: Array<{ id: string, gain: number, pan: number }>, muffle: null | { hz: number } }}
 	 */
 	update(dtMs, s) {

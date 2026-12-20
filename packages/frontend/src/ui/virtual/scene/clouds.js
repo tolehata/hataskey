@@ -90,7 +90,8 @@ export function createClouds(scene, quality) {
 		const aH = dH.mul(fadeH).mul(above).mul(0.45);
 		return aL.add(aH.mul(float(1).sub(aL)));
 	})();
-	const mesh = new THREE.Mesh(new THREE.SphereGeometry(4800, 48, 24), mat);
+	// 雲の座標も視線と雲層の交点で決まるので、空の箱のすぐ内側で覆う。
+	const mesh = new THREE.Mesh(new THREE.BoxGeometry(8800, 8800, 8800), mat);
 	mesh.frustumCulled = false;
 	// 星・日・月・光のドームより後に描いて覆う
 	mesh.renderOrder = -3;

@@ -105,6 +105,7 @@ const emit = defineEmits<{
 }>();
 
 const T = computed(() => i18n.ts._hata._uiV.people);
+const garden = computed(() => props.floor === 3 ? i18n.ts._hata._uiV.hataria.people : null);
 
 const css = useCssModule();
 /** モジュールの class と、モックの素の class 名を一緒に */
@@ -119,10 +120,12 @@ const ROSTER_BOTTOM = 108;
 const PLACES = computed<Record<string, [string, string]>>(() => {
 	const p = T.value.places;
 	return {
-		fire: [p.fire, 'campfire'],
+		fire: garden.value ? [garden.value.here, 'plant-2'] : [p.fire, 'campfire'],
 		study: [p.study, 'books'],
 		lounge: [p.lounge, 'campfire'],
 		'other-fire': [p.otherFire, 'flame'],
+		roof: [p.roof, 'plant-2'],
+		'other-roof': [p.otherRoof, 'plant-2'],
 		hataskey: [p.hataskey, 'apps'],
 		upper: [p.upper, 'books'],
 		'other-study': [p.otherStudy, 'books'],
@@ -152,7 +155,7 @@ const chipFaces = computed(() => props.fire.slice(0, 3));
 const chipText = computed(() => (props.online == null ? '–' : String(props.online)));
 const peopleLabel = computed(() => i18n.tsx._hata._uiV.people.labelCounts({
 	online: props.online == null ? '–' : i18n.tsx._hata._uiV.people.count({ n: props.online }),
-	place: props.floor === 2 ? T.value.places.study : T.value.places.fire,
+	place: props.floor === 2 ? T.value.places.study : placeOf('fire')[0],
 	n: props.fire.length + 1,
 }));
 /** 開いている間は「一覧を閉じる」 */
@@ -161,7 +164,10 @@ const btnLabel = computed(() => (rosterOpen.value ? T.value.closeRoster : people
 // ── 一覧 ──
 // オンラインの人の「いる所」には Task 9 の upper・other-study も来る（online-roster.js の JSDoc の型は狭いので合わせる。R34）
 const onlineForRoster = computed<RosterPerson[]>(() => props.onlinePeople.map(p => ({ ...p, place: p.place as RosterPerson['place'] })));
-const sections = computed<Section[]>(() => rosterSections({ atFire: [...props.fire], online: onlineForRoster.value, me: props.me, floor: props.floor, titles: i18n.ts._hata._uiV.people.sections })
+const sections = computed<Section[]>(() => rosterSections({
+	atFire: [...props.fire], online: onlineForRoster.value, me: props.me, floor: props.floor,
+	titles: garden.value ? { ...T.value.sections, fire: garden.value.group } : T.value.sections,
+})
 	.map(sec => ({ id: sec.id, title: sec.title, rows: sec.rows.map(r => ({ person: r.person as VPerson, place: r.place as string, isMe: r.isMe })) })));
 
 /** 行を押した：その行の真ん中の下に、人の小さなカードを開いてもらう（モック people.js の openCard(…, { below: true })） */
@@ -234,7 +240,7 @@ watch(() => [props.fire, props.online, props.onlinePeople, props.floor, props.me
 }, { flush: 'post' });
 
 // お知らせの段が出た・しまわれた：一覧の下の端を合わせ直す
-watch(() => props.annHeight, refreshRoster);
+watch([() => props.annHeight, garden], refreshRoster, { flush: 'post' });
 
 /** 外を押したら縮む（人のカードの上は外に数えない）。フォーカスは押した先に任せる */
 function onPointerDownOutside(e: PointerEvent) {

@@ -128,6 +128,11 @@ let top = 0;
 let rightLeft = Infinity;
 let rightBottom = 0;
 let drawn = '';
+let lastBody = { bodyW: 0, bodyH: 0 };
+
+function geometry() {
+	return islandGeom({ capW, capH, bodyW: lastBody.bodyW, bodyH: lastBody.bodyH, neck: target?.neck ?? 0 });
+}
 
 function measure() {
 	const row = chrome?.row.value;
@@ -135,6 +140,7 @@ function measure() {
 	const cluster = chrome?.cluster.value;
 	if (!row || !cap || !cluster) return;
 	const r = row.getBoundingClientRect();
+	const changed = capW !== r.width + EDGE * 2 || capH !== r.height + EDGE * 2;
 	capW = r.width + EDGE * 2;
 	capH = r.height + EDGE * 2;
 	const cr = cap.getBoundingClientRect();
@@ -143,7 +149,8 @@ function measure() {
 	const rr = cluster.getBoundingClientRect();
 	rightLeft = rr.width > 0 ? rr.left - CAP_PAD : Infinity;
 	rightBottom = rr.bottom + CAP_PAD;
-	drawn = '';
+	// 3Dの更新を間引いていても、頭の大きさだけはボタンと同時に変える。胴の開閉は進めない。
+	if (changed && r.width > 0) draw(geometry());
 }
 
 const motion = createIslandMotion();
@@ -193,7 +200,8 @@ function update(dtMs: number) {
 	}
 	const open = !!kind;
 	const s = motion.step(dtMs, { open, capW, bodyW: target ? target.bodyW : capW, bodyH: open ? t.bodyH : 0, calm: props.calm });
-	const g = islandGeom({ capW, capH, bodyW: s.bodyW, bodyH: s.bodyH, neck: target ? target.neck : 0 });
+	lastBody = s;
+	const g = geometry();
 	draw(g);
 	// 中身は島が中身の幅へ広がるにつれて現れる（4 割まで広がってから）。広がらないときは高さで
 	let rv = 0;
@@ -277,7 +285,7 @@ onBeforeUnmount(() => {
 
 <style lang="scss" module>
 /* 左上の島のガラス（モック 210 行の :is(.ni-glass, .li-glass) の .li-glass の分と、728 行） */
-.li-glass { background: linear-gradient(170deg, rgba(255,255,255,calc(.13 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 46%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.3); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+.li-glass { background: linear-gradient(170deg, rgba(255,255,255,calc(.13 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 46%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.3); -webkit-backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5); backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5); }
 /* 縁の影（モック 218 行の .ni-shadow。左の島の SVG も同じ class で描く） */
 .ni-shadow { fill: rgba(0,0,0,.4); }
 /* 箱は透明で押せず、大きさは島が書く。ガラス（.li-glass）と胴（.li-body）は輪郭で切り、縁と影は SVG（.li-edge）。

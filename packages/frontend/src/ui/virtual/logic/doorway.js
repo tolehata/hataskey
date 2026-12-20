@@ -33,7 +33,7 @@ const smoothstep = (e0, e1, x) => {
 
 /**
  * @param {{ aspect: number }} p 画面の横 ÷ 縦
- * @returns {{ doorW: number, doorH: number, lintelH: number, wallAbove: number, floorBelow: number, latticeCols: number, latticeRows: number, rays: number }}
+ * @returns {{ doorW: number, doorH: number, lintelH: number, dialR: number, dialDrop: number, wallAbove: number, floorBelow: number, latticeCols: number, latticeRows: number, rays: number }}
  *   rays は扉 1 枚の日輪の線の数
  */
 export function doorwayFit({ aspect }) {
@@ -54,6 +54,9 @@ export function doorwayFit({ aspect }) {
 		doorW: 1,
 		doorH,
 		lintelH,
+		// 縦長では中央の文字盤だけを扉の側へ張り出す。上の札・起動の進みの弧と重ねない。
+		dialR: lintelH * 0.6 + 0.09 * portrait,
+		dialDrop: lintelH * 0.83 + 0.09 * portrait,
 		wallAbove: spare * wallShare,
 		floorBelow: spare * (1 - wallShare),
 		latticeCols: LATTICE_COLS,

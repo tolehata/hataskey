@@ -12,7 +12,7 @@ export type StoredUi = 'simple' | 'hataskey3' | 'code' | 'virtual' | 'default' |
 export function switchUi(next: StoredUi, current: string | null): void {
 	miLocalStorage.setItem('ui', next);
 	miLocalStorage.setItem('ui_setup_completed', 'true');
-	// UI V は焚き火から始める（今の住所のまま開くと、その画面を臨時のページで開いた状態から始まるため。設計 6.5.6）
+	// UI V は選んだ階の景色から始める（今の住所のまま開くと、その画面を臨時のページで開いた状態から始まるため。設計 6.5.6）
 	// 一時指定のまま再読み込みすると、保存した UI よりも URL の指定が優先される。
 	if (next === 'hataskey3' || next === 'virtual' || next === 'code' || current === 'code' || new URLSearchParams(window.location.search).has('ui')) window.location.assign('/');
 	else window.location.reload();

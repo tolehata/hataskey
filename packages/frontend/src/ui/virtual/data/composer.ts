@@ -93,7 +93,7 @@ export function useComposer(o: {
 
 	function onPosted({ note, reply }: VPosted) {
 		if (!note) return;
-		if (!reply && o.floor.value === 1 && note.userId === o.meId) {
+		if (!reply && o.floor.value !== 2 && note.userId === o.meId) {
 			const text = capsuleTextOf(note);
 			if (text) {
 				o.capsuleNotes?.put(note);

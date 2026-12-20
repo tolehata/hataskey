@@ -55,6 +55,7 @@ test('there are the thirteen loops the director expects', () => {
 
 test('long loops run 90 seconds plus the 3-second overlap', () => {
 	for (const s of SOUNDS.filter(x => x.kind === 'loop' && !(x.id in SHORT_SOURCES))) {
+		assert.ok(s.loopSec != null, s.id);
 		assert.ok(Math.abs(s.loopSec - 90) <= 0.1, `${s.id} loopSec ${s.loopSec}`);
 		assert.ok(Math.abs(s.durationSec - 93) <= 0.2, `${s.id} durationSec ${s.durationSec}`);
 	}
@@ -63,6 +64,7 @@ test('long loops run 90 seconds plus the 3-second overlap', () => {
 test('loops from short recordings keep the whole recording and loop 3 seconds early', () => {
 	for (const [id, length] of Object.entries(SHORT_SOURCES)) {
 		const s = SOUNDS.find(x => x.id === id);
+		assert.ok(s && s.loopSec != null, id);
 		assert.ok(Math.abs(s.durationSec - length) <= 0.3, `${id} durationSec ${s.durationSec}`);
 		assert.ok(Math.abs(s.loopSec - (s.durationSec - 3)) <= 0.01, `${id} loopSec ${s.loopSec}`);
 	}

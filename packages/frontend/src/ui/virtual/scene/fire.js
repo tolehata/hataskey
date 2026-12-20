@@ -4,23 +4,24 @@
  */
 
 // 焚き火。コルテン鋼の鉢、割った薪（樹皮・焦げ・赤く息づく割れ目）、熾火の山、
-// 揺らぎを重ねた HDR の炎（芯は白く、根元はわずかに青）、うっすらとした煙、立ちのぼる火の粉、
+// 揺らぎを重ねた HDR の炎（芯は金色に、根元はわずかに青）、うっすらとした煙、立ちのぼる火の粉、
 // ときどき薪がはぜて飛ぶ火の粉。火全体の明るさの揺れは ±10% 以内・2Hz 以下にして、目が疲れないようにする。
 
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { surfaceField } from './surface-field.js';
 import { flicker } from '../logic/flicker.js';
 import { SparkBursts } from '../logic/spark-bursts.js';
 import { createRng } from '../logic/rng.js';
 import {
-	Fn, uniform, uniformArray, vec2, vec3, vec4, float, mix, smoothstep, abs, pow, uv, time, exp, atan, max, min,
-	mx_fractal_noise_float, mx_fractal_noise_vec3, mx_noise_float, mx_worley_noise_vec2,
+	Fn, uniform, uniformArray, vec2, vec3, vec4, float, mix, smoothstep, abs, pow, uv, time, exp, atan, max,
+	texture, positionGeometry,
 	positionWorld, normalWorld, color, instanceIndex, hash, fract, sin, cos, length, clamp, step, attribute, cameraViewMatrix,
 } from 'three/tsl';
 
 export const FIRE_POS = new THREE.Vector3(0, 0, -0.6);
 const EMBERS = 70;
-const SMOKE = 18;
+const SMOKE = 12;
 const BURST_SLOTS = 4;
 const SPARKS_PER_BURST = 36;
 
@@ -28,18 +29,31 @@ const SPARKS_PER_BURST = 36;
 const EMBER_HOT = vec3(1.0, 0.82, 0.5);
 const EMBER_COOL = vec3(1.0, 0.28, 0.05);
 
-/** 温度（0〜1）から、炎の HDR の色を返す。赤 → 橙 → 黄 → 白 */
+/** 透明な舌の重なりを含めた色温度。黄色い芯にも階調を残し、先端は赤銅色に消える。 */
 const fireRamp = Fn(([t]) => {
-	const c = mix(vec3(0.5, 0.05, 0.01), vec3(1.0, 0.2, 0.025).mul(1.2), smoothstep(0.0, 0.3, t)).toVar();
-	c.assign(mix(c, vec3(1.0, 0.42, 0.07).mul(2.0), smoothstep(0.25, 0.6, t)));
-	c.assign(mix(c, vec3(1.0, 0.7, 0.3).mul(3.2), smoothstep(0.55, 0.85, t)));
-	c.assign(mix(c, vec3(1.0, 0.9, 0.72).mul(4.6), smoothstep(0.82, 1.0, t)));
-	return c;
+	const ember = mix(vec3(0.31, 0.015, 0.002), vec3(1.08, 0.107, 0.012), smoothstep(0.0, 0.32, t));
+	const copper = mix(ember, vec3(1.93, 0.424, 0.026), smoothstep(0.26, 0.62, t));
+	const gold = mix(copper, vec3(2.57, 0.925, 0.092), smoothstep(0.54, 0.86, t));
+	return mix(gold, vec3(2.98, 1.69, 0.31), smoothstep(0.82, 1, t));
 });
 
-/** 揺れる炎の板の材質。uv の下が根元、上が先。 */
-function makeFlameMaterial(seed, uWind, uStoke, uGlow, uFlicker, uDay) {
-	const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+// 風と上昇流で先がほどける炎。同じ板の中で根元と先端の流速を変える。
+function makeFlameMaterial(uFacing, uWind, uStoke, uGlow, uFlicker, uDay, uNow) {
+	const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+	const shape = attribute('aFlame', 'vec2');
+	const seed = shape.x, phase = shape.y;
+	const center = attribute('aOrigin', 'vec2');
+	const height = uv().y;
+	const tilt = height.mul(height);
+	const flutter = sin(uNow.mul(1.3).add(phase)).mul(0.051).add(sin(uNow.mul(0.7).add(phase.mul(2))).mul(0.048));
+	const lift = positionGeometry.y.mul(flutter.add(1));
+	const curl = sin(phase.add(uNow.mul(3.15)).sub(height.mul(6.3)));
+	const x = positionGeometry.x.add(sin(phase.add(uNow.mul(2.74))).mul(tilt).mul(0.046)).add(curl.mul(height).mul(0.037));
+	const lean = tilt.mul(lift).mul(0.57);
+	// 炎の根元は薪に巻き付く。中央の稜線を手前へ膨らませて、薪の陰から途中で現れる層を作る。
+	const depth = positionGeometry.z.mul(float(1).sub(height)).mul(curl.mul(0.28).add(0.87));
+	m.positionNode = vec3(center.x.add(uFacing.x.mul(x)).add(uFacing.y.mul(depth)).add(uWind.x.mul(lean)), lift,
+		center.y.sub(uFacing.y.mul(x)).add(uFacing.x.mul(depth)).add(uWind.y.mul(lean)));
 	// 前もって色に不透明度を掛けておく合成：夜は光を足すように、昼は形が見えるように
 	m.blending = THREE.CustomBlending;
 	m.blendSrc = THREE.OneFactor;
@@ -50,40 +64,48 @@ function makeFlameMaterial(seed, uWind, uStoke, uGlow, uFlicker, uDay) {
 	const density = Fn(() => {
 		const u = uv();
 		const y = u.y;
-		// 風で先が流れる
-		const x = u.x.sub(0.5).mul(2).sub(uWind.x.mul(y.mul(y)).mul(1.4));
-		const t = time.add(seed * 17.0);
-		const p = vec3(x.mul(1.5), y.mul(2.3).sub(t.mul(1.9)), t.mul(0.18).add(seed));
-		// 揺らぎで揺らぎをゆがめると、炎らしい舌の形になる
-		const q = mx_fractal_noise_vec3(p.mul(0.7), 2, 2.0, 0.5);
-		const n = mx_fractal_noise_float(p.add(q.mul(0.75)), 4, 2.0, 0.5);
-		const halfW = mix(float(0.82), float(0.05), pow(y, 0.72)).mul(n.mul(0.18).add(1));
-		const dx = abs(x.add(n.mul(0.26).mul(y.add(0.12))));
-		const body = float(1).sub(smoothstep(halfW.mul(0.25), halfW, dx));
-		const tip = float(1).sub(smoothstep(0.3, 1.0, y.add(n.mul(0.38)).sub(uStoke.mul(0.08))));
-		const base = smoothstep(0.0, 0.07, y);
-		return clamp(body.mul(tip).mul(base).mul(n.mul(0.35).add(0.95)), 0, 1);
+		// 乱流の速度差で渦を引き伸ばす。高い位置では舌が二股に離れ、細く消える。
+		const x = u.x.sub(0.5).mul(2);
+		const t = uNow.mul(1.03).add(seed.mul(7.31));
+		const travel = y.mul(float(1).sub(y.mul(0.24)));
+		const cell = texture(surfaceField(), vec2(x.mul(0.117).add(seed), travel.mul(0.49).sub(t.mul(0.273))));
+		const wake = vec2(x.mul(0.219), travel.mul(0.879).sub(t.mul(0.516))).add(cell.rg.sub(0.5).mul(0.122)).add(seed);
+		const fine = texture(surfaceField(), wake);
+		const n = cell.r.sub(0.5).mul(1.33).add(fine.r.sub(0.5).mul(0.71));
+		const halfW = mix(float(0.84), float(0.047), pow(y, 0.79)).mul(n.mul(0.173).add(1));
+		const dx = abs(x.add(n.mul(0.36).mul(y.add(0.128))));
+		const body = float(1).sub(smoothstep(halfW.mul(0.19), halfW, dx));
+		const tip = float(1).sub(smoothstep(0.29, 1.01, y.add(n.mul(0.32)).sub(uStoke.mul(0.08))));
+		const fissure = smoothstep(0.16, 0.49, fine.r.add(cell.g.mul(0.16)));
+		const trail = smoothstep(0.14, 0.52, fine.g.add(cell.r.mul(0.21)));
+		const split = fissure.mul(trail.mul(0.73).add(0.27));
+		const veil = mix(float(1), split, smoothstep(0.13, 0.86, y)).mul(float(1).sub(smoothstep(0.89, 1, y)));
+		const base = smoothstep(0.0, 0.079, y);
+		// 二次燃焼の薄い膜が、主炎の脇で空気を巻き込みながらほどける。
+		const band = abs(dx.sub(halfW.mul(0.61)).add(n.mul(0.118)));
+		const curl = float(1).sub(smoothstep(0.008, 0.14, band)).mul(trail).mul(smoothstep(0.06, 0.29, y));
+		return clamp(body.add(curl.mul(0.217)).mul(tip).mul(base).mul(veil).mul(n.mul(0.29).add(0.935)).mul(fine.g.mul(0.23).add(0.895)), 0, 1);
 	});
 	const d = density();
 	const shade = Fn(() => {
 		const y = uv().y;
-		// 芯（根元のまん中）だけが白く、外と先は赤い
-		const temp = pow(d, 1.6).mul(float(1.15).sub(y.mul(0.75)));
+		// 根元の芯から外縁へ、橙色の濃さを変える
+		const temp = pow(d, 1.7).mul(float(1.09).sub(y.mul(0.57)));
 		const c = fireRamp(clamp(temp, 0, 1)).toVar();
 		// 根元のわずかな青
 		const blue = smoothstep(0.13, 0.0, y).mul(smoothstep(0.25, 0.7, d));
-		c.assign(mix(c, vec3(0.22, 0.42, 1.0).mul(2.2), blue.mul(0.55)));
+		c.assign(mix(c, vec3(0.39, 0.48, 1.26), blue.mul(0.51)));
 		return c.mul(uGlow.mul(0.35).add(0.65)).mul(uFlicker);
 	})();
-	const alpha = smoothstep(0.04, 0.4, d);
-	m.colorNode = shade.mul(alpha).mul(0.62);
+	const alpha = smoothstep(0.016, 0.612, d);
+	m.colorNode = shade.mul(alpha).mul(0.565);
 	// 明るい空の前では、もう少し不透明にして炎の形を残す
-	m.opacityNode = alpha.mul(mix(float(0.36), float(0.72), uDay));
+	m.opacityNode = alpha.mul(mix(float(0.536), float(0.755), uDay));
 	return m;
 }
 
 /** 薪 1 本の形。割った薪は扇形、丸太は円。樹皮か割れ面か木口かを頂点ごとに持たせる。 */
-function makeLogGeometry(rng, { split, radius, length, seed }) {
+function makeLogGeometry(rng, { split, radius, length, seed, stored = false }) {
 	const shape = new THREE.Shape();
 	const pts = [];
 	if (split) {
@@ -106,14 +128,15 @@ function makeLogGeometry(rng, { split, radius, length, seed }) {
 			pts.push(new THREE.Vector2(Math.cos(a1) * r + jag(), Math.sin(a1) * r + jag()));
 		}
 	} else {
-		for (let i = 0; i < 18; i++) {
-			const a = (i / 18) * Math.PI * 2;
+		const count = stored ? 13 : 18;
+		for (let i = 0; i < count; i++) {
+			const a = (i / count) * Math.PI * 2;
 			const r = radius * (1 + (rng() - 0.5) * 0.1);
 			pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
 		}
 	}
 	shape.setFromPoints(pts);
-	const geo = new THREE.ExtrudeGeometry(shape, { depth: length, steps: 1, bevelEnabled: true, bevelSize: radius * 0.06, bevelThickness: radius * 0.08, bevelSegments: 1, curveSegments: 4 });
+	const geo = new THREE.ExtrudeGeometry(shape, { depth: length, steps: 1, bevelEnabled: !stored, bevelSize: radius * 0.06, bevelThickness: radius * 0.08, bevelSegments: 1, curveSegments: 4 });
 	geo.computeVertexNormals();
 	const pos = geo.attributes.position;
 	const nrm = geo.attributes.normal;
@@ -180,7 +203,7 @@ export function createFire(scene, quality) {
 		[0.52, 0.366], [0.455, 0.29], [0.37, 0.21], [0.27, 0.16], [0.0, 0.14],
 	];
 	const INNER_FROM = 11;
-	const bowlGeo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 72);
+	const bowlGeo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 52);
 	{
 		const count = bowlGeo.attributes.position.count;
 		const inner = new Float32Array(count);
@@ -189,25 +212,22 @@ export function createFire(scene, quality) {
 	}
 	const bowlMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0.3 });
 	const aInner = attribute('aInner', 'float');
+	// 縁は使うほど地金が現れ、流れ落ちた雨が外側の酸化皮膜に筋を残す。
+	const scale = texture(surfaceField(), uv().mul(vec2(4, 0.577)));
+	const oxide = texture(surfaceField(), uv().mul(vec2(9, 1.83)));
+	const rolled = smoothstep(0.36, 0.389, positionWorld.y).mul(float(1).sub(aInner));
 	bowlMat.colorNode = Fn(() => {
-		const p = positionWorld;
-		const n1 = mx_noise_float(p.mul(9)).mul(0.5).add(0.5);
-		const n2 = mx_noise_float(p.mul(38)).mul(0.5).add(0.5);
-		// 雨の筋のような縦の濃淡
-		const streak = mx_noise_float(vec3(p.x.mul(34), p.y.mul(2.5), p.z.mul(34))).mul(0.5).add(0.5);
-		const rust = mix(color('#4a2414'), color('#8e4a26'), n1).toVar();
-		rust.assign(mix(rust, color('#b0612f'), smoothstep(0.62, 0.9, n2).mul(0.6)));
-		rust.mulAssign(mix(float(0.62), float(1.05), streak));
-		const soot = mix(color('#0e0b0a'), color('#2a1c16'), n2.mul(0.6));
-		return mix(rust, soot, aInner);
+		const rust = mix(color('#371f18'), color('#8b4b2a'), scale.r.mul(0.75).add(oxide.g.mul(0.28)));
+		const flake = smoothstep(0.53, 0.84, scale.g.add(oxide.a.mul(0.22)));
+		const steel = mix(rust, color('#a4653a'), flake.mul(0.49)).mul(oxide.b.mul(0.31).add(0.84));
+		const rim = mix(steel, color('#b18c68'), rolled.mul(oxide.g.mul(0.4).add(0.22)));
+		return mix(rim, mix(color('#100d0c'), color('#332219'), oxide.g), aInner);
 	})();
-	bowlMat.roughnessNode = mix(float(0.82), float(0.95), aInner);
+	bowlMat.roughnessNode = mix(scale.r.mul(0.19).add(0.64), 0.94, aInner).sub(rolled.mul(0.39));
 	bowlMat.emissiveNode = Fn(() => {
-		// 内側の下の方は、熾火の熱で赤く光る
-		const y = positionWorld.y;
-		const heat = smoothstep(0.3, 0.15, y).mul(aInner);
-		const n = mx_noise_float(positionWorld.mul(20).add(vec3(0, time.mul(0.2), 0))).mul(0.5).add(0.5);
-		return vec3(1.0, 0.28, 0.06).mul(heat.mul(n.mul(0.8).add(0.4)).mul(1.4)).mul(uGlow.mul(0.6).add(0.4)).mul(uFlicker);
+		const heat = float(1).sub(smoothstep(0.153, 0.346, positionWorld.y)).mul(aInner);
+		const glow = heat.mul(scale.g.add(0.148)).add(rolled.mul(0.083));
+		return vec3(1.0, 0.266, 0.058).mul(glow).mul(uGlow.mul(0.75).add(0.25)).mul(uFlicker);
 	})();
 	const bowl = new THREE.Mesh(bowlGeo, bowlMat);
 	bowl.castShadow = true;
@@ -215,9 +235,24 @@ export function createFire(scene, quality) {
 	root.add(bowl);
 	// 鉢の足（低い輪）
 	const footMat = new THREE.MeshStandardNodeMaterial({ color: '#1a1512', roughness: 0.7, metalness: 0.5 });
-	const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.085, 48, 1, true), footMat);
-	foot.position.y = 0.0425;
+	const footProfile = [[0.274,0.02],[0.274,0.037],[0.261,0.044],[0.217,0.048],[0.204,0.087],[0.232,0.094]];
+	const ironwork = [new THREE.LatheGeometry(footProfile.map(([r, y]) => new THREE.Vector2(r, y)), 32)];
+	// 炉脚と同じ黒皮鉄。両端は曲げたフラットバーで薪を受ける。
+	const rack = new THREE.Matrix4().makeRotationY(-0.274).setPosition(-0.974, 0, 1.227);
+	const bar = (w, h, d, x, y, z) => ironwork.push(new THREE.BoxGeometry(w, h, d).translate(x,y,z).applyMatrix4(rack));
+	for (const x of [-0.273, 0.273]) {
+		for (const z of [-0.148, 0.148]) bar(0.024, 0.067, 0.036, x, 0.034, z);
+		bar(0.036, 0.019, 0.416, x, 0.071, 0);
+		for (const z of [-0.199, 0.199]) bar(0.036, 0.27, 0.018, x, 0.203, z);
+	}
+	for (const z of [-0.199, 0.199]) {
+		bar(0.601, 0.016, 0.017, 0, 0.083, z);
+		bar(0.626, 0.017, 0.025, 0, 0.337, z);
+	}
+	const foot = new THREE.Mesh(mergeGeometries(ironwork), footMat);
+	foot.name = 'campfire / ironwork';
 	foot.castShadow = true;
+	foot.receiveShadow = true;
 	root.add(foot);
 
 	// ── 薪：テントのように立てかけた割り薪と、下に寝かせた丸太 ──
@@ -238,47 +273,58 @@ export function createFire(scene, quality) {
 		const g = makeLogGeometry(rng, { split: false, radius: 0.05, length: from.distanceTo(to), seed: rng() });
 		logGeos.push(placeAlong(g, from, to, rng() * 6));
 	}
+	// 予備薪。木口は微妙に揃えず、灰や熱を被らない材として同じ描画に含める。
+	const dry = createRng(85121);
+	for (const [y,z,r] of [[0.142, -0.124, 0.061], [0.147, 0, 0.065], [0.146, 0.125, 0.063],
+		[0.251, -0.069, 0.068], [0.256, 0.065, 0.065], [0.365, 0.012, 0.061]]) {
+		const from = new THREE.Vector3(-0.32 - dry()*0.059, y, z).applyMatrix4(rack);
+		const to = new THREE.Vector3(0.309 + dry()*0.083, y+0.013*dry(), z+0.017*(dry()-0.5)).applyMatrix4(rack);
+		const g = makeLogGeometry(dry, { split: false, radius: r, length: from.distanceTo(to), seed: dry(), stored: true });
+		logGeos.push(placeAlong(g, from, to, dry()*6));
+	}
 	const logs = new THREE.Mesh(mergeGeometries(logGeos), (() => {
 		const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
 		const aBark = attribute('aBark', 'float');
 		const aEnd = attribute('aEnd', 'float');
 		const aLp = attribute('aLp', 'vec3');
 		const aSeed = attribute('aSeed', 'float');
-		// 焦げの量：低いところほど焦げる。上の端は木の色が残る
-		const charAmt = Fn(() => {
-			const h = positionWorld.y;
-			const n = mx_noise_float(aLp.mul(14).add(aSeed.mul(40))).mul(0.5).add(0.5);
-			return clamp(smoothstep(0.62, 0.3, h).add(n.mul(0.5)).sub(0.2), 0, 1);
-		})();
-		const crack = Fn(() => {
-			// 炭の亀甲模様（ワニ皮のような割れ）
-			const w = mx_worley_noise_vec2(aLp.mul(vec3(46, 46, 16)).add(aSeed.mul(13)));
-			return float(1).sub(smoothstep(0.0, 0.035, w.y.sub(w.x)));
-		})();
+		// 割れは木口から縦に伸びる。異なる二方向の繊維を合成し、円周に継ぎ目を残さない。
+		const fibres = texture(surfaceField(), vec2(aLp.x.add(aLp.y.mul(0.61)).mul(6.7), aLp.z.mul(0.87)).add(aSeed));
+		const cells = texture(surfaceField(), vec2(aLp.y.sub(aLp.x.mul(0.86)).mul(3.52), aLp.z.mul(1.456)).add(aSeed));
+		const endGrain = texture(surfaceField(), aLp.xy.mul(4.2).add(aSeed));
+		const fuel = float(1).sub(smoothstep(0.44, 0.57, length(positionWorld.xz.sub(vec2(FIRE_POS.x, FIRE_POS.z)))));
+		const woodHeat = float(1).sub(smoothstep(0.291, 0.645, positionWorld.y));
+		const charAmt = clamp(woodHeat.add(cells.r.mul(0.58)).sub(0.183), 0, 1).mul(fuel);
+		const crack = max(cells.a, mix(fibres.a.mul(0.68), endGrain.a, aEnd));
 		m.colorNode = Fn(() => {
-			const ridge = mx_noise_float(vec3(aLp.x.mul(55), aLp.y.mul(55), aLp.z.mul(7))).mul(0.5).add(0.5);
-			const barkC = mix(color('#1f1510'), color('#4d3828'), ridge);
-			const grain = sin(aLp.z.mul(4).add(mx_noise_float(aLp.mul(vec3(30, 30, 3))).mul(3)).add(length(aLp.xy).mul(140))).mul(0.5).add(0.5);
-			const woodC = mix(color('#8c6644'), color('#c49a6c'), grain.mul(0.6).add(0.2));
-			const rings = fract(length(aLp.xy).mul(90).add(mx_noise_float(aLp.mul(30)).mul(0.6)));
-			const endC = mix(color('#4a3220'), color('#7a5838'), smoothstep(0.2, 0.5, rings).mul(smoothstep(0.9, 0.6, rings)));
+			const ridge = fibres.r.mul(0.57).add(fibres.g.mul(0.43));
+			const barkC = mix(color('#1e1410'), color('#614734'), ridge).mul(float(1).sub(fibres.a.mul(0.53)));
+			const grain = sin(length(aLp.xy).mul(244).add(fibres.r.mul(3.61))).mul(0.18).add(fibres.g.mul(0.51)).add(0.26);
+			const woodC = mix(color('#7d5436'), color('#d1ac7c'), grain);
+			const rings = fract(length(aLp.xy).mul(93).add(endGrain.r.mul(0.54)));
+			const endC = mix(color('#885638'), color('#c9945c'), smoothstep(0.084, 0.732, rings)).mul(float(1).sub(endGrain.a.mul(0.314)));
 			const base = mix(mix(woodC, barkC, aBark), endC, aEnd).toVar();
 			// 割れ目は深く暗い（光るのは熱いところだけ）
-			const charC = mix(color('#1c1816'), color('#060505'), crack);
+			const charC = mix(color('#292321'), color('#060403'), crack).mul(cells.g.mul(0.62).add(0.64));
 			base.assign(mix(base, charC, charAmt));
-			// 上を向いた焦げには白い灰
-			const ash = smoothstep(0.55, 0.95, normalWorld.y).mul(charAmt).mul(0.45);
-			return mix(base, color('#8f8984'), ash);
+			const up = smoothstep(0.07, 0.91, normalWorld.y);
+			const ash = smoothstep(0.59, 0.9, fibres.b.mul(0.41).add(cells.r.mul(0.44)).add(up.mul(0.31)));
+			// 炎は広がりのある光源。点光源に近い木口だけが白く焼けないよう距離減衰を補う。
+			const away = positionWorld.sub(vec3(FIRE_POS.x, 0.78, FIRE_POS.z));
+			const r2 = away.dot(away);
+			const spread = r2.div(r2.add(0.151));
+			const charred = mix(base, color('#b8ada3'), ash.mul(charAmt).mul(float(1).sub(crack)).mul(0.54));
+			return charred.mul(spread);
 		})();
 		m.roughnessNode = mix(float(0.9), float(0.98), charAmt);
 		m.emissiveNode = Fn(() => {
 			const h = positionWorld.y;
 			// 割れ目がゆっくり息をするように赤く光る
-			const breath = mx_noise_float(aLp.mul(11).add(vec3(0, time.mul(0.32), aSeed.mul(9)))).mul(0.5).add(0.5);
-			const low = smoothstep(0.55, 0.2, h);
-			const glow = crack.mul(charAmt).mul(pow(breath, 1.6)).mul(low.mul(0.85).add(0.15)).toVar();
+			const breath = sin(uNow.mul(1.43).add(aSeed.mul(35)).add(aLp.z.mul(12))).mul(0.178).add(cells.r.mul(0.51)).add(0.396);
+			const low = float(1).sub(smoothstep(0.215, 0.613, h));
+			const glow = crack.mul(charAmt).mul(breath).mul(low.mul(0.95).add(0.28)).toVar();
 			// 火の中の木口は芯まで赤い
-			glow.addAssign(aEnd.mul(low).mul(breath).mul(0.6));
+			glow.addAssign(aEnd.mul(low).mul(breath).mul(0.6).mul(fuel));
 			const t = clamp(glow.mul(uHeat), 0, 1);
 			const c = mix(vec3(0.7, 0.07, 0.01), vec3(1.0, 0.34, 0.05).mul(1.8), t);
 			return c.mul(t.mul(1.3)).mul(uGlow.mul(0.55).add(0.45)).mul(uFlicker);
@@ -295,7 +341,8 @@ export function createFire(scene, quality) {
 		const r = Math.sqrt(rng()) * 0.34;
 		const a = rng() * Math.PI * 2;
 		const s = THREE.MathUtils.lerp(0.022, 0.055, rng() * rng());
-		const g = new THREE.DodecahedronGeometry(s, 0);
+		// 小さな炭は8面、大きな炭は20面。位置・種・個数は同じ。
+		const g = s < 0.036 ? new THREE.OctahedronGeometry(s, 0) : new THREE.IcosahedronGeometry(s, 0);
 		g.scale(1 + rng() * 0.6, 0.55 + rng() * 0.3, 1 + rng() * 0.4);
 		g.rotateY(rng() * 6);
 		g.rotateX((rng() - 0.5) * 0.6);
@@ -307,19 +354,19 @@ export function createFire(scene, quality) {
 	}
 	const coalMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
 	const cSeed = attribute('aSeed', 'float');
+	const clinker = texture(surfaceField(), positionWorld.xz.mul(4.18).add(cSeed));
 	const coalHeat = Fn(() => {
 		const p = positionWorld;
 		const rr = length(p.xz.sub(vec2(FIRE_POS.x, FIRE_POS.z)));
-		const breath = mx_noise_float(p.mul(16).add(vec3(cSeed.mul(20), time.mul(0.28), 0))).mul(0.5).add(0.5);
-		const w = mx_worley_noise_vec2(p.mul(70));
-		const vein = float(1).sub(smoothstep(0.0, 0.12, w.y.sub(w.x)));
+		const breath = sin(time.mul(1.5).add(cSeed.mul(41))).mul(0.23).add(clinker.r.mul(0.45)).add(0.407);
+		const vein = clinker.a;
 		const center = smoothstep(0.36, 0.05, rr);
 		// 上を向いた面は灰をかぶって暗く、横や下の隙間ほど赤い
 		const under = smoothstep(0.9, 0.2, normalWorld.y);
 		return clamp(center.mul(breath).mul(vein.mul(0.7).add(under.mul(0.6))).mul(cSeed.mul(0.6).add(0.6)), 0, 1);
 	})();
 	coalMat.colorNode = Fn(() => {
-		const ash = smoothstep(0.5, 0.95, normalWorld.y).mul(mx_noise_float(positionWorld.mul(60)).mul(0.5).add(0.5));
+		const ash = smoothstep(0.5, 0.95, normalWorld.y).mul(clinker.g.mul(0.63).add(clinker.b.mul(0.44)));
 		return mix(color('#141110'), color('#7d7570'), ash.mul(0.7));
 	})();
 	coalMat.emissiveNode = Fn(() => {
@@ -330,9 +377,10 @@ export function createFire(scene, quality) {
 	coals.receiveShadow = true;
 	root.add(coals);
 	const ashMat = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
-	ashMat.colorNode = Fn(() => mix(color('#2a2523'), color('#6d6661'), mx_noise_float(positionWorld.mul(40)).mul(0.5).add(0.5)))();
+	const ashField = texture(surfaceField(), positionWorld.xz.mul(2.76));
+	ashMat.colorNode = mix(color('#282220'), color('#8e8275'), ashField.g);
 	ashMat.emissiveNode = Fn(() => {
-		const n = mx_noise_float(positionWorld.mul(24).add(vec3(0, time.mul(0.2), 0))).mul(0.5).add(0.5);
+		const n = ashField.r.mul(0.76).add(ashField.a.mul(0.27)).add(uFlicker.mul(0.141));
 		const rr = length(positionWorld.xz.sub(vec2(FIRE_POS.x, FIRE_POS.z)));
 		return vec3(1.0, 0.25, 0.04).mul(pow(n, 3).mul(smoothstep(0.38, 0.1, rr)).mul(2.0)).mul(uHeat).mul(uGlow.mul(0.5).add(0.5));
 	})();
@@ -354,19 +402,42 @@ export function createFire(scene, quality) {
 		{ seed: 13.7, w: 0.22, h: 0.36, x: 0.22, z: 0.09 },
 		{ seed: 2.3, w: 0.22, h: 0.4, x: -0.22, z: -0.06 },
 	];
-	const flameMeshes = flameDefs.map((def, i) => {
-		const geo = new THREE.PlaneGeometry(def.w, def.h);
-		geo.translate(0, def.h / 2, 0);
-		const mesh = new THREE.Mesh(geo, makeFlameMaterial(def.seed, uWind, uStoke, uGlow, uFlicker, uDay));
-		mesh.position.set(def.x, 0, def.z);
-		mesh.renderOrder = 20 + (i === 0 ? 1 : 0);
-		mesh.userData.phase = rng() * 10;
-		flames.add(mesh);
-		return mesh;
-	});
+	// 奥の舌から順に重ね、最後に大きな芯を描く。画質を変えても同じ頂点・素材を使う。
+	// 炎のない四隅は先細りの輪郭で切り、透明な画素を塗る面積も減らす。
+	const uFacing = uniform(new THREE.Vector2(1, 0));
+	const flameShape = new THREE.BufferGeometry();
+	const vertices = [], origins = [], params = [], coords = [], sheets = [];
+	const n = 6;
+	for (const def of flameDefs) {
+		const phase = rng() * 10, triangles = [];
+		for (let i = 0; i <= n; i++) {
+			const v = i / n;
+			const w = 0.492 - 0.174 * v + 0.018 * Math.cos(v * 5);
+			const j = vertices.length / 3;
+			for (const s of [-1, 0, 1]) {
+				vertices.push(s * w * def.w, v * def.h, s === 0 ? def.w * 0.178 : 0);
+				origins.push(def.x, def.z);
+				params.push(def.seed, phase);
+				coords.push(0.5 + s * w, v);
+			}
+			if (i) for (const k of [j, j + 1]) triangles.push(k - 3, k - 2, k, k, k - 2, k + 1);
+		}
+		sheets.push(triangles);
+	}
+	flameShape.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+	flameShape.setAttribute('uv', new THREE.Float32BufferAttribute(coords, 2));
+	flameShape.setAttribute('aFlame', new THREE.Float32BufferAttribute(params, 2));
+	flameShape.setAttribute('aOrigin', new THREE.Float32BufferAttribute(origins, 2));
+	flameShape.setIndex([2, 1, 0, 4, 6, 2, 1, 5, 3, 0].flatMap(id => sheets[id]));
+	flameShape.computeVertexNormals();
+	flameShape.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.55, 0), 1.32);
+	const flame = new THREE.Mesh(flameShape, makeFlameMaterial(uFacing, uWind, uStoke, uGlow, uFlicker, uDay, uNow));
+	flame.name = 'campfire / flames';
+	flame.renderOrder = 21;
+	flames.add(flame);
 	function applyFlameCount(q) {
-		const n = q.particles < 0.5 ? 3 : flameDefs.length;
-		flameMeshes.forEach((m, i) => { m.visible = i < n; });
+		const low = q.particles < 0.5;
+		flameShape.setDrawRange(low ? 0 : 3 * n * 12, (low ? 3 : flameDefs.length) * n * 12);
 	}
 	applyFlameCount(quality);
 
@@ -462,6 +533,8 @@ export function createFire(scene, quality) {
 		})();
 	}
 	const sparks = new THREE.Sprite(sparkMat);
+	sparks.name = 'campfire / burst';
+	sparks.visible = false;
 	sparks.count = BURST_SLOTS * SPARKS_PER_BURST;
 	sparks.frustumCulled = false;
 	sparks.renderOrder = 23;
@@ -480,15 +553,16 @@ export function createFire(scene, quality) {
 			float(1.0).add(phase.mul(1.5)),
 			cos(time.mul(0.3).add(s2.mul(20))).mul(0.2).mul(phase).add(uWind.y.mul(phase).mul(1.5)),
 		);
-		smokeMat.scaleNode = vec2(mix(0.35, 1.5, phase), mix(0.35, 1.5, phase));
+		smokeMat.scaleNode = vec2(mix(0.29, 1.19, phase), mix(0.35, 1.52, phase));
 		smokeMat.rotationNode = s1.mul(6.28).add(time.mul(0.1).mul(s2.sub(0.5)));
 		smokeMat.colorNode = mix(vec3(0.42, 0.28, 0.2).mul(uGlow.mul(0.8).add(0.2)), mix(vec3(0.16, 0.16, 0.18), vec3(0.62, 0.62, 0.64), uDay), smoothstep(0.0, 0.5, phase));
 		smokeMat.opacityNode = Fn(() => {
 			const p = uv().sub(0.5);
-			const wisps = mx_noise_float(vec3(p.mul(3.2), s1.mul(30).add(time.mul(0.15)))).mul(0.5).add(0.5);
+			const plume = texture(surfaceField(), p.mul(0.53).add(vec2(s1.mul(9), time.mul(-0.028))));
+			const wisps = smoothstep(0.031, 0.91, plume.r.mul(0.83).add(plume.g.mul(0.23)));
 			const disc = smoothstep(0.5, 0.05, length(p));
 			const fade = smoothstep(0.0, 0.2, phase).mul(float(1).sub(smoothstep(0.55, 1.0, phase)));
-			return disc.mul(wisps).mul(fade).mul(0.075);
+			return disc.mul(wisps).mul(fade).mul(0.106);
 		})();
 	}
 	const smoke = new THREE.Sprite(smokeMat);
@@ -528,6 +602,8 @@ export function createFire(scene, quality) {
 	const bursts = new SparkBursts({ rng: Math.random });
 	const camLocal = new THREE.Vector3();
 	let nowSec = 0;
+	let activeBursts = 0;
+	const expires = new Float64Array(BURST_SLOTS);
 	let lastStoke = 0;
 	let popFlash = 0;
 	let onPop = null;
@@ -535,8 +611,20 @@ export function createFire(scene, quality) {
 	function startBurst(b) {
 		const a = Math.random() * Math.PI * 2;
 		const r = Math.random() * 0.2;
-		burstA.array[b.slot].set(Math.cos(a) * r, 0.3 + Math.random() * 0.2, Math.sin(a) * r, nowSec);
-		burstB.array[b.slot].set(b.strength, b.seed, 0, 0);
+		// 生きている枠だけ先頭に置く。連続してはぜたときも、粒ごとの種と開始時刻を維持する。
+		let slot = activeBursts;
+		if (activeBursts < BURST_SLOTS) activeBursts++;
+		else {
+			slot = 0;
+			for (let i = 1; i < BURST_SLOTS; i++) {
+				if (burstA.array[i].w < burstA.array[slot].w) slot = i;
+			}
+		}
+		burstA.array[slot].set(Math.cos(a) * r, 0.3 + Math.random() * 0.2, Math.sin(a) * r, nowSec);
+		burstB.array[slot].set(b.strength, b.seed, 0, 0);
+		expires[slot] = nowSec + 1.5 * (b.strength * 0.5 + 0.6);
+		sparks.count = activeBursts * SPARKS_PER_BURST;
+		sparks.visible = true;
 		popFlash = Math.max(popFlash, 0.12 * b.strength);
 		onPop?.(b.strength);
 	}
@@ -574,17 +662,22 @@ export function createFire(scene, quality) {
 			light.color.copy(warmA).lerp(warmB, (f - 0.9) * 5);
 			flames.scale.set(1 + 0.12 * stoke, 1 + 0.35 * stoke, 1 + 0.12 * stoke);
 			halo.scale.setScalar(2.2 * (1 + 0.25 * stoke));
-			// 炎の板はいつもカメラの方を向ける（縦の軸だけで回す）。高さは板ごとにゆっくり違えて揺らす
+			// 全ての舌は同じ方角を向く。板ごとの揺れは頂点で求める。
 			if (ctx.camera) {
 				camLocal.copy(ctx.camera.position);
 				root.worldToLocal(camLocal);
-				const a = Math.atan2(camLocal.x, camLocal.z);
-				for (const m of flameMeshes) {
-					m.rotation.y = a;
-					const ph = m.userData.phase;
-					m.scale.y = 1 + Math.sin(ctx.timeSec * 1.3 + ph) * 0.05 + Math.sin(ctx.timeSec * 0.7 + ph * 2) * 0.04;
-				}
+				const d = Math.hypot(camLocal.x, camLocal.z);
+				if (d > 0.001) uFacing.value.set(camLocal.z / d, camLocal.x / d);
 			}
+			for (let i = activeBursts - 1; i >= 0; i--) {
+				if (nowSec < expires[i]) continue;
+				activeBursts--;
+				expires[i] = expires[activeBursts];
+				burstA.array[i].copy(burstA.array[activeBursts]);
+				burstB.array[i].copy(burstB.array[activeBursts]);
+			}
+			sparks.count = activeBursts * SPARKS_PER_BURST;
+			sparks.visible = activeBursts > 0;
 		},
 		setQuality(q) {
 			embers.count = Math.round(EMBERS * q.particles);

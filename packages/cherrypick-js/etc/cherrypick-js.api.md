@@ -1210,7 +1210,7 @@ export type Channels = {
         events: {
             room: (p: {
                 roomId: string;
-                floor: 1 | 2;
+                floor: 1 | 2 | 3;
                 members: UserLite[];
             }) => void;
             joined: (p: {
@@ -1226,7 +1226,7 @@ export type Channels = {
         };
         receives: {
             join: {
-                floor: 1 | 2;
+                floor: 1 | 2 | 3;
                 hidden: boolean;
             };
             wave: null;

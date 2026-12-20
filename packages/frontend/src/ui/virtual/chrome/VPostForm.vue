@@ -34,6 +34,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 		v-if="f.body"
 		:ref="el => setEl(formEls, f.key, el)"
 		:class="c('post-form', 'glass', f.closing && 'closing')"
+		:style="{ '--v-post-frame': postForms.get(f.key)?.visibilityBorderStyle?.boxShadow }"
 		role="dialog"
 		:aria-label="f.reply ? T.replyTitle : T.noteTitle"
 		data-swipe-ignore
@@ -64,7 +65,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, onMounted, shallowRef, useCssModule } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, shallowReactive, shallowRef, useCssModule } from 'vue';
 import { V_WORLD } from '../inject.js';
 import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
@@ -104,7 +105,7 @@ const c = (...names: Array<string | false | null | undefined>) => names.flatMap(
 
 const T = computed(() => i18n.ts._hata._uiV.postForm);
 const world = inject(V_WORLD, null);
-const formVars = darkBaseVars();
+const formVars = { ...darkBaseVars(), boxShadow: 'none' };
 const confirm = useLocalOnlyConfirm();
 
 const forms = shallowRef<Form[]>([]);
@@ -116,8 +117,9 @@ let seq = 0;
 
 const backEls = new Map<number, HTMLElement>();
 const formEls = new Map<number, HTMLElement>();
-/** 本物の投稿欄の口（defineExpose の busy） */
-const postForms = new Map<number, { busy?: boolean }>();
+// 閉じかけの投稿欄と次の投稿欄が同時にある間も、それぞれの公開範囲色を保つ。
+type PostFormHandle = InstanceType<typeof MkPostForm>;
+const postForms = shallowReactive(new Map<number, PostFormHandle>());
 
 function setEl(map: Map<number, HTMLElement>, key: number, el: Element | ComponentPublicInstance | null) {
 	if (el instanceof HTMLElement) map.set(key, el);
@@ -125,7 +127,7 @@ function setEl(map: Map<number, HTMLElement>, key: number, el: Element | Compone
 }
 
 function setForm(key: number, el: Element | ComponentPublicInstance | null) {
-	if (el != null && !(el instanceof Element)) postForms.set(key, el as { busy?: boolean });
+	if (el != null && !(el instanceof Element)) postForms.set(key, el as PostFormHandle);
 	else postForms.delete(key);
 }
 
@@ -265,7 +267,7 @@ defineExpose({
 <style lang="scss" module>
 @use '../glass/v-glass' as g;
 
-.glass { @include g.glass; }
+.glass { @include g.glass($post-form: true); }
 .glass-btn { @include g.glass-btn; }
 .icon-btn { @include g.icon-btn; }
 

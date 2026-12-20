@@ -14,9 +14,6 @@ import { ridgeClear } from '../logic/city-plan.js';
 // 見かけの大きさは元の 3000 m のときと同じになるように、板の大きさに SKY_K を掛ける
 const SKY_R = 4600;
 const SKY_K = SKY_R / 3000;
-// 空のドームの大きさ。景色を描いたあとに「見えている空の所だけ」塗るので、どの物よりも奥に置く
-// （海の板の角は約 4243 まで届く。カメラの奥行きの限りは 8000）。空の色は向きだけで決まるので、大きさで見た目は変わらない
-const DOME_R = 5000;
 const deg = d => d * Math.PI / 180;
 /** カメラがまだ無いときに稜線の隠れを見る目（1F の椅子） */
 const EYE_FALLBACK = Object.freeze({ x: 0, y: 1.55, z: 4 });
@@ -52,7 +49,9 @@ export function createSky(scene, quality) {
 		const moonGlow = pow(max(dot(dir, uMoonDir), 0), 180).mul(uMoonVis).mul(0.35);
 		return base.add(vec3(1.0, 0.86, 0.66).mul(sunGlow.add(sunWide))).add(vec3(0.85, 0.88, 1.0).mul(moonGlow));
 	})();
-	const sky = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 48, 24), skyMat);
+	// 空の色は画素ごとの向きで決まる。海の角 (4243m) より奥で
+	// 箱の隅 (7794m) まで遠端 8000m 以内に収める。
+	const sky = new THREE.Mesh(new THREE.BoxGeometry(9000, 9000, 9000), skyMat);
 	// 不透明な物の最後に描く。奥行きの判定で、物に隠れた所は計算しない（深さは書かない）
 	sky.renderOrder = 1000;
 	sky.frustumCulled = false;

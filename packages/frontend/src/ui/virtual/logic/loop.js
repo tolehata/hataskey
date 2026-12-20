@@ -20,6 +20,12 @@ export function clampDelta(dtMs) {
 	return Math.min(dtMs, 100);
 }
 
+// 手前の板で読む間だけ背景の 3D に上限を置く。スクロールはブラウザ側で動き続ける。
+// 0 は指定なし、低い上限を明示したときは超えない。
+export function backdropCap(fpsCap) {
+	return fpsCap > 0 && fpsCap <= 30 ? Math.min(fpsCap, 20) : 30;
+}
+
 /**
  * fps の上限に合わせて、どのコマを描くかを決める（画面の更新が 90・120・144Hz でも上限どおりに描く）。
  * 前のコマからの時間をためていき、上限の間隔ぶんたまったら描く。60Hz の倍数でない画面で
@@ -32,7 +38,9 @@ export class FramePacer {
 	}
 
 	shouldRender(nowMs, fpsCap) {
-		if (this._last == null) {
+		if (this._last == null || this._cap !== fpsCap) {
+			this._cap = fpsCap;
+			this._acc = 0;
 			this._last = nowMs;
 			return true;
 		}

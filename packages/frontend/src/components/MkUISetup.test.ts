@@ -29,7 +29,7 @@ vi.mock('@/i18n.js', () => ({ i18n: {
 		_hata: { _uiSetup: {
 			title: 'UIを切り替える', hint: '使いたいUIを選んで切り替え', standardDescription: 'HataskeyのデフォルトUIで、使う楽しさを追求します',
 			uiCDescription: 'C（Code）では、タイムラインを会話のように読みながら、操作の進み具合を確認できます。',
-			ui3Description: '美しさと利便性を追求、S(Special)な体験を', uiVDescription: '焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を',
+			ui3Description: '美しさと利便性を追求、S(Special)な体験を', uiVDescription: '空中庭園から街を眺めたり、焚き火を囲んだり。V(Virtual)な体験を',
 			otherUis: 'その他のUI', conflictNote: '競合する場合があります',
 			notRecommended: '非推奨', legacyDeck: '従来のデッキUI', deprecatedWarning: 'このUIは非推奨です。',
 			switchAction: '切り替える',
@@ -305,7 +305,7 @@ describe('UI切り替えモーダル', () => {
 		expect(code.textContent).toContain('C（Code）では、タイムライン');
 		const card = host.querySelector<HTMLButtonElement>('[data-ui="virtual"]')!;
 		expect(card.textContent).toContain('Hataskey UI V');
-		expect(card.textContent).toContain('焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を');
+		expect(card.textContent).toContain('空中庭園から街を眺めたり、焚き火を囲んだり。V(Virtual)な体験を');
 		expect(card.getAttribute('aria-pressed')).toBe('false');
 		card.click();
 		await settle();
@@ -320,7 +320,7 @@ describe('UI切り替えモーダル', () => {
 		await settle();
 		expect(state.storage.get('ui')).toBe('virtual');
 		expect(state.storage.get('ui_setup_completed')).toBe('true');
-		// 焚き火から始める（今いた住所で開くと、その画面を臨時のページで開いた状態から始まるため）
+		// 直前のページを重ねず、初回は屋上、次回からは前回いた階の景色を開く。
 		expect(assign).toHaveBeenCalledExactlyOnceWith('/');
 		expect(reload).not.toHaveBeenCalled();
 	});

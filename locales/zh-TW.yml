@@ -12425,7 +12425,7 @@ _hata:
     hint: "選擇要使用的介面"
     standardDescription: "Hataskey 的預設介面，追求使用的樂趣"
     ui3Description: "追求美感與便利，帶來 S（Special）般的體驗"
-    uiVDescription: "在圍著營火的陽台上度過，帶來 V（Virtual）般的體驗"
+    uiVDescription: "從空中花園俯瞰城市，或圍坐在營火旁，感受 V（Virtual）的魅力"
     otherUis: "其他介面"
     conflictNote: "可能與 Hataskey 的自訂功能衝突"
     switchAction: "切換"
@@ -12469,6 +12469,27 @@ _hata:
       title: "要切換到 Hataskey UI V 嗎？"
       body: "首次開啟時需要載入 3D 景色和聲音，所以要過一會兒才會顯示。這段期間即使畫面看起來像是卡住了，也請不要關閉，耐心等待。"
     sceneLabel: "有營火的陽台景色"
+    hataria:
+      name: "HATARIA"
+      garden: "空中花園"
+      sceneLabel: "HATARIA 空中花園的景色"
+      viewCity: "欣賞城市風光"
+      tourTip: "輕觸望遠鏡，就能悠閒地欣賞城市風光。"
+      home: "返回空中花園"
+      loadFailed: "無法載入 HATARIA，請再試一次。"
+      boot:
+        balcony: "正在建造空中花園"
+        city: "正在繪製軌道城市"
+        fire: "正在佈置池塘與座位"
+      people:
+        group: "同在這座花園的人"
+        here: "這座花園"
+      water:
+        label: "從水面浮起的貼文時間軸"
+        head: "從水面浮起的貼文"
+        nudge: "每次點選水面都會切換至下一個時間軸"
+        tipA: "點選水面即可切換"
+        tipB: "浮起的貼文所屬的時間軸"
     switchUi: "切換到其他 UI"
     boot:
       label: "正在載入 Hataskey UI V"
@@ -12506,6 +12527,7 @@ _hata:
     floors:
       lounge: "休息室"
       study: "書房"
+      rooftop: "屋頂 HATARIA"
     chrome:
       sideMenu: "側邊選單"
       floorMove: "換樓層（目前在 {floor}）"
@@ -12548,6 +12570,9 @@ _hata:
       hidden: "隱身度過"
       floating: "讓通知漂浮在空間中"
       hatakyu: "把旗酷放在營火旁"
+      roofTour: "屋頂漫遊"
+      tourAuto: "自動開始"
+      tourManual: "手動開始"
       olive: "樹的裝飾"
       oliveAuto: "隨季節變化"
       oliveOff: "不裝飾"
@@ -12609,6 +12634,8 @@ _hata:
         hataskey: "Hataskey"
         upper: "2F 書房"
         otherStudy: "其他閱覽室"
+        roof: "3F 屋頂 HATARIA"
+        otherRoof: "其他花園"
     elevator:
       label: "電梯"
       locked: "2F 書房受角色限制"
@@ -12903,6 +12930,7 @@ _hata:
       role: "可進入 2F 的角色：{state}"
       roleOn: "有"
       roleOff: "無"
+      goRoof: "前往 3F"
       goUpper: "前往 2F"
       goLounge: "前往 1F"
       locked: "沒有可進入 2F 的角色"

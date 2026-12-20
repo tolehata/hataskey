@@ -15,17 +15,17 @@ import { createBootProgress } from '../logic/boot-progress.js';
 import { createEmitter } from '../world-events.js';
 import VBootScreen from './VBootScreen.vue';
 import type { App } from 'vue';
-import type { VBootFrame, VEmitter, VWorldEvents } from '../world-types.js';
+import type { VBootFrame, VEmitter, VFloor, VWorldEvents } from '../world-types.js';
 
 let app: App | undefined;
 let host: HTMLElement;
 let events: VEmitter<VWorldEvents>;
 
-function mount(failure: { overDoors: boolean } | null = null, onDone?: () => void) {
+function mount(failure: { overDoors: boolean } | null = null, onDone?: () => void, floor: VFloor = 1) {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
 	events = createEmitter<VWorldEvents>();
-	app = createApp({ render: () => h(VBootScreen, { floor: 1, failure, onDone }) });
+	app = createApp({ render: () => h(VBootScreen, { floor, failure, onDone }) });
 	app.provide(V_WORLD, { events } as never);
 	app.mount(host);
 }
@@ -228,6 +228,24 @@ describe('VBootScreen：景色の順番が来る前', () => {
 });
 
 describe('VBootScreen：景色の bootFrame への受け渡し', () => {
+	test('3F HATARIA の起動案内と針は、1F に戻った場合も実際の階に従う', async () => {
+		mount(null, undefined, 3);
+		events.emit('bootStep', { step: 'fire' });
+		runWorld(32, () => ({ phase: 'building', floor: 3, light: 1, shown: 0.42 }));
+		await nextTick();
+		const needle = part<SVGLineElement>('bd-needle');
+		const angle = () => Number(needle.getAttribute('x2')) - Number(needle.getAttribute('x1'));
+		expect(angle()).toBeGreaterThan(0);
+		expect(part('bn-step-text').textContent).toBe('池と席を用意しています');
+		expect(host.querySelector('#v-boot')!.getAttribute('aria-valuetext')).toBe('池と席を用意しています 42%');
+		runWorld(32, () => ({ phase: 'building', floor: 1, light: 1, shown: 0.5 }));
+		await nextTick();
+		expect(angle()).toBeLessThan(0);
+		expect(part('bn-step-text').textContent).toBe('焚き火と席を用意しています');
+		runWorld(32, () => ({ phase: 'building', floor: 2, light: 1, shown: 0.6 }));
+		expect(angle()).toBe(0);
+	});
+
 	test('景色の順番が暗い間を 0 から数え直しても、細い線の階数計は消えず、進みの線は戻らない', () => {
 		mount();
 		vi.advanceTimersByTime(2700);

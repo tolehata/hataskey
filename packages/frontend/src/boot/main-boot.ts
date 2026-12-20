@@ -8,6 +8,7 @@ import { createApp, defineAsyncComponent, markRaw } from 'vue';
 import { ui } from '@@/js/config.js';
 import * as Misskey from 'cherrypick-js';
 import { common } from './common.js';
+import { uiForPage } from './ui-style.js';
 import type { Component } from 'vue';
 import type { Keymap } from '@/utility/hotkey.js';
 import { i18n } from '@/i18n.js';
@@ -89,22 +90,23 @@ export async function mainBoot() {
 	if ($i) miLocalStorage.setItem('lastUsed', connectedAt.toString());
 	// /hatask への直接アクセスでも、初回の描画前に本体の歓迎がありうることを知らせる。
 	if (welcomeDue) welcomeBackRequest.value = 'checking';
+	// 旗鯖fork: 共通の設定や絵文字を待つ間に UI V の描画コードと、復帰先の階だけを取得する。
+	// ここでは GPU・音・入室を開始しない。取得失敗時の処理と権限の再確認は通常の起動経路に任せる。
+	const currentUi = () => {
+		const saved = restoreUiC(window.history.state, ui, $i?.id) ? 'code' : ui;
+		let uiStyle = uiForPage(saved, !!$i, prefer.s['deck.useSimpleUiForNonRootPages'], window.location);
+		// 旗鯖fork: URL からの指定もロールを確認する。利用できないアカウントでは標準 UI に戻す。
+		if (uiStyle === 'code' && !$i?.policies.canUseUiC) uiStyle = $i ? 'simple' : 'visitor';
+		return uiStyle;
+	};
+	if (currentUi() === 'virtual') {
+		void import('@/ui/virtual/world.js').catch(() => {});
+		void import('@/ui/virtual/data/boot-floor.js').then(m => m.preloadBootFloor($i?.policies.canUseHatabonfireUpperFloor === true)).catch(() => {});
+	}
 	// common() の中で決めた UI。お知らせのダイアログを出すかの判定に使う（UI V は自前のバナーで出す）。
 	let resolvedUiStyle: string | null | undefined;
 	const { isClientUpdated, isClientMigrated } = await common(async () => {
-		let uiStyle = ui;
-		const searchParams = new URLSearchParams(window.location.search);
-
-		if (!$i) uiStyle = 'visitor';
-
-		if (restoreUiC(window.history.state, ui, $i?.id)) uiStyle = 'code';
-		if (searchParams.has('zen')) uiStyle = 'zen';
-		if (uiStyle === 'deck' && prefer.s['deck.useSimpleUiForNonRootPages'] && window.location.pathname !== '/') uiStyle = 'zen';
-
-		if (searchParams.has('ui')) uiStyle = searchParams.get('ui');
-
-		// 旗鯖fork: URL からの指定もロールを確認する。利用できないアカウントでは標準 UI に戻す。
-		if (uiStyle === 'code' && !$i?.policies.canUseUiC) uiStyle = $i ? 'simple' : 'visitor';
+		const uiStyle = currentUi();
 		resolvedUiStyle = uiStyle;
 		setActiveUi(uiStyle);
 

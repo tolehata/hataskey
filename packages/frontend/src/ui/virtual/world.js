@@ -17,12 +17,14 @@
 
 import * as THREE from 'three/webgpu';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
-import { clampDelta, FramePacer } from './logic/loop.js';
+import { backdropCap, clampDelta, FramePacer } from './logic/loop.js';
 import { QualityGovernor } from './logic/governor.js';
 import { frameStats } from './logic/frame-stats.js';
 import { ShadowSchedule } from './logic/shadow-schedule.js';
-import { renderPixelRatio, PIXEL_BUDGET } from './logic/resolution.js';
-import { createCameraRig } from './scene/camera-rig.js';
+import { createBufferSizer, renderPixelRatio, scenePixelBudget } from './logic/resolution.js';
+import { createCameraRig, withArrivalView } from './scene/camera-rig.js';
+import { createCompileQueue } from './logic/quiet-compile.js';
+import { compileInBatches, compileView } from './scene/compile-view.js';
 import { TimeController } from './logic/time-of-day.js';
 import { applyOvercast } from './logic/overcast.js';
 import { WeatherDirector, PICK_RAMP_MS } from './logic/weather.js';
@@ -47,6 +49,7 @@ import { createSea } from './scene/sea.js';
 import { createBalcony } from './scene/balcony.js';
 import { createFire, FIRE_POS } from './scene/fire.js';
 import { createPlants } from './scene/plants.js';
+import { createRoomVisibility } from './scene/room-visibility.js';
 import { createWeatherFx } from './scene/weather-fx.js';
 import { createShip } from './scene/ship.js';
 import { createGulls } from './scene/gulls.js';
@@ -55,6 +58,8 @@ import { createPost } from './scene/post.js';
 import { createBackdropProbe } from './scene/backdrop-probe.js';
 import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
+import { createRooftop } from './world/rooftop.ts';
+import { createArrivalWaves } from './logic/hataria-capsules.ts';
 import { createRenderGuard } from './world/render-guard.ts';
 import { createPartQualities, syncPartQualities } from './world/part-quality.ts';
 import { applySunShadowSize, refreshShadowReceivers } from './world/sun-shadow.ts';
@@ -66,12 +71,12 @@ import { createPresence } from './scene/presence.js';
 import { createMascotChair } from './scene/mascot-chair.js';
 import { createHatakyuSeat } from './scene/hatakyu-seat.js';
 import { PresenceRoom, Throttle } from './logic/presence.js';
-import { createElevator } from './logic/elevator.js';
+import { createElevator, FLOOR_RIDE_TIMING } from './logic/elevator.js';
 import { isBrowserKey } from './logic/trip-keys.js';
 import { startFloor } from './logic/floors.js';
+import { loadGarden, loadStudy, preloadFloor } from './logic/floor-modules.js';
 import { createElevatorDoors } from './scene/elevator-doors.js';
 import { createFloorLoader } from './logic/floor-loader.js';
-import { buildStudy } from './scene/study.js';
 import { createDissolveFx } from './scene/dissolve-fx.js';
 import { drawAnnounceTexture } from './world/ann-texture.js';
 import { fitDialogWidth } from './logic/dialog-fit.js';
@@ -85,7 +90,7 @@ import { isLightTap } from './logic/tap-hide.js';
 import { createLeaveWatch } from './logic/page-leave.js';
 import { CapsuleQueue } from './logic/capsules.js';
 import { CAPSULE_PACE, CAPSULE_MAX_VISIBLE } from './logic/capsule-timeline.js';
-import { capsulePose } from './logic/capsule-path.js';
+import { capsulePose, CAPSULE_LIFE_MS } from './logic/capsule-path.js';
 import { keepInView, easeZoom } from './logic/capsule-hover.js';
 import { createEmitter } from './world-events.ts';
 import { createPageNearGate } from './page-near.ts';
@@ -103,7 +108,8 @@ const FIRE_PAGE = 0;
 // 1F と同じく、ガラスのページは目の高さ（書斎の目は 4.45m）より 0.1m 下
 const STUDY_PAGE_Y = 4.35;
 /** 書斎を組む段の数（studyStep が呼ばれる回数。測った値） */
-const STUDY_BOOT_STEPS = 20;
+const STUDY_BOOT_STEPS = 33;
+const STUDY_SLICE_MS = 22;
 // 臨時のページ（設計 4.9）
 const TEMP_GROW_MS = 500; // 間隔が詰まる・戻る長さ
 const TEMP_FADE_MS = 350; // 板が縮みながら薄れる長さ
@@ -120,8 +126,9 @@ const LEAVE_MS = 1200;
 const ABORT = Symbol('world disposed');
 
 const yieldFrame = () => new Promise(r => {
-	requestAnimationFrame(() => r());
-	setTimeout(r, 100); // 裏のタブなどで rAF が来なくても進む
+	// 先に来た側で相方を外す。復帰した一コマ目にタイムアウト済みの予約を持ち込まない。
+	const frame = requestAnimationFrame(() => { clearTimeout(timer); r(); });
+	const timer = setTimeout(() => { cancelAnimationFrame(frame); r(); }, 100);
 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -173,8 +180,8 @@ function createDebugSink() {
  * main が呼んでいた setDial・rendererReady・finish・setFloor・fail と、on('openDoors'・'veiled'・'done') を持つ。
  */
 function createBootRunner({ reduceMotion, floor, onFrame, onProgress }) {
-	const progress = createBootProgress();
-	const seq = createBootSequence({ reduceMotion });
+	const progress = createBootProgress({ finishMs: 140 });
+	const seq = createBootSequence({ reduceMotion, timing: { light: 250, numeral: 150, fade: 280 } });
 	/** @type {Map<string, Array<() => void>>} */
 	const listeners = new Map();
 	const emit = type => { for (const fn of listeners.get(type) ?? []) fn(); };
@@ -198,7 +205,7 @@ function createBootRunner({ reduceMotion, floor, onFrame, onProgress }) {
 		lastT = now;
 		const shown = progress.step(dt);
 		const events = seq.update(dt);
-		// 進みが満ちたら組み終わったと渡す（このコマの dt は前の段の分なので、数字の 400ms は次のコマから数える）
+		// 進みが満ちたら組み終わったと渡す（このコマの dt は前の段の分なので、数字の点灯時間は次のコマから数える）
 		if (finishing && !builtSent && progress.complete) {
 			builtSent = true;
 			seq.built();
@@ -251,7 +258,7 @@ function createBootRunner({ reduceMotion, floor, onFrame, onProgress }) {
 			return finishing;
 		},
 		/** 最後にいた階を替える（2F を組めず 1F で始めるとき） */
-		setFloor(n) { curFloor = n === 2 ? 2 : 1; },
+		setFloor(n) { curFloor = n; },
 		/** 止まる。扉が描けていれば扉は閉じたまま、その前に理由を出す（overDoors）。返り値は知らせたか（起動が済んでいたら知らせない） */
 		fail(message) {
 			const phase = seq.state.phase;
@@ -297,6 +304,7 @@ export function createWorld() {
 	const tapGate = createTapGate();
 	/** 窓口で渡された人（来た順）。席は PresenceRoom で決める */
 	const peopleOf = { 1: [], 2: [] };
+	const roofRoom = new PresenceRoom({ seats: 6 });
 	const room = new PresenceRoom({ seats: 6 });
 	const studyRoom = new PresenceRoom({ seats: 8 });
 	const seatById = new Map();
@@ -308,10 +316,12 @@ export function createWorld() {
 	const capsuleQueue = new CapsuleQueue({ maxVisible: CAPSULE_MAX_VISIBLE });
 	/** 出ているカプセル（start で軌道を回す） */
 	const caps = [];
+	const arrivals = createArrivalWaves();
 	// 待っている・出ている id は入れない（同じ要素を二つのカプセルが取り合わないように。capsule-intake.ts）
 	const capsuleIntake = createCapsuleIntake(capsuleQueue, { isShown: id => caps.some(c => c.id === id) });
 	let capsuleTimelineId = null;
 	let mascotArt; // undefined は「まだ渡されていない」
+	let pendingMotion;
 	let pendingQuality; // undefined は「選ばれていない」（null は推奨を選んだ）
 	let annHost = null;
 	let annPose = null;
@@ -334,7 +344,7 @@ export function createWorld() {
 		const { canvas, css3d, capsuleLayer } = o;
 		const safeStorage = safeStorageOf(o.storage ?? memoryStorage());
 		// 動きを減らす設定（モックは ?debug=1&reduce=1 でも同じにしていた。確かめの口は start の reduceMotion）
-		const reduceMotion = o.reduceMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
+		let reduceMotion = pendingMotion ?? o.reduceMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
 		prefs = copyPrefs(prefs ?? o.prefs);
 		if (!ringPrefs.pages) ringPrefs.pages = prefs.pages;
 		if (!ringPrefs.pagesUpper) ringPrefs.pagesUpper = prefs.pagesUpper;
@@ -342,6 +352,8 @@ export function createWorld() {
 		upperRole ??= o.upperAllowed ?? o.floor === 2;
 		// 開いたときの階（フロアの設計 5.8）。2F の書斎は 1F の景色のあとに組んでから切り替える
 		const bootFloor = startFloor(o.floor, { upperRole });
+		// 選択中の階のコードだけ GPU の初期化と並行で読み始める。失敗の処理は実際の load 側で行う。
+		preloadFloor(bootFloor);
 
 		// 起動画面の進み。景色を組む途中で 1 コマ譲り、線が止まって見えないようにする
 		const bootScreen = createBootRunner({
@@ -375,7 +387,8 @@ export function createWorld() {
 		/** 音を消す（音の部品を作ったあとに入れる。装置を失うのが起動の途中でも落ちないように） */
 		let muteSound = null;
 		// WebGL2 になると分かっているとき（navigator.gpu がない）は、canvas を MSAA なしで作る（logic/renderer-options.js）
-		const rendererOpts = rendererOptions(!!navigator.gpu);
+		const mobile = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900);
+		const rendererOpts = rendererOptions(!!navigator.gpu, mobile);
 		const renderer = new THREE.WebGPURenderer({ canvas, antialias: rendererOpts.antialias, forceWebGL: false });
 		// three r180 は、装置を失うと onDeviceLost を呼ぶだけ（既定は console.error と内部の印）で、景色は止まるか黒いままになる。
 		// 既定の受け手も残したうえで、Vue に知らせて窓を出す（自分で片付けたときの 'destroyed'・片付けのあとは知らせない）
@@ -405,8 +418,9 @@ export function createWorld() {
 		// 描き込みが 1 度失敗しても、描き先などを戻して景色が黒いままにならないようにする
 		// ガードは呼ぶ所ごとに分ける（1 つを使い回すと、別の所の成功で「失敗が続いている」が戻り、warn が毎コマ出る）
 		const makeGuard = where => createRenderGuard(renderer, e => console.warn(`Draw failed, the frame was dropped (${where})`, e));
+		const setBufferSize = createBufferSizer(renderer);
 		const bootGuard = makeGuard('boot light');
-		const postGuard = makeGuard('post-processing');
+		const postGuard = makeGuard('lower floors');
 		const probeGuard = makeGuard('brightness readout');
 		const overlayGuard = makeGuard('dissolving particles');
 		// コマを回すのは、起動の最後を過ぎてから（起動の間に表へ戻っても回し始めない）
@@ -430,7 +444,7 @@ export function createWorld() {
 		// 画質（仕様 7.9）。保存がなければ端末の情報から推奨の段階を決める（モックの ?tier= の固定は調べる板とともに外した）
 		const TIER_NAME = { low: '低', medium: '中', high: '高' };
 		const screenPx = screen.width * screen.height * Math.min(devicePixelRatio, 2) ** 2;
-		const recommended = recommendTier({ backend, isMobile: matchMedia('(pointer: coarse)').matches, memoryGb: navigator.deviceMemory ?? null, screenPx });
+		const recommended = recommendTier({ backend, isMobile: mobile, memoryGb: navigator.deviceMemory ?? null, screenPx });
 		const savedQuality = loadQuality(safeStorage);
 		let qualityState = qualityFor(savedQuality, recommended, { reduceMotion });
 		const quality = { ...qualityState.q };
@@ -471,23 +485,30 @@ export function createWorld() {
 		// ── 起動（フロアの設計 5.5）：景色より先に、最後にいた階の扉とかごだけを組み、かごの灯りを点けてから景色を組む ──
 		// 扉（3D）。カメラの子として景色の中に置く。層の数は画質から（すりガラスのにじみがなければ格子とブロンズの 2 重）
 		const doors = createElevatorDoors(scene, camera, quality, { renderer });
+		cleanups.push(() => doors.dispose());
 		// 扉の段取り。起動は閉じた扉から（行き先の数字は、組み終わってから起動画面の順番で灯す）
-		let elevator = createElevator({ floor: bootFloor, layers: doors.layers, reduceMotion, closed: true });
-		const post = createPost(renderer, scene, camera, quality);
+		const elevatorAt = (floor, closed = false) => createElevator({
+			floor, layers: doors.layers, reduceMotion, closed, timing: FLOOR_RIDE_TIMING,
+		});
+		let elevator = elevatorAt(bootFloor, true);
+		const post = createPost(renderer, scene, camera, quality, mobile);
+		const drawPost = () => post.render();
+		function drawLower() {
+			if (!deviceLostFlag) postGuard.run(drawPost);
+		}
 		/** 起動画面が終わるまで（'done'） */
 		let booting = true;
 		/** 起動の間、行き先の数字を灯す（起動画面の numeralLit。扉の段取りの数字は、開け始めるまで消えている） */
 		const withBootLamp = st => (booting && bootScreen.state.numeralLit && st.lamp == null ? { ...st, lamp: st.floor } : st);
 		/**
-		 * 起動の灯り：扉とかごだけを描き（景色はまだない）、かごの天井の灯りを 600ms で点ける。点き切ったら（起動画面の 'startBuilding'）戻る。
+		 * 起動の灯り：扉とかごだけを描き（景色はまだない）、かごの天井の灯りを点ける。点き切ったら（起動画面の 'startBuilding'）戻る。
 		 * 扉の素材は先に裏でコンパイルしておき、灯りが点く間にコマを止めない
 		 */
 		async function lightUpDoors() {
 			const dpr = Math.min(devicePixelRatio, 2);
-			const ratio = renderPixelRatio({ cssW: innerWidth, cssH: innerHeight, dpr, budgetPx: PIXEL_BUDGET, scale: pixelRatioScale });
-			renderer.setPixelRatio(ratio);
+			const ratio = renderPixelRatio({ cssW: innerWidth, cssH: innerHeight, dpr, budgetPx: scenePixelBudget(mobile, qualityState.auto), scale: pixelRatioScale });
+			setBufferSize(innerWidth, innerHeight, ratio);
 			post.setPixelScale(ratio / (dpr * pixelRatioScale));
-			renderer.setSize(innerWidth, innerHeight, false);
 			rig.setAspect(innerWidth / innerHeight);
 			rig.update(1e4);
 			doors.setAspect(innerWidth / innerHeight);
@@ -498,7 +519,23 @@ export function createWorld() {
 			post.setHaze(0.5, 0.5, 0, 0, false);
 			doors.setLight(0);
 			doors.apply(elevator.state, 0);
-			await doors.prewarm(() => post.compileScene());
+			// 起動時は閉じた表面しか見えない。金属・木・数字をまとめて同期コンパイルすると
+			// 端末によっては長く固まるため、扉の表面だけを小分けにしてから点灯する。
+			const front = createCompileQueue();
+			let last = performance.now();
+			await compileInBatches(
+				select => compileView(scene, camera, () => post.compileScene(), select),
+				front,
+				async progress => {
+					if (progress < 1 && performance.now() - last >= 17) {
+						await yieldFrame();
+						last = performance.now();
+					}
+					alive();
+				},
+				mobile ? 4 : 7,
+			);
+			await front.finish();
 			alive();
 			const draw = dt => {
 				// 灯りは、はじめゆっくり、終わりもなめらかに点く
@@ -510,6 +547,9 @@ export function createWorld() {
 			};
 			draw(0);
 			bootScreen.rendererReady();
+			// 奥の格子・ガラスは点灯中に準備し、表面を再送しない。開く前に完了を待つ。
+			const inner = createCompileQueue();
+			inner.add(doors.prewarm(() => post.compileScene(), true));
 			let t = performance.now();
 			while (bootScreen.state.phase === 'lighting') {
 				await yieldFrame();
@@ -518,17 +558,19 @@ export function createWorld() {
 				draw(Math.min(100, now - t));
 				t = now;
 			}
+			await inner.finish();
+			alive();
 		}
 		await lightUpDoors();
 
 		// 起動の画面の下の段に、いま組んでいるものを出す（bootStep）。字を描かせてから組み始めるよう、知らせたら 1 コマ譲る
 		const bootStep = step => events.emit('bootStep', { step });
-		bootStep('balcony');
+		bootStep(bootFloor === 1 ? 'balcony' : 'city');
 		await yieldFrame();
 		alive();
 
 		// 景色の部品
-		// 組む途中で 5 回 1 コマ譲り、そのたびに読み込みの進みと、次に組むものを渡す（2F から開くときは、景色で半分、書斎で残りの半分）
+		// 組む途中で 1 コマずつ譲り、読み込みの進みと、次に組むものを渡す（2F から開くときは、景色で半分、書斎で残りの半分）
 		const sceneStep = async (k, next) => {
 			bootProgress.set('scene', (k / 5) * (bootFloor === 2 ? 0.5 : 1));
 			bootStep(next);
@@ -543,9 +585,14 @@ export function createWorld() {
 		loungeRoot.name = 'lounge';
 		scene.add(loungeRoot);
 		const loungeLights = [];
+		const loungeParts = new Set();
+		const coastView = mobile ? createRoomVisibility() : null;
+		const loungeView = mobile ? createRoomVisibility() : null;
+		const studyView = mobile ? createRoomVisibility() : null;
 		const lounge = make => {
 			const before = new Set(scene.children);
 			const out = make();
+			loungeParts.add(out);
 			for (const obj of [...scene.children]) {
 				if (before.has(obj) || obj === loungeRoot) continue;
 				if (obj.isLight) loungeLights.push(obj);
@@ -553,38 +600,56 @@ export function createWorld() {
 			}
 			return out;
 		};
-		const balcony = lounge(() => createBalcony(scene, partQ.plants, { now: clock.now }));
-		withQuality(balcony, partQ.plants);
-		await sceneStep(1, 'city');
-		// 雲の影は空の雲と同じ模様で、街と山に落とす（遠景の設計 5.3）
-		const parts = [sky, createCity(scene, quality, { cloudShade: cloudShadeAt }), createCityTraffic(scene, quality), createMountains(scene, quality, { cloudShade: cloudShadeAt }), withQuality(createClouds(scene, partQ.weather), partQ.weather), createSea(scene, quality), balcony, balcony.facade];
-		await sceneStep(2, 'fire');
-		const fire = withQuality(lounge(() => createFire(scene, partQ.fire)), partQ.fire);
-		const ship = createShip(scene, quality);
-		const gulls = createGulls(scene, quality);
-		const skyEvents = createSkyEvents(scene, quality);
-		const presence = lounge(() => createPresence(scene, { fixedChairs: balcony.fixedChairs }));
-		// マスコット専用の椅子（マスコットを設定しているときだけ、椅子ごと出す）
-		const mascotChair = lounge(() => createMascotChair(scene, { fireLight: fire.shadowLight }));
-		// 画像を読む（ハタキュの絵）
-		const loadImage = src => new Promise((resolve, reject) => {
-			const img = new Image();
-			img.onload = () => resolve(img);
-			img.onerror = () => reject(new Error(`Could not load the image: ${src}`));
-			img.src = src;
-		});
-		// いつも火のそばにいるハタキュ（マスコットとは別。既定はいる。メニューで外せる）
-		const hatakyuSeat = lounge(() => createHatakyuSeat(scene, { fireLight: fire.shadowLight, loadImage }));
-		await sceneStep(3, 'lights');
 		// 影の作り置き：描き直すコマだけ needsUpdate を立てる。
 		// 植物を揺らす設定がオフでも葉は少し（0.15）揺れるので、揺れのための描き直しはいつも行う
 		const shadowSchedule = new ShadowSchedule();
 		shadowSchedule.setSway(true);
 		const sunShadowDir = new THREE.Vector3();
-		const weatherFx = withQuality(createWeatherFx(scene, partQ.weather), partQ.weather);
-		parts.push(fire, withQuality(lounge(() => createSunbeams(scene, partQ.motes)), partQ.motes), lounge(() => createStringLights(scene, quality)), lounge(() => createPlants(scene, quality)), withQuality(lounge(() => createGreenery(scene, partQ.plants)), partQ.plants), weatherFx, ship, gulls, skyEvents, presence);
-		// 1F の部品の中にある明かり（火の明かり）も、景色の直下へ移す（位置はそのまま）
-		{
+
+		// 屋上は独立した景色。下の階が必要になるまで家具、火、椅子、船や鳥、専用の画像を作らない。
+		// 街と光源の構成は 1F・2F 共通。家具、座席、植栽とアバターの画像は 1F への初回移動で揃える。
+		const parts = [sky];
+		let balcony, fire, ship, gulls, skyEvents, presence, mascotChair, hatakyuSeat, weatherFx;
+		function ensureBalcony() {
+			if (balcony) return;
+			balcony = withQuality(lounge(() => createBalcony(scene, partQ.plants, { now: clock.now, visibility: loungeView })), partQ.plants);
+			loungeParts.add(balcony.facade);
+			parts.push(balcony, balcony.facade);
+			balcony.olive.setMode(prefs.olive);
+		}
+		function buildCity() {
+			parts.splice(1, 0, createCity(scene, quality, { cloudShade: cloudShadeAt }), createCityTraffic(scene, quality),
+				createMountains(scene, quality, { cloudShade: cloudShadeAt, visibility: coastView }), withQuality(createClouds(scene, partQ.weather), partQ.weather), createSea(scene, quality));
+		}
+		function buildFireAndSky() {
+			fire = withQuality(lounge(() => createFire(scene, partQ.fire)), partQ.fire);
+			ship = createShip(scene, quality);
+			gulls = createGulls(scene, quality);
+			skyEvents = createSkyEvents(scene, quality);
+			fire.onPop = strength => { if (floor === 1) soundDirector.pop(strength); };
+			gulls.onEvent = (event, x) => soundDirector.gull(event, x);
+		}
+		function buildSeats() {
+			presence = lounge(() => createPresence(scene, { fixedChairs: balcony.fixedChairs }));
+			// マスコット専用の椅子（マスコットを設定しているときだけ、椅子ごと出す）
+			mascotChair = lounge(() => createMascotChair(scene, { fireLight: fire.shadowLight }));
+			// 画像を読む（ハタキュの絵）
+			const loadImage = src => new Promise((resolve, reject) => {
+				const img = new Image();
+				img.onload = () => resolve(img);
+				img.onerror = () => reject(new Error(`Could not load the image: ${src}`));
+				img.src = src;
+			});
+			// いつも火のそばにいるハタキュ（マスコットとは別。既定はいる。メニューで外せる）
+			hatakyuSeat = lounge(() => createHatakyuSeat(scene, { fireLight: fire.shadowLight, loadImage }));
+			if (prefs.hatakyu) hatakyuSeat.show(true, { instant: true }).catch(() => {});
+			if (mascotArt) applyMascot(mascotArt, { instant: true });
+		}
+		function buildLights() {
+			weatherFx = withQuality(createWeatherFx(scene, partQ.weather), partQ.weather);
+			parts.push(fire, withQuality(lounge(() => createSunbeams(scene, partQ.motes)), partQ.motes), lounge(() => createStringLights(scene, quality, loungeView)), weatherFx, ship, gulls, skyEvents);
+			if (bootFloor === 1) ensureLounge();
+			// 1F の部品の中にある明かり（火の明かり）も、景色の直下へ移す（位置はそのまま）
 			scene.updateMatrixWorld(true);
 			const nested = [];
 			loungeRoot.traverse(obj => { if (obj.isLight) nested.push(obj); });
@@ -592,11 +657,48 @@ export function createWorld() {
 				scene.attach(l);
 				loungeLights.push(l);
 			}
+			// 火の光を後から移した分だけ並べ直し、影の初回描画前後で光源の順序を揃える。
+			loungeLights.sort((a, b) => a.id - b.id);
+			for (const light of loungeLights) scene.add(light);
 		}
-		await sceneStep(4, 'brightness');
+		// ここで足す 1F 専用の部品は光源を増やさない。書斎のパイプラインは再利用できる。
+		let loungeBuilt = false;
+		function ensureLounge() {
+			if (loungeBuilt) return;
+			ensureBalcony();
+			buildSeats();
+			parts.push(presence);
+			parts.splice(parts.indexOf(weatherFx), 0, lounge(() => createPlants(scene, quality, loungeView)),
+				withQuality(lounge(() => createGreenery(scene, partQ.plants, loungeView)), partQ.plants));
+			loungeBuilt = true;
+		}
+
+		// 起動も屋上からの移動も、同じ部品を一度だけ組む。途中で屋上の描画が失敗した場合は
+		// 残りを同期的に組んで 1F に戻せるよう、完了した段階を共有する。
+		const lowerStages = [buildCity, buildFireAndSky, buildLights];
+		let lowerStage = 0;
+		function nextLowerStage() {
+			lowerStages[lowerStage]();
+			lowerStage++;
+		}
+		async function prepareLower(step) {
+			while (lowerStage < lowerStages.length) {
+				nextLowerStage();
+				await step(lowerStage);
+			}
+		}
+		if (bootFloor !== 3) {
+			if (bootFloor === 1) {
+				ensureBalcony();
+				await sceneStep(1, 'city');
+			}
+			const nextSteps = ['fire', 'lights', 'brightness'];
+			await prepareLower(k => sceneStep(k + 1, nextSteps[k - 1]));
+		}
 		// 画面の明るさ（ガラスの読みやすさの調整に使う）。後処理のない段では測らない
-		const probe = createBackdropProbe(renderer, post);
-		await sceneStep(5, 'materials');
+		const probe = createBackdropProbe(renderer, post, mobile ? { w: 128, h: 72 } : undefined);
+		cleanups.push(() => probe.dispose());
+		if (bootFloor !== 3) await sceneStep(5, 'materials');
 		const hazeAt = new THREE.Vector3();
 		const hazeEdge = new THREE.Vector3();
 		const hazeTop = new THREE.Vector3();
@@ -604,7 +706,7 @@ export function createWorld() {
 		const fireRim = new THREE.Vector3();
 		const fireRimX = new THREE.Vector3();
 		const fireRimZ = new THREE.Vector3();
-		const ctx = { sky: time.state, weather: weather.state, timeSec: 0, stoke: 0, hour: time.shownHour, month: clock.now().getMonth() + 1, celestial: sky.celestial, camera };
+		const ctx = { reduceMotion, sky: time.state, weather: weather.state, timeSec: 0, stoke: 0, hour: time.shownHour, month: clock.now().getMonth() + 1, celestial: sky.celestial, camera };
 
 		// ── 一緒に火を囲む人（本物はストリームの集まり。来た順の人を Vue が setPeople で渡す。設計 6.7.2） ──
 		/** 2F に着いてから最初に渡された書斎の人は、もう座っている（instant）。フロアの設計 5.7 */
@@ -612,7 +714,7 @@ export function createWorld() {
 		/** その階の集まりを、渡された人の並びにそろえる。帰った人を先に外し、来た人を来た順に空いている前の席へ（差分は people-diff.ts） */
 		function syncPeople(n) {
 			const isStudy = n === 2;
-			if (isStudy && (!study || floor !== 2)) return;
+			if (isStudy ? !study || floor !== 2 : !presence) return;
 			const r = isStudy ? studyRoom : room;
 			const seats = isStudy ? studySeatById : seatById;
 			const seatedMuted = seatedMutedOf[n];
@@ -659,11 +761,12 @@ export function createWorld() {
 		const anchorV = new THREE.Vector3();
 		function seatAnchor(userId) {
 			const up = floor === 2;
-			const seat = (up ? studySeatById : seatById).get(userId);
+			const seat = floor === 3 ? roofRoom.seatOf(userId) : (up ? studySeatById : seatById).get(userId);
 			const people = up ? study?.people : presence;
 			// 2F の書斎にいる間は、1F の人は見えない
-			if (seat == null || !people?.isVisible(seat)) return null;
-			people.anchor(seat, anchorV).project(camera);
+			const garden = !up && roof.active;
+			if (seat == null || (!garden && !people?.isVisible(seat))) return null;
+			(garden || people).anchor(seat, anchorV).project(camera);
 			return { x: (anchorV.x + 1) / 2 * innerWidth, y: (1 - anchorV.y) / 2 * innerHeight, visible: anchorV.z < 1 && Math.abs(anchorV.x) < 1.1 };
 		}
 		/** 2F を離れた：書斎の集まりから抜ける（誰もいない部屋に戻す） */
@@ -709,14 +812,67 @@ export function createWorld() {
 
 		// ── 音（設計書 2026-12-04-hatabonfire-sound）。何をどの大きさで鳴らすかは director、鳴らすのは engine ──
 		// マナーモード（iPhone）は engine が OS に任せ、音量 0 のときは鳴らさない。それ以外は鳴らす
+		const stillShip = { active: false, progress: 0, x: 0 };
 		const soundEngine = createSoundEngine({ base: SOUND_BASE });
 		const soundDirector = new SoundDirector({ rng: createRng((Date.now() >>> 0) ^ 0x50da) });
 		soundEngine.setVolume(prefs.volume);
 		soundEngine.setHidden(document.hidden || deviceLostFlag);
 		muteSound = () => soundEngine.setHidden(true);
+		cleanups.push(soundEngine.dispose);
+		// 同じ描画装置・カメラを引き継ぐ。扉もカメラの子なので、切り替えても移動を続けられる。
+		const gardenGuard = makeGuard('HATARIA');
+		let viewMs = null;
+		let returning = false;
+		function leaveView(capture = false) {
+			if (viewMs == null) return;
+			viewMs = null;
+			returning = false;
+			events.emit('viewingChanged', { active: false, capture });
+		}
+		function setViewing(active) {
+			if (!active) {
+				returning = viewMs != null;
+			} else if (roof.active && viewMs == null && !booting && !elevatorBusy() && !pager.moving && !pager.dragging && pager.targetPage === FIRE_PAGE) {
+				viewMs = 0;
+				events.emit('viewingChanged', { active: true });
+			}
+		}
+		let roofQualityChanged = false;
+		let lastRoofStep = -Infinity;
+		let roofStepName;
+		async function roofStep(signal, progress) {
+			if (booting) {
+				bootProgress.set('scene', progress);
+				const next = progress >= 0.56 ? 'materials' : progress >= 0.36 ? 'fire' : 'city';
+				if (next !== roofStepName) {
+					roofStepName = next;
+					bootStep(next);
+				}
+			}
+			if (performance.now() - lastRoofStep >= 28) {
+				await yieldFrame();
+				lastRoofStep = performance.now();
+			}
+			if (signal.aborted) throw ABORT;
+			alive();
+		}
+		const roof = createRooftop(async signal => {
+			const { buildHataria } = await loadGarden();
+			alive();
+			lastRoofStep = -Infinity;
+			const step = progress => roofStep(signal, progress);
+			await step(0.2);
+			roofQualityChanged = false;
+			return buildHataria({ renderer, camera, quality: qualityState.q, tier: qualityState.tier, reduceMotion, mobile, serverTime: o.serverTime }, step);
+		}, async (garden, signal) => {
+			const step = progress => roofStep(signal, progress);
+			await step(0.56);
+			await garden.prepare({ ...ctx, sky: applyOvercast(time.state, weather.state), weather: weather.state, hour: time.shownHour }, roofRoom.seats, step);
+			if (booting && !signal.aborted) bootProgress.set('scene', 1);
+		});
 		cleanups.push(() => {
-			soundEngine.disable();
-			soundEngine.setHidden(true);
+			if (roof.active) scene.add(camera);
+			roof.leave();
 		});
 		const setSoundOn = on => (on ? soundEngine.enable() : soundEngine.disable());
 		// ブラウザは操作の前に音を出させないので、ボタンが「出す」なら、開いた後の最初の操作（押して離す・キー）で鳴らし始める。
@@ -724,20 +880,70 @@ export function createWorld() {
 		if (prefs.sound) cleanups.push(armFirstGesture(document, () => (prefs.sound ? soundEngine.enable() : true)));
 
 		// ── ページの輪（第 2 弾 A）：焚き火が 0 番で、右へ順に並び、最後のページが焚き火の左どなり ──
-		// 景色を、先に裏でコンパイルしておく（初めのコマで止まらないように。待ってから描き始める）
-		const sceneCompiled = Promise.resolve(post.compileScene()).catch(e => console.warn('Failed to compile the scene', e));
+		// 1・2F 共通の街と 1F の家具は、それぞれ初めて必要になった時だけ組む。
+		// 起動時は最初の描画まで待てるので、閉じた扉も到着階の光源で準備する。
+		// 移動中は現在描いている扉を除き、未完成のパイプラインが使われないようにする。
+		let cityPrepared = false;
+		let loungePrepared = false;
+		async function compileLower(n) {
+			if (n === 1 ? loungePrepared : cityPrepared) return;
+			let last = -Infinity;
+			const step = async () => {
+				if (!mobile || performance.now() - last >= 17) {
+					await yieldFrame();
+					last = performance.now();
+				}
+				alive();
+			};
+			if (!booting) await step();
+			if (n === 1 && !balcony) {
+				ensureBalcony();
+				await step();
+			}
+			if (lowerStage < lowerStages.length) await prepareLower(step);
+			if (n === 1 && !loungeBuilt) {
+				await step();
+				ensureLounge();
+			}
+			try {
+				const pending = createCompileQueue();
+				const compile = select => withArrivalView(camera, n, () => {
+					const wasVisible = loungeRoot.visible;
+					const hidden = scene.children.filter(obj => obj.visible && !obj.isLight && obj !== loungeRoot &&
+						(cityPrepared || (!booting && obj === camera) || obj === study?.group));
+					for (const obj of hidden) obj.visible = false;
+					loungeRoot.visible = n === 1;
+					try {
+						return compileView(scene, camera, () => post.compileScene(), select);
+					} finally {
+						loungeRoot.visible = wasVisible;
+						for (const obj of hidden) obj.visible = true;
+					}
+				});
+				// モバイルと書斎への移動中は街の準備を小さく区切る。
+				await compileInBatches(compile, pending, step, n === 2 && !booting ? 3 : mobile ? 5 : undefined);
+				await pending.finish();
+				cityPrepared = true;
+				if (n === 1) loungePrepared = true;
+			} catch (err) {
+				if (err === ABORT) throw err;
+				console.warn('Failed to compile the scene', err);
+			}
+		}
+		let study = null;
+		const sceneCompiled = bootFloor === 3 ? null : compileLower(bootFloor).catch(err => {
+			if (err !== ABORT) console.warn('Failed to prepare the lower floors', err);
+		});
 		// 確かめ用の「試しに乗る」：本物の階は変えずに、扉だけを動かす別の段取り（調べる板の「扉：…」）
 		let trial = null;
-		/** 画質で扉の層の数が変わったら、止まっている間に段取りを作り直す（4 重は 1.2 秒、2 重は 0.9 秒で閉まる） */
+		/** 画質で扉の層の数が変わったら、止まっている間に段取りを作り直す */
 		function syncElevatorLayers() {
 			if (trial || elevator.blocksInput || elevator.state.layers.length === doors.layers) return;
-			elevator = createElevator({ floor: elevator.state.floor, layers: doors.layers, reduceMotion });
+			elevator = elevatorAt(elevator.state.floor);
 		}
-		// 2F の書斎（読み込むまで null）
-		let study = null;
 		/**
 		 * 書斎の部品を 1 つずつコンパイルする（buildStudy の step）。組んだ部品が見える状態でコンパイルし（隠れた物はコンパイルされない）、
-		 * 前のコマの視野の外でも組むよう、その間だけ視野での間引きを外す。そのあと 1 コマ譲る（読み込みの間も扉を止めない）
+		 * 前のコマの視野の外でも組むよう、その間だけ視野での間引きを外す。経過時間を見ながら 1 コマ譲る（読み込みの間も扉を止めない）
 		 * 書斎のほかの物（景色・扉など。光は除く）はその間だけ隠す。compileAsync は見えている物を全部集めるので、移動の始めに
 		 * 見え始めた扉などがここで先に組まれると、出来上がる前の設定（パイプライン）がふだんのコマと共有され、扉を描くコマが
 		 * setPipeline の TypeError で落ちる。光は隠さない（光の組み合わせが変わると、組んだ素材がふだんのコマで使えなくなる）
@@ -746,7 +952,9 @@ export function createWorld() {
 		const studyTimings = [];
 		/** 2F から開くときに数えた段（それ以外は -1） */
 		let bootStudySteps = bootFloor === 2 ? 0 : -1;
-		async function studyStep(part) {
+		let lastStudyStep = -Infinity;
+		async function studyStep(part, pending) {
+			alive();
 			const t0 = performance.now();
 			const culled = [];
 			part.traverse(obj => {
@@ -758,7 +966,11 @@ export function createWorld() {
 			const g = part.parent;
 			const was = g.visible;
 			g.visible = true;
+			// 以前の部品は処理済み。部屋全体を何度も列挙せず、今回加わったグループだけ渡す。
 			const others = scene.children.filter(obj => obj !== g && !obj.isLight && obj.visible);
+			for (const sibling of g.children) {
+				if (sibling !== part && sibling.visible) others.push(sibling);
+			}
 			for (const obj of others) obj.visible = false;
 			let job;
 			try {
@@ -769,24 +981,44 @@ export function createWorld() {
 				for (const obj of culled) obj.frustumCulled = true;
 			}
 			const sync = performance.now() - t0;
-			await job;
-			await yieldFrame();
-			// 2F から開くときは、書斎の部品ごとに起動画面の進みを伸ばす（書斎は 20 段）
+			// 送信済みの GPU の作業中に次の家具を組む。最後に全グループの完了を待つ。
+			const timing = { part: part.name, sync: Math.round(sync), total: 0 };
+			studyTimings.push(timing);
+			pending.add(job.then(() => { timing.total = Math.round(performance.now() - t0); }));
+			// 軽い部品は続けて組み、机や壁の素材が重なるときは扉を描く時間を挟む。
+			if (performance.now() - lastStudyStep >= STUDY_SLICE_MS) {
+				await yieldFrame();
+				lastStudyStep = performance.now();
+			}
+			alive();
+			// 2F から開くときは、書斎の部品ごとに起動画面の進みを伸ばす
 			if (bootStudySteps >= 0) bootProgress.set('scene', 0.5 + 0.5 * Math.min(1, ++bootStudySteps / STUDY_BOOT_STEPS));
-			studyTimings.push({ part: part.name, sync: Math.round(sync), total: Math.round(performance.now() - t0) });
 		}
 		/** 階を読み込む（取り置き。フロアの設計 5.4）。1F はいつもある。2F は書斎を組む（1 度だけ）。
 		 * モックはここで輪の両どなりの写しも先に読んでいた。本物の板は Vue が描くので、読むものはない */
 		const floorLoader = createFloorLoader({
 			async build(n) {
-				if (n !== 2) return;
+				if (n === 3) return roof.prepare();
+				if (n === 1) return compileLower(n);
 				if (!study) {
-					const before = new Set(scene.children);
+					// 書斎の素材を組み始める前に、下の階で共有する光源をすべて揃える。
+					const [{ buildStudy }] = await Promise.all([loadStudy(), prepareLower(async () => {
+						await yieldFrame();
+						alive();
+					})]);
+					alive();
+					const group = new THREE.Group();
+					const pending = createCompileQueue();
+					pending.add(booting ? sceneCompiled : compileLower(n));
 					try {
-						study = await buildStudy(scene, quality, { step: studyStep, lights: [sky.shadowLight, sky.hemiLight] });
+						const step = part => studyStep(part, pending);
+						const room = await buildStudy(scene, quality, { group, step, lights: [sky.shadowLight, sky.hemiLight], visibility: studyView });
+						await pending.finish();
+						alive();
+						study = room;
 					} catch (err) {
-						// 途中まで組んだ部品は外す（次の読み込みで組み直す）
-						for (const obj of [...scene.children]) if (!before.has(obj)) scene.remove(obj);
+						// 並行して作った街や戻ってきたカメラには触れず、途中の書斎だけを外す。
+						group.removeFromParent();
 						throw err;
 					}
 					parts.push(study);
@@ -822,9 +1054,9 @@ export function createWorld() {
 			debugFailNext = false;
 			const job = fail ? sleep(700).then(() => { throw new Error('Forced failure for testing'); }) : floorLoader.load(to);
 			Promise.all([job, sleep(delay)]).then(
-				() => { if (trip === tripSeq) elevator.loaded(); },
+				() => { if (!disposed && trip === tripSeq) elevator.loaded(); },
 				err => {
-					if (trip !== tripSeq) return;
+					if (disposed || trip !== tripSeq) return;
 					console.warn('Failed to load the floor', err);
 					elevator.failed();
 				},
@@ -832,6 +1064,7 @@ export function createWorld() {
 		}
 		/** 扉が開き切った：隠していたものを戻す。読み込めずに戻ったときの知らせは、Vue が floorFailed で覚えておいて出す */
 		function endTrip() {
+			governor.hold(350);
 			// 試しの扉がまだ閉じていれば、隠したままにする（確かめ用の重なり）
 			if (!trial?.blocksInput) showAfterRide();
 		}
@@ -848,7 +1081,7 @@ export function createWorld() {
 		// 起動画面の順番に合わせて扉を開ける。動きを減らす設定では開けずに、地が濃くなりきった所で扉を外す
 		bootScreen.on('openDoors', () => elevator.open());
 		bootScreen.on('veiled', () => {
-			if (elevator.blocksInput && !trial) elevator = createElevator({ floor: elevator.state.floor, layers: doors.layers, reduceMotion });
+			if (reduceMotion && elevator.blocksInput && !trial) elevator = elevatorAt(elevator.state.floor);
 		});
 		bootScreen.on('done', () => {
 			booting = false;
@@ -993,13 +1226,14 @@ export function createWorld() {
 		glassPages.setRing(panelList());
 		// 階を移る間（起動の扉・試しの扉も）は、なぞってもページを回さない。片付けのあとは何もしない
 		const swipePager = {
+			get pageCount() { return pager.pageCount; },
 			get targetPage() { return pager.targetPage; },
 			dragStart: x => { if (!disposed) pager.dragStart(x); },
 			dragMove: x => { if (!disposed) pager.dragMove(x); },
 			dragEnd: v => { if (!disposed) pager.dragEnd(v); },
 			step: d => { if (!disposed) pager.step(d); },
 		};
-		const swipe = attachSwipeTracked({ pager: swipePager, onPage: () => { if (!disposed) events.emit('pageSwiped', {}); }, blocked: () => disposed || booting || elevatorBusy() });
+		const swipe = attachSwipeTracked({ pager: swipePager, onPage: () => { if (!disposed) events.emit('pageSwiped', {}); }, blocked: () => disposed || booting || elevatorBusy() || viewMs != null });
 		cleanups.push(swipe.detach);
 		// ページを移ったときに閉じるもの（カード・一覧・メニューなど）は Vue が pageLeave で閉じる。景色の側は広げたカプセルを閉じる
 		const leaveWatch = createLeaveWatch(FIRE_PAGE);
@@ -1010,14 +1244,37 @@ export function createWorld() {
 		 * 輪はその階の並びに作り直して先頭（焚き火・書斎）へ。人の集まりもその階のものに。札・一覧・保存する階・読み上げは Vue（floorArrived）。
 		 * quiet：読み上げない（開いたとき）
 		 */
-		function applyFloor(n, { quiet = false } = {}) {
-			floor = n === 2 && study ? 2 : 1;
+		function applyFloor(n, { quiet = false, failedBootFloor = undefined } = {}) {
+			floor = n === 3 && roof.ready ? 3 : n === 2 && study ? 2 : 1;
 			const up = floor === 2;
-			loungeRoot.visible = !up;
+			// 読み込みに失敗して 1F へ退避した時にも、下の階の部品を揃える。
+			if (floor !== 3) {
+				while (lowerStage < lowerStages.length) nextLowerStage();
+			}
+			if (floor === 1) ensureLounge();
+			leaveView();
+			if (floor === 3) {
+				roof.enter();
+				roof.active.scene.add(camera);
+				// 建設・到着の間に変更された設定も、扉が開く前に渡す。
+				roof.active.setQuality(qualityState.q, qualityState.tier);
+			} else if (roof.ready) {
+				scene.add(camera);
+				// 連続した階移動用の取り置き。音、在室情報、時刻同期はここで切る。
+				// 描画失敗時は壊れた景色を再利用しない。低メモリ端末は保持時間も短くする。
+				const compact = quality.pixelRatio < 0.7 || navigator.deviceMemory <= 4 || mobile;
+				const keep = compact ? 20_000 : 60_000;
+				roof.park(quiet || roofQualityChanged || document.hidden ? 0 : keep);
+				floorLoader.forget(3);
+				roofRoom.syncMembers([]);
+			}
+			soundEngine.setGarden(null);
+			arrivals.clear();
+			loungeRoot.visible = floor === 1;
 			study?.setVisible(up);
 			rig.setFloor(floor);
 			glassPages.setBaseY(up ? STUDY_PAGE_Y : 1.45);
-			weatherFx.setFloor(floor);
+			weatherFx?.setFloor(floor);
 			if (up) sky.setShadowCenter(0, 4.6, 0.8);
 			else sky.setShadowCenter(0, 1.3, 1.6);
 			shadowSchedule.markDirty();
@@ -1029,11 +1286,21 @@ export function createWorld() {
 			if (up) {
 				studyFresh = true;
 				if (peopleOf[2].length) syncPeople(2);
-			} else leaveStudy();
+			} else {
+				leaveStudy();
+				if (floor === 1 && peopleOf[1].length) syncPeople(1);
+			}
 			emitRing();
-			events.emit('floorArrived', { floor, quiet });
+			events.emit('floorArrived', { floor, quiet, failedBootFloor });
 		}
-
+		function fallbackFromRoof() {
+			tripSeq++;
+			elevator = elevatorAt(1);
+			bootScreen.setFloor(1);
+			applyFloor(1, { quiet: true });
+			events.emit('floorFailed', { floor: 3, from: 1 });
+			endTrip();
+		}
 		// ── 火から立ちのぼる投稿のカプセル（モック ui/capsules-ui.js の軌道。要素は Vue が描く） ──
 		let openCapId = null;
 		// 流れの速さ（1 でふつう、0 で止まる）。どれかを広げて読んでいる間は、ほかのカプセルもそろってなめらかに止まる
@@ -1046,7 +1313,7 @@ export function createWorld() {
 		// 種は黄金比で回す。続けて出たカプセルが左右に振り分けられ、同じところに重ならない
 		let born = 0;
 		const nextSeed = () => (0.13 + 0.618034 * born++) % 1;
-		const capsuleViews = () => caps.map(c => ({ id: c.id, text: c.text, mine: c.own }));
+		const capsuleViews = () => caps.map(c => ({ id: c.id, text: c.text, mine: c.own, arrival: c.arrival }));
 		const emitCapsules = () => events.emit('capsulesChanged', { capsules: capsuleViews(), openId: openCapId });
 		const capEl = c => {
 			if (c.el?.isConnected) return c.el;
@@ -1054,7 +1321,10 @@ export function createWorld() {
 			return c.el;
 		};
 		function spawnCapsule(note, { own = false } = {}) {
-			caps.push({ id: note.id, text: note.text, own, el: null, age: 0, seed: nextSeed(), leave: 1, leaving: capsPaused, hidden: false, zoom: 0, size: null, pin: null });
+			const seed = nextSeed();
+			const arrival = roof.active ? arrivals.take(note.id) : undefined;
+			if (viewMs == null) roof.active?.arrival(seed, arrival);
+			caps.push({ id: note.id, text: note.text, own, el: null, age: 0, seed, arrival, leave: 1, leaving: capsPaused, hidden: false, zoom: 0, size: null, pin: null });
 			emitCapsules();
 		}
 		/** 広げているカプセルを閉じる（ほかを開いた・ページを移った・止めた）。Vue は capsulesChanged の openId: null で閉じる */
@@ -1073,6 +1343,12 @@ export function createWorld() {
 		}
 		/** タイムラインを切り替えたとき：出ているカプセルを 1.2 秒でそっと消す（止めはしない） */
 		function releaseCapsules() {
+			if (roof.active) {
+				caps.length = 0;
+				openCapId = null;
+				emitCapsules();
+				return;
+			}
 			collapseCapsules();
 			for (const c of caps) c.leaving = true;
 		}
@@ -1103,7 +1379,11 @@ export function createWorld() {
 					continue;
 				}
 				if (!el) continue;
-				capV.set(p.x, p.y, p.z);
+				if (roof.active) {
+					const t = c.age / CAPSULE_LIFE_MS;
+					const sway = reduceMotion ? 0 : Math.sin(c.age * 0.001 + c.seed * 6.28) * 0.13;
+					capV.set(((c.seed - 0.5) * 0.8 + sway * t) * (innerWidth <= 520 ? 0.25 : 1), 0.15 + t * 3.55, -1.85 - t * 1.1);
+				} else capV.set(p.x, p.y, p.z);
 				const dist = capV.distanceTo(camPos);
 				capV.project(camera);
 				const visible = capV.z < 1 && Math.abs(capV.x) < 1.25 && Math.abs(capV.y) < 1.25;
@@ -1157,7 +1437,7 @@ export function createWorld() {
 			capDown = null;
 			if (!id) return;
 			const wasTap = !down || down.id !== id || isTap(down, { x: e.clientX, y: e.clientY, t: performance.now() });
-			if (!wasTap) return;
+			if (!wasTap || booting) return;
 			// カードで開くので、広げていたら閉じる（モックの shut）
 			if (openCapId === id) collapseCapsules();
 			events.emit('capsuleTap', { noteId: id });
@@ -1196,6 +1476,15 @@ export function createWorld() {
 				events.emit('sceneTap', { light });
 				return;
 			}
+			if (roof.active) {
+				if (booting || elevatorBusy() || pager.dragging || pager.moving || viewMs != null) return;
+				if (pager.targetPage === FIRE_PAGE && roof.active.tap(raycaster.ray)) {
+					soundEngine.waterDrop(ndc.x);
+					events.emit('fireTap', {});
+				} else events.emit('sceneTap', { light });
+				return;
+			}
+			if (!gulls || !presence) return;
 			if (raycaster.intersectObjects(gulls.pickTargets, false).length) {
 				gulls.scare();
 				return;
@@ -1225,14 +1514,11 @@ export function createWorld() {
 			events.emit('sceneTap', { light });
 		});
 		const startShip = () => {
-			if (ship.active) return;
+			if (!ship || ship.active) return;
 			ship.start(rng() < 0.5);
 			soundDirector.shipStart();
 		};
-		const startGulls = () => gulls.arrive(1 + Math.floor(rng() * 3));
-		// 景色の出来事を音へ：火の粉が弾けた・カモメが来た／とまった／飛び立った
-		fire.onPop = strength => { if (floor === 1) soundDirector.pop(strength); };
-		gulls.onEvent = (event, x) => soundDirector.gull(event, x);
+		const startGulls = () => gulls?.arrive(1 + Math.floor(rng() * 3));
 
 		// 確認用（調べる板）：時刻・天気・出来事
 		const fmt = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -1242,11 +1528,11 @@ export function createWorld() {
 		for (const [k, label] of Object.entries(weatherNames)) debug.button(label, () => weather.setFixed(k === 'auto' ? null : k, { rampMs: PICK_RAMP_MS }));
 		debug.button('船', startShip);
 		debug.button('カモメ', startGulls);
-		debug.button('流れ星', () => skyEvents.shootingStar());
+		debug.button('流れ星', () => skyEvents?.shootingStar());
 		// ガラスの読みやすさ（後ろの明るさに合わせて、板ごとに照り・薄い文字・暗い層・文字の影を調整する）
 		const readabilityUI = createReadability({
 			probe,
-			isLow: () => !post.enabled,
+			isLow: () => !!roof.active || !post.enabled,
 			// 後処理のない段では測らずに、景色の状態から推し量る
 			estimate: () => estimateBackdrop({
 				day: ctx.sky.capsuleDay ?? 0,
@@ -1267,7 +1553,7 @@ export function createWorld() {
 				debug.setPerf(`1コマ 中央値 ${f.p50.toFixed(1)}ms / 95% ${f.p95.toFixed(1)}ms（${f.fps.toFixed(0)} fps）・CPU 中央値 ${c.p50.toFixed(1)}ms・解像度 ${cv.width}×${cv.height}`);
 			}, 5000);
 		});
-		debug.button('はぜる', () => fire.pop(1));
+		debug.button('はぜる', () => fire?.pop(1));
 		debug.button('汽笛', () => soundDirector.horn(0));
 		// 2F に入れるロール（画面の側の見え方だけ。本当に入れるかはサーバーで決まる。2F にいるときに「なし」にすると 1F へ下りる）
 		debug.button('2F に入れるロール', () => setUpper(!upperRole));
@@ -1276,6 +1562,7 @@ export function createWorld() {
 			if (trial) return { ok: false, reason: 'busy' };
 			return elevator.request(to, { upperRole });
 		};
+		debug.button('3F へ', () => goFloorNow(3));
 		debug.button('2F へ', () => goFloorNow(2));
 		debug.button('1F へ', () => goFloorNow(1));
 		debug.button('読み込みを 5 秒遅らせる', () => { debugDelayMs += 5000; });
@@ -1284,7 +1571,7 @@ export function createWorld() {
 		const trialTo = () => (elevator.state.floor === 1 ? 2 : 1);
 		const startTrial = () => {
 			if (trial || elevator.blocksInput) return null;
-			trial = createElevator({ floor: elevator.state.floor, layers: doors.layers, reduceMotion });
+			trial = elevatorAt(elevator.state.floor);
 			trial.request(trialTo(), { force: true });
 			return trial;
 		};
@@ -1292,10 +1579,11 @@ export function createWorld() {
 		debug.button('扉：開ける', () => trial?.failed());
 		debug.button('扉：試しに乗る（同じ階）', () => startTrial()?.loaded());
 		debug.button('薪をくべる', () => stoke.stoke());
-		debug.button('空が白む', () => skyEvents.dawnGlow());
+		debug.button('空が白む', () => skyEvents?.dawnGlow());
 
 		// マスコット：本物では設定画面で決めた立ち絵を使う（Vue が読んで setMascot で渡す）。起動の間に渡されたら、その場で出す
 		function applyMascot(art, { instant = false } = {}) {
+			if (!mascotChair) return;
 			if (art == null) {
 				mascotChair.show(false);
 				return;
@@ -1304,16 +1592,17 @@ export function createWorld() {
 			mascotChair.setArt([...art]);
 			mascotChair.show(true, { instant });
 		}
-		if (prefs.hatakyu) hatakyuSeat.show(true, { instant: true }).catch(() => {});
-		if (mascotArt) applyMascot(mascotArt, { instant: true });
 
 		// 確認用：木の季節の装い
-		for (const [id, label] of [[undefined, '装い:日付'], ['christmas', 'クリスマス'], ['newYear', 'お正月'], ['valentine', 'バレンタイン'], ['tanabata', '七夕'], ['halloween', 'ハロウィン'], [null, '飾らない']]) debug.button(label, () => balcony.olive.setDress(id));
+		for (const [id, label] of [[undefined, '装い:日付'], ['christmas', 'クリスマス'], ['newYear', 'お正月'], ['valentine', 'バレンタイン'], ['tanabata', '七夕'], ['halloween', 'ハロウィン'], [null, '飾らない']]) debug.button(label, () => balcony?.olive.setDress(id));
 
 		// 画質を変えたら、すべての部品に伝える
 		function applyQuality(next) {
+			roof.releaseIdle();
+			if (roof.ready) roofQualityChanged = true;
 			qualityState = next;
 			Object.assign(quality, next.q);
+			roof.active?.setQuality(next.q, next.tier);
 			// 量は新しい画質の値から決める（推奨に戻って新しい鍵が消えたとき、前の値を引きずらない）
 			syncPartQualities(partQ, next.q);
 			// 日の光の影の細かさは作るときに 1 度だけ入れていたので、ここで替える（描き直しの印は applySunShadowSize が立て、下の markDirty でも描き直す）
@@ -1345,34 +1634,37 @@ export function createWorld() {
 		// メニューの選択を、開いたときに戻す
 		if (prefs.time.mode !== 'clock') time.setMode(prefs.time.mode, prefs.time.hour, { instant: true });
 		if (prefs.weather) weather.setFixed(prefs.weather);
-		balcony.olive.setMode(prefs.olive);
 		/** メニューの選択が変わった（モック menu.js の actions の、景色に届く分） */
 		function applyPrefs(next) {
 			const was = prefs;
 			prefs = copyPrefs(next);
 			if (next.time.mode !== was.time.mode || next.time.hour !== was.time.hour) time.setMode(next.time.mode, next.time.hour);
 			if (next.weather !== was.weather) weather.setFixed(next.weather, { rampMs: PICK_RAMP_MS });
-			if (next.hatakyu !== was.hatakyu) hatakyuSeat.show(next.hatakyu).catch(() => {});
-			if (next.olive !== was.olive) balcony.olive.setMode(next.olive);
+			if (next.hatakyu !== was.hatakyu) hatakyuSeat?.show(next.hatakyu).catch(() => {});
+			if (next.olive !== was.olive) balcony?.olive.setMode(next.olive);
 			if (next.sound !== was.sound) setSoundOn(next.sound);
 			if (next.volume !== was.volume) soundEngine.setVolume(next.volume);
 		}
 
 		// 自動調整（Task 6）が動かす、解像度の割合（上限に対する。1 が上限いっぱい）
 		let dynScale = 1;
+		let resizePending = false;
+		function requestResize() {
+			resizePending = true;
+		}
 		function resize() {
 			// 3D の画素の数は上限まで。段階・利用者の解像度と自動調整は、その上限に対する割合
 			const nativeRatio = Math.min(devicePixelRatio, 2) * pixelRatioScale;
-			const ratio = renderPixelRatio({ cssW: innerWidth, cssH: innerHeight, dpr: Math.min(devicePixelRatio, 2), budgetPx: PIXEL_BUDGET, scale: pixelRatioScale * dynScale });
-			renderer.setPixelRatio(ratio);
+			const ratio = renderPixelRatio({ cssW: innerWidth, cssH: innerHeight, dpr: Math.min(devicePixelRatio, 2), budgetPx: scenePixelBudget(mobile, qualityState.auto), scale: pixelRatioScale * dynScale });
+			if (!setBufferSize(innerWidth, innerHeight, ratio)) return;
+			resizePending = false;
 			// 粗く描いた分、後処理の広がりを縮める（画面の上での見た目を、上限を設ける前と同じに保つ）
 			post.setPixelScale(ratio / nativeRatio);
-			renderer.setSize(innerWidth, innerHeight, false);
 			rig.setAspect(innerWidth / innerHeight);
 			doors.setAspect(innerWidth / innerHeight);
 			pager.setViewportWidth(innerWidth);
 		}
-		listen(window, 'resize', resize);
+		listen(window, 'resize', requestResize);
 		applyGovernor(true);
 
 		let last = performance.now();
@@ -1388,13 +1680,18 @@ export function createWorld() {
 		let lowSpecResume = null;
 		let bootFrames = 0;
 		function frame(now) {
-			if (disposed || frozen || lowSpecOpen || !pacer.shouldRender(now, fpsCap)) return;
+			if (disposed || frozen || lowSpecOpen) return;
+			const reading = mobile && !booting && !elevatorBusy() && !pager.moving && pager.targetPage !== FIRE_PAGE &&
+				shownPage === pager.targetPage && !annPose && !annBurst && !dim;
+			if (!pacer.shouldRender(now, reading ? backdropCap(fpsCap) : fpsCap)) return;
 			pushLog(frameLog, now - last);
 			// 自動調整の段は、描く前に当てる（描いたあとに解像度を変えると、canvas が作り直されて 1 コマ空になる）
-			if (governor.frame(now - last)) applyGovernor();
+			// 起動・移動中のシェーダー生成時間で、到着後の解像度や影の更新頻度を下げない。
+			const preparing = booting || elevator.blocksInput;
+			if (!preparing && !reading && governor.frame(now - last)) applyGovernor();
 			// 低スペックの警告：自動の画質なら先にいちばん軽い設定（低・自動の解像度を下限）を試し（保存はしない）、
 			// 低なら自動の解像度を下限へ下げ、それでも 5 fps 以下なら出す。覚えた端末で見直して速ければ、覚えを消す
-			const ls = lowSpec.frame({ dtMs: now - last, lowest: isLowest({ tier: qualityState.tier, pixelRatio: pixelRatioScale, dynScale }), auto: qualityState.auto, low: qualityState.tier === 'low' && !pinnedRes(qualityState) });
+			const ls = preparing ? null : lowSpec.frame({ dtMs: now - last, lowest: isLowest({ tier: qualityState.tier, pixelRatio: pixelRatioScale, dynScale }), auto: qualityState.auto, low: qualityState.tier === 'low' && !pinnedRes(qualityState) });
 			if (ls === 'probe' || ls === 'floor') {
 				if (ls === 'probe') applyQuality(qualityFor({ tier: 'low', auto: true }, 'low', { reduceMotion }));
 				governor.toFloor();
@@ -1403,6 +1700,15 @@ export function createWorld() {
 			else if (ls === 'warn') {
 				showLowSpec({ remember: true });
 				return;
+			}
+			// 画面の向きやソフトキーボードで何度も resize が届く。実際に描く
+			// フレームまで直前の絵を保ち、その時点の表示領域だけを反映する。
+			if (resizePending) {
+				resize();
+				if (resizePending) {
+					last = now;
+					return;
+				}
 			}
 			const dt = clampDelta(now - last);
 			last = now;
@@ -1429,7 +1735,7 @@ export function createWorld() {
 			const st = governor.state;
 			const resChanged = st.res !== dynScale;
 			dynScale = st.res;
-			if (resChanged || forceResize) resize();
+			if (resChanged || forceResize) requestResize();
 			post.setDetail(st.post);
 			shadowSchedule.setFireHz(st.fireHz);
 			debug.setGovernor(`自動 解像度 ${st.res.toFixed(1)}・後処理 ${st.post}・影 ${st.fireHz}Hz`);
@@ -1447,27 +1753,24 @@ export function createWorld() {
 		/** 1コマ分すすめて描く。確認用に外からも呼べる（裏に回ったタブでは描画が止まるため）。 */
 		function tick(dt) {
 			// 板の位置は、このコマで DOM に書く前に読む（前のコマのレイアウトのまま読めるので、強制レイアウトにならない）
-			readabilityUI.update(dt);
+			if (viewMs == null) readabilityUI.update(dt);
 			pager.update(dt);
 			rig.setYaw(pager.yaw);
 			rig.update(dt);
+			if (mobile && !roof.active) camera.updateMatrixWorld();
 			time.update(dt);
 			weather.update(dt);
-			stoke.update(dt);
-			if (shipSched.update(dt)) startShip();
-			if (gullSched.update(dt)) startGulls();
+			if (!roof.active) {
+				stoke.update(dt);
+				if (shipSched.update(dt)) startShip();
+				if (gullSched.update(dt)) startGulls();
+			}
 			ctx.weather = weather.state;
 			ctx.sky = applyOvercast(time.state, ctx.weather);
 			ctx.timeSec += dt / 1000;
 			ctx.stoke = stoke.level;
 			ctx.hour = time.shownHour;
 			// 空が 30 秒かけて移っている間は、音は途中の時間帯を通らずに行き先（time.hour）へ移る
-			soundEngine.apply(soundDirector.update(dt, {
-				hour: time.shownHour, jumpTo: time.transitioning ? time.hour : null, month: ctx.month,
-				weather: ctx.weather, stoke: ctx.stoke, ship: { active: ship.active, progress: ship.progress, x: ship.x },
-				// 2F の書斎では火の音がなく、外の音は窓越し（フロアの設計 8）
-				floor,
-			}));
 			for (const e of elevator.update(dt)) onElevatorEvent(e);
 			if (trial) {
 				// 試しの扉も、閉まり始めたら本物の移動と同じく景色に貼り付いたものを隠し、開き切ったら戻す
@@ -1501,7 +1804,7 @@ export function createWorld() {
 				// 「読み込んでいます…」の字（まぐさの下）と、動きを減らす設定の入れ替えの幕（真ん中で階が変わる）は Vue が描く
 				frameInfo.ride.slowNote = evs.slowNote;
 				frameInfo.ride.lintelY = Math.round(doors.lintelScreenY);
-				frameInfo.ride.veil = reduceMotion ? evs.fade : 0;
+				frameInfo.ride.veil = evs.fade;
 				frameInfo.ride.busy = elevatorBusy();
 			}
 			// 焚き火のページにいる度合い。ほかのページでは、入力バーを隠し、ピントをガラスの板に合わせる
@@ -1534,23 +1837,52 @@ export function createWorld() {
 					events.emit('pageSettled', { uid: target.uid });
 				}
 			}
-			for (const part of parts) part.update(dt, ctx);
-			// 2F の書斎にいる間は、1F の明かり（火・灯りの紐）を消す（隠すと景色の明かりの数が変わるので、強さだけ 0 に）
-			if (floor === 2) for (const l of loungeLights) l.intensity = 0;
-			mascotChair.update(dt, ctx);
-			hatakyuSeat.update(dt, ctx);
-			// 陽炎は火の上（炎の先あたり）に置く
-			hazeAt.set(FIRE_POS.x, 1.2 + 0.35 * ctx.stoke, FIRE_POS.z).project(camera);
-			hazeEdge.set(FIRE_POS.x + 0.45, 1.2 + 0.35 * ctx.stoke, FIRE_POS.z).project(camera);
-			hazeTop.set(FIRE_POS.x, 1.95 + 0.4 * ctx.stoke, FIRE_POS.z).project(camera);
-			// 扉が出ている間は、火の上のゆらぎを止める（扉までゆがまないように）
-			post.setHaze((hazeAt.x + 1) / 2, (hazeAt.y + 1) / 2, Math.abs(hazeEdge.x - hazeAt.x) / 2, Math.abs(hazeTop.y - hazeAt.y) / 2, hazeAt.z < 1 && !doors.visible && floor === 1);
-			if (floor === 1) {
+			if (viewMs != null && (pager.targetPage !== FIRE_PAGE || elevatorBusy())) leaveView();
+			if (roof.active) {
+				const garden = roof.active;
+				if (!gardenGuard.run(() => {
+					const frame = garden.update(dt, ctx, roofRoom.seats, viewMs);
+					soundEngine.setGarden({ frame, camera, ctx });
+					if (viewMs != null) viewMs += dt;
+				})) fallbackFromRoof();
+			}
+			if (!roof.active) {
+				for (const part of parts) {
+					if (floor === 2 ? loungeParts.has(part) : part === study) continue;
+					part.update(dt, ctx);
+				}
+				// 2F の書斎にいる間は、1F の明かり（火・灯りの紐）を消す（隠すと景色の明かりの数が変わるので、強さだけ 0 に）
+				if (floor === 2) for (const l of loungeLights) l.intensity = 0;
+				if (floor === 1) {
+					mascotChair.update(dt, ctx);
+					hatakyuSeat.update(dt, ctx);
+				}
+				// 陽炎は火の上（炎の先あたり）に置く
+				hazeAt.set(FIRE_POS.x, 1.2 + 0.35 * ctx.stoke, FIRE_POS.z).project(camera);
+				hazeEdge.set(FIRE_POS.x + 0.45, 1.2 + 0.35 * ctx.stoke, FIRE_POS.z).project(camera);
+				hazeTop.set(FIRE_POS.x, 1.95 + 0.4 * ctx.stoke, FIRE_POS.z).project(camera);
+				// 扉が出ている間は、火の上のゆらぎを止める（扉までゆがまないように）
+				post.setHaze((hazeAt.x + 1) / 2, (hazeAt.y + 1) / 2, Math.abs(hazeEdge.x - hazeAt.x) / 2, Math.abs(hazeTop.y - hazeAt.y) / 2, hazeAt.z < 1 && !doors.visible && floor === 1);
+			}
+			soundEngine.apply(soundDirector.update(dt, {
+				hour: time.shownHour, jumpTo: time.transitioning ? time.hour : null, month: ctx.month,
+				weather: ctx.weather, stoke: ctx.stoke, ship: ship ?? stillShip,
+				// 2F の書斎では火の音がなく、外の音は窓越し（フロアの設計 8）
+				floor,
+			}), booting || elevatorBusy() ? 0 : floor, ctx.stoke);
+			if (floor !== 2) {
 				// 焚き火の選び板は、見えている炎の先（火床から 0.8m ほど上。くべた直後は少し高く）の上に、輪は火床の縁（高さ 0.39m、半径 0.56m の少し外）に
-				fireTip.set(FIRE_POS.x, 1.0 + 0.25 * ctx.stoke, FIRE_POS.z).project(camera);
-				fireRim.set(FIRE_POS.x, 0.39, FIRE_POS.z).project(camera);
-				fireRimX.set(FIRE_POS.x + 0.66, 0.39, FIRE_POS.z).project(camera);
-				fireRimZ.set(FIRE_POS.x, 0.39, FIRE_POS.z + 0.66).project(camera);
+				if (roof.active) {
+					fireTip.set(0, 0.54, -1.85).project(camera);
+					fireRim.set(0, 0, -1.85).project(camera);
+					fireRimX.set(0.85, 0, -1.85).project(camera);
+					fireRimZ.set(0, 0, -1.0).project(camera);
+				} else {
+					fireTip.set(FIRE_POS.x, 1.0 + 0.25 * ctx.stoke, FIRE_POS.z).project(camera);
+					fireRim.set(FIRE_POS.x, 0.39, FIRE_POS.z).project(camera);
+					fireRimX.set(FIRE_POS.x + 0.66, 0.39, FIRE_POS.z).project(camera);
+					fireRimZ.set(FIRE_POS.x, 0.39, FIRE_POS.z + 0.66).project(camera);
+				}
 				const sx = v => ((v.x + 1) / 2) * innerWidth, sy = v => ((1 - v.y) / 2) * innerHeight;
 				if (fireTip.z < 1) {
 					tipPt.x = sx(fireTip);
@@ -1566,7 +1898,7 @@ export function createWorld() {
 				} else fireInfo.rim = null;
 				frameInfo.fire = fireInfo;
 			} else frameInfo.fire = null;
-			post.update(dt, innerWidth / innerHeight, 1 - ctx.sky.capsuleDay * 0.8);
+			if (!roof.active) post.update(dt, innerWidth / innerHeight, 1 - ctx.sky.capsuleDay * 0.8);
 			if (debug.visible) {
 				debug.state.clock = fmt(time.hour);
 				if ((soundLineIn -= dt) <= 0) {
@@ -1579,20 +1911,34 @@ export function createWorld() {
 			}
 			// お知らせのダイアログの間は、景色をうっすら暗くする（見えなくはしない）
 			renderer.toneMappingExposure = 1.05 * (1 - 0.28 * dim);
-			// 椅子が伸び縮みしている間・木の装いを入れ替えている間は、毎コマ描き直す
-			if (presence.moving || balcony.olive.changing || mascotChair.moving || hatakyuSeat.moving || study?.moving) shadowSchedule.markDirty();
-			const sunLight = sky.shadowLight;
-			sunShadowDir.subVectors(sunLight.position, sunLight.target.position);
-			// 見えない影は描かない（光の強さが 0 に近い日・月の影、低い画質で使わない火の影）。明るくなった・使い始めた最初のコマで描く
-			shadowSchedule.setSunLit(sunLight.intensity > SUN_SHADOW_MIN_INTENSITY);
-			shadowSchedule.setFireOn(fire.shadowOn);
-			const shadowNow = shadowSchedule.next(dt, sunShadowDir);
-			if (shadowNow.fire && fire.shadowOn) fire.shadowLight.shadow.needsUpdate = true;
-			if (shadowNow.sun) sunLight.shadow.needsUpdate = true;
+			// 今いる階で椅子が伸び縮みする間だけ、毎コマ影を描き直す。
+			// 木の飾りは影を落とさず、葉の発光が変わっても影の形は変わらない。
+			if (!roof.active) {
+				if (floor === 2 ? study?.moving : presence.moving || mascotChair.moving || hatakyuSeat.moving) shadowSchedule.markDirty();
+				const sunLight = sky.shadowLight;
+				sunShadowDir.subVectors(sunLight.position, sunLight.target.position);
+				// 見えない影は描かない（光の強さが 0 に近い日・月の影、低い画質で使わない火の影）。明るくなった・使い始めた最初のコマで描く
+				shadowSchedule.setSunLit(sunLight.intensity > SUN_SHADOW_MIN_INTENSITY);
+				shadowSchedule.setFireOn(floor === 1 && fire.shadowOn);
+				const shadowNow = shadowSchedule.next(dt, sunShadowDir);
+				if (shadowNow.fire && fire.shadowOn) fire.shadowLight.shadow.needsUpdate = true;
+				if (shadowNow.sun) sunLight.shadow.needsUpdate = true;
+				coastView?.update(camera);
+				(floor === 2 ? studyView : loungeView)?.update(camera);
+			}
 			const cpuAt = performance.now();
-			postGuard.run(() => post.render());
+			// 到着時は扉が開く前から景色を描き、描き始めのつかえを見せない。
+			if (mobile && !booting && doors.visible && (doorPhase === 'riding' || doorPhase === 'waiting')) {
+				if (roof.active) {
+					if (!gardenGuard.run(() => doors.drawCabin(() => roof.active.render(dt, false)))) fallbackFromRoof();
+				} else doors.drawCabin(drawLower);
+			} else if (roof.active) {
+				if (!gardenGuard.run(() => roof.active.render(dt, onFire > 0 && !doors.visible))) fallbackFromRoof();
+				if (returning) leaveView(true);
+			} else drawLower();
 			pushLog(cpuLog, performance.now() - cpuAt);
-			probeGuard.run(() => probe.update(dt));
+			// UI を隠している間は、扉の明るさを GPU から読み戻さない。
+			if (!roof.active) probeGuard.run(() => probe.update(dt, !booting && !elevatorBusy()));
 			// お知らせの霧散する粒は、後処理と明るさの読み取りのあとに重ねる（明るさの地図には入れない）
 			dissolveFx.update(dt);
 			overlayGuard.run(() => dissolveFx.renderOverlay());
@@ -1616,14 +1962,14 @@ export function createWorld() {
 			// 火の投稿を広げて読んでいる間は、次を出す時計も止める（再び流れたときに、昇る間合いが詰まらないように）
 			capsuleClock += dt * flow;
 			// 2F の書斎では投稿のカプセルを立てない
-			if (!capsPaused && floor === 1) {
+			if (!capsPaused && floor !== 2) {
 				const n = capsuleIntake.next(capsuleClock, caps.length);
 				if (n) {
 					spawnCapsule(n, { own: !!n.own });
-					if (n.own) fire.pop(0.8);
+					if (n.own && !roof.active) fire.pop(0.8);
 					// 挨拶（「おはよう」「おやすみ」）は Vue が本物の本文から見つけて渡す（logic/capsules.js の detectGreeting）
 					const greeting = n.greeting ?? null;
-					if (greeting && greetGate.remainingAt(capsuleClock) === 0) {
+					if (!roof.active && greeting && greetGate.remainingAt(capsuleClock) === 0) {
 						const fired = greeting === 'morning' ? (skyEvents.dawnGlow(), true) : skyEvents.shootingStar();
 						if (fired) greetGate.tryAt(capsuleClock);
 					}
@@ -1748,6 +2094,7 @@ export function createWorld() {
 		debug.button('低スペック：覚えを消す', () => forgetLowSpec(safeStorage));
 
 		listen(document, 'visibilitychange', () => {
+			if (document.hidden) roof.releaseIdle();
 			// 表に戻った直後のコマは乱れるので、自動調整と低スペックの警告はしばらく数えない
 			if (!document.hidden) { governor.hold(); lowSpec.hold(); }
 			runGate.visibilityChanged(document.hidden);
@@ -1759,6 +2106,16 @@ export function createWorld() {
 		live = {
 			fail: msg => bootScreen.fail(msg),
 			applyPrefs,
+			setViewing,
+			setReduceMotion(reduced) {
+				if (reduceMotion === reduced) return;
+				reduceMotion = reduced;
+				ctx.reduceMotion = reduced;
+				pager.setInstant(reduced);
+				elevator.setReduceMotion(reduced);
+				applyQuality(qualityFor(qualityState, recommended, { reduceMotion }));
+			},
+			get garden() { return roof.active; },
 			setSound(enabled, volume) {
 				const was = prefs.sound;
 				prefs.sound = enabled;
@@ -1770,8 +2127,12 @@ export function createWorld() {
 			resumeLowSpec: () => lowSpecResume?.(),
 			syncPeople,
 			wave(userId) {
+				if (floor === 3) {
+					if (roofRoom.seats.some(p => p?.id === userId && !p.muted)) events.emit('seatWave', { userId });
+					return;
+				}
 				const seat = seatById.get(userId);
-				if (seat != null && !muted.has(userId)) presence.wave(seat);
+				if (floor === 1 && seat != null && !muted.has(userId)) presence.wave(seat);
 			},
 			releaseCapsules,
 			setCapsuleOpen(id, size) {
@@ -1808,7 +2169,7 @@ export function createWorld() {
 				done?.();
 			},
 			seatAnchor,
-			stoke: () => fire.pop(1.4),
+			stoke: () => roof.active ? roof.active.arrival(0.5, 'single') : fire?.pop(1.4),
 			mascot: art => applyMascot(art, { instant: booting }),
 		};
 		// 2F に入れるかを変える（入れなくなったら、2F にいれば 1F へ下ろす。モックの調べる板のロールの切り替え）
@@ -1818,6 +2179,10 @@ export function createWorld() {
 			if (!allowed) elevator.roleLost();
 		}
 		live.setUpper = setUpper;
+		if (pendingMotion !== undefined) {
+			live.setReduceMotion(pendingMotion);
+			pendingMotion = undefined;
+		}
 		syncPeople(1);
 		// 組み終わる前に選ばれた画質（保存して当て直す）
 		if (pendingQuality !== undefined) {
@@ -1828,33 +2193,57 @@ export function createWorld() {
 		internals = {
 			tick, frame: now => frame(now ?? performance.now()), get qualityState() { return qualityState; }, applyQuality, chooseQuality,
 			get prefs() { return prefs; }, get ring() { return ring; }, pager, glassPages, probe, readability: readabilityUI,
-			capsuleQueue, get capsules() { return caps; }, presence, mascot: mascotChair, hatakyu: hatakyuSeat, room, studyRoom, balcony,
+			capsuleQueue, get capsules() { return caps; }, room, studyRoom,
+			get presence() { return presence; }, get mascot() { return mascotChair; }, get hatakyu() { return hatakyuSeat; }, get balcony() { return balcony; },
 			dissolveFx, freeze: v => { frozen = v; }, renderer, scene, camera, rig, debug, backend, time, weather, stoke, quality, parts, post,
-			fire, ship, gulls, skyEvents, clock, ctx, setFpsCap: v => { fpsCap = v; }, setPixelRatioScale: v => { pixelRatioScale = v; resize(); },
+			get fire() { return fire; }, get ship() { return ship; }, get gulls() { return gulls; }, get skyEvents() { return skyEvents; },
+			clock, ctx, setFpsCap: v => { fpsCap = v; }, setPixelRatioScale: v => { pixelRatioScale = v; requestResize(); },
 			governor, applyGovernor, lowSpec, showLowSpec, sound: { engine: soundEngine, director: soundDirector },
 			get elevator() { return elevator; }, get trial() { return trial; }, startTrial, doors, get study() { return study; }, studyTimings,
-			floorLoader, get floor() { return floor; }, loungeRoot, loungeLights, applyFloor, weatherFx, startShip, startGulls,
+			floorLoader, get floor() { return floor; }, loungeRoot, loungeLights, applyFloor, get weatherFx() { return weatherFx; }, startShip, startGulls,
 			setTime: h => time.setMode('fixed', h, { instant: true }),
 			delayNextLoad: () => { debugDelayMs += 5000; }, failNextLoad: () => { debugFailNext = true; },
 		};
 
-		// 最後にいた階が 2F なら、書斎を組んでから景色を出す（閉じた扉のまま。組めなければ 1F の扉に替えて 1F で始める）
-		if (bootFloor === 2) {
-			bootStep('study');
+		// 閉じた扉の奥で、最後にいた階を準備する。
+		if (bootFloor !== 1) {
+			if (bootFloor === 2) bootStep('study');
+			// 読み込み中に書斎のロールが外れることがある。扉を開ける前に再確認し、
+			// 一時的な読み込み失敗と、入れなくなった場合を分けて扱う。
+			const allowed = () => startFloor(bootFloor, { upperRole }) === bootFloor;
+			let restored = false;
+			let failedBootFloor;
 			try {
-				await floorLoader.load(2);
-				alive();
-				applyFloor(2, { quiet: true });
+				if (allowed()) {
+					await floorLoader.load(bootFloor);
+					alive();
+					if (allowed()) {
+						applyFloor(bootFloor, { quiet: true });
+						restored = true;
+					}
+				}
 			} catch (err) {
-				if (err === ABORT) throw err;
-				console.warn('Could not build the 2F, starting on the 1F', err);
-				elevator = createElevator({ floor: 1, layers: doors.layers, reduceMotion, closed: true });
+				if (disposed || err === ABORT) throw ABORT;
+				console.warn('Could not load floor', bootFloor, err);
+				if (allowed()) failedBootFloor = bootFloor;
+			}
+			if (!restored) {
+				await sceneCompiled;
+				alive();
+				await compileLower(1);
+				alive();
+				applyFloor(1, { quiet: true, failedBootFloor });
+				elevator = elevatorAt(1, true);
 				bootScreen.setFloor(1);
 			}
 			bootStudySteps = -1;
 			bootStep('materials');
 		}
-		if (floor === 1) emitRing();
+		if (bootFloor === 1) {
+			emitRing();
+			// Vue で起動階を選んでから start までに書斎の権限が外れた場合も、表示と入室先をそろえる。
+			if (o.floor === 2) events.emit('floorArrived', { floor: 1, quiet: true });
+		}
 		await sceneCompiled;
 		alive();
 		bootStep('firstFrame');
@@ -1917,8 +2306,14 @@ export function createWorld() {
 			live?.resumeLowSpec?.();
 		},
 		setPeople(n, others) {
-			peopleOf[n === 2 ? 2 : 1] = others.map(p => ({ ...p }));
-			live?.syncPeople?.(n === 2 ? 2 : 1);
+			// 屋上の席は投影の基準で、描画オブジェクトを必要としない。GPU の準備より先に
+			// room が届いた場合も、庭園の最初の描画から全員と同じ席順を参照する。
+			if (n === 3) {
+				roofRoom.syncMembers(others);
+				return;
+			}
+			peopleOf[n] = others.map(p => ({ ...p }));
+			live?.syncPeople?.(n);
 		},
 		wave(userId) {
 			live?.wave?.(userId);
@@ -1926,13 +2321,19 @@ export function createWorld() {
 		seatAnchor(userId) {
 			return live?.seatAnchor?.(userId) ?? null;
 		},
+		setReduceMotion(reduced) {
+			if (live?.setReduceMotion) live.setReduceMotion(reduced);
+			else pendingMotion = reduced;
+		},
+		setViewing(active) {
+			live?.setViewing?.(active);
+		},
 		emitCapsule(note) {
 			// 自分の投稿は、待ちの列を飛ばして、すぐ光のカプセルになって火から立ちのぼる（2F の書斎では上げない）
-			if (note.mine) {
-				if (floor === 1) capsuleIntake.pushOwn({ ...note, own: true });
-				return;
-			}
-			capsuleIntake.push({ ...note });
+			const accepted = note.mine
+				? floor !== 2 && capsuleIntake.pushOwn({ ...note, own: true })
+				: capsuleIntake.push({ ...note });
+			if (accepted && live?.garden) arrivals.accept(note.id, performance.now());
 		},
 		setCapsuleTimeline(id) {
 			const pace = CAPSULE_PACE[id];
@@ -1941,6 +2342,7 @@ export function createWorld() {
 			// 切り替えたとき：待っている投稿を捨て、出ているカプセルはそっと消し、新しいタイムラインの 1 件をすぐ立ちのぼらせる
 			capsuleQueue.minIntervalMs = pace.riseMs;
 			capsuleIntake.clear();
+			arrivals.clear();
 			live?.releaseCapsules?.();
 			capsuleQueue.allowNow();
 		},
@@ -1948,10 +2350,9 @@ export function createWorld() {
 			live?.setCapsuleOpen?.(id, size);
 		},
 		setRing(n, r) {
-			const f = n === 2 ? 2 : 1;
 			// 階に着いたときの輪は、保存した並びから作る（臨時のページは持ち越さない。モックの applyRing の保存と同じ）
-			ringPrefs[f === 2 ? 'pagesUpper' : 'pages'] = savedRing(r);
-			live?.setRing?.(f, r);
+			ringPrefs[n === 2 ? 'pagesUpper' : 'pages'] = savedRing(r);
+			live?.setRing?.(n, r);
 		},
 		goToPage(uid) {
 			return live?.goToPage?.(uid) ?? false;

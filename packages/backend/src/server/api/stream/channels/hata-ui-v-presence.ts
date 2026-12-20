@@ -28,7 +28,7 @@ type InternalEvent = GlobalEvents['internal']['payload'];
 
 // 旗鯖fork: Hataskey UI V で同じ火を囲む人の居場所のチャンネル（設計 6.7）。
 // 画面ごとに 1 本。接続の識別子（connId）はサーバーで作り、クライアントからは受け取らない。
-type JoinReq = { floor: 1 | 2; hidden: boolean };
+type JoinReq = { floor: 1 | 2 | 3; hidden: boolean };
 
 // 1 つの接続で居場所を持てるチャンネルは 1 本だけ（最初に join した 1 本）。同じ接続の 2 本目の join・ping・wave は捨てる。
 // 1 本目を閉じたら、ほかの 1 本が join で持てる
@@ -90,7 +90,7 @@ class HataUiVPresenceChannel extends Channel {
 		switch (type) {
 			case 'join': {
 				if (!isJsonObject(body)) return;
-				const floor = body.floor === 1 ? 1 : body.floor === 2 ? 2 : null;
+				const floor = body.floor === 1 || body.floor === 2 || body.floor === 3 ? body.floor : null;
 				if (floor == null || typeof body.hidden !== 'boolean') return;
 				const req = { floor, hidden: body.hidden } as const;
 				if (!this.claim()) return;

@@ -15,6 +15,8 @@ import { anamorphic } from 'three/addons/tsl/display/AnamorphicNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { compileQuietly, compilePassQuietly } from '../logic/quiet-compile.js';
+import { createPostDraw } from '../world/render-guard.js';
+import { mobileBloom } from './mobile-bloom.js';
 
 /**
  * にじみ（bloom）の届く遠さ。three の BloomNode の radius で、5 段のぼかし（画面の 1/2〜1/32）の重みを
@@ -25,14 +27,14 @@ import { compileQuietly, compilePassQuietly } from '../logic/quiet-compile.js';
  */
 export const BLOOM_REACH = -0.25;
 
-export function createPost(renderer, scene, camera, quality) {
+export function createPost(renderer, scene, camera, quality, mobile = false) {
 	// ピント：いつもは火に合わせる。ページを回したときなどに、なめらかに合わせ直す
 	const uFocus = uniform(4.7);
-	const uFocal = uniform(5.5);
+	const uFocal = uniform(7.2);
 	// ぼけ・光の筋・フレアのぼかし・にじみの広がりは、three では「描き先の画素いくつ分」で決まる。
 	// 3D を粗く描くと画面の上で広がってしまうので、描く解像度が元（端末の細かさ）より下がった分だけ縮める
 	let pixelScale = 1;
-	const BOKEH = 1.5, STREAK = 2.6;
+	const BOKEH = 0.62, STREAK = 1.82;
 	const uBokeh = uniform(BOKEH);
 	const uStreakScale = uniform(STREAK);
 	// 陽炎：火の上の画面の位置（0〜1）と大きさ
@@ -52,7 +54,7 @@ export function createPost(renderer, scene, camera, quality) {
 	// にじみは three の作り（画面の 1/2）に対して
 	// dofBlur: ぼけの 64 点・16 点のぼかしを描く解像度（three の標準は 1/2）
 	const DETAIL = [
-		{ streak: 0.25, flareBlur: 1, bloom: 1, dofBlur: 0.5 },
+		{ streak: 0.25, flareBlur: 0.75, bloom: 0.875, dofBlur: 0.375 },
 		{ streak: 0.125, flareBlur: 0.5, bloom: 0.5, dofBlur: 0.25 },
 	];
 
@@ -71,14 +73,18 @@ export function createPost(renderer, scene, camera, quality) {
 		set.pp?.dispose?.();
 	};
 
+	const direct = () => renderer.render(scene, camera);
+
 	/** 効果の組み合わせ q で、新しい組み立てを作る（まだ描かない） */
 	function assemble(q) {
 		const owned = [];
 		const own = node => { owned.push(node); return node; };
-		const set = { key: keyOf(q), enabled: !!q.bloom, pp: null, scenePass: null, bloomNode: null, streak: null, flareBlur: null, measure: null, owned };
+		const set = { key: keyOf(q), enabled: !!q.bloom, draw: direct, pp: null, scenePass: null, bloomNode: null, streak: null, flareBlur: null, measure: null, owned };
 		if (!set.enabled) return set;
 		const pp = new THREE.PostProcessing(renderer);
 		set.pp = pp;
+		set.draw = createPostDraw(renderer, () => pp.render(), direct,
+			error => console.warn('Post-processing failed, drawing directly', error));
 		const scenePass = own(pass(scene, camera));
 		set.scenePass = scenePass;
 		const tex = scenePass.getTextureNode('output');
@@ -106,7 +112,7 @@ export function createPost(renderer, scene, camera, quality) {
 			const wob = vec2(sin(p.y.mul(90).sub(time.mul(5.5)).add(sin(p.x.mul(40)))), cos(p.y.mul(70).sub(time.mul(4.3))));
 			const hp = p.add(wob.mul(0.0022).mul(mask));
 			const fromC = hp.sub(0.5);
-			const ca = length(fromC).mul(length(fromC)).mul(0.012);
+			const ca = length(fromC).mul(length(fromC)).mul(0.003);
 			const r = tex.sample(hp.add(fromC.mul(ca))).r;
 			const center = tex.sample(hp);
 			const b = tex.sample(hp.sub(fromC.mul(ca))).b;
@@ -130,7 +136,8 @@ export function createPost(renderer, scene, camera, quality) {
 			color = vec4(center.rgb.mul(sharpenGain(uv(), center.rgb)), 1);
 		}
 
-		const bloomPass = own(bloom(color, 0.6, BLOOM_REACH, 0.92));
+		const compact = mobile && !full;
+		const bloomPass = own(compact ? mobileBloom(tex) : bloom(color, 0.6, BLOOM_REACH, 0.92));
 		set.bloomNode = bloomPass;
 		// にじみの内部解像度：three は画面の 1/2 で描く。細かさ 1 ではその半分（1/4）にする
 		const bloomSetSize = bloomPass.setSize.bind(bloomPass);
@@ -138,7 +145,7 @@ export function createPost(renderer, scene, camera, quality) {
 		bloomPass.setSize = (w, h) => {
 			const f = DETAIL[detail].bloom;
 			bloomSetSize(Math.max(2, Math.round(w * f)), Math.max(2, Math.round(h * f)));
-			for (const m of bloomPass._separableBlurMaterials) m.invSize.value.multiplyScalar(pixelScale * f);
+			if (!compact) for (const m of bloomPass._separableBlurMaterials) m.invSize.value.multiplyScalar(pixelScale * f);
 		};
 		let out = color.rgb.add(bloomPass.rgb);
 
@@ -146,7 +153,7 @@ export function createPost(renderer, scene, camera, quality) {
 			const flare = own(lensflare(bloomPass, {
 				ghostTint: vec3(1.0, 0.78, 0.55),
 				threshold: float(0.8),
-				ghostSamples: float(6),
+				ghostSamples: float(4),
 				ghostSpacing: float(0.18),
 				ghostAttenuationFactor: float(34),
 			}));
@@ -156,7 +163,7 @@ export function createPost(renderer, scene, camera, quality) {
 			set.flareBlur = flareBlur;
 			out = out.add(flareBlur.rgb.mul(uFlare));
 			// 横に伸びる光の筋（シネマ用レンズのような）。筋の長さは入力のテクセルで決まるので、低い解像度で描いても同じ
-			const streak = own(anamorphic(color, 1.6, uStreakScale, 24));
+			const streak = own(anamorphic(color, 2.1, uStreakScale, 16));
 			// three の筋は既定で青（0.1, 0, 1）に染まり、すぐ下の暖色と合わさって紫の筋になっていた。色は暖色だけにし、
 			// 強さは紫だったころのいちばん強い成分（0.36 × 0.35）にそろえる（仕様：強い光だけに、控えめに）
 			streak.colorNode = vec3(0.36);
@@ -233,13 +240,12 @@ export function createPost(renderer, scene, camera, quality) {
 			uAspect.value = aspect;
 			uFocus.value += (focusTarget - uFocus.value) * Math.min(1, dtMs / 450);
 			// 夜ほどにじみとフレアを強く、昼は控えめに
-			uBloom.value = 0.35 + 0.4 * night;
+			uBloom.value = 0.29 + 0.19 * night;
 			if (cur.bloomNode) cur.bloomNode.strength.value = uBloom.value;
 			uFlare.value = 0.05 + 0.12 * night;
 		},
 		render() {
-			if (cur.enabled) cur.pp.render();
-			else renderer.render(scene, camera);
+			cur.draw();
 		},
 		/**
 		 * 使う効果（にじみ・フレア・ぼけ）が変わったときだけ組み直す（裏でコンパイルしてから入れ替える）。

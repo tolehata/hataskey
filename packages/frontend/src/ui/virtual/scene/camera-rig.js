@@ -10,6 +10,31 @@
 import * as THREE from 'three/webgpu';
 import { STUDY_ORIGIN, STUDY_ROOM } from '../logic/study-seats.js';
 
+// 反射・事前描画で変わる視点だけを退避する。Object3D.copy は userData を JSON で複製し、
+// 参照の同一性を壊したり循環参照で例外になったりする。子オブジェクトにも触れない。
+export function copyView(to, from) {
+	to.position.copy(from.position);
+	to.quaternion.copy(from.quaternion);
+	to.scale.copy(from.scale);
+	to.up.copy(from.up);
+	to.layers.mask = from.layers.mask;
+	to.coordinateSystem = from.coordinateSystem;
+	to.projectionMatrix.copy(from.projectionMatrix);
+	to.projectionMatrixInverse.copy(from.projectionMatrixInverse);
+	to.matrix.copy(from.matrix);
+	to.matrixWorld.copy(from.matrixWorld);
+	to.matrixWorldInverse.copy(from.matrixWorldInverse);
+	to.near = from.near;
+	to.far = from.far;
+	to.aspect = from.aspect;
+	to.fov = from.fov;
+	to.zoom = from.zoom;
+	to.filmGauge = from.filmGauge;
+	to.filmOffset = from.filmOffset;
+	to.view = from.view;
+	return to;
+}
+
 const LAND = { fov: 50, pos: new THREE.Vector3(0, 1.55, 4.0), target: new THREE.Vector3(0, 1.05, -6) };
 // 縦長は天井が大きく入りすぎないよう、少し下を向いて画角を狭める（モックで決めた値）
 const PORT = { fov: 62, pos: new THREE.Vector3(0, 1.6, 4.4), target: new THREE.Vector3(0, 0.75, -6) };
@@ -22,6 +47,20 @@ const VIEWS = { 1: [LAND, PORT], 2: [LAND2, PORT2] };
 function smoothstep(e0, e1, x) {
 	const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
 	return t * t * (3 - 2 * t);
+}
+
+// 他階の準備中は、扉を付けた共有カメラを同期区間だけ到着時の向きにして使う。
+// compileAsync の完了は元の視点に戻した後で待つ。子の扉は複製しない。
+export function withArrivalView(camera, floor, prepare) {
+	const saved = copyView(new THREE.PerspectiveCamera(), camera);
+	try {
+		const rig = createCameraRig(camera);
+		if (floor === 2) rig.setFloor(2);
+		return prepare();
+	} finally {
+		copyView(camera, saved);
+		camera.updateMatrixWorld(true);
+	}
 }
 
 export function createCameraRig(camera) {

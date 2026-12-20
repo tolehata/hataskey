@@ -28,8 +28,12 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 
 <template>
 <div id="v-people" ref="layerEl" :class="c('layer', offFire && 'off-fire')">
-	<div ref="chatEl" :class="c('chat', !expanded && 'collapsed', annShown && 'with-ann', barHidden && 'bar-hidden', inactive && 'inactive')" data-swipe-ignore :inert="barHidden || inactive">
-		<div ref="boxEl" :class="c('chat-box', 'glass')">
+	<div ref="chatEl" :class="c('chat', !expanded && 'collapsed', annShown && 'with-ann', barHidden && 'bar-hidden', inactive && 'inactive', tourAvailable && 'has-tour')" data-swipe-ignore :inert="barHidden || inactive">
+		<div v-if="tourAvailable && tourTip && !barHidden && !inactive" :class="c('tour-tip', 'glass')">
+			<span id="v-tour-tip" role="status">{{ T.hataria.tourTip }}</span>
+			<button type="button" :class="c('glass-btn', 'icon-btn', 'small')" :aria-label="T.swipeTip.close" @click="closeTip"><i class="ti ti-x" aria-hidden="true"></i></button>
+		</div>
+		<div ref="boxEl" :class="c('chat-box', 'glass')" :style="{ '--v-post-frame': postFormRef?.visibilityBorderStyle?.boxShadow }">
 			<div ref="annEl" :class="c('chat-ann')" :inert="!annShown"><slot name="ann"></slot></div>
 			<div ref="paneEl" :class="c('chat-pane', 'note')" @focusin="setExpanded(true)" @focusout="onFocusout" @pointerdown="onPanePointerdown" @input="syncText">
 				<div ref="composerEl" :class="c('composer', 'compact', confirm.shown.value && 'confirming')">
@@ -55,6 +59,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 					</div>
 				</div>
 			</div>
+			<button v-if="tourAvailable" ref="tourEl" type="button" :class="c('glass-btn', 'icon-btn', 'chat-tour')" :aria-label="T.hataria.viewCity" :aria-describedby="tourTip ? 'v-tour-tip' : undefined" :title="T.hataria.viewCity" @click="emit('tour')"><i class="ti ti-binoculars" aria-hidden="true"></i></button>
 			<button ref="hideEl" type="button" :class="c('glass-btn', 'icon-btn', 'chat-hide')" :aria-label="T.inputBar.hide" :title="T.inputBar.hide" @click="setBarHidden(true)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 		</div>
 	</div>
@@ -79,14 +84,20 @@ type Note = Misskey.entities.Note;
 const props = withDefaults(defineProps<{
 	/** 上の段（ann の口）を出したいか。中身があり、書いていない間だけ出す */
 	annWanted?: boolean;
+	hataria?: boolean;
+	tourTip?: boolean;
 	/** ほかのページの浮かぶ投稿欄が、この下書きの相手の投稿欄を出しているか（そうなら、作り直すときに下書きを戻さない） */
 	draftHeld?: (t: { reply: Note | null; renote: Note | null }) => boolean;
 }>(), {
 	annWanted: false,
+	hataria: false,
+	tourTip: false,
 });
 
 const emit = defineEmits<{
 	(ev: 'posted', p: VPosted): void;
+	(ev: 'tour'): void;
+	(ev: 'closeTip'): void;
 }>();
 
 defineSlots<{
@@ -100,7 +111,7 @@ const c = (...names: Array<string | false | null | undefined>) => names.flatMap(
 
 const T = computed(() => i18n.ts._hata._uiV);
 const world = inject(V_WORLD, null);
-const formVars = darkBaseVars();
+const formVars = { ...darkBaseVars(), boxShadow: 'none' };
 const confirm = useLocalOnlyConfirm();
 
 const layerEl = useTemplateRef<HTMLElement>('layerEl');
@@ -110,9 +121,12 @@ const annEl = useTemplateRef<HTMLElement>('annEl');
 const paneEl = useTemplateRef<HTMLElement>('paneEl');
 const composerEl = useTemplateRef<HTMLElement>('composerEl');
 const hideEl = useTemplateRef<HTMLButtonElement>('hideEl');
+const tourEl = useTemplateRef<HTMLButtonElement>('tourEl');
 const showEl = useTemplateRef<HTMLButtonElement>('showEl');
 
 const expanded = ref(false);
+// 本文を編集中のヘッダーと送信ボタンの位置を保つ。双眼鏡は入力欄を開く領域の外に置く。
+const tourAvailable = computed(() => props.hataria && !expanded.value);
 const barHidden = ref(false);
 const inactive = ref(false);
 const offFire = ref(false);
@@ -183,6 +197,15 @@ function syncAnn() {
 	if (on === annShown.value) return;
 	annShown.value = on;
 	fitLater();
+}
+
+function focusTour() {
+	tourEl.value?.focus({ preventScroll: true });
+}
+
+function closeTip() {
+	emit('closeTip');
+	focusTour();
 }
 
 function setExpanded(on: boolean) {
@@ -370,6 +393,7 @@ onBeforeUnmount(() => {
 
 defineExpose({
 	openNote,
+	focusTour,
 	reloadDraft,
 	/** 入力バーの本物の投稿欄が、t の下書きの相手で送っている途中か（浮かぶ投稿欄が下書きを戻さないように） */
 	busyOn: (t: { reply?: Note | null; renote?: Note | null }) => formBusy() && draftTargetOf(shown.value) === draftTargetOf(t),
@@ -388,7 +412,7 @@ defineExpose({
 .layer { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
 .layer > * { pointer-events: auto; }
 
-.glass { @include g.glass; }
+.glass { @include g.glass($post-form: true); }
 .glass-btn { @include g.glass-btn; }
 .icon-btn { @include g.icon-btn; }
 
@@ -420,7 +444,17 @@ defineExpose({
 .chat.collapsed .form > :not(:has(> textarea[data-cy-post-form-text])) { display: none; }
 .chat.collapsed .form > :has(> textarea[data-cy-post-form-text]) { padding: 0; }
 .chat.collapsed .form > :has(> textarea[data-cy-post-form-text]) > :not(textarea) { display: none; }
-.chat.collapsed .composer.compact .form textarea[data-cy-post-form-text] { height: 36px !important; min-height: 0; padding: 7px 14px; font-size: 14px; line-height: 22px; overflow: hidden; resize: none; background: transparent; border-color: transparent; cursor: text; }
+.chat.collapsed .composer.compact .form textarea[data-cy-post-form-text] {
+	height: 36px !important; min-height: 0; padding: 7px 14px; font-size: 14px; line-height: 22px;
+	overflow: hidden; resize: none; background: transparent; border-color: transparent; cursor: text;
+	// 公開範囲を先頭に残し、狭い画面でも次の行の上端が見えないようにする。
+	white-space: nowrap; text-overflow: ellipsis;
+	&::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	@media (max-width: 440px) {
+		padding-inline: 9px 4px;
+		&::placeholder { font-size: 13px; }
+	}
+}
 .chat:not(.collapsed) .composer > .pf-foot { display: none; }
 
 /* 広げたとき（1080〜1082 行）：右上の隠すボタンの分を空け、上の段と下の段はふわっと出る */
@@ -430,6 +464,27 @@ defineExpose({
 
 /* 1 行のときの ↑（モック 103・104・715 行） */
 .pf-foot { display: flex; align-items: center; gap: 4px; }
+.chat.has-tour .pf-foot { padding-left: 42px; }
+.chat-tour {
+	position: absolute; right: 90px; bottom: 6px; z-index: 1;
+	width: 36px !important; height: 36px !important;
+	color: #dbf8ff; background: rgba(139,214,242,.16); border-color: rgba(186,236,255,.36);
+}
+.chat-tour :global(.ti) { font-size: 20px; }
+.tour-tip {
+	position: absolute; bottom: calc(100% + 12px); right: 0; pointer-events: auto;
+	display: flex; align-items: center; gap: 10px; box-sizing: border-box;
+	max-width: 100%; padding: 9px 10px 9px 16px; border-radius: 18px;
+	font-size: 14px; line-height: 1.55; text-wrap: balance; word-break: auto-phrase; line-break: strict; color: #fff;
+	background-color: rgba(14,28,40,.88);
+}
+.tour-tip::after {
+	content: ''; position: absolute; top: 100%; right: 100px; width: 16px; height: 8px;
+	background: rgba(14,28,40,.9); clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.tour-tip { animation: chat-grow .25s ease both; }
+}
 .send-btn { background: rgba(255,207,138,.22); border-color: rgba(255,207,138,.45); }
 .send-btn:disabled { opacity: .4; cursor: default; }
 

@@ -91,9 +91,11 @@ export function vPref<K extends keyof VPrefs>(key: K): SettingStore<VPrefs[K]> {
 export const vTimeMode = vValue<VPrefs['time']['mode']>(prefs => prefs.time.mode, (mode, { time }) => ({ time: { mode, hour: time.hour } }));
 export const vTimeHour = vValue<number>(prefs => prefs.time.hour, (hour, { time }) => ({ time: { mode: time.mode, hour } }));
 
-export type VRings = Record<VFloor, VRingEntry[]>;
+/** ページの並びを保存する階。3F（屋上）は 1F と同じ並びを使う */
+export type VRingFloor = Exclude<VFloor, 3>;
+export type VRings = Record<VRingFloor, VRingEntry[]>;
 
-/** 1F と 2F のページの並び。変えた階だけを書く */
+/** 1F（3F と共通）と 2F のページの並び。変えた階だけを書く */
 export const vRings = vValue<VRings>(
 	({ pages, pagesUpper, favorites }) => ({
 		1: normalizeRing(pages, { legacyFavorites: favorites as null }) as VRingEntry[],

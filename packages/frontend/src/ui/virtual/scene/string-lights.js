@@ -7,7 +7,7 @@
 // 電球そのものは HDR で明るく光らせ、にじみ（ブルーム）で温かく見せる。照らす光は線ごとに1つだけ置く。
 
 import * as THREE from 'three/webgpu';
-import { uniform, color, mix, float, hash, positionWorld, floor } from 'three/tsl';
+import { uniform, color, mix, float, normalView, attribute, abs, smoothstep, uv, fwidth, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 線の両端と、まん中のたるみ
@@ -24,19 +24,40 @@ function catenary(a, b, sag, t, out) {
 	return out;
 }
 
-export function createStringLights(scene, quality) {
+export function createStringLights(scene, quality, visibility = null) {
 	const uGlow = uniform(1);
 	const groups = [];
 	const lights = [];
-	const bulbMat = new THREE.MeshBasicNodeMaterial();
-	// 電球ごとに少しだけ色と明るさを変える（揃いすぎると作り物に見える）
-	const v = hash(floor(positionWorld.x.mul(7)).add(floor(positionWorld.z.mul(7)).mul(31)).add(1000));
-	bulbMat.colorNode = mix(color('#ffb15a'), color('#ffd59a'), v).mul(float(4.5).add(v.mul(2))).mul(uGlow);
-	const cordMat = new THREE.MeshStandardNodeMaterial({ color: '#121212', roughness: 0.6 });
-	const capMat = new THREE.MeshStandardNodeMaterial({ color: '#2a2622', roughness: 0.5, metalness: 0.6 });
+	// コード・口金・電球を 1 本の紐につき 1 描画へ。温度は位置から求めず、
+	// 電球ごとに固定して、風で揺れたときに色や明るさが変わらないようにする。
+	const strandMat = new THREE.MeshBasicNodeMaterial();
+	const part = attribute('aBulb', 'vec3');
+	const height = uv().y;
+	const edge = float(1).sub(abs(normalView.z));
+	const fresnel = edge.mul(edge);
+	const brass = mix(color('#3e2c1c'), color('#89613b'), smoothstep(0.41, 0.78, normalView.x));
+	const collar = smoothstep(0.3, 0.44, abs(height.sub(0.5)));
+	const socket = mix(brass, color('#211a16'), collar).mul(part.y.add(0.26));
+	const metal = mix(color('#17151a'), socket, part.x.mul(2).min(1));
+	// 発光するのは小さなフィラメント。ガラスの外周は暗い琥珀色になり、縁だけ空を反射する。
+	const glass = mix(vec3(1, 0.281, 0.052), vec3(1, 0.48, 0.153), part.z);
+	const x = abs(normalView.x);
+	const core = abs(height.sub(0.331).sub(x.mul(0.136)));
+	const pixel = fwidth(core).min(0.165);
+	const wire = float(1).sub(smoothstep(0.009, pixel.mul(0.57).add(0.035), core));
+	const hot = wire.mul(float(1).sub(smoothstep(0.32, 0.63, x))).mul(float(1).sub(edge));
+	const pool = float(1).sub(smoothstep(0.012, 0.49, abs(height.sub(0.342))));
+	const intensity = part.y.mul(uGlow);
+	const tint = glass.mul(pool.mul(0.66).add(0.146)).mul(float(1).sub(edge.mul(0.76)));
+	const catchLight = vec3(0.121, 0.128, 0.14).mul(fresnel);
+	const bulb = tint.add(vec3(1.84, 1.135, 0.363).mul(hot)).mul(intensity).add(catchLight);
+	strandMat.colorNode = mix(metal, bulb, smoothstep(0.52, 0.88, part.x));
+	// 低い位置で丸く、口金に向けてくびれる吹きガラス。
+	const profile = [[0, -0.075], [0.021, -0.067], [0.032, -0.049], [0.031, -0.032], [0.016, -0.011], [0.013, 0.001]]
+		.map(([r, y]) => new THREE.Vector2(r, y));
 
 	const tmp = new THREE.Vector3();
-	for (const s of STRANDS) {
+	for (const [strand, s] of STRANDS.entries()) {
 		const a = new THREE.Vector3(...s.a);
 		const b = new THREE.Vector3(...s.b);
 		// 揺れの軸は両端を結ぶ線。group をその線の上に置き、線のまわりに回す
@@ -52,30 +73,47 @@ export function createStringLights(scene, quality) {
 
 		const pts = [];
 		for (let i = 0; i <= 24; i++) pts.push(catenary(a, b, s.sag, i / 24, new THREE.Vector3()).applyMatrix4(toLocal));
-		const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.0045, 4, false), cordMat);
-		inner.add(cord);
-
-		const len = a.distanceTo(b);
-		const n = Math.floor(len / SPACING);
-		const bulbGeos = [];
-		const capGeos = [];
+		const pieces = [];
+		function add(g, kind, intensity, warmth) {
+			const data = new Float32Array(g.attributes.position.count * 3);
+			for (let j = 0; j < data.length; j += 3) {
+				data[j] = kind;
+				data[j + 1] = intensity;
+				data[j + 2] = warmth;
+			}
+			g.setAttribute('aBulb', new THREE.BufferAttribute(data, 3));
+			pieces.push(g);
+		}
+		add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 34, 0.0045, 3, false), 0, 0, 0);
+		const n = Math.floor(a.distanceTo(b) / SPACING);
 		for (let i = 1; i < n; i++) {
 			const t = i / n;
 			catenary(a, b, s.sag, t, tmp).applyMatrix4(toLocal);
-			const drop = 0.07;
-			const bulb = new THREE.SphereGeometry(0.032, 12, 8);
-			bulb.scale(1, 1.25, 1);
-			bulb.translate(tmp.x, tmp.y - drop - 0.035, tmp.z);
-			bulbGeos.push(bulb);
-			const cap = new THREE.CylinderGeometry(0.014, 0.016, 0.035, 8);
-			cap.translate(tmp.x, tmp.y - drop + 0.0, tmp.z);
-			capGeos.push(cap);
-			const wire = new THREE.CylinderGeometry(0.0025, 0.0025, drop, 4);
+			const phase = i * 41.6 + strand * 3.28;
+			const drop = 0.069 + 0.008 * Math.sin(phase);
+			const energy = 1.29 + Math.sin(phase * 1.745) * 0.22;
+			const warmth = 0.5 + 0.5 * Math.cos(phase);
+			const bulb = new THREE.LatheGeometry(profile, 14);
+			bulb.translate(tmp.x, tmp.y - drop - 0.016, tmp.z);
+			add(bulb, 1, energy, warmth);
+			const cap = new THREE.CylinderGeometry(0.012, 0.016, 0.034, 8, 1, true);
+			cap.translate(tmp.x, tmp.y - drop, tmp.z);
+			add(cap, 0.5, 0.62, warmth);
+			const wire = new THREE.CylinderGeometry(0.0025, 0.0025, drop, 4, 1, true);
 			wire.translate(tmp.x, tmp.y - drop / 2, tmp.z);
-			capGeos.push(wire);
+			add(wire, 0, 0, 0);
 		}
-		inner.add(new THREE.Mesh(mergeGeometries(bulbGeos), bulbMat));
-		inner.add(new THREE.Mesh(mergeGeometries(capGeos), capMat));
+		const garland = new THREE.Mesh(mergeGeometries(pieces), strandMat);
+		garland.name = 'campfire / garland';
+		inner.add(garland);
+		if (visibility) {
+			// 両端をつないだ軸のまわりで最大 ±0.07 rad 揺れる。
+			// カメラを止めても揺れが描画範囲からはみ出さない幅を取る。
+			const pos = garland.geometry.attributes.position;
+			let reach = 0;
+			for (let i = 0; i < pos.count; i++) reach = Math.max(reach, Math.hypot(pos.getY(i), pos.getZ(i)));
+			visibility.add(garland, reach * 0.14);
+		}
 
 		// 線のまん中に、暖かい光を1つ
 		const mid = catenary(a, b, s.sag, 0.5, new THREE.Vector3());
@@ -100,7 +138,7 @@ export function createStringLights(scene, quality) {
 			for (const g of groups) g.inner.rotation.x = Math.sin(t * 0.9 + g.phase) * 0.05 * wind + 0.02 * wind;
 			// 昼はほとんど目立たず、夕方から灯る
 			const night = 1 - ctx.sky.capsuleDay * 0.85;
-			uGlow.value = 0.25 + 0.75 * night;
+			uGlow.value = 0.083 + 0.917 * night;
 			for (const l of lights) l.intensity = lightsOn ? 0.9 * night : 0;
 		},
 		setQuality(q) {

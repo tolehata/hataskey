@@ -52,3 +52,18 @@ export function compilePassQuietly(renderer, pass) {
 		renderer.setMRT(mrt);
 	}
 }
+
+// 分割した準備の送信と完了待ちを分ける。次のグループを組んでいる間の失敗もここで受け取り、
+// 他のパイプラインが完了する前に素材を解放しない。
+export function createCompileQueue() {
+	const jobs = [];
+	return {
+		add(job) {
+			jobs.push(Promise.resolve(job).then(() => null, err => ({ err })));
+		},
+		async finish() {
+			const failure = (await Promise.all(jobs)).find(Boolean);
+			if (failure) throw failure.err;
+		},
+	};
+}

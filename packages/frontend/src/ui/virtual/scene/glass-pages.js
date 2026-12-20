@@ -137,6 +137,7 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 	let snapPanels = [];
 	let lastEdge = null;
 	let hostEdge = null;
+	let hiddenAt = null;
 
 	const layoutPanel = (p, port) => {
 		applyBox(p, port);
@@ -154,6 +155,7 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 		 * @param {Array<{ uid: string, name: string, content: HTMLElement | null, snap?: object | null, keepContent?: boolean, layoutPage: string }>} list
 		 */
 		setRing(list) {
+			hiddenAt = null;
 			ringN = Math.max(1, list.length);
 			step = ringYawStep(ringN);
 			const keep = new Set();
@@ -189,6 +191,11 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 		 */
 		update(dtMs, pagerPos, { portrait, day, hide = 0, yawOf = i => i * step, viewYaw = pagerPos * step }) {
 			const port = portrait > 0.5;
+			// 景色だけのページで全ての板を退け終えたら、街を周回しても
+			// 板の投影・ナビの採寸・CSS3D の更新は不要。幅や並びが変われば再計算する。
+			if (hiddenAt === pagerPos && port === lastPortrait && lastW === innerWidth && lastH === innerHeight &&
+				panels.every(p => p.pres.v === p.pres.to)) return;
+			hiddenAt = null;
 			if (port !== lastPortrait) {
 				lastPortrait = port;
 				for (const p of panels) layoutPanel(p, port);
@@ -255,6 +262,8 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 				// 代わりに透明のまま残し、後ろをにじませる処理だけ止める（.gp-far）。視界に入るときの手間は 1ms 未満になる
 				const far = off >= 0.98;
 				p.obj.visible = !far || !!p.snap;
+				if (far && p.far && p.pe === 'none') continue;
+				p.far = far;
 				if (p.snap) p.box.classList.toggle('gp-far', far);
 				if (!p.obj.visible) continue;
 				const yaw = yawOf(p.i);
@@ -309,6 +318,7 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 				css.setSize(lastW, lastH);
 			}
 			css.render(scene, camera);
+			if (Number.isInteger(pagerPos) && panels.every(p => ringDistance(pagerPos, p.i, ringN) >= 1)) hiddenAt = pagerPos;
 		},
 		/** 臨時のページの板を大きくする・戻す（logic/temp-max.js）。臨時でない・ない板なら何もしない */
 		setMax,

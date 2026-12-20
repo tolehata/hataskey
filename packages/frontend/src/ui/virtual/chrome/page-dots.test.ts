@@ -31,6 +31,11 @@ describe('ページの点の名前と絵', () => {
 		expect(dotIcons(upper, 2)).toEqual({ 1: 'books' });
 	});
 
+	test('3F は先頭の点だけ空中庭園に替え、臨時ページの名前と絵は保つ', () => {
+		expect(dotNames(ring, 3)).toEqual(['地震情報', '空中庭園', 'お気に入り 1', 'ホーム']);
+		expect(dotIcons(ring, 3)).toEqual({ 0: 'activity', 1: 'plant-2' });
+	});
+
 	test('写しのある臨時のページは種類の絵、知らないアプリは app-window', () => {
 		expect(tempIcon({ uid: 'tmp-2', kind: 'cal', temp: true })).toBe('calendar');
 		expect(tempIcon({ uid: 'tmp-3', kind: 'app', app: 'unknown', temp: true })).toBe('app-window');

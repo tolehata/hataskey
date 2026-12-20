@@ -55,3 +55,28 @@ export function createRenderGuard(
 		},
 	};
 }
+
+/**
+ * 仕上げに失敗したコマも、描き先を戻してから同じ景色を直接描く。
+ * 連続して失敗する端末ではその組み合わせの再試行を止める。画質の変更などで
+ * パスを作り直すと、新しい組み合わせを試せる。直接描画の異常は呼び出し元で扱う。
+ */
+export function createPostDraw(
+	renderer: GuardedRenderer,
+	composite: () => void,
+	direct: () => void,
+	warn: (err: unknown) => void,
+): () => void {
+	const guard = createRenderGuard(renderer, warn);
+	let failures = 0;
+	return () => {
+		if (failures < 2) {
+			if (guard.run(composite)) {
+				failures = 0;
+				return;
+			}
+			failures++;
+		}
+		direct();
+	};
+}

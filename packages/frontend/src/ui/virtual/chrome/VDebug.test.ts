@@ -158,7 +158,7 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 			'明るさの地図', '計測（5秒）',
 			'はぜる', '汽笛',
 			'2F に入れるロール：あり',
-			'2F へ', '1F へ',
+			'3F へ', '2F へ', '1F へ',
 			'読み込みを 5 秒遅らせる', '読み込みを失敗させる',
 			'扉：閉める', '扉：開ける', '扉：試しに乗る（同じ階）',
 			'薪をくべる', '空が白む',
@@ -242,8 +242,10 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 		expect(emitted).toEqual([['setUpper', false], ['setUpper', true]]);
 	});
 
-	test('2F へ・1F へ：景色の goFloor。断られたら理由を知らせる。試しの扉の間は何もしない', async () => {
+	test('3F へ・2F へ・1F へ：景色の goFloor。断られたら理由を知らせる。試しの扉の間は何もしない', async () => {
 		await mount();
+		btn('3F へ').click();
+		expect(world.goFloor).toHaveBeenLastCalledWith(3);
 		btn('2F へ').click();
 		expect(world.goFloor).toHaveBeenLastCalledWith(2);
 		expect(toast).not.toHaveBeenCalled();

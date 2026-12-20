@@ -123,21 +123,22 @@ describe.skipIf(!socket)('Hataskey UI V presence against isolated Redis', () => 
 		expect(await store.staleSessions(Number.MAX_SAFE_INTEGER)).toEqual([]);
 	});
 
-	test('two workers sharing Redis never overfill a room or seat one person twice', async () => {
+	test.each([1, 3] as const)('two workers sharing Redis never overfill a room or seat one person twice on floor %i', async floor => {
 		const first = await redisStore();
 		const second = await redisStore(first.prefix);
 		const w1 = presenceFixture(first.store, { roomIdPrefix: 'w1-' });
 		const w2 = presenceFixture(second.store, { roomIdPrefix: 'w2-' });
 		const joins = Array.from({ length: 20 }, (_, i) =>
-			(i % 2 === 0 ? w1 : w2).service.join(user(`u${i}`), `c${i}`, { floor: 1, hidden: false }));
+			(i % 2 === 0 ? w1 : w2).service.join(user(`u${i}`), `c${i}`, { floor, hidden: false }));
 		// 同じ人の 2 つの画面が、別々の処理で同時に join する
 		joins.push(
-			w1.service.join(user('dup'), 'd1', { floor: 1, hidden: false }),
-			w2.service.join(user('dup'), 'd2', { floor: 1, hidden: false }),
+			w1.service.join(user('dup'), 'd1', { floor, hidden: false }),
+			w2.service.join(user('dup'), 'd2', { floor, hidden: false }),
 		);
 		await Promise.all(joins);
 
 		const rooms = await first.store.listRooms();
+		expect(rooms.every(r => r.floor === floor)).toBe(true);
 		const members = rooms.flatMap(r => r.members);
 		expect(new Set(members).size).toBe(members.length);
 		expect(members).toHaveLength(21);

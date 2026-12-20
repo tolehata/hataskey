@@ -91,7 +91,11 @@ export function usePresence(o: {
 	/** 送った join の返事（room）を待っている間、その送った時刻 */
 	let joinSentAt: number | null = null;
 
+	// 2F から屋上へ向かう間は、退室後でも到着まで floor が 2 のままになる。
+	let studyRevoked = false;
+
 	function sendJoin() {
+		if (studyRevoked && o.floor.value === 2) return;
 		joinSentAt = Date.now();
 		conn.send('join', { floor: o.floor.value, hidden: o.hidden.value });
 	}
@@ -144,6 +148,7 @@ export function usePresence(o: {
 		if (userId !== meId) waves.emit('waved', { userId });
 	});
 	conn.on('floorRevoked', () => {
+		studyRevoked = o.floor.value === 2;
 		revoked.emit('floorRevoked', {});
 	});
 
@@ -177,6 +182,7 @@ export function usePresence(o: {
 		if (joinSentAt != null && Date.now() - joinSentAt < JOIN_ANSWER_WAIT_MS) return;
 		sendJoin();
 	}
+
 	window.document.addEventListener('visibilitychange', onVisibilityChange);
 
 	const pingTimer = window.setInterval(() => {
@@ -185,6 +191,7 @@ export function usePresence(o: {
 
 	const stopWatch = watch([o.floor, o.hidden], () => {
 		if (disposed) return;
+		if (o.floor.value !== 2) studyRevoked = false;
 		if (o.hidden.value) seated = false;
 		// 切れている間は送らない（つながり直したとき、今の値で送る）
 		if (live) sendJoin();

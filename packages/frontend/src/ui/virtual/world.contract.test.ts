@@ -4,7 +4,8 @@
  */
 
 // 景色（world.js）の窓口の形を確かめる。描き手（WebGPU）は使わない：world.js を読むだけでは GPU にも DOM にも触れない。
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { PresenceRoom } from './logic/presence.js';
 import { DEFAULT_PREFS } from './logic/prefs.js';
 import type { VPrefs, VWorld } from './world-types.js';
 
@@ -13,7 +14,7 @@ const defaultPrefs: VPrefs = DEFAULT_PREFS;
 
 /** VWorld の関数（world-types.ts と同じ並び） */
 const FUNCTIONS = [
-	'start', 'dispose', 'setPrefs', 'setSound', 'setQuality', 'resumeAfterLowSpec',
+	'start', 'dispose', 'setPrefs', 'setViewing', 'setReduceMotion', 'setSound', 'setQuality', 'resumeAfterLowSpec',
 	'setPeople', 'wave', 'seatAnchor', 'emitCapsule', 'setCapsuleTimeline', 'setCapsuleOpen',
 	'setRing', 'goToPage', 'openTemp', 'closeTemp', 'setTempMax', 'pageHost', 'setPageRoom', 'setTapGate',
 	'goFloor', 'skipRide', 'setUpperAllowed',
@@ -65,6 +66,8 @@ describe('createWorld', () => {
 		expect(w.seatAnchor('a')).toBeNull();
 		expect(() => {
 			w.setSound(true, 0.5);
+			w.setViewing(true);
+			w.setReduceMotion(true);
 			w.setPeople(1, [{ id: 'a', name: 'A', handle: '@a', avatarUrl: null, muted: false, hue: 10, motif: 2 }]);
 			w.wave('a');
 			w.emitCapsule({ id: 'n1', text: 'おはよう', mine: false, greeting: 'morning' });
@@ -86,6 +89,24 @@ describe('createWorld', () => {
 		expect(w.openTemp({ kind: 'app', app: '/settings', name: '設定' })).toBeNull();
 		await expect(w.shatter(window.document.createElement('div'))).resolves.toBeUndefined();
 		w.dispose();
+	});
+
+	test('a rooftop room received before the renderer starts seats the people immediately', async () => {
+		const { createWorld } = await import('./world.js');
+		const world = createWorld();
+		const sync = vi.spyOn(PresenceRoom.prototype, 'syncMembers');
+		try {
+			const person = { id: 'a', name: 'A', handle: '@a', avatarUrl: null, muted: false, hue: 10, motif: 2 };
+			world.setPeople(3, [person]);
+			expect(sync).toHaveBeenCalledExactlyOnceWith([person]);
+			world.setPeople(1, []);
+			expect(sync).toHaveBeenCalledTimes(1);
+			world.setPeople(3, []);
+			expect(sync).toHaveBeenLastCalledWith([]);
+		} finally {
+			sync.mockRestore();
+			world.dispose();
+		}
 	});
 
 	test('start after dispose does nothing', async () => {

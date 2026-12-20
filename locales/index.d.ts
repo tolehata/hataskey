@@ -21983,7 +21983,7 @@ export interface Locale extends ILocale {
              */
             "ui3Description": string;
             /**
-             * 焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を
+             * 空中庭園から街を眺めたり、焚き火を囲んだり。V(Virtual)な体験を
              */
             "uiVDescription": string;
             /**
@@ -22154,6 +22154,82 @@ export interface Locale extends ILocale {
              * 焚き火のあるバルコニーの景色
              */
             "sceneLabel": string;
+            "hataria": {
+                /**
+                 * HATARIA
+                 */
+                "name": string;
+                /**
+                 * 空中庭園
+                 */
+                "garden": string;
+                /**
+                 * HATARIAの空中庭園の景色
+                 */
+                "sceneLabel": string;
+                /**
+                 * 街を眺める
+                 */
+                "viewCity": string;
+                /**
+                 * 双眼鏡をタップすると、街の様子をゆったり眺められます。
+                 */
+                "tourTip": string;
+                /**
+                 * 空中庭園へ戻る
+                 */
+                "home": string;
+                /**
+                 * HATARIAを読み込めませんでした。もう一度お試しください。
+                 */
+                "loadFailed": string;
+                "boot": {
+                    /**
+                     * 空中庭園を組み立てています
+                     */
+                    "balcony": string;
+                    /**
+                     * 軌道都市を描いています
+                     */
+                    "city": string;
+                    /**
+                     * 池と席を用意しています
+                     */
+                    "fire": string;
+                };
+                "people": {
+                    /**
+                     * この庭園にいる人
+                     */
+                    "group": string;
+                    /**
+                     * この庭園
+                     */
+                    "here": string;
+                };
+                "water": {
+                    /**
+                     * 水面から浮かぶ投稿のタイムライン
+                     */
+                    "label": string;
+                    /**
+                     * 水面から浮かぶ投稿
+                     */
+                    "head": string;
+                    /**
+                     * 水面を押すたびに、次のタイムラインへ
+                     */
+                    "nudge": string;
+                    /**
+                     * 水面を押すと、表示する投稿の
+                     */
+                    "tipA": string;
+                    /**
+                     * タイムラインを切り替えられます
+                     */
+                    "tipB": string;
+                };
+            };
             /**
              * ほかの UI に切り替える
              */
@@ -22285,6 +22361,10 @@ export interface Locale extends ILocale {
                  * 書斎
                  */
                 "study": string;
+                /**
+                 * 屋上 HATARIA
+                 */
+                "rooftop": string;
             };
             "chrome": {
                 /**
@@ -22449,6 +22529,18 @@ export interface Locale extends ILocale {
                  * ハタキュを火のそばに置く
                  */
                 "hatakyu": string;
+                /**
+                 * 屋上の周回
+                 */
+                "roofTour": string;
+                /**
+                 * 自動
+                 */
+                "tourAuto": string;
+                /**
+                 * 手動
+                 */
+                "tourManual": string;
                 /**
                  * 木の飾り
                  */
@@ -22686,6 +22778,14 @@ export interface Locale extends ILocale {
                      * ほかの閲覧室
                      */
                     "otherStudy": string;
+                    /**
+                     * 3F 屋上 HATARIA
+                     */
+                    "roof": string;
+                    /**
+                     * ほかの庭園
+                     */
+                    "otherRoof": string;
                 };
             };
             "elevator": {
@@ -23793,6 +23893,10 @@ export interface Locale extends ILocale {
                  * なし
                  */
                 "roleOff": string;
+                /**
+                 * 3F へ
+                 */
+                "goRoof": string;
                 /**
                  * 2F へ
                  */

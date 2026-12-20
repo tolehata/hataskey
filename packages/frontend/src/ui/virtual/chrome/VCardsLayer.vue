@@ -29,6 +29,7 @@ VActions.openNote・openProfile の中身を入れ、投稿のカード（VNoteC
 		:isMe="personCard.isMe"
 		:below="personCard.below"
 		:muted="personCard.muted"
+		:wrapName="hataria"
 		@profile="onPersonProfile"
 		@mute="onPersonMute"
 		@report="onPersonReport"
@@ -51,6 +52,8 @@ import type { CardPoint } from './card-place.js';
 import { i18n } from '@/i18n.js';
 import { getAppearNote } from '@/utility/get-appear-note.js';
 import { isMutedUser } from '@/utility/muted-users.js';
+
+defineProps<{ hataria?: boolean }>();
 
 type Note = Misskey.entities.Note;
 type UserDetailed = Misskey.entities.UserDetailed;

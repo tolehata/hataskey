@@ -69,8 +69,8 @@ DOM に直接書く（並びの class と、開いたボタンの × は、ほ�
 	<!-- 右上のボタンの並び。いつも島の頭（カプセル）に包まれているので、ボタンそれぞれのガラスは消す（joined） -->
 	<div ref="clusterEl" :class="c('top-right', 'joined')">
 		<!-- 焚き火へ戻る：並びの先頭。焚き火のページでは幅 0 で隠れ、ほかのページへ行くと伸びて出る -->
-		<button ref="homeEl" type="button" :class="c('glass-btn', 'icon-btn', 'cap-home')" :aria-label="T.home" :title="T.home" @click="onHomeClick">
-			<i class="ti ti-campfire" aria-hidden="true"></i>
+		<button ref="homeEl" type="button" :class="c('glass-btn', 'icon-btn', 'cap-home')" :aria-label="home.label" :title="home.label" @click="onHomeClick">
+			<i :class="['ti', home.icon]" aria-hidden="true"></i>
 		</button>
 		<!-- 砂時計（集中タイマー）。UI V では VFocusTimer が口ごと差し替える（動いている間の札・板。ログインしていなければ出さない） -->
 		<slot name="focus">
@@ -138,6 +138,7 @@ import { escStack } from '../esc.js';
 import { V_ACTIONS, V_CHROME, V_WORLD, registerActions } from '../inject.js';
 import { morphToClose, setExpanded } from '../world/icons.js';
 import { postPlace } from './post-place.js';
+import { anchorIcon, floorWord as floorLabel } from './floor-display.js';
 import type { VCapFlag, VChromeApi, VSheetOptions } from '../inject.js';
 import type { VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
@@ -157,11 +158,13 @@ const props = withDefaults(defineProps<{
 	calm?: boolean;
 	/** 起動の間（まわりが薄れるまでの時間を数えない） */
 	booting?: boolean;
+	/** 屋上の周回中はガラスもボタンも非表示で幅を測れない */
+	viewing?: boolean;
 	/** 右下の ＋ を出すか（ログインしているときだけ） */
 	canPost?: boolean;
 	/** ＋ の追加メニューを開いているか（モック ui/add-sheet.js の setOpen が ＋ に付ける印と名前） */
 	addOpen?: boolean;
-}>(), { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false, addOpen: false });
+}>(), { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, viewing: false, canPost: false, addOpen: false });
 
 const emit = defineEmits<{
 	/** 鐘を押した（鐘の板が開いていないとき。開いていれば閉じる） */
@@ -323,6 +326,7 @@ let bodyLeftNow: number | null = null;
 let toastTop: number | null = null;
 
 let fitObserver: ResizeObserver | null = null;
+let fitFrame: number | null = null;
 let capWatch: ResizeObserver | null = null;
 let sayWatch: ResizeObserver | null = null;
 /** 中身に合わせる板（Focus）の中身の高さを見る */
@@ -440,7 +444,7 @@ function placeSheet() {
 
 function measure() {
 	const cluster = clusterEl.value;
-	if (!cluster) return;
+	if (!cluster || props.viewing) return;
 	const r = cluster.getBoundingClientRect();
 	islandTop = r.top - CAP_PAD;
 	islandRight = r.right + CAP_PAD;
@@ -598,7 +602,7 @@ const BTN_W = 42;
 const BTN_TIGHT = 38;
 const GAP = 8;
 
-let shownFloor: 1 | 2 | null = null;
+let shownFloor: VFloor | null = null;
 let swapTimer = 0;
 /** 焚き火のページ以外にいるか・お知らせを全部読んだか（最初はどちらでもない。最初の 1 回は必ず書く） */
 let awayOn: boolean | null = null;
@@ -606,33 +610,26 @@ let annOn: boolean | null = null;
 /** 見えているボタンの間の細い区切り（ボタンの中に描くと砂時計の overflow: hidden で切れるので、並びの上に置く） */
 const seps: HTMLElement[] = [];
 
-/** 輪の先頭へ戻るボタン。1F は焚き火、2F は書斎へ戻る */
-function labelHome(no: 1 | 2) {
-	const home = homeEl.value;
-	if (!home) return;
-	const text = no === 2 ? T.value.homeStudy : T.value.home;
-	const icon = home.querySelector('.ti');
-	if (icon) icon.className = `ti ti-${no === 2 ? 'books' : 'campfire'}`;
-	home.setAttribute('aria-label', text);
-	home.title = text;
-}
+/** いまいる階の先頭へ戻るボタン */
+const home = computed(() => ({
+	label: props.floor === 3 ? i18n.ts._hata._uiV.hataria.home : props.floor === 2 ? T.value.homeStudy : T.value.home,
+	icon: `ti-${anchorIcon(props.floor)}`,
+}));
 
 /** 札の字（着いたときに変わる。字は 160ms で入れ替える） */
-function setFloor(n: number) {
+function setFloor(no: VFloor) {
 	const floorBtn = floorEl.value;
 	const floorName = floorNameEl.value;
 	const floorNo = floorNoEl.value;
 	const floorWord = floorWordEl.value;
 	if (!floorBtn || !floorName || !floorNo || !floorWord) return;
-	const no = n === 2 ? 2 : 1;
-	const word = no === 2 ? i18n.ts._hata._uiV.floors.study : i18n.ts._hata._uiV.floors.lounge;
+	const word = floorLabel(no);
 	const label = i18n.tsx._hata._uiV.chrome.floorMove({ floor: `${no}F ${word}` });
 	if (floorBtn.getAttribute('aria-expanded') === 'true') floorBtn.dataset.openLabel = label;
 	else {
 		floorBtn.setAttribute('aria-label', label);
 		floorBtn.title = label;
 	}
-	labelHome(no);
 	if (no === shownFloor) return;
 	const first = shownFloor == null;
 	shownFloor = no;
@@ -720,8 +717,19 @@ function placeSeps() {
 	for (; k < seps.length; k++) seps[k].hidden = true;
 }
 
+// 通知されたボタンの幅を ResizeObserver の中で書き換えると、同じコマ内で再通知される。
+// 島の輪郭はその場で測り、並べ直しだけを次の描画の前に一回にまとめる。
+function scheduleFit() {
+	if (fitFrame != null) return;
+	fitFrame = window.requestAnimationFrame(() => {
+		fitFrame = null;
+		fit();
+	});
+}
+
 /** カプセルが左上のカプセルに重なるなら、ボタンの幅を詰める（詰めないときの寸法で見積もるので、行ったり来たりしない）。区切りも置き直す */
-function fit() {
+function fit(resizing = false) {
+	if (props.viewing) return;
 	const cluster = clusterEl.value;
 	const left = capEl.value;
 	const leftRow = rowEl.value;
@@ -738,9 +746,11 @@ function fit() {
 	const countW = count ? count.scrollWidth + 6 : 0;
 	const wordW = floorWord.scrollWidth + 5;
 	// 左上も詰めている（.tight）なら、詰めないときの幅で見積もる（詰めたせいで並び、また広げる、を繰り返さないように）
-	const full = leftRow.getBoundingClientRect().right + (left.classList.contains('tight') ? BTN_W - BTN_TIGHT : 0) + (left.classList.contains('compact') ? facesW : 0) + (left.classList.contains('short') ? wordW : 0) + (left.classList.contains('mini') ? countW : 0);
-	// 右上のカプセルの左の縁（並びの左から 5px 外）が、左上の 1 行目の右から 8px あくか
-	const fits = (w: number, edge: number) => right - w - 5 >= edge + 8;
+	const rowRight = leftRow.getBoundingClientRect().right;
+	const full = rowRight + (left.classList.contains('tight') ? BTN_W - BTN_TIGHT : 0) + (left.classList.contains('compact') ? facesW : 0) + (left.classList.contains('short') ? wordW : 0) + (left.classList.contains('mini') ? countW : 0);
+	// 左の縁の 1px と右のガラスの余白を除き、左右のカプセルの間に 8px 残す。
+	const limit = right - CAP_PAD - 8 - 1;
+	const fits = (w: number, edge: number) => w + edge <= limit;
 	// 並ばなければ、まず右上のボタンを詰め、それでも並ばなければ左上の顔を外し、札の名前を外して「1F」だけにし、さらに数を外す
 	const tight = !fits(wide, full);
 	const compact = tight && !fits(narrow, full);
@@ -752,7 +762,29 @@ function fit() {
 	flag(left, 'compact', compact);
 	flag(left, 'short', short);
 	flag(left, 'mini', mini);
+	// 名前も人数も省いた後や「戻る」が出入りする途中でも、実際の左の縁を越えない。
+	// まず隙間だけを詰め、足りない分だけボタンが均等に縮む。高さは変えない。
+	const edge = resizing ? leftRow.getBoundingClientRect().right : rowRight;
+	const available = Math.max(0, Math.floor(limit - edge));
+	const spaces = Math.max(1, items.length - 1);
+	const gap = Math.max(0, Math.min(GAP, GAP + Math.floor((available - narrow) / spaces)));
+	cluster.style.maxWidth = right > 0 ? `${available}px` : '';
+	cluster.style.setProperty('--cap-gap', `${gap}px`);
 	placeSeps();
+}
+
+// 横から縦へ回したときは、顔と階名が縮むのを待つと右側のボタンが一瞬つぶれる。
+// 両方の幅とガラスの縁を、次の描画までに新しい向きにそろえる。
+function resizeChrome() {
+	const root = rootEl.value;
+	if (!root || props.viewing) return;
+	flag(root, 'resizing', true);
+	try {
+		fit(true);
+		measure();
+	} finally {
+		flag(root, 'resizing', false);
+	}
 }
 
 /** 焚き火のページ以外にいるか。いるなら焚き火へ戻るを伸ばし、焚き火へ戻ったら縮めて押せなくする */
@@ -785,6 +817,7 @@ function setAnnouncements(allRead: boolean) {
 
 // 3 秒ほど操作がないと薄れる。触れた・動かしたら戻す（押したボタンが消えている間は、最初の一押しは戻すだけ）
 const idle = new IdleFade();
+const islandBusy = ref(false);
 let chromeShown = true;
 const poke = () => idle.poke();
 const IDLE_INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
@@ -801,7 +834,8 @@ function updateIdle(dtMs: number) {
 	if (!root) return;
 	// 板（メニュー・通知・集中タイマー）や左上の一覧を開いている間、通知の島が出ている間、キーボードで選んでいる間は消さない
 	const a = window.document.activeElement;
-	const hold = !!root.querySelector('.notify-island.open, .lc-cap.open') || (a instanceof HTMLElement && root.contains(a) && focusVisible(a));
+	islandBusy.value = !!root.querySelector('.notify-island.open, .lc-cap.open');
+	const hold = islandBusy.value || (a instanceof HTMLElement && root.contains(a) && focusVisible(a));
 	idle.update(dtMs, { hold });
 	if (idle.visible !== chromeShown) {
 		chromeShown = idle.visible;
@@ -813,6 +847,10 @@ watch(() => props.floor, setFloor);
 watch(() => props.sound, setSoundIcon);
 watch(() => props.away, setAway);
 watch(() => props.announcementsRead, setAnnouncements);
+// 周回中に端末を回すこともある。display: none が外れたら、描画前に両方を測り直す。
+watch(() => props.viewing, active => {
+	if (!active) resizeChrome();
+}, { flush: 'post' });
 watch(() => props.unread, syncBell);
 
 const world = inject(V_WORLD, null);
@@ -868,17 +906,18 @@ onMounted(() => {
 	if (typeof ResizeObserver !== 'undefined') {
 		const watched = [clusterEl.value, rowEl.value].filter((e): e is HTMLElement => e != null);
 		capWatch = new ResizeObserver(() => measure());
-		fitObserver = new ResizeObserver(() => fit());
+		fitObserver = new ResizeObserver(scheduleFit);
 		for (const e of watched) {
 			capWatch.observe(e);
 			fitObserver.observe(e);
 		}
+		// 幅の上限に達すると、ボタンの出入りで全体の幅が変わらなくても区切りは動く。
+		for (const b of clusterButtons()) fitObserver.observe(b);
 		sayWatch = new ResizeObserver(() => { sayH = sayEl.value?.offsetHeight ?? 0; });
 		if (sayEl.value) sayWatch.observe(sayEl.value);
 		fitWatch = new ResizeObserver(() => placeSheet());
 	}
-	window.addEventListener('resize', measure);
-	window.addEventListener('resize', fit);
+	window.addEventListener('resize', resizeChrome);
 	window.addEventListener('resize', watchPost);
 	window.addEventListener('pointerdown', onPointerDownOutside, true);
 	for (const type of IDLE_INPUTS) window.addEventListener(type, poke, { capture: true, passive: true });
@@ -915,10 +954,10 @@ onBeforeUnmount(() => {
 	window.clearTimeout(swapTimer);
 	capWatch?.disconnect();
 	fitObserver?.disconnect();
+	if (fitFrame != null) window.cancelAnimationFrame(fitFrame);
 	sayWatch?.disconnect();
 	fitWatch?.disconnect();
-	window.removeEventListener('resize', measure);
-	window.removeEventListener('resize', fit);
+	window.removeEventListener('resize', resizeChrome);
 	window.removeEventListener('resize', watchPost);
 	window.removeEventListener('pointerdown', onPointerDownOutside, true);
 	for (const type of IDLE_INPUTS) window.removeEventListener(type, poke, { capture: true });
@@ -965,6 +1004,8 @@ const api: VChromeApi = {
 	floorButton: floorEl,
 	setCapFlag(name: VCapFlag, on: boolean) {
 		if (capEl.value) flag(capEl.value, name, on);
+		// 動きを減らす設定では参加者のボタンが一度に戻る。次のコマまで待たずに場所を空ける。
+		if (name === 'off-fire' && !on) fit();
 	},
 	fit: () => fit(),
 };
@@ -973,7 +1014,7 @@ provide(V_CHROME, api);
 // 親（virtual.vue）は V_CHROME を inject できない（V_CHROME の持ち主の親なので）。階の札は扉のあとの焦点の戻し先として、
 // ＋ は追加メニュー（Task 30。開くと × に回る・aria-expanded）が、⋯ はメニューから開いたページを並べる画面（Task 29）の
 // 閉じたあとのフォーカスの戻し先として使うので見せる
-defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
+defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl, islandBusy });
 </script>
 
 <style lang="scss" module>
@@ -1001,7 +1042,8 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 @media (prefers-reduced-motion: reduce) { .focus-btn { transition: none; } }
 
 /* 右上のボタンの並び（鐘・音・メニュー。モック 198〜204 行）。並びの中のボタンは口の中身（砂時計）も含めて素の名前 .icon-btn で引く */
-.top-right { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: 8px; }
+.top-right { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: var(--cap-gap, 8px); }
+.top-right :global(.icon-btn) { flex-shrink: 1; min-width: 0; }
 .top-right :global(.icon-btn) { width: 42px; height: 42px; background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.38); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 .bell { position: relative; }
 .bell-badge { position: absolute; right: -3px; top: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: linear-gradient(180deg, #ffb35c, #ff7a3a); color: #2a1206; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 12px rgba(255,140,60,.7); }
@@ -1010,7 +1052,7 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 /* 届いた通知の島（右上の並びの後ろから垂れ下がるひと続きのガラス。モック 206〜222 行）。
    位置は並びと同じ所から余白 5px（CAP_PAD）だけ外へ。大きさ・透明度・輪郭は draw が書く */
 .chrome > .notify-island { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) - 5px); top: calc(max(16px, env(safe-area-inset-top)) - 5px); width: 0; height: 0; opacity: 0; pointer-events: none; color: var(--ink); }
-.ni-glass { background: linear-gradient(170deg, rgba(255,255,255,calc(.13 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 46%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.3); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+.ni-glass { background: linear-gradient(170deg, rgba(255,255,255,calc(.13 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 46%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.3); -webkit-backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5); backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.5); }
 .ni-glass { position: absolute; inset: 0; pointer-events: none; }
 /* 開いている間は、島の上を押しても景色へ抜けない（輪郭の外は clip-path で押せない） */
 .notify-island.open .ni-glass { pointer-events: auto; }
@@ -1033,7 +1075,7 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 .top-right.joined :global(.focus-btn.live) { background: rgba(255,186,120,.12); border-color: transparent; }
 .top-right.joined :global(.icon-btn)[aria-expanded="true"] { background: rgba(255,255,255,.14); }
 /* 焚き火へ戻る：焚き火のページでは幅 0。ほかのページへ行くと、伸びて灯る（並びの間の 8px も一緒に出し入れする。モック 240〜245 行） */
-.top-right .cap-home { width: 0; margin-right: -8px; border: 0; opacity: 0; overflow: hidden; transition: width .38s cubic-bezier(.2,.8,.2,1), margin-right .38s cubic-bezier(.2,.8,.2,1), opacity .38s cubic-bezier(.2,.8,.2,1), background .25s; }
+.top-right .cap-home { width: 0; margin-right: calc(-1 * var(--cap-gap, 8px)); border: 0; opacity: 0; overflow: hidden; transition: width .38s cubic-bezier(.2,.8,.2,1), margin-right .38s cubic-bezier(.2,.8,.2,1), opacity .38s cubic-bezier(.2,.8,.2,1), background .25s; }
 .top-right.away .cap-home { width: 42px; margin-right: 0; opacity: 1; }
 .top-right .cap-home :global(.ti) { color: #ffc993; text-shadow: 0 0 10px rgba(255,150,70,.55); }
 .top-right.calm .cap-home { transition: opacity .15s ease; }
@@ -1048,7 +1090,7 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 .chrome > .notify-island { transition: opacity .6s ease; }
 .chrome.idle > .notify-island:not(.open) { opacity: 0 !important; }
 /* お知らせ：全部読んだら、鐘の左に伸びて出る（焚き火へ戻ると同じ動き。こちらは左の 8px を出し入れする。モック 255〜260 行） */
-.top-right .cap-ann { width: 0; margin-left: -8px; border: 0; opacity: 0; overflow: hidden; transition: width .38s cubic-bezier(.2,.8,.2,1), margin-left .38s cubic-bezier(.2,.8,.2,1), opacity .38s cubic-bezier(.2,.8,.2,1), background .25s; }
+.top-right .cap-ann { width: 0; margin-left: calc(-1 * var(--cap-gap, 8px)); border: 0; opacity: 0; overflow: hidden; transition: width .38s cubic-bezier(.2,.8,.2,1), margin-left .38s cubic-bezier(.2,.8,.2,1), opacity .38s cubic-bezier(.2,.8,.2,1), background .25s; }
 .top-right.ann .cap-ann { width: 42px; margin-left: 0; opacity: 1; }
 .top-right.tight.ann .cap-ann { width: 38px; }
 .top-right.calm .cap-ann { transition: opacity .15s ease; }
@@ -1126,8 +1168,27 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 .lc-floor-name { display: inline-flex; align-items: baseline; transition: opacity .16s ease; }
 .lc-floor-name.swap { opacity: 0; }
 .lc-floor-no { letter-spacing: .03em; }
-.lc-floor-word { max-width: 120px; margin-left: 5px; overflow: hidden; font-weight: 600; letter-spacing: .04em; transition: max-width .3s cubic-bezier(.2,.8,.2,1), margin .3s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+.lc-floor-word { max-width: 155px; margin-left: 5px; overflow: hidden; font-weight: 600; letter-spacing: .04em; transition: max-width .3s cubic-bezier(.2,.8,.2,1), margin .3s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
 .lc-cap.short .lc-floor-word { max-width: 0; margin-left: 0; opacity: 0; }
+
+/* 端末の回転中だけ、前の画面幅からの補間を止める。 */
+.chrome.resizing .lc-row *,
+.chrome.resizing .top-right :is(.cap-home, .cap-ann) { transition-property: opacity; }
+
+/* 小さい端末でも残り時間と階番号は残し、それぞれの絵だけを省く。 */
+@media (max-width: 480px) {
+	.top-right.joined :global(.focus-btn.live):not([aria-expanded="true"]) {
+		flex-shrink: 0; width: auto; min-width: 48px; padding: 0 5px; justify-content: center;
+		:global(.ti) { display: none; }
+		:global(.focus-btn-time) { font-size: 12px; }
+	}
+}
+@media (max-width: 380px) {
+	.lc-cap.short .lc-floor { min-width: 34px; padding: 0 4px; justify-content: center; }
+	.lc-cap.short .lc-floor:not([aria-expanded="true"]) .lc-floor-ic,
+	.lc-cap.short .lc-floor[aria-expanded="true"] .lc-floor-name { display: none; }
+	.lc-cap.short .lc-floor-sep { margin-inline: 1.5px; }
+}
 
 /* 左メニューを開いている間（と縮み終わるまで）、左上の島は幕より手前に上がる（モック 926 行。lifted は Task 18 が setCapFlag で付ける） */
 .chrome > .lc-cap.lifted { z-index: 5; }

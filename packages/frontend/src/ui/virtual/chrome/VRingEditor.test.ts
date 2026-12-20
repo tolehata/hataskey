@@ -172,6 +172,16 @@ describe('VRingEditor：形', () => {
 		expect(text(host.querySelector('.re-note'))).toBe('最後のページは、書斎の左どなりに並びます');
 	});
 
+	test('3F の先頭は空中庭園。1F と同じ uid でも焚き火の絵や説明を出さない', async () => {
+		await mount(RING, 3);
+		const anchor = slot('fire');
+		expect(anchor.hasAttribute('data-fixed')).toBe(true);
+		expect(anchor.querySelectorAll('button')).toHaveLength(0);
+		expect(anchor.querySelectorAll('.ti-plant-2')).toHaveLength(2);
+		expect(text(anchor.querySelector('.card-bar-label'))).toBe('空中庭園');
+		expect(text(host.querySelector('.re-note'))).toBe('最後のページは、空中庭園の左どなりに並びます');
+	});
+
 	test('ほかのページの帯：つまみ・名前・前へ・後ろへ・隠す。先頭のすぐ後ろは前へ行けず、最後は後ろへ行けない', async () => {
 		await mount();
 		const bar = slot('favorites').querySelector<HTMLElement>('.card-bar')!;

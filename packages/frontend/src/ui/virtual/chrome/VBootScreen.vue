@@ -34,6 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<line ref="fbBaseEl" :class="$style['bd-line']"/>
 			<text ref="fbNum1El" :class="$style['bd-num']" text-anchor="middle">1</text>
 			<text ref="fbNum2El" :class="$style['bd-num']" text-anchor="middle">2</text>
+			<text ref="fbNum3El" :class="$style['bd-num']" text-anchor="middle">3</text>
 			<line ref="fbNeedleEl" :class="$style['bd-needle']"/>
 			<circle ref="fbHubEl" :class="$style['bd-line']"/>
 		</g>
@@ -52,6 +53,7 @@ import { doorwayFit } from '../logic/doorway.js';
 import { createBootProgress } from '../logic/boot-progress.js';
 import { createBootSequence } from '../logic/boot-sequence.js';
 import { V_WORLD } from '../inject.js';
+import { DIAL_ANGLE } from './floor-display.js';
 import type { VBootFrame, VBootStep, VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
@@ -68,8 +70,6 @@ const emit = defineEmits<{
 
 /** 進みの線の半径（文字盤の半径に対して。真鍮の縁は 1.07 まで。そのすぐ外） */
 const ARC_R = 1.17;
-/** 針の振れ（1F は左、2F は右。扉の階数計・操作盤と同じ） */
-const NEEDLE_DEG = 50;
 /** 文字盤の、扉の面からの手前への出（出入口の幅に対して。elevator-doors.js のまぐさの厚みと文字盤の浮き） */
 const DIAL_Z = 0.0268;
 /** 字・線・細い階数計が出る・消える速さ（ms） */
@@ -84,18 +84,25 @@ const fbArcEl = useTemplateRef<SVGPathElement>('fbArcEl');
 const fbBaseEl = useTemplateRef<SVGLineElement>('fbBaseEl');
 const fbNum1El = useTemplateRef<SVGTextElement>('fbNum1El');
 const fbNum2El = useTemplateRef<SVGTextElement>('fbNum2El');
+const fbNum3El = useTemplateRef<SVGTextElement>('fbNum3El');
 const fbNeedleEl = useTemplateRef<SVGLineElement>('fbNeedleEl');
 const fbHubEl = useTemplateRef<SVGCircleElement>('fbHubEl');
 const arcEl = useTemplateRef<SVGPathElement>('arcEl');
 const noteEl = useTemplateRef<HTMLElement>('noteEl');
 const pctEl = useTemplateRef<HTMLElement>('pctEl');
 
-// 最後にいた階（2F を組めず 1F で始めるときは、bootFrame の floor が 1 に変わる）
+// 最後にいた階（2F・3F を組めず 1F で始めるときは、bootFrame の floor が 1 に変わる）
 const frameFloor = ref<VFloor | null>(null);
 const floor = computed<VFloor>(() => frameFloor.value ?? props.floor);
 // いま組んでいるもの（景色の bootStep）。景色が始まる前は、最初に立ち上げる描き手の準備
 const step = ref<VBootStep>('renderer');
-const stepText = computed(() => i18n.ts._hata._uiV.boot._steps[step.value]);
+const stepText = computed(() => {
+	const key = step.value;
+	if (floor.value === 3 && (key === 'balcony' || key === 'city' || key === 'fire')) {
+		return i18n.ts._hata._uiV.hataria.boot[key];
+	}
+	return i18n.ts._hata._uiV.boot._steps[key];
+});
 
 // ── 細い線の階数計（描き手が遅いとき）と進みの線 ──
 /** 景色が渡した 3D の階数計の位置。まだなければ（描き手が立ち上がる前）扉の寸法の式から出す */
@@ -106,14 +113,13 @@ function fallbackGeom() {
 	const H = window.innerHeight;
 	const a = W / H;
 	const fit = doorwayFit({ aspect: a });
-	const yt = H / W / 2 - fit.wallAbove - fit.lintelH;
-	const yd = yt + fit.lintelH * 0.17;
+	const yd = H / W / 2 - fit.wallAbove - fit.dialDrop;
 	// 文字盤は扉の面より DIAL_Z 手前にあるので、遠近の分だけ画面の真ん中から離れて大きく見える
 	// （画角はカメラの組み立て camera-rig.js と同じ：横長 50°・縦長 62°）
 	const port = Math.min(1, Math.max(0, (1.3 - a) / 0.7));
 	const fov = (50 + 12 * port * port * (3 - 2 * port)) * Math.PI / 180;
 	const k = 1 / (1 - 2 * DIAL_Z * Math.tan(fov / 2) * a);
-	return { x: W / 2, y: H / 2 - yd * W * k, r: fit.lintelH * 0.6 * W * k };
+	return { x: W / 2, y: H / 2 - yd * W * k, r: fit.dialR * W * k };
 }
 
 let laidOut = '';
@@ -125,7 +131,7 @@ function layout() {
 	const fbNeedle = fbNeedleEl.value;
 	const fbHub = fbHubEl.value;
 	const arc = arcEl.value;
-	const fbNums = [fbNum1El.value, fbNum2El.value];
+	const fbNums = [fbNum1El.value, fbNum2El.value, fbNum3El.value];
 	if (!svg || !fbArc || !fbBase || !fbNeedle || !fbHub || !arc) return;
 	const g = fromDoors ?? fallbackGeom();
 	const key = `${window.innerWidth}|${window.innerHeight}|${g.x.toFixed(1)}|${g.y.toFixed(1)}|${g.r.toFixed(1)}|${floor.value}`;
@@ -141,16 +147,16 @@ function layout() {
 	fbBase.setAttribute('y2', y.toFixed(1));
 	fbNums.forEach((t, i) => {
 		if (!t) return;
-		const a = ((i === 0 ? -64 : 64) * Math.PI) / 180;
-		t.setAttribute('x', (x + Math.sin(a) * r * 0.6).toFixed(1));
-		t.setAttribute('y', (y - Math.cos(a) * r * 0.6 + r * 0.13).toFixed(1));
+		const a = DIAL_ANGLE[(i + 1) as VFloor] * Math.PI / 180;
+		t.setAttribute('x', (x + Math.sin(a) * r * 0.70).toFixed(1));
+		t.setAttribute('y', (y - Math.cos(a) * r * 0.70 + r * 0.12).toFixed(1));
 		t.setAttribute('font-size', (r * 0.36).toFixed(1));
 	});
-	const na = (((floor.value === 2 ? 1 : -1) * NEEDLE_DEG) * Math.PI) / 180;
+	const na = DIAL_ANGLE[floor.value] * Math.PI / 180;
 	fbNeedle.setAttribute('x1', x.toFixed(1));
 	fbNeedle.setAttribute('y1', y.toFixed(1));
-	fbNeedle.setAttribute('x2', (x + Math.sin(na) * r * 0.74).toFixed(1));
-	fbNeedle.setAttribute('y2', (y - Math.cos(na) * r * 0.74).toFixed(1));
+	fbNeedle.setAttribute('x2', (x + Math.sin(na) * r * 0.49).toFixed(1));
+	fbNeedle.setAttribute('y2', (y - Math.cos(na) * r * 0.49).toFixed(1));
 	fbHub.setAttribute('cx', x.toFixed(1));
 	fbHub.setAttribute('cy', y.toFixed(1));
 	fbHub.setAttribute('r', (r * 0.075).toFixed(1));

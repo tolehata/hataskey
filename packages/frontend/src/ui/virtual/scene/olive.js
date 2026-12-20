@@ -89,27 +89,22 @@ function tag(g, { anchor, center, order = 0, phase = 0, hang = 0, leafT = null }
 	return g;
 }
 
-/** 細長い葉（オリーブの葉）。長さ方向に5段、幅3列。真ん中の筋が少し盛り上がる */
+/** オリーブの葉。輪郭8点を中央の少し高い葉脈へつなぐ。付け根と先の幅は0なので1点ずつで足りる。 */
 function leafGeometry() {
 	const L = 0.075;
 	const W = 0.0075;
 	const pos = [];
 	const lt = [];
-	const rows = 6;
-	for (let i = 0; i <= rows; i++) {
-		const t = i / rows;
-		const w = W * Math.sin(Math.PI * Math.min(1, t * 1.08)) * (1 - 0.15 * t);
-		const y = t * L;
-		const bend = -t * t * 0.012; // 先が少し下へ反る
-		pos.push(-w, y, bend + 0.0012, 0, y, bend + 0.0024, w, y, bend + 0.0012);
-		lt.push(t, t, t);
-	}
 	const idx = [];
-	for (let i = 0; i < rows; i++) {
-		const a = i * 3;
-		const b = a + 3;
-		idx.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+	for (let i = 0; i < 8; i++) {
+		const t = (4 - Math.abs(4 - i)) / 4;
+		const w = W * Math.sin(Math.PI * Math.min(1, t * 1.08)) * (1 - 0.15 * t);
+		pos.push(i < 4 ? -w : w, t * L, 0.0012 - t * t * 0.012);
+		lt.push(t);
+		idx.push(i, (i + 1) % 8, 8);
 	}
+	pos.push(0, L * 0.5, 0.0024 - 0.25 * 0.012);
+	lt.push(0.5);
 	const g = new THREE.BufferGeometry();
 	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 	g.setIndex(idx);
@@ -341,7 +336,9 @@ export function createOlive(quality, { now = () => new Date() } = {}) {
 	const bark = new THREE.Mesh(mergeGeometries(barkParts), barkMat);
 	for (const g of barkParts) g.dispose();
 	bark.castShadow = true;
-	bark.frustumCulled = false;
+	// シェーダーの揺れを含む球でカメラと点光源の各面を判定。最大風速でも枝の移動量は約8cm。
+	bark.geometry.computeBoundingSphere();
+	bark.geometry.boundingSphere.radius += 0.12;
 	group.add(bark);
 
 	// 葉：小枝に向かい合わせに付き、先に集まる。表は深い灰緑、裏は銀色
@@ -416,7 +413,8 @@ export function createOlive(quality, { now = () => new Date() } = {}) {
 	const leaves = new THREE.Mesh(mergeGeometries(leafParts), leafMat);
 	for (const g of leafParts) g.dispose();
 	leaves.castShadow = true;
-	leaves.frustumCulled = false;
+	leaves.geometry.computeBoundingSphere();
+	leaves.geometry.boundingSphere.radius += 0.14; // 枝の揺れ＋葉先のそよぎ
 	group.add(leaves);
 
 	// 飾りを付ける点：手前（見る人の側）に向いた、外側の枝先を選ぶ
@@ -808,7 +806,7 @@ export function createOlive(quality, { now = () => new Date() } = {}) {
 	return {
 		group,
 		get dress() { return shown; },
-		/** 装いを入れ替えている途中（影の形が変わっている） */
+		/** 装いを入れ替えている途中。飾り自体は影を落とさない */
 		get changing() { return wanted !== shown || (!!shown && uShow.value < 1); },
 		/** 確認用：行事を選ぶ（null は飾りなし、undefined は日付に戻す） */
 		setDress(id) { forced = id; checkIn = 0; },

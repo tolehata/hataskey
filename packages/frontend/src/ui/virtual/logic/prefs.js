@@ -7,7 +7,7 @@
 // お気に入りのカードの並び（favorites）は、文字列の配列のときだけ覚える（中身を選べるカードに絞るのは favorites.js）。
 // 第 2 弾 A からは、ページの輪（pages）の各 Favorite がカードを持つ。favorites は前の版の保存を移すために読むだけ。
 // 画質は quality.js が別に保存する。「姿を見せずに過ごす」は、その場かぎりの選択として保存しない。
-// 最後にいた階（floor、1 か 2）と 2F のページの輪（pagesUpper、形の確かめは pages と同じ）も覚える（フロアの設計 5.8）。
+// 最後にいた階（floor、1〜3）と 2F のページの輪（pagesUpper、形の確かめは pages と同じ）も覚える（フロアの設計 5.8）。
 // ロールはここでは見ない（始める階は floors.js の startFloor が決める）。
 
 const KEY = 'campfire-mock:prefs';
@@ -15,7 +15,7 @@ const TIME_MODES = ['clock', 'cycle', 'fixed'];
 const WEATHERS = ['clear', 'rainLight', 'snow', 'sakura', 'leaves'];
 const CAPSULE_TLS = ['home', 'local', 'social', 'global'];
 
-export const DEFAULT_PREFS = Object.freeze({ time: Object.freeze({ mode: 'clock', hour: 21 }), weather: null, sound: true, volume: 0.7, floating: true, olive: 'auto', localOnlyInfoHidden: false, capsuleTimeline: 'local', favorites: null, pages: null, hatakyu: true, floor: 1, pagesUpper: null });
+export const DEFAULT_PREFS = Object.freeze({ time: Object.freeze({ mode: 'clock', hour: 21 }), weather: null, sound: true, volume: 0.7, floating: true, roofTour: 'auto', olive: 'auto', localOnlyInfoHidden: false, capsuleTimeline: 'local', favorites: null, pages: null, hatakyu: true, floor: 3, pagesUpper: null });
 
 const num = (v, lo, hi, fallback) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : fallback);
 const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
@@ -40,6 +40,7 @@ function normalize(v) {
 		sound: bool(p.sound, d.sound),
 		volume: num(p.volume, 0, 1, d.volume),
 		floating: bool(p.floating, d.floating),
+		roofTour: p.roofTour === 'manual' ? 'manual' : 'auto',
 		olive: p.olive === 'off' ? 'off' : 'auto',
 		localOnlyInfoHidden: bool(p.localOnlyInfoHidden, d.localOnlyInfoHidden),
 		capsuleTimeline: CAPSULE_TLS.includes(p.capsuleTimeline) ? p.capsuleTimeline : d.capsuleTimeline,
@@ -47,15 +48,18 @@ function normalize(v) {
 		pages: pages(p.pages),
 		// いつも火のそばにいるハタキュ（既定はいる。メニューで外せる）
 		hatakyu: bool(p.hatakyu, d.hatakyu),
-		// 最後にいた階（2 のときだけ 2、ほかは 1）と、1F とは別に保存する 2F のページの輪
-		floor: p.floor === 2 ? 2 : 1,
+		// 1F と 3F はページを共有し、2F は別に保存する。
+		// 旧版の1Fで空中庭園を選んでいた場合は、同じ景色の3Fから再開する。
+		floor: p.floor === 2 ? 2 : p.floor === 3 || ((p.floor === 1 || p.floor == null) && p.loungeTheme === 'hataria') ? 3 : 1,
 		pagesUpper: pages(p.pagesUpper),
 	};
 }
 
 export function loadPrefs(storage) {
 	try {
-		return normalize(JSON.parse(storage.getItem(KEY) ?? 'null'));
+		// 初回だけ屋上から始める。階の保存がなかった旧版や壊れた値は従来通り 1F。
+		const raw = storage.getItem(KEY);
+		return normalize(raw == null ? DEFAULT_PREFS : JSON.parse(raw));
 	} catch {
 		return normalize(null);
 	}

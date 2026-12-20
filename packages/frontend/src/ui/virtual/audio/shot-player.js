@@ -12,6 +12,7 @@
  */
 export function createShotPlayer(ctx, out) {
 	const buffers = new Map();
+	const active = new Set();
 	return {
 		/** 落とした中身を鳴らせる形に戻して持つ。 */
 		async load(id, blob) {
@@ -28,8 +29,17 @@ export function createShotPlayer(ctx, out) {
 			const side = ctx.createStereoPanner();
 			side.pan.value = Math.max(-1, Math.min(1, pan));
 			source.connect(level).connect(side).connect(out);
-			source.onended = () => side.disconnect();
+			active.add(source);
+			source.onended = () => {
+				active.delete(source);
+				side.disconnect();
+			};
 			source.start();
+		},
+		/** 庭園に移ったあと、前の景色の汽笛や火のはぜる音を残さない。 */
+		stop() {
+			for (const source of active) source.stop();
+			active.clear();
 		},
 		has(id) {
 			return buffers.has(id);

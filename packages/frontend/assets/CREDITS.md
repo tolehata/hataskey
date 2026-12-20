@@ -34,7 +34,7 @@ Hataskey Games の `sponge-studio/banner-wide.webp` と `sponge-studio/banner-co
 
 ## Hataskey UI V の環境音
 
-Hataskey UI V の環境音（`ui-v/sounds/` の `.m4a` 38 点）は、次の 21 点の録音から切り出し、圧縮したものです。どれも [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)（権利を放棄した素材）で、配布前に元のページで CC0 のままであることを確かめています。
+Hataskey UI V の基本の環境音（`ui-v/sounds/` の `.m4a` 38 点）は、次の 21 点の録音から切り出し、圧縮したものです。どれも [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)（権利を放棄した素材）で、配布前に元のページで CC0 のままであることを確かめています。
 
 - Park ambiences: birds（Thimras（Adelaide の公園、冬））、CC0 1.0、[https://opengameart.org/content/park-ambiences](https://opengameart.org/content/park-ambiences)
 - Grillos Capilla Sant Jordi（Albert Murillo）、CC0 1.0、[https://archive.org/details/grillos-capilla-sant-jordi](https://archive.org/details/grillos-capilla-sant-jordi)

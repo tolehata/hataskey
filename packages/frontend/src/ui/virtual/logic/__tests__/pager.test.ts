@@ -99,6 +99,18 @@ test('a pager can open on a middle page (the fire), with pages on both sides', (
 // 動きを減らす設定（instant）: 景色を回さず、ページはその場で切り替わる（その間は画面側でふわっと溶かす）
 const makeInstant = () => { const p = new Pager({ pageCount: 4, pageYaw: YAW, initialPage: 1, instant: true }); p.setViewportWidth(1000); return p; };
 
+test('動きを減らす設定を変えたら、移動中のページも目的地で止まり、解除後にまた動く', () => {
+	const p = makeInstant();
+	p.setInstant(false);
+	p.goTo(3);
+	p.update(16);
+	assert.ok(p.position > 1 && p.position < 3);
+	p.setInstant(true);
+	assert.equal(p.position, 3);
+	p.goTo(0);
+	assert.equal(p.position, 0);
+});
+
 test('instant mode: goTo switches the page at once, without a spring', () => {
 	const p = makeInstant();
 	p.goTo(3);

@@ -26,6 +26,7 @@ type Note = Misskey.entities.Note;
 type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown>; suppressPostedToast: boolean };
 type FormEntry = {
 	props: FormProps;
+	setBorder(shadow: string): void;
 	attrs: Record<string, unknown>;
 	emit: (ev: 'posted' | 'esc', note?: Note | null) => void;
 	alive: boolean;
@@ -49,12 +50,14 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 			emits: ['posted', 'esc', 'cancel'],
 			setup(props, { emit, attrs, expose }) {
 				const posting = r(false);
+				const border = r('');
 				const counting = r(false);
 				const delay = createPostSendDelayController();
 				const realDispose = delay.dispose;
 				const dispose = vi.fn(() => realDispose());
 				const emitIt = (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note));
 				const entry: FormEntry = {
+					setBorder(shadow) { border.value = shadow; },
 					props: props as unknown as FormProps, attrs, emit: emitIt, alive: true, posting, delay: { ...delay, dispose }, dispose,
 					async send(note, seconds = 5) {
 						counting.value = true;
@@ -70,7 +73,10 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 				};
 				form.entries.push(entry);
 				// 本物の口（defineExpose の busy）：添付の上げ・送りの待ち・送信・送れた印の間
-				expose({ busy: cmp(() => posting.value || counting.value || delay.active.value) });
+				expose({
+					busy: cmp(() => posting.value || counting.value || delay.active.value),
+					visibilityBorderStyle: cmp(() => border.value && !delay.active.value ? { boxShadow: border.value } : undefined),
+				});
 				onUnmounted(() => {
 					entry.alive = false;
 					dispose();
@@ -154,6 +160,27 @@ afterEach(() => {
 });
 
 describe('浮かぶ投稿欄の形（post-form.js の openPostForm）', () => {
+	test('公開範囲の枠は各ガラスに一つ。閉じかけの投稿欄の枠色を次の欄に引き継がない', async () => {
+		mount();
+		await flush();
+		pf.value!.open();
+		await flush();
+		const first = live();
+		current().setBorder('inset 0 0 0 4px #e6a23c');
+		await flush();
+		expect(postFormOf(first).style.boxShadow).toBe('none');
+		pf.value!.open();
+		await flush();
+		expect(live().style.getPropertyValue('--v-post-frame')).toBe('');
+		current().setBorder('inset 0 0 0 3px #f56c6c');
+		await flush();
+		expect(first.style.getPropertyValue('--v-post-frame')).toBe('inset 0 0 0 4px #e6a23c');
+		expect(live().style.getPropertyValue('--v-post-frame')).toBe('inset 0 0 0 3px #f56c6c');
+		current().setBorder('');
+		await flush();
+		expect(live().style.getPropertyValue('--v-post-frame')).toBe('');
+	});
+
 	test('open() で、#v-menus に幕（.pf-back）と真ん中のガラスの投稿欄（role=dialog・「ノートを書く」）が出る。中身は本物の投稿欄で、× は「閉じる」', async () => {
 		mount();
 		await flush();
@@ -683,7 +710,7 @@ describe('CSS（モック index.html 699〜704 行）', () => {
 		expect(src).toContain('.post-form.closing { animation: pf-out .26s ease forwards; }');
 		expect(src).toContain('@keyframes pf-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.92); filter: blur(8px); } }');
 		expect(src).toContain('@keyframes pf-out { to { opacity: 0; transform: translate(-50%, -48%) scale(.97); filter: blur(4px); } }');
-		expect(src).toContain('.glass { @include g.glass; }');
+		expect(src).toContain('.glass { @include g.glass($post-form: true); }');
 		expect(src).toContain('.composer { display: grid; gap: 10px; }');
 		expect(src).toContain('.composer.confirming > :not(:global(.pf-confirm)) { opacity: .3; filter: saturate(.5); }');
 		// 人が書く欄はアプリの字でなく人の字で、選べるようにする（モック 48・712 行）

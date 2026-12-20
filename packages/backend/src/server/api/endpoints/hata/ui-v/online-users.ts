@@ -16,7 +16,7 @@ import type { UsersRepository } from '@/models/_.js';
 
 // 場所の名前はモックの logic/online-roster.js と ui/people.js の PLACES に合わせる。
 // upper（2F 書斎）と other-study（ほかの閲覧室）はモックにない。計画の判断で足した。
-const PLACES = ['lounge', 'other-fire', 'upper', 'other-study', 'hataskey'] as const;
+const PLACES = ['lounge', 'other-fire', 'upper', 'other-study', 'roof', 'other-roof', 'hataskey'] as const;
 type Place = typeof PLACES[number];
 
 /** 返す人数の上限。 */
@@ -126,7 +126,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				} else if (where.roomId === myRoomId) {
 					continue;
 				} else if (where.floor === 1) {
-					rows.push({ user, place: myFloor === 2 ? 'lounge' : 'other-fire' });
+					rows.push({ user, place: myFloor === 1 ? 'other-fire' : 'lounge' });
+				} else if (where.floor === 3) {
+					rows.push({ user, place: myFloor === 3 ? 'other-roof' : 'roof' });
 				} else {
 					rows.push({ user, place: myFloor === 2 ? 'other-study' : 'upper' });
 				}

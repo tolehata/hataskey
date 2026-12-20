@@ -10,7 +10,7 @@
 // どれもカメラを向く小さな板。加算の半透明で深さは書かない（建物の陰では隠れる）。強さは街の灯り（cityLights）に掛け、
 // 遠いほど空気遠近法で弱める。昼は描かない。車の位置は頂点の側で time から出すので、毎コマの書き換えはない
 import * as THREE from 'three/webgpu';
-import { uniform, vec2, vec3, float, mix, fract, time, length, clamp, smoothstep, pow, max, abs, step, cameraPosition, instancedBufferAttribute, screenSize } from 'three/tsl';
+import { uniform, vec2, vec3, float, mix, fract, time, length, clamp, smoothstep, pow, max, abs, step, cameraPosition, instancedBufferAttribute, screenSize, sin, uv } from 'three/tsl';
 import { LAND_Y, SHORE_X, ARCH, INNER_BRIDGES, INNER_ROAD, riverX, lampRow, archLights } from '../logic/city-plan.js';
 import { SPRITE_MIN_PX } from '../logic/sprite-floor.js';
 import { createRng } from '../logic/rng.js';
@@ -39,24 +39,29 @@ export function createCityTraffic(scene, quality) {
 	// ── 車：1 台ごとに（種類, z の手がかり, 向き, 速さ）・（ずれ, 道の中心の x, 半分の長さ, 端のぼかし）・色 ──
 	const cars = [];
 	const r = createRng(20261206);
+	const lamps = createRng(3321);
+	// 白色の前照灯にも青白いもの、電球色に近いものが混じる。車間の乱数は変えない。
+	const colors = lane => {
+		const warmth = lamps();
+		if (lane) return [0.89 + 0.21 * warmth, 0.083 + 0.109 * warmth, 0.033];
+		return [0.72 + 0.36 * warmth, 0.916, 1.08 - 0.57 * warmth];
+	};
 	for (const lane of [0, 1]) {
 		const dir = lane === 0 ? 1 : -1;
 		const speed = lane === 0 ? 13.5 : 12.5;
 		const back = lane === 0 ? 22 : 30;
-		const col = lane === 0 ? [1.0, 0.94, 0.84] : [1.0, 0.16, 0.08];
 		for (let i = 0; i < SHORE_CARS; i++) {
 			// 同じ車線は同じ速さで、間隔だけばらつかせる（追い越しで重ならない）。4 台に 1 台ほどは抜いて途切れを作る
 			if (r() < 0.25) continue;
-			cars.push({ a: [0, back, dir, speed], b: [(i + r() * 0.6) / SHORE_CARS, 0, (SHORE_X[1] - SHORE_X[0]) / 2, 0.03], c: col });
+			cars.push({ a: [0, back, dir, speed], b: [(i + r() * 0.6) / SHORE_CARS, 0, (SHORE_X[1] - SHORE_X[0]) / 2, 0.03], c: colors(lane) });
 		}
 	}
 	for (const z of INNER_BRIDGES) {
 		for (const lane of [0, 1]) {
 			const dir = lane === 0 ? 1 : -1;
-			const col = lane === 0 ? [1.0, 0.94, 0.84] : [1.0, 0.16, 0.08];
 			for (let i = 0; i < BRIDGE_CARS; i++) {
 				if (r() < 0.2) continue;
-				cars.push({ a: [1, z + (lane === 0 ? 3 : -3), dir, 10], b: [(i + r() * 0.6) / BRIDGE_CARS, riverX(z), INNER_ROAD.half, 0.1], c: col });
+				cars.push({ a: [1, z + (lane === 0 ? 3 : -3), dir, 10], b: [(i + r() * 0.6) / BRIDGE_CARS, riverX(z), INNER_ROAD.half, 0.1], c: colors(lane) });
 			}
 		}
 	}
@@ -74,7 +79,8 @@ export function createCityTraffic(scene, quality) {
 	// 道の上の位置：走った割合 ph から x、x から z と高さ
 	const kind = aA.x;
 	const span = aB.z.mul(2);
-	const ph = fract(time.mul(aA.w).div(span).add(aB.x));
+	const flow = sin(time.mul(0.29).add(aA.z).add(kind.mul(1.3))).mul(4.4);
+	const ph = fract(time.mul(aA.w).add(flow).div(span).add(aB.x));
 	const x = aB.y.add(aB.z.mul(ph.mul(2).sub(1)).mul(aA.z));
 	const shoreZ = coastZNode(x).sub(aA.y);
 	const z = mix(shoreZ, aA.y, kind);
@@ -84,13 +90,17 @@ export function createCityTraffic(scene, quality) {
 	const y = float(LAND_Y + 0.9).add(lift).add(kind.mul(0.3));
 	const center = vec3(x, y, z);
 	carMat.positionNode = center;
-	const carSize = floorSize(center, 2.2);
-	carMat.scaleNode = vec2(carSize.drawn, carSize.drawn);
+	const carSize = floorSize(center, 2.77);
+	// 車体が数画素になる対岸では、走行方向にだけヘッドライトのにじみを伸ばす。
+	carMat.scaleNode = vec2(carSize.drawn.mul(1.72), carSize.drawn.mul(0.978));
 	// 道の端（岬の手前・橋の先の脇道）で消えて、反対の端から現れる
 	const ends = smoothstep(0, aB.w, ph).mul(smoothstep(1, float(1).sub(aB.w), ph));
-	const strength = mix(float(2.0), float(1.5), step(0.5, abs(aC.y.sub(0.94)))); // 赤い光は少し弱く
+	const strength = mix(float(2.94), float(2.17), step(0.5, abs(aC.y.sub(0.94)))); // 赤い光は少し弱く
 	carMat.colorNode = aC.mul(strength).mul(uLights).mul(fade(center)).mul(ends).mul(carSize.gain);
-	carMat.opacityNode = lightDot(0.25);
+	const along = uv().x.sub(0.5).mul(aA.z);
+	const trail = smoothstep(-0.49, -0.049, along).mul(float(1).sub(smoothstep(-0.03, 0.14, along)))
+		.mul(float(1).sub(smoothstep(0.017, 0.146, abs(uv().y.sub(0.5)))));
+	carMat.opacityNode = lightDot(0.21).add(trail.mul(0.29));
 	const carSprite = new THREE.Sprite(carMat);
 	carSprite.count = carCount;
 	carSprite.frustumCulled = false;
@@ -99,8 +109,12 @@ export function createCityTraffic(scene, quality) {
 
 	// ── 動かない灯り：遊歩道の街灯（柱の頂、暖色）とアーチのリブの灯り（白） ──
 	const fixed = [
-		...lampRow().map(l => ({ p: [l.x, LAND_Y + 6.3, l.z], c: [1.0, 0.74, 0.46], s: 1.8 })),
-		...archLights().map(l => ({ p: [l.x, l.y, l.z], c: [0.86, 0.92, 1.0], s: 1.5 })),
+		...lampRow().map(l => ({
+			p: [l.x, LAND_Y + 6.3, l.z],
+			c: Math.cos(l.x * 0.011) < -0.68 ? [0.64, 0.85, 1] : [1.13, 0.634, 0.291],
+			s: 1.82 + lamps() * 0.475,
+		})),
+		...archLights().map(l => ({ p: [l.x, l.y, l.z], c: [0.651, 0.926, 1.0], s: 1.926 })),
 	];
 	const fp = new Float32Array(fixed.length * 3);
 	const fc = new Float32Array(fixed.length * 3);
@@ -114,7 +128,7 @@ export function createCityTraffic(scene, quality) {
 	const fixedSize = floorSize(fPos, fSize);
 	fixedMat.scaleNode = vec2(fixedSize.drawn, fixedSize.drawn);
 	fixedMat.colorNode = fCol.mul(1.4).mul(uLights).mul(fade(fPos)).mul(fixedSize.gain);
-	fixedMat.opacityNode = lightDot(0.25);
+	fixedMat.opacityNode = lightDot(0.354);
 	const fixedSprite = new THREE.Sprite(fixedMat);
 	fixedSprite.count = fixed.length;
 	fixedSprite.frustumCulled = false;

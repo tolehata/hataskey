@@ -10,7 +10,7 @@ import { createApp, h, nextTick, reactive, shallowRef } from 'vue';
 import VFirePicker from './VFirePicker.vue';
 import type { App } from 'vue';
 import type { VFirePlace } from '../data/fire-flow.js';
-import type { VCapsuleTimeline } from '../world-types.js';
+import type { VCapsuleTimeline, VFloor } from '../world-types.js';
 
 const state = reactive({ open: false, current: 'local' as VCapsuleTimeline, tipShown: false, hintShown: false, still: false });
 const place = shallowRef<VFirePlace | null>(null);
@@ -19,7 +19,7 @@ let app: App | undefined;
 let host: HTMLElement;
 let picker: { contains(n: Node | null): boolean } | null = null;
 
-function mount() {
+function mount(floor: VFloor = 1) {
 	host = window.document.createElement('div');
 	host.id = 'v-chrome';
 	window.document.body.append(host);
@@ -27,6 +27,7 @@ function mount() {
 		render: () => h(VFirePicker, {
 			ref: (r: unknown) => { picker = r as typeof picker; },
 			open: state.open,
+			floor,
 			current: state.current,
 			tipShown: state.tipShown,
 			hintShown: state.hintShown,
@@ -85,6 +86,17 @@ afterEach(() => {
 });
 
 describe('モックと同じ DOM', () => {
+	test('HATARIA は水面の案内になり、同じタイムラインを選べる', () => {
+		state.open = true;
+		mount(3);
+		expect(box().getAttribute('aria-label')).toBe('水面から浮かぶ投稿のタイムライン');
+		expect(box().querySelector('.fpk-head')!.textContent).toBe('水面から浮かぶ投稿');
+		expect(tip().textContent).toContain('水面を押すと');
+		expect(nudge().textContent).toContain('水面を押すたびに');
+		chips()[0].click();
+		expect(events).toContainEqual(['choose', 'home']);
+	});
+
 	test('#v-chrome の直下に、輪・選び板・吹き出し・案内の順で並ぶ（モックの layer.append(ring, box, nudge, tip)）', () => {
 		mount();
 		expect([...host.children].map(plain)).toEqual(['fire-ring', 'fire-picker.glass', 'fire-nudge.glass', 'fire-tip.glass']);

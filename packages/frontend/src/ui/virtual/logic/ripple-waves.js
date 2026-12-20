@@ -51,3 +51,48 @@ export function rippleWaves() {
 	for (const w of coarse) w.a *= scale;
 	return waves.concat(coarse);
 }
+
+/**
+ * 同じ縦方向の周波数を持つ波を横一列で先に合成する。
+ * cos(a+b) = cos(a)cos(b) - sin(a)sin(b) を使うと、負の ky も sin の符号だけでまとめられる。
+ * 水面で使う法線の x と z だけを RG8 にする。
+ */
+export function rippleNormals(size) {
+	const rows = new Map();
+	const angle = 2 * Math.PI / size;
+	for (const { kx, ky, ph, a } of rippleWaves()) {
+		const k = Math.abs(ky);
+		if (!rows.has(k)) rows.set(k, new Float32Array(size * 4));
+		const row = rows.get(k);
+		const ax = kx * a * 2 * Math.PI, az = ky * a * 2 * Math.PI;
+		for (let i = 0; i < size; i++) {
+			const arg = angle * kx * i + ph;
+			const c = Math.cos(arg), s = Math.sin(arg) * Math.sign(ky);
+			row[i * 4] += c * ax;
+			row[i * 4 + 1] += s * ax;
+			row[i * 4 + 2] += c * az;
+			row[i * 4 + 3] += s * az;
+		}
+	}
+	const data = new Uint8Array(size * size * 2);
+	const dx = new Float32Array(size), dz = new Float32Array(size);
+	for (let y = 0; y < size; y++) {
+		dx.fill(0);
+		dz.fill(0);
+		for (const [k, row] of rows) {
+			const c = Math.cos(angle * k * y), s = Math.sin(angle * k * y);
+			for (let i = 0; i < size; i++) {
+				dx[i] += row[i * 4] * c - row[i * 4 + 1] * s;
+				dz[i] += row[i * 4 + 2] * c - row[i * 4 + 3] * s;
+			}
+		}
+		for (let i = 0; i < size; i++) {
+			const x = -dx[i] * 0.055, z = -dz[i] * 0.055;
+			const inv = 127.5 / Math.sqrt(1 + x * x + z * z);
+			const j = (y * size + i) * 2;
+			data[j] = Math.round(x * inv + 127.5);
+			data[j + 1] = Math.round(z * inv + 127.5);
+		}
+	}
+	return data;
+}

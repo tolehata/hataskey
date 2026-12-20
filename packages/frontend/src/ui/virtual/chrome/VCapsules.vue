@@ -21,6 +21,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 -->
 
 <template>
+<TransitionGroup :css="false" @leave="leaveProjection">
 <div
 	v-for="cap in caps"
 	:key="cap.id"
@@ -29,6 +30,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 	role="group"
 	:aria-label="labelOf(cap)"
 	:data-capsule-id="cap.id"
+	:data-hataria="hataria || undefined"
 	@pointerenter="onPointerEnter(cap.id, $event)"
 	@pointermove="onPointerMove(cap.id, $event)"
 	@pointerleave="onPointerLeave(cap.id, $event)"
@@ -62,12 +64,17 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 		/>
 	</div>
 	<span :class="c('cap-tail')"></span>
+	<span v-if="hataria && !calm" :class="$style.pixels" aria-hidden="true" data-pixels>
+		<i v-for="i in (cap.arrival === 'quiet' ? 1 : 3)" :key="i"></i>
+	</span>
 </div>
+</TransitionGroup>
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, shallowReactive, shallowRef, useCssModule } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, shallowReactive, shallowRef, useCssModule, watch } from 'vue';
 import { createHoverIntent } from '../logic/capsule-hover.js';
+import { SWITCH_MS, switchPhase } from '../logic/hataria-capsules.js';
 import { loadAvatarImage } from '../data/avatar.js';
 import { toPerson } from '../data/presence.js';
 import { personLook } from '../person-look.js';
@@ -77,7 +84,7 @@ import { vFace } from './face.js';
 import VCapsuleFull from './VCapsuleFull.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VCapsuleNotes } from '../data/capsule-notes.js';
-import type { VCapsuleView, VPerson } from '../world-types.js';
+import type { VCapsuleTimeline, VCapsuleView, VPerson } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 import { userName } from '@/filters/user.js';
 
@@ -86,6 +93,8 @@ const props = defineProps<{
 	notes: VCapsuleNotes;
 	/** 動きを減らす設定（大きさをすぐ変え、リアクションの弾みをなくす。モックの calm） */
 	calm: boolean;
+	hataria?: boolean;
+	timeline?: VCapsuleTimeline;
 }>();
 
 /** 広がる・すぼむ時間（CSS の .cap.sizing と合わせる。モックの SIZE_MS） */
@@ -134,9 +143,74 @@ let clock = 0;
 let restoring = false;
 let disposed = false;
 
+// 景色はタイムラインを替えた時点で旧一覧を空にする。消えかけの投影は元の要素のまま、
+// 景色の位置計算、読み上げ、操作の対象から外す。粒子は文字を読み取らず枠の中に配置する。
+const retiring = new Set<Element>();
+const finishes = new Set<() => void>();
+let switchedAt = -Infinity;
+
+function clearProjections() {
+	retiring.clear();
+	for (const finish of finishes) finish();
+	switchedAt = -Infinity;
+}
+
+watch([() => props.timeline, () => props.hataria, () => props.calm], ([id, on, calm], [old, was]) => {
+	// 組み上がる前に再度切り替えた場合、その途中の本文はフェードのためにも表示しない。
+	const hidden = performance.now() - switchedAt < 400;
+	clearProjections();
+	if (!on || !was || calm || id === old) return;
+	switchedAt = performance.now();
+	if (hidden) return;
+	for (const el of capEls.values()) retiring.add(el);
+	void nextTick(() => retiring.clear());
+});
+
+function afterProjection(ms: number, fn: () => void) {
+	const finish = () => {
+		finishes.delete(finish);
+		window.clearTimeout(timer);
+		fn();
+	};
+	const timer = window.setTimeout(finish, ms);
+	finishes.add(finish);
+}
+
+function leaveProjection(el: Element, done: () => void) {
+	if (!(el instanceof HTMLElement) || !retiring.delete(el)) {
+		done();
+		return;
+	}
+	el.removeAttribute('data-capsule-id');
+	el.setAttribute('inert', '');
+	el.dataset.projection = 'split';
+	afterProjection(SWITCH_MS, done);
+}
+
+function project(el: HTMLElement) {
+	const elapsed = performance.now() - switchedAt;
+	if (switchPhase(elapsed) === 'done') {
+		el.dataset.projection = 'arrival';
+		afterProjection(880, () => delete el.dataset.projection);
+		return;
+	}
+	// 切り替え後すぐに実際の新着があれば、既に進んだ分を飛ばして再構築の時計にそろえる。
+	el.style.setProperty('--form-delay', `${-elapsed}ms`);
+	el.dataset.projection = 'form';
+	afterProjection(SWITCH_MS - elapsed, () => delete el.dataset.projection);
+	if (elapsed < 400) {
+		el.setAttribute('inert', '');
+		afterProjection(400 - elapsed, () => el.removeAttribute('inert'));
+	}
+}
+
 function bindCap(id: string, el: unknown) {
-	if (el instanceof HTMLElement) capEls.set(id, el);
-	else capEls.delete(id);
+	if (el instanceof HTMLElement) {
+		if (props.hataria && !props.calm && !capEls.has(id)) project(el);
+		capEls.set(id, el);
+	} else {
+		capEls.delete(id);
+	}
 }
 
 function bindMain(id: string, el: unknown) {
@@ -240,6 +314,7 @@ function expand(s: CapState, history = true) {
 	const go = () => {
 		const el = capEls.get(s.id);
 		if (!el || !s.opened) return;
+		delete el.dataset.projection;
 		morph(s, el, () => {
 			setClass(el, 'closing', false);
 			setClass(el, 'open', true);
@@ -405,6 +480,7 @@ const offFrame = world?.events.on('frame', f => {
 
 onBeforeUnmount(() => {
 	disposed = true;
+	clearProjections();
 	offChanged?.();
 	offTap?.();
 	offFrame?.();
@@ -443,10 +519,90 @@ onBeforeUnmount(() => {
 .cap.open { max-width: none; border-radius: 20px; will-change: transform; }
 .cap.open .cap-main { position: absolute; left: 0; top: 0; width: auto; max-width: 260px; opacity: 0; pointer-events: none; transition: opacity .1s; }
 /* 広げたカードは字が読めるよう、夜も濃いすりガラスを敷く（後ろのカプセルが透けて字に重ならないように）。夜の縁は灯りの色 */
-.cap.open::after { opacity: 1; background: linear-gradient(180deg, rgba(26, 32, 46, .86), rgba(13, 18, 30, .9)); border-color: rgba(255, 222, 184, calc(.4 + var(--day) * .45)); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
+.cap.open::after { opacity: 1; background: linear-gradient(180deg, rgba(26, 32, 46, .86), rgba(13, 18, 30, .9)); border-color: rgba(255, 222, 184, calc(.4 + var(--day) * .45)); -webkit-backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.25); backdrop-filter: blur(var(--v-glass-radius, 18px)) saturate(1.25); }
 :global(html.no-blur) .cap.open::after { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, rgba(26, 32, 46, .95), rgba(13, 18, 30, .96)); }
 .cap:is(.open, .closing) .cap-tail { opacity: 0; }
 /* 人が書いた文は、今の字のまま（モック 48 行の札の分） */
 .cap-text, .cap-cw { font-family: var(--font-content); }
+
+/* 水面から立つ投稿。広げたあとの寸法・操作・読みやすさは共通。 */
+.cap[data-hataria] {
+	color: #f9fdff;
+	text-shadow: 0 1px 3px rgba(0, 7, 14, .74);
+	&::before, .cap-tail { display: none; }
+	&::after { border-color: rgba(210, 240, 255, .58); }
+	.cap-av { box-shadow: 0 0 0 1px rgba(231, 249, 255, .43); }
+	.cap-cw { color: #e2f6ff; }
+	&.own::after { border-color: #9ce9f5; }
+
+	&:not(.open) {
+		max-width: clamp(88px, 100vw - 244px, 260px);
+		&::after {
+			opacity: 1;
+			background: linear-gradient(160deg, rgba(48, 67, 79, .84), rgba(14, 26, 37, .83));
+			box-shadow: 0 2px 9px rgba(0, 8, 16, .32), inset 0 1px 0 rgba(236, 250, 255, .18);
+		}
+	}
+}
+@media (max-width: 450px) {
+	.cap[data-hataria]:not(.open) .cap-main { padding: 3px 10px 3px 3px; gap: 5px; }
+	.cap[data-hataria] .cap-av { width: 23px; height: 23px; }
+}
+
+/* 小さなガラス片を3群だけ動かす。大きな透過面や毎フレームの再計算を増やさない。 */
+.pixels {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	i {
+		position: absolute;
+		left: 50%;
+		top: 51%;
+		width: 2px;
+		height: 2px;
+		background: rgba(207, 238, 255, .58);
+		box-shadow: 0 0 0 .5px #effaff, -9px -11px rgba(242, 252, 255, .8), 8px -4px #dbf3ff, -12px 5px #e6faff, 13px 9px rgba(232, 249, 255, .6), 3px 14px #cfefff;
+		opacity: 0;
+		--dx: 2px;
+		--turn: 17deg;
+	}
+	i:nth-child(2) { left: 21%; top: 47%; --dx: -9px; --turn: -23deg; }
+	i:nth-child(3) { left: 79%; top: 44%; --dx: 8px; --turn: -11deg; }
+}
+.cap[data-hataria][data-projection="split"] {
+	pointer-events: none;
+	&::after, .cap-clip { animation: fade .25s ease-out forwards; }
+	.pixels i { animation: scatter .6s ease-in-out both; }
+}
+.cap[data-hataria][data-projection="form"]:not(.open) {
+	&::after, .cap-clip { animation: reform .6s linear var(--form-delay) both; }
+	.pixels i { animation: settle .6s ease-in-out var(--form-delay) both; }
+}
+.cap[data-hataria][data-projection="arrival"]:not(.open) .pixels i { animation: rise .88s ease-out; }
+@keyframes fade {
+	0% { opacity: 1; }
+	40% { opacity: .48; }
+	100% { opacity: 0; }
+}
+@keyframes scatter {
+	0%, 16.667% { opacity: 0; }
+	41.667% { opacity: .9; transform: translate(var(--dx), -6px) rotate(var(--turn)); }
+	66.667% { opacity: .6; transform: translate(0, -3px); }
+	100% { opacity: 0; transform: scale(.8); }
+}
+@keyframes reform {
+	0%, 66.667% { opacity: 0; }
+	100% { opacity: 1; }
+}
+@keyframes settle {
+	0%, 41.667% { opacity: 0; transform: translate(var(--dx), 8px) rotate(var(--turn)); }
+	66.667% { opacity: .92; transform: none; }
+	100% { opacity: 0; }
+}
+@keyframes rise {
+	0% { opacity: 0; transform: translate(var(--dx), 18px) rotate(var(--turn)); }
+	35% { opacity: .95; }
+	100% { opacity: 0; transform: translate(0, -7px); }
+}
 @media (prefers-reduced-motion: reduce) { .cap-tail { display: none; } .cap, .cap-main { transition: none; } }
 </style>
