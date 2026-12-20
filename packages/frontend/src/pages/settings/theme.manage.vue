@@ -34,13 +34,15 @@ import MkSelect from '@/components/MkSelect.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkButton from '@/components/MkButton.vue';
 import { getBuiltinThemesRef, getThemesRef, removeTheme } from '@/theme.js';
+import { listedThemes } from '@/theme/theme-entry.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 
-const installedThemes = getThemesRef();
+const rawInstalledThemes = getThemesRef();
+const installedThemes = computed(() => listedThemes(rawInstalledThemes.value));
 const builtinThemes = getBuiltinThemesRef();
 const {
 	model: selectedThemeId,
@@ -76,7 +78,7 @@ function copyThemeCode() {
 
 function uninstall() {
 	removeTheme(selectedTheme.value as Theme);
-	installedThemes.value = installedThemes.value.filter(t => t.id !== selectedThemeId.value);
+	rawInstalledThemes.value = rawInstalledThemes.value.filter(t => t.id !== selectedThemeId.value);
 	selectedThemeId.value = null;
 	os.success();
 }

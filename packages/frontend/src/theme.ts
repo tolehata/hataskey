@@ -25,7 +25,7 @@ import { hataMisskeyProps } from '@/theme/hata-misskey.js';
 import type { HataTheme } from '@/theme/hata-theme.js';
 import { themeMoved, themeMovedView } from '@/theme/theme-moved.js';
 import { hataLookFromTheme, hataLookVars } from '@/utility/hata-look.js';
-import { admitTheme, installThemeCode } from '@/theme/theme-entry.js';
+import { admitTheme, installThemeCode, listedThemes } from '@/theme/theme-entry.js';
 
 export type Theme = {
 	id: string;
@@ -386,7 +386,7 @@ export function parseThemeCode(code: string): Theme {
 	if (!validateTheme(theme)) {
 		throw new Error('This theme is invaild');
 	}
-	if (prefer.s.themes.some(t => t.id === theme.id)) {
+	if (listedThemes(prefer.s.themes).some(t => t.id === theme.id)) {
 		throw new Error('This theme is already installed');
 	}
 

@@ -47,7 +47,7 @@ const { staged } = await import('../staged.js');
 const { applyTextLook } = await import('../text-look.js');
 const { i18n } = await import('@/i18n.js');
 const { store } = await import('@/store.js');
-const { themeMoved } = await import('@/theme/theme-moved.js');
+const { themeMovedMeta } = await import('@/theme/theme-moved.js');
 const { resetThemeSource, themeSource } = await import('../theme-source.js');
 const { hataBuiltinTheme } = await import('@/theme/hata-builtin-themes.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, any>;
@@ -136,7 +136,7 @@ describe('テーマ', () => {
 	const misskeyDark = { id: 'mine-dark', name: 'mine', author: 'x', base: 'dark' as const, props: { accent: '#ff8800' } };
 
 	afterEach(() => {
-		themeMoved.value = false;
+		themeMovedMeta.value = null;
 		resetThemeSource();
 	});
 
@@ -156,7 +156,7 @@ describe('テーマ', () => {
 	test('picking a theme goes through the entry', async () => {
 		await change('themeDark', misskeyDark);
 		expect(prefer.s.darkTheme).toEqual(misskeyDark);
-		themeMoved.value = true;
+		themeMovedMeta.value = { version: 1, at: '2026-12-19T00:00:00.000Z' };
 		await change('themeDark', { ...misskeyDark, id: 'other-dark' });
 		expect(prefer.s.darkTheme!.id).toBe('moved-other-dark');
 		expect(prefer.s.themes.map(t => t.id)).toContain('moved-other-dark');
@@ -171,7 +171,7 @@ describe('テーマ', () => {
 
 	test('move card only before moving', () => {
 		expect(isSettingShown(def('themeMove'))).toBe(true);
-		themeMoved.value = true;
+		themeMovedMeta.value = { version: 1, at: '2026-12-19T00:00:00.000Z' };
 		expect(isSettingShown(def('themeMove'))).toBe(false);
 	});
 
@@ -182,7 +182,7 @@ describe('テーマ', () => {
 		expect(isSettingShown(def('themeFix'))).toBe(true);
 		themeSource.value = 'user';
 		expect(isSettingShown(def('themeFix'))).toBe(true);
-		themeMoved.value = true;
+		themeMovedMeta.value = { version: 1, at: '2026-12-19T00:00:00.000Z' };
 		themeSource.value = 'misskey';
 		expect(isSettingShown(def('themeFix'))).toBe(false);
 		expect(isSettingShown(def('themeLight'))).toBe(false);
@@ -190,7 +190,7 @@ describe('テーマ', () => {
 	});
 
 	test('読みやすさの調整は、引き継いだあとに入るテーマの変換に使う', async () => {
-		themeMoved.value = true;
+		themeMovedMeta.value = { version: 1, at: '2026-12-19T00:00:00.000Z' };
 		await change('themeFix', false);
 		await change('themeDark', misskeyDark);
 		const raw = prefer.s.darkTheme!;

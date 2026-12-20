@@ -25,7 +25,7 @@ const { openPanelKey } = await import('./open-panel.js');
 const { pageOf } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { resetThemeSource, themeSource } = await import('@/settings/theme-source.js');
-const { themeMoved } = await import('@/theme/theme-moved.js');
+const { themeMovedMeta } = await import('@/theme/theme-moved.js');
 
 const fixture = createPreferFixture();
 let prefer: PreferencesManager;
@@ -65,13 +65,13 @@ const listed = (key: string) => [...(item(key)?.querySelectorAll<HTMLElement>('[
 beforeEach(async () => {
 	prefer = await fixture.boot();
 	holder.prefer = prefer;
-	themeMoved.value = false;
+	themeMovedMeta.value = null;
 	resetThemeSource();
 	openPanel.mockReset();
 });
 afterEach(() => {
 	unmount();
-	themeMoved.value = false;
+	themeMovedMeta.value = null;
 	resetThemeSource();
 });
 
@@ -85,7 +85,7 @@ describe('外観 › テーマ', () => {
 		expect(root.querySelector('[data-theme-locked]')).toBeNull();
 		expect(tab('misskey').querySelector('.ti-lock')).toBeNull();
 
-		themeMoved.value = true;
+		themeMovedMeta.value = { version: 1, at: '2026-12-19T00:00:00.000Z' };
 		await settle();
 		expect(tab('misskey').querySelector('.ti-lock')).not.toBeNull();
 		const locked = root.querySelector<HTMLElement>('[data-theme-locked]')!;

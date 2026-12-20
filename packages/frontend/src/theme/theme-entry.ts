@@ -15,7 +15,7 @@ import { deepClone } from '@/utility/clone.js';
 import { findHataBuiltinTheme, getHataBuiltinThemes } from './hata-builtin-themes.js';
 import { isHataTheme } from './hata-theme.js';
 import { toMovedTheme } from './theme-admit.js';
-import { themeMoved } from './theme-moved.js';
+import { isAutoMoved, themeMoved } from './theme-moved.js';
 
 /** 引き継いでいなければそのまま、引き継いでいれば Hataskey のテーマにしたもの */
 export function admitTheme(theme: Theme): Theme {
@@ -109,10 +109,22 @@ export async function overwriteTheme(theme: Theme): Promise<Theme> {
 /**
  * 引き継いだアカウントの端末で、変換していないテーマ（同期・設定の復元・引き継ぐ前の端末から入ったもの）を変換して保存し直す。
  * 一覧は元の位置で置き換え、同じテーマは 1 つにする。変えたら true。引き継いでいなければ何もしない。
+ * 自動統合（auto: true）のアカウントでは、追加済みのテーマ（themes）を 1 文字も触らず、lightTheme・darkTheme だけを変換する。
  */
 export function convertDeviceThemes(): boolean {
 	if (!themeMoved.value) return false;
 	let changed = false;
+	if (isAutoMoved.value) {
+		for (const scheme of ['light', 'dark'] as const) {
+			const key = scheme === 'light' ? 'lightTheme' : 'darkTheme';
+			const t = prefer.s[key];
+			if (t != null && !isHataTheme(t)) {
+				prefer.commit(key, toMovedTheme(t, { fix: prefer.s.themeReadableFix }));
+				changed = true;
+			}
+		}
+		return changed;
+	}
 	const themes = prefer.s.themes;
 	const seen = new Set<string>();
 	const next: Theme[] = [];

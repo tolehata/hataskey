@@ -135,7 +135,7 @@ import { toMovedTheme } from '@/theme/theme-admit.js';
 import { effectiveTheme } from '@/theme/theme-defaults.js';
 import { buildEditedTheme, createEditHistory, editedTokens, editorSwatches, fixReadability, isLightColor, paint, readabilityChecks, resetToAuto, startEdit } from '@/theme/theme-edit.js';
 import { applyCode, editCode, themeAuthor } from '@/theme/theme-edit-code.js';
-import { overwriteTheme, saveNewTheme, commitSchemeTheme } from '@/theme/theme-entry.js';
+import { listedThemes, overwriteTheme, saveNewTheme, commitSchemeTheme } from '@/theme/theme-entry.js';
 import { themeMoved, themeMovedTrial } from '@/theme/theme-moved.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { genId } from '@/utility/id.js';
@@ -202,12 +202,14 @@ function customNameOf(theme: Theme): string {
 }
 
 async function findTheme(id: string): Promise<Theme | null> {
-	return findHataBuiltinTheme(id) ?? prefer.s.themes.find(t => t.id === id) ?? (await getBuiltinThemes()).find(t => t.id === id) ?? null;
+	// 自動統合後は変換済みの lightTheme / darkTheme が themes に無いことがあるため、こちらも探索する
+	const active = [prefer.s.lightTheme, prefer.s.darkTheme].filter((t): t is Theme => t != null);
+	return findHataBuiltinTheme(id) ?? listedThemes(prefer.s.themes).find(t => t.id === id) ?? active.find(t => t.id === id) ?? (await getBuiltinThemes()).find(t => t.id === id) ?? null;
 }
 
 async function begin(): Promise<void> {
 	const q = themeMakeQuery(router.getCurrentFullPath());
-	const own = q.edit != null ? prefer.s.themes.find(t => t.id === q.edit) ?? null : null;
+	const own = q.edit != null ? listedThemes(prefer.s.themes).find(t => t.id === q.edit) ?? null : null;
 	const source = own ?? (q.from != null ? await findTheme(q.from) : null) ?? currentOf(displayScheme());
 	origin.value = source;
 	const start = startEdit(source, { own: own != null, fix: prefer.s.themeReadableFix, customName: customNameOf(source) });
@@ -331,7 +333,7 @@ function setPattern(p: HataLookPattern): void {
 
 const bases = computed(() => {
 	const seen = new Set<string>();
-	return [...(origin.value != null ? [origin.value] : []), ...getHataBuiltinThemes(), ...prefer.r.themes.value].filter(t => !seen.has(t.id) && seen.add(t.id));
+	return [...(origin.value != null ? [origin.value] : []), ...getHataBuiltinThemes(), ...listedThemes(prefer.r.themes.value)].filter(t => !seen.has(t.id) && seen.add(t.id));
 });
 
 /** もとにするテーマを替える。名前を自分で替えていなければ、新しいテーマの名前にする。上書きする先はそのまま */

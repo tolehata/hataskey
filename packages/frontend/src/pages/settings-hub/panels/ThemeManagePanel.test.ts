@@ -33,7 +33,7 @@ vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).
 const { default: ThemeManagePanel } = await import('./ThemeManagePanel.vue');
 const { closePanelKey, openPanelKey } = await import('@/components/settings-hub/open-panel.js');
 const { hataBuiltinTheme } = await import('@/theme/hata-builtin-themes.js');
-const { themeMoved } = await import('@/theme/theme-moved.js');
+const { themeMovedMeta } = await import('@/theme/theme-moved.js');
 
 const fixture = createPreferFixture();
 let prefer: PreferencesManager;
@@ -73,7 +73,7 @@ const action = (id: string, name: string) => row(id).querySelector<HTMLButtonEle
 beforeEach(async () => {
 	prefer = await fixture.boot();
 	holder.prefer = prefer;
-	themeMoved.value = true;
+	themeMovedMeta.value = { version: 1, at: '2026-12-19T00:00:00.000Z' };
 	mocks.instance.defaultLightTheme = JSON.stringify(server);
 	prefer.commit('themes', [mine, night, server]);
 	prefer.commit('lightTheme', mine);
@@ -82,7 +82,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
 	unmount();
-	themeMoved.value = false;
+	themeMovedMeta.value = null;
 });
 
 describe('追加したテーマ', () => {

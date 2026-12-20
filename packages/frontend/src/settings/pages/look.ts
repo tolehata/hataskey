@@ -14,6 +14,7 @@ import SetThemeSource from '@/components/settings-hub/SetThemeSource.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { SYSTEM_HATA_FONT_STACK } from '@/scripts/hata-font-manager.js';
+import { listedThemes } from '@/theme/theme-entry.js';
 
 // 「外観」のページの並び。項目の中身は defs/look.ts
 
@@ -57,7 +58,7 @@ const theme: SettingPage = {
 			as: 'links', items: [
 				{ key: 'themeMake', icon: 'ti ti-brush' },
 				{ key: 'themeInstall', icon: 'ti ti-file-import' },
-				{ key: 'themeManage', icon: 'ti ti-folder', value: () => i18n.tsx._hata._settingsHub._search.count({ n: String(prefer.r.themes.value.length) }) },
+				{ key: 'themeManage', icon: 'ti ti-folder', value: () => i18n.tsx._hata._settingsHub._search.count({ n: String(listedThemes(prefer.r.themes.value).length) }) },
 				{ key: 'themeExplore', icon: 'ti ti-compass' },
 			],
 		}, {

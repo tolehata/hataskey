@@ -23,7 +23,7 @@ function guess(): ThemeSource {
 	const theme = store.r.darkMode.value ? prefer.r.darkTheme.value : prefer.r.lightTheme.value;
 	if (theme == null) return themeMoved.value ? 'hataskey' : 'misskey';
 	if (findHataBuiltinTheme(theme.id) != null) return 'hataskey';
-	if (prefer.r.themes.value.some(t => t.id === theme.id)) return 'user';
+	if (listedThemes(prefer.r.themes.value).some(t => t.id === theme.id)) return 'user';
 	return themeMoved.value ? 'hataskey' : 'misskey';
 }
 

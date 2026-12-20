@@ -9,8 +9,10 @@ import rosepineMoon from '@@/themes/d-rosepinemoon.json5';
 import type { Theme } from '@/theme.js';
 
 const moved = vi.hoisted(() => ({ value: false }));
+const autoMoved = vi.hoisted(() => ({ value: false }));
 const store = vi.hoisted(() => ({ themes: [] as unknown[], lightTheme: null as unknown, darkTheme: null as unknown, themeReadableFix: true }));
-vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, themeMovedView: { get value() { return moved.value; } } }));
+const commitSpy = vi.hoisted(() => vi.fn((k: keyof typeof store, v: never) => { store[k] = v; }));
+vi.mock('@/theme/theme-moved.js', () => ({ themeMoved: moved, isAutoMoved: autoMoved, themeMovedView: { get value() { return moved.value; } } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'u1' } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: () => new Promise(() => undefined) }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
@@ -18,7 +20,7 @@ vi.mock('@/preferences.js', () => ({
 	prefer: {
 		s: store,
 		r: { themes: { value: store.themes } },
-		commit: (k: keyof typeof store, v: never) => { store[k] = v; },
+		commit: commitSpy,
 	},
 }));
 
@@ -32,6 +34,8 @@ const code = JSON5.stringify(moon);
 
 beforeEach(() => {
 	moved.value = false;
+	autoMoved.value = false;
+	commitSpy.mockClear();
 	Object.assign(store, { themes: [], lightTheme: null, darkTheme: null, themeReadableFix: true });
 });
 
@@ -252,5 +256,25 @@ describe('convertDeviceThemes', () => {
 		moved.value = true;
 		convertDeviceThemes();
 		expect((store.themes as Theme[]).map(t => t.id)).toEqual(['moved-mine']);
+	});
+
+	test('when auto-moved, leaves prefer.s.themes completely untouched and converts only lightTheme/darkTheme', async () => {
+		const { convertDeviceThemes } = await import('./theme-entry.js');
+		const { getBuiltinThemes, parseThemeCode } = await import('@/theme.js');
+		const dawn = (await getBuiltinThemes()).find(t => t.id !== moon.id && t.base === 'light')!;
+		const originalThemes = [someTheme];
+		Object.assign(store, { themes: originalThemes, lightTheme: dawn, darkTheme: someTheme });
+		moved.value = true;
+		autoMoved.value = true;
+
+		expect(convertDeviceThemes()).toBe(true);
+		// 追加済みテーマは 1 文字も触らず、upsert もしない
+		expect(store.themes).toBe(originalThemes);
+		expect(store.themes).toEqual([someTheme]);
+		expect(commitSpy.mock.calls.some(([k]) => k === 'themes')).toBe(false);
+		expect((store.lightTheme as Theme).id).toBe('moved-' + dawn.id);
+		expect((store.darkTheme as Theme).id).toBe('moved-mine');
+		// 非表示の未変換テーマと同じ id のコードも parseThemeCode でプレビューできる
+		expect(() => parseThemeCode(JSON5.stringify(someTheme))).not.toThrow();
 	});
 });
