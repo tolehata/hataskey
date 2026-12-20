@@ -16,6 +16,7 @@ import { applyTheme } from '@/theme.js';
 import { effectiveTheme, legacyServerDefaultTheme } from '@/theme/theme-defaults.js';
 import { refreshThemeMoved, themeMoved, themeMovedTrial } from '@/theme/theme-moved.js';
 import { convertDeviceThemes } from '@/theme/theme-entry.js';
+import { markNewAccountMoved } from '@/theme/theme-new-account.js';
 import { isHataTheme } from '@/theme/hata-theme.js';
 import { setHataLookThemeSource } from '@/utility/hata-look.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
@@ -582,7 +583,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		watch([themeMoved, prefer.r.themes, lightTheme, darkTheme], () => {
 			convertDeviceThemes();
 		}, { immediate: true });
-		void refreshThemeMoved();
+		// 旗鯖fork(2026-12-20): Hataskey のテーマを出したあとに作ったアカウントは、registry の印を読んでから、引き継ぎの印だけを書く（引き継ぎの案内を出さない）
+		void refreshThemeMoved().then(() => markNewAccountMoved());
 
 		fetchInstanceMetaPromise.then(() => {
 			// 旗鯖fork(2026-12-19): 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）。
