@@ -190,3 +190,16 @@ describe('flower festival participant names', () => {
 		expect(root.textContent).not.toContain('six');
 	});
 });
+
+it.each([
+	['spring', 'ディモルフォセカ'], ['summer', 'サギソウ'], ['autumn', 'ネリネ'], ['winter', 'シンビジウム'],
+] as const)('shows the %s reward in the help and summary', async (season, rewardFlower) => {
+	const root = await mount([], { season, rewardFlower });
+	expect(root.querySelector('dl')?.textContent).toContain(`「${rewardFlower}」`);
+	expect(root.querySelector('small.summary')?.textContent ?? root.textContent).toContain(`参加者全員に「${rewardFlower}」の種`);
+});
+
+it('shows the delivered seasonal reward', async () => {
+	const root = await mount([], { season: 'winter', rewardFlower: 'シンビジウム', bloomedAt: '2026-12-10T00:00:00Z', seedReceived: true });
+	expect(root.textContent).toContain('限定の「シンビジウム」の種が届きました');
+});

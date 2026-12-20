@@ -8,13 +8,13 @@ import { floraData } from './hatask-flora.js';
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
 
 describe('Hatask generated flower image identity', () => {
-	test('covers every current server species plus the festival flower with distinct assets', () => {
+	test('covers every current server species plus all seasonal festival flowers with distinct assets', () => {
 		const catalog = readFileSync(`${process.cwd()}/../backend/src/misc/hatask-flower-catalog.ts`, 'utf8');
 		const entries = [...catalog.matchAll(/\{ id: '([^']+)', season: '[^']+', emoji: '[^']+', name: '([^']+)'/gu)].map(match => [match[1], match[2]]);
-		expect(entries).toHaveLength(48);
+		expect(entries).toHaveLength(52);
 		expect(HATASK_FLOWER_IMAGE_NAMES).toMatchObject(Object.fromEntries([...entries, ['limited-evening-primrose', '月見草']]));
 		const paths = entries.map(([speciesId]) => getHataskFlowerImageSource({ speciesId }));
-		expect(new Set(paths).size).toBe(48);
+		expect(new Set(paths).size).toBe(52);
 	});
 	test('covers ordinary, rare and seasonal legacy flowers with one distinct asset per species', () => {
 		const identities = floraData.map(flower => getHataskFlowerImageId(flower));

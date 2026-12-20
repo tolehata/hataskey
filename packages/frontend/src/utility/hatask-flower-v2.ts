@@ -24,6 +24,7 @@ export type HataskFlowerZukan = {
 	seedClaimed: HataskFlowerSeason[]; rareSeeds: HataskFlowerSeason[];
 };
 export type HataskFlowerFestival = {
+	rewardFlower?: string;
 	id: string; season: HataskFlowerSeason; goal: number; total: number;
 	startsAt: string; endsAt: string; bloomedAt: string | null;
 	boost?: { multiplier: number; startsAt: string; endsAt: string } | null;

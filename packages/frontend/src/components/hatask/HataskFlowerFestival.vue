@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 		<dt>{{ copy.goalHeading }}</dt>
 		<dd>{{ i18n.tsx._hata._hatask._flowerFestival.goalHelp({ goal, date: endDate }) }}</dd>
 		<dt>{{ copy.rewardHeading }}</dt>
-		<dd>{{ copy.rewardHelp }}</dd>
+		<dd>{{ i18n.tsx._hata._hatask._flowerFestival.rewardHelp({ flower: rewardFlower }) }}</dd>
 		<dt>{{ copy.carryHeading }}</dt>
 		<dd>{{ copy.carryHelp }}</dd>
 	</dl>
@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 			: i18n.tsx._hata._hatask._flowerFestival.boostScheduled({ multiplier: String(boost.multiplier), start: formatDate(boost.startsAt), end: formatDate(boost.endsAt) }) }}
 	</p>
 	<div :class="$style.bar" role="progressbar" :aria-label="copy.label" :aria-valuenow="festival.total" :aria-valuemin="0" :aria-valuemax="festival.goal"><span :style="{ width: `${Math.min(100, festival.total / Math.max(1, festival.goal) * 100)}%` }"></span></div>
-	<small :class="$style.summary"><template v-if="festival.bloomedAt">{{ copy.fullBloom }}<template v-if="festival.seedReceived">{{ copy.seedReceived }}</template></template><template v-else>{{ i18n.tsx._hata._hatask._flowerFestival.endSummary({ date: endDate }) }}</template></small>
+	<small :class="$style.summary"><template v-if="festival.bloomedAt">{{ copy.fullBloom }}<template v-if="festival.seedReceived">{{ i18n.tsx._hata._hatask._flowerFestival.seedReceived({ flower: rewardFlower }) }}</template></template><template v-else>{{ i18n.tsx._hata._hatask._flowerFestival.endSummary({ date: endDate, flower: rewardFlower }) }}</template></small>
 	<div v-if="festival.recentParticipants.length" :class="$style.people">
 		<span v-for="(person, index) in festival.recentParticipants.slice(0, 5)" :key="person.id" :class="$style.person">
 			<span :class="$style.avatar" :style="{ background: colors[index] }" aria-hidden="true">{{ (person.name || person.username).slice(0, 1) }}</span>
@@ -43,6 +43,7 @@ import Mfm from '@/components/global/MkMfm.js';
 import { useHataskFestivalBoost } from '@/composables/use-hatask-festival-boost.js';
 import type { HataskFlowerFestival } from '@/utility/hatask-flower-v2.js';
 import { i18n } from '@/i18n.js';
+import { localizeFloraName } from '@/utility/hatask-flora.js';
 import { versatileLang } from '@/utility/intl-const.js';
 const props = defineProps<{ festival: HataskFlowerFestival; animations: boolean }>();
 const copy = i18n.ts._hata._hatask._flowerFestival;
@@ -52,6 +53,7 @@ const boost = useHataskFestivalBoost(() => props.festival);
 // 旗鯖fork(2026-11-20): 白い頭文字が 4.5:1 に届くよう、同じ色みのまま少し濃くした（前は 3.19〜4.28:1、今は 4.86〜6.00:1）
 const colors = ['#c2385f', '#4a6fbf', '#3f6e3a', '#9a5a1c', '#7553c4'];
 const seasonName = computed(() => copy[props.festival.season]);
+const rewardFlower = computed(() => localizeFloraName(props.festival.rewardFlower ?? '月見草'));
 const goal = computed(() => props.festival.goal.toLocaleString(versatileLang));
 const festivalTime = new Intl.DateTimeFormat(versatileLang, {
 	timeZone: 'Asia/Tokyo', timeZoneName: 'short', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23',

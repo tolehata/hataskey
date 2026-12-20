@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import { IdService } from '@/core/IdService.js';
-import { HATASK_FLOWER_CATALOG, HATASK_FLOWER_SEASONS, type HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
+import { HATASK_FESTIVAL_FLOWERS, isHataskFestivalFlower, HATASK_FLOWER_CATALOG, HATASK_FLOWER_SEASONS, type HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
 import { FLOWER_ARCHIVE_KEY, RECORD_SCOPE } from '@/server/api/endpoints/hatask/records/_shared.js';
 import { recordHataskFlowerCollectionCompletion } from '@/core/hatask-flower-completion.js';
 import { NotificationService } from './NotificationService.js';
@@ -90,13 +90,12 @@ export class HataskFlowerV2Service {
 			if (count >= 12 && !w.rareSeeds.includes(s)) w.rareSeeds.push(s);
 		}
 		const festivals = await this.festivalSeeds(m, w.userId);
-		// 月見草 is a festival reward: collection completion alone does not grant its seed.
+		// Festival rewards require participation; collection completion does not grant a seed.
 		const seeds = festivals.map(f => ({ key: `festival:${f.id}`, season: f.season }));
-		const seed = seeds.find(s => !discovered.some(e => e.speciesId === 'limited-evening-primrose' && e.entry.seedKey === s.key));
+		const seed = seeds.find(s => !discovered.some(e => isHataskFestivalFlower(e.speciesId, s.season) && e.entry.seedKey === s.key));
 		if (seed) {
-			// The supplied design names only 月見草 as a limited seed. Keep that
-			// cultivar for all seasons instead of inventing additional artwork/species.
-			return { id: this.idService.gen(), speciesId: 'limited-evening-primrose', seedKey: seed.key, season: seed.season, emoji: '🌼', name: '月見草', hanakotoba: '', rare: true, startedAt: now.getTime(), lastGrowthAt: now.getTime(), totalMinutes: 0, targetMinutes: randomInt(2880, 5761), progress: 0, memory: [] };
+			const species = HATASK_FESTIVAL_FLOWERS[seed.season];
+			return { ...species, id: this.idService.gen(), speciesId: species.id, seedKey: seed.key, startedAt: now.getTime(), lastGrowthAt: now.getTime(), totalMinutes: 0, targetMinutes: randomInt(2880, 5761), progress: 0, memory: [] };
 		}
 		const species = this.catalogSpecies(w, discovered, now);
 		return { ...species, id: this.idService.gen(), speciesId: species.id, startedAt: now.getTime(), lastGrowthAt: now.getTime(), totalMinutes: 0, targetMinutes: species.rare ? randomInt(2880, 5761) : randomInt(480, 1921), progress: 0, memory: [] };
@@ -122,9 +121,9 @@ export class HataskFlowerV2Service {
 			}
 		}
 		const f = w.flower;
-		if (f.speciesId === 'limited-evening-primrose') {
+		if (f.speciesId === 'limited-evening-primrose' || Object.values(HATASK_FESTIVAL_FLOWERS).some(species => species.id === f.speciesId)) {
 			const seeds = f.seedKey?.startsWith('festival:') ? await this.festivalSeeds(m, w.userId) : [];
-			if (!seeds.some(seed => f.seedKey === `festival:${seed.id}` && f.season === seed.season)) {
+			if (!seeds.some(seed => f.seedKey === `festival:${seed.id}` && f.season === seed.season && isHataskFestivalFlower(f.speciesId, seed.season))) {
 				const discovered: { speciesId: string }[] = await m.query('SELECT "speciesId",season,entry FROM hatask_flower_harvest WHERE "userId"=$1', [w.userId]);
 				const species = this.catalogSpecies(w, discovered, now);
 				// Repair unearned limited flowers without resetting growth, identity or memories.
@@ -260,7 +259,7 @@ export class HataskFlowerV2Service {
 	}
 
 	private packFestival(f: MiHataskFlowerFestival) {
-		return { id: f.id, season: f.season, total: f.total, goal: f.goal, startsAt: f.startsAt.toISOString(), endsAt: f.endsAt.toISOString(), bloomedAt: f.bloomedAt?.toISOString() ?? null, boost: f.boost ?? null };
+		return { id: f.id, season: f.season, rewardFlower: HATASK_FESTIVAL_FLOWERS[f.season].name, total: f.total, goal: f.goal, startsAt: f.startsAt.toISOString(), endsAt: f.endsAt.toISOString(), bloomedAt: f.bloomedAt?.toISOString() ?? null, boost: f.boost ?? null };
 	}
 
 	/**

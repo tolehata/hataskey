@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { HataskFlowerV2Service } from '@/core/HataskFlowerV2Service.js';
-import { HATASK_FLOWER_CATALOG, type HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
+import { HATASK_FESTIVAL_FLOWERS, HATASK_FLOWER_CATALOG, type HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
 
 vi.mock('@/core/NotificationService.js', () => ({ NotificationService: class {} }));
 
@@ -105,7 +105,29 @@ describe.each(seasons)('Hatask limited seeds in $season', ({ season, date }) => 
 	test('a bloomed festival supplies the participating owner’s limited seed', async () => {
 		const f = fixture(new Date(date));
 		const seedKey = f.addFestival(season);
-		expect(await f.newFlower()).toMatchObject({ speciesId: 'limited-evening-primrose', name: '月見草', season, seedKey, progress: 0 });
+		expect(await f.newFlower()).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS[season].id, name: HATASK_FESTIVAL_FLOWERS[season].name, season, seedKey, progress: 0 });
+	});
+
+	test.each([undefined, 'festival:missing'])('an unearned seasonal reward (%s) is repaired', async seedKey => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(date));
+		const f = fixture(new Date(date));
+		f.wallet.flower = { ...existingLimitedFlower(new Date(date), season, seedKey), speciesId: HATASK_FESTIVAL_FLOWERS[season].id };
+		expectCatalogFlower((await f.service.show('owner')).flower, season);
+	});
+
+	test('the seasonal reward is consumed once and its name is advertised', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(date));
+		const f = fixture(new Date(date));
+		f.addFestival(season);
+		const shown = await f.service.show('owner');
+		expect(shown.festival.rewardFlower).toBe(HATASK_FESTIVAL_FLOWERS[season].name);
+		expect(shown.flower.speciesId).toBe(HATASK_FESTIVAL_FLOWERS[season].id);
+		shown.flower.totalMinutes = shown.flower.targetMinutes;
+		const result = await f.service.harvest('owner', shown.flower.id, '');
+		expect(result.entry.speciesId).toBe(HATASK_FESTIVAL_FLOWERS[season].id);
+		expectCatalogFlower(result.flower, season);
 	});
 
 	test('a harvested limited flower consumes only its matching festival seed', async () => {
@@ -136,11 +158,11 @@ describe.each(seasons)('Hatask limited seeds in $season', ({ season, date }) => 
 		const f = fixture(new Date(date));
 		const seedKey = f.addFestival(season);
 		const shown = await f.service.show('owner');
-		expect(shown.flower).toMatchObject({ speciesId: 'limited-evening-primrose', seedKey, season });
+		expect(shown.flower).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS[season].id, seedKey, season });
 		expect(shown.festival.seedReceived).toBe(true);
 		shown.flower.totalMinutes = shown.flower.targetMinutes;
 		const result = await f.service.harvest('owner', shown.flower.id, '');
-		expect(result.entry).toMatchObject({ speciesId: 'limited-evening-primrose', seedKey, season });
+		expect(result.entry).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS[season].id, seedKey, season });
 		expectCatalogFlower(result.flower, season);
 		expect(result.zukan.festivalSeeds).toEqual([{ id: `2026-${season}`, season }]);
 	});
@@ -168,7 +190,7 @@ test('multiple unused festival seeds survive a season change and are consumed in
 	f.festivals[2].startsAt = new Date('2026-09-01T00:00:00Z');
 	for (const season of ['spring', 'summer', 'autumn'] as const) {
 		const flower = await f.newFlower();
-		expect(flower).toMatchObject({ speciesId: 'limited-evening-primrose', season, seedKey: `festival:2026-${season}` });
+		expect(flower).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS[season].id, season, seedKey: `festival:2026-${season}` });
 		f.harvested.push({ speciesId: flower.speciesId, season, entry: flower });
 	}
 	expectCatalogFlower(await f.newFlower(), 'winter');
@@ -190,14 +212,14 @@ test.each([
 	shown.flower.totalMinutes = shown.flower.targetMinutes;
 	const result = await f.service.harvest('owner', shown.flower.id, '');
 	expect(result.entry.seedKey).toBeUndefined();
-	expect(result.flower).toMatchObject({ speciesId: 'limited-evening-primrose', seedKey });
+	expect(result.flower).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS.autumn.id, seedKey });
 });
 
 test.each(['au1', 'legacy'])('an old incorrect seed key on harvested %s does not consume the limited reward', async speciesId => {
 	const f = fixture(new Date('2026-10-01T00:00:00Z'));
 	const seedKey = f.addFestival('autumn');
 	f.harvested.push({ speciesId, season: 'autumn', entry: { seedKey } });
-	expect(await f.newFlower()).toMatchObject({ speciesId: 'limited-evening-primrose', seedKey });
+	expect(await f.newFlower()).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS.autumn.id, seedKey });
 });
 
 test.each([undefined, 'festival:missing-autumn'])('an existing flower without a granted seed (%s) becomes a catalog flower', async seedKey => {
@@ -224,7 +246,7 @@ test('a replacement keeps another unused festival seed available for the next fl
 	const result = await f.service.harvest('owner', 'existing-flower', '残しておくお花');
 	expectCatalogFlower(result.entry, 'autumn');
 	expect(result.entry).toMatchObject({ id: 'existing-flower', nickname: '残しておくお花', memory: ['昔の思い出', '大切に育てた日'] });
-	expect(result.flower).toMatchObject({ speciesId: 'limited-evening-primrose', seedKey });
+	expect(result.flower).toMatchObject({ speciesId: HATASK_FESTIVAL_FLOWERS.autumn.id, seedKey });
 });
 
 test('a valid previous-season festival flower keeps its identity and continues growing', async () => {

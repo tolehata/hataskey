@@ -59,3 +59,16 @@ export const HATASK_FLOWER_CATALOG: readonly HataskCatalogFlower[] = [
 	{ id: 'wi11', season: 'winter', emoji: '🌹', name: 'カランコエ', hanakotoba: '幸福を告げる', rare: false },
 	{ id: 'wi12', season: 'winter', emoji: '🌺', name: 'エーデルワイス', hanakotoba: '大切な思い出', rare: false },
 ];
+
+/** Exclusive seasonal festival flowers, outside the 48-species catalog. */
+export const HATASK_FESTIVAL_FLOWERS: Record<HataskFlowerSeason, HataskCatalogFlower> = {
+	spring: { id: 'limited-dimorphotheca', season: 'spring', emoji: '🌼', name: 'ディモルフォセカ', hanakotoba: '', rare: true },
+	summer: { id: 'limited-egret-orchid', season: 'summer', emoji: '🌷', name: 'サギソウ', hanakotoba: '', rare: true },
+	autumn: { id: 'limited-nerine', season: 'autumn', emoji: '🌸', name: 'ネリネ', hanakotoba: '', rare: true },
+	winter: { id: 'limited-cymbidium', season: 'winter', emoji: '💐', name: 'シンビジウム', hanakotoba: '', rare: true },
+};
+
+/** Old primrose rewards remain valid in every season after the seasonal switch. */
+export function isHataskFestivalFlower(speciesId: string, season: HataskFlowerSeason): boolean {
+	return speciesId === 'limited-evening-primrose' || speciesId === HATASK_FESTIVAL_FLOWERS[season]?.id;
+}

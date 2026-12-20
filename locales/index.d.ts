@@ -36870,9 +36870,9 @@ export interface Locale extends ILocale {
                  */
                 "rewardHeading": string;
                 /**
-                 * その回の花壇に1しずく以上注いだ人は、限定の「月見草」の種を1つもらえます。今のお花を収穫すると、受け取った順に育ちます。
+                 * その回の花壇に1しずく以上注いだ人は、限定の「{flower}」の種を1つもらえます。今のお花を収穫すると、受け取った順に育ちます。
                  */
-                "rewardHelp": string;
+                "rewardHelp": ParameterizedString<"flower">;
                 /**
                  * 目標に届かなかったら
                  */
@@ -36898,13 +36898,13 @@ export interface Locale extends ILocale {
                  */
                 "fullBloom": string;
                 /**
-                 *  · 限定の「月見草」の種が届きました
+                 *  · 限定の「{flower}」の種が届きました
                  */
-                "seedReceived": string;
+                "seedReceived": ParameterizedString<"flower">;
                 /**
-                 * 〜{date} · 満開で参加者全員に「月見草」の種
+                 * 〜{date} · 満開で参加者全員に「{flower}」の種
                  */
-                "endSummary": ParameterizedString<"date">;
+                "endSummary": ParameterizedString<"date" | "flower">;
                 /**
                  * {name}さんが注ぎました
                  */
