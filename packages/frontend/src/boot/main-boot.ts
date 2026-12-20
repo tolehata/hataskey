@@ -6,6 +6,7 @@
 import { restoreUiC, setActiveUi } from '@/utility/active-ui.js';
 import { createApp, defineAsyncComponent, markRaw } from 'vue';
 import { isSafeMode, ui } from '@@/js/config.js';
+import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
 import * as Misskey from 'cherrypick-js';
 import { common } from './common.js';
 import { uiForPage } from './ui-style.js';
@@ -223,8 +224,8 @@ export async function mainBoot() {
 	window.clearTimeout(dialogReleaseFallback);
 	releaseHataDialogs();
 
-	// 旗鯖fork(2026-12-20): 14.3 の自動統合が完了したアカウントへ 1 回だけお知らせを出す（定数がオフの間は何もしない）
-	if ($i) {
+	// 旗鯖fork(2026-12-20): 14.3 の自動統合が完了したアカウントへ 1 回だけお知らせを出す（定数がオフの間は読み込みもしない）
+	if (THEME_AUTO_MOVE_ENABLED && $i) {
 		void import('@/utility/theme-auto-move-notice.js').then(({ maybeShowThemeAutoMoveNotice }) => maybeShowThemeAutoMoveNotice({ isSafeMode }));
 	}
 

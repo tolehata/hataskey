@@ -80,8 +80,6 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 	};
 
 	try {
-		await writeBackup(at);
-
 		if (shouldDeferForWizard()) return false;
 		const checkBeforeCommit = await fetchThemeMovedStatus();
 		if (checkBeforeCommit.status === 'moved') return false;
@@ -89,6 +87,10 @@ export async function runAutoThemeMove(now = new Date()): Promise<boolean> {
 			themeAutoMoveFailed.value = true;
 			return false;
 		}
+
+		// 他端末の統合やウィザード起動を先に確認してから控えを書く（先に書くと他端末の手動引き継ぎ前の値を固定し得るため）
+		await writeBackup(at);
+		if (shouldDeferForWizard()) return false;
 
 		const fix = prefer.s.themeReadableFix;
 		const lightSource = before.lightTheme ?? serverDefaultTheme('light') ?? builtinDefaultTheme('light', false);
@@ -193,13 +195,13 @@ export function runStartupThemeFlow(options: {
 	return run;
 }
 
-/** 失敗案内からの「もう一度試す」 */
+/** 失敗案内からの「もう一度試す」。reject 済みの起動時 meta Promise を再利用せず、新しく fetchInstance() を呼ぶ */
 export async function retryAutoThemeMove(): Promise<boolean> {
 	if (!THEME_AUTO_MOVE_ENABLED || themeMoveInFlight.value) return false;
-	const options = lastOptions ?? {
+	const options = {
 		fetchInstanceMetaPromise: fetchInstance(),
-		applyThemeNow: () => {},
-		isSafeMode: false,
+		applyThemeNow: lastOptions?.applyThemeNow ?? (() => {}),
+		isSafeMode: lastOptions?.isSafeMode ?? false,
 	};
 	await runStartupThemeFlow(options);
 	return themeMoved.value;

@@ -264,6 +264,10 @@ describe('runStartupThemeFlow / runAutoThemeMove', () => {
 		expect(mod.themeMoved.value).toBe(false);
 		expect(mod.themeAutoMoveFailed.value).toBe(true);
 		expect(state.commits).toEqual([]);
+		// retryAutoThemeMove は reject 済みの Promise を使わず fetchInstance() をやり直す
+		expect(await mod.retryAutoThemeMove()).toBe(true);
+		expect(mod.isAutoMoved.value).toBe(true);
+		expect(mod.themeAutoMoveFailed.value).toBe(false);
 		warn.mockRestore();
 	});
 
@@ -315,6 +319,9 @@ describe('runStartupThemeFlow / runAutoThemeMove', () => {
 		expect(mod.isAutoMoved.value).toBe(false);
 		// 他端末の印を見つけたときは古い未変換テーマでクラウド上書きしない
 		expect(state.commits.filter(k => k === 'lightTheme')).toHaveLength(1);
+		// writeBackup より先に再確認（get themeMoved）が走る
+		const firstWriteBackup = state.registryCalls.indexOf('get client/hataskey:themeBeforeMove');
+		expect(firstWriteBackup).toBeGreaterThan(state.registryCalls.indexOf('get client/hataskey:themeMoved'));
 	});
 
 	test('非ログイン・セーフモード・ウィザード起動中は動かさない', async () => {

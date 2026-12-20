@@ -80,7 +80,11 @@ const lookTheme = computed<HataLookInput>(() => {
 	return isHataTheme(current) ? hataLookFromTheme(current) : (store.s.darkMode ? 'night' : 'day');
 });
 
+let closing = false;
+
 function close(action: ThemeAutoMoveNoticeAction): void {
+	if (closing) return;
+	closing = true;
 	emit('done', action);
 	void frame.value?.leave();
 }
