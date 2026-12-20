@@ -744,6 +744,11 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/reversi/game.vue')),
 	loginRequired: false,
 }, {
+	// 旗鯖fork: スポンジ工房は未ログインでも遊べる。
+	path: '/sponge-studio',
+	component: page(() => import('@/pages/sponge-studio/index.vue')),
+	loginRequired: false,
+}, {
 	path: '/qr',
 	component: page(() => import('@/pages/qr.vue')),
 	loginRequired: true,

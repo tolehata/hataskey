@@ -18389,6 +18389,881 @@ export interface Locale extends ILocale {
             "newNotice": string;
         };
         "_games": {
+            "_sponge": {
+                /**
+                 * スポンジ工房
+                 */
+                "title": string;
+                /**
+                 * スポンジ工房を開くには WebGL 2 が必要です。対応するブラウザでハードウェア アクセラレーションを有効にしてください。
+                 */
+                "webgl": string;
+                /**
+                 * スポンジの作業台。矢印で視点を回し、プラスとマイナスで拡大縮小できます。
+                 */
+                "workbench": string;
+                /**
+                 * 工房のメニュー
+                 */
+                "menu": string;
+                /**
+                 * ミニゲーム
+                 */
+                "games": string;
+                /**
+                 * 遊び方
+                 */
+                "help": string;
+                /**
+                 * スポンジの道具
+                 */
+                "tools": string;
+                /**
+                 * さわる
+                 */
+                "hand": string;
+                /**
+                 * ひねる
+                 */
+                "twist": string;
+                /**
+                 * ちぎる
+                 */
+                "tear": string;
+                /**
+                 * 濡らす
+                 */
+                "wet": string;
+                /**
+                 * 写真から作る
+                 */
+                "photo": string;
+                /**
+                 * 手元に戻す
+                 */
+                "center": string;
+                /**
+                 * 新品に戻す
+                 */
+                "renew": string;
+                /**
+                 * 裂きたい所から外に引きます。
+                 */
+                "tearHint": string;
+                /**
+                 * 端をつまんで上下に動かします。
+                 */
+                "twistHint": string;
+                /**
+                 * 床にも水を垂らせます。「さわる」でゆっくり拭いてみましょう。
+                 */
+                "wetHint": string;
+                /**
+                 * 裂きたい所から少し長めに引きます。
+                 */
+                "pullFurther": string;
+                /**
+                 * 二本の指で
+                 */
+                "twoFingers": string;
+                /**
+                 * 指一本やマウスで
+                 */
+                "oneFinger": string;
+                /**
+                 * 視点を変える
+                 */
+                "view": string;
+                /**
+                 * 押し続けると指が沈みます。動かすとつまめます。勢いよく放して投げてみましょう。
+                 */
+                "guideHand": string;
+                /**
+                 * 二か所をつまんで寄せると、ぎゅっと縮みます。逆向きにひねったり、引き離してちぎったりできます。
+                 */
+                "guideTwo": string;
+                /**
+                 * 「ひねる」で端をつまみ、上下に動かしてひねったり、中央に寄せて絞ったりできます。「ちぎる」では裂きたい所から外に引きます。
+                 */
+                "guideOne": string;
+                /**
+                 * スポンジにも床にも水を垂らせます。「さわる」でゆっくり滑らせて水を拭き取り、押して絞ってみましょう。
+                 */
+                "guideWet": string;
+                /**
+                 * 余白をなぞって裏まで回せます。余白に二本の指を置いて広げるか、ホイールを回すと寄れます。
+                 */
+                "guideView": string;
+                /**
+                 * 切れ端を集めて、視点を戻します。「新品に戻す」と今の型で作り直せます。
+                 */
+                "guideCenter": string;
+                /**
+                 * 音
+                 */
+                "sound": string;
+                /**
+                 * 振動
+                 */
+                "vibration": string;
+                /**
+                 * 端末の傾き
+                 */
+                "tilt": string;
+                /**
+                 * 今の角度を基準にする
+                 */
+                "calibrate": string;
+                /**
+                 * レンズフレア
+                 */
+                "flare": string;
+                /**
+                 * 動きを減らす
+                 */
+                "reduce": string;
+                /**
+                 * この環境では振動を使えません。
+                 */
+                "noBuzz": string;
+                /**
+                 * 振動を利用できませんでした。
+                 */
+                "buzzFailed": string;
+                /**
+                 * この環境では音を出せません。
+                 */
+                "noSound": string;
+                /**
+                 * この環境では傾きを使えません。
+                 */
+                "noTilt": string;
+                /**
+                 * 端末の角度を測っています。
+                 */
+                "measuring": string;
+                /**
+                 * 今の持ち方を基準にしました。
+                 */
+                "tiltReady": string;
+                /**
+                 * 傾きのデータが届きませんでした。
+                 */
+                "tiltTimeout": string;
+                /**
+                 * 端末の傾きを取得できなくなりました。
+                 */
+                "tiltLost": string;
+                /**
+                 * 端末の傾きの使用が許可されませんでした。
+                 */
+                "tiltDenied": string;
+                /**
+                 * 加工をやめる
+                 */
+                "stopEditing": string;
+                /**
+                 * 前に戻る
+                 */
+                "previous": string;
+                /**
+                 * 写真を選ぶ
+                 */
+                "selectPhoto": string;
+                /**
+                 * 端末から
+                 */
+                "device": string;
+                /**
+                 * 今の型を直す
+                 */
+                "editCurrent": string;
+                /**
+                 * 見本を使う
+                 */
+                "useSample": string;
+                /**
+                 * 輪郭を整える
+                 */
+                "outline": string;
+                /**
+                 * 凹凸をつける
+                 */
+                "relief": string;
+                /**
+                 * 仕上げへ
+                 */
+                "finish": string;
+                /**
+                 * スポンジにする
+                 */
+                "make": string;
+                /**
+                 * 写真の輪郭
+                 */
+                "outlineCanvas": string;
+                /**
+                 * スポンジの凹凸
+                 */
+                "reliefCanvas": string;
+                /**
+                 * 見本のスポンジ
+                 */
+                "sampleCanvas": string;
+                /**
+                 * 輪郭の道具
+                 */
+                "outlineTools": string;
+                /**
+                 * 凹凸の道具
+                 */
+                "reliefTools": string;
+                /**
+                 * 縮小
+                 */
+                "zoomOut": string;
+                /**
+                 * 全体を表示
+                 */
+                "fit": string;
+                /**
+                 * 拡大
+                 */
+                "zoomIn": string;
+                /**
+                 * 取り消す
+                 */
+                "undo": string;
+                /**
+                 * やり直す
+                 */
+                "redo": string;
+                /**
+                 * 消す
+                 */
+                "erase": string;
+                /**
+                 * 残す
+                 */
+                "keep": string;
+                /**
+                 * 移動
+                 */
+                "pan": string;
+                /**
+                 * 全体を残す
+                 */
+                "keepAll": string;
+                /**
+                 * 盛る
+                 */
+                "raise": string;
+                /**
+                 * へこませる
+                 */
+                "dent": string;
+                /**
+                 * ならす
+                 */
+                "smooth": string;
+                /**
+                 * 回す
+                 */
+                "orbit": string;
+                /**
+                 * 筆幅
+                 */
+                "width": string;
+                /**
+                 * 見本
+                 */
+                "example": string;
+                /**
+                 * 見本と筆の目印を表示
+                 */
+                "guideMarks": string;
+                /**
+                 * {tool} 筆幅{size}% {count}回
+                 */
+                "brushMark": ParameterizedString<"tool" | "size" | "count">;
+                /**
+                 * {count}回
+                 */
+                "taps": ParameterizedString<"count">;
+                /**
+                 * 写真を読み込み中
+                 */
+                "loadingPhoto": string;
+                /**
+                 * 見本を開けませんでした。写真を選んでください。
+                 */
+                "sampleFailed": string;
+                /**
+                 * 写真を読み込めませんでした。別の写真を選んでください。
+                 */
+                "photoFailed": string;
+                /**
+                 * 32 MiB 以内の写真を選んでください。
+                 */
+                "photoFileLarge": string;
+                /**
+                 * PNG、JPEG、WebP の写真を選んでください。
+                 */
+                "photoFormat": string;
+                /**
+                 * 4800万画素以内で、長辺が16384ピクセル以下の写真を選んでください。
+                 */
+                "photoTooLarge": string;
+                /**
+                 * 写真の大きさを読み取れませんでした。別の写真を選んでください。
+                 */
+                "photoSizeMismatch": string;
+                /**
+                 * 写真がすべて透明です。別の写真を選んでください。
+                 */
+                "photoTransparent": string;
+                /**
+                 * 写真が薄すぎます。不透明度が50%以上の部分がある写真を選んでください。
+                 */
+                "photoLowOpacity": string;
+                /**
+                 * 残したところがありません。「残す」で塗り直してください。
+                 */
+                "photoEmpty": string;
+                /**
+                 * 形が小さすぎるか、細すぎます。「残す」で少し太くしてみてください。
+                 */
+                "photoTooThin": string;
+                /**
+                 * 輪郭が細かすぎます。細いところをつなぐか、余分な点を消してみてください。
+                 */
+                "photoComplex": string;
+                /**
+                 * 工房に戻る
+                 */
+                "returnStudio": string;
+                /**
+                 * スポンジ技能検定
+                 */
+                "exam": string;
+                /**
+                 * 重さを
+                 * 半分に
+                 */
+                "examOne": string;
+                /**
+                 * 38 mL
+                 *  残す
+                 */
+                "examTwo": string;
+                /**
+                 * 花を守って
+                 * 3割
+                 */
+                "examThree": string;
+                /**
+                 * 注文制作
+                 */
+                "order": string;
+                /**
+                 * しましま
+                 * 浮き輪
+                 */
+                "orderOne": string;
+                /**
+                 * おやすみ
+                 * 三日月
+                 */
+                "orderTwo": string;
+                /**
+                 * 肉球
+                 * スタンプ
+                 */
+                "orderThree": string;
+                /**
+                 * 水運びパズル
+                 */
+                "water": string;
+                /**
+                 * ぴったり
+                 * 10 mL
+                 */
+                "waterOne": string;
+                /**
+                 * 二つに
+                 * 分ける
+                 */
+                "waterTwo": string;
+                /**
+                 * 三つの
+                 * 器に挑戦
+                 */
+                "waterThree": string;
+                /**
+                 * 合格済み
+                 */
+                "solved": string;
+                /**
+                 * お題一覧
+                 */
+                "challenges": string;
+                /**
+                 * 視点を戻す
+                 */
+                "resetView": string;
+                /**
+                 * 最初から
+                 */
+                "restart": string;
+                /**
+                 * 合格
+                 */
+                "passed": string;
+                /**
+                 * もう一歩
+                 */
+                "almost": string;
+                /**
+                 * 再挑戦
+                 */
+                "retryGame": string;
+                /**
+                 * 型を直す
+                 */
+                "fixMold": string;
+                /**
+                 * 次のお題
+                 */
+                "nextChallenge": string;
+                /**
+                 * 提出する1片を選ぶ
+                 */
+                "selectPart": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * 輪郭 {outline} ・ 凹凸 {relief} 以上
+                 */
+                "orderGoal": ParameterizedString<"outline" | "relief">;
+                /**
+                 * すべての目印を仕上げる
+                 */
+                "finishMarks": string;
+                /**
+                 * 真ん中から引き、重さを半分に（±5%）
+                 */
+                "halfGoal": string;
+                /**
+                 * 花を裂かずに、小さい方を30%に（±3%）
+                 */
+                "flowerGoal": string;
+                /**
+                 * 絞って残す量
+                 */
+                "leaveWater": string;
+                /**
+                 * 目標
+                 */
+                "target": string;
+                /**
+                 * 残り
+                 */
+                "remaining": string;
+                /**
+                 * こぼれ
+                 */
+                "spilled": string;
+                /**
+                 * 提出する
+                 */
+                "submit": string;
+                /**
+                 * 計量する
+                 */
+                "weigh": string;
+                /**
+                 * 計量中
+                 */
+                "weighing": string;
+                /**
+                 * {bowl} が多すぎます
+                 */
+                "tooMuch": ParameterizedString<"bowl">;
+                /**
+                 * 水が足りません
+                 */
+                "notEnough": string;
+                /**
+                 * 器に重ねて長押し
+                 */
+                "holdAbove": string;
+                /**
+                 * 左上
+                 */
+                "topLeft": string;
+                /**
+                 * 中央上
+                 */
+                "topMiddle": string;
+                /**
+                 * 右上
+                 */
+                "topRight": string;
+                /**
+                 * 左
+                 */
+                "left": string;
+                /**
+                 * 中央
+                 */
+                "middle": string;
+                /**
+                 * 右
+                 */
+                "right": string;
+                /**
+                 * 左下
+                 */
+                "bottomLeft": string;
+                /**
+                 * 中央下
+                 */
+                "bottomMiddle": string;
+                /**
+                 * 右下
+                 */
+                "bottomRight": string;
+                /**
+                 * {where}をもう少し消そう
+                 */
+                "eraseMore": ParameterizedString<"where">;
+                /**
+                 * {where}をもう少し盛ろう
+                 */
+                "raiseMore": ParameterizedString<"where">;
+                /**
+                 * {where}をもう少しへこませよう
+                 */
+                "dentMore": ParameterizedString<"where">;
+                /**
+                 * 見本の輪郭に合わせよう
+                 */
+                "matchOutline": string;
+                /**
+                 * 筆幅と回数を見直そう
+                 */
+                "checkWidth": string;
+                /**
+                 * 輪郭
+                 */
+                "outlineScore": string;
+                /**
+                 * 凹凸
+                 */
+                "reliefScore": string;
+                /**
+                 * 超過
+                 */
+                "over": string;
+                /**
+                 * 不足
+                 */
+                "under": string;
+                /**
+                 * 最後の滴の分、早めに離そう
+                 */
+                "lastDrops": string;
+                /**
+                 * 湿った所を重ねて、もうひと押し
+                 */
+                "wetArea": string;
+                /**
+                 * もう少し絞ろう
+                 */
+                "squeezeMore": string;
+                /**
+                 * 少し早めに離そう
+                 */
+                "releaseSoon": string;
+                /**
+                 * 二つにちぎってみよう
+                 */
+                "twoPieces": string;
+                /**
+                 * 小さい方
+                 */
+                "smaller": string;
+                /**
+                 * 花は無傷
+                 */
+                "intact": string;
+                /**
+                 * 花が裂けました
+                 */
+                "torn": string;
+                /**
+                 * 反対側から試そう
+                 */
+                "opposite": string;
+                /**
+                 * 少し中央寄りから引こう
+                 */
+                "nearMiddle": string;
+                /**
+                 * 少し端から引こう
+                 */
+                "nearEdge": string;
+                /**
+                 * みんなのスポンジ
+                 */
+                "gallery": string;
+                /**
+                 * 今の型を公開…
+                 */
+                "publishMold": string;
+                /**
+                 * 作品の管理
+                 */
+                "reviewWorks": string;
+                /**
+                 * 公開中の作品はありません。
+                 */
+                "galleryEmpty": string;
+                /**
+                 * 該当する作品はありません。
+                 */
+                "reviewEmpty": string;
+                /**
+                 * 鑑賞のみ
+                 */
+                "onlyView": string;
+                /**
+                 * 手元で遊べる
+                 */
+                "canPlay": string;
+                /**
+                 * 手元で遊ぶ
+                 */
+                "playCopy": string;
+                /**
+                 * 公開の確認
+                 */
+                "publishPreview": string;
+                /**
+                 * 公開する型
+                 */
+                "publicMold": string;
+                /**
+                 * 公開する絵柄
+                 */
+                "publicPrint": string;
+                /**
+                 * 作品名
+                 */
+                "workName": string;
+                /**
+                 * 遊び方
+                 */
+                "access": string;
+                /**
+                 * パブリック　連合なし
+                 */
+                "scope": string;
+                /**
+                 * センシティブな内容を含む
+                 */
+                "sensitive": string;
+                /**
+                 * 画像を非表示中
+                 */
+                "hiddenPreview": string;
+                /**
+                 * 作品を表示
+                 */
+                "revealWork": string;
+                /**
+                 * 作品を隠す
+                 */
+                "coverWork": string;
+                /**
+                 * 公開する
+                 */
+                "publishWork": string;
+                /**
+                 * 作品を公開しました
+                 */
+                "publishedWork": string;
+                /**
+                 * 取り下げ
+                 */
+                "withdraw": string;
+                /**
+                 * 通報
+                 */
+                "report": string;
+                /**
+                 * 管理
+                 */
+                "manage": string;
+                /**
+                 * 非表示
+                 */
+                "hideWork": string;
+                /**
+                 * 復元
+                 */
+                "restoreWork": string;
+                /**
+                 * 削除
+                 */
+                "deleteWork": string;
+                /**
+                 * 対応不要
+                 */
+                "dismissReport": string;
+                /**
+                 * 未対応の通報 {count}件
+                 */
+                "reportCount": ParameterizedString<"count">;
+                /**
+                 * 未対応の通報のみ
+                 */
+                "pendingOnly": string;
+                /**
+                 * 公開中
+                 */
+                "publicWork": string;
+                /**
+                 * 非表示
+                 */
+                "hiddenWork": string;
+                /**
+                 * 削除済み
+                 */
+                "deletedWork": string;
+                /**
+                 * 取り下げ済み
+                 */
+                "withdrawnWork": string;
+                /**
+                 * 対象の作品
+                 */
+                "reviewTarget": string;
+                /**
+                 * 通報と対応履歴
+                 */
+                "reviewLog": string;
+                /**
+                 * 未対応
+                 */
+                "pendingReport": string;
+                /**
+                 * 対応済み
+                 */
+                "closedReport": string;
+                /**
+                 * 退会したユーザー
+                 */
+                "formerMember": string;
+                /**
+                 * 理由
+                 */
+                "reason": string;
+                /**
+                 * この操作は取り消せません。
+                 */
+                "irreversible": string;
+                /**
+                 * 未対応の通報をすべて対応済みにします。
+                 */
+                "resolveAll": string;
+                /**
+                 * 通報する
+                 */
+                "submitReport": string;
+                /**
+                 * 取り下げる
+                 */
+                "submitWithdraw": string;
+                /**
+                 * 削除する
+                 */
+                "submitDelete": string;
+                /**
+                 * 非表示にする
+                 */
+                "submitHide": string;
+                /**
+                 * 復元する
+                 */
+                "submitRestore": string;
+                /**
+                 * 対応不要にする
+                 */
+                "submitDismiss": string;
+                /**
+                 * 通報を受け付けました
+                 */
+                "reportSent": string;
+                /**
+                 * 掲載を取り下げました
+                 */
+                "workWithdrawn": string;
+                /**
+                 * 対応を記録しました
+                 */
+                "actionSaved": string;
+                /**
+                 * 読み込み中
+                 */
+                "galleryLoading": string;
+                /**
+                 * 送信中
+                 */
+                "gallerySaving": string;
+                /**
+                 * さらに読み込む
+                 */
+                "galleryMore": string;
+                /**
+                 * 再読み込み
+                 */
+                "galleryRefresh": string;
+                /**
+                 * 読み込めませんでした。もう一度お試しください。
+                 */
+                "galleryError": string;
+                /**
+                 * 送信結果を確認できませんでした。再送する前に、最新の状態を確認してください。
+                 */
+                "galleryWriteError": string;
+                /**
+                 * この作品は現在公開されていません。
+                 */
+                "workMissing": string;
+                /**
+                 * 作品や通報の状況が変わりました。もう一度ご確認ください。
+                 */
+                "workChanged": string;
+                /**
+                 * この操作を行う権限がありません。
+                 */
+                "workForbidden": string;
+                /**
+                 * 作品名や理由の長さと内容を確認してください。
+                 */
+                "workInvalid": string;
+                /**
+                 * 公開用に縮小すると形が崩れます。細い部分を太くするか、輪郭を簡単にしてください。
+                 */
+                "moldRejected": string;
+                /**
+                 * しばらく待ってから、もう一度お試しください。
+                 */
+                "galleryWait": string;
+            };
             "_index": {
                 /**
                  * Hataskey Games

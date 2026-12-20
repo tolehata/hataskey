@@ -2680,6 +2680,21 @@ declare namespace entities {
         HataMascotGetResponse,
         HataMascotUpdateRequest,
         HataMascotUpdateResponse,
+        HataSpongeAdminListRequest,
+        HataSpongeAdminListResponse,
+        HataSpongeAdminModerateRequest,
+        HataSpongeAdminShowRequest,
+        HataSpongeAdminShowResponse,
+        HataSpongeListRequest,
+        HataSpongeListResponse,
+        HataSpongePlayRequest,
+        HataSpongePlayResponse,
+        HataSpongePublishRequest,
+        HataSpongePublishResponse,
+        HataSpongeReportRequest,
+        HataSpongeShowRequest,
+        HataSpongeShowResponse,
+        HataSpongeWithdrawRequest,
         HataUiCGetResponse,
         HataUiCSaveRequest,
         HataUiCSaveResponse,
@@ -4563,6 +4578,51 @@ type HataskSupportSupportersRequest = operations['hatask___support___supporters'
 
 // @public (undocumented)
 type HataskSupportSupportersResponse = operations['hatask___support___supporters']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminListRequest = operations['hata___sponge___admin___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminListResponse = operations['hata___sponge___admin___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminModerateRequest = operations['hata___sponge___admin___moderate']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminShowRequest = operations['hata___sponge___admin___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeAdminShowResponse = operations['hata___sponge___admin___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeListRequest = operations['hata___sponge___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeListResponse = operations['hata___sponge___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePlayRequest = operations['hata___sponge___play']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePlayResponse = operations['hata___sponge___play']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePublishRequest = operations['hata___sponge___publish']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongePublishResponse = operations['hata___sponge___publish']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeReportRequest = operations['hata___sponge___report']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeShowRequest = operations['hata___sponge___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeShowResponse = operations['hata___sponge___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataSpongeWithdrawRequest = operations['hata___sponge___withdraw']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
 type HataUiCGetResponse = operations['hata___ui-c___get']['responses']['200']['content']['application/json'];

@@ -52,6 +52,8 @@ import { MiNoteFavoriteFolder } from '@/models/NoteFavoriteFolder.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
 import { MiNoteThreadMuting } from '@/models/NoteThreadMuting.js';
 import { MiHataboHistory, MiHataboLog, MiHataboReview, MiHataUiCLayout } from '@/models/Hatabo.js';
+// 旗鯖fork: スポンジ工房の公開作品と運営記録
+import { MiHataSpongeWork, MiHataSpongeEvent } from '@/models/HataSponge.js';
 import { MiHataskReminderCursor } from '@/models/HataskReminderCursor.js';
 import { MiAutoRenoteSchedule, MiAutoRenoteUsage, MiAutoRenoteAttempt } from '@/models/AutoRenote.js';
 import { MiNoteDraft } from '@/models/NoteDraft.js';
@@ -325,6 +327,8 @@ export const entities = [
 	MiHataboLog,
 	MiHataboReview,
 	MiHataUiCLayout,
+	MiHataSpongeWork, // 旗鯖fork: スポンジ工房
+	MiHataSpongeEvent, // 旗鯖fork: スポンジ工房
 	MiHataskReminderCursor,
 	MiPage,
 	MiPageLike,

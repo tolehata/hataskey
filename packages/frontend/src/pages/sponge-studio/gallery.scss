@@ -1,0 +1,273 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+.hataSpongeStudio .studio {
+	&[data-mode=gallery] .world {visibility:hidden}
+	&:has(.exhibit) .notice {z-index:4}
+	&[data-mode=try] .actions {justify-content:flex-end}
+	@container sponge (max-width:740px) and (min-height:501px) {
+		&[data-mode=try] .actions {justify-content:center}
+	}
+
+	.exhibit {
+		position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;
+		align-items:center;gap:16px;padding:var(--top) var(--right) var(--bottom) var(--left);
+		background:radial-gradient(ellipse at 4% 3%,#fffbed,transparent 53%),
+			radial-gradient(ellipse at 93% 100%,#b5d6dc,transparent 59%),#deefed;
+	}
+	.exhibitBar {
+		flex:none;display:flex;gap:14px;align-items:center;width:min(100%,1060px);
+	}
+	.exhibitBack,.exhibitFocus,.exhibitRefresh,.exhibitCoverWork {padding:0;flex:none}
+	.exhibitHeading {
+		min-width:0;overflow-wrap:anywhere;margin-right:auto;font-size:clamp(21px,2.3cqw,30px);
+		text-shadow:0 1px 1px white,0 0 14px #eefafbe0;
+	}
+	.exhibit .exhibitPrimary {
+		color:white;background:linear-gradient(#0e827b,#056661);
+		box-shadow:inset 0 1px 1px #07545480,0 1px 0 #004e4e,0 3px 6px #09565323;
+	}
+	.exhibit .exhibitDanger {background:#a93432;color:white}
+	.exhibitShelf {
+		min-height:0;width:min(100%,1060px);overflow:auto;overscroll-behavior:contain;
+		padding:7px 9px 20px;scroll-padding:10px;
+	}
+	.exhibitTools {display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+	.exhibitGrid {
+		display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;
+	}
+	.exhibitEmpty {grid-column:1/-1;text-align:center;margin-top:25cqh}
+	.exhibit .exhibitCard {
+		display:grid;min-width:0;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0;
+		background:var(--paper);color:var(--ink);border-radius:24px;padding:0;
+		box-shadow:0 1px 2px #15343f26,0 5px 14px #163e4a14;text-align:left;
+		scroll-margin-block:10px;animation:hataSpongeAppear .18s ease-out;
+	}
+	.exhibitCard :is(canvas,.exhibitCover),.exhibitPhoto,.exhibitRecordTop canvas {
+		display:block;width:100%;height:auto;aspect-ratio:3/2;background:linear-gradient(143deg,#eaf2f0,#b3d3d6);
+		border-radius:inherit;
+	}
+	.exhibitCard :is(canvas,.exhibitCover) {grid-column:1/-1;border-bottom-left-radius:0;border-bottom-right-radius:0}
+	.exhibitCaption,.exhibitTitle {display:flex;flex-direction:column;gap:3px;min-width:0;line-height:1.4}
+	.exhibitCard .exhibitCaption {padding:13px 8px 14px 17px}
+	.exhibitWork {font-size:18px;font-weight:900;white-space:pre-wrap;overflow-wrap:anywhere}
+	.exhibitCard :is(.exhibitWork,.exhibitCredit),.exhibitRow :is(.exhibitWork,.exhibitCredit) {
+		display:block;overflow:hidden;white-space:pre;text-overflow:ellipsis;
+	}
+	.exhibitCredit {min-width:0;overflow-wrap:anywhere;font-size:14px;color:var(--sub);font-weight:500}
+	.exhibitAccess,.exhibitStill,.exhibitScope {display:inline-flex;align-items:center;gap:5px}
+	.exhibitAccess {
+		justify-self:end;margin-right:15px;font-size:13px;color:var(--sub);
+	}
+	.exhibit .exhibitAccess i {font-size:18px}
+	.exhibitCard[data-access=play] .exhibitAccess {color:var(--teal)}
+	&:is([data-mode=view],[data-mode=try]) .exhibit {
+		background:none;pointer-events:none;
+	}
+	.exhibit :is(button,select,label) {pointer-events:auto}
+	.exhibit:is([data-page=detail],[data-page=play]) .exhibitBar {width:100%;align-items:flex-start}
+	.exhibitTitle .exhibitWork {font-size:clamp(20px,2.1cqw,27px);line-height:1.2;max-height:2.4em;overflow:hidden}
+	.exhibitTitle .exhibitCredit {color:var(--ink);font-weight:800}
+	.exhibitControls {
+		display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;
+		padding:5px;max-width:100%;margin-top:auto;pointer-events:auto;
+	}
+	.exhibitStill {font-weight:800;padding-inline:10px}
+	.exhibitStill .ti {font-size:22px}
+
+
+	.exhibit .exhibitPanel {
+		min-height:0;min-width:0;
+		border-radius:27px;width:min(100%,470px);padding:24px 27px;
+		background:var(--paper);box-shadow:var(--shadow);overflow:auto;overscroll-behavior:contain;
+		margin-block:auto;animation:hataSpongeAppear .18s ease-out;scroll-padding:12px;
+	}
+	.exhibit .exhibitPreview {
+		width:min(100%,810px);display:grid;grid-template-columns:minmax(0,1.16fr) minmax(295px,1fr);
+		gap:23px;align-items:center;
+	}
+	.exhibitSamples {min-width:0}
+	.exhibitPhoto {border-radius:19px}
+	.exhibitPrintLabel {margin-block:12px 6px;font-size:15px;font-weight:800}
+	.exhibitSheet {
+		border-radius:14px;padding:9px;background:repeating-conic-gradient(#dfedea 0 25%,#f1faf9 0 50%) 0 0/18px 18px;
+	}
+	.exhibitPrint {
+		display:block;width:100%;height:auto;min-height:54px;max-height:clamp(170px,28cqh,240px);object-fit:contain;
+	}
+	.exhibit :is(input[type=text],input:not([type]),textarea) {
+		width:100%;background:white;display:block;border:1.5px solid #92b2b6;border-radius:14px;
+		padding:8px 12px;margin-top:6px;line-height:1.5;min-height:44px;
+		resize:vertical;user-select:text;-webkit-user-select:text;
+	}
+	.exhibit label[for],.exhibit legend {font-weight:800;font-size:15px}
+	.exhibit fieldset {
+		min-inline-size:0;padding:0;border:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:0 18px;
+	}
+	.exhibit legend {padding:0}
+	.exhibitCheck,.exhibit fieldset label {
+		display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;
+		font-size:15px;font-weight:800;
+	}
+	.exhibit input:is([type=radio],[type=checkbox]) {flex:none;margin:0;width:20px;height:20px;cursor:pointer;accent-color:var(--teal)}
+	.exhibitScope {padding-top:13px;border-top:1px solid var(--line);width:100%;font-size:15px;font-weight:800}
+	.exhibitScope .ti {color:var(--teal);font-size:21px}
+	.exhibitNote {font-size:14px;color:var(--sub);margin-top:3px}
+	.exhibitFooter {display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;justify-content:center}
+	.exhibitCancel {background:#e4efee}
+	.exhibitDecision .exhibitCaption {margin-bottom:18px}
+	.exhibitWarning {color:#933431;font-size:15px;font-weight:800;margin-top:12px}
+	.exhibit :is(.exhibitReviewList,.exhibitRecord) {width:min(100%,610px)}
+	.exhibit .exhibitRow,.exhibitRecordTop {
+		width:100%;display:flex;text-align:left;align-items:center;gap:12px;
+	}
+	.exhibit .exhibitRow {padding:12px 10px;justify-content:flex-start;border-radius:12px}
+	.exhibit .exhibitRow+.exhibitRow {border-top:1px solid var(--line)}
+	.exhibitState {
+		flex:none;margin-left:auto;padding:5px 10px;font-size:14px;font-weight:800;
+		border-radius:99px;color:var(--teal);background:var(--mint);
+	}
+	.exhibitPending {background:#ffedbd;color:#754010}
+	.exhibitRecordPhoto {width:36%;flex:none;text-align:center}
+	.exhibitRecordPhoto canvas {border-radius:14px}
+	.exhibitDecisions {display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:15px}
+	.exhibitDecisions:empty {display:none}
+	.exhibitDecisions button {background:var(--mint);color:var(--teal)}
+	.exhibitDecisions [data-action=delete] {background:#f9e5df;color:#9c352f}
+	.exhibitLog {user-select:text;-webkit-user-select:text}
+	.exhibitLog h3 {font-size:18px;margin:19px 0 6px}
+	.exhibitEntry {
+		display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap;padding-block:10px;
+		border-top:1px solid var(--line);font-size:15px;
+	}
+	.exhibitEntry .exhibitState {margin-left:0}
+	.exhibitEntry p {width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+	@media(hover:hover){
+		.exhibit .exhibitCard:hover {box-shadow:var(--shadow);transform:translateY(-2px)}
+		.exhibit .exhibitRow:hover,.exhibitControls button:not(.exhibitPrimary):hover {background:#d9efec}
+		.exhibit :is(.exhibitPrimary,.exhibitDanger):hover:not(:disabled) {filter:brightness(1.08)}
+	}
+	@container sponge (max-width:950px){
+		.exhibitGrid {gap:16px}
+		.exhibitCard .exhibitCaption {padding:11px 6px 10px 13px}
+		.exhibitCard .exhibitWork {font-size:16px}
+		.exhibitAccess {font-size:12px;margin-right:10px;gap:3px}
+	}
+	@container sponge (max-width:800px){
+		.exhibitGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+		.exhibit .exhibitPanel {padding:19px}
+		.exhibit .exhibitPreview {gap:15px}
+	}
+	@container sponge (max-width:620px){
+		.exhibit {gap:10px}
+		.exhibitGrid {gap:14px 10px}
+		.exhibitShelf {padding:6px 4px 16px}
+		.exhibitBar {gap:6px 9px}
+		.exhibitHeading {font-size:20px}
+		.exhibit .exhibitCard {grid-template-columns:minmax(0,1fr);border-radius:17px}
+		.exhibitCard .exhibitCaption {padding:9px 10px 5px;gap:1px}
+		.exhibitAccess {justify-self:start;margin:0 0 11px 10px}
+		.exhibitCard .exhibitCredit {font-size:13px}
+		.exhibitTools {margin-bottom:12px}
+		.exhibit .exhibitPreview {width:min(100%,360px);display:block}
+		.exhibitSamples {margin-bottom:12px}
+		.exhibitRecord .exhibitCaption .exhibitCredit {font-size:13px}
+		.exhibitRecordTop {flex-wrap:wrap}
+		.exhibitRecordPhoto {width:100%;max-width:255px;margin-inline:auto}
+		.exhibitRecordTop .exhibitCaption {width:100%;order:2}
+		.exhibitRecordTop .exhibitState {margin-inline:auto}
+		.exhibitDecisions button {font-size:14px;padding-inline:12px}
+	}
+	@container sponge (max-width:520px){
+		.exhibitHeading {font-size:18px;}
+		.exhibitControls {gap:2px;padding:4px;flex-wrap:wrap;border-radius:25px}
+		.exhibitControls button:not(.exhibitFocus,.exhibitCoverWork),.exhibitStill {font-size:14px;gap:4px;padding-inline:10px}
+		.exhibitControls button:not(.exhibitFocus) i {font-size:19px}
+		.exhibitTitle .exhibitCredit {font-size:13px}
+
+	}
+	@container sponge (max-width:370px){
+		.exhibitCard .exhibitCaption {padding-right:6px}
+		.exhibit .exhibitPanel {padding:16px 14px}
+		.exhibit fieldset {column-gap:10px}
+		.exhibit fieldset label {font-size:14px}
+		.exhibitFooter {gap:6px}
+		.exhibitFooter button {padding-inline:11px;font-size:14px}
+	}
+	@container sponge (max-height:550px){
+		.exhibit {gap:6px}
+		.exhibitBar {gap:7px}
+		.exhibitHeading {font-size:18px}
+		.exhibitTitle .exhibitWork {font-size:18px;white-space:nowrap;text-overflow:ellipsis}
+		.exhibitTitle .exhibitCredit {font-size:12px;max-height:1.4em}
+		.exhibitShelf {padding-top:5px}
+		.exhibitGrid {grid-template-columns:repeat(3,minmax(0,1fr))}
+		.exhibit .exhibitPanel {padding:14px 16px}
+		.exhibitControls {padding:3px}
+		.exhibitTools {margin-bottom:12px}
+		.exhibit .exhibitPreview {display:grid;width:100%;grid-template-columns:minmax(0,1fr) minmax(266px,1fr)}
+	}
+	@container sponge (max-height:550px) and (max-width:520px){
+		.exhibit .exhibitPreview {display:block}
+		.exhibitGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+	}
+
+	.exhibitCard .exhibitCover,.exhibitHidden {
+		display:flex;
+		justify-content:center;
+		align-items:center;
+		flex-direction:column;
+		gap:8px;
+		color:var(--sub);
+		text-align:center;
+		font-size:14px;
+		padding:8px;
+		overflow-wrap:anywhere;
+	}
+	.exhibitHidden {margin:auto;min-height:0;overflow:auto;justify-content:safe center}
+	.exhibitHidden>.ti,.exhibitCard .exhibitCover .ti {font-size:26px}
+	.exhibit :is(.exhibitLoading,.exhibitError) {max-width:100%;text-align:center;line-height:1.5;text-wrap:pretty}
+	.exhibitError {color:#933431;font-weight:800}
+	.exhibitFields .exhibitError {margin-top:10px}
+	.exhibitTitle .exhibitCredit {max-height:2.8em;overflow:hidden}
+	.exhibitCredit time {white-space:nowrap}
+	.exhibit .exhibitMore {display:flex;margin:18px auto 0;color:var(--teal);background:var(--paper)}
+	.exhibitCheck {margin-bottom:6px}
+	.exhibitAccess {font-weight:800}
+	.exhibitRecordPhoto button {color:var(--teal)}
+	.exhibitReviewList .exhibitEmpty {margin-block:22px}
+	.exhibit :is(.exhibitFields,.exhibitPhoto,.exhibitCaption) {min-width:0}
+	.exhibitNote {text-wrap:pretty}
+	.exhibitBar .ti {font-size:22px}
+
+	@container sponge (max-width:700px) {
+		.exhibitControls button:not(.exhibitPlay) {padding-inline:0}
+		.exhibitControls button span {display:none}
+		.exhibitControls {border-radius:27px}
+		.exhibitTitle .exhibitWork {font-size:19px}
+		.exhibitAccess {max-width:calc(100% - 16px);overflow-wrap:anywhere}
+	}
+	@container sponge (max-width:420px) {
+		.exhibit .exhibitHeading {font-size:17px}
+		.exhibitTools button {font-size:13px;padding-inline:9px;gap:4px}
+		.exhibitTools button .ti {font-size:18px}
+		.exhibit .exhibitControls button:not(.exhibitPlay) {padding:0}
+		.exhibitRow {gap:6px}
+		.exhibitRow .exhibitState {font-size:12px;max-width:47%;white-space:normal}
+	}
+	@container sponge (max-height:500px) and (max-width:410px) {
+		.wordmark {display:none}
+		.hud {justify-content:space-between;gap:3px}
+		.destinations {min-width:0}
+		.destinations button {min-width:0;overflow-wrap:anywhere}
+	}
+	@container sponge (max-height:320px) {
+		.exhibit {gap:4px}
+		.exhibitError,.exhibitLoading {font-size:13px}
+		.exhibitHidden {gap:3px;padding-block:0}
+		.exhibitHidden>.ti {display:none}
+		.exhibitControls {max-height:42%;overflow-y:auto}
+	}
+}

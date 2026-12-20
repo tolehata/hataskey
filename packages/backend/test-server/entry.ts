@@ -11,6 +11,8 @@ if (process.env.NODE_ENV !== 'test') throw new Error('The E2E server requires NO
 if (process.env.CHERRYPICK_CONFIG_YML) throw new Error('The E2E server requires the dedicated .config/test.yml.');
 const { loadConfig } = await import('@/config.js');
 const config = loadConfig();
+// 旗鯖fork: Vitest で endpoint が循環参照により未定義になるのを防ぐため、API 一覧を先に読み込む。
+await import('@/server/api/endpoints.js');
 const { MainModule } = await import('@/MainModule.js');
 const { ServerService } = await import('@/server/ServerService.js');
 const { NestLogger } = await import('@/NestLogger.js');

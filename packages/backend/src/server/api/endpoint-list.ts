@@ -532,6 +532,16 @@ export * as 'hata/hatabo/receipt' from './endpoints/hata/hatabo/receipt.js';
 export * as 'hata/hatabo/history' from './endpoints/hata/hatabo/history.js';
 export * as 'hata/hatabo/clear' from './endpoints/hata/hatabo/clear.js';
 export * as 'admin/hata/hatabo-logs' from './endpoints/admin/hata/hatabo-logs.js';
+// 旗鯖fork: スポンジ工房の公開作品と運営専用の通報・対処
+export * as 'hata/sponge/list' from './endpoints/hata/sponge/list.js';
+export * as 'hata/sponge/show' from './endpoints/hata/sponge/show.js';
+export * as 'hata/sponge/play' from './endpoints/hata/sponge/play.js';
+export * as 'hata/sponge/publish' from './endpoints/hata/sponge/publish.js';
+export * as 'hata/sponge/withdraw' from './endpoints/hata/sponge/withdraw.js';
+export * as 'hata/sponge/report' from './endpoints/hata/sponge/report.js';
+export * as 'hata/sponge/admin/list' from './endpoints/hata/sponge/admin/list.js';
+export * as 'hata/sponge/admin/show' from './endpoints/hata/sponge/admin/show.js';
+export * as 'hata/sponge/admin/moderate' from './endpoints/hata/sponge/admin/moderate.js';
 export * as 'hata/ui-c/get' from './endpoints/hata/ui-c/get.js';
 export * as 'hata/ui-c/save' from './endpoints/hata/ui-c/save.js';
 export * as 'hata/consent/get' from './endpoints/hata/consent/get.js';

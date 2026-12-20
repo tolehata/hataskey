@@ -739,6 +739,21 @@ import type {
 	HataMascotGetResponse,
 	HataMascotUpdateRequest,
 	HataMascotUpdateResponse,
+	HataSpongeAdminListRequest,
+	HataSpongeAdminListResponse,
+	HataSpongeAdminModerateRequest,
+	HataSpongeAdminShowRequest,
+	HataSpongeAdminShowResponse,
+	HataSpongeListRequest,
+	HataSpongeListResponse,
+	HataSpongePlayRequest,
+	HataSpongePlayResponse,
+	HataSpongePublishRequest,
+	HataSpongePublishResponse,
+	HataSpongeReportRequest,
+	HataSpongeShowRequest,
+	HataSpongeShowResponse,
+	HataSpongeWithdrawRequest,
 	HataUiCGetResponse,
 	HataUiCSaveRequest,
 	HataUiCSaveResponse,
@@ -1595,6 +1610,15 @@ export type Endpoints = {
 	'hata/login-ranking': { req: EmptyRequest; res: HataLoginRankingResponse };
 	'hata/mascot/get': { req: EmptyRequest; res: HataMascotGetResponse };
 	'hata/mascot/update': { req: HataMascotUpdateRequest; res: HataMascotUpdateResponse };
+	'hata/sponge/admin/list': { req: HataSpongeAdminListRequest; res: HataSpongeAdminListResponse };
+	'hata/sponge/admin/moderate': { req: HataSpongeAdminModerateRequest; res: EmptyResponse };
+	'hata/sponge/admin/show': { req: HataSpongeAdminShowRequest; res: HataSpongeAdminShowResponse };
+	'hata/sponge/list': { req: HataSpongeListRequest; res: HataSpongeListResponse };
+	'hata/sponge/play': { req: HataSpongePlayRequest; res: HataSpongePlayResponse };
+	'hata/sponge/publish': { req: HataSpongePublishRequest; res: HataSpongePublishResponse };
+	'hata/sponge/report': { req: HataSpongeReportRequest; res: EmptyResponse };
+	'hata/sponge/show': { req: HataSpongeShowRequest; res: HataSpongeShowResponse };
+	'hata/sponge/withdraw': { req: HataSpongeWithdrawRequest; res: EmptyResponse };
 	'hata/ui-c/get': { req: EmptyRequest; res: HataUiCGetResponse };
 	'hata/ui-c/save': { req: HataUiCSaveRequest; res: HataUiCSaveResponse };
 	'hata/ui-s-announcement/claim': { req: EmptyRequest; res: HataUiSAnnouncementClaimResponse };
