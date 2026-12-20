@@ -195,9 +195,8 @@ function applyThemeInternal(theme: Theme, persist: boolean, props: Record<string
 		miLocalStorage.setItem('themeId', theme.id);
 		miLocalStorage.setItem('themeCachedVersion', version);
 		miLocalStorage.setItem('colorScheme', colorScheme);
-		// 旗鯖fork(2026-12-19): 起動の最初（boot.js）に書けるよう、アカウントの id と控える。試している間（引き継ぐ前）は控えない
-		if (hlVars != null && themeMoved.value && $i != null) miLocalStorage.setItem('hataLookVars', JSON.stringify({ userId: $i.id, vars: hlVars }));
-		else miLocalStorage.removeItem('hataLookVars');
+		// 旗鯖fork(2026-12-19): 起動の最初（boot.js）に書けるよう、アカウントごとに控える。試している間（引き継ぐ前）は控えない
+		if ($i != null) keepHlVars($i.id, hlVars != null && themeMoved.value ? hlVars : null);
 	}
 
 	// 色計算など再度行えるようにクライアント全体に通知
@@ -208,14 +207,37 @@ let timeout: number | null = null;
 // 旗鯖fork(2026-12-19): 当てたかどうかは id ではなく、作った変数の中身で比べる（同じ id のテーマを上書き保存しても反映する）
 const appliedKey = (propsJson: string | null, hlJson: string | null) => `${propsJson ?? ''}\n${hlJson ?? ''}`;
 
+// 旗鯖fork(2026-12-20): --hl-* の控えはアカウントごと（{ users: { [id]: vars } }）。アカウントを切り替えて戻っても、最初の 1 枚から同じ配色で描く。
+// 前の形（{ userId, vars }。1 人分）も読む。端末で使うアカウントは多くないので、書いた順に新しい HL_KEPT_USERS 人分だけを残す
+const HL_KEPT_USERS = 10;
+
+function storedHlUsers(): Record<string, Record<string, string>> {
+	try {
+		const copy = JSON.parse(miLocalStorage.getItem('hataLookVars') ?? 'null') as { users?: unknown; userId?: unknown; vars?: unknown } | null;
+		if (copy == null || typeof copy !== 'object') return {};
+		if (copy.users != null && typeof copy.users === 'object' && !Array.isArray(copy.users)) return { ...copy.users as Record<string, Record<string, string>> };
+		if (typeof copy.userId === 'string' && copy.vars != null && typeof copy.vars === 'object') return { [copy.userId]: copy.vars as Record<string, string> };
+	} catch {
+		// 壊れた控えは無いものとする
+	}
+	return {};
+}
+
+/** このアカウントの控えを書き換える。null なら、このアカウントの分だけを消す */
+function keepHlVars(userId: string, vars: Record<string, string> | null): void {
+	const users = storedHlUsers();
+	delete users[userId];
+	if (vars != null) users[userId] = vars;
+	const ids = Object.keys(users);
+	for (const id of ids.slice(0, Math.max(0, ids.length - HL_KEPT_USERS))) delete users[id];
+	if (Object.keys(users).length > 0) miLocalStorage.setItem('hataLookVars', JSON.stringify({ users }));
+	else miLocalStorage.removeItem('hataLookVars');
+}
+
 /** 前回に控えた --hl-*（今のアカウントのものだけ）を、appliedKey と同じ形の JSON で返す */
 function storedHlJson(): string | null {
-	try {
-		const copy = JSON.parse(miLocalStorage.getItem('hataLookVars') ?? 'null') as { userId?: unknown; vars?: unknown } | null;
-		return copy != null && $i != null && copy.userId === $i.id && copy.vars != null ? JSON.stringify(copy.vars) : null;
-	} catch {
-		return null;
-	}
+	const vars = $i != null ? storedHlUsers()[$i.id] : undefined;
+	return vars != null ? JSON.stringify(vars) : null;
 }
 
 let currentThemeKey = appliedKey(miLocalStorage.getItem('theme'), storedHlJson());

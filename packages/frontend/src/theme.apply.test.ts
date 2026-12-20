@@ -73,8 +73,7 @@ describe('applyTheme', () => {
 		moved.value = true;
 		applyTheme(hataBuiltinTheme('nebula'));
 		const copy = JSON.parse(window.localStorage.getItem('hataLookVars')!);
-		expect(copy.userId).toBe('u1');
-		const kept = copy.vars;
+		const kept = copy.users.u1;
 		expect(kept['--hl-bg']).toBe('#140F24');
 		expect(kept['--hl-bg-image']).toContain('radial-gradient');
 		expect(kept['--hl-accent-fill']).toContain('linear-gradient');
@@ -111,6 +110,33 @@ describe('applyTheme', () => {
 		expect(window.localStorage.getItem('hataLookVars')).toBeNull();
 		expect(html.style.getPropertyValue('--hl-bg')).toBe('');
 		expect(html.style.getPropertyValue('--hl-bg-image')).toBe('');
+	});
+
+	test('hl vars are kept per account, so switching back draws the first frame in the same colors', async () => {
+		const other = { '--hl-bg': '#FFFFFF' };
+		// 前の形（1 人分）で、ほかのアカウントの控えがある
+		window.localStorage.setItem('hataLookVars', JSON.stringify({ userId: 'u2', vars: other }));
+		moved.value = true;
+		const { applyTheme, hataBuiltinTheme } = await load();
+		applyTheme(hataBuiltinTheme('nebula'));
+		const copy = JSON.parse(window.localStorage.getItem('hataLookVars')!);
+		expect(copy.users.u2).toEqual(other);
+		expect(copy.users.u1['--hl-bg']).toBe('#140F24');
+		// このアカウントが Misskey のテーマにしたら、このアカウントの分だけを消す
+		applyTheme(a);
+		expect(JSON.parse(window.localStorage.getItem('hataLookVars')!).users).toEqual({ u2: other });
+	});
+
+	test('hl vars keep up to 10 accounts, dropping the one written longest ago', async () => {
+		const users = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`x${i}`, { '--hl-bg': `#00000${i}` }]));
+		window.localStorage.setItem('hataLookVars', JSON.stringify({ users }));
+		moved.value = true;
+		const { applyTheme, hataBuiltinTheme } = await load();
+		applyTheme(hataBuiltinTheme('night'));
+		const kept = Object.keys(JSON.parse(window.localStorage.getItem('hataLookVars')!).users);
+		expect(kept).toHaveLength(10);
+		expect(kept).not.toContain('x0');
+		expect(kept.at(-1)).toBe('u1');
 	});
 
 	test('clearAppliedThemeCache clears the hl copy too', async () => {

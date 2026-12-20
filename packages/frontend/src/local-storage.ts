@@ -111,7 +111,7 @@ export type Keys = (
 	'neverShowNoteEditInfo' |
 	'showPushNotificationDialog' |
 	'themeMoved' | // 旗鯖fork: テーマの引き継ぎの印の控え（アカウントの id 付き。theme/theme-moved.ts）
-	'hataLookVars' | // 旗鯖fork: 起動の最初に <html> に書く --hl-*（引き継いだアカウントだけ。theme.ts の applyTheme が書く）
+	'hataLookVars' | // 旗鯖fork: 起動の最初に <html> に書く --hl-*（引き継いだアカウントごと。theme.ts の applyTheme が書く）
 	'themeMoveDraft' | // 旗鯖fork: テーマの引き継ぎのウィザードで選んだ内容と段（続きから再開する。pages/settings-hub/panels/theme-move-steps.ts）
 	'themeMakeDraft' | // 旗鯖fork(2026-12-19): テーマのカスタマイズの下書き（アカウントの id 付き。pages/settings-hub/panels/theme-make-draft.ts）
 	'themeMoveNoticeFolded' // 旗鯖fork: 設定のホームのテーマの統合の案内を小さくしたか（pages/settings-hub/HubHome.vue）

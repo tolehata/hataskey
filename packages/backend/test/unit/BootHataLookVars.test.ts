@@ -49,6 +49,17 @@ describe('boot.js の Hataskey の配色', () => {
 		expect(props.has('color')).toBe(false);
 	});
 
+	test('アカウントごとの控えから、今のアカウントの分だけを書く', () => {
+		const users = { other: { '--hl-bg': '#FFFFFF' }, me: VARS };
+		const { props, store } = runBoot({ account: ACCOUNT, hataLookVars: JSON.stringify({ users }) });
+		expect(props.get('--hl-bg')).toBe('#0E1117');
+		expect(props.has('color')).toBe(false);
+		expect(store.has('hataLookVars')).toBe(true);
+		const none = runBoot({ account: JSON.stringify({ id: 'third', token: 't' }), hataLookVars: JSON.stringify({ users }) });
+		expect(none.props.has('--hl-bg')).toBe(false);
+		expect(none.store.has('hataLookVars')).toBe(true);
+	});
+
 	test('ほかのアカウントの控えは書かない', () => {
 		const { props, store } = runBoot({ account: ACCOUNT, hataLookVars: JSON.stringify({ userId: 'other', vars: VARS }) });
 		expect(props.has('--hl-bg')).toBe(false);

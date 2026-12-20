@@ -125,19 +125,24 @@
 		}
 
 		// 旗鯖fork(2026-12-19): テーマを引き継いだアカウントの Hataskey の配色（--hl-*）。Hatask などの画面が最初の 1 枚から同じ配色で描けるよう、
-		// frontend の applyTheme（theme.ts）が { userId, vars } の形で控えた値を書く。引き継ぐ前の人には控えが無い。
-		// 今のアカウント（account）の控えだけを書く。前の形（vars だけ）と壊れた控えは消す
+		// frontend の applyTheme（theme.ts）がアカウントごとに { users: { [id]: vars } } の形で控えた値を書く（2026-12-19 の形は { userId, vars } で 1 人分）。
+		// 引き継ぐ前の人には控えが無い。今のアカウント（account）の控えだけを書く。もっと前の形（vars だけ）と壊れた控えは消す
 		const hataLookVars = localStorage.getItem('hataLookVars');
 		if (hataLookVars) {
 			try {
 				const copy = JSON.parse(hataLookVars);
-				if (copy == null || typeof copy.userId !== 'string' || copy.vars == null || typeof copy.vars !== 'object') {
+				const users = copy == null ? null
+					: copy.users != null && typeof copy.users === 'object' ? copy.users
+					: typeof copy.userId === 'string' && copy.vars != null && typeof copy.vars === 'object' ? { [copy.userId]: copy.vars }
+					: null;
+				if (users == null) {
 					localStorage.removeItem('hataLookVars');
 				} else {
 					const account = localStorage.getItem('account');
 					const accountId = account ? JSON.parse(account).id : null;
-					if (accountId === copy.userId) {
-						for (const [k, v] of Object.entries(copy.vars)) {
+					const vars = accountId != null && Object.prototype.hasOwnProperty.call(users, accountId) ? users[accountId] : null;
+					if (vars != null && typeof vars === 'object') {
+						for (const [k, v] of Object.entries(vars)) {
 							if (k.startsWith('--hl-')) document.documentElement.style.setProperty(k, String(v));
 						}
 					}
