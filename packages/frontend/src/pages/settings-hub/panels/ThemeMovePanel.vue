@@ -188,7 +188,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<p :class="$style.irreversible"><i class="ti ti-lock" aria-hidden="true"></i>{{ copy.irreversible }}</p>
 			</section>
 			<label :class="$style.confirm" data-move-confirm>
-				<input v-model="steps.state.confirmed" type="checkbox">
+				<input v-model="steps.state.confirmed" :disabled="!canConfirm" type="checkbox">
 				<span :class="$style.box" aria-hidden="true"><i class="ti ti-check"></i></span>
 				<span>{{ copy.confirmCheck }}</span>
 			</label>
@@ -199,7 +199,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<footer :class="$style.foot">
 		<button v-if="steps.state.step > 0" type="button" class="_button" :class="$style.secondary" data-move-back @click="steps.back()"><i class="ti ti-arrow-left" aria-hidden="true"></i>{{ i18n.ts.goBack }}</button>
 		<button v-if="!steps.isLast.value" type="button" class="_button" :class="$style.primary" data-move-next @click="steps.next()">{{ steps.state.step === 0 ? copy.start : copy.next }}<i class="ti ti-arrow-right" aria-hidden="true"></i></button>
-		<button v-else type="button" class="_button" :class="[$style.primary, $style.danger]" :disabled="!steps.canMove.value || moving" data-move-go @click="move">
+		<button v-else type="button" class="_button" :class="[$style.primary, $style.danger]" :disabled="!canConfirm || !steps.canMove.value || moving" data-move-go @click="move">
 			<i :class="moving ? 'ti ti-loader-2' : failed ? 'ti ti-refresh' : 'ti ti-lock'" aria-hidden="true"></i>{{ failed ? i18n.ts.retry : copy.move }}
 		</button>
 	</footer>
@@ -274,13 +274,16 @@ const headingEl = useTemplateRef<HTMLElement>('headingEl');
 const bodyEl = useTemplateRef<HTMLElement>('bodyEl');
 
 // 下書きはアカウントごと。ほかのアカウントで途中まで進めた段から始めない
-const steps = createThemeMoveSteps($i != null ? readThemeMoveDraft($i.id) : null, prefer.s.themeReadableFix);
+const draftUserId = $i?.id;
+const steps = createThemeMoveSteps(draftUserId != null ? readThemeMoveDraft(draftUserId) : null, prefer.s.themeReadableFix);
 const misskey = getBuiltinThemesRef();
 const look = useHataLook();
 if (!look.ready.value) void look.load().catch(() => {});
 /** Hatask で選んでいるテーマ。選んでいなければ null */
-const hatask = computed(() => look.choice.value?.theme ?? null);
+const hatask = computed(() => look.error.value ? null : look.choice.value?.theme ?? null);
 
+// 候補が確定するまで、下書きのまま確認を通さない。
+const canConfirm = computed(() => !themeMoveInFlight.value && (look.ready.value || look.error.value) && (steps.state.more.length === 0 || misskey.value.length > 0));
 const moving = ref(false);
 const failed = ref(false);
 const done = ref<{ count: number; light: HataTheme; dark: HataTheme } | null>(null);
@@ -328,13 +331,24 @@ function validPick(scheme: Scheme, pick: ThemePick): ThemePick {
 }
 
 // Hatask の配色を読み終えたあとで、下書きに残った Hatask の配色が候補から消えていたら既定の候補へ戻す
-watch([() => look.ready.value, hatask, () => steps.state.fix], () => {
-	if (!look.ready.value || done.value != null) return;
+watch([look.ready, look.error, hatask, () => steps.state.fix], () => {
+	if ((!look.ready.value && !look.error.value) || done.value != null) return;
 	for (const scheme of ['light', 'dark'] as const) {
 		const next = validPick(scheme, steps.state[scheme]);
-		if (steps.state[scheme] !== next) steps.state[scheme] = next;
+		if (steps.state[scheme] !== next) {
+			steps.state[scheme] = next;
+			steps.state.confirmed = false;
+		}
 	}
-});
+}, { immediate: true });
+
+watch(misskey, themes => {
+	if (themes.length === 0 || done.value != null) return;
+	const available = steps.state.more.filter(id => themes.some(theme => theme.id === id));
+	if (available.length === steps.state.more.length) return;
+	steps.state.more = available;
+	steps.state.confirmed = false;
+}, { immediate: true });
 
 /** 引き継ぎに渡すテーマ。「これまでの配色」は変換する前の物 */
 function chosenOf(scheme: Scheme): Theme {
@@ -427,8 +441,8 @@ watch(() => steps.state.step, async (now, before) => {
 });
 
 watch(() => steps.toDraft(), draft => {
-	if (done.value == null && $i != null) writeThemeMoveDraft($i.id, draft);
-}, { deep: true });
+	if (done.value == null && draftUserId != null) writeThemeMoveDraft(draftUserId, draft);
+}, { deep: true, flush: 'sync' });
 
 // 2 段目からは、ほかの所へ移る前に聞く。テーマのページへ閉じるのは「中断」なので聞かない
 /** 2 段目より先で、まだ引き継いでいない */
@@ -464,9 +478,9 @@ function close(): void {
 }
 
 async function move(): Promise<void> {
-	if (!steps.canMove.value || moving.value) return;
+	if (!canConfirm.value || !steps.canMove.value || moving.value) return;
 	if (themeMoved.value) {
-		clearThemeMoveDraft();
+		if (draftUserId != null) clearThemeMoveDraft(draftUserId);
 		os.toast(copy.doneTitle);
 		closePanel();
 		return;
@@ -484,7 +498,7 @@ async function move(): Promise<void> {
 			more: steps.state.more.flatMap(id => misskeyThemes.filter(t => t.id === id)),
 			fix: steps.state.fix,
 		});
-		clearThemeMoveDraft();
+		if (draftUserId != null) clearThemeMoveDraft(draftUserId);
 		done.value = result;
 		await nextTick();
 		headingEl.value?.focus({ preventScroll: true });

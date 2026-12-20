@@ -33,7 +33,7 @@ function isStep(value: unknown): value is number {
 export function readThemeMoveDraft(userId: string): ThemeMoveDraft | null {
 	let value: unknown;
 	try {
-		value = miLocalStorage.getItemAsJson('themeMoveDraft');
+		value = miLocalStorage.getItemAsJson(`themeMoveDraft:${userId}`) ?? miLocalStorage.getItemAsJson('themeMoveDraft');
 	} catch {
 		return null;
 	}
@@ -47,11 +47,17 @@ export function readThemeMoveDraft(userId: string): ThemeMoveDraft | null {
 }
 
 export function writeThemeMoveDraft(userId: string, draft: ThemeMoveDraft): void {
-	miLocalStorage.setItemAsJson('themeMoveDraft', { ...draft, userId });
+	miLocalStorage.setItemAsJson(`themeMoveDraft:${userId}`, { ...draft, userId });
 }
 
-export function clearThemeMoveDraft(): void {
-	miLocalStorage.removeItem('themeMoveDraft');
+export function clearThemeMoveDraft(userId: string): void {
+	miLocalStorage.removeItem(`themeMoveDraft:${userId}`);
+	// 旧形式の下書きは本人のものだけ消す。別のアカウントでは触らない。
+	try {
+		if (miLocalStorage.getItemAsJson('themeMoveDraft')?.userId === userId) miLocalStorage.removeItem('themeMoveDraft');
+	} catch {
+		// 読めない旧形式は復元の対象外
+	}
 }
 
 /** 段の進み方。進めるのは次の段まで、戻れるのは済んだ段まで。段を移ると、確認の段の印は外れる */

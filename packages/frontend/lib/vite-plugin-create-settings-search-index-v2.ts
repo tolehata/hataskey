@@ -1006,6 +1006,8 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'hatasabaLastAntennaId', 'hatasabaLastListId', 'hatasabaUiLastTab', 'idbfallback::' + dynamicKey,
 		'instance', 'instanceCachedAt', 'lastUsed', 'latestPreferencesUpdate', 'loginBonusLastShown', 'preferences',
 		'scratchpad', 'theme', 'themeCachedVersion', 'themeId', 'themeMakeDraft', 'themeMoveDraft', 'themeMoved', 'ui:folder:' + dynamicKey,
+		// 旗鯖fork: 旧形式と同じく、アカウント別の下書きも検索対象から外す。
+		'themeMakeDraft:' + dynamicKey, 'themeMoveDraft:' + dynamicKey,
 	], 'cache',
 		'editor/history/cacheなどの実行時データ', ['src/local-storage.ts', 'src/utility/hata-form-draft.ts']);
 	return dispositions;

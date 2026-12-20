@@ -10,7 +10,7 @@ import type { PreferencesManager } from '@/preferences/manager.js';
 
 const holder = vi.hoisted(() => ({ prefer: null as unknown }));
 const mocks = vi.hoisted(() => ({
-	api: vi.fn((..._args: unknown[]) => new Promise(() => undefined)),
+	api: vi.fn<(endpoint: string, params: Record<string, unknown>) => Promise<unknown>>(async () => []),
 	confirm: vi.fn(async (_opts: Record<string, unknown>) => ({ canceled: true })),
 	run: vi.fn(),
 }));
@@ -97,6 +97,7 @@ beforeEach(async () => {
 	themeMovedTrial.value = null;
 	for (const mock of [mocks.api, mocks.confirm, mocks.run, closePanel, openPanel]) mock.mockClear();
 	mocks.run.mockReset();
+	mocks.api.mockImplementation(async () => { throw Object.assign(new Error('missing'), { code: 'NO_SUCH_KEY' }); });
 	mocks.confirm.mockImplementation(async () => ({ canceled: true }));
 	// happy-dom は iframe を読まないので、枠ごとに空の文書を渡す
 	const docs = new WeakMap<HTMLIFrameElement, Document>();
@@ -328,6 +329,25 @@ describe('テーマの引き継ぎ', () => {
 		resolveLook({ theme: 'sakura', chosenAt: new Date().toISOString() });
 		await settle();
 		expect($('[data-pick="sakura"]')!.getAttribute('aria-checked')).toBe('true');
+	});
+
+	test('確認から再開しても配色の取得が終わるまで引き継げない', async () => {
+		window.localStorage.setItem('themeMoveDraft', JSON.stringify({
+			version: 1, userId: 'u1', step: 5, max: 5, light: 'sakura', dark: 'current', more: [], fix: true,
+		}));
+		let finish!: (value: unknown) => void;
+		mocks.api.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+		await mount();
+		await click('[data-move-confirm] input');
+		await click('[data-move-go]');
+		expect(mocks.run).not.toHaveBeenCalled();
+		finish({ theme: 'mint', chosenAt: new Date().toISOString() });
+		await settle();
+		expect($('[data-move-go]')!.hasAttribute('disabled')).toBe(true);
+		mocks.run.mockResolvedValueOnce({ count: 2, light: hataBuiltinTheme('sprout'), dark: hataBuiltinTheme('firefly') });
+		await click('[data-move-confirm] input');
+		await click('[data-move-go]');
+		expect(mocks.run.mock.calls[0][0].light.id).toBe((await import('@@/themes/l-cherrypick.json5')).default.id);
 	});
 
 	test('beforeunload from step 2', async () => {

@@ -98,6 +98,9 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelect
 async function click(sel: string): Promise<void> {
 	$(sel)!.click();
 	await settle();
+	if (sel === '[data-make-save]') {
+		await vi.waitFor(() => expect($<HTMLButtonElement>(sel)?.disabled).not.toBe(true), { timeout: 5000 });
+	}
 }
 
 async function typeInto(sel: string, text: string): Promise<void> {
@@ -361,8 +364,8 @@ describe('テーマのカスタマイズ', () => {
 		expect(blockers()).toHaveLength(1);
 		// ほかのアカウントの下書きは使わない
 		unmount();
-		const raw = JSON.parse(window.localStorage.getItem('themeMakeDraft')!);
-		window.localStorage.setItem('themeMakeDraft', JSON.stringify({ ...raw, userId: 'someone-else' }));
+		const raw = JSON.parse(window.localStorage.getItem('themeMakeDraft:u1')!);
+		window.localStorage.setItem('themeMakeDraft:u1', JSON.stringify({ ...raw, userId: 'someone-else' }));
 		mocks.toast.mockClear();
 		await mount(themeMakeOpenFrom(sakura.id, false));
 		expect($<HTMLInputElement>('[data-make-name]')!.value).not.toBe('下書きの桜');
@@ -373,14 +376,14 @@ describe('テーマのカスタマイズ', () => {
 		await mount(themeMakeOpenFrom(sakura.id, false));
 		await changeAccent();
 		await draftWait();
-		expect(window.localStorage.getItem('themeMakeDraft')).not.toBeNull();
+		expect(window.localStorage.getItem('themeMakeDraft:u1')).not.toBeNull();
 		await click('[data-make-undo]');
 		await draftWait();
-		expect(window.localStorage.getItem('themeMakeDraft')).toBeNull();
+		expect(window.localStorage.getItem('themeMakeDraft:u1')).toBeNull();
 		await changeAccent();
 		await draftWait();
 		await click('[data-make-save]');
-		expect(window.localStorage.getItem('themeMakeDraft')).toBeNull();
+		expect(window.localStorage.getItem('themeMakeDraft:u1')).toBeNull();
 	});
 
 	test('beforeunload only while unsaved', async () => {
@@ -395,6 +398,39 @@ describe('テーマのカスタマイズ', () => {
 		expect(unload()).toBe(true);
 		unmount();
 		expect(unload()).toBe(false);
+	});
+
+	test('別アカウントで編集せずに閉じても元の下書きは残る', async () => {
+		const { $i } = await import('@/i.js');
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await typeInto('[data-make-name]', '下書きの桜');
+		window.dispatchEvent(new window.Event('pagehide'));
+		unmount();
+		$i!.id = 'u2';
+		try {
+			await mount(themeMakeOpenFrom(sakura.id, false));
+			expect(readThemeMakeDraft('u2')).toBeNull();
+			window.dispatchEvent(new window.Event('pagehide'));
+			expect(readThemeMakeDraft('u1')?.edit.name).toBe('下書きの桜');
+		} finally {
+			unmount();
+			$i!.id = 'u1';
+		}
+	});
+
+	test('アカウント切り替え後に届いた pagehide でも編集中の本人に保存する', async () => {
+		const { $i } = await import('@/i.js');
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		await typeInto('[data-make-name]', '切り替え直前');
+		$i!.id = 'u2';
+		try {
+			window.dispatchEvent(new window.Event('pagehide'));
+			expect(readThemeMakeDraft('u1')?.edit.name).toBe('切り替え直前');
+			expect(readThemeMakeDraft('u2')).toBeNull();
+		} finally {
+			unmount();
+			$i!.id = 'u1';
+		}
 	});
 
 	test('pagehide writes a pending draft immediately and clears when reverted', async () => {

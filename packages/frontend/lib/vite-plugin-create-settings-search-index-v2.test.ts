@@ -825,7 +825,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 116 });
+		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 118 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -903,7 +903,12 @@ describe('settings control search index V2', () => {
 		// 2026-12-19: テーマのカスタマイズの下書き（themeMakeDraft）の分 519 → 520・local:cache 30 → 31
 		// 2026-12-20: 新しい設定画面の簡易トグルの並び（settingsQuickToggles）と最近使用した設定（settingsRecent）の分 520 → 522・pizzax:runtime 9 → 11
 		// 2026-12-20: 以前の設定画面を選んだ端末の印（settingsPrevious）の分 522 → 523・local:internal 21 → 22
-		expect(audit.items).toHaveLength(523);
+		// 旗鯖fork: アカウント別のテーマ下書き 2 件を追加。
+		expect(audit.items).toHaveLength(525);
+		for (const key of ['themeMakeDraft:', 'themeMoveDraft:']) {
+			expect(audit.items.find(item => item.kind === 'local' && item.key === key + '$' + '{string}'))
+				.toMatchObject({ disposition: 'cache', descriptorStableIds: [] });
+		}
 		for (const key of ['simpleUi.extraTabOrder', 'virtual.timelineOrder']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining('src/hatabo/timeline-order.ts'),
@@ -921,7 +926,7 @@ describe('settings control search index V2', () => {
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 11,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
 			'local:catalog-control': 17, 'local:runtime': 16, 'local:migration': 23,
-			'local:cache': 31, 'local:deprecated': 7, 'local:internal': 22,
+			'local:cache': 33, 'local:deprecated': 7, 'local:internal': 22,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
 			.map(item => item.key).sort()).toEqual([
@@ -976,7 +981,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 116 });
+		expect(audit.counts).toEqual({ preference: 300, pizzax: 107, local: 118 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
@@ -1712,11 +1717,13 @@ describe('settings control search index V2', () => {
 		// 設定カードやプレビューが増えて行が移っても、対象の入力と見出しの対応を検査する。
 		const customLines = (await fs.readFile('src/pages/settings/hata-custom.vue', 'utf8')).split('\n');
 		const mascotLines = (await fs.readFile('src/pages/MkMascotSettings.vue', 'utf8')).split('\n');
+
 		function controlLine(lines: string[], binding: string) {
 			const matches = lines.flatMap((line, i) => line.includes(binding) ? [i + 1] : []);
 			expect(matches, binding).toHaveLength(1);
 			return matches[0]!;
 		}
+
 		const productionLabelExpectations = [
 			{ sourceFile: 'src/pages/settings/email.vue', sourceLine: 16, labelI18nKey: 'i18n.ts.emailAddress' },
 			{ sourceFile: 'src/pages/settings/hata-custom.vue', sourceLine: controlLine(customLines, 'v-model="foldableLayout"'), labelI18nKey: 'i18n.ts._hata._customSettings._ui.foldableSection' },

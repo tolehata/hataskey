@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// テーマのカスタマイズの下書き。端末に 1 つだけ、書いたアカウントの id を付けて置く（ほかのアカウントの下書きは読まない）
+// テーマのカスタマイズの下書き。端末にアカウントごとに 1 つずつ置く（ほかのアカウントの下書きは読まない）
 
 import type { ThemeEdit } from '@/theme/theme-edit.js';
 import { miLocalStorage } from '@/local-storage.js';
@@ -31,7 +31,7 @@ function isEdit(v: unknown): v is ThemeEdit {
 export function readThemeMakeDraft(userId: string): ThemeMakeDraft | null {
 	let value: unknown;
 	try {
-		value = miLocalStorage.getItemAsJson('themeMakeDraft');
+		value = miLocalStorage.getItemAsJson(`themeMakeDraft:${userId}`) ?? miLocalStorage.getItemAsJson('themeMakeDraft');
 	} catch {
 		return null;
 	}
@@ -42,9 +42,15 @@ export function readThemeMakeDraft(userId: string): ThemeMakeDraft | null {
 }
 
 export function writeThemeMakeDraft(userId: string, entry: string, edit: ThemeEdit, now = new Date()): void {
-	miLocalStorage.setItemAsJson('themeMakeDraft', { userId, entry, edit, at: now.toISOString() } satisfies ThemeMakeDraft);
+	miLocalStorage.setItemAsJson(`themeMakeDraft:${userId}`, { userId, entry, edit, at: now.toISOString() } satisfies ThemeMakeDraft);
 }
 
-export function clearThemeMakeDraft(): void {
-	miLocalStorage.removeItem('themeMakeDraft');
+export function clearThemeMakeDraft(userId: string): void {
+	miLocalStorage.removeItem(`themeMakeDraft:${userId}`);
+	// 旧形式の下書きは本人のものだけ消す。別のアカウントでは触らない。
+	try {
+		if (miLocalStorage.getItemAsJson('themeMakeDraft')?.userId === userId) miLocalStorage.removeItem('themeMakeDraft');
+	} catch {
+		// 読めない旧形式は復元の対象外
+	}
 }

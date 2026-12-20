@@ -110,7 +110,10 @@ describe('端末の控え', () => {
 
 	test('消すと残らない', () => {
 		writeThemeMoveDraft('u1', createThemeMoveSteps(null, true).toDraft());
-		clearThemeMoveDraft();
+		clearThemeMoveDraft('u2');
+		expect(readThemeMoveDraft('u1')).not.toBeNull();
+		clearThemeMoveDraft('u1');
+		expect(readThemeMoveDraft('u1')).toBeNull();
 		expect(window.localStorage.getItem('themeMoveDraft')).toBeNull();
 	});
 });

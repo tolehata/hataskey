@@ -167,6 +167,7 @@ const edit = shallowRef<ThemeEdit | null>(null);
 /** 保存した・開いたときの中身。これと違えば、未保存の変更がある */
 const clean = ref<string | null>(null);
 /** 下書きを、どこから始めた編集かで分ける（?edit= の自分のテーマか、もとにしたテーマ） */
+const draftUserId = $i?.id;
 let entry = '';
 const snap = (e: ThemeEdit) => JSON.stringify(e);
 const dirty = computed(() => edit.value != null && clean.value != null && snap(edit.value) !== clean.value);
@@ -216,7 +217,7 @@ async function begin(): Promise<void> {
 	clean.value = snap(start);
 	entry = q.edit != null ? `edit:${q.edit}` : `from:${source.id}`;
 	// 同じアカウントで、同じテーマから始めた下書きがあれば、続きから始める
-	const draft = $i != null ? readThemeMakeDraft($i.id) : null;
+	const draft = draftUserId != null ? readThemeMakeDraft(draftUserId) : null;
 	if (draft != null && draft.entry === entry && snap(draft.edit) !== clean.value) {
 		edit.value = draft.edit;
 		os.toast(copy.restored);
@@ -418,9 +419,9 @@ function cancelDraft(): void {
 
 /** まとめて書くのを待っている下書きを、今すぐ書く（元に戻していたら消す） */
 function flushDraft(): void {
-	if (draftTimer != null && edit.value != null && $i != null) {
-		if (dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
-		else clearThemeMakeDraft();
+	if (draftTimer != null && edit.value != null && draftUserId != null) {
+		if (dirty.value) writeThemeMakeDraft(draftUserId, entry, edit.value);
+		else if (readThemeMakeDraft(draftUserId)?.entry === entry) clearThemeMakeDraft(draftUserId);
 	}
 	cancelDraft();
 }
@@ -430,16 +431,16 @@ watch(edit, () => {
 	cancelDraft();
 	draftTimer = window.setTimeout(() => {
 		draftTimer = null;
-		if (edit.value == null || $i == null) return;
-		if (dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
-		else clearThemeMakeDraft();
+		if (edit.value == null || draftUserId == null) return;
+		if (dirty.value) writeThemeMakeDraft(draftUserId, entry, edit.value);
+		else if (readThemeMakeDraft(draftUserId)?.entry === entry) clearThemeMakeDraft(draftUserId);
 	}, 500);
-});
+}, { flush: 'sync' });
 
 /** 保存したか、保存せずに離れると決めた。もう聞かず、下書きも消す */
 function settle(): void {
 	cancelDraft();
-	clearThemeMakeDraft();
+	if (draftUserId != null && readThemeMakeDraft(draftUserId)?.entry === entry) clearThemeMakeDraft(draftUserId);
 	if (edit.value != null) clean.value = snap(edit.value);
 }
 
