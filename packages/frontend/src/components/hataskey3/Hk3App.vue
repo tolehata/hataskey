@@ -34,7 +34,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 			</div>
 		</template>
 		<template v-else>
-			<main data-hk3-stage :class="$style.main" :style="{ '--hk3-composer-left-inset': `${sideNavExpanded && isHome ? navWidth - 64 : 0}px` }">
+			<main data-hk3-stage :class="$style.main" :style="{ '--hk3-composer-left-inset': `${sideNavExpanded && isHome ? navWidth - 64 : 0}px`, '--hk3-rail-edge-inset': railEdgeInset }">
 				<Hk3SideWorkspace :class="$style.workspace" :mode="isHataGoesPage ? 'full' : workspaceMode" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible && !isHataGoesPage" :controls="isHataGoesPage ? false : sidePageSession" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="$style.page" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @toggle="toggleSidePage" @close="closeSidePage">
 					<template #page><RouterView v-if="!isHome"/></template>
 					<template #timeline>
@@ -45,7 +45,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 					</template>
 				</Hk3SideWorkspace>
 			</main>
-			<Hk3RightPane v-if="showRightPane" :collapsible="isHataGoesPage" :collapsed="rightPaneCollapsed" :inert="confirmationActive" data-hk3-stage data-hata-collapse-part :class="$style.right" @toggleCollapse="rightPaneCollapsed = !rightPaneCollapsed"/>
+			<Hk3RightPane v-if="showRightPane" collapsible :collapsed="rightPaneCollapsed" :inert="confirmationActive" data-hk3-stage data-hata-collapse-part :class="$style.right" @toggleCollapse="rightPaneCollapsed = !rightPaneCollapsed"/>
 		</template>
 	</div>
 
@@ -121,6 +121,7 @@ import { useStream } from '@/stream.js';
 import { openHatadyRecord } from '@/utility/hatady-record-launcher.js';
 import { acceptNotificationUnreadState } from '@/utility/notification-unread-state.js';
 import { useHatagoesBarCollapse } from '@/utility/hatagoes-bar-collapse.js';
+import { rightWidgetsCollapsed as savedRightWidgetsCollapsed, setRightWidgetsCollapsed } from '@/utility/hatasaba-device-prefs.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { CONCRNT_NOTIFICATION_EVENT } from '@/utility/concrnt/events.js';
 import { concrntDisplayName, concrntNotificationAction } from '@/utility/concrnt/content.js';
@@ -242,7 +243,8 @@ const sideNavLaunchPadOpen = ref(false);
 const sideNavInstanceMenuOpen = ref(false);
 const sideNavCollapsed = useHatagoesBarCollapse(isHataGoesPage, () => !(sideNavHovered.value || sideNavFocused.value || sideNavLaunchPadOpen.value || sideNavInstanceMenuOpen.value));
 const sideNavExpanded = computed(() => !sideNavCollapsed.value);
-const rightPaneCollapsed = useHatagoesBarCollapse(isHataGoesPage, () => false);
+// 右ペインの開閉は Hataskey UI の右のウィジェットバーと同じ端末の設定に残す。
+const rightPaneCollapsed = useHatagoesBarCollapse(isHataGoesPage, () => savedRightWidgetsCollapsed.value, setRightWidgetsCollapsed);
 
 function onDocumentPointerDown() {
 	if (isMobile.value) return;
@@ -346,8 +348,11 @@ watch(isMobile, mobile => {
 
 const desktopColumns = computed(() => {
 	if (deckActive.value) return '64px minmax(0, 1fr)';
-	return `64px minmax(0, 1fr)${showRightPane.value ? rightPaneCollapsed.value ? ' 64px' : ' 320px' : ''}`;
+	return `64px minmax(0, 1fr)${showRightPane.value ? rightPaneCollapsed.value ? ' 0px' : ' 320px' : ''}`;
 });
+
+// 右ペインを閉じている間は右端の真ん中につまみが出るので、タイムラインの切り替えの列をその幅だけ内側へ寄せる。
+const railEdgeInset = computed(() => showRightPane.value && rightPaneCollapsed.value ? '24px' : '0px');
 
 // ===== テーマ =====
 const themeMode = computed<Hk3ThemeMode>(() => store.r.darkMode.value ? 'dark' : 'light');
@@ -993,6 +998,7 @@ onBeforeUnmount(() => {
 	width: 100%;
 	height: 100%;
 	min-height: 0;
+	transition: grid-template-columns 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .navCell {

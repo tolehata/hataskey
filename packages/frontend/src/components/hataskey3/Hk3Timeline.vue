@@ -1924,9 +1924,12 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 
 .root[data-desktop-rail] {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 56px;
+	grid-template-columns: minmax(0, 1fr) calc(56px + var(--hk3-rail-edge-inset, 0px));
 	grid-template-rows: auto minmax(0, 1fr) auto;
 	grid-template-areas: 'header rail' 'scroll rail' 'composer rail';
+	transition: grid-template-columns 280ms cubic-bezier(0.22, 1, 0.36, 1);
+	&[data-motion='false'] { transition: none; }
+	@media (prefers-reduced-motion: reduce) { transition: none; }
 	&[data-composer-position='top'] {
 		grid-template-rows: auto auto minmax(0, 1fr);
 		grid-template-areas: 'header rail' 'composer rail' 'scroll rail';
@@ -1961,12 +1964,12 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 .desktopRail {
 	--hk3-rail-width: 56px;
 	position: absolute;
-	inset: 0 0 0 auto;
+	inset: 0 var(--hk3-rail-edge-inset, 0px) 0 auto;
 	width: var(--hk3-rail-width);
 	isolation: isolate;
 	border: 0;
 	box-sizing: border-box;
-	transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+	transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), right 280ms cubic-bezier(0.22, 1, 0.36, 1);
 	// Keep the blur on a separate layer so fixed menus retain viewport coordinates.
 	&::before {
 		content: '';
