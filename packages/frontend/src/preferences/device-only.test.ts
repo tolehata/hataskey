@@ -27,6 +27,7 @@ vi.mock('@/settings/settle-staged.js', () => ({ settleBeforeReload: vi.fn(async 
 vi.mock('@/settings/alert-api-error.js', () => ({ alertApiError: vi.fn() }));
 
 const { prefer } = await import('@/preferences.js');
+const { DEVICE_ONLY_KEYS, stripDeviceOnlyKeysFromProfile } = await import('./device-only.js');
 const { cloudBackup, getPreferencesProfileMenu, restoreFromCloudBackup } = await import('./utility.js');
 const { exportProfileFile, importProfileFile } = await import('@/settings/profile-actions.js');
 const { i18n } = await import('@/i18n.js');
@@ -156,5 +157,57 @@ describe('設定の復元と読み込み', () => {
 		mocks.reload.mockClear();
 		await apply(inputs[1][1], oldProfile());
 		expect(mocks.os.confirm.mock.calls[0][0].text).toContain(note);
+	});
+});
+
+describe('保存済みバックアップからの連携情報の除去', () => {
+	test('5 鍵だけを取り除き、名前・id・modifiedAt・ほかの設定は変えない', () => {
+		const original = oldProfile();
+		original.name = 'my-backup';
+		original.modifiedAt = 1234567890;
+		original.preferences['external.username'] = [[{}, 'old-user-name', {}]];
+		original.preferences['external.avatarUrl'] = [[{}, 'https://backup.example/a.png', {}]];
+		original.preferences['external.enabled'] = [[{}, true, {}]];
+		original.preferences['external.enableOHTL'] = [[{}, false, {}]];
+		original.preferences.lang = [[{}, 'ja-JP', {}]];
+
+		const result = stripDeviceOnlyKeysFromProfile(original);
+		expect(result.changed).toBe(true);
+		const next = result.profile as PreferencesProfile;
+		expect(next.id).toBe('other-profile');
+		expect(next.version).toBe(original.version);
+		expect(next.type).toBe(original.type);
+		expect(next.name).toBe('my-backup');
+		expect(next.modifiedAt).toBe(1234567890);
+		for (const key of DEVICE_ONLY_KEYS) {
+			expect(next.preferences).not.toHaveProperty([key]);
+		}
+		expect(next.preferences['external.enabled']).toEqual([[{}, true, {}]]);
+		expect(next.preferences['external.enableOHTL']).toEqual([[{}, false, {}]]);
+		expect(next.preferences.animation).toEqual([[{}, false, {}]]);
+		expect(next.preferences.lang).toEqual([[{}, 'ja-JP', {}]]);
+		// 元のオブジェクトは破壊しない
+		expect(original.preferences).toHaveProperty(['external.token']);
+	});
+
+	test('5 鍵を含まないバックアップは changed: false を返す', () => {
+		const clean = oldProfile();
+		for (const key of DEVICE_ONLY_KEYS) Reflect.deleteProperty(clean.preferences, key);
+		const result = stripDeviceOnlyKeysFromProfile(clean);
+		expect(result.changed).toBe(false);
+		expect(result.profile).toBe(clean);
+	});
+
+	test.each([
+		['null', null],
+		['文字列', 'invalid'],
+		['配列', []],
+		['preferences 欠落', { id: 'x', name: 'broken' }],
+		['preferences が null', { id: 'x', preferences: null }],
+		['preferences が配列', { id: 'x', preferences: [] }],
+	])('形の壊れたバックアップ（%s）は触らない', (_label, broken) => {
+		const result = stripDeviceOnlyKeysFromProfile(broken);
+		expect(result.changed).toBe(false);
+		expect(result.profile).toBe(broken);
 	});
 });

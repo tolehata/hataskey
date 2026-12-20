@@ -4,12 +4,14 @@
  */
 
 import { prefer } from '@/preferences.js';
+import { stripDeviceOnlyKeysFromProfile } from '@/preferences/device-only.js';
 import { clearExternalEmojiMemoryCache } from '@/utility/external-api.js';
 import { RETIRED_EXTERNAL_ACCOUNT_DEFAULTS, isRetiredExternalHost, purgeRetiredExternalAccountLocalData, purgeRetiredExternalAccountsFromProfile } from '@/utility/external-account-policy.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 
 const CLOUD_MIGRATION_MARKER_PREFIX = 'hata_external_retired_hosts_v1_migrated:';
+const BACKUP_DEVICE_ONLY_CLEANUP_MARKER_PREFIX = 'hata_backup_device_only_v1_cleaned:';
 const SYNC_SCOPE = ['client', 'preferences', 'sync'];
 const BACKUP_SCOPE = ['client', 'preferences', 'backups'];
 
@@ -110,4 +112,34 @@ export async function migrateRetiredExternalAccount(): Promise<boolean> {
 	}
 
 	return retiredAccountWasLinked || localPurge.changed || profilePurge.changed || cloudChanged;
+}
+
+/**
+ * 以前の版が保存したクラウドバックアップから、端末外に出さない外部アカウントの 5 鍵を取り除く。
+ * アカウントごとに 1 回だけ実行し、失敗したときは印を付けずに次回起動でやり直す。
+ */
+export async function purgeDeviceOnlyKeysFromCloudBackups(): Promise<boolean> {
+	if ($i == null) return false;
+	const marker = `${BACKUP_DEVICE_ONLY_CLEANUP_MARKER_PREFIX}${$i.id}`;
+	if (window.localStorage.getItem(marker) === '1') return false;
+
+	const backups = await misskeyApi('i/registry/get-all', { scope: BACKUP_SCOPE });
+	if (backups == null || typeof backups !== 'object' || Array.isArray(backups)) {
+		window.localStorage.setItem(marker, '1');
+		return false;
+	}
+
+	const writes: Promise<unknown>[] = [];
+	for (const [key, stored] of Object.entries(backups)) {
+		const stripped = stripDeviceOnlyKeysFromProfile(stored);
+		if (!stripped.changed) continue;
+		writes.push(misskeyApi('i/registry/set', {
+			scope: BACKUP_SCOPE,
+			key,
+			value: stripped.profile,
+		}));
+	}
+	await Promise.all(writes);
+	window.localStorage.setItem(marker, '1');
+	return writes.length > 0;
 }

@@ -11,7 +11,29 @@ import { miLocalStorage } from '@/local-storage.js';
  * 外部アカウント（Misskey）のアクセストークンと、それと組でだけ意味を持つ物。
  * 接続先も組に入れる。接続先だけが控えの値に替わると、端末の token を別のサーバーに送ってしまう。
  */
-const DEVICE_ONLY_KEYS = ['external.token', 'external.host', 'external.userId', 'external.username', 'external.avatarUrl'] as const satisfies (keyof PreferencesProfile['preferences'])[];
+export const DEVICE_ONLY_KEYS = ['external.token', 'external.host', 'external.userId', 'external.username', 'external.avatarUrl'] as const satisfies (keyof PreferencesProfile['preferences'])[];
+
+/**
+ * 保存済みバックアップから、端末の外に出さない 5 鍵だけを取り除いた写しを返す。
+ * 形の壊れた物や、5 鍵を含まない物は変更せず changed: false を返す。
+ */
+export function stripDeviceOnlyKeysFromProfile(stored: unknown): { changed: boolean; profile: unknown } {
+	if (stored == null || typeof stored !== 'object' || Array.isArray(stored)) {
+		return { changed: false, profile: stored };
+	}
+	const record = stored as Record<string, unknown>;
+	const rawPrefs = record.preferences;
+	if (rawPrefs == null || typeof rawPrefs !== 'object' || Array.isArray(rawPrefs)) {
+		return { changed: false, profile: stored };
+	}
+	const prefs = rawPrefs as Record<string, unknown>;
+	if (!DEVICE_ONLY_KEYS.some(key => Object.hasOwn(prefs, key))) {
+		return { changed: false, profile: stored };
+	}
+	const nextPrefs: Record<string, unknown> = { ...prefs };
+	for (const key of DEVICE_ONLY_KEYS) delete nextPrefs[key];
+	return { changed: true, profile: { ...record, preferences: nextPrefs } };
+}
 
 /** 端末の外に出してよい形の写し。元のプロファイルは変えない */
 export function toPortableProfile(profile: PreferencesProfile): PossiblyNonNormalizedPreferencesProfile {

@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+	me: { id: 'local-user' } as { id: string } | null,
 	state: {
 		'external.enabled': true,
 		'external.host': 'o.hata.blog',
@@ -54,9 +55,11 @@ vi.mock('@/utility/external-api.js', () => ({
 }));
 
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (...args: unknown[]) => mocks.api(...args) }));
-vi.mock('@/i.js', () => ({ $i: { id: 'local-user' } }));
+vi.mock('@/i.js', () => ({
+	get $i() { return mocks.me; },
+}));
 
-import { migrateRetiredExternalAccount } from './external-account-migration.js';
+import { migrateRetiredExternalAccount, purgeDeviceOnlyKeysFromCloudBackups } from './external-account-migration.js';
 
 function noSuchKeyError(): Error & { code: string } {
 	return Object.assign(new Error('No such key'), { code: 'NO_SUCH_KEY' });
@@ -65,6 +68,7 @@ function noSuchKeyError(): Error & { code: string } {
 describe('撤去した外部アカウントの移行', () => {
 	beforeEach(() => {
 		localStorage.clear();
+		mocks.me = { id: 'local-user' };
 		mocks.commit.mockReset();
 		mocks.clearMemory.mockReset();
 		mocks.save.mockReset();
@@ -250,5 +254,130 @@ describe('撤去した外部アカウントの移行', () => {
 		expect(localStorage.getItem('hata_external_retired_hosts_v1_migrated:local-user')).toBeNull();
 		expect(errorSpy).toHaveBeenCalledOnce();
 		errorSpy.mockRestore();
+	});
+});
+
+describe('保存済みバックアップの外部アカウント認証情報の削除', () => {
+	const BACKUP_MARKER = 'hata_backup_device_only_v1_cleaned:local-user';
+	const DEVICE_KEYS = ['external.token', 'external.host', 'external.userId', 'external.username', 'external.avatarUrl'] as const;
+
+	beforeEach(() => {
+		localStorage.clear();
+		mocks.me = { id: 'local-user' };
+		mocks.api.mockReset();
+	});
+
+	test('5 鍵を持つバックアップだけを書き換え、他の中身や clean・壊れたバックアップは触らない', async () => {
+		const dirty = {
+			id: 'p-dirty',
+			version: '2026.12.0',
+			type: 'main',
+			name: 'old-main',
+			modifiedAt: 1111111,
+			preferences: {
+				'external.token': [[{}, 'secret-token', {}]],
+				'external.host': [[{}, 'remote.example', {}]],
+				'external.userId': [[{}, 'u1', {}]],
+				'external.username': [[{}, 'alice', {}]],
+				'external.avatarUrl': [[{}, 'https://remote.example/a.png', {}]],
+				'external.enabled': [[{}, true, {}]],
+				animation: [[{}, false, {}]],
+			},
+		};
+		const clean = {
+			id: 'p-clean',
+			version: '2026.12.0',
+			type: 'main',
+			name: 'clean-main',
+			modifiedAt: 2222222,
+			preferences: {
+				'external.enabled': [[{}, true, {}]],
+				animation: [[{}, true, {}]],
+			},
+		};
+		const broken = { id: 'p-broken', preferences: null };
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'i/registry/get-all') {
+				return {
+					'old-main': dirty,
+					'clean-main': clean,
+					broken,
+					primitive: 'bad',
+				};
+			}
+			return null;
+		});
+
+		const changed = await purgeDeviceOnlyKeysFromCloudBackups();
+		expect(changed).toBe(true);
+		const sets = mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'i/registry/set');
+		expect(sets).toHaveLength(1);
+		const params = sets[0][1] as { scope: string[]; key: string; value: { id: string; version: string; type: string; name: string; modifiedAt: number; preferences: Record<string, unknown> } };
+		expect(params.scope).toEqual(['client', 'preferences', 'backups']);
+		expect(params.key).toBe('old-main');
+		expect(params.value.id).toBe('p-dirty');
+		expect(params.value.version).toBe('2026.12.0');
+		expect(params.value.type).toBe('main');
+		expect(params.value.name).toBe('old-main');
+		expect(params.value.modifiedAt).toBe(1111111);
+		for (const key of DEVICE_KEYS) {
+			expect(params.value.preferences).not.toHaveProperty([key]);
+		}
+		expect(params.value.preferences['external.enabled']).toEqual([[{}, true, {}]]);
+		expect(params.value.preferences.animation).toEqual([[{}, false, {}]]);
+		expect(localStorage.getItem(BACKUP_MARKER)).toBe('1');
+	});
+
+	test('すべて clean なバックアップなら書き込まずに済んだ印を付け、2 回目は通信しない', async () => {
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'i/registry/get-all') {
+				return { clean: { id: 'c', preferences: { animation: [[{}, true, {}]] } } };
+			}
+			return null;
+		});
+
+		expect(await purgeDeviceOnlyKeysFromCloudBackups()).toBe(false);
+		expect(mocks.api.mock.calls.some(([endpoint]) => endpoint === 'i/registry/set')).toBe(false);
+		expect(localStorage.getItem(BACKUP_MARKER)).toBe('1');
+
+		mocks.api.mockClear();
+		expect(await purgeDeviceOnlyKeysFromCloudBackups()).toBe(false);
+		expect(mocks.api).not.toHaveBeenCalled();
+	});
+
+	test('途中の書き込みで失敗したら印を付けず、次の呼び出しでやり直す', async () => {
+		const dirty = (name: string) => ({
+			id: name,
+			name,
+			modifiedAt: 1,
+			preferences: { 'external.token': [[{}, 'secret', {}]] },
+		});
+		let shouldFail = true;
+		mocks.api.mockImplementation(async (endpoint: string, params: { key?: string }) => {
+			if (endpoint === 'i/registry/get-all') return { a: dirty('a'), b: dirty('b') };
+			if (endpoint === 'i/registry/set' && shouldFail && params.key === 'b') throw new Error('network error');
+			return null;
+		});
+
+		await expect(purgeDeviceOnlyKeysFromCloudBackups()).rejects.toThrow('network error');
+		expect(localStorage.getItem(BACKUP_MARKER)).toBeNull();
+
+		shouldFail = false;
+		mocks.api.mockClear();
+		expect(await purgeDeviceOnlyKeysFromCloudBackups()).toBe(true);
+		expect(localStorage.getItem(BACKUP_MARKER)).toBe('1');
+	});
+
+	test('get-all が失敗したら印を付けずに投げる', async () => {
+		mocks.api.mockRejectedValue(new Error('offline'));
+		await expect(purgeDeviceOnlyKeysFromCloudBackups()).rejects.toThrow('offline');
+		expect(localStorage.getItem(BACKUP_MARKER)).toBeNull();
+	});
+
+	test('ログインしていなければ通信も印付けもしない', async () => {
+		mocks.me = null;
+		expect(await purgeDeviceOnlyKeysFromCloudBackups()).toBe(false);
+		expect(mocks.api).not.toHaveBeenCalled();
+		expect(localStorage.getItem(BACKUP_MARKER)).toBeNull();
 	});
 });
