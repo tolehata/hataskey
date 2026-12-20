@@ -4650,6 +4650,7 @@ describe('設定の画面との口（data/live.ts の liveV）', () => {
 		['壊れた値が混じる', { volume: 9, weather: 'fog', time: { mode: 'x', hour: 99 }, pages: 'x', extra: 1, floor: 2 }],
 	])('1 つ変えたあとの保存は、画面の値を丸ごと書いていたときと同じ（%s）', (_, value) => {
 		if (value != null) store(value);
+		else window.localStorage.removeItem(KEY);
 		const before = loadPrefs(vStorage);
 		mount();
 		// 起動だけでは書かない
