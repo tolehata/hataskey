@@ -34,7 +34,7 @@ vi.mock('@/utility/external-api.js', () => ({ isAllowedExternalHost: () => true 
 
 const { default: ExternalAccountPanel } = await import('./ExternalAccountPanel.vue');
 
-const START = 'http://localhost:3000/settings/link/hata';
+const START = 'http://localhost:3000/settings/link/external';
 let href = START;
 let app: App | undefined;
 let root: HTMLElement;
@@ -69,7 +69,7 @@ async function start(): Promise<void> {
 describe('外部アカウントのパネル', () => {
 	test('アカウントの節を、戻り先を連携のページにして出す', () => {
 		expect(mocks.props?.section).toBe('account');
-		expect(mocks.props?.callbackPath).toBe('/settings/link/hata');
+		expect(mocks.props?.callbackPath).toBe('/settings/link/external');
 	});
 
 	test('ためた変更の片付けがキャンセルされたら、location は変わらず、セッションも控えない', async () => {
@@ -84,6 +84,6 @@ describe('外部アカウントのパネル', () => {
 		mocks.settle.mockResolvedValue(true);
 		await start();
 		expect(mocks.settle).toHaveBeenCalledOnce();
-		expect(new URL(href).searchParams.get('callback')).toBe('http://localhost:3000/settings/link/hata?miauth=session-1');
+		expect(new URL(href).searchParams.get('callback')).toBe('http://localhost:3000/settings/link/external?miauth=session-1');
 	});
 });

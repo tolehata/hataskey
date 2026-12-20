@@ -5,8 +5,8 @@
 
 import { externalLinked, linkCounts, loadLinkCounts } from '../defs/link.js';
 import { askConcrntLink } from '../link-concrnt.js';
-import { concrntOnStore } from '../notify-stores.js';
-import type { SettingCategory, SettingPage } from '../catalog.js';
+import { concrntEnabled, concrntLinked, concrntOnStore } from '../notify-stores.js';
+import type { SettingCategory, SettingPage, SettingTab } from '../catalog.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
@@ -16,6 +16,7 @@ import { prefer } from '@/preferences.js';
 const copy = i18n.ts._hata._settingsHub._link;
 const groups = copy._groups;
 const short = copy._short;
+const external = i18n.ts._hata._externalAccount;
 
 /** 取れるまでは空 */
 function count(n: number | null): string {
@@ -71,7 +72,7 @@ async function finishMiAuth(): Promise<void> {
 }
 
 /** コンカレントの連携は端末のストレージに、コンカレントでのログインはサーバーに聞く */
-async function loadHata(): Promise<void> {
+async function loadExternal(): Promise<void> {
 	const [, concrnt] = await Promise.allSettled([finishMiAuth(), concrntOnStore.load(), askConcrntLink()]);
 	if (concrnt.status === 'rejected') {
 		console.error(concrnt.reason);
@@ -79,19 +80,31 @@ async function loadHata(): Promise<void> {
 	}
 }
 
-const hata: SettingPage = {
-	path: 'link/hata', label: 'Hataskey', app: 'hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'linkHata',
-	onShown: loadHata,
+function statusOf(linked: boolean, enabled: boolean): ReturnType<NonNullable<SettingTab['status']>> {
+	if (!linked) return { label: external.statusUnlinked, on: false };
+	return enabled ? { label: external.statusLinked, on: true } : { label: external.paused, on: false };
+}
+
+const accounts: SettingPage = {
+	path: 'link/external', label: external.title, icon: 'ti ti-link', scene: 'linkHata',
+	onShown: loadExternal,
+	tabs: [{
+		value: 'misskey', label: external.serviceMisskey, icon: 'ti ti-planet',
+		status: () => statusOf(externalLinked(), prefer.r['external.enabled'].value === true),
+	}, {
+		value: 'concrnt', label: external.serviceConcrnt, icon: 'concrnt-icon',
+		status: () => concrntOnStore.loaded.value ? statusOf(concrntLinked(), concrntEnabled()) : null,
+	}],
 	groups: [{
-		title: groups.external,
+		tab: 'misskey',
 		rows: [{
 			as: 'links', items: [{
 				key: 'extHost', icon: 'ti ti-server',
-				value: () => externalLinked() ? prefer.r['external.host'].value : i18n.ts._hata._externalAccount.statusUnlinked,
+				value: () => externalLinked() ? prefer.r['external.host'].value : external.statusUnlinked,
 			}],
 		}, {
 			as: 'tiles', items: [
-				{ key: 'extOn', icon: 'ti ti-plug-connected', label: i18n.ts._hata._externalAccount.useConnection },
+				{ key: 'extOn', icon: 'ti ti-plug-connected', label: external.useConnection },
 				{ key: 'extHome', icon: 'ti ti-home', label: i18n.ts._timelines.home },
 				{ key: 'extLocal', icon: 'ti ti-planet', label: i18n.ts._timelines.local },
 			],
@@ -99,15 +112,15 @@ const hata: SettingPage = {
 			as: 'links', items: [
 				{ key: 'extEmoji', icon: 'ti ti-mood-happy' },
 				{ key: 'extNotify', icon: 'ti ti-bell' },
-				{ key: 'extUnlink', icon: 'ti ti-unlink', label: i18n.ts._hata._externalAccount.unlink, danger: true },
+				{ key: 'extUnlink', icon: 'ti ti-unlink', label: external.unlink, danger: true },
 			],
 		}],
 	}, {
-		title: i18n.ts._hata._externalAccount.serviceConcrnt,
+		tab: 'concrnt',
 		rows: [{
 			as: 'links', items: [{ key: 'ccProfile', icon: 'ti ti-user' }],
 		}, {
-			as: 'tiles', items: [{ key: 'ccOn', icon: 'ti ti-plug-connected', label: i18n.ts._hata._externalAccount.useConnection }],
+			as: 'tiles', items: [{ key: 'ccOn', icon: 'ti ti-plug-connected', label: external.useConnection }],
 		}, {
 			as: 'reveal', when: 'ccOn', rows: [{ as: 'links', items: [{ key: 'ccCheck', icon: 'ti ti-refresh' }] }],
 		}, {
@@ -124,5 +137,5 @@ const hata: SettingPage = {
 
 export const linkCategory: SettingCategory = {
 	id: 'link', label: copy.title, icon: 'ti ti-plug-connected', hue: 280,
-	pages: [api, ext, hata],
+	pages: [accounts, api, ext],
 };

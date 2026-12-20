@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div ref="stageEl" :class="$style.stage">
 	<div :class="$style.inner">
 		<HubHero :icon="category.icon" :label="category.label" :page="page" :from="from"/>
-		<nav v-if="pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
+		<nav v-if="pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages :data-more-before="more.before ? '' : undefined" :data-more-after="more.after ? '' : undefined" @scroll.passive="measureMore">
 			<div ref="trackEl" :class="$style.track">
 				<span :class="$style.knob" :style="knob"></span>
 				<button
@@ -31,9 +31,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="hasUis" :class="$style.uis">
 			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :controls="panelId" :options="uiTabs" :selected="[viewedUi]" :art="UiArt" @select="ui => emit('viewUi', ui)"/>
 		</div>
-		<!-- 「設定する UI」を切り替えたら、操作の途中の状態を持ち越さないように作り直す -->
-		<div :id="hasUis ? panelId : undefined" :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-labelledby="hasUis ? `${panelId}-tab-${viewedUi}` : undefined">
-			<template v-for="(group, i) in groupsFor(page, viewedUi)" :key="i">
+		<HubTabs v-if="page.tabs != null" :tabs="page.tabs" :label="page.label" :selected="viewedTab" :controls="panelId" @select="selectTab"/>
+		<!-- 「設定する UI」とページの中の切り替えを替えたら、操作の途中の状態を持ち越さないように作り直す -->
+		<div :id="panelTab != null ? panelId : undefined" :key="`${viewedUi}:${viewedTab}`" :class="[$style.groups, tabFrom != null && $style.switched]" :data-from="tabFrom" :role="panelTab != null ? 'tabpanel' : undefined" :aria-labelledby="panelTab != null ? `${panelId}-tab-${panelTab}` : undefined">
+			<template v-for="(group, i) in groupsFor(page, viewedUi, viewedTab)" :key="i">
 				<section v-if="hasShownRows(group.rows, group.ui != null)" :class="$style.group" data-hub-group>
 					<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
 					<SetRows :rows="group.rows" :anyUi="group.ui != null"/>
@@ -48,6 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
 import HubPanel from './HubPanel.vue';
+import HubTabs from './HubTabs.vue';
 import UiArt from './UiArt.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
@@ -69,6 +71,8 @@ const props = defineProps<{
 	theme: HataLookInput;
 	/** 「設定する UI」で選んでいる UI */
 	viewedUi: UiId;
+	/** ページの中の切り替え（SettingPage の tabs）で選んでいる物 */
+	viewedTab?: string;
 	/** 中身が現れる向き。となりのページへ移ったときは、その側から */
 	from: 'next' | 'prev' | 'below';
 }>();
@@ -77,13 +81,26 @@ const emit = defineEmits<{
 	go: [path: string];
 	closePanel: [];
 	viewUi: [ui: UiId];
+	viewTab: [tab: string];
 }>();
 
 const pages = computed(() => props.category.pages.filter(isPageShown));
 /** UI ごとの項目があるページか */
 const hasUis = computed(() => props.page.groups.some(group => group.ui != null));
-/** 「設定する UI」で切り替わる中身の id */
+/** 「設定する UI」かページの中の切り替えで替わる中身の id */
 const panelId = useId();
+/** その中身を出しているタブ。どちらも無いページでは null */
+const panelTab = computed(() => hasUis.value ? props.viewedUi : props.page.tabs != null ? props.viewedTab : null);
+/** ページの中の切り替えを押したとき、中身が現れる向き。押すまでは、ページの動きに任せる */
+const tabFrom = ref<'next' | 'prev'>();
+
+function selectTab(tab: string): void {
+	const values = props.page.tabs!.map(({ value }) => value);
+	if (tab === props.viewedTab) return;
+	tabFrom.value = values.indexOf(tab) > values.indexOf(props.viewedTab!) ? 'next' : 'prev';
+	emit('viewTab', tab);
+}
+
 const uiTabs = computed(() => allUis.map(value => ({
 	value,
 	label: uiName(value),
@@ -110,11 +127,22 @@ function showTab(behavior: ScrollBehavior): void {
 	if (list != null && tab != null) list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior });
 }
 
+/** タブの列に、表示しきれていない続きがある側 */
+const more = ref({ before: false, after: false });
+
+function measureMore(): void {
+	const list = pagesEl.value;
+	if (list == null) return;
+	// 拡大していると、端まで送っても 1px に満たない端数が残る
+	more.value = { before: list.scrollLeft >= 1, after: list.scrollWidth - list.clientWidth - list.scrollLeft >= 1 };
+}
+
 // 字の幅は、フォントが届くと変わる
 const observer = new ResizeObserver(measure);
 
 function measure(): void {
 	placeKnob();
+	measureMore();
 	stageHeight.value = stageEl.value?.offsetHeight ?? 0;
 }
 
@@ -132,6 +160,7 @@ watch(() => props.viewedUi, viewed => {
 	if (viewed === 'c' && props.page.groups.some(group => group.ui === 'c')) void loadUiC();
 });
 watch(() => props.page, () => {
+	tabFrom.value = undefined;
 	placeKnob();
 	showTab('smooth');
 }, { flush: 'post' });
@@ -164,9 +193,36 @@ watch(() => props.page, () => {
 	position: relative;
 }
 
+// フェードの幅。長さとして登録すると、出るときと消えるときも滑らかに変わる
+@property --st-fade-before {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+
+@property --st-fade-after {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+
 .pages {
 	overflow-x: auto;
 	scrollbar-width: none;
+	transition: --st-fade-before .2s, --st-fade-after .2s;
+
+	// 続きがある側の端を薄くする。地に模様のあるテーマがあるので、色は重ねずに列を切り抜く
+	&:is([data-more-before], [data-more-after]) {
+		mask-image: linear-gradient(to right, transparent, #000 var(--st-fade-before), #000 calc(100% - var(--st-fade-after)), transparent);
+	}
+
+	&[data-more-before] {
+		--st-fade-before: 56px;
+	}
+
+	&[data-more-after] {
+		--st-fade-after: 56px;
+	}
 }
 
 .track {
@@ -269,6 +325,18 @@ watch(() => props.page, () => {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: inherit;
+}
+
+.switched {
+	@include hub.enter;
+
+	&[data-from='next'] {
+		--st-from: 40px 0;
+	}
+
+	&[data-from='prev'] {
+		--st-from: -40px 0;
+	}
 }
 
 .uis {

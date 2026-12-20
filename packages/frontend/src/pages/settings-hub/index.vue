@@ -22,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
 		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen || help != null">
-			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.look()" :viewedUi="viewedUi" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }"/>
+			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.look()" :viewedUi="viewedUi" :viewedTab="viewedTab" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }" @viewTab="tab => { viewedTab = tab; }"/>
 			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
@@ -71,7 +71,7 @@ import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
-import { currentUiId, isSettingShown, isUiAvailable, settingCategories, settingDefs, settingPlaces } from '@/settings/catalog.js';
+import { currentUiId, groupOf, isSettingShown, isUiAvailable, settingCategories, settingDefs, settingPlaces } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
 import { recordRecent } from '@/settings/recent.js';
 import { flushAccount } from '@/settings/server-stores.js';
@@ -142,18 +142,25 @@ const from = ref<'next' | 'prev' | 'below'>('below');
 const scroll = hubScroll(router);
 /** 「設定する UI」で選んでいる UI。ページを離れるまで覚える */
 const viewedUi = ref<UiId>(currentUiId());
+/** ページの中の切り替え（SettingPage の tabs）で選んでいる物。ページを離れるまで覚える */
+const viewedTab = ref(page.value?.tabs?.[0].value);
+/** 本文の位置を、見ていた中身ごとに分ける */
+const viewKey = () => `${viewedUi.value}:${viewedTab.value ?? ''}`;
 
-/** 項目が、ある UI を選んでいる間だけ出る物なら、その UI に切り替える */
-function viewUiOf(key: string | null | undefined): void {
-	const ui = key == null ? undefined : settingPlaces.get(key)?.ui;
+/** 項目が、ある UI や切り替えを選んでいる間だけ出る物なら、そちらに切り替える */
+function viewOf(key: string | null | undefined): void {
+	if (key == null) return;
+	const ui = settingPlaces.get(key)?.ui;
 	if (ui != null && isUiAvailable(ui)) viewedUi.value = ui;
+	const tab = category.value == null || page.value == null ? undefined : groupOf(category.value, page.value, key)?.tab;
+	if (tab != null) viewedTab.value = tab;
 }
 
-const { focusSetting, returnToSetting } = useHubFocus(mainEl, viewUiOf);
+const { focusSetting, returnToSetting } = useHubFocus(mainEl, viewOf);
 /** 移った先で示す項目の key。隠れている画面（KeepAlive）に届いたときは、現れるまで残る */
 let target = parseHubPath(router.getCurrentFullPath()).focus;
-// パネルを閉じたときも、開いた行のある UI に戻る
-viewUiOf(panel.value?.key ?? target);
+// パネルを閉じたときも、開いた行のある UI と切り替えに戻る
+viewOf(panel.value?.key ?? target);
 /** 頼まれたときに、まだ出ていなかった項目。出す条件をサーバーに聞いている間（catalog.ts の onShown）は出ないので、出たら示す */
 const late = shallowRef<SettingDef | null>(null);
 /** 閉じたパネルの項目の key。同じページの、開いた行へ戻る */
@@ -168,7 +175,7 @@ function directionOf(before: SettingPage | null, after: SettingPage | null, open
 // 描き直す前に呼ばれるので、移る前の位置がまだ読める。隠れている画面（KeepAlive）にも届くが、その本文の位置は 0 なので記録しない
 router.useListener('change', ({ fullPath }) => {
 	const shown = mainEl.value?.isConnected === true;
-	if (shown) scroll.save(page.value, panel.value, viewedUi.value, mainEl.value!.scrollTop);
+	if (shown) scroll.save(page.value, panel.value, viewKey(), mainEl.value!.scrollTop);
 	if (!isHubPath(fullPath)) return;
 	const before = { page: page.value, panel: panel.value };
 	const after = { page: hubPageAt(fullPath), panel: hubPanelAt(fullPath) };
@@ -176,12 +183,15 @@ router.useListener('change', ({ fullPath }) => {
 	place.value = fullPath;
 	page.value = after.page;
 	panel.value = after.panel;
-	if (after.page !== before.page) viewedUi.value = currentUiId();
+	if (after.page !== before.page) {
+		viewedUi.value = currentUiId();
+		viewedTab.value = after.page?.tabs?.[0].value;
+	}
 	late.value = null;
 	searchOpen.value = false;
 	help.value = null;
 	target = parseHubPath(fullPath).focus;
-	viewUiOf(after.panel?.key ?? target);
+	viewOf(after.panel?.key ?? target);
 	opener = shown && after.page === before.page && after.panel == null ? before.panel?.key ?? null : null;
 	// 同じページの中の項目なら、下の watch は動かない
 	if (target != null && after.page === before.page && after.panel === before.panel) nextTick(() => arrive(false));
@@ -190,7 +200,7 @@ router.useListener('change', ({ fullPath }) => {
 /** 移った先の位置を決める。見ていた位置があればそこへ戻し、無ければ先頭から見せて、頼まれた項目を示す */
 async function arrive(moved: boolean): Promise<void> {
 	if (!mainEl.value?.isConnected) return;
-	const saved = scroll.read(router.getCurrentFullPath(), viewedUi.value);
+	const saved = scroll.read(router.getCurrentFullPath(), viewKey());
 	const key = saved == null ? target : null;
 	const back = opener;
 	target = opener = null;
@@ -207,7 +217,7 @@ watch([page, panel], () => arrive(true), { flush: 'post' });
 watch(() => panel.value == null ? hubPanelAt(place.value) : null, def => {
 	if (def == null) return;
 	panel.value = def;
-	viewUiOf(def.key);
+	viewOf(def.key);
 });
 watch(() => late.value != null && isSettingShown(late.value) ? late.value.key : null, key => {
 	if (key == null) return;

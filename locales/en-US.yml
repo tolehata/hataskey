@@ -17351,7 +17351,6 @@ _hata:
         ext: "Plugins and developer options"
       _groups:
         dev: "For developers"
-        external: "External account"
       _items:
         apiConsole: "API console"
         expRender: "Skip note rendering for speed"

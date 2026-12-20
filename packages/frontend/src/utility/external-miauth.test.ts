@@ -22,7 +22,7 @@ vi.mock('@/utility/external-api.js', () => ({ isAllowedExternalHost: calls.allow
 const { completeMiAuth, startMiAuth } = await import('./external-miauth.js');
 const { prefer } = await import('@/preferences.js');
 
-const START_HREF = 'http://localhost:3000/settings/link/hata';
+const START_HREF = 'http://localhost:3000/settings/link/external';
 let href = START_HREF;
 
 beforeEach(() => {
@@ -48,14 +48,14 @@ afterEach(() => {
 
 describe('startMiAuth', () => {
 	test('免責に同意すると、接続先とセッションを保存し、戻り先を付けて相手のサーバーへ移る', async () => {
-		expect(await startMiAuth('misskey.hatachanoima.net', '/settings/link/hata')).toBe(true);
+		expect(await startMiAuth('misskey.hatachanoima.net', '/settings/link/external')).toBe(true);
 		expect(calls.actions).toHaveBeenCalledOnce();
 		expect(localStorage.getItem('miauth_session')).toBe('session-1');
 		expect(localStorage.getItem('miauth_host')).toBe('misskey.hatachanoima.net');
 		expect(prefer.s['external.host']).toBe('misskey.hatachanoima.net');
 		const url = new URL(href);
 		expect(url.origin + url.pathname).toBe('https://misskey.hatachanoima.net/miauth/session-1');
-		expect(url.searchParams.get('callback')).toBe('http://localhost:3000/settings/link/hata?miauth=session-1');
+		expect(url.searchParams.get('callback')).toBe('http://localhost:3000/settings/link/external?miauth=session-1');
 		expect(url.searchParams.get('permission')).toBe('read:account,read:following,write:notes,write:reactions,read:notifications');
 	});
 
@@ -66,7 +66,7 @@ describe('startMiAuth', () => {
 
 	test('移る前に片付けることがキャンセルされたら、何も保存せず、移らない', async () => {
 		const beforeLeave = vi.fn(async () => false);
-		expect(await startMiAuth('misskey.hatachanoima.net', '/settings/link/hata', beforeLeave)).toBe(false);
+		expect(await startMiAuth('misskey.hatachanoima.net', '/settings/link/external', beforeLeave)).toBe(false);
 		expect(beforeLeave).toHaveBeenCalledOnce();
 		expect(href).toBe(START_HREF);
 		expect(localStorage.getItem('miauth_session')).toBeNull();
@@ -76,14 +76,14 @@ describe('startMiAuth', () => {
 	test('免責をキャンセルしたら、片付けることも聞かない', async () => {
 		calls.actions.mockResolvedValue({ canceled: false, result: 'cancel' });
 		const beforeLeave = vi.fn(async () => true);
-		expect(await startMiAuth('misskey.hatachanoima.net', '/settings/link/hata', beforeLeave)).toBe(false);
+		expect(await startMiAuth('misskey.hatachanoima.net', '/settings/link/external', beforeLeave)).toBe(false);
 		expect(beforeLeave).not.toHaveBeenCalled();
 		expect(href).toBe(START_HREF);
 	});
 
 	test('許していない接続先では、何もしない', async () => {
 		calls.allowed.mockReturnValue(false);
-		expect(await startMiAuth('evil.example', '/settings/link/hata')).toBe(false);
+		expect(await startMiAuth('evil.example', '/settings/link/external')).toBe(false);
 		expect(calls.actions).not.toHaveBeenCalled();
 		expect(href).toBe(START_HREF);
 	});

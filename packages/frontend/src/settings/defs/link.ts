@@ -124,8 +124,8 @@ const ext: SettingDef[] = [
 ];
 // #endregion
 
-// #region Hataskey（外部アカウントとコンカレント）
-const hataPage = 'link/hata';
+// #region 外部アカウント連携（Misskey とコンカレント）
+const externalPage = 'link/external';
 
 /** 外部アカウント（Misskey）と連携しているか */
 export function externalLinked(): boolean {
@@ -167,75 +167,75 @@ async function clearConcrnt(): Promise<void> {
 	os.toast(concrnt.cacheCleared);
 }
 
-const hata: SettingDef[] = [
+const accounts: SettingDef[] = [
 	setting({
-		key: 'extHost', page: hataPage, label: external.destination, kind: 'nav', store: null, origin: 'hataskey',
+		key: 'extHost', page: externalPage, label: external.destination, kind: 'nav', store: null, origin: 'hataskey',
 		aliases: words(aliases.external, 'external account misskey miauth link server host'),
 		panel: panel(() => import('@/pages/settings-hub/panels/ExternalAccountPanel.vue')),
 	}),
 	setting({
-		key: 'extOn', page: hataPage, label: external.useMisskeyConnection, kind: 'switch', origin: 'hataskey',
+		key: 'extOn', page: externalPage, label: external.useMisskeyConnection, kind: 'switch', origin: 'hataskey',
 		store: pref('external.enabled'),
 		enabled: externalLinked, reason: notLinked,
 		aliases: words(aliases.external, 'external account misskey enable'),
 	}),
 	setting({
-		key: 'extHome', page: hataPage, label: external.showOhtl, kind: 'switch', origin: 'hataskey',
+		key: 'extHome', page: externalPage, label: external.showOhtl, kind: 'switch', origin: 'hataskey',
 		store: pref('external.enableOHTL'),
 		enabled: externalUsable, reason: () => notLinked() ?? (externalUsable() ? null : external.resumeToUse),
 		aliases: words(aliases.external, 'external home timeline ohtl'),
 	}),
 	setting({
-		key: 'extLocal', page: hataPage, label: external.showOltl, kind: 'switch', origin: 'hataskey',
+		key: 'extLocal', page: externalPage, label: external.showOltl, kind: 'switch', origin: 'hataskey',
 		store: pref('external.enableOLTL'),
 		enabled: externalUsable, reason: () => notLinked() ?? (externalUsable() ? null : external.resumeToUse),
 		aliases: words(aliases.external, 'external local timeline oltl'),
 	}),
 	setting({
-		key: 'extEmoji', page: hataPage, label: names.extEmoji, kind: 'nav', store: null, origin: 'hataskey',
+		key: 'extEmoji', page: externalPage, label: names.extEmoji, kind: 'nav', store: null, origin: 'hataskey',
 		enabled: externalLinked, reason: notLinked,
 		aliases: words(aliases.external, 'external emoji favorite cache'),
 		panel: panel(() => import('@/pages/settings-hub/panels/ExternalEmojiPanel.vue')),
 	}),
 	setting({
-		key: 'extNotify', page: hataPage, label: external.openNotifications, kind: 'action', store: null, origin: 'hataskey',
+		key: 'extNotify', page: externalPage, label: external.openNotifications, kind: 'action', store: null, origin: 'hataskey',
 		enabled: externalLinked, reason: notLinked,
 		aliases: words(aliases.external, 'external notifications'),
 		run: context => open('/my/external-notifications', context),
 	}),
 	setting({
-		key: 'extUnlink', page: hataPage, label: names.extUnlink, kind: 'action', store: null, origin: 'hataskey',
+		key: 'extUnlink', page: externalPage, label: names.extUnlink, kind: 'action', store: null, origin: 'hataskey',
 		enabled: externalLinked, reason: notLinked,
 		aliases: words(aliases.external, 'external account unlink disconnect'),
 		run: once(unlinkExternal),
 	}),
 	setting({
 		// 連携していれば出す。接続の確認中は押せない
-		key: 'ccOn', page: hataPage, label: concrnt.enable, kind: 'switch', origin: 'hataskey',
+		key: 'ccOn', page: externalPage, label: concrnt.enable, kind: 'switch', origin: 'hataskey',
 		store: concrntOnStore, when: concrntLinked,
 		aliases: words(aliases.concrnt, 'concrnt enable'),
 	}),
 	setting({
 		// 連携の手順（接続先・サブキー）・解除・保存方法・プロフィール。連携していなくても出す
-		key: 'ccProfile', page: hataPage, label: names.ccProfile, kind: 'nav', store: null, origin: 'hataskey',
+		key: 'ccProfile', page: externalPage, label: names.ccProfile, kind: 'nav', store: null, origin: 'hataskey',
 		aliases: words(aliases.concrnt, 'concrnt link profile subkey unlink'),
 		panel: panel(() => import('@/pages/settings-hub/panels/ConcrntPanel.vue')),
 	}),
 	setting({
-		key: 'ccCheck', page: hataPage, label: concrnt.checkConnection, kind: 'action', store: null, origin: 'hataskey',
+		key: 'ccCheck', page: externalPage, label: concrnt.checkConnection, kind: 'action', store: null, origin: 'hataskey',
 		when: concrntLinked, enabled: () => concrntEnabled() && !concrntBusy(),
 		aliases: words(aliases.concrnt, 'concrnt check connection'),
 		run: once(checkConcrnt),
 	}),
 	setting({
-		key: 'ccCache', page: hataPage, label: concrnt.clearCache, kind: 'action', store: null, origin: 'hataskey',
+		key: 'ccCache', page: externalPage, label: concrnt.clearCache, kind: 'action', store: null, origin: 'hataskey',
 		when: concrntLinked, enabled: () => !concrntBusy(),
 		aliases: words(aliases.concrnt, 'concrnt cache clear'),
 		run: once(clearConcrnt),
 	}),
 	setting({
 		// 連携していれば、利用がオフでも開ける（以前の画面と同じ）
-		key: 'ccOpen', page: hataPage, label: concrnt.open, kind: 'action', store: null, origin: 'hataskey',
+		key: 'ccOpen', page: externalPage, label: concrnt.open, kind: 'action', store: null, origin: 'hataskey',
 		when: concrntLinked,
 		aliases: words(aliases.concrnt, 'concrnt open timeline'),
 		run: context => open('/concrnt', context),
@@ -243,4 +243,4 @@ const hata: SettingDef[] = [
 ];
 // #endregion
 
-export const linkDefs: readonly SettingDef[] = [...api, ...ext, ...hata];
+export const linkDefs: readonly SettingDef[] = [...api, ...ext, ...accounts];

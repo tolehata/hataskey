@@ -16797,7 +16797,6 @@ _hata:
         ext: "插件与开发者选项"
       _groups:
         dev: "开发者选项"
-        external: "外部账户"
       _items:
         apiConsole: "API 控制台"
         expRender: "跳过帖子渲染以加速"

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- 外部アカウント（Misskey）の接続先と連携。以前の画面と同じ部品で、連携を始めると相手のサーバーへ画面ごと移り、このページへ戻ってくる -->
 <template>
-<MisskeyConnection section="account" callbackPath="/settings/link/hata" :beforeLeave="beforeLeave"/>
+<MisskeyConnection section="account" callbackPath="/settings/link/external" :beforeLeave="beforeLeave"/>
 </template>
 
 <script lang="ts" setup>

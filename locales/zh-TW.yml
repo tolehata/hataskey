@@ -16884,7 +16884,6 @@ _hata:
         ext: "外掛與開發者選項"
       _groups:
         dev: "開發者選項"
-        external: "外部帳號"
       _items:
         apiConsole: "API 主控台"
         expRender: "略過貼文渲染以加速"

@@ -257,6 +257,17 @@ describe('設定を変えると、見本が変わる', () => {
 	});
 });
 
+describe('外部アカウント連携の見本', () => {
+	test('連携していない相手とは、利用がオンのままでも線をつなげない。コンカレントの印は字の色で塗る', async () => {
+		await mount('link/external');
+		expect(changer.valueOf(settingDefs.get('ccOn')!)).toBe(true);
+		const services = [...sample().querySelectorAll<HTMLElement>('[data-service]')];
+		expect(services.map(el => [el.dataset.service, el.dataset.on])).toEqual([['external', 'false'], ['concrnt', 'false']]);
+		expect(services[1].querySelector('.concrnt-icon')).not.toBeNull();
+		expect(services[1].querySelector('img')).toBeNull();
+	});
+});
+
 describe('プロフィールの見本', () => {
 	afterEach(() => staged.discard());
 
