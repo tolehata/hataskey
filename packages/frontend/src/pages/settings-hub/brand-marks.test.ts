@@ -15,7 +15,9 @@ describe('Hataskey のロゴと名前の字', () => {
 
 	test('every Hataskey tab carries the Hataskey brand, so it is drawn with the logo and the wordmark', () => {
 		const hata = pages.filter(page => page.label === 'Hataskey');
-		expect(hata.length).toBeGreaterThanOrEqual(6);
+		expect(hata.map(page => page.path)).toEqual(expect.arrayContaining([
+			'account/hata', 'timeline/hata', 'post/hata', 'mute/hata', 'look/hata', 'notify/hata',
+		]));
 		expect(hata.filter(page => page.app !== 'hataskey').map(page => page.path)).toEqual([]);
 	});
 
