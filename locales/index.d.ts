@@ -65272,7 +65272,7 @@ export interface Locale extends ILocale {
                      */
                     "card": string;
                     /**
-                     * {version} で自動統合予定
+                     * 自動統合は {version} 以降（時期未定）
                      */
                     "cardAuto": ParameterizedString<"version">;
                     /**
@@ -65368,7 +65368,7 @@ export interface Locale extends ILocale {
                      */
                     "resultText": string;
                     /**
-                     * バージョン {version} で自動的に統合される予定です。自動統合では、現在のテーマのみ引き継がれます。
+                     * 自動統合は {version} 以降を予定しています。時期は未定です。現在のライトとダークの配色だけが引き継がれます。
                      */
                     "autoNote": ParameterizedString<"version">;
                     /**
@@ -65552,11 +65552,11 @@ export interface Locale extends ILocale {
                      */
                     "leaveCancel": string;
                     /**
-                     * テーマの統合がまもなく実施されます
+                     * テーマの引き継ぎ
                      */
                     "noticeTitle": string;
                     /**
-                     * バージョン {version} で自動的に統合される予定です。
+                     * 自動統合は {version} 以降を予定しています。時期は未定です。
                      */
                     "noticeText": ParameterizedString<"version">;
                     /**
@@ -65572,7 +65572,7 @@ export interface Locale extends ILocale {
                      */
                     "nowTitle": string;
                     /**
-                     * {version} の自動統合
+                     * {version} 以降の自動統合
                      */
                     "autoTitle": ParameterizedString<"version">;
                     /**

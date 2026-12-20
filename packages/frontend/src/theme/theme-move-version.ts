@@ -8,7 +8,7 @@ export const THEME_AUTO_MOVE_VERSION = '14.3';
 
 /**
  * 自動統合を有効にする定数。package.json の版とは比べない。
- * 14.3 のリリースのコミットで、利用者の指示があったときだけ true にする。
+ * 14.3 以降（時期未定）のリリースのコミットで、利用者の指示があったときだけ true にする。
  */
 export const THEME_AUTO_MOVE_ENABLED = false;
 

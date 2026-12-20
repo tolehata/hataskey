@@ -127,7 +127,7 @@ test('theme notice follows the mock: a filled calendar tile, a heading, an icon-
 	const { root } = mount({ email: 'a@example.test', emailVerified: true }, true, 'on', false);
 	const notice = root.querySelector<HTMLElement>('[data-hub-notice="theme"]')!;
 	expect(notice.querySelector('[data-notice-icon] .ti-calendar-event')).not.toBeNull();
-	expect(notice.querySelector('h2')!.textContent).toBe('テーマの統合がまもなく実施されます');
+	expect(notice.querySelector('h2')!.textContent).toBe('テーマの引き継ぎ');
 	const fold = notice.querySelector<HTMLButtonElement>('[data-notice-fold]')!;
 	expect(fold.textContent!.trim()).toBe('');
 	expect(fold.getAttribute('aria-label')).toBe('小さく表示');
@@ -159,8 +159,8 @@ test('theme notice until moved', async () => {
 	const { notices, root, onGo } = mount(me, true, 'on', false);
 	expect([...notices()].map(el => (el as HTMLElement).dataset.hubNotice)).toEqual(['theme']);
 	const notice = root.querySelector<HTMLElement>('[data-hub-notice="theme"]')!;
-	expect(notice.textContent).toContain('テーマの統合がまもなく実施されます');
-	expect(notice.textContent).toContain('バージョン 14.3 で自動的に統合される予定です。');
+	expect(notice.textContent).toContain('テーマの引き継ぎ');
+	expect(notice.textContent).toContain('自動統合は 14.3 以降を予定しています。時期は未定です。');
 	// 詳しくは、今すぐと 14.3 の自動統合で、何が引き継がれるかを比べる
 	expect(notice.querySelectorAll('[data-move-compare] > section')).toHaveLength(2);
 	notice.querySelector<HTMLButtonElement>('[data-move-begin]')!.click();
