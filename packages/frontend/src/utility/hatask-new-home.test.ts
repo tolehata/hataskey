@@ -198,8 +198,8 @@ describe('records', () => {
 
 describe('apps and recipe', () => {
 	test('tools follow the same rules as the app directory', () => {
-		expect(htnToolApps({ canAccessHataFeed: true, canUseMascot: true, embedded: false })).toEqual(['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings']);
-		expect(htnToolApps({ canAccessHataFeed: false, canUseMascot: false, embedded: true })).toEqual(['hatady', 'analyze', 'studio', 'earthquake', 'whatsnew']);
+		expect(htnToolApps({ canUseHatabo: true, canAccessHataFeed: true, canUseMascot: true, embedded: false })).toEqual(['hatabo', 'feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings']);
+		expect(htnToolApps({ canUseHatabo: false, canAccessHataFeed: false, canUseMascot: false, embedded: true })).toEqual(['hatady', 'analyze', 'studio', 'earthquake', 'whatsnew']);
 	});
 
 	describe("TODAY'S RECIPE", () => {

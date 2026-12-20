@@ -20,6 +20,7 @@ export function visible(screen: HatagoesCatalogEntry) {
 	switch (screen.access) {
 		case 'admin': return $i?.isAdmin;
 		case 'hatafeedStaff': case 'moderator': return $i?.isAdmin || $i?.isModerator;
+		case 'canUseHatabo': return $i?.policies.canUseHatabo === true;
 		case 'canUseMascot': return $i?.policies.canUseMascot !== false;
 		case 'hataskRecap': return hataskRecapScreenVisible();
 		default: return true;

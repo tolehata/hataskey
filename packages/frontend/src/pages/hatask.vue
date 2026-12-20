@@ -122,6 +122,7 @@
   :counts="akatsukiAppCounts"
   :canAccessHataFeed="canAccessHataFeed"
   :canUseMascot="canUseMascot"
+  :canUseHatabo="canUseHatabo"
   :countsKnown="dataLoaded && plannerMigrationReady && loadedKeys.has('events') && loadedKeys.has('todos') && journalValidKeys.includes('meals')"
   @open="openAkatsukiApp"
 />
@@ -1467,6 +1468,15 @@ function openHataSideStudio(){cleanupHataskState();routeRouter.push('/hata-side-
 function openHataWhatsNew(){
   const {dispose}=popup(defineAsyncComponent(()=>import('@/components/MkHataWhatsNew.vue')),{}, {closed:()=>dispose()});
 }
+
+const canUseHatabo = computed(() => $i?.policies.canUseHatabo === true);
+
+function openHatabo() {
+  if (!canUseHatabo.value) return;
+  cleanupHataskState();
+  if (hataGoesHost?.openStandalone) hataGoesHost.openStandalone('/hatabo');
+  else routeRouter.push('/hatabo');
+}
 function openHatalyze(){cleanupHataskState();routeRouter.push('/hatask/emotion-analysis')}
 // 旗鯖fork: HataFeed / 地震・津波情報ビューアを旗鯖独自アプリから開く
 	const canAccessHataFeed=computed(()=>($i?.policies as Record<string, unknown> | undefined)?.canAccessHataFeed===true||$i?.isModerator===true||$i?.isAdmin===true);
@@ -1478,6 +1488,7 @@ const homeApps=computed(()=>{
     { id: 'hatasettings', label: copy.appHataSettings, short: copy.appHataSettingsShort, icon: 'ti ti-flag', color: '#f472b6', fn: openHataSettings },
     { id: 'analyze', label: emotionCopy.title, short: emotionCopy.title, icon: 'ti ti-mood-search', color: '#f59e0b', fn: openHatalyze },
   ];
+  if (canUseHatabo.value) a.push({ id: 'hatabo', label: 'HATabo', short: 'HATabo', icon: 'ti ti-message-chatbot', color: '#f5b48f', fn: openHatabo });
   if (canAccessHataFeed.value)a.push({ id: 'feed', label: 'HataFeed', short: 'HataFeed', icon: 'ti ti-message-report', color: '#34d399', fn: openHataFeed });
   a.push({ id: 'hatady', label: 'Hatady', short: 'Hatady', icon: 'ti ti-book-2', color: '#e79b5e', fn: openHatady });
   a.push({ id: 'earthquake', label: '地震・津波情報', short: '地震', icon: 'ti ti-activity', color: '#f87171', fn: openEarthquake });
@@ -4224,7 +4235,7 @@ const newHomeRsvps = computed<HataskNewHomeRsvp[]>(() => pendingRsvps.value.map(
 	const owner = sharedEvents.value.find(event => event.id === row.eventId)?.userId;
 	return { eventId: row.eventId, title: row.title, dateLabel: row.dateLabel, host: owner && owner !== $i?.id && row.creatorUsername ? `@${row.creatorUsername}` : '', myStatus: row.myStatus };
 }));
-const newHomeTools = computed(() => htnToolApps({ canAccessHataFeed: canAccessHataFeed.value, canUseMascot: canUseMascot.value, embedded: props.embedded }));
+const newHomeTools = computed(() => htnToolApps({ canUseHatabo: canUseHatabo.value, canAccessHataFeed: canAccessHataFeed.value, canUseMascot: canUseMascot.value, embedded: props.embedded }));
 const newHomeCountsKnown = computed(() => dataLoaded.value && plannerMigrationReady && loadedKeys.has('events') && loadedKeys.has('todos') && journalValidKeys.value.includes('meals'));
 
 function newHomeSaveFailed(error: unknown): never {
@@ -4347,6 +4358,7 @@ function openAkatsukiApp(id: string): void {
     studio: openHataSideStudio,
     whatsnew: openHataWhatsNew,
     hatasettings: openHataSettings,
+    hatabo: openHatabo,
     analyze: openHatalyze,
     feed: () => { if (canAccessHataFeed.value) openHataFeed(); },
     hatady: openHatady,
@@ -4355,7 +4367,7 @@ function openAkatsukiApp(id: string): void {
     games: () => { cleanupHataskState(); routeRouter.push('/games'); },
   };
   if (actions[id]) {
-    if ((id === 'feed' && !canAccessHataFeed.value) || (id === 'mascot' && !canUseMascot.value)) return;
+    if ((id === 'hatabo' && !canUseHatabo.value) || (id === 'feed' && !canAccessHataFeed.value) || (id === 'mascot' && !canUseMascot.value)) return;
     trackAkatsukiTool(id);
     actions[id]();
   }

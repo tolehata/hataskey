@@ -759,11 +759,11 @@ const MEAL_ICONS = {
 // キャンバスの短い名前。アイコンは既存の HataFeatureIcon の形（キャンバスのアイコン集はこれを写したもの）。
 const APP_LABELS: Record<string, string> = {
 	cal: homeCopy.calendar, todo: 'ToDo', mood: homeCopy.mood, meal: homeCopy.meals, recipe: homeCopy.recipes, garden: homeCopy.flowers, ranking: homeCopy.rankings, settings: homeCopy.appearance,
-	feed: 'HataFeed', hatady: 'Hatady', analyze: 'HATAlyze', studio: 'HataSideStudio', earthquake: '地震・津波', mascot: homeCopy.mascot, games: homeCopy.games, whatsnew: homeCopy.whatsNew, hatasettings: homeCopy.hataskeySettings,
+	hatabo: 'HATabo', feed: 'HataFeed', hatady: 'Hatady', analyze: 'HATAlyze', studio: 'HataSideStudio', earthquake: '地震・津波', mascot: homeCopy.mascot, games: homeCopy.games, whatsnew: homeCopy.whatsNew, hatasettings: homeCopy.hataskeySettings,
 };
 const APP_FEATURES: Record<string, HataFeature> = {
 	cal: 'cal', todo: 'todo', mood: 'mood', meal: 'meal', recipe: 'recipe', garden: 'garden', ranking: 'ranking', settings: 'settings',
-	feed: 'hatafeed-home', hatady: 'hatady-home', analyze: 'analyze', studio: 'studio', earthquake: 'earthquake', mascot: 'mascot', games: 'games', whatsnew: 'whatsnew', hatasettings: 'hatady-settings',
+	hatabo: 'hatabo', feed: 'hatafeed-home', hatady: 'hatady-home', analyze: 'analyze', studio: 'studio', earthquake: 'earthquake', mascot: 'mascot', games: 'games', whatsnew: 'whatsnew', hatasettings: 'hatady-settings',
 };
 
 const rootEl = shallowRef<HTMLElement | null>(null);

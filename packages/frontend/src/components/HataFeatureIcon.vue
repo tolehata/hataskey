@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<span :class="$style.icon" :data-hata-feature="feature" :data-bare="bare" :style="iconStyle" aria-hidden="true">
-	<svg :viewBox="bare ? '10 10 80 80' : '0 0 100 100'" width="100%" height="100%" focusable="false">
+<span :class="[$style.icon, feature === 'hatabo' && !bare && $style.hatabo]" :data-hata-feature="feature" :data-bare="bare" :style="iconStyle" aria-hidden="true">
+	<HataAppLogo v-if="feature === 'hatabo'" app="hatabo" bare :size="size"/>
+	<svg v-else :viewBox="bare ? '10 10 80 80' : '0 0 100 100'" width="100%" height="100%" focusable="false">
 		<rect v-if="!bare" :x="mode === 'mono-light' ? 1 : 0" :y="mode === 'mono-light' ? 1 : 0" :width="mode === 'mono-light' ? 98 : 100" :height="mode === 'mono-light' ? 98 : 100" rx="23" fill="var(--hfi-tile)" :stroke="mode === 'mono-light' ? 'var(--hfi-ink)' : undefined" :stroke-width="mode === 'mono-light' ? 2 : undefined"/>
 		<!-- In capsule tabs, black details cut through to the actual tab background. -->
 		<component :is="bare ? 'mask' : 'g'" :id="bare ? maskId : undefined" :maskUnits="bare ? 'userSpaceOnUse' : undefined" :x="bare ? 0 : undefined" :y="bare ? 0 : undefined" :width="bare ? 100 : undefined" :height="bare ? 100 : undefined" :style="bare ? { maskType: 'luminance' } : undefined">
@@ -212,6 +213,7 @@
 
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import HataAppLogo from './HataAppLogo.vue';
 import type { HataFeature } from '@/utility/hata-feature-icon.js';
 import { HATA_FEATURE_ICONS } from '@/utility/hata-feature-icon.js';
 
@@ -238,4 +240,5 @@ const iconStyle = computed(() => ({
 <style lang="scss" module>
 .icon { display: inline-block; flex: none; vertical-align: middle; }
 .icon svg { display: block; }
+.hatabo { background: var(--hfi-tile); color: var(--hfi-ink); border-radius: 23%; }
 </style>

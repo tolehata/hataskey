@@ -19,6 +19,10 @@ test('brand matching upgrades old menu icons while preserving custom icons and l
 	expect(hataAppForMenuLabel('hatagoes', 'My home')).toBeNull();
 	expect(hataAppForSettingsBrand('HataFeed')).toBe('hatafeed');
 	expect(hataAppForSettingsBrand('Hataskey')).toBeNull();
+	expect(hataAppForMenuIcon('hatabo', 'ti ti-message-chatbot')).toBe('hatabo');
+	expect(hataAppForMenuIcon('hatabo', 'ti ti-star')).toBeNull();
+	expect(hataAppForMenuLabel('hatabo', 'HATabo')).toBe('hatabo');
+	expect(hataAppForSettingsBrand('HATabo')).toBe('hatabo');
 });
 
 test('clicking the parent link replays the decorative logo tap without handling navigation', async () => {

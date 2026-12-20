@@ -351,10 +351,10 @@ export function htnQuakeBand(quakes: readonly any[], tsunami: readonly any[] = [
 
 /** アプリの一覧（キャンバスの Hatask App / Hataskey App と、既存の HataskAkatsukiApps の並び）。 */
 export const HTN_HATASK_APPS = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'settings'] as const;
-export const HTN_TOOL_APPS = ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings'] as const;
+export const HTN_TOOL_APPS = ['hatabo', 'feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings'] as const;
 
-export function htnToolApps(options: { canAccessHataFeed: boolean; canUseMascot: boolean; embedded: boolean }): string[] {
-	return HTN_TOOL_APPS.filter(id => (id !== 'feed' || options.canAccessHataFeed) && (id !== 'mascot' || options.canUseMascot) && (!options.embedded || (id !== 'games' && id !== 'hatasettings')));
+export function htnToolApps(options: { canUseHatabo: boolean; canAccessHataFeed: boolean; canUseMascot: boolean; embedded: boolean }): string[] {
+	return HTN_TOOL_APPS.filter(id => (id !== 'hatabo' || options.canUseHatabo) && (id !== 'feed' || options.canAccessHataFeed) && (id !== 'mascot' || options.canUseMascot) && (!options.embedded || (id !== 'games' && id !== 'hatasettings')));
 }
 
 export type HtnRecipe = { id: string; title: string; minutes: number | null; owner: string };

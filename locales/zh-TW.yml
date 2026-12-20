@@ -10582,6 +10582,7 @@ _hata:
       appAppearance: "外觀"
       appAppearanceDescription: "統一調整 Hatask 的主題、明暗、動畫等外觀與使用方式。"
       appFeedDescription: "傳送建議與問題回報，並追蹤回覆與處理狀態。表情符號申請與測試功能也在這裡。"
+      appHataboDescription: "透過聊天查看行程、新增待辦事項或尋找設定。"
       appHatadyDescription: "在同一條活動時間軸上回顧電影、遊戲與學習紀錄，並管理書架、作品、筆記與目標。"
       appCardDescription: "使用個人資料製作自我介紹卡片，調整強調色與透明度後匯出圖片。"
       appAnalyze: "HATAlyze（情緒分析）"

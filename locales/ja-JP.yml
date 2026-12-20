@@ -10127,6 +10127,7 @@ _hata:
       appAppearance: "見た目"
       appAppearanceDescription: "テーマ・明暗・動きなど、Hataskの見え方と使い方をまとめて調整できます"
       appFeedDescription: "Hataskeyへの要望・不具合報告を送り、返信や対応状況を追えるフィードバック窓口。絵文字申請やベータ機能の入口もここにあります"
+      appHataboDescription: "予定の確認やToDoの追加、設定探しなどをチャットで頼めます"
       appHatadyDescription: "映画・ゲーム・学びの記録を、ひとつの活動タイムラインで振り返れます。本棚や作品の一覧、ノート、目標もまとめて管理できます"
       appCardDescription: "自分のプロフィールを使った自己紹介カード。アクセントや透明度などを整えて、画像として書き出せます"
       appAnalyze: "HATAlyze（感情分析）"

@@ -38870,6 +38870,10 @@ export interface Locale extends ILocale {
                  */
                 "appFeedDescription": string;
                 /**
+                 * 予定の確認やToDoの追加、設定探しなどをチャットで頼めます
+                 */
+                "appHataboDescription": string;
+                /**
                  * 映画・ゲーム・学びの記録を、ひとつの活動タイムラインで振り返れます。本棚や作品の一覧、ノート、目標もまとめて管理できます
                  */
                 "appHatadyDescription": string;

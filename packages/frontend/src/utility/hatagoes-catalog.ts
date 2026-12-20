@@ -10,7 +10,7 @@ const catalogCopy = () => i18n.ts._hata._hatask._catalog;
 export type HatagoesApp = 'hatask' | 'hatady' | 'hatafeed';
 
 /** UI visibility hint only. The destination must still enforce its existing ACL. */
-export type HatagoesAccess = 'canAccessHataFeed' | 'canUseMascot' | 'moderator' | 'admin' | 'hatafeedStaff' | 'hataskRecap';
+export type HatagoesAccess = 'canAccessHataFeed' | 'canUseMascot' | 'canUseHatabo' | 'moderator' | 'admin' | 'hatafeedStaff' | 'hataskRecap';
 
 export type HatagoesCatalogEntry = {
 	readonly id: string;
@@ -66,6 +66,7 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatafeed.display-settings', app: 'hatafeed', get label() { return catalogCopy().hatafeedDisplaySettings; }, icon: 'ti ti-settings', path: '/hatafeed', action: 'settings', access: 'canAccessHataFeed' },
 	{ id: 'hatafeed.settings', app: 'hatafeed', get label() { return catalogCopy().hatafeedSettings; }, icon: 'ti ti-settings', path: '/settings/hatafeed', access: 'canAccessHataFeed' },
 
+	{ id: 'hatask.hatabo', app: 'hatask', label: 'HATabo', icon: 'ti ti-message-chatbot', path: '/hatabo', access: 'canUseHatabo', standalone: true },
 	{ id: 'hatask.emotion-analysis', app: 'hatask', label: 'HATAlyze', icon: 'ti ti-scan', path: '/hatask/emotion-analysis' },
 	{ id: 'hatask.side-studio', app: 'hatask', label: 'HataSideStudio', icon: 'ti ti-layout-sidebar', path: '/hata-side-studio' },
 	{ id: 'hatask.earthquake', app: 'hatask', label: '地震情報', icon: 'ti ti-activity', path: '/earthquake' },
@@ -100,7 +101,7 @@ export function isHatagoesVisibleScreen(screen: HatagoesCatalogEntry): boolean {
 const developerIds = new Set<string>(['hatask.scratchpad', 'hatask.api-console']);
 const gameIds = new Set<string>(['hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.clicker']);
 const contentIds = new Set<string>(['hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new']);
-const hataskeyIds = new Set<string>(['hatask.tools', 'hatask.emotion-analysis', 'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.qr', 'hatask.settings', 'hatask.support-admin']);
+const hataskeyIds = new Set<string>(['hatask.tools', 'hatask.hatabo', 'hatask.emotion-analysis', 'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.qr', 'hatask.settings', 'hatask.support-admin']);
 
 /** Presentation only: route ownership and saved pin IDs remain stable. */
 export function getHatagoesCatalogGroup(screen: HatagoesCatalogEntry): HatagoesCatalogGroup {

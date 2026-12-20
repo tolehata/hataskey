@@ -24,6 +24,7 @@ export const HATAGOES_USAGE_ALIAS: Readonly<Record<string, string>> = {
 	'hatask.appearance': 'settings',
 	'hatask.whats-new': 'whatsnew',
 	'hatask.emotion-analysis': 'analyze',
+	'hatask.hatabo': 'hatabo',
 	'hatask.side-studio': 'studio',
 	'hatask.earthquake': 'earthquake',
 	'hatask.mascot': 'mascot',
@@ -64,6 +65,7 @@ export function hatagoesUsageScreensForViewer(viewer: { isAdmin?: boolean; isMod
 		if (!isHatagoesVisibleScreen(screen) || screen.app === 'hatafeed' && !canFeed) return false;
 		if (screen.access === 'admin') return !!viewer.isAdmin;
 		if (screen.access === 'moderator' || screen.access === 'hatafeedStaff') return !!staff;
+		if (screen.access === 'canUseHatabo') return viewer.policies?.canUseHatabo === true;
 		if (screen.access === 'canUseMascot') return viewer.policies?.canUseMascot !== false;
 		if (screen.access === 'hataskRecap') return hataskRecapScreenVisible();
 		return true;

@@ -91,6 +91,15 @@ test.each([false, true])('initial loading takes priority over startup in bare=%s
 	expect(tile?.querySelector('[class*=startWave]')).toBeNull();
 });
 
+test.each([false, true])('HATabo draws a flag with two eyes and a mouth in bare=%s mode', (bare) => {
+	const root = mount(() => h(HataAppLogo, { app: 'hatabo', bare, size: 16 }));
+	const tile = root.querySelector<HTMLElement>('[data-app=hatabo]');
+	const cut = bare ? '#000000' : '#ffffff';
+	expect(tile?.querySelectorAll(`rect[rx="4"][fill="${cut}"]`)).toHaveLength(2);
+	expect(tile?.querySelectorAll(`path[stroke="${cut}"]`)).toHaveLength(1);
+	expect(tile?.querySelector('circle')).toBeNull();
+});
+
 test('the loading wrapper exposes status while active and keeps the logo decorative', async () => {
 	const loading = ref(true);
 	const root = mount(() => h(HataAppLoading, { app: 'hatady', loading: loading.value, label: '同期中' }));

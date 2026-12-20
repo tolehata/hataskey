@@ -9403,6 +9403,7 @@ _hata:
       appAppearance: "外观"
       appAppearanceDescription: "统一调整 Hatask 的主题、明暗、动画等外观与使用方式。"
       appFeedDescription: "发送建议和问题报告，并跟踪回复与处理状态。表情申请和测试功能也在这里。"
+      appHataboDescription: "通过聊天查看日程、添加待办事项或查找设置。"
       appHatadyDescription: "在同一条活动时间线上回顾电影、游戏和学习记录，并管理书架、作品、笔记和目标。"
       appCardDescription: "使用个人资料制作自我介绍卡片，调整强调色与透明度后导出图片。"
       appAnalyze: "HATAlyze（情绪分析）"

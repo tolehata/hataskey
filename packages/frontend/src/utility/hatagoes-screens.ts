@@ -27,6 +27,7 @@ export function hatagoesScreensFor(i: Me | null | undefined, recapVisible: () =>
 		if (screen.app === 'hatafeed' && !canAccessHatagoesFeed(i)) return false;
 		if (screen.access === 'admin') return !!i?.isAdmin;
 		if (screen.access === 'moderator' || screen.access === 'hatafeedStaff') return !!(i?.isAdmin || i?.isModerator);
+		if (screen.access === 'canUseHatabo') return policy(i, 'canUseHatabo') === true;
 		if (screen.access === 'canUseMascot') return policy(i, 'canUseMascot') !== false;
 		if (screen.access === 'hataskRecap') return recapVisible();
 		return true;

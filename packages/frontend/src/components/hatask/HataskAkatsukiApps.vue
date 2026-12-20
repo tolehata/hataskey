@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.mobileList" data-app-layout="mobile">
 		<h2 :class="[$style.mobileTitle, $style.brand]">{{ appTitle }}</h2>
 		<article v-for="app in mobileApps" :key="app.id" :class="$style.mobileCard" :data-app-id="app.id">
-			<div :class="$style.mobileCardHead"><HataAppLogo v-if="app.id === 'feed' || app.id === 'hatady'" :app="app.id === 'feed' ? 'hatafeed' : 'hatady'" :size="26" :monochrome="monochrome"/><HataFeatureIcon v-else-if="hataFeatureForHataskApp(app.id)" :feature="hataFeatureForHataskApp(app.id)!" :size="26" :mode="monochrome ? 'mono-dark' : 'color'"/><component :is="app.icon" v-else :strokeWidth="2" aria-hidden="true"/><span :class="app.brand ? [$style.appName, $style.brand] : $style.appName"><HataAppWordmark v-if="app.id === 'feed' || app.id === 'hatady'" :app="app.id === 'feed' ? 'hatafeed' : 'hatady'" inheritColor/><template v-else>{{ app.label }}</template></span><span v-if="countsKnown !== false && app.count && count(app.count) > 0" :class="$style.countBadge" data-count-badge>{{ count(app.count) }}</span><span v-if="app.isNew" :class="$style.countBadge" data-new-badge>NEW</span><button type="button" :class="$style.appOpen" :aria-label="i18n.tsx._hata._hatask._akatsukiApps.openApp({ app: app.label })" @click="emit('open', app.id)"><ChevronRight :strokeWidth="2" aria-hidden="true"/></button></div>
+			<div :class="$style.mobileCardHead"><HataAppLogo v-if="app.logo" :app="app.logo" :size="26" :monochrome="monochrome"/><HataFeatureIcon v-else-if="hataFeatureForHataskApp(app.id)" :feature="hataFeatureForHataskApp(app.id)!" :size="26" :mode="monochrome ? 'mono-dark' : 'color'"/><component :is="app.icon" v-else :strokeWidth="2" aria-hidden="true"/><span :class="app.brand ? [$style.appName, $style.brand] : $style.appName"><HataAppWordmark v-if="app.logo" :app="app.logo" inheritColor/><template v-else>{{ app.label }}</template></span><span v-if="countsKnown !== false && app.count && count(app.count) > 0" :class="$style.countBadge" data-count-badge>{{ count(app.count) }}</span><span v-if="app.isNew" :class="$style.countBadge" data-new-badge>NEW</span><button type="button" :class="$style.appOpen" :aria-label="i18n.tsx._hata._hatask._akatsukiApps.openApp({ app: app.label })" @click="emit('open', app.id)"><ChevronRight :strokeWidth="2" aria-hidden="true"/></button></div>
 			<p :class="$style.mobileDescription">{{ app.description }}</p>
 		</article>
 	</div>
@@ -42,8 +42,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<section v-for="group in groups" :key="group.id" :class="$style.appGroup">
 			<h3 v-if="group.label" :class="$style.category"><component :is="group.icon" :strokeWidth="2" aria-hidden="true"/>{{ group.label }}</h3>
 			<article v-for="app in group.apps" :key="app.id" :class="$style.desktopRow" :data-app-id="app.id">
-				<HataAppLogo v-if="app.id === 'feed' || app.id === 'hatady'" :app="app.id === 'feed' ? 'hatafeed' : 'hatady'" :size="30" :monochrome="monochrome"/><HataFeatureIcon v-else-if="hataFeatureForHataskApp(app.id)" :feature="hataFeatureForHataskApp(app.id)!" :size="30" :mode="monochrome ? 'mono-dark' : 'color'"/><component :is="app.icon" v-else :strokeWidth="2" aria-hidden="true"/>
-				<div :class="$style.desktopCopy"><div :class="$style.nameLine"><strong :class="app.brand ? $style.brand : undefined"><HataAppWordmark v-if="app.id === 'feed' || app.id === 'hatady'" :app="app.id === 'feed' ? 'hatafeed' : 'hatady'" inheritColor/><template v-else>{{ app.label }}</template></strong><span v-if="countsKnown !== false && app.count && count(app.count) > 0" :class="$style.countBadge" data-count-badge>{{ count(app.count) }}</span><span v-if="app.isNew" :class="$style.countBadge" data-new-badge>NEW</span></div><p>{{ app.description }}</p></div>
+				<HataAppLogo v-if="app.logo" :app="app.logo" :size="30" :monochrome="monochrome"/><HataFeatureIcon v-else-if="hataFeatureForHataskApp(app.id)" :feature="hataFeatureForHataskApp(app.id)!" :size="30" :mode="monochrome ? 'mono-dark' : 'color'"/><component :is="app.icon" v-else :strokeWidth="2" aria-hidden="true"/>
+				<div :class="$style.desktopCopy"><div :class="$style.nameLine"><strong :class="app.brand ? $style.brand : undefined"><HataAppWordmark v-if="app.logo" :app="app.logo" inheritColor/><template v-else>{{ app.label }}</template></strong><span v-if="countsKnown !== false && app.count && count(app.count) > 0" :class="$style.countBadge" data-count-badge>{{ count(app.count) }}</span><span v-if="app.isNew" :class="$style.countBadge" data-new-badge>NEW</span></div><p>{{ app.description }}</p></div>
 				<button type="button" :class="$style.appOpen" :aria-label="i18n.tsx._hata._hatask._akatsukiApps.openApp({ app: app.label })" @click="emit('open', app.id)"><ChevronRight :strokeWidth="2" aria-hidden="true"/></button>
 			</article>
 		</section>
@@ -53,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
-import { Activity, BookOpen, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Flag, Flower2, Gamepad2, MessageSquareWarning, Newspaper, Palette, PanelLeft, Pause, Play, ScanFace, SlidersHorizontal, Smile, Soup, SquareCheckBig, Trophy, Wrench } from '@lucide/vue';
+import { Activity, BookOpen, Bot, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Flag, Flower2, Gamepad2, MessageSquareWarning, Newspaper, Palette, PanelLeft, Pause, Play, ScanFace, SlidersHorizontal, Smile, Soup, SquareCheckBig, Trophy, Wrench } from '@lucide/vue';
 import type { Component } from 'vue';
 import { i18n } from '@/i18n.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
@@ -62,7 +62,7 @@ import { hataFeatureForHataskApp } from '@/utility/hata-feature-icon.js';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 
 type CountKey = 'calendar' | 'todo' | 'meal' | 'feedback';
-type AppItem = { id: string; label: string; icon: Component; description: string; brand?: boolean; count?: CountKey; isNew?: boolean };
+type AppItem = { id: string; label: string; icon: Component; description: string; logo?: 'hatabo' | 'hatafeed' | 'hatady'; brand?: boolean; count?: CountKey; isNew?: boolean };
 type Feature = { id: string; label: string; icon: Component; kicker: string; lines: [string, string]; tone: 'accent' | 'ink' | 'accent2'; brand?: boolean };
 
 const props = withDefaults(defineProps<{
@@ -73,6 +73,7 @@ const props = withDefaults(defineProps<{
 	countsKnown?: boolean;
 	canAccessHataFeed: boolean;
 	canUseMascot: boolean;
+	canUseHatabo: boolean;
 	embedded?: boolean;
 }>(), { countsKnown: true, embedded: false, monochrome: false });
 const emit = defineEmits<{ open: [id: string] }>();
@@ -95,8 +96,9 @@ const hataskApps: readonly AppItem[] = [
 	{ id: 'settings', label: copy.appAppearance, icon: Palette, description: copy.appAppearanceDescription },
 ];
 const toolApps: readonly AppItem[] = [
-	{ id: 'feed', label: 'HataFeed', icon: MessageSquareWarning, brand: true, count: 'feedback', description: copy.appFeedDescription },
-	{ id: 'hatady', label: 'Hatady', icon: BookOpen, brand: true, description: copy.appHatadyDescription },
+	{ id: 'hatabo', label: 'HATabo', icon: Bot, logo: 'hatabo', brand: true, description: copy.appHataboDescription },
+	{ id: 'feed', label: 'HataFeed', icon: MessageSquareWarning, logo: 'hatafeed', brand: true, count: 'feedback', description: copy.appFeedDescription },
+	{ id: 'hatady', label: 'Hatady', icon: BookOpen, logo: 'hatady', brand: true, description: copy.appHatadyDescription },
 	{ id: 'analyze', label: copy.appAnalyze, icon: ScanFace, brand: true, description: copy.appAnalyzeDescription },
 	{ id: 'studio', label: 'HataSideStudio', icon: PanelLeft, brand: true, description: copy.appStudioDescription },
 	{ id: 'earthquake', label: copy.appEarthquake, icon: Activity, description: copy.appEarthquakeDescription },
@@ -105,10 +107,10 @@ const toolApps: readonly AppItem[] = [
 	{ id: 'whatsnew', label: copy.appWhatsNew, icon: Newspaper, description: copy.appWhatsNewDescription },
 	{ id: 'hatasettings', label: copy.appHataskeySettings, icon: Flag, description: copy.appHataskeySettingsDescription },
 ];
-const availableTools = computed(() => toolApps.filter(app => (app.id !== 'feed' || props.canAccessHataFeed) && (app.id !== 'mascot' || props.canUseMascot) && (!props.embedded || (app.id !== 'games' && app.id !== 'hatasettings'))));
+const availableTools = computed(() => toolApps.filter(app => (app.id !== 'hatabo' || props.canUseHatabo) && (app.id !== 'feed' || props.canAccessHataFeed) && (app.id !== 'mascot' || props.canUseMascot) && (!props.embedded || (app.id !== 'games' && app.id !== 'hatasettings'))));
 const mobileApps = computed(() => props.kind === 'hatask' ? hataskApps : availableTools.value);
 const groupSpecs = [
-	{ id: 'tools', label: copy.groupTools, icon: Wrench, apps: ['analyze'] },
+	{ id: 'tools', label: copy.groupTools, icon: Wrench, apps: ['hatabo', 'analyze'] },
 	{ id: 'records', label: copy.groupRecords, icon: MessageSquareWarning, apps: ['feed', 'hatady'] },
 	{ id: 'information', label: copy.groupInformation, icon: Activity, apps: ['earthquake'] },
 	{ id: 'play', label: copy.groupPlay, icon: Gamepad2, apps: ['mascot', 'games'] },

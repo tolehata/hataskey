@@ -27,6 +27,7 @@ type Props = {
 	countsKnown?: boolean;
 	canAccessHataFeed: boolean;
 	canUseMascot: boolean;
+	canUseHatabo: boolean;
 	embedded?: boolean;
 };
 type Mounted = { app: App<Element>; container: HTMLDivElement };
@@ -104,7 +105,7 @@ afterEach(() => {
 });
 
 function mountApps(options: Partial<Props> = {}) {
-	const props = reactive<Props>({ kind: 'hatask', animations: true, counts: { calendar: 4, todo: 3, meal: 1, feedback: 2 }, canAccessHataFeed: true, canUseMascot: true, ...options });
+	const props = reactive<Props>({ kind: 'hatask', animations: true, counts: { calendar: 4, todo: 3, meal: 1, feedback: 2 }, canAccessHataFeed: true, canUseMascot: true, canUseHatabo: false, ...options });
 	const open = vi.fn();
 	const app = createApp(defineComponent({ setup: () => () => h(HataskAkatsukiApps, { ...props, onOpen: open }) }));
 	const container = window.document.createElement('div');
@@ -143,6 +144,20 @@ function appIds(container: HTMLElement, layout: 'mobile' | 'desktop'): string[] 
 async function tick(): Promise<void> { await vi.advanceTimersByTimeAsync(4200); await nextTick(); }
 
 describe('HataskAkatsukiApps', () => {
+	test('HATabo は権限があるときだけ、PC とスマホの Hataskey App から開ける', async () => {
+		const { container, props, open } = mountApps({ kind: 'tools', canUseHatabo: true });
+		for (const layout of ['mobile', 'desktop'] as const) {
+			expect(appIds(container, layout)).toContain('hatabo');
+			const card = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="hatabo"]`)!;
+			expect(card.querySelector('[data-hata-app-logo][data-app="hatabo"]')).not.toBeNull();
+			card.querySelector('button')!.click();
+		}
+		expect(open.mock.calls).toEqual([['hatabo'], ['hatabo']]);
+		props.canUseHatabo = false;
+		await nextTick();
+		expect(container.querySelector('[data-app-id="hatabo"]')).toBeNull();
+	});
+
 	test('埋込のHataskey App一覧からゲームと全体設定を除き、単独表示では残す', () => {
 		const embedded = mountApps({ kind: 'tools', embedded: true });
 		const standalone = mountApps({ kind: 'tools', embedded: false });

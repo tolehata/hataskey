@@ -49,6 +49,8 @@ describe('HataGoes navigation', () => {
 	});
 
 	test('does not embed retired HataIgo routes', () => {
+		expect(hatagoesAppForPath('/hatabo')).toBeNull();
+		expect(readHatagoesLocation(hatagoesUrl('/hatabo'))).toEqual({ view: 'home' });
 		expect(hatagoesAppForPath('/hataigo')).toBeNull();
 		expect(readHatagoesLocation(hatagoesUrl('/hataigo'))).toEqual({ view: 'home' });
 		expect(readHatagoesLocation(hatagoesUrl('/hataigo/game-123'))).toEqual({ view: 'home' });

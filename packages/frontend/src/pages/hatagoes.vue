@@ -605,7 +605,7 @@ const appNames = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
 const closingAppName = computed(() => shellMode.value === 'hatafeed' ? appNames.hatafeed : shellMode.value === 'hatady' ? appNames.hatady : appNames.hatask);
 const brandLabel = computed(() => location.value.view === 'app' ? appNames[location.value.app] : location.value.view === 'apps' ? 'Apps' : 'Hatask');
 const brandApp = computed<'hatagoes' | HatagoesApp>(() => location.value.view === 'app' ? location.value.app : 'hatagoes');
-const logoTapSequence = reactive<Record<HataApp, number>>({ hatagoes: 0, hatask: 0, hatady: 0, hatafeed: 0, hataigo: 0 });
+const logoTapSequence = reactive<Record<HataApp, number>>({ hatagoes: 0, hatask: 0, hatady: 0, hatafeed: 0, hataigo: 0, hatabo: 0 });
 
 function tapLogo(app: HataApp): void { logoTapSequence[app]++; }
 
@@ -1167,7 +1167,8 @@ async function openScreen(screen: HatagoesCatalogEntry) {
 		try { const bridge = await ensureBridge(screen.app); if (!shellActive.value) return; if (!bridge.openTool) throw new Error('tool'); await bridge.openTool(screen.action); launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); } catch { message.value = shellCopy.couldNotOpenScreen; }
 		return;
 	}
-	// 旗鯖fork: HataIgo などは HataGoes の中で展開せず、独立した画面へ移る（アプリ内の openStandalone と同じ移り方）
+	// HATabo は独立した画面で開く。タイル表示後に権限が変わった場合も確認する。
+	if (screen.access === 'canUseHatabo' && !$i?.policies.canUseHatabo) return;
 	if (screen.standalone) { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); leaveShellTo(screen.path); return; }
 	if (isCurrent(screen)) bridges.get(screen.app)?.reselect?.();
 	navigate(hatagoesScreenPath(screen));

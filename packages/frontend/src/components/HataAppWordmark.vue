@@ -39,6 +39,7 @@ const parts = computed(() => hataBrandNames[props.app]);
 .wordmark[data-app='hatask'] .tail { color: #8a6200; }
 .wordmark[data-app='hatady'] .tail { color: #1d7457; }
 .wordmark[data-app='hatafeed'] .tail { color: #2c64a0; }
+.wordmark[data-app='hatabo'] .tail { color: #9c4a1c; }
 .wordmark[data-monochrome='true'] .tail { color: inherit; }
 .wordmark[data-on-dark='true'] { color: #ffffff; }
 .wordmark[data-on-dark='true'] .tail { color: inherit; }

@@ -298,6 +298,7 @@ beforeEach(() => {
 	if (!$i) throw new Error('Missing mock account');
 	$i.isAdmin = true;
 	$i.isModerator = false;
+	$i.policies.canUseHatabo = false;
 	fixture.router = null;
 	fixture.delayedApps.clear();
 	fixture.registrations.clear();
@@ -827,6 +828,24 @@ describe('HataGoes new shell', () => {
 		expect(nav.querySelector('button[aria-current="page"]')?.getAttribute('aria-label')).toBe('Today');
 	});
 
+	test('利用できる人は Hataskey App から HATabo の独立画面へ移動できる', async () => {
+		$i!.policies.canUseHatabo = true;
+		const target = await mount(hatagoesUrl('apps'));
+		await resizeShell(target, 390);
+		const kinds = target.querySelector<HTMLElement>('[data-shell-case] [role="group"][aria-label="アプリの種類"]')!;
+		button(kinds, 'Hataskey App').click();
+		await settle();
+		const apps = target.querySelector<HTMLElement>('section[aria-label="Apps"] [role="group"][aria-label="Hataskey App"]')!;
+		const push = vi.spyOn(router(), 'pushByPath').mockImplementation(() => {});
+		try {
+			button(apps, 'HATabo').click();
+			await settle();
+			expect(push).toHaveBeenCalledWith('/hatabo');
+		} finally {
+			push.mockRestore();
+		}
+	});
+
 	test('the Apps screen switches Hatask App and Hataskey App in the phone case and opens a tile', async () => {
 		const target = await mount(hatagoesUrl('apps'));
 		await resizeShell(target, 390);
@@ -848,6 +867,7 @@ describe('HataGoes new shell', () => {
 		await settle();
 		expect(grid().getAttribute('aria-label')).toBe('Hataskey App');
 		expect(tiles()).not.toContain('ToDo');
+		expect(tiles()).not.toContain('HATabo');
 		expect(tiles()).not.toContain('Hataskey App');
 		button(kinds, 'Hatask App').click();
 		await settle();
@@ -1207,8 +1227,9 @@ describe('HataGoes common create', () => {
 		await settle();
 		(target.querySelector('[data-action="launcher-all"]') as HTMLButtonElement).click();
 		await settle();
-		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('screens'));
-		expect(window.document.body.querySelector('#hatagoes-screens-heading')?.textContent).toBe('全てのアプリ');
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('apps'));
+		expect(target.querySelector('section[aria-label="Apps"] [role="group"][aria-label="Hataskey App"]')).not.toBeNull();
+		expect(window.document.body.querySelector('#hatagoes-screens-heading')).toBeNull();
 	});
 
 	test('shows Home header actions and returns to top without the retired feed header', async () => {
@@ -2059,8 +2080,9 @@ describe('HataGoes common create', () => {
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
 		(target.querySelector('[data-open-all-apps]') as HTMLButtonElement).click();
 		await settle();
-		const picker = window.document.body.querySelector('[role="dialog"][aria-labelledby="hatagoes-screens-heading"]')!;
-		expect(picker.querySelector('button[aria-label="Hatask モデレーション"]')).not.toBeNull();
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('apps'));
+		const apps = target.querySelector('section[aria-label="Apps"] [role="group"][aria-label="Hatask App"]')!;
+		expect(apps.querySelector('button[title="Hatask モデレーション"]')).not.toBeNull();
 	});
 
 	// 2026-11-27 段階8g：旧い2段の見出しの「全てのアプリ」は無くなった（スマホの Hatady もシェルと同じ新しいテーマ）
@@ -2072,7 +2094,8 @@ describe('HataGoes common create', () => {
 		const root = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
 		for (const name of ['--bg', '--bg-image', '--surface', '--fg']) expect(root.style.getPropertyValue(name)).toBe('');
 		expect(root.style.getPropertyValue('--hl-panel')).not.toBe('');
-		(target.querySelector('[data-open-all-apps]') as HTMLButtonElement).click();
+		// ALL は Apps タブへ移る。旧一覧のテーマ継承は直接の URL で確認する。
+		router().pushByPath(hatagoesUrl('screens'));
 		await settle();
 		const overlay = window.document.body.querySelector('#hatagoes-screens-heading')?.closest<HTMLElement>('[data-look="true"]');
 		expect(overlay).not.toBeNull();

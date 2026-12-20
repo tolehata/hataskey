@@ -9976,6 +9976,7 @@ _hata:
       appAppearance: "Appearance"
       appAppearanceDescription: "Adjust Hatask themes, light and dark modes, animations, and other display settings."
       appFeedDescription: "Send suggestions and bug reports, and track replies and status. Emoji requests and beta features are here too."
+      appHataboDescription: "Ask HATabo to check your schedule, add a to-do, or find a setting in chat."
       appHatadyDescription: "Review movies, games, and learning in one activity timeline. Manage your bookshelf, works, notes, and goals together."
       appCardDescription: "Make a profile card with your account details. Adjust accents and transparency, then export it as an image."
       appAnalyze: "HATAlyze (emotion analysis)"
