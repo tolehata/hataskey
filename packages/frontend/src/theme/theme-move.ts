@@ -6,7 +6,7 @@
 // 旗鯖fork(2026-12-19): テーマの引き継ぎ（Misskey のテーマから Hataskey のテーマへの一本化）を実行する。
 // 順番は固定：①控え（registry の themeBeforeMove）を書く → ②変換して themes・lightTheme・darkTheme を保存 → ③最後に印（themeMoved）。
 // 印より前で失敗したら、テーマを引き継ぐ前の値に戻し、印は書かない（ロックされず、もう一度実行できる）。
-// 印の書き込みだけが失敗したときは、保存した Hataskey のテーマはそのまま残す（引き継ぐ前の人にも使えるテーマなので）。
+// 印の書き込みで失敗したときも、テーマを引き継ぐ前の値に戻して印は書かない（次の起動でやり直せる）。
 
 import type { Theme } from '@/theme.js';
 import { prefer } from '@/preferences.js';
@@ -36,7 +36,7 @@ async function registryGet(scope: readonly string[], key: string): Promise<unkno
 }
 
 /** 控えを書く。前に書いた控え（引き継ぐ前の値）があれば、上書きしない */
-async function writeBackup(now: string): Promise<void> {
+export async function writeBackup(now: string): Promise<void> {
 	const existing = await registryGet(THEME_MOVED_SCOPE, THEME_BEFORE_MOVE_KEY);
 	if ((existing as { version?: unknown } | null | undefined)?.version === 1) return;
 	const look = await registryGet(LOOK_SCOPE, LOOK_KEY);

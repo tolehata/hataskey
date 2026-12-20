@@ -16,6 +16,8 @@ import { applyTheme } from '@/theme.js';
 import { effectiveTheme, legacyServerDefaultTheme } from '@/theme/theme-defaults.js';
 import { refreshThemeMoved, themeMoved, themeMovedTrial } from '@/theme/theme-moved.js';
 import { convertDeviceThemes } from '@/theme/theme-entry.js';
+import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
+import { runStartupThemeFlow } from '@/theme/theme-auto-move.js';
 import { markNewAccountMoved } from '@/theme/theme-new-account.js';
 import { isHataTheme } from '@/theme/hata-theme.js';
 import { setHataLookThemeSource } from '@/utility/hata-look.js';
@@ -589,21 +591,26 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		watch([themeMoved, prefer.r.themes, lightTheme, darkTheme], () => {
 			convertDeviceThemes();
 		}, { immediate: true });
-		// 旗鯖fork(2026-12-20): Hataskey のテーマを出したあとに作ったアカウントは、registry の印を読んでから、引き継ぎの印だけを書く（引き継ぎの案内を出さない）
-		void refreshThemeMoved().then(() => markNewAccountMoved());
+		if (THEME_AUTO_MOVE_ENABLED) {
+			// 旗鯖fork(2026-12-20): 14.3 の自動統合有効時は、印の確認 → cloudReady → 新規アカウント判定 → サーバー既定取得 → 自動統合の順で実行する
+			void runStartupThemeFlow({ fetchInstanceMetaPromise, applyThemeNow, isSafeMode });
+		} else {
+			// 旗鯖fork(2026-12-20): Hataskey のテーマを出したあとに作ったアカウントは、registry の印を読んでから、引き継ぎの印だけを書く（引き継ぎの案内を出さない）
+			void refreshThemeMoved().then(() => markNewAccountMoved());
 
-		fetchInstanceMetaPromise.then(() => {
-			// 旗鯖fork(2026-12-19): 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）。
-			// 引き継ぐ前の人には、今までと同じ値（JSON.parse）を保存する。読めなければ保存しない（legacyServerDefaultTheme）
-			if (themeMoved.value) {
-				applyThemeNow(store.s.darkMode);
-				return;
-			}
-			const light = legacyServerDefaultTheme('light');
-			const dark = legacyServerDefaultTheme('dark');
-			if (prefer.s.lightTheme == null && light != null) prefer.commit('lightTheme', light);
-			if (prefer.s.darkTheme == null && dark != null) prefer.commit('darkTheme', dark);
-		});
+			fetchInstanceMetaPromise.then(() => {
+				// 旗鯖fork(2026-12-19): 引き継いだ人には保存せず、当てるときに Hataskey のテーマに変換する（effectiveTheme）。
+				// 引き継ぐ前の人には、今までと同じ値（JSON.parse）を保存する。読めなければ保存しない（legacyServerDefaultTheme）
+				if (themeMoved.value) {
+					applyThemeNow(store.s.darkMode);
+					return;
+				}
+				const light = legacyServerDefaultTheme('light');
+				const dark = legacyServerDefaultTheme('dark');
+				if (prefer.s.lightTheme == null && light != null) prefer.commit('lightTheme', light);
+				if (prefer.s.darkTheme == null && dark != null) prefer.commit('darkTheme', dark);
+			});
+		}
 	}
 
 	watch(prefer.r.overridedDeviceKind, (kind) => {

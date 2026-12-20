@@ -80,4 +80,5 @@ describe('起動のときに印を書く', () => {
 test('起動では、registry の印を読んでから書く', () => {
 	const boot = readFileSync(resolve(process.cwd(), 'src/boot/common.ts'), 'utf8');
 	expect(boot).toContain('void refreshThemeMoved().then(() => markNewAccountMoved());');
+	expect(boot).toContain('void runStartupThemeFlow({ fetchInstanceMetaPromise, applyThemeNow, isSafeMode });');
 });
