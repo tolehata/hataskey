@@ -320,9 +320,24 @@ function picksOf(scheme: Scheme): PickOption[] {
 	return options;
 }
 
+/** 候補に含まれる選択ならそのまま、消えていれば「これまでの配色」に戻す */
+function validPick(scheme: Scheme, pick: ThemePick): ThemePick {
+	return pick === 'current' || picksOf(scheme).some(o => o.pick === pick) ? pick : 'current';
+}
+
+// Hatask の配色を読み終えたあとで、下書きに残った Hatask の配色が候補から消えていたら既定の候補へ戻す
+watch([() => look.ready.value, hatask, () => steps.state.fix], () => {
+	if (!look.ready.value || done.value != null) return;
+	for (const scheme of ['light', 'dark'] as const) {
+		const next = validPick(scheme, steps.state[scheme]);
+		if (steps.state[scheme] !== next) steps.state[scheme] = next;
+	}
+});
+
 /** 引き継ぎに渡すテーマ。「これまでの配色」は変換する前の物 */
 function chosenOf(scheme: Scheme): Theme {
-	const pick = steps.state[scheme];
+	const raw = steps.state[scheme];
+	const pick = look.ready.value || look.error.value ? validPick(scheme, raw) : raw;
 	return pick === 'current' ? currentOf(scheme) : hataBuiltinTheme(pick);
 }
 

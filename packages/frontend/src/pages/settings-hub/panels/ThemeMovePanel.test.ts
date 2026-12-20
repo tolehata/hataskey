@@ -279,6 +279,57 @@ describe('テーマの引き継ぎ', () => {
 		expect($('[data-pick="rakugaki"]')!.getAttribute('aria-checked')).toBe('true');
 	});
 
+	test('下書きに残った Hatask の配色が候補から消えたときは「これまでの配色」に戻る', async () => {
+		window.localStorage.setItem('themeMoveDraft', JSON.stringify({
+			version: 1,
+			userId: 'u1',
+			step: 1,
+			max: 1,
+			light: 'sakura',
+			dark: 'current',
+			more: [],
+			fix: true,
+		}));
+		mocks.api.mockImplementation(async (endpoint: string, params: Record<string, unknown>) => {
+			if (endpoint === 'i/registry/get' && params.key === 'look') {
+				return { theme: 'mint', chosenAt: new Date().toISOString() };
+			}
+			return new Promise(() => undefined);
+		});
+		mocks.run.mockResolvedValueOnce({ count: 2, light: hataBuiltinTheme('sprout'), dark: hataBuiltinTheme('firefly') });
+		await mount();
+		expect(step()).toBe('light');
+		expect($('[data-pick="current"]')!.getAttribute('aria-checked')).toBe('true');
+		await goTo('ask');
+		await click('[data-move-confirm] input');
+		await click('[data-move-go]');
+		expect(mocks.run.mock.calls[0][0].light.id).toBe((await import('@@/themes/l-cherrypick.json5')).default.id);
+	});
+
+	test('下書きに残った Hatask の配色が今の Hatask の配色と同じなら維持する', async () => {
+		let resolveLook!: (v: unknown) => void;
+		window.localStorage.setItem('themeMoveDraft', JSON.stringify({
+			version: 1,
+			userId: 'u1',
+			step: 1,
+			max: 1,
+			light: 'sakura',
+			dark: 'current',
+			more: [],
+			fix: true,
+		}));
+		mocks.api.mockImplementation(async (endpoint: string, params: Record<string, unknown>) => {
+			if (endpoint === 'i/registry/get' && params.key === 'look') {
+				return await new Promise(resolve => { resolveLook = resolve; });
+			}
+			return new Promise(() => undefined);
+		});
+		await mount();
+		resolveLook({ theme: 'sakura', chosenAt: new Date().toISOString() });
+		await settle();
+		expect($('[data-pick="sakura"]')!.getAttribute('aria-checked')).toBe('true');
+	});
+
 	test('beforeunload from step 2', async () => {
 		const unload = () => {
 			const ev = new window.Event('beforeunload', { cancelable: true });
