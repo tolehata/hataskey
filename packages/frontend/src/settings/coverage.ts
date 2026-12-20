@@ -174,13 +174,14 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'hataGlassUiBubble': { by: 'bubble' },
 	'lang': { by: 'lang' },
 
-	// まだ新しい画面に無い設定
-	'colorScheme': { pending: 3 },
-	'customCss': { pending: 3 },
+	'customCss': { by: 'customCss' },
 	'noteCharmDisplay': { by: 'noteCharm' },
 	'hataNotificationView': { excluded: 'Filter of the notification page itself, not a setting' },
-	'hatadyTheme': { pending: 4 },
-	'hatadyLang': { pending: 4 },
+	// テーマを当てたときの控え。テーマの項目が書き、起動の最初（boot.js）が読む
+	'colorScheme': { excluded: 'Cache written by applying a theme' },
+	// Hatady の表示は Hatady の中で選び、サーバーの値（registry の hatady）が元。端末の値は最初の描画のちらつきを防ぐ控え
+	'hatadyTheme': { excluded: 'Cache of the Hatady display chosen in Hatady (registry)' },
+	'hatadyLang': { excluded: 'Old Hatady language kept only so it is not lost' },
 
 	// 設定画面に出さない物
 	'v': { excluded: 'Version and cache of the app' },

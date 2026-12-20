@@ -113,3 +113,16 @@ test('store.ts の端末の鍵を変える項目が、すべて定義にある',
 	const owners = Object.values(storeKeyOwners).flatMap(owner => 'by' in owner ? [owner.by] : []);
 	expect(owners.filter(key => !settingDefs.has(key))).toEqual([]);
 });
+
+test('移す予定の値が残っていない（段階 6 で、項目にするか理由を付けて除外した）', () => {
+	const pendingOf = (owners: Readonly<Record<string, object>>) => Object.entries(owners).filter(([, owner]) => 'pending' in owner).map(([key]) => key);
+	expect(Object.keys(pendingPrefKeys)).toEqual([]);
+	expect(pendingOf(accountKeyOwners)).toEqual([]);
+	expect(pendingOf(localKeyOwners)).toEqual([]);
+	expect(pendingOf(storeKeyOwners)).toEqual([]);
+});
+
+test('カスタム CSS は「外観 › 文字とアイコン」の項目で変える', () => {
+	expect(localKeyOwners.customCss).toEqual({ by: 'customCss' });
+	expect(settingDefs.get('customCss')?.page).toBe('look/text');
+});

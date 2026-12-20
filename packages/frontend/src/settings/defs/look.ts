@@ -298,6 +298,14 @@ const text: SettingDef[] = [
 		],
 		aliases: words(aliases.emojiStyle, i18n.ts.native, 'emoji style'),
 	}),
+	setting<string>({
+		// 以前の画面と同じ部品を板に入れる。注意とセーフモードの案内を出し、保存したら再読み込みを聞く（pages/settings/custom-css.vue）
+		key: 'customCss', page: 'look/text', label: i18n.ts.customCss, kind: 'nav',
+		store: local({ read: () => miLocalStorage.getItem('customCss') ?? '', write: css => miLocalStorage.setItem('customCss', css), initial: '' }),
+		after: ['reload'],
+		aliases: words(i18n.ts.customCss, 'custom css style stylesheet'),
+		panel: panel(() => import('@/pages/settings-hub/panels/CustomCssPanel.vue')),
+	}),
 ];
 // #endregion
 

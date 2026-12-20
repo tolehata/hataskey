@@ -90,7 +90,7 @@ describe('以前の道筋の表', () => {
 		['/settings/webhook/edit/9abc', '/settings/link/api?open=webhook'],
 		['/settings/webhook/new', '/settings/link/api?open=webhook'],
 		['/settings/deck', '/settings/ui/each?focusSetting=dkAlign'],
-		['/settings/custom-css', '/settings/look/text'],
+		['/settings/custom-css', '/settings/look/text?open=customCss'],
 		['/settings/profiles', '/settings/data/backup?open=profilesList'],
 		['/settings/accounts', '/settings/account/manage?open=accounts'],
 		['/settings/other', '/settings/account/manage'],

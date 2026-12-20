@@ -88,7 +88,7 @@ const LEGACY: Record<string, Target> = {
 	'webhook/edit/:webhookId': '/settings/link/api?open=webhook',
 	'webhook/new': '/settings/link/api?open=webhook',
 	'deck': '/settings/ui/each?focusSetting=dkAlign',
-	'custom-css': '/settings/look/text',
+	'custom-css': '/settings/look/text?open=customCss',
 	'profiles': '/settings/data/backup?open=profilesList',
 	'accounts': '/settings/account/manage?open=accounts',
 	'other': '/settings/account/manage',

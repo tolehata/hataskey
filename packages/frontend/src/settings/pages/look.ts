@@ -93,6 +93,10 @@ const text: SettingPage = {
 				{ key: 'avatarDeco', icon: 'ti ti-flower' },
 			],
 		}],
+	}, {
+		rows: [{
+			as: 'links', items: [{ key: 'customCss', icon: 'ti ti-code' }],
+		}],
 	}],
 };
 
