@@ -23,3 +23,10 @@ describe('Hataskey のロゴと名前の字', () => {
 		expect(pageSource).toMatch(/<HataAppLogo v-if="item\.app === 'hataskey'"/);
 	});
 });
+
+describe('検索の結果の場所', () => {
+	test('ページの名前の中の Hataskey・アプリの名前は、ロゴの字で出す', async () => {
+		const source = (await import('@/components/settings-hub/SetHitRow.vue?raw')).default;
+		expect(source).toMatch(/<HubBrandText :text="hit\.page\.label"\/>/);
+	});
+});

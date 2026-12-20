@@ -7,15 +7,16 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { hataAppNames } from '@/utility/hata-app-brand.js';
-import type { HataApp } from '@/utility/hata-app-brand.js';
+import { hataBrandNames } from '@/utility/hata-app-brand.js';
+import type { HataBrand } from '@/utility/hata-app-brand.js';
 
-const props = withDefaults(defineProps<{ app: HataApp; monochrome?: boolean; onDark?: boolean; inheritColor?: boolean }>(), {
+// アプリに加え、Hataskey（後ろ半分は既定の色 #c23a62 で、設定画面の HubAppName と同じ）と HATabo も出せる
+const props = withDefaults(defineProps<{ app: HataBrand; monochrome?: boolean; onDark?: boolean; inheritColor?: boolean }>(), {
 	monochrome: false,
 	onDark: false,
 	inheritColor: false,
 });
-const parts = computed(() => hataAppNames[props.app]);
+const parts = computed(() => hataBrandNames[props.app]);
 </script>
 
 <style lang="scss" module>

@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span :class="$style.icon"><i :class="hit.page.icon" aria-hidden="true"></i></span>
 		<span :class="$style.text">
 			<span :id="`${id}-name`" :class="$style.name">{{ hit.def.label }}</span>
-			<span :id="`${id}-place`" :class="$style.place">{{ hit.category.label }} › {{ hit.page.label }}{{ hit.ui == null ? '' : ` › ${uiName(hit.ui)}` }}</span>
+			<span :id="`${id}-place`" :class="$style.place">{{ hit.category.label }} › <HubBrandText :text="hit.page.label"/>{{ hit.ui == null ? '' : ` › ${uiName(hit.ui)}` }}</span>
 		</span>
 		<span v-if="valueName != null" :class="$style.value">{{ valueName }}</span>
 	</button>
@@ -37,6 +37,7 @@ import type { SettingHit } from '@/settings/search.js';
 import type { SettingDef } from '@/settings/types.js';
 import { canChangeSetting, uiName } from '@/settings/catalog.js';
 import { settingChangerKey } from '@/settings/change.js';
+import HubBrandText from './HubBrandText.vue';
 
 const props = defineProps<{
 	hit: SettingHit;

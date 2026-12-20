@@ -7,8 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <header :class="[$style.root, bare && $style.bare]">
 	<div :class="$style.title">
-		<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
-		<h1 :class="$style.name" tabindex="-1">{{ label }}<span :class="$style.unseen"> {{ page.label }}</span></h1>
+		<!-- アプリのページは、アプリのロゴと名前の字を見出しにする。Hataskey のタブはカテゴリーの見出しのまま（タブにロゴがある） -->
+		<template v-if="app != null">
+			<HataAppLogo :app="app" :size="52"/>
+			<h1 :class="[$style.name, $style.appName]" tabindex="-1"><span :class="$style.unseen">{{ `${label} ` }}</span><HubAppName :app="app"/></h1>
+		</template>
+		<template v-else>
+			<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
+			<h1 :class="$style.name" tabindex="-1">{{ label }}<span :class="$style.unseen"> {{ page.label }}</span></h1>
+		</template>
 	</div>
 	<!-- ミュートした人のリアクションを隠す設定をほかの画面で変えたら、リアクションの並びが通信を始める前に、見本を枠ごと作り直す（sample-notes.ts） -->
 	<SceneFrame v-if="scene != null && active" :key="`${page.path}:${hideMutedReactionsLocal}`" :scene="scene" :from="from" @failed="fail"/>
@@ -16,13 +23,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
+import { computed, inject, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { scenes } from './scenes/index.js';
 import SceneFrame from './scenes/SceneFrame.vue';
 import type { SettingScene } from './scenes/index.js';
 import type { SettingPage } from '@/settings/catalog.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { hideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
+import HataAppLogo from '@/components/HataAppLogo.vue';
+import HubAppName from '@/components/settings-hub/HubAppName.vue';
 
 const props = defineProps<{
 	icon: string;
@@ -32,6 +41,7 @@ const props = defineProps<{
 	from: 'next' | 'prev' | 'below';
 }>();
 
+const app = computed(() => props.page.app == null || props.page.app === 'hataskey' ? null : props.page.app);
 const scene = shallowRef<SettingScene | null>(null);
 /** 見本が無いか、出せなかった */
 const bare = ref(false);
@@ -125,6 +135,12 @@ onDeactivated(() => {
 	}
 }
 
+.appName {
+	// アプリの名前の字（HubAppName が 1.06 倍にする）を、カテゴリーの名前より大きく（モックの 1.6 倍）
+	font-size: 38px;
+	font-weight: 400;
+}
+
 .unseen {
 	@include hub.unseen;
 }
@@ -137,6 +153,10 @@ onDeactivated(() => {
 
 	.name {
 		font-size: 21px;
+	}
+
+	.appName {
+		font-size: 32px;
 	}
 }
 
