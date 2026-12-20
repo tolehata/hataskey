@@ -19,45 +19,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
 		</div>
 	</div>
-	<!-- テーマの統合。引き継ぐまで出し、消せない（小さくはできる） -->
-	<section v-if="themeNotice" :class="$style.theme" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
-		<div :class="$style.themeHead">
-			<span :class="$style.themeIcon" data-notice-icon><i class="ti ti-calendar-event" aria-hidden="true"></i></span>
-			<div :class="$style.themeText">
-				<h2 :id="themeNoticeId">{{ moveCopy.noticeTitle }}</h2>
-				<p>{{ moveCopy.noticeText.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</p>
+	<!-- テーマの統合（引き継ぐまで）・簡易トグル・最近使用した設定。
+	     広い形では、テーマの統合と簡易トグルを左右に 1 行で並べ（統合後は簡易トグルを左右いっぱい）、最近使用した設定はその下に置く。
+	     スマホの形では、テーマの統合・最近使用した設定・簡易トグルの順に 1 列で積む -->
+	<div :class="[$style.tools, themeNotice && $style.withTheme]">
+		<section v-if="themeNotice" :class="$style.theme" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
+			<div :class="$style.themeHead">
+				<span :class="$style.themeIcon" data-notice-icon><i class="ti ti-calendar-event" aria-hidden="true"></i></span>
+				<div :class="$style.themeText">
+					<h2 :id="themeNoticeId">{{ moveCopy.noticeTitle }}</h2>
+					<p>{{ moveCopy.noticeText.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</p>
+				</div>
+				<button
+					type="button"
+					class="_button"
+					:class="$style.fold"
+					:aria-expanded="!themeNoticeFolded"
+					:aria-controls="themeNoticeBodyId"
+					:aria-label="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
+					:title="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
+					data-notice-fold
+					@click="toggleThemeNotice"
+				><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
 			</div>
-			<button
-				type="button"
-				class="_button"
-				:class="$style.fold"
-				:aria-expanded="!themeNoticeFolded"
-				:aria-controls="themeNoticeBodyId"
-				:aria-label="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
-				:title="themeNoticeFolded ? moveCopy.unfold : moveCopy.fold"
-				data-notice-fold
-				@click="toggleThemeNotice"
-			><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
-		</div>
-		<div v-if="!themeNoticeFolded" :id="themeNoticeBodyId" :class="$style.themeBody">
-			<div :class="$style.compare" data-move-compare>
-				<section v-for="plan in THEME_MOVE_PLANS" :key="plan.title" :class="$style.plan">
-					<h3>{{ plan.title }}</h3>
-					<ul>
-						<li v-for="row in plan.rows" :key="row.label" :data-kept="row.kept">
-							<i :class="row.kept ? 'ti ti-check' : 'ti ti-x'" aria-hidden="true"></i><span>{{ row.label }}</span><span :class="$style.unseen"> {{ row.kept ? moveCopy.kept : moveCopy.notKept }}</span>
-						</li>
-					</ul>
-				</section>
+			<div v-if="!themeNoticeFolded" :id="themeNoticeBodyId" :class="$style.themeBody">
+				<div :class="$style.compare" data-move-compare>
+					<section v-for="plan in THEME_MOVE_PLANS" :key="plan.title" :class="$style.plan">
+						<h3>{{ plan.title }}</h3>
+						<ul>
+							<li v-for="row in plan.rows" :key="row.label" :data-kept="row.kept">
+								<i :class="row.kept ? 'ti ti-check' : 'ti ti-x'" aria-hidden="true"></i><span>{{ row.label }}</span><span :class="$style.unseen"> {{ row.kept ? moveCopy.kept : moveCopy.notKept }}</span>
+							</li>
+						</ul>
+					</section>
+				</div>
+				<button type="button" class="_button" :class="$style.begin" data-move-begin @click="emit('go', hubPath('look', 'theme', 'themeMove'))">
+					{{ moveCopy.begin }}<i class="ti ti-arrow-right" aria-hidden="true"></i>
+				</button>
 			</div>
-			<button type="button" class="_button" :class="$style.begin" data-move-begin @click="emit('go', hubPath('look', 'theme', 'themeMove'))">
-				{{ moveCopy.begin }}<i class="ti ti-arrow-right" aria-hidden="true"></i>
-			</button>
-		</div>
-	</section>
-	<!-- 簡易トグルと最近使用した設定（設計書 7）。広い形では横に並べる -->
-	<div :class="$style.tools">
-		<HubQuick short/>
+		</section>
+		<HubQuick :class="$style.quick" short :wide="!themeNotice"/>
 		<HubRecent :class="$style.recent" home @select="def => emit('select', def)"/>
 	</div>
 	<div :class="$style.categories">
@@ -154,19 +155,28 @@ function skipAutoBackup(): void {
 
 .tools {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: minmax(0, 1fr);
 	align-items: start;
 	gap: 14px;
 	margin-top: 14px;
 
 	@include hub.phone {
-		grid-template-columns: minmax(0, 1fr);
 		gap: 10px;
 	}
 }
 
-// スマホの形では、最近使用した設定を簡易トグルより先に置く
+.withTheme {
+	@include hub.wide {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+// 広い形では最近使用した設定を下の行に全幅で置き、スマホの形ではテーマの統合・最近使用した設定・簡易トグルの順に積む
 .recent {
+	@include hub.wide {
+		grid-column: 1 / -1;
+	}
+
 	@include hub.phone {
 		order: -1;
 	}
@@ -240,13 +250,13 @@ function skipAutoBackup(): void {
 .theme {
 	box-sizing: border-box;
 	width: 100%;
-	margin-top: 12px;
-	padding: 16px 18px;
+	padding: 14px 16px;
 	border: 2px solid var(--hl-accent);
 	border-radius: 22px;
 	background: var(--hl-panel);
 
 	@include hub.phone {
+		order: -2;
 		padding: 14px;
 	}
 }
@@ -254,29 +264,24 @@ function skipAutoBackup(): void {
 .themeHead {
 	display: flex;
 	align-items: center;
-	gap: 14px;
-
-	@include hub.phone {
-		gap: 11px;
-	}
+	gap: 11px;
 }
 
 .themeIcon {
 	flex: none;
 	display: grid;
 	place-items: center;
-	width: 44px;
-	height: 44px;
-	border-radius: 14px;
+	width: 40px;
+	height: 40px;
+	border-radius: 13px;
 	background: var(--hl-accent-fill);
 	color: var(--hl-on-accent);
-	font-size: 25px;
+	font-size: 22px;
 
 	@include hub.phone {
 		width: 38px;
 		height: 38px;
 		border-radius: 12px;
-		font-size: 22px;
 	}
 }
 
@@ -288,7 +293,7 @@ function skipAutoBackup(): void {
 
 	> h2 {
 		margin: 0;
-		font-size: 17.5px;
+		font-size: 16px;
 		font-weight: 800;
 		line-height: 1.45;
 		text-wrap: balance;
@@ -301,7 +306,7 @@ function skipAutoBackup(): void {
 	> p {
 		margin: 2px 0 0;
 		color: var(--hl-sub);
-		font-size: 13px;
+		font-size: 12.5px;
 		line-height: 1.6;
 		text-wrap: pretty;
 
@@ -340,14 +345,14 @@ function skipAutoBackup(): void {
 
 .themeBody {
 	display: grid;
-	gap: 14px;
-	margin-top: 14px;
+	gap: 12px;
+	margin-top: 12px;
 }
 
 .compare {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px;
+	gap: 10px;
 
 	@include hub.phone {
 		gap: 8px;
@@ -355,38 +360,29 @@ function skipAutoBackup(): void {
 }
 
 .plan {
-	padding: 13px 16px;
+	padding: 11px 12px;
 	border-radius: 16px;
 	background: var(--hl-bg);
 
-	@include hub.phone {
-		padding: 11px 12px;
-	}
-
 	h3 {
-		margin: 0 0 8px;
-		font-size: 13.5px;
+		margin: 0 0 7px;
+		font-size: 13px;
 		font-weight: 800;
 	}
 
 	ul {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 11px;
+		display: grid;
+		gap: 4px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
-
-		@include hub.phone {
-			display: grid;
-		}
 	}
 
 	li {
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		font-size: 12.5px;
+		font-size: 12px;
 		font-weight: 600;
 
 		> i {
@@ -416,8 +412,9 @@ function skipAutoBackup(): void {
 	justify-content: center;
 	justify-self: center;
 	gap: 8px;
-	min-width: 240px;
-	min-height: 46px;
+	min-width: min(220px, 100%);
+	max-width: 100%;
+	min-height: 44px;
 	padding: 0 22px;
 	border-radius: 23px;
 	background: var(--hl-accent-fill);

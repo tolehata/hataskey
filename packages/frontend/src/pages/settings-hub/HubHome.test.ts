@@ -48,7 +48,7 @@ vi.mock('./HubRecent.vue', async () => {
 });
 vi.mock('./HubQuick.vue', async () => {
 	const { h } = await import('vue');
-	return { default: { props: { short: Boolean }, render(this: { short?: boolean }) { return h('section', { 'data-hub-quick': '', 'data-short': String(this.short === true) }); } } };
+	return { default: { props: { short: Boolean, wide: Boolean }, render(this: { short?: boolean; wide?: boolean }) { return h('section', { 'data-hub-quick': '', 'data-short': String(this.short === true), 'data-wide': String(this.wide === true) }); } } };
 });
 vi.mock('./hub-route.js', () => ({ hubPath: (...parts: string[]) => parts.join('/') }));
 
@@ -185,4 +185,18 @@ test('recent settings sit beside the quick toggles and open the item', () => {
 	expect(recent.parentElement).toBe(root.querySelector('[data-hub-quick]')!.parentElement);
 	recent.click();
 	expect(onSelect.mock.calls).toEqual([[{ key: 'imgNewTab' }]]);
+});
+
+test('theme notice sits beside the quick toggles, and quick toggles fill the row once moved', async () => {
+	const me = { email: 'a@example.test', emailVerified: true };
+	const { root } = mount(me, true, 'on', false);
+	const theme = root.querySelector<HTMLElement>('[data-hub-notice="theme"]')!;
+	const quick = root.querySelector<HTMLElement>('[data-hub-quick]')!;
+	expect(theme.parentElement).toBe(quick.parentElement);
+	expect(quick.dataset.wide).toBe('false');
+	state.moved.value = true;
+	await nextTick();
+	expect(root.querySelector('[data-hub-notice="theme"]')).toBeNull();
+	expect(quick.dataset.wide).toBe('true');
+	expect(mount(null, true, 'on', false).root.querySelector<HTMLElement>('[data-hub-quick]')!.dataset.wide).toBe('true');
 });
