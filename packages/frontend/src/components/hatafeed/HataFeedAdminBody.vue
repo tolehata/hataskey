@@ -18,13 +18,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button type="button" class="hfl-press" :class="$style.open" :aria-label="bodyCopyX.openNumber({ number: admin.issue.number })" :title="bodyCopy.openIssueScreen" @click="emit('openIssue', admin.issue.id)"><HataFeedIcon name="external" :size="16" :stroke="2"/></button>
 			</template>
 		</div>
-		<h2 :class="$style.title"><template v-if="!phone"><span :class="$style.no">#{{ admin.issue.number }}</span>{{ ' ' }}</template>{{ admin.issue.title }}</h2>
+		<h2 class="_selectable" :class="$style.title"><template v-if="!phone"><span :class="$style.no">#{{ admin.issue.number }}</span>{{ ' ' }}</template>{{ admin.issue.title }}</h2>
 		<div :class="$style.byline"><HfAvatar :user="admin.issue.createdBy" :size="22"/><b v-if="admin.issue.createdBy"><MkUserName :user="admin.issue.createdBy"/></b><MkTime :time="admin.issue.createdAt" mode="relative"/><template v-if="!phone"><span aria-hidden="true">・</span><span>{{ bodyCopyX.likes({ agreementsCount: admin.issue.agreementsCount }) }}</span></template><span aria-hidden="true">・</span><span>{{ bodyCopyX.comments({ commentsCount: admin.issue.commentsCount }) }}</span></div>
 	</div>
 	<div :class="[$style.scroll, phone ? undefined : 'hfl-scroll']">
-		<div v-if="admin.issue.description" :class="$style.text"><Mfm :text="linkifyRefs(admin.issue.description)"/></div>
+		<div v-if="admin.issue.description" class="_selectable" :class="$style.text"><Mfm :text="linkifyRefs(admin.issue.description)"/></div>
 		<MkMediaList v-if="admin.issue.files?.length" :mediaList="admin.issue.files"/>
-		<pre v-if="admin.issue.code" :class="$style.code" tabindex="0">{{ admin.issue.code }}</pre>
+		<pre v-if="admin.issue.code" class="_selectable" :class="$style.code" tabindex="0">{{ admin.issue.code }}</pre>
 		<h3 v-if="!phone" :class="$style.sectionTitle">{{ bodyCopy.recentComments }}</h3>
 		<div v-if="!admin.recentComments.length && !phone" :class="$style.noComments">{{ bodyCopy.noCommentsYet }}</div>
 		<div v-if="admin.recentComments.length" :class="$style.comments">
@@ -37,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template v-if="!phone"><span v-if="comment.mark === 'important'" :class="[$style.mark, $style.markStrong]">{{ bodyCopy.important }}</span><span v-else-if="comment.mark === 'question'" :class="$style.mark">{{ bodyCopy.question }}</span></template>
 						<MkTime :time="comment.createdAt" mode="relative"/>
 					</div>
-					<div :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)"/></div>
+					<div class="_selectable" :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)"/></div>
 					<MkMediaList v-if="comment.files?.length" :mediaList="comment.files"/>
 				</div>
 				<div role="group" :aria-label="bodyCopy.marks" :class="$style.marks">
@@ -107,7 +107,7 @@ function linkifyRefs(text: string): string { return text.replace(/#(\d+)/gu, `[#
 
 .open { flex: none; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-sub); cursor: pointer; }
 
-.title { margin: 0; font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; }
+.title { margin: 0; font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .body[data-phone='true'] .title { font-size: 18px; }
 
@@ -125,11 +125,11 @@ function linkifyRefs(text: string): string { return text.replace(/#(\d+)/gu, `[#
 
 .body[data-phone='true'] > .scroll { flex: none; padding: 0; gap: 10px; }
 
-.text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.9; color: var(--hl-sub); }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.9; color: var(--hl-sub); user-select: text; -webkit-user-select: text; }
 
 .body[data-phone='true'] .text { line-height: 1.85; }
 
-.code { max-height: 240px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 12px; background: var(--hl-panel2); color: var(--hl-sub); font-family: Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; }
+.code { max-height: 240px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 12px; background: var(--hl-panel2); color: var(--hl-sub); font-family: Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; user-select: text; -webkit-user-select: text; }
 
 .sectionTitle { margin: 6px 0 0; font-size: 13px; color: var(--hl-muted); }
 
@@ -149,7 +149,7 @@ function linkifyRefs(text: string): string { return text.replace(/#(\d+)/gu, `[#
 
 .commentHead b { color: var(--hl-text); }
 
-.commentText { font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.commentText { font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .role, .mark { padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; }
 

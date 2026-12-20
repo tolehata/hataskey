@@ -98,6 +98,20 @@ export function useHataFeedIssue(issueId: Readonly<Ref<string | null>>, options:
 		}
 	}
 
+	function copyBody(): Promise<void> {
+		return copyText(issue.value?.description, copy.body);
+	}
+
+	function copyTitleAndBody(label: string): Promise<void> {
+		const title = issue.value?.title ?? '';
+		const body = issue.value?.description ?? '';
+		return copyText(title && body ? `${title}\n\n${body}` : (title || body), label);
+	}
+
+	function copyComment(comment: HataFeedIssueComment): Promise<void> {
+		return copyText(comment.text ?? '', copy.comment);
+	}
+
 	async function toggleAgree(): Promise<void> {
 		if (!issue.value) return;
 		const result = await misskeyApi('hata/feedback/agree', { issueId: issue.value.id });
@@ -170,7 +184,7 @@ export function useHataFeedIssue(issueId: Readonly<Ref<string | null>>, options:
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- メニューの項目はユニオンが大きい
 		const items: any[] = [
 			{ text: copy.reply, icon: 'ti ti-arrow-back-up', action: () => startReply(comment) },
-			{ text: copy.copyContent, icon: 'ti ti-copy', action: () => { void copyText(comment.text ?? '', copy.copyContent); } },
+			{ text: copy.copyContent, icon: 'ti ti-copy', action: () => { void copyComment(comment); } },
 		];
 		if (canManageComment(comment)) {
 			items.push({ type: 'divider' });
@@ -261,7 +275,7 @@ export function useHataFeedIssue(issueId: Readonly<Ref<string | null>>, options:
 
 	return {
 		loading, loadError, issue, canManage, canAssign, moderators, participants, comments, draft, files, replyTarget, sending, flashCommentId,
-		load, isModeratorUser, linkifyRefs, copyText, toggleAgree, attachFiles, removeFile, insertEmoji, send, startReply, cancelReply,
+		load, isModeratorUser, linkifyRefs, copyText, copyBody, copyTitleAndBody, toggleAgree, attachFiles, removeFile, insertEmoji, send, startReply, cancelReply,
 		openCommentMenu, react, openReactionPicker, changeStatus, changePriority, togglePin, toggleClose, grant, remove, flash,
 	};
 }

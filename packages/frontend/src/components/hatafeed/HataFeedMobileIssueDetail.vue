@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template v-else>
 	<div ref="scroller" :class="$style.body" :aria-busy="loading">
 		<span :class="$style.chips"><HataFeedStatusPill :status="issue.status" big/><span :class="$style.chip">{{ categoryLabel[issue.category] }}</span><span v-if="issue.pinned" :class="$style.chip"><HataFeedIcon name="pin" :size="12" :stroke="2"/>{{ mDetailCopy.pinned }}</span></span>
-		<h3 :class="$style.title">{{ issue.title }}</h3>
+		<h3 class="_selectable" :class="$style.title">{{ issue.title }}</h3>
 		<span :class="$style.byline">
 			<HfAvatar :user="issue.createdBy" :size="24"/>
 			<span><b v-if="issue.createdBy"><MkUserName :user="issue.createdBy"/></b> ・ <MkTime :time="issue.createdAt" mode="relative"/></span>
@@ -20,9 +20,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-if="moderators.length" class="hfl-ell"><MkUserName :user="moderators[0]"/><template v-if="moderators.length > 1">{{ ' ' + mDetailCopyX.moreModerators({ p: moderators.length - 1 }) }}</template></span><span v-else>{{ copy.unassigned }}</span>
 		</span>
 		<HataFeedSteps :status="issue.status" :class="$style.steps"/>
-		<div v-if="issue.description" :class="$style.text"><Mfm :text="linkifyRefs(issue.description)"/></div>
+		<div v-if="issue.description" class="_selectable" :class="$style.text"><Mfm :text="linkifyRefs(issue.description)"/></div>
 		<MkMediaList v-if="issue.files?.length" :mediaList="issue.files"/>
-		<div v-if="issue.code" :class="$style.code"><div :class="$style.codeHead"><span><HataFeedIcon name="code" :size="15" :stroke="2"/>{{ copy.submittedCode }}</span><button type="button" class="hfl-press" :class="$style.codeCopy" @click="copyText(issue.code, copy.code)"><HataFeedIcon name="copy" :size="13" :stroke="2"/>{{ copy.copy }}</button></div><pre><code>{{ issue.code }}</code></pre></div>
+		<div v-if="issue.code" :class="$style.code"><div :class="$style.codeHead"><span><HataFeedIcon name="code" :size="15" :stroke="2"/>{{ copy.submittedCode }}</span><button type="button" class="hfl-press" :class="$style.codeCopy" @click="copyText(issue.code, copy.code)"><HataFeedIcon name="copy" :size="13" :stroke="2"/>{{ copy.copy }}</button></div><pre class="_selectable"><code>{{ issue.code }}</code></pre></div>
 		<button type="button" class="hfl-press" :class="$style.like" :aria-pressed="issue.isAgreed" :data-on="issue.isAgreed" @click="toggleAgree"><svg width="18" height="18" viewBox="0 0 24 24" :fill="issue.isAgreed ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="HATAFEED_ICONS.heart"/></svg>{{ mDetailCopy.like }}<span :class="$style.number">{{ issue.agreementsCount }}</span></button>
 
 		<div :class="$style.comments">
@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button type="button" class="hfl-press" :class="$style.mini" :aria-label="mDetailCopy.commentActions" @click="openCommentMenu(comment, $event)"><HataFeedIcon name="dots" :size="16" :stroke="2.4"/></button>
 					</div>
 					<button v-if="comment.replyTo" type="button" class="hfl-press" :class="$style.reply" @click="goReply(comment.replyTo.id)"><HataFeedIcon name="replyArrow" :size="12" :stroke="2"/><b><MkUserName :user="comment.replyTo.user"/></b><span class="hfl-ell">{{ comment.replyTo.text }}</span></button>
-					<div :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)" :author="comment.user"/></div>
+					<div class="_selectable" :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)" :author="comment.user"/></div>
 					<MkMediaList v-if="comment.files?.length" :mediaList="comment.files"/>
 					<div :class="$style.reactions">
 						<button v-for="(count, emoji) in comment.reactions" :key="emoji" type="button" class="hfl-press" :class="$style.reaction" :aria-pressed="comment.myReaction === String(emoji)" :data-on="comment.myReaction === String(emoji)" :aria-label="mDetailCopyX.reactionCount({ emoji, count })" @click="react(comment, String(emoji))"><MkReactionIcon :reaction="String(emoji)"/><span :class="$style.number">{{ count }}</span></button>
@@ -57,7 +57,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.composer" :data-focus="focused">
 			<div v-if="replyTarget" :class="$style.replyBar"><HataFeedIcon name="replyArrow" :size="13" :stroke="2"/><I18n :src="mDetailCopy.replyingTo" tag="span" :class="$style.grow"><template #user><b><MkUserName :user="replyTarget.user as never"/></b></template></I18n><button type="button" class="hfl-press" :class="$style.mini" :aria-label="mDetailCopy.cancelReply" @click="cancelReply"><HataFeedIcon name="x" :size="14" :stroke="2"/></button></div>
 			<div v-if="files.length" :class="$style.files"><span v-for="(file, index) in files" :key="file.id" :class="$style.file"><img v-if="file.thumbnailUrl" :src="file.thumbnailUrl" alt=""><HataFeedIcon v-else name="image" :size="20" :stroke="1.6"/><button type="button" :aria-label="mDetailCopyX.removeImage({ p: index + 1 })" @click="removeFile(file.id)"><HataFeedIcon name="x" :size="12" :stroke="2.6"/></button></span></div>
-			<div v-if="preview" :class="$style.preview" aria-live="polite"><Mfm v-if="draft.trim()" :text="linkifyRefs(draft)"/><span v-else>{{ mDetailCopy.preview }}</span></div>
+			<div v-if="preview" class="_selectable" :class="$style.preview" aria-live="polite"><Mfm v-if="draft.trim()" :text="linkifyRefs(draft)"/><span v-else>{{ mDetailCopy.preview }}</span></div>
 			<label :class="$style.inputWrap"><span :class="$style.sr">{{ mDetailCopy.writeComment }}</span><textarea ref="textarea" v-model="draft" rows="2" :placeholder="replyTarget ? mDetailCopyX.replyTo({ p: hfPlainName(replyTarget.user) }) : mDetailCopy.writeComment" @focus="focused = true" @blur="focused = false"></textarea></label>
 			<div :class="$style.tools">
 				<button type="button" class="hfl-press" :class="$style.tool" :aria-label="mDetailCopy.insertEmoji" @click="insertEmoji($event, textarea)"><HataFeedIcon name="smile" :size="21" :stroke="1.9"/></button>
@@ -103,7 +103,7 @@ const preview = ref(false);
 
 const {
 	loading, loadError, issue, canManage, canAssign, moderators, comments, draft, files, replyTarget, sending, flashCommentId,
-	load, isModeratorUser, linkifyRefs, copyText, toggleAgree, attachFiles, removeFile, insertEmoji, send: sendComment, startReply: beginReply, cancelReply,
+	load, isModeratorUser, linkifyRefs, copyText, copyBody, toggleAgree, attachFiles, removeFile, insertEmoji, send: sendComment, startReply: beginReply, cancelReply,
 	openCommentMenu, react, openReactionPicker, changeStatus, changePriority, togglePin, toggleClose, grant, flash,
 } = useHataFeedIssue(toRef(props, 'issueId'), { onChanged: () => emit('changed'), onDeleted: () => emit('deleted') });
 
@@ -136,11 +136,14 @@ async function send(): Promise<void> {
 	scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: 'smooth' });
 }
 
-/** 右上の「…」。題名のコピーと、モデレーターの操作（キャンバスのスマホには操作の枠が無いのでここにまとめる） */
+/** 右上の「…」。題名・本文のコピーと、モデレーターの操作（キャンバスのスマホには操作の枠が無いのでここにまとめる） */
 function openMenu(event: MouseEvent): void {
 	if (!issue.value) return;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- メニューの項目はユニオンが大きい
 	const items: any[] = [{ text: copy.copyTitle, icon: 'ti ti-copy', action: () => { void copyText(issue.value?.title, copy.title); } }];
+	if (issue.value.description) {
+		items.push({ text: copy.copyBody, icon: 'ti ti-copy', action: () => { void copyBody(); } });
+	}
 	if (canManage.value) {
 		items.push(
 			{ type: 'divider' },
@@ -179,7 +182,7 @@ defineExpose({ reload: load, openMenu });
 
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border: 1px solid var(--hl-line2); border-radius: 999px; font-size: 12px; color: var(--hl-sub); }
 
-.title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .byline { min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--hl-muted); }
 
@@ -189,7 +192,7 @@ defineExpose({ reload: load, openMenu });
 
 .steps { padding: 12px 4px 10px; border: 1px solid var(--hl-line); background: var(--hl-panel); }
 
-.text { font-size: 15px; line-height: 1.85; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+.text { font-size: 15px; line-height: 1.85; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .code { overflow: hidden; border: 1px solid var(--hl-line); border-radius: 14px; background: var(--hl-panel); }
 
@@ -199,7 +202,7 @@ defineExpose({ reload: load, openMenu });
 
 .codeCopy { height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 4px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 12px; cursor: pointer; }
 
-.code > pre { margin: 0; padding: 10px 12px 12px; overflow: auto; font-size: 12px; line-height: 1.6; }
+.code > pre { margin: 0; padding: 10px 12px 12px; overflow: auto; font-size: 12px; line-height: 1.6; user-select: text; -webkit-user-select: text; }
 
 .like {
 	align-self: flex-start;
@@ -248,7 +251,7 @@ defineExpose({ reload: load, openMenu });
 
 .reply > b { color: var(--hl-sub); }
 
-.commentText { font-size: 14px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+.commentText { font-size: 14px; line-height: 1.8; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .reactions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
@@ -282,7 +285,7 @@ defineExpose({ reload: load, openMenu });
 
 .file > button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--hl-text); color: var(--hl-bg); cursor: pointer; }
 
-.preview { max-height: min(140px, 20vh); overflow-y: auto; scrollbar-width: thin; margin: 10px 12px 0; padding: 8px 12px; border-radius: 12px; background: var(--hl-panel2); font-size: 14px; line-height: 1.7; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview { max-height: min(140px, 20vh); overflow-y: auto; scrollbar-width: thin; margin: 10px 12px 0; padding: 8px 12px; border-radius: 12px; background: var(--hl-panel2); font-size: 14px; line-height: 1.7; color: var(--hl-sub); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .preview > span { color: var(--hl-muted); }
 

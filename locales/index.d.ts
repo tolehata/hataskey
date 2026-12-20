@@ -45848,6 +45848,18 @@ export interface Locale extends ILocale {
                  */
                 "description": string;
                 /**
+                 * 本文をコピー
+                 */
+                "copyBody": string;
+                /**
+                 * 本文
+                 */
+                "body": string;
+                /**
+                 * コメント
+                 */
+                "comment": string;
+                /**
                  * 提出されたコード
                  */
                 "submittedCode": string;
@@ -49559,6 +49571,14 @@ export interface Locale extends ILocale {
                  * 題名をコピー
                  */
                 "copyTitle": string;
+                /**
+                 * 題名と本文をコピー
+                 */
+                "copyTitleAndBody": string;
+                /**
+                 * 題名と本文
+                 */
+                "titleAndBody": string;
                 /**
                  * 全画面で表示
                  */

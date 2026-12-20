@@ -24,7 +24,8 @@ const emojiPickers = vi.hoisted(() => ({ showReactionPicker: vi.fn(), showEmojiP
 vi.mock('@/utility/hatagoes-emoji-pickers.js', () => ({ useHataGoesEmojiPickers: () => emojiPickers }));
 const menu = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock('@/utility/hatagoes-popup.js', () => ({ useHataGoesPopupMenu: () => menu.open }));
-vi.mock('@/utility/hatafeed-ui.js', () => ({ hataFeedNotify: vi.fn() }));
+const notify = vi.hoisted(() => vi.fn());
+vi.mock('@/utility/hatafeed-ui.js', () => ({ hataFeedNotify: notify }));
 vi.mock('@/components/MkMediaList.vue', async () => { const { defineComponent: define, h: hh } = await import('vue'); return { default: define({ props: ['mediaList'], setup: () => () => hh('div', { 'data-media': '' }) }) }; });
 vi.mock('@/components/MkReactionIcon.vue', async () => { const { defineComponent: define, h: hh } = await import('vue'); return { default: define({ props: ['reaction'], setup: props => () => hh('i', { 'data-reaction': props.reaction }) }) }; });
 vi.mock('@/components/HfAvatar.vue', async () => { const { defineComponent: define, h: hh } = await import('vue'); return { default: define({ props: ['user', 'size'], setup: () => () => hh('span', { 'data-avatar': '' }) }) }; });
@@ -50,7 +51,7 @@ function respond(handlers: Record<string, (params: Record<string, unknown>) => u
 }
 
 let cleanup: (() => void) | undefined;
-afterEach(() => { cleanup?.(); cleanup = undefined; api.call.mockReset(); window.document.body.innerHTML = ''; });
+afterEach(() => { cleanup?.(); cleanup = undefined; api.call.mockReset(); menu.open.mockReset(); notify.mockReset(); window.document.body.innerHTML = ''; });
 
 async function flush() { for (let i = 0; i < 10; i++) { await Promise.resolve(); await nextTick(); } }
 
@@ -238,5 +239,42 @@ describe('HataFeed issues (new design)', () => {
 		const { target } = await mount();
 		const detail = target.querySelector<HTMLElement>('section[aria-label="イシューの詳細"]')!;
 		expect(detail.textContent).toContain('unavailableTitle');
+	});
+
+	test('詳細：右上のコピーメニューから題名・本文・両方をコピーでき、本文・コメントのテキスト選択とコメントメニューのコピーもできる', async () => {
+		const writeText = vi.fn(async () => {});
+		Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText } });
+		respond();
+		const { target } = await mount();
+		const detail = target.querySelector<HTMLElement>('section[aria-label="イシューの詳細"]')!;
+		// タイトル・本文・コメント本文はテキスト選択コピー可能
+		expect(detail.querySelector('h3')?.classList.contains('_selectable')).toBe(true);
+		expect([...detail.querySelectorAll('._selectable')].map(el => el.textContent)).toEqual(
+			expect.arrayContaining(['題名148', '本文 [#147](https://example.invalid/hatafeed/n/147) も', 'コメント1']),
+		);
+		expect(detail.querySelector('button[aria-label="copyBody"]')).toBeNull();
+		// 右上のコピーボタンのメニューから題名・本文・両方をコピーできる
+		detail.querySelector<HTMLButtonElement>('button[aria-label="copy"]')!.click();
+		const issueItems = menu.open.mock.calls[0][0] as { text?: string; action?: () => void }[];
+		expect(issueItems.map(item => item.text)).toEqual(['題名をコピー', 'copyBody', '題名と本文をコピー']);
+		issueItems[0].action!();
+		await flush();
+		expect(writeText).toHaveBeenLastCalledWith('題名148');
+		expect(notify).toHaveBeenLastCalledWith('copied:{"label":"title"}');
+		issueItems[1].action!();
+		await flush();
+		expect(writeText).toHaveBeenLastCalledWith('本文 #147 も');
+		expect(notify).toHaveBeenLastCalledWith('copied:{"label":"body"}');
+		issueItems[2].action!();
+		await flush();
+		expect(writeText).toHaveBeenLastCalledWith('題名148\n\n本文 #147 も');
+		expect(notify).toHaveBeenLastCalledWith('copied:{"label":"題名と本文"}');
+		// コメントの「…」メニューからコメント本文をコピーできる
+		detail.querySelector<HTMLButtonElement>('button[aria-label="コメントの操作"]')!.click();
+		const commentItems = menu.open.mock.calls[1][0] as { text?: string; action?: () => void }[];
+		commentItems.find(item => item.text === 'copyContent')!.action!();
+		await flush();
+		expect(writeText).toHaveBeenLastCalledWith('コメント1');
+		expect(notify).toHaveBeenLastCalledWith('copied:{"label":"comment"}');
 	});
 });

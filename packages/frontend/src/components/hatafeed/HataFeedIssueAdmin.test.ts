@@ -296,6 +296,8 @@ describe('HataFeed のイシューの管理（PC）', () => {
 		await flush();
 		expect(calls('hata/feedback/comments/mark').at(-1)).toEqual({ commentId: 'c1', mark: null });
 		expect(target.textContent).toContain('[#148](https://example.invalid/hatafeed/n/148)');
+		expect(target.querySelector('h2')?.classList.contains('_selectable')).toBe(true);
+		expect([...target.querySelectorAll('._selectable')].map(el => el.textContent)).toEqual(expect.arrayContaining(['本文147', 'どの曜日から？']));
 		label(target, '#147 をイシューの画面で開く').click();
 		label(target, 'イシューの画面へ').click();
 		expect(events.filter(([name]) => name !== 'changed')).toEqual([['openIssue', 'i147'], ['close']]);
