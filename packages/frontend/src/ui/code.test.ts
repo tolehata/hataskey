@@ -331,6 +331,31 @@ describe('UI Cのサイドメニューと切り替え', () => {
 			expect(header()).not.toBeNull();
 		}
 	});
+	it.each([390, 995])('幅 %i で設定画面では UI C のタイトルバーを隠し、遷移後は戻す', async width => {
+		await mount(width);
+		const header = () => root.querySelector('main > header');
+		expect(header()).not.toBeNull();
+		for (const route of ['/settings', '/settings/look/theme', '/settings/link/external']) {
+			mainRouter.pushByPath(route);
+			await nextTick();
+			expect(root.querySelector('#page')).not.toBeNull();
+			expect(header()).toBeNull();
+		}
+		for (const route of ['/hatabo', '/']) {
+			mainRouter.pushByPath(route);
+			await nextTick();
+			expect(header()).not.toBeNull();
+		}
+	});
+	it('設定画面を開いても右ウィジェットは自動で閉じない', async () => {
+		setRightWidgetsCollapsed(false);
+		await mount(1200);
+		expect(root.querySelector<HTMLElement>('#widgets')!.dataset.closed).toBe('false');
+		mainRouter.pushByPath('/settings');
+		await nextTick();
+		expect(root.querySelector('main > header')).toBeNull();
+		expect(root.querySelector<HTMLElement>('#widgets')!.dataset.closed).toBe('false');
+	});
 	it.each(['#dm', '#reply', '#talk'])('%s の説明は文や句を途中で分けずに折り返せる', async trigger => {
 		await mount(320);
 		click(trigger);

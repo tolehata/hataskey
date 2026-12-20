@@ -125,10 +125,13 @@ const drawer = ref<'menu' | 'widgets' | null>(null);
 const modal = ref<'menu' | 'threads' | null>(null);
 const path = computed(() => mainRouter.currentRef.value._parsedRoute.fullPath.split(/[?#]/, 1)[0]);
 // /hatask はメインルーターでは /hatagoes に変換される。専用バーのあるアプリ本体でだけ隠す。
-const hasAppHeader = computed(() => isHatagoesPath(path.value) || path.value === '/hatask');
+const isHatagoes = computed(() => isHatagoesPath(path.value) || path.value === '/hatask');
+// 設定画面は自前で見出しと戻る操作を持つため、UI C 側のタイトルバーと二重にならないように隠す。
+const isSettings = computed(() => path.value === '/settings' || path.value.startsWith('/settings/'));
+const hasAppHeader = computed(() => isHatagoes.value || isSettings.value);
 const incoming = shallowRef<ChatItem | null>(null);
 // 開閉は Hataskey UI の右のウィジェットバーと同じ端末の設定に残し、HataGoes では閉じて始める。
-const rightCollapsed = useHatagoesBarCollapse(hasAppHeader, () => savedRightWidgetsCollapsed.value, setRightWidgetsCollapsed);
+const rightCollapsed = useHatagoesBarCollapse(isHatagoes, () => savedRightWidgetsCollapsed.value, setRightWidgetsCollapsed);
 const onHome = computed(() => path.value === '/' || !!incoming.value);
 const choice = shallowRef<{ item: ChatItem; reply?: entities.Note } | null>(null);
 const draft = shallowRef<ChatItem | null>(null);
