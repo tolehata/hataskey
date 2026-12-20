@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				class="_button"
 				:class="$style.about"
 				:aria-expanded="aboutOpen"
-				:aria-controls="aboutId"
+				:aria-controls="aboutOpen ? aboutId : undefined"
 				:aria-label="copy.about"
 				:title="aboutOpen ? i18n.ts.close : copy.about"
 				@click="aboutOpen = !aboutOpen"

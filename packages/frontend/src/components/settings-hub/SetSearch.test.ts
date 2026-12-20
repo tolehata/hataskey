@@ -466,6 +466,8 @@ describe('HATabo に送る', () => {
 		const about = () => root.querySelector<HTMLButtonElement>('button[aria-label="HATabo について"]')!;
 		const note = () => root.querySelector<HTMLElement>(`#${about().getAttribute('aria-controls')}`);
 		expect(about().getAttribute('aria-expanded')).toBe('false');
+		// 閉じている間は、無い注記を指さない
+		expect(about().hasAttribute('aria-controls')).toBe(false);
 		expect(about().querySelector('i')!.className).toBe('ti ti-info-circle');
 		expect(root.textContent).not.toContain('AIではありません');
 		about().click();
@@ -473,6 +475,7 @@ describe('HATabo に送る', () => {
 		expect(about().getAttribute('aria-expanded')).toBe('true');
 		expect(about().querySelector('i')!.className).toBe('ti ti-x');
 		expect(note()!.textContent).toBe('AIではありません。決まった操作だけできます。');
+		expect(note()!.id).toBe(about().getAttribute('aria-controls'));
 		// Esc で閉じ、ボタンにとどまる。板などは閉じない
 		about().focus();
 		const esc = press('Escape');
