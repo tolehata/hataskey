@@ -54060,6 +54060,8 @@ export interface operations {
                 'application/json': {
                     key: string;
                     value: unknown;
+                    expectedBackupUpdatedAt?: string;
+                    themeClaim?: string;
                     expectedJournalRevision?: string | null;
                     /** @default [] */
                     scope: string[];

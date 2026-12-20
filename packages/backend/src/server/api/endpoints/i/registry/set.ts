@@ -15,6 +15,11 @@ export const meta = {
 	requireCredential: true,
 	kind: 'write:account',
 	errors: {
+		settingsConflict: {
+			message: 'Settings changed or another device is updating them.',
+			code: 'SETTINGS_CONFLICT',
+			id: '83b97e5e-d48c-4608-92da-78ba28370be6',
+		},
 		journalConflict: {
 			message: 'The journal changed after reading.',
 			code: 'HATASK_JOURNAL_CONFLICT',
@@ -39,6 +44,9 @@ export const paramDef = {
 	properties: {
 		key: { type: 'string', minLength: 1 },
 		value: {},
+		// 旗鯖fork: 保存済み設定の掃除とテーマ移行の条件付き更新
+		expectedBackupUpdatedAt: { type: 'string', maxLength: 40 },
+		themeClaim: { type: 'string', minLength: 1, maxLength: 64 },
 		expectedJournalRevision: { type: 'string', nullable: true, maxLength: 40 },
 		scope: { type: 'array', default: [], items: {
 			type: 'string', pattern: /^[a-zA-Z0-9_]+$/.toString().slice(1, -1),
@@ -61,13 +69,17 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				'__planner_backup_v1_todos', '__planner_backup_v1_folders', '__planner_backup_v1_events', '__planner_backup_v1_templates',
 			].includes(ps.key);
 			try {
-				if (ps.expectedJournalRevision !== undefined) {
+				if (ps.expectedBackupUpdatedAt != null || ps.themeClaim != null) {
+					if (domain != null || ps.expectedJournalRevision !== undefined) throw new ApiError(meta.errors.settingsConflict);
+					await this.registryApiService.setSettingsItem(me.id, ps.scope, ps.key, ps.value, ps.expectedBackupUpdatedAt, ps.themeClaim);
+				} else if (ps.expectedJournalRevision !== undefined) {
 					if (domain != null || ps.scope.join('/') !== 'client/hatask' || !['meals', 'moods'].includes(ps.key)) throw new ApiError(meta.errors.journalConflict);
 					await this.registryApiService.set(me.id, domain, ps.scope, ps.key, ps.value, ps.expectedJournalRevision);
 				} else {
 					await this.registryApiService.set(me.id, domain, ps.scope, ps.key, ps.value);
 				}
 			} catch (error) {
+				if (error instanceof IdentifiableError && error.id === meta.errors.settingsConflict.id) throw new ApiError(meta.errors.settingsConflict);
 				if (error instanceof IdentifiableError && error.id === meta.errors.journalConflict.id) throw new ApiError(meta.errors.journalConflict);
 				if ((error as { driverError?: { constraint?: string } })?.driverError?.constraint === 'hatask_record_moderated') rethrowHataskModerationError(error);
 				if (!isHataskPlannerTarget) throw error;

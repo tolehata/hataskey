@@ -44,6 +44,8 @@ import {
 	type PlannerMigrationTargetIntegrity,
 } from '@/server/api/endpoints/hatask/planner/_shared.js';
 
+const themeKeys = ['themeMoveClaim', 'themeBeforeMove', 'themeMoved', 'themeNoticeClaim', 'themeAutoMoveNotice'];
+
 @Injectable()
 export class RegistryApiService {
 	constructor(
@@ -56,8 +58,62 @@ export class RegistryApiService {
 	) {
 	}
 
+	// 旗鯖fork: 新規行がまだない場合も同じ利用者の書き込みを直列化する。
+	// 掃除では取得した版だけを更新し、削除済みの控えを再作成しない。
+	@bindThis
+	public async setSettingsItem(userId: string, scope: string[], key: string, value: MiRegistryItem['value'], expectedBackupUpdatedAt?: string, themeClaim?: string) {
+		const backup = scope.join('/') === 'client/preferences/backups';
+		const conflict = () => new IdentifiableError('83b97e5e-d48c-4608-92da-78ba28370be6', 'Settings changed.');
+		if (backup ? themeClaim != null : scope.join('/') !== 'client/hataskey' || expectedBackupUpdatedAt != null || !themeKeys.includes(key)) throw conflict();
+		const notice = key === 'themeNoticeClaim' || key === 'themeAutoMoveNotice';
+		const claimKey = notice ? 'themeNoticeClaim' : 'themeMoveClaim';
+		const marker = notice ? 'themeAutoMoveNotice' : 'themeMoved';
+		await this.registryItemsRepository.manager.transaction(async manager => {
+			await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['settings:' + userId]);
+			const repo = manager.getRepository(MiRegistryItem);
+			const rows = await repo.createQueryBuilder('item')
+				.where('item.domain IS NULL AND item.userId = :userId AND item.scope = :scope', { userId, scope })
+				.andWhere('item.key IN (:...keys)', { keys: backup ? [key] : themeKeys })
+				.orderBy('item.updatedAt', 'DESC').addOrderBy('item.id', 'DESC')
+				.setLock('pessimistic_write').getMany();
+			const items = rows.filter(row => row.key === key);
+			const previous = items[0]?.updatedAt;
+			if (backup) {
+				if (expectedBackupUpdatedAt != null && (items.length !== 1 || previous?.toISOString() !== expectedBackupUpdatedAt)) throw conflict();
+			} else {
+				const claim = rows.find(row => row.key === claimKey);
+				const active = claim && claim.updatedAt.getTime() + 120_000 > Date.now() ? claim.value : null;
+				if (key === claimKey && value === null) {
+					if (themeClaim == null || claim?.value !== themeClaim) throw conflict();
+					await repo.delete(items.map(row => row.id));
+					return;
+				}
+				if (rows.some(row => row.key === marker)) throw conflict();
+				if (key === claimKey) {
+					if (value === true && themeClaim && claim?.value === themeClaim) {
+						await repo.update([claim.id], { updatedAt: new Date() });
+						return;
+					}
+					if (!themeClaim || value !== themeClaim || active != null) throw conflict();
+				} else {
+					if (themeClaim ? claim?.value !== themeClaim : active != null) throw conflict();
+					if (key === 'themeBeforeMove' && items.length > 0) throw conflict();
+					if (key === marker && claim) await repo.delete(claim.id);
+				}
+			}
+			const updatedAt = new Date(Math.max(Date.now(), (previous?.getTime() ?? 0) + 1));
+			if (items.length > 0) await repo.update(items.map(row => row.id), { updatedAt, value });
+			else await repo.insert({ id: this.idService.gen(), userId, scope, domain: null, key, updatedAt, value });
+		});
+		if (backup || key !== claimKey) this.globalEventService.publishMainStream(userId, 'registryUpdated', { scope, key, value });
+	}
+
 	@bindThis
 	public async set(userId: MiUser['id'], domain: string | null, scope: string[], key: string, value: any, expectedJournalRevision?: string | null) {
+		// 旗鯖fork: 通常のバックアップ保存と旧クライアントの移行も同じロックへ参加させる。
+		if (domain == null && (scope.join('/') === 'client/preferences/backups' || (scope.join('/') === 'client/hataskey' && themeKeys.includes(key)))) {
+			return this.setSettingsItem(userId, scope, key, value);
+		}
 		// TODO: 作成できるキーの数を制限する
 		const isNativeHataskPlannerScope = domain == null &&
 			scope.length === HATASK_PLANNER_SCOPE.length &&
