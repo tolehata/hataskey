@@ -409,7 +409,7 @@ export function activeMascotCharacter(): Record<string, unknown> | null {
 const MASCOT_NAME_MIN_INTERVAL_MS = 1100;
 let lastMascotNameUpdateAt = -Infinity;
 let pendingMascotName: boolean | null = null;
-let mascotNameTimer: ReturnType<typeof setTimeout> | null = null;
+let mascotNameTimer: number | null = null;
 let mascotNameInFlight: Promise<void> | null = null;
 let mascotNameWaiters: { resolve: () => void; reject: (err: unknown) => void }[] = [];
 
