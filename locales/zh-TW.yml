@@ -16365,6 +16365,13 @@ _hata:
         kept: "會被繼承"
         notKept: "不會被繼承"
         begin: "開始繼承"
+        autoDoneText: "已將目前的淺色與深色主題合併為 Hataskey 主題。你也可以新增或自訂主題。"
+        autoDoneOk: "知道了"
+        autoFailedTitle: "未能完成主題自動合併"
+        autoFailedText: "請檢查網路狀態後重試，也可以手動繼承主題。"
+        autoFailedCard: "自動合併尚未完成"
+        autoFailedRetry: "重試"
+        autoFailedManual: "手動繼承"
       _aliases:
         darkMode: "深色模式/淺色模式/跟隨裝置"
         source: "Hataskey/Misskey/主題類型"

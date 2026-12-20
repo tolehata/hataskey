@@ -65599,6 +65599,34 @@ export interface Locale extends ILocale {
                      * 引き継ぎを始める
                      */
                     "begin": string;
+                    /**
+                     * 現在のライトとダークのテーマを Hataskey のテーマに統合しました。テーマの追加やカスタマイズもできます。
+                     */
+                    "autoDoneText": string;
+                    /**
+                     * わかった
+                     */
+                    "autoDoneOk": string;
+                    /**
+                     * テーマの自動統合を完了できませんでした
+                     */
+                    "autoFailedTitle": string;
+                    /**
+                     * 通信状態などを確認してから、もう一度お試しください。手動で引き継ぐこともできます。
+                     */
+                    "autoFailedText": string;
+                    /**
+                     * 自動統合が完了していません
+                     */
+                    "autoFailedCard": string;
+                    /**
+                     * もう一度試す
+                     */
+                    "autoFailedRetry": string;
+                    /**
+                     * 手動で引き継ぐ
+                     */
+                    "autoFailedManual": string;
                 };
                 "_aliases": {
                     /**

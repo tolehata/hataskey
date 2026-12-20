@@ -64,7 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<p>{{ card.text }}</p>
 				</section>
 			</div>
-			<p :class="$style.note"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>{{ fill(copy.autoNote, { version: THEME_AUTO_MOVE_VERSION }) }}</span></p>
+			<p v-if="!THEME_AUTO_MOVE_ENABLED" :class="$style.note"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>{{ fill(copy.autoNote, { version: THEME_AUTO_MOVE_VERSION }) }}</span></p>
 		</template>
 
 		<template v-else-if="steps.id.value === 'light' || steps.id.value === 'dark'">
@@ -207,7 +207,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, onDeactivated, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, useId, useTemplateRef, watch } from 'vue';
 import { useLeaveBlocker } from '../leave-blockers.js';
 import { useBeforeUnload } from '../use-before-unload.js';
 import { hubPageAt, isHubPath } from '../hub-route.js';
@@ -230,7 +230,9 @@ import { getBuiltinThemesRef } from '@/theme.js';
 import { findHataBuiltinTheme, hataBuiltinTheme } from '@/theme/hata-builtin-themes.js';
 import { toMovedTheme } from '@/theme/theme-admit.js';
 import { THEME_AUTO_MOVE_VERSION, runThemeMove, themeMoveCandidates } from '@/theme/theme-move.js';
-import { themeMovedTrial } from '@/theme/theme-moved.js';
+import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
+import { themeMoveInFlight, themeMoveWizardOpen } from '@/theme/theme-auto-move.js';
+import { themeMoved, themeMovedTrial } from '@/theme/theme-moved.js';
 import { useHataLook } from '@/utility/hata-look.js';
 
 type Scheme = 'light' | 'dark';
@@ -443,9 +445,19 @@ useLeaveBlocker({
 // 2 段目からは、ページを閉じる・読み込み直すときもブラウザーに聞かせる
 useBeforeUnload(midway);
 
-// 設定のページは RouterView の KeepAlive に残るので、外すときだけでなく隠れるときも、試すのをやめる
-onDeactivated(stopTrying);
-onBeforeUnmount(stopTrying);
+// 設定のページは RouterView の KeepAlive に残るので、外すときだけでなく隠れるときも、試すのをやめウィザード表示中フラグを下ろす
+themeMoveWizardOpen.value = true;
+onActivated(() => {
+	themeMoveWizardOpen.value = true;
+});
+onDeactivated(() => {
+	stopTrying();
+	themeMoveWizardOpen.value = false;
+});
+onBeforeUnmount(() => {
+	stopTrying();
+	themeMoveWizardOpen.value = false;
+});
 
 function close(): void {
 	closePanel();
@@ -453,7 +465,15 @@ function close(): void {
 
 async function move(): Promise<void> {
 	if (!steps.canMove.value || moving.value) return;
+	if (themeMoved.value) {
+		clearThemeMoveDraft();
+		os.toast(copy.doneTitle);
+		closePanel();
+		return;
+	}
+	if (themeMoveInFlight.value) return;
 	moving.value = true;
+	themeMoveInFlight.value = true;
 	failed.value = false;
 	stopTrying();
 	try {
@@ -473,6 +493,7 @@ async function move(): Promise<void> {
 		failed.value = true;
 	} finally {
 		moving.value = false;
+		themeMoveInFlight.value = false;
 	}
 }
 

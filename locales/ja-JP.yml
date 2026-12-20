@@ -16983,6 +16983,13 @@ _hata:
         kept: "引き継がれます"
         notKept: "引き継がれません"
         begin: "引き継ぎを始める"
+        autoDoneText: "現在のライトとダークのテーマを Hataskey のテーマに統合しました。テーマの追加やカスタマイズもできます。"
+        autoDoneOk: "わかった"
+        autoFailedTitle: "テーマの自動統合を完了できませんでした"
+        autoFailedText: "通信状態などを確認してから、もう一度お試しください。手動で引き継ぐこともできます。"
+        autoFailedCard: "自動統合が完了していません"
+        autoFailedRetry: "もう一度試す"
+        autoFailedManual: "手動で引き継ぐ"
       _aliases:
         darkMode: "ダークモード/ライトモード/明暗/端末に合わせる"
         source: "Hataskey/Misskey/テーマの種類"

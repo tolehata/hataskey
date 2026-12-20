@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i class="ti ti-arrow-right" :class="$style.arrow" aria-hidden="true"></i>
 		<span :class="$style.text">
 			<b>{{ i18n.ts._hata._settingsHub._theme._move.card }}</b>
-			<small>{{ i18n.ts._hata._settingsHub._theme._move.cardAuto.replace('{version}', THEME_AUTO_MOVE_VERSION) }}</small>
+			<small v-if="subtitle">{{ subtitle }}</small>
 		</span>
 		<i class="ti ti-chevron-right" :class="$style.chevron" aria-hidden="true"></i>
 	</button>
@@ -22,12 +22,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject } from 'vue';
+import { computed, inject } from 'vue';
 import { openPanelKey } from './open-panel.js';
 import type { SettingDef } from '@/settings/types.js';
 import MkThemePreview from '@/components/MkThemePreview.vue';
 import { i18n } from '@/i18n.js';
 import { THEME_AUTO_MOVE_VERSION, themeMoveCandidates } from '@/theme/theme-move.js';
+import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
+import { themeAutoMoveFailed } from '@/theme/theme-auto-move.js';
+
+const subtitle = computed(() => {
+	const moveCopy = i18n.ts._hata._settingsHub._theme._move;
+	if (!THEME_AUTO_MOVE_ENABLED) return moveCopy.cardAuto.replace('{version}', THEME_AUTO_MOVE_VERSION);
+	return themeAutoMoveFailed.value ? moveCopy.autoFailedCard : '';
+});
 
 const props = defineProps<{
 	def: SettingDef;

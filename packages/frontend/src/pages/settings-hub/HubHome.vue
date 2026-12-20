@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" :class="$style.action" data-backup-skip @click="skipAutoBackup()">{{ i18n.ts.skip }}</button>
 		</div>
 	</div>
-	<!-- テーマの統合。引き継ぐまで出し、消せない（小さくはできる） -->
+	<!-- テーマの統合。自動統合オフの間は予告と比較表を出し、オンで失敗したときだけ失敗案内と再試行を出す -->
 	<section v-if="themeNotice" :class="$style.theme" :aria-labelledby="themeNoticeId" data-hub-notice="theme">
 		<div :class="$style.themeHead">
 			<span :class="$style.themeIcon" data-notice-icon><i class="ti ti-calendar-event" aria-hidden="true"></i></span>
@@ -52,6 +52,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<button type="button" class="_button" :class="$style.begin" data-move-begin @click="emit('go', hubPath('look', 'theme', 'themeMove'))">
 				{{ moveCopy.begin }}<i class="ti ti-arrow-right" aria-hidden="true"></i>
+			</button>
+		</div>
+	</section>
+	<section v-else-if="themeAutoFailedNotice" :class="$style.theme" :aria-labelledby="themeNoticeId" data-hub-notice="theme-failed">
+		<div :class="$style.themeHead">
+			<span :class="$style.themeIcon" data-notice-icon><i class="ti ti-alert-triangle" aria-hidden="true"></i></span>
+			<div :class="$style.themeText">
+				<h2 :id="themeNoticeId">{{ moveCopy.autoFailedTitle }}</h2>
+				<p>{{ moveCopy.autoFailedText }}</p>
+			</div>
+		</div>
+		<div :class="$style.themeBody">
+			<button type="button" class="_button" :class="$style.begin" data-auto-move-retry :disabled="themeAutoMovePending" @click="retryAutoMove">
+				<i class="ti ti-refresh" aria-hidden="true"></i>{{ moveCopy.autoFailedRetry }}
+			</button>
+			<button type="button" class="_button" :class="$style.action" data-auto-move-manual @click="emit('go', hubPath('look', 'theme', 'themeMove'))">
+				{{ moveCopy.autoFailedManual }}
 			</button>
 		</div>
 	</section>
@@ -94,7 +111,8 @@ import { enableAutoBackup } from '@/preferences/utility.js';
 import { settingCategories } from '@/settings/catalog.js';
 import { store } from '@/store.js';
 import { miLocalStorage } from '@/local-storage.js';
-import { THEME_AUTO_MOVE_VERSION } from '@/theme/theme-move-version.js';
+import { THEME_AUTO_MOVE_ENABLED, THEME_AUTO_MOVE_VERSION } from '@/theme/theme-move-version.js';
+import { retryAutoThemeMove, themeAutoMoveFailed, themeAutoMovePending } from '@/theme/theme-auto-move.js';
 import { themeMoved } from '@/theme/theme-moved.js';
 
 const emit = defineEmits<{
@@ -114,8 +132,15 @@ const moveCopy = i18n.ts._hata._settingsHub._theme._move;
 const themeNoticeId = useId();
 const themeNoticeBodyId = useId();
 
-/** テーマをまだ引き継いでいないとき。引き継ぐまで消せない */
-const themeNotice = computed(() => $i != null && !themeMoved.value);
+/** テーマをまだ引き継いでいないとき。自動統合オフの間だけ予告と比較表を出す */
+const themeNotice = computed(() => !THEME_AUTO_MOVE_ENABLED && $i != null && !themeMoved.value);
+/** 自動統合が有効で、実際に失敗したときだけ失敗案内を出す（実行中・保留中には出さない） */
+const themeAutoFailedNotice = computed(() => THEME_AUTO_MOVE_ENABLED && $i != null && !themeMoved.value && themeAutoMoveFailed.value);
+
+function retryAutoMove(): void {
+	void retryAutoThemeMove();
+}
+
 /** 小さくしたかは、この端末に控える */
 const themeNoticeFolded = ref(miLocalStorage.getItem('themeMoveNoticeFolded') === '1');
 

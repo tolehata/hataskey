@@ -14,7 +14,7 @@ PC は真ん中の窓（ぼかした幕・0.5秒で浮かぶ）、スマホは�
 	<div :class="$style.backdrop" aria-hidden="true" @click="dismiss"></div>
 	<section ref="sectionEl" role="dialog" aria-modal="true" :aria-label="label" tabindex="-1" :class="layout === 'sheet' ? $style.sheet : $style.dialog" :style="layout === 'dialog' ? { '--hn-width': `${width}px` } : undefined" @keydown.esc.stop="dismiss">
 		<span v-if="layout === 'sheet'" :class="$style.handle" aria-hidden="true"></span>
-		<button v-else type="button" class="hn-press" :class="$style.close" :aria-label="closeLabel" @click="dismiss"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+		<button v-else type="button" class="hn-press" :class="$style.close" :aria-label="closeLabel" :title="closeLabel" @click="dismiss"><i class="ti ti-x" aria-hidden="true"></i></button>
 		<slot/>
 		<slot name="cover"/>
 	</section>
@@ -203,6 +203,8 @@ defineExpose({ leave, toTop });
 	border-radius: 999px;
 	background: transparent;
 	color: var(--hl-sub);
+	font-size: 18px;
+	line-height: 1;
 	display: flex;
 	align-items: center;
 	justify-content: center;

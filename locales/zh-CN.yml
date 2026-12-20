@@ -16278,6 +16278,13 @@ _hata:
         kept: "会被继承"
         notKept: "不会被继承"
         begin: "开始继承"
+        autoDoneText: "已将当前的浅色和深色主题合并为 Hataskey 主题。你也可以添加或自定义主题。"
+        autoDoneOk: "知道了"
+        autoFailedTitle: "未能完成主题自动合并"
+        autoFailedText: "请检查网络状态后重试，也可以手动继承主题。"
+        autoFailedCard: "自动合并尚未完成"
+        autoFailedRetry: "重试"
+        autoFailedManual: "手动继承"
       _aliases:
         darkMode: "深色模式/浅色模式/跟随设备"
         source: "Hataskey/Misskey/主题类型"

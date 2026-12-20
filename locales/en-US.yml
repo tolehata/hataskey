@@ -16832,6 +16832,13 @@ _hata:
         kept: "Brought over"
         notKept: "Not brought over"
         begin: "Start bringing over"
+        autoDoneText: "Your current light and dark themes have been combined into Hataskey themes. You can also add or customize themes."
+        autoDoneOk: "Got it"
+        autoFailedTitle: "Could not complete automatic theme combining"
+        autoFailedText: "Please check your connection and try again. You can also bring them over manually."
+        autoFailedCard: "Automatic combining did not finish"
+        autoFailedRetry: "Try again"
+        autoFailedManual: "Bring over manually"
       _aliases:
         darkMode: "dark mode/light mode/follow device"
         source: "Hataskey/Misskey/theme type"

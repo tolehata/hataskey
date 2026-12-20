@@ -29,7 +29,7 @@ import type { HataPwaChoice } from '@/utility/hata-pwa-suggest.js';
 /** 起動から待つ時間（画面が落ち着くまで）・ほかの窓が閉じてから待つ時間・待つのをあきらめる時間 */
 export const HATA_PWA_TIMING = { settleMs: 6000, quietMs: 2500, giveUpMs: 90_000 } as const;
 /** 認可・共有・埋め込みなど、途中の画面では出さない */
-const SKIP_PATH = /^\/(?:miauth|auth|oauth|share|embed|install-extentions|signup-complete)(?:\/|$)/u;
+export const SKIP_PATH = /^\/(?:miauth|auth|oauth|share|embed|install-extentions|signup-complete)(?:\/|$)/u;
 
 function deviceStorage(): Storage | null {
 	try { return window.localStorage; } catch { return null; }

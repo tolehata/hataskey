@@ -15,6 +15,10 @@ const state = vi.hoisted(() => ({
 	enableAutoBackup: vi.fn(async () => undefined),
 	set: vi.fn(),
 	moved: { value: false },
+	autoMoveEnabled: false,
+	autoMoveFailed: { value: false },
+	autoMovePending: { value: false },
+	retryAutoMove: vi.fn(async () => false),
 }));
 
 vi.mock('@/i.js', () => ({ get $i() { return state.me; } }));
@@ -39,6 +43,20 @@ vi.mock('@/theme/theme-moved.js', async () => {
 	const { ref } = await import('vue');
 	state.moved = ref(false);
 	return { themeMoved: state.moved };
+});
+vi.mock('@/theme/theme-move-version.js', () => ({
+	get THEME_AUTO_MOVE_ENABLED() { return state.autoMoveEnabled; },
+	THEME_AUTO_MOVE_VERSION: '14.3',
+}));
+vi.mock('@/theme/theme-auto-move.js', async () => {
+	const { ref } = await import('vue');
+	state.autoMoveFailed = ref(false);
+	state.autoMovePending = ref(false);
+	return {
+		themeAutoMoveFailed: state.autoMoveFailed,
+		themeAutoMovePending: state.autoMovePending,
+		retryAutoThemeMove: state.retryAutoMove,
+	};
 });
 vi.mock('./HubHatabo.vue', () => ({ default: { render: () => null } }));
 vi.mock('./HubHeading.vue', () => ({ default: { render: () => null } }));
@@ -165,6 +183,33 @@ test('theme notice until moved', async () => {
 test('案内の帯は、メール・自動バックアップ・テーマの統合の 3 つまで', () => {
 	const { notices } = mount({ email: null, emailVerified: false }, true, 'suggest', false);
 	expect([...notices()].map(el => (el as HTMLElement).dataset.hubNotice)).toEqual(['email', 'backup', 'theme']);
+});
+
+test('自動統合が有効なとき、失敗した人にだけ失敗案内と再試行を出し、比較表や未来形は出さない', async () => {
+	state.autoMoveEnabled = true;
+	state.autoMoveFailed.value = false;
+	state.retryAutoMove.mockClear();
+	const me = { email: 'a@example.test', emailVerified: true };
+
+	// 実行中・保留中（失敗していない）は何も出さない
+	const pending = mount(me, true, 'on', false);
+	expect(pending.root.querySelector('[data-hub-notice="theme"]')).toBeNull();
+	expect(pending.root.querySelector('[data-hub-notice="theme-failed"]')).toBeNull();
+
+	// 失敗時だけ失敗案内と「もう一度試す」「手動で引き継ぐ」を出す
+	state.autoMoveFailed.value = true;
+	const failed = mount(me, true, 'on', false);
+	const notice = failed.root.querySelector<HTMLElement>('[data-hub-notice="theme-failed"]')!;
+	expect(notice).not.toBeNull();
+	expect(notice.textContent).toContain('テーマの自動統合を完了できませんでした');
+	expect(notice.querySelector('[data-move-compare]')).toBeNull();
+	notice.querySelector<HTMLButtonElement>('[data-auto-move-retry]')!.click();
+	expect(state.retryAutoMove).toHaveBeenCalledOnce();
+	notice.querySelector<HTMLButtonElement>('[data-auto-move-manual]')!.click();
+	expect(failed.onGo.mock.calls).toEqual([['look/theme/themeMove']]);
+
+	state.autoMoveEnabled = false;
+	state.autoMoveFailed.value = false;
 });
 
 test('quick toggles sit under the notices and above the categories, four on a phone', () => {

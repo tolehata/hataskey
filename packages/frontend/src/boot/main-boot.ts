@@ -5,7 +5,7 @@
 
 import { restoreUiC, setActiveUi } from '@/utility/active-ui.js';
 import { createApp, defineAsyncComponent, markRaw } from 'vue';
-import { ui } from '@@/js/config.js';
+import { isSafeMode, ui } from '@@/js/config.js';
 import * as Misskey from 'cherrypick-js';
 import { common } from './common.js';
 import { uiForPage } from './ui-style.js';
@@ -222,6 +222,11 @@ export async function mainBoot() {
 	// Hataskey fork(2026-11-30): ここまでに積んだ案内（とその間に UI が積んだログイン日数など）を、優先度の順に出し始める
 	window.clearTimeout(dialogReleaseFallback);
 	releaseHataDialogs();
+
+	// 旗鯖fork(2026-12-20): 14.3 の自動統合が完了したアカウントへ 1 回だけお知らせを出す（定数がオフの間は何もしない）
+	if ($i) {
+		void import('@/utility/theme-auto-move-notice.js').then(({ maybeShowThemeAutoMoveNotice }) => maybeShowThemeAutoMoveNotice({ isSafeMode }));
+	}
 
 	try {
 		if (prefer.s.enableSeasonalScreenEffect) {
