@@ -177,7 +177,7 @@ const show = (path = 'apps/hatask') => pageOf(path)!.onShown!();
 
 // 保存先は読み込んだ状態を持ち続けるので、読む前の確かめは、どれかを読む前のこの組が先にする
 describe('まだ読んでいないとき', () => {
-	test('未読み込みで読み込みが失敗したら、端末の都道府県を変えない', async () => {
+	test('通知設定を読めない間も端末の地域を変え、復旧したら反映する', async () => {
 		const { setEarthquakePref } = await import('@/utility/hatasaba-device-prefs.js');
 		setEarthquakePref('東京都');
 		mocks.api.mockImplementation(async (endpoint: string) => {
@@ -186,10 +186,14 @@ describe('まだ読んでいないとき', () => {
 		});
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await change('eqPref', '大阪府');
-		expect(valueOf('eqPref')).toBe('東京都');
+		expect(valueOf('eqPref')).toBe('大阪府');
 		expect(backend.quakeUpdates).toEqual([]);
 		error.mockRestore();
 		installApi();
+		backend.quake = { enabled: true, mode: 'pref', threshold: 40, pref: '東京都' };
+		await (await import('../notify-stores.js')).quakeModeStore.load();
+		expect(backend.quakeUpdates).toEqual([{ pref: '大阪府' }]);
+		expect(window.localStorage.getItem('hataPendingQuakePref:me')).toBeNull();
 		setEarthquakePref('');
 	});
 

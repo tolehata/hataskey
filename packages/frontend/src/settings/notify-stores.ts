@@ -20,6 +20,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
 import { usePushSubscription } from '@/utility/push-subscription.js';
 import { earthquakePollSec, earthquakePref, setEarthquakePollSec, setEarthquakePref } from '@/utility/hatasaba-device-prefs.js';
+import { $i } from '@/i.js';
 import { isSame } from './same.js';
 
 // 通知の受信設定（notificationRecieveConfig）の、種類ごとの保存先。
@@ -210,9 +211,23 @@ function toQuake(value: { enabled: boolean; mode: string; threshold: number }): 
 	return { enabled: value.enabled, mode: value.mode === 'pref' ? 'pref' : 'intensity', threshold: value.threshold };
 }
 
+// オフラインで選んだ地域をほかのアカウントの通知先にしない。
+const pendingQuakeKey = () => 'hataPendingQuakePref:' + $i?.id;
+
+async function sendQuakePref(value: string): Promise<void> {
+	if (quake.value.enabled && quake.value.mode === 'pref') {
+		quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', value ? { pref: value } : { mode: 'intensity', pref: null }));
+	}
+}
+
 function loadQuake(): Promise<void> {
-	quakeLoading ??= misskeyApi('hata/earthquake/notification-settings', {}).then(value => {
+	quakeLoading ??= enqueueQuake(async () => {
+		const value = await misskeyApi('hata/earthquake/notification-settings', {});
 		quake.value = toQuake(value);
+		const key = pendingQuakeKey();
+		const pending = window.localStorage.getItem(key);
+		if (pending != null && pending === earthquakePref.value) await sendQuakePref(pending);
+		if (pending != null && pending === window.localStorage.getItem(key)) window.localStorage.removeItem(key);
 	}).finally(() => { quakeLoading = null; });
 	return quakeLoading;
 }
@@ -250,15 +265,22 @@ export const quakeMinStore = quakeStore('threshold');
  */
 export const quakePrefStore: SettingStore<string> = serverStore<string>({
 	read: () => earthquakePref.value,
-	write: value => enqueueQuake(async () => {
+	write: async value => {
 		if (!quakeNotifyStore.loaded.value) {
-			await quakeNotifyStore.load();
+			try {
+				await quakeNotifyStore.load();
+			} catch {
+				setEarthquakePref(value);
+				window.localStorage.setItem(pendingQuakeKey(), value);
+				return;
+			}
 		}
-		if (quake.value.enabled && quake.value.mode === 'pref') {
-			quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', value ? { pref: value } : { mode: 'intensity', pref: null }));
-		}
-		setEarthquakePref(value);
-	}),
+		await enqueueQuake(async () => {
+			await sendQuakePref(value);
+			setEarthquakePref(value);
+			window.localStorage.removeItem(pendingQuakeKey());
+		});
+	},
 });
 
 /** 地震ビューアが情報を取得する間隔（秒）。この端末だけに残す */
