@@ -37,8 +37,18 @@ describe('approved release stories', () => {
 		expect(changelog).toContain('Hataskey UI Sをベータ公開');
 		expect(changelog).toContain('レシピと料理記録');
 		expect(changelog).toContain('1790035500000-hatask-recipes.js');
-		expect(/^## (hata-[\d.]+)$/mu.exec(changelog)?.[1]).toBe(version);
+		// 先頭には次の版の変更をまとめる。アプリ内のお知らせとリンクは公開済みの版のままにする。
+		const versions = Array.from(changelog.matchAll(/^## (hata-[\d.]+)$/gmu), match => match[1]);
+		expect(versions.slice(0, 2)).toEqual(['hata-14.2', version]);
 		expect(getHataWhatsNewDisplayVersion('development')).toBe('development');
+	});
+	test('新機能を使う場面を、詳しい変更点より先に紹介する', () => {
+		const changelog = fs.readFileSync(path.join(root, 'HATA-CHANGELOG.md'), 'utf8');
+		const release = changelog.split('## hata-14.2\n')[1].split('## hata-14.1\n')[0];
+		for (const heading of ['### Hataskey UI V', '### Hataskey UI C', '### HATabo（ハタボ）', '#### Hatask Recap']) {
+			const section = release.split(heading + '\n')[1]?.split('\n#')[0].trim();
+			expect(section, heading).toMatch(/^[^#\s-].+\n\n- /u);
+		}
 	});
 	test('the notice opens on the release film and ends on the release notes', () => {
 		const stories = getHataWhatsNewStories();
