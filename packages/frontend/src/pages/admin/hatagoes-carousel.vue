@@ -469,7 +469,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .h1 {
 	margin: 0;
 	flex: 1;
-	min-width: 0;
+	// 狭い幅で未保存の知らせが出ても見出しを割らず、知らせと保存ボタンを次の行へ送る
+	min-width: max-content;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
