@@ -452,7 +452,7 @@ Hataskey に書いた近況をコンカレントの友だちにも届けたい�
 - 端末の localStorage の `hataLookVars` の形を、アカウントごとの `{ users: { [userId]: vars } }`（新しい 10 人分まで）に変えました。前の形（`{ userId, vars }`）も読みます。`boot.js` も同じです。
 - 端末の localStorage の `themeMoveDraft` に、アカウントの id（`userId`）を付けました。id の無い前の下書きは読みません。
 - `theme/theme-move-version.ts` に `HATASKEY_THEME_PUBLISHED_AT`（今は `null` で、何も起きません）を追加しました。日時を入れると、その日時より後に作られ、テーマを選んでいないアカウントは、起動のときに registry の `themeMoved` を書き、はじめから Hataskey のテーマで始まります。
-- 設定のクラウドのバックアップ（registry の `client/preferences/backups`）・書き出したファイル・コピーしたテキストから、`external.token`・`external.host`・`external.userId`・`external.username`・`external.avatarUrl` を除きました。復元と読み込みでは、この5つは端末の値を残し、以前のバックアップに入っている値は使いません。保存済みのバックアップは、その端末が次にバックアップしたときに置き換わります。ほかの名前で残っているバックアップは書き換えません。
+- 設定のクラウドのバックアップ（registry の `client/preferences/backups`）・書き出したファイル・コピーしたテキストから、`external.token`・`external.host`・`external.userId`・`external.username`・`external.avatarUrl` を除きました。復元と読み込みでは、この5つは端末の値を残し、以前のバックアップに入っている値は使いません。保存済みのバックアップに残っているこの5つの値も、更新後の最初の起動でアカウントごとに1回だけ取り除きます（ほかの設定や名前・更新日時は変わりません）。
 
 ## hata-14.1
 
