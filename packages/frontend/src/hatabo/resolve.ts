@@ -4,7 +4,6 @@
  */
 
 import { timelineOrderUi } from '@/utility/hataskey-timeline-order.js';
-import { readHubMode } from '@/utility/open-app-settings.js';
 import { ask, copy, result } from './core.js';
 import { appHelp } from './examples.js';
 import { appDiscovery, appIntent, appPreference, canFeed, launch } from './apps.js';
@@ -96,8 +95,8 @@ export function enrichRequest(request: Request, now: Date): Request {
 		return { ...request, intent: { ...extra, ...d } };
 	}
 	// 「すりガラス効果をオンにして」は、どのアプリの依頼にも当たらなかったときに、設定の名前として探す。
-	// 項目の行き先は新しい設定画面の道筋なので、新しい画面を使っている人だけ（以前の画面では、設定のトップに戻されてしまう）
-	if (readHubMode() && !d.recent && (d.kind === 'unknown' || d.kind === 'settings')) {
+	// 項目の行き先は新しい設定画面の道筋で、以前の設定画面を選んだ端末でも新しい画面で開く（gateway.vue）
+	if (!d.recent && (d.kind === 'unknown' || d.kind === 'settings')) {
 		const setting = settingIntent(raw);
 		if (setting != null && (d.kind === 'unknown' || setting.on != null || setting.value != null)) return { ...request, intent: setting };
 	}

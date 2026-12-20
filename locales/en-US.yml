@@ -15928,7 +15928,7 @@ _hata:
   _settingsHub:
     _frame:
       categories: "Settings categories"
-      openNew: "New settings (in development)"
+      openNew: "Back to the new settings"
       openPrevious: "Previous settings"
       emailMissing: "Your email address is not set up"
       reload: "Reload to apply"
@@ -17421,9 +17421,9 @@ _hata:
       showMore: "Show {count} more"
     gateway:
       legacyRegion: "Legacy settings"
-      redesignedRegion: "New settings"
-      returnToRedesigned: "Return to the new settings screen"
-      returnToRedesignedButton: "Return to new settings"
+      redesignedRegion: "Previous settings"
+      returnToRedesigned: "Return to the previous settings screen"
+      returnToRedesignedButton: "Return to previous settings"
       legacyNotice: "This is the old settings screen. Changes made here may not be applied."
       emptyProfilesTitle: "No saved settings profiles"
       emptyProfilesText: "Turn on automatic settings backup and this device's settings will be saved as a profile and listed here."

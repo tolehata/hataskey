@@ -15461,7 +15461,7 @@ _hata:
   _settingsHub:
     _frame:
       categories: "設定類別"
-      openNew: "新的設定頁面（開發中）"
+      openNew: "返回新的設定頁面"
       openPrevious: "以前的設定頁面"
       emailMissing: "電子郵件地址尚未設定完成"
       reload: "重新載入以套用"
@@ -16954,9 +16954,9 @@ _hata:
       showMore: "查看另外 {count} 項"
     gateway:
       legacyRegion: "舊設定"
-      redesignedRegion: "新設定"
-      returnToRedesigned: "返回新設定頁面"
-      returnToRedesignedButton: "返回新設定"
+      redesignedRegion: "以前的設定頁面"
+      returnToRedesigned: "返回以前的設定頁面"
+      returnToRedesignedButton: "返回以前的設定"
       legacyNotice: "這是舊版設定。在舊版設定中所做的更改有時不會被應用。"
       emptyProfilesTitle: "沒有已儲存的設定配置"
       emptyProfilesText: "啟用設定自動備份後，本裝置的設定會作為配置儲存並顯示在這裡。"

@@ -62108,7 +62108,7 @@ export interface Locale extends ILocale {
                  */
                 "categories": string;
                 /**
-                 * 新しい設定画面（開発中）
+                 * 新しい設定画面に戻る
                  */
                 "openNew": string;
                 /**
@@ -67777,15 +67777,15 @@ export interface Locale extends ILocale {
                  */
                 "legacyRegion": string;
                 /**
-                 * 新しい設定
+                 * 以前の設定画面
                  */
                 "redesignedRegion": string;
                 /**
-                 * 新しい設定画面に戻る
+                 * 以前の設定画面に戻る
                  */
                 "returnToRedesigned": string;
                 /**
-                 * 新しい設定に戻る
+                 * 以前の設定に戻る
                  */
                 "returnToRedesignedButton": string;
                 /**

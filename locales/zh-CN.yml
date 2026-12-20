@@ -15374,7 +15374,7 @@ _hata:
   _settingsHub:
     _frame:
       categories: "设置分类"
-      openNew: "新的设置页面（开发中）"
+      openNew: "返回新的设置页面"
       openPrevious: "以前的设置页面"
       emailMissing: "邮箱地址尚未设置完成"
       reload: "重新加载以应用"
@@ -16867,9 +16867,9 @@ _hata:
       showMore: "查看另外 {count} 项"
     gateway:
       legacyRegion: "旧设置"
-      redesignedRegion: "新设置"
-      returnToRedesigned: "返回新设置页面"
-      returnToRedesignedButton: "返回新设置"
+      redesignedRegion: "以前的设置页面"
+      returnToRedesigned: "返回以前的设置页面"
+      returnToRedesignedButton: "返回以前的设置"
       legacyNotice: "这是旧版设置。在旧版设置中所做的更改有时不会被应用。"
       emptyProfilesTitle: "没有已保存的设置配置"
       emptyProfilesText: "启用设置自动备份后，本设备的设置会作为配置保存并显示在这里。"

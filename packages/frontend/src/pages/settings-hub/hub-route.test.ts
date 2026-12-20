@@ -29,7 +29,7 @@ vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/pages/_error_.vue', () => ({ default: { render: () => null } }));
 
 holder.prefer = await createPreferFixture().boot();
-const { hubPageAt, hubPath, isHubPath, isPreviousSettingsPath, parseHubPath } = await import('./hub-route.js');
+const { hubPageAt, hubPath, isHubPath, isNewSettingsPath, isPreviousSettingsPath, parseHubPath } = await import('./hub-route.js');
 const { collectPlaces, settingCategories } = await import('@/settings/catalog.js');
 const { Nirax } = await import('@/lib/nirax.js');
 const { ROUTE_DEF } = await import('@/router.definition.js');
@@ -85,6 +85,23 @@ test.each([
 	['/settings', false], ['/settings?x=1', false], ['/settings/timeline', false], ['/settings/timeline/note', false], ['/settings?focusSetting=gap', false], ['/settings/drive?focusSetting=gap', false], ['/notes/drive', false],
 ])('isPreviousSettingsPath(%s) は %s', (path, expected) => {
 	expect(isPreviousSettingsPath(path)).toBe(expected);
+});
+
+// 以前の画面を選んだ端末でも、新しい画面で開く道筋
+test.each([
+	['/settings', false],
+	['/settings/', false],
+	['/settings/look/theme', true],
+	['/settings/look', true],
+	['/settings/apps', true],
+	['/settings/apps/hatask?focusSetting=week', true],
+	['/settings?focusSetting=gap', true],
+	['/settings/deck', false],
+	['/settings/profile', false],
+	['/settings?focusSetting=settings.control.preference.collapseRenotes', false],
+	['/timeline', false],
+])('isNewSettingsPath(%s) は %s', (path, expected) => {
+	expect(isNewSettingsPath(path)).toBe(expected);
 });
 
 test('2 つのページに出る項目の場所は、持ち主のページ', () => {

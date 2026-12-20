@@ -5,39 +5,59 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-// 新しい設定画面を使う端末かは、管理者かと端末の印で決まる。ここでは両方を代役にする
-const state = vi.hoisted(() => ({ admin: true, hub: 'true' as string | null, push: vi.fn() }));
-vi.mock('@/i.js', () => ({ get iAmAdmin() { return state.admin; } }));
-vi.mock('@/local-storage.js', () => ({ miLocalStorage: { getItem: (key: string) => key === 'settingsHub' ? state.hub : null } }));
+// 新しい設定画面を使う端末かは、端末の印だけで決まる（管理者かどうかは見ない）
+const state = vi.hoisted(() => ({ store: new Map<string, string>(), push: vi.fn() }));
+vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
+	getItem: (key: string) => state.store.get(key) ?? null,
+	setItem: (key: string, value: string) => { state.store.set(key, value); },
+	removeItem: (key: string) => { state.store.delete(key); },
+} }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: state.push } }));
 
-const { appSettingsPath, openAppSettings, readHubMode } = await import('./open-app-settings.js');
+const { appSettingsPath, choosePreviousSettings, openAppSettings, usesNewSettings } = await import('./open-app-settings.js');
 
 beforeEach(() => {
-	state.admin = true;
-	state.hub = 'true';
+	state.store.clear();
 	state.push.mockReset();
 });
 
+describe('the gate', () => {
+	test('everyone uses the new settings unless this device chose the previous screen', () => {
+		expect(usesNewSettings()).toBe(true);
+		// 開発中に管理者が残した印は、新しい画面のまま
+		state.store.set('settingsHub', 'true');
+		expect(usesNewSettings()).toBe(true);
+		state.store.set('settingsPrevious', 'true');
+		expect(usesNewSettings()).toBe(false);
+		for (const value of ['false', '1', '']) {
+			state.store.set('settingsPrevious', value);
+			expect(usesNewSettings()).toBe(true);
+		}
+	});
+
+	test('choosing writes one mark on this device and clears the old one', () => {
+		state.store.set('settingsHub', 'true');
+		choosePreviousSettings(true);
+		expect([...state.store]).toEqual([['settingsPrevious', 'true']]);
+		expect(usesNewSettings()).toBe(false);
+		state.store.set('settingsHub', 'true');
+		choosePreviousSettings(false);
+		expect([...state.store]).toEqual([]);
+		expect(usesNewSettings()).toBe(true);
+	});
+});
+
 describe('アプリの設定の入口', () => {
-	test('opens the old settings unless the hub is on', async () => {
-		for (const [admin, hub] of [[false, 'true'], [true, null], [true, 'false']] as const) {
-			state.admin = admin;
-			state.hub = hub;
+	test('opens the app page of the new settings, even on a device that chose the previous screen', async () => {
+		for (const previous of [false, true]) {
+			choosePreviousSettings(previous);
+			state.push.mockReset();
 			const fallback = vi.fn();
 			await openAppSettings('hatady', 'manage', fallback);
-			expect(fallback).toHaveBeenCalledTimes(1);
-			expect(readHubMode()).toBe(false);
+			expect(fallback).not.toHaveBeenCalled();
+			// デッキでも窓を増やさず、その場で設定のページへ移る
+			expect(state.push).toHaveBeenCalledWith('/settings/apps/hatady?focusSetting=hdField', 'forcePage');
 		}
-		expect(state.push).not.toHaveBeenCalled();
-
-		state.admin = true;
-		state.hub = 'true';
-		const fallback = vi.fn();
-		await openAppSettings('hatady', 'manage', fallback);
-		expect(fallback).not.toHaveBeenCalled();
-		// デッキでも窓を増やさず、その場で設定のページへ移る
-		expect(state.push).toHaveBeenCalledWith('/settings/apps/hatady?focusSetting=hdField', 'forcePage');
 	});
 
 	test('old section ids map to the new keys', () => {

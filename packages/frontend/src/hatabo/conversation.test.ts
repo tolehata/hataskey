@@ -40,9 +40,6 @@ vi.mock('@/utility/hatask-recap-status.js', () => ({ hataskRecapScreenVisible: v
 vi.mock('@/utility/hatask-flower-image.js', () => ({ getHataskFlowerImageSource: () => '' }));
 vi.mock('@/utility/hataskey-timeline-availability.js', () => ({ isHataskeyTimelineAllowed: () => true }));
 const form = vi.hoisted(() => vi.fn(() => ({ dispose: vi.fn() })));
-// 新しい設定画面（ハブ）を使っているか。段階 6 までは、管理者が切り替えたときだけ
-const hub = vi.hoisted(() => ({ on: false }));
-vi.mock('@/utility/open-app-settings.js', async importOriginal => ({ ...await importOriginal<typeof import('@/utility/open-app-settings.js')>(), readHubMode: () => hub.on }));
 vi.mock('@/navbar.js', () => ({ navbarItemDef: {
 	drive: { title: 'ドライブ', to: '/my/drive' }, channels: { title: 'チャンネル', to: '/channels' },
 	lists: { title: 'リスト', to: '/my/lists', show: false },
@@ -1473,8 +1470,6 @@ describe('アプリ一覧の表示名からの起動', () => {
 
 describe('アプリの呼び出しと設定', () => {
 	it('アプリの依頼に当たらない「…をオンにして」だけを、設定の名前として探す', () => {
-		hub.on = true;
-		onTestFinished(() => { hub.on = false; });
 		const now = new Date();
 		const intentOf = (raw: string) => enrichRequest(parse(raw, null, now)[0], now).intent;
 		expect(intentOf('すりガラス効果をオンにして')).toMatchObject({ kind: 'setting', query: 'すりガラス効果', on: true });
@@ -1486,12 +1481,13 @@ describe('アプリの呼び出しと設定', () => {
 		expect(intentOf('ダークモードをオンにして').kind).toBe('look');
 		expect(intentOf('通知の設定を探して')).toMatchObject({ kind: 'settings', query: '通知' });
 	});
-	it('新しい設定画面を使っていない人には、設定の項目を変える道を使わない（行き先のリンクが設定のトップに戻されるため）', () => {
+	it('以前の設定画面を選んだ端末でも、設定の項目を変える道を使う（新しい道筋は新しい画面で開くため）', () => {
+		window.localStorage.setItem('settingsPrevious', 'true');
+		onTestFinished(() => window.localStorage.removeItem('settingsPrevious'));
 		const now = new Date();
 		const intentOf = (raw: string) => enrichRequest(parse(raw, null, now)[0], now).intent;
-		expect(intentOf('すりガラス効果をオンにして').kind).not.toBe('setting');
-		expect(intentOf('動きを減らして').kind).not.toBe('setting');
-		expect(intentOf('通知の設定を探して')).toMatchObject({ kind: 'settings', query: '通知' });
+		expect(intentOf('すりガラス効果をオンにして')).toMatchObject({ kind: 'setting', on: true });
+		expect(intentOf('動きを減らして')).toMatchObject({ kind: 'setting', phrase: '動きを減らす' });
 	});
 	const pins = ['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal'];
 	beforeEach(() => {
@@ -1503,7 +1499,7 @@ describe('アプリの呼び出しと設定', () => {
 	});
 	it.each([
 		['Hatask Appを開いて', '/hatask?tab=hataskapps'], ['Hatask Appのカレンダーを開いて', '/hatask?tab=cal'],
-		['Hataskのサポートを開いて', '/hatask?tab=support'], ['Hataskの設定を開いて', '/hatask?view=settings'],
+		['Hataskのサポートを開いて', '/hatask?tab=support'], ['Hataskの設定を開いて', '/settings/apps/hatask'],
 		['ゲームを開いて', '/games'], ['QRコードを表示して', '/qr'], ['HATAlyzeで分析して', '/hatask/emotion-analysis'],
 		['Hatadyの記録を開いて', '/hatady?tab=records'], ['HataFeedのロードマップを開いて', '/hatafeed?tab=roadmap'],
 		['気持ちを記録したい', '/hatask?tab=mood'], ['Hataskey AppのHataSideStudioを開いて', '/hata-side-studio'],
@@ -1522,11 +1518,11 @@ describe('アプリの呼び出しと設定', () => {
 		expect(links?.some(t => t.path?.includes('hatafeed'))).toBe(false);
 		expect(links?.some(t => t.open)).toBe(true);
 	});
-	it('設定はアプリごとのダイアログへ遷移させる', async () => {
+	it('設定は設定画面のアプリのページへ移る', async () => {
 		const vm = mount();
-		for (const name of ['Hatady', 'HataFeed']) {
+		for (const [name, path] of [['Hatady', '/settings/apps/hatady'], ['HataFeed', '/settings/apps/hatafeed']]) {
 			await vm.send(name + 'の設定を開いて');
-			expect(current(vm).answers.at(-1)?.links?.[0].open).toBeTypeOf('function');
+			expect(current(vm).answers.at(-1)?.links?.[0].path).toBe(path);
 		}
 	});
 	it('機種が未指定なら機種だけ聞き、デスクトップの独立した6枠に保存する', async () => {

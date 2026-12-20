@@ -3,17 +3,25 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { iAmAdmin } from '@/i.js';
 import { miLocalStorage } from '@/local-storage.js';
 
-// アプリの中の「設定」の入口を 1 つにまとめる。新しい設定画面を使う端末では、そのアプリのページへ移る。
-// ほかの端末では、今までの窓（呼ぶ側が渡す fallback）を開く
+// アプリの中の「設定」の入口を 1 つにまとめる。新しい設定画面の、そのアプリのページへ移る
 
 export type SettingsApp = 'hatask' | 'hatady' | 'hatafeed' | 'quake' | 'mascot';
 
-/** 開発中の新しい設定画面を使う端末か（管理者が端末ごとに切り替える。gateway.vue と同じ印） */
-export function readHubMode(): boolean {
-	return iAmAdmin === true && miLocalStorage.getItem('settingsHub') === 'true';
+/**
+ * 設定のトップで新しい設定画面を出す端末か。既定は新しい画面で、「以前の設定画面」を選んだ端末だけ以前の画面。
+ * 選んだかは端末ごと（アカウントには残さない）。以前の画面は次の版で無くなる
+ */
+export function usesNewSettings(): boolean {
+	return miLocalStorage.getItem('settingsPrevious') !== 'true';
+}
+
+/** 「以前の設定画面」を選ぶ・やめる。開発中に管理者が使った印（settingsHub）も、ここで消す */
+export function choosePreviousSettings(previous: boolean): void {
+	if (previous) miLocalStorage.setItem('settingsPrevious', 'true');
+	else miLocalStorage.removeItem('settingsPrevious');
+	miLocalStorage.removeItem('settingsHub');
 }
 
 const THEME = '/settings/look/theme';
@@ -53,14 +61,12 @@ export function appSettingsPath(app: SettingsApp, section?: string): string {
 }
 
 /**
- * アプリの設定を開く。新しい設定画面の端末ではそのページへ（デッキでも窓を増やさない forcePage）、ほかの端末では fallback。
+ * アプリの設定を開く。新しい設定画面のそのページへ（デッキでも窓を増やさない forcePage）。
+ * 新しい道筋は、以前の設定画面を選んだ端末でも新しい画面で開く（gateway.vue）。
+ * fallback（今までの窓）は、窓を消す次の版まで呼ぶ側に残しているだけで、呼ばない。
  * 道筋の定義は画面と部品を芋づるで引き込むので、押したときにだけ読む
  */
-export async function openAppSettings(app: SettingsApp, section: string | undefined, fallback: () => void): Promise<void> {
-	if (!readHubMode()) {
-		fallback();
-		return;
-	}
+export async function openAppSettings(app: SettingsApp, section: string | undefined, fallback?: () => void): Promise<void> {
 	const { mainRouter } = await import('@/router.js');
 	mainRouter.pushByPath(appSettingsPath(app, section), 'forcePage');
 }

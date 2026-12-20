@@ -27,7 +27,8 @@ export type Keys = (
 	'noteCharmDisplay' |
 	'ui_temp' |
 	'ui_setup_completed' |
-	'settingsHub' | // 旗鯖fork: 開発中の新しい設定画面を使うか（管理者だけ。端末ごと）
+	'settingsHub' | // 旗鯖fork: 開発中に管理者が新しい設定画面を使った印。もう読まず、切り替えたときに消す
+	'settingsPrevious' | // 旗鯖fork(2026-12-20): 設定のトップで「以前の設定画面」を出すか（端末ごと。次の版で無くなる）
 	'bootloaderLocales' |
 	'theme' |
 	'themeId' |

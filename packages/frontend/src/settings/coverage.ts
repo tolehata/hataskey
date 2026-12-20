@@ -251,7 +251,8 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'hataSideStudioUiS': { excluded: 'Edited in the side studio, which the sideStudio action opens' },
 	'debug': { excluded: 'Developer and safe mode flags' },
 	'isSafeMode': { excluded: 'Developer and safe mode flags' },
-	'settingsHub': { excluded: 'Developer and safe mode flags' },
+	'settingsHub': { excluded: 'Retired, nothing reads it (cleared when switching screens)' },
+	'settingsPrevious': { excluded: 'Screen state, changed by the screen itself' },
 	'hataGlassUi': { excluded: 'Forced on, no control (utility/hatasaba-device-prefs.ts)' },
 	'hatafeedTheme': { excluded: 'Retired, nothing reads or writes it' },
 };
