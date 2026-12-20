@@ -14170,6 +14170,7 @@ _hata:
     useConnection: "この連携を利用する"
     useMisskeyConnection: "Misskey 連携を利用する"
     resumeToUse: "「この連携を利用する」をオンにすると、この設定を利用できます。"
+    notInBackup: "外部アカウント（Misskey）の連携は、バックアップや書き出したファイルに含まれません。この端末の現在の連携状態は変わりません。"
   _externalNotifications:
     title: "外部通知"
     markAllRead: "すべて既読"

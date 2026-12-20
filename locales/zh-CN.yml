@@ -13465,6 +13465,7 @@ _hata:
     useConnection: "使用此联动"
     useMisskeyConnection: "使用 Misskey 联动"
     resumeToUse: "开启“使用此联动”后即可使用这些设置。"
+    notInBackup: "备份和导出文件中不包含外部账户（Misskey）的连接信息。此设备当前的连接状态不会改变。"
   _externalNotifications:
     title: "外部通知"
     markAllRead: "全部标为已读"

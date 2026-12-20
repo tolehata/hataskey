@@ -10,6 +10,7 @@ import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
+import { replaceStoredProfile, toPortableProfile } from '@/preferences/device-only.js';
 import { cloudBackup, deleteCloudBackup, restoreFromCloudBackup, shouldSuggestRestoreBackup } from '@/preferences/utility.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 
@@ -55,9 +56,9 @@ export async function backupNow(): Promise<void> {
 	}
 }
 
-/** プロファイルをファイルに書き出す */
+/** プロファイルをファイルに書き出す。外部アカウントの token などは入れない */
 export function exportProfileFile(): void {
-	const profile = prefer.profile;
+	const profile = toPortableProfile(prefer.profile);
 	const blob = new Blob([JSON.stringify(profile)], { type: 'text/plain' });
 	const link = window.document.createElement('a');
 	link.href = URL.createObjectURL(blob);
@@ -103,7 +104,7 @@ export function isProfileShape(value: unknown): value is PreferencesProfile {
 
 /** ファイルから読み込む。確認してから、ためた変更を片付け、ファイルを選んで置き換える */
 export async function importProfileFile(): Promise<void> {
-	if (!await confirmReplace(copy.importConfirm)) return;
+	if (!await confirmReplace(`${copy.importConfirm}\n\n${i18n.ts._hata._externalAccount.notInBackup}`)) return;
 	const text = await pickProfileFile();
 	if (text == null) return;
 	let profile: PreferencesProfile;
@@ -114,7 +115,7 @@ export async function importProfileFile(): Promise<void> {
 		void os.alert({ type: 'error', text: copy.importInvalid });
 		return;
 	}
-	miLocalStorage.setItem('preferences', JSON.stringify(profile));
+	replaceStoredProfile(profile);
 	miLocalStorage.setItem('hidePreferencesRestoreSuggestion', 'true');
 	shouldSuggestRestoreBackup.value = false;
 	unisonReload();

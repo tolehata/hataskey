@@ -28,6 +28,7 @@ import { keepPanelTitle } from './panel-router.js';
 import MkButton from '@/components/MkButton.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
+import { toPortableProfile } from '@/preferences/device-only.js';
 import { askProfileName, exportProfileFile, importProfileFile, restoreFromCloud } from '@/settings/profile-actions.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 
@@ -54,7 +55,7 @@ async function run(action: () => Promise<void>): Promise<void> {
 }
 
 function copyText(): void {
-	copyToClipboard(JSON.stringify(prefer.profile, null, '\t'));
+	copyToClipboard(JSON.stringify(toPortableProfile(prefer.profile), null, '\t'));
 }
 </script>
 

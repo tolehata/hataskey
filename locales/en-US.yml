@@ -14019,6 +14019,7 @@ _hata:
     useConnection: "Use this connection"
     useMisskeyConnection: "Use Misskey integration"
     resumeToUse: "Turn on \"Use this connection\" to use these settings."
+    notInBackup: "Links to external (Misskey) accounts are not included in backups or exported files. The current link on this device stays as it is."
   _externalNotifications:
     title: "External notifications"
     markAllRead: "Mark all as read"

@@ -54639,6 +54639,10 @@ export interface Locale extends ILocale {
              * 「この連携を利用する」をオンにすると、この設定を利用できます。
              */
             "resumeToUse": string;
+            /**
+             * 外部アカウント（Misskey）の連携は、バックアップや書き出したファイルに含まれません。この端末の現在の連携状態は変わりません。
+             */
+            "notInBackup": string;
         };
         "_externalNotifications": {
             /**
