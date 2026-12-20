@@ -212,6 +212,7 @@ import { useLeaveBlocker } from '../leave-blockers.js';
 import { useBeforeUnload } from '../use-before-unload.js';
 import { hubPageAt, isHubPath } from '../hub-route.js';
 import { THEME_MOVE_STEPS, clearThemeMoveDraft, createThemeMoveSteps, readThemeMoveDraft, writeThemeMoveDraft } from './theme-move-steps.js';
+import { $i } from '@/i.js';
 import type { ThemePick } from './theme-move-steps.js';
 import type { Theme } from '@/theme.js';
 import type { HataTheme } from '@/theme/hata-theme.js';
@@ -270,7 +271,8 @@ const warnId = useId();
 const headingEl = useTemplateRef<HTMLElement>('headingEl');
 const bodyEl = useTemplateRef<HTMLElement>('bodyEl');
 
-const steps = createThemeMoveSteps(readThemeMoveDraft(), prefer.s.themeReadableFix);
+// 下書きはアカウントごと。ほかのアカウントで途中まで進めた段から始めない
+const steps = createThemeMoveSteps($i != null ? readThemeMoveDraft($i.id) : null, prefer.s.themeReadableFix);
 const misskey = getBuiltinThemesRef();
 const look = useHataLook();
 if (!look.ready.value) void look.load().catch(() => {});
@@ -408,7 +410,7 @@ watch(() => steps.state.step, async (now, before) => {
 });
 
 watch(() => steps.toDraft(), draft => {
-	if (done.value == null) writeThemeMoveDraft(draft);
+	if (done.value == null && $i != null) writeThemeMoveDraft($i.id, draft);
 }, { deep: true });
 
 // 2 段目からは、ほかの所へ移る前に聞く。テーマのページへ閉じるのは「中断」なので聞かない

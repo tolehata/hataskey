@@ -29,7 +29,8 @@ function isStep(value: unknown): value is number {
 	return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= LAST;
 }
 
-export function readThemeMoveDraft(): ThemeMoveDraft | null {
+/** 控えはアカウントの id 付き（2026-12-20）。ほかのアカウントの控えと、id の無い前の形は読まない */
+export function readThemeMoveDraft(userId: string): ThemeMoveDraft | null {
 	let value: unknown;
 	try {
 		value = miLocalStorage.getItemAsJson('themeMoveDraft');
@@ -38,14 +39,15 @@ export function readThemeMoveDraft(): ThemeMoveDraft | null {
 	}
 	if (value == null || typeof value !== 'object') return null;
 	const d = value as Record<string, unknown>;
+	if (d.userId !== userId) return null;
 	if (d.version !== 1 || !isStep(d.step) || !isStep(d.max) || d.max < d.step) return null;
 	if (!isPick(d.light) || !isPick(d.dark) || typeof d.fix !== 'boolean') return null;
 	if (!Array.isArray(d.more) || !d.more.every(id => typeof id === 'string')) return null;
 	return { version: 1, step: d.step, max: d.max, light: d.light, dark: d.dark, more: [...d.more as string[]], fix: d.fix };
 }
 
-export function writeThemeMoveDraft(draft: ThemeMoveDraft): void {
-	miLocalStorage.setItemAsJson('themeMoveDraft', draft);
+export function writeThemeMoveDraft(userId: string, draft: ThemeMoveDraft): void {
+	miLocalStorage.setItemAsJson('themeMoveDraft', { ...draft, userId });
 }
 
 export function clearThemeMoveDraft(): void {

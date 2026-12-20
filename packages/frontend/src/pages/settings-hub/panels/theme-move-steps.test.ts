@@ -74,9 +74,17 @@ describe('端末の控え', () => {
 		steps.next();
 		steps.state.light = 'sakura';
 		steps.state.more = ['d-astro'];
-		writeThemeMoveDraft(steps.toDraft());
-		const again = createThemeMoveSteps(readThemeMoveDraft(), true);
+		writeThemeMoveDraft('u1', steps.toDraft());
+		const again = createThemeMoveSteps(readThemeMoveDraft('u1'), true);
 		expect(again.state).toMatchObject({ step: 2, max: 2, light: 'sakura', dark: 'current', more: ['d-astro'], fix: false, confirmed: false });
+	});
+
+	test('控えはアカウントごと。ほかのアカウントでは続きから始めない', () => {
+		const steps = createThemeMoveSteps(null, false);
+		steps.next();
+		writeThemeMoveDraft('u1', steps.toDraft());
+		expect(readThemeMoveDraft('u2')).toBeNull();
+		expect(readThemeMoveDraft('u1')?.step).toBe(1);
 	});
 
 	test('確認の段の印は控えない', () => {
@@ -90,15 +98,18 @@ describe('端末の控え', () => {
 
 	test('形の違う控えは読まない', () => {
 		for (const value of [{ version: 2 }, { version: 1, step: 9, max: 9, light: 'current', dark: 'current', more: [], fix: true }, { version: 1, step: 1, max: 1, light: 'nope', dark: 'current', more: [], fix: true }, 'x']) {
-			window.localStorage.setItem('themeMoveDraft', JSON.stringify(value));
-			expect(readThemeMoveDraft()).toBeNull();
+			window.localStorage.setItem('themeMoveDraft', JSON.stringify(typeof value === 'object' ? { ...value, userId: 'u1' } : value));
+			expect(readThemeMoveDraft('u1')).toBeNull();
 		}
 		window.localStorage.setItem('themeMoveDraft', '{');
-		expect(readThemeMoveDraft()).toBeNull();
+		expect(readThemeMoveDraft('u1')).toBeNull();
+		// アカウントの id の無い前の形も読まない
+		window.localStorage.setItem('themeMoveDraft', JSON.stringify({ version: 1, step: 1, max: 1, light: 'current', dark: 'current', more: [], fix: true }));
+		expect(readThemeMoveDraft('u1')).toBeNull();
 	});
 
 	test('消すと残らない', () => {
-		writeThemeMoveDraft(createThemeMoveSteps(null, true).toDraft());
+		writeThemeMoveDraft('u1', createThemeMoveSteps(null, true).toDraft());
 		clearThemeMoveDraft();
 		expect(window.localStorage.getItem('themeMoveDraft')).toBeNull();
 	});
