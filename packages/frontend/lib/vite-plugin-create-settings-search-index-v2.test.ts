@@ -335,6 +335,21 @@ describe('settings control search index V2', () => {
 		}
 	});
 
+	test('モデレーションの検索にマスコットの利用規約と既存の登録設定が残る', async () => {
+		const file = path.resolve('src/pages/admin/moderation.vue');
+		const assigned = new MarkerIdAssigner().processFile(file, await fs.readFile(file, 'utf8')).code;
+		const markers = collectFileMarkers(file, assigned);
+		const root = markers.find(marker => marker.path === '/admin/moderation');
+		expect(root).toBeDefined();
+		expect(markers).toHaveLength(20);
+		const terms = markers.find(marker => marker.keywords.includes('mascot'));
+		expect(terms?.parentId).toBe(root?.id);
+		const translations = loadYaml(await fs.readFile('../../locales/ja-JP.yml', 'utf8')) as Record<string, unknown>;
+		expect(resolveRuntimeI18nTextV2(terms?.label ?? '', translations))
+			.toBe(resolveRuntimeI18nTextV2('i18n.ts._hata._mascotSettings.termsTitle', translations));
+		expect(markers.some(marker => marker.label.includes('closeRegistration'))).toBe(true);
+	});
+
 	test('旧絵文字投票の空マーカーで設定ファイル全体を失わず、一般カテゴリの既存stableIdを保つ', async () => {
 		const sourceFile = 'src/pages/settings/preferences.vue';
 		const source = await fs.readFile(sourceFile, 'utf8');

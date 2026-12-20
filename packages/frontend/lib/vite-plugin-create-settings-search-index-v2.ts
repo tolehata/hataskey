@@ -1761,7 +1761,7 @@ function interactiveClassification(sourceFile: string, node: ElementNode, ancest
 			return { classification: 'destructive', reason: 'アカウント・全設定・ログイン状態を明示的に破棄する操作で、確認UIへ直接到達できる', searchableControl: true };
 		}
 		if (isExplicitNonSettingActionV2(sourceFile, click)) {
-			return { classification: 'navigation-action', reason: '一度だけ表示する内部案内を閉じる操作で、設定値そのものではない', searchableControl: false };
+			return { classification: 'navigation-action', reason: '案内の開閉、表示の切り替え、再読み込みのための操作', searchableControl: false };
 		}
 		if (explicitControlStorageBindingV2(sourceFile, undefined, node) != null
 			|| isPersistentAssignment(click) || (handler != null && persistentHandlers.has(handler))) {
