@@ -70,7 +70,7 @@
 		</div>
 		<div :class="$style.lookRight">
 			<span v-if="season && !narrowShell" data-season-hang="end" aria-hidden="true"></span>
-			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" :aria-label="shellCopy.notificationSettings" :title="shellCopy.notificationSettings" @click="navigate('/settings/notifications')"><i class="ti ti-settings" aria-hidden="true"></i></button>
+			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" :aria-label="shellCopy.notificationSettings" :title="shellCopy.notificationSettings" @click="navigate('/settings/notify/receive')"><i class="ti ti-settings" aria-hidden="true"></i></button>
 			<!-- 旗鯖fork(2026-11-25 利用者の指示): HataFeed のスマホの右も、Hatask と同じ 通知・検索・設定の並びにする（キャンバス HataFeedMobile は検索・設定だけ）。
 			     検索は押すと見出しいっぱいに伸び、フォーカスが外れると閉じる。確定すると HataFeed の中の検索を開く -->
 			<template v-else-if="shellMode === 'hatafeed' && narrowShell">

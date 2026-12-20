@@ -23,7 +23,7 @@ import { invalidated, report } from './records.js';
 import type { Resolver } from './types.js';
 
 const ui = i18n.ts._hata._uiC;
-const links = [{ label: 'Hataskey UI C', path: '/settings/hataskey-ui-c' }];
+const links = [{ label: 'Hataskey UI C', path: '/settings/ui/each?focusSetting=cProgress' }];
 
 async function buildCatalog() {
 	await initIntlString(true);

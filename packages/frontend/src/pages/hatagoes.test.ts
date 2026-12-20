@@ -810,7 +810,7 @@ describe('HataGoes new shell', () => {
 		expect(Array.from(header.querySelectorAll('button'), item => item.getAttribute('aria-label'))).toEqual(['もどる', '通知の設定']);
 		const push = vi.spyOn(router(), 'pushByPath').mockImplementation(() => {});
 		(header.querySelector('button[aria-label="通知の設定"]') as HTMLButtonElement).click();
-		expect(push).toHaveBeenCalledWith('/settings/notifications');
+		expect(push).toHaveBeenCalledWith('/settings/notify/receive');
 		push.mockRestore();
 	});
 

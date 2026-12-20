@@ -86,7 +86,7 @@ describe('UI C の HataSideStudio の並び', () => {
 		setActiveUi('code');
 		expect(await say('HataSideStudioを編集したい')).toMatchObject({ autoOpen: true, links: [{ path: '/hata-side-studio' }] });
 		setActiveUi('simple');
-		expect(await say('UI CのHataSideStudioを編集したい')).toMatchObject({ autoOpen: true, links: [{ path: '/settings/hataskey-ui-c' }] });
+		expect(await say('UI CのHataSideStudioを編集したい')).toMatchObject({ autoOpen: true, links: [{ path: '/settings/ui/each?focusSetting=cProgress' }] });
 		expect(await say('HataSideStudioを編集したい')).toMatchObject({ autoOpen: true, links: [{ path: '/hata-side-studio' }] });
 	});
 

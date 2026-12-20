@@ -176,7 +176,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkA v-else-if="notification.type === 'exportCompleted'" :class="$style.text" :to="`/my/drive/file/${notification.fileId}`">
 				<MkNotificationText :text="i18n.ts.showFile" :wrap="toast"/>
 			</MkA>
-			<MkA v-else-if="notification.type === 'login'" :class="$style.text" to="/settings/security">
+			<MkA v-else-if="notification.type === 'login'" :class="$style.text" to="/settings/account/security">
+				<!-- 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする -->
 				<Mfm :punctuationWrap="toast" :text="i18n.tsx._notification.loginDescription({ ip: notification.ip, text: i18n.ts.regenerateLoginToken })"/>
 			</MkA>
 			<MkA v-else-if="notification.type === 'createToken'" :class="$style.text" to="/settings/apps">

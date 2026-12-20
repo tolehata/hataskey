@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { createPreferFixture } from '@/settings/test-fixtures.js';
 
@@ -163,5 +165,54 @@ describe('以前の道筋の表', () => {
 		for (const path of ['/settings', '/settings/look/theme', '/settings/apps', '/settings?focusSetting=gap', '/settings/profile?focusSetting=gap', '/timeline']) {
 			expect(legacyHubPath(path), path).toBeNull();
 		}
+	});
+});
+
+describe('画面の中のリンク', () => {
+	// 以前の画面と、それと一緒に次の版で消す物の中のリンクは、以前の画面の中で開くので残す
+	const keep: Record<string, string> = {
+		'pages/settings/': 'the previous settings pages',
+		'pages/settings-redesign/': 'the previous settings screen',
+		'settings/legacy-paths.ts': 'the table itself',
+		'router.definition.ts': 'the routes themselves',
+		'utility/external-miauth.ts': 'the return path of the previous linking page (MisskeyConnection)',
+		'components/external-account/': 'parts of the previous linking page; the new panels pass new paths',
+		'utility/settings-search-v2.ts': 'the search index of the previous settings screen',
+		'utility/settings-navigation-scope.ts': 'the previous settings screen',
+		// 埋め込んだ以前のページが押す道筋を、板の中で受ける所。リンクではない
+		'pages/settings-hub/panels/PluginsPanel.vue': 'routes pushed by the embedded previous pages',
+		'pages/settings-hub/panels/ThemeInstallPanel.vue': 'routes pushed by the embedded previous pages',
+		'pages/settings-hub/panels/WebhooksPanel.vue': 'routes pushed by the embedded previous pages',
+		// 閉じると来た所へ戻る。新しい画面の端末は表で「外観 › Hataskey」に、以前の画面を選んだ端末は以前のページに着く
+		'pages/hata-side-studio.vue': 'returns to where it was opened from, through the table',
+		// HataGoes の入口の登録。子のルーターでも表で新しい場所に着く。メインのチェックアウトに書きかけがあるので、ここでは替えない
+		'pages/hatask.vue': 'goes through the table; another session is editing this file',
+		'utility/hatagoes-catalog.ts': 'goes through the table; another session is editing this file',
+		'utility/hatagoes-navigation.ts': 'matches the registered path above, not a link',
+		// 作業 5 で HATabo の以前の読み取りと一緒に直す
+		'hatabo/settings.ts': 'task 5',
+		'hatabo/display-option.ts': 'task 5',
+	};
+
+	function sources(dir: string): string[] {
+		return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+			const full = path.join(dir, entry.name);
+			if (entry.isDirectory()) return sources(full);
+			return /\.(ts|js|vue)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [full] : [];
+		});
+	}
+
+	test('no link outside the previous screen uses an old settings path', () => {
+		const root = path.resolve(process.cwd(), 'src');
+		const found: string[] = [];
+		for (const file of sources(root)) {
+			const rel = path.relative(root, file).split(path.sep).join('/');
+			if (Object.keys(keep).some(prefix => rel.startsWith(prefix))) continue;
+			const text = fs.readFileSync(file, 'utf8');
+			for (const match of text.matchAll(/(?<=['"`=])\/settings(?:\/[^'"`\s${}<>]*)?(?:\?[^'"`\s${}<>]*)?(?=['"`])/g)) {
+				if (legacyHubPath(match[0]) != null) found.push(`${rel}: ${match[0]}`);
+			}
+		}
+		expect(found).toEqual([]);
 	});
 });

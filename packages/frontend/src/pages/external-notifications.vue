@@ -202,7 +202,7 @@ function onItemClick(n: any) {
 onMounted(async () => {
 	// 未連携ならリダイレクト
 	if (!checkConnected()) {
-		router.replace('/settings/external-account');
+		router.replaceByPath('/settings/link/hata?focusSetting=extHost');
 		return;
 	}
 	// 旗鯖fork: 訪問時に既読化。fetch の完了/失敗を待たず、ページを開いた時点で

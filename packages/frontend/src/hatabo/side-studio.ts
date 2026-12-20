@@ -24,7 +24,7 @@ const uiC = i18n.ts._hata._uiC;
 async function chatStudio(d: Intent) {
 	if (!$i?.policies.canUseUiC) return result(uiC.unavailable);
 	// HataSideStudio は表示中の UI を編集するため、ほかの UI からは設定画面へ案内する。
-	const chatLinks = activeUi === 'code' ? links : [{ label: 'Hataskey UI C', path: '/settings/hataskey-ui-c' }];
+	const chatLinks = activeUi === 'code' ? links : [{ label: 'Hataskey UI C', path: '/settings/ui/each?focusSetting=cProgress' }];
 	if (d.action === 'open') return result(copy.openInApp, { links: chatLinks, autoOpen: true });
 	if (d.section === 'profiles' || d.section === 'collapsed') return result(copy.unsupported, { links: chatLinks });
 	const { ensureWorkspace, label, menuItems, threadItems, timelineItems, workspace } = await import('@/ui/chat/workspace.js');

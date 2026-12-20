@@ -82,7 +82,8 @@ export function getPreferencesProfileMenu(): MenuItem[] {
 		type: 'link',
 		text: i18n.ts._preferencesProfile.manageProfiles + '...',
 		icon: 'ti ti-settings-cog',
-		to: '/settings/profiles',
+		// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+		to: '/settings/data/backup?open=profilesList',
 	}];
 
 	if (prefer.s.devMode) {

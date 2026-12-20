@@ -399,7 +399,7 @@ function options(ev: MouseEvent) {
 		] : []),
 		{ text: copy.addTimeline, icon: 'ti ti-plus', action: addTimeline },
 		{ text: copy.editMenu, icon: 'ti ti-adjustments', action: () => openModal('menu') },
-		{ text: i18n.ts.settings, icon: 'ti ti-settings', action: () => go('/settings/hataskey-ui-c') },
+		{ text: i18n.ts.settings, icon: 'ti ti-settings', action: () => go('/settings/ui/each?focusSetting=cProgress') },
 	], ev.currentTarget);
 }
 

@@ -173,12 +173,12 @@ describe('HataGoes settings categories', () => {
 		await nextTick();
 		const profile = [...view.target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('プロフィールとアカウント設定'));
 		profile?.click();
-		expect(view.navigate).toHaveBeenCalledWith('/settings/profile');
+		expect(view.navigate).toHaveBeenCalledWith('/settings/account/profile');
 		search(view.target, '通知設定');
 		await nextTick();
 		const notifications = [...view.target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('アカウント全体の通知配信'));
 		notifications?.click();
-		expect(view.navigate).toHaveBeenCalledWith('/settings/notifications');
+		expect(view.navigate).toHaveBeenCalledWith('/settings/notify/receive');
 		expect(view.target.textContent).toContain('Hatady・HataFeed の通知一覧は各アプリから確認できます。');
 	});
 

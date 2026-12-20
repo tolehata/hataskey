@@ -706,7 +706,7 @@ const rssEffectPaused = computed(() => !props.active || props.confirmationActive
 
 function openRssSettings() {
 	optionsOpen.value = false;
-	mainRouter.pushByPath('/settings/preferences?destination=hataskey-ui-s#hataskey-ui-s-rss-heading');
+	mainRouter.pushByPath('/settings/ui/rss');
 }
 
 // 消える演出の間も直前の内容を描き続けるため、表示状態と最後の中身を別に持つ。

@@ -1245,7 +1245,7 @@ describe('UI S shared RSS banner', () => {
 		host.querySelector<HTMLButtonElement>('[aria-label="Options"]')?.click();
 		await settle();
 		host.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
-		expect(mocks.navigate).toHaveBeenCalledWith('/settings/preferences?destination=hataskey-ui-s#hataskey-ui-s-rss-heading');
+		expect(mocks.navigate).toHaveBeenCalledWith('/settings/ui/rss');
 	});
 });
 
@@ -1418,7 +1418,7 @@ describe('UI S mobile capsule navbar', () => {
 		rss.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
 		expect(menu.isConnected).toBe(true);
 		rss.dispatchEvent(new MouseEvent('click', { bubbles: true })); await settle();
-		expect(mocks.navigate).toHaveBeenLastCalledWith('/settings/preferences?destination=hataskey-ui-s#hataskey-ui-s-rss-heading');
+		expect(mocks.navigate).toHaveBeenLastCalledWith('/settings/ui/rss');
 		expect(menu.isConnected).toBe(false);
 	});
 

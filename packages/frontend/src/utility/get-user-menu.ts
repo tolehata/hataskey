@@ -698,7 +698,8 @@ export function getUserMenu(user: Misskey.entities.UserDetailed, router: Router 
 			icon: 'ti ti-pencil',
 			text: i18n.ts.editProfile,
 			action: () => {
-				router.push('/settings/profile');
+				// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+				router.pushByPath('/settings/account/profile');
 			},
 		});
 	}

@@ -250,7 +250,8 @@ const menu = computed<MenuItem[]>(() => {
 		action: setType,
 	});
 	if (props.column.tl === 'ctl') {
-		menuItems.push({ type: 'link', text: i18n.ts._hata._concrnt._settings.settingsTitle, icon: 'concrnt-icon', to: '/settings/external-account?service=concrnt' });
+		// 旗鯖fork(2026-12-20): 新しい設定画面の道筋にする
+		menuItems.push({ type: 'link', text: i18n.ts._hata._concrnt._settings.settingsTitle, icon: 'concrnt-icon', to: '/settings/link/hata?focusSetting=ccProfile' });
 		return menuItems;
 	}
 

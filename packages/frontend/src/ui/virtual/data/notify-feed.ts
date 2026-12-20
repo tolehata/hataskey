@@ -240,7 +240,7 @@ export function useNotifyFeed(o: { stream?: Misskey.IStream; api?: typeof misske
 		switch (l.type) {
 			case 'achievementEarned': return { kind: 'route', path: '/my/achievements' };
 			case 'exportCompleted': if (l.fileId) return { kind: 'route', path: `/my/drive/file/${l.fileId}` }; break;
-			case 'login': return { kind: 'route', path: '/settings/security' };
+			case 'login': return { kind: 'route', path: '/settings/account/security' };
 			case 'createToken': return { kind: 'route', path: '/settings/apps' };
 			case 'autoRenoteStopped': return { kind: 'route', path: '/my/auto-renote' };
 		}

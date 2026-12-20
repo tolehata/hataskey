@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 				<div v-if="appNotificationsOff" :class="$style.warn" role="status">
 					<i class="ti ti-bell-off" aria-hidden="true"></i>
-					<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notifications" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
+					<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notify/receive" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
 				</div>
 				<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderDelivery({ name: serverName }) }}</div>
 			</div>
@@ -101,7 +101,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 					<div v-if="appNotificationsOff" :class="$style.warn" role="status">
 						<i class="ti ti-bell-off" aria-hidden="true"></i>
-						<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notifications" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
+						<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notify/receive" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
 					</div>
 					<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderDelivery({ name: serverName }) }}</div>
 				</template>
