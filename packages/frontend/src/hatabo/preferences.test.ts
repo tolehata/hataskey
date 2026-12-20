@@ -38,6 +38,9 @@ vi.mock('@/local-storage.js', () => {
 	} };
 });
 vi.mock('@/i.js', () => ({ $i: user }));
+// 設定検索の中身（新しい設定画面の項目）は setting-defs.test.ts で確かめる。ここは受け渡しだけ
+const { settingLinks } = vi.hoisted(() => ({ settingLinks: vi.fn(async () => [{ label: '取得の進行状況', path: '/settings/ui/each?focusSetting=cProgress' }]) }));
+vi.mock('./setting-defs.js', () => ({ settingLinks }));
 vi.mock('@/i18n.js', async () => {
 	const { readFileSync } = await import('node:fs');
 	const { resolve } = await import('node:path');
@@ -152,22 +155,10 @@ describe('HATabo からUI Cの設定へ', () => {
 		}
 		expect(save).not.toHaveBeenCalled();
 	});
-	it('UI C の項目名から該当のスイッチを選べる。権限が変わったら検索結果からも外す', async () => {
-		const find = async () => {
-			const r = await settings({ kind: 'settings', query: '進み具合' }, context('進み具合の設定'));
-			return r.answer.links?.some(t => t.path === '/settings?focusSetting=settings.control.ui-c.showProgress');
-		};
-		expect(await find()).toBe(true);
-		user.policies.canUseUiC = false;
-		try {
-			expect(await find()).toBe(false);
-		} finally {
-			user.policies.canUseUiC = true;
-		}
-	});
-	it('設定検索で実際の新設定の項目に直接移動するリンクを返す', async () => {
-		const r = await settings({ kind: 'settings', query: 'アニメーション' }, context('アニメーションの設定を探して'));
-		expect(r.answer.links?.some(t => t.label.includes('アニメーション') && t.path?.startsWith('/settings?focusSetting='))).toBe(true);
+	it('設定検索は新しい設定画面の検索に任せ、最後に設定画面へのリンクを添える（中身は setting-defs.test.ts）', async () => {
+		const r = await settings({ kind: 'settings', query: '進み具合' }, context('進み具合の設定'));
+		expect(settingLinks).toHaveBeenCalledWith('進み具合', 8);
+		expect(r.answer.links).toEqual([{ label: '取得の進行状況', path: '/settings/ui/each?focusSetting=cProgress' }, { label: '設定', path: '/settings' }]);
 	});
 });
 
@@ -233,6 +224,7 @@ describe('表示設定の照会・変更と安全な取り消し', () => {
 		return response;
 	}
 
+	// 変える・答える・取り消すのは新しい項目（setting-defs.test.ts の「以前の表示の言い方」）
 	it.each([
 		['公開範囲のコピーボタンを表示して', 'showCopyVisibilityButtonInNoteFooter'],
 		['投稿フォームの公開範囲ごとの枠の色分けをオンにして', 'postFormVisibilityBorder.enabled'],
@@ -252,30 +244,13 @@ describe('表示設定の照会・変更と安全な取り消し', () => {
 		['季節のエフェクトを有効にして', 'enableSeasonalScreenEffect'],
 		['引っ張って更新をオンにして', 'enablePullToRefresh'],
 		['未読通知の数の設定をオンにして', 'showUnreadNotificationsCount'],
-	] as const)('本人の設定を個別に保存し、同じキーだけを取り消せる %s', async (raw, key) => {
-		const row = simpleNav as Record<string, unknown>;
-		row[key] = false;
-		const change = await run(raw);
-		expect(change.kind).toBe('displayOption.configure');
-		expect(row[key]).toBe(false);
-		const effect = await change.apply();
-		expect(row[key]).toBe(true);
-		expect(effect.answer.links?.[0]?.path).toContain('/settings?focusSetting=');
-		row.keep = true;
-		const undo = await effect.undo?.();
-		expect(undo?.type).toBe('mutation');
-		if (undo?.type === 'mutation') await undo.apply();
-		expect(row[key]).toBe(false);
-		expect(row.keep).toBe(true);
+		['アニメーションを減らすをオンにして', 'animation'],
+	] as const)('以前の表示の言い方を読み取る %s', (raw, key) => {
+		expect(parse(raw)[0].intent).toMatchObject({ kind: 'displayOption', key, verb: 'configure', on: true });
 	});
 
-	it('現在の設定はオン・オフの表で返し、質問・否定・設定検索・引用の投稿は変更しない', async () => {
-		const row = simpleNav as Record<string, unknown>;
-		row.showCopyVisibilityButtonInNoteFooter = true;
-		const raw = '公開範囲のコピーボタンって今オン？';
-		const view = await preferences(parse(raw)[0].intent, context(raw));
-		expect(view.type).toBe('result');
-		expect(view.answer.table?.rows[0].at(-1)).toBe('オン');
+	it('今の値の質問は読み取りだけで、質問・否定・設定検索・引用の投稿は変更にしない', () => {
+		expect(parse('公開範囲のコピーボタンって今オン？')[0].intent).toMatchObject({ kind: 'displayOption', key: 'showCopyVisibilityButtonInNoteFooter', list: true });
 		for (const s of ['公開範囲のコピーボタンを非表示にしないで', '返信ボタンを非表示にする設定はどこ？', '「返信ボタンを非表示にして」と投稿', '無限スクロールをオンにしたらどうなる？']) {
 			const d = parse(s)[0].intent;
 			expect(d.kind === 'displayOption' && d.on != null, s).toBe(false);
@@ -283,40 +258,8 @@ describe('表示設定の照会・変更と安全な取り消し', () => {
 		expect(parse('トレンドの投稿を見せて')[0].intent.kind).toBe('blocked');
 	});
 
-	it.each(['無限スクロールは今オフか', '無限スクロールは現在オフ', '無限スクロールはオフです', '無限スクロールはオフか教えて', '無限スクロールってオフかな'])('疑問符を省いた確認で設定を書き換えない %s', async message => {
-		const row = simpleNav as Record<string, unknown>;
-		row.enableInfiniteScroll = true;
-		const d = parse(message)[0].intent;
-		expect(d).toMatchObject({ kind: 'displayOption', key: 'enableInfiniteScroll', list: true });
-		const response = await preferences(d, context(message));
-		expect(response.type).toBe('result');
-		expect(response.answer.table?.rows[0].at(-1)).toBe('オン');
-		expect(row.enableInfiniteScroll).toBe(true);
-	});
-
-	it('アニメーションを減らす設定は保存値の反転で、動きを増やすときは確認する', async () => {
-		const row = simpleNav as Record<string, unknown>;
-		row.animation = true;
-		const change = await run('アニメーションを減らすをオンにして');
-		await change.apply();
-		expect(row.animation).toBe(false);
-		const increase = await run('アニメーションを減らすをオフにして');
-		expect(increase.confirm).toBe(true);
-		expect(row.animation).toBe(false);
-		await increase.apply();
-		expect(row.animation).toBe(true);
-	});
-
-	it('変更待ち・取り消し待ちに値が変わった場合は書き戻さない', async () => {
-		const row = simpleNav as Record<string, unknown>;
-		row.showAvatarDecorations = true;
-		const change = await run('アイコンのデコレーションを非表示にして');
-		row.showAvatarDecorations = false;
-		await expect(change.apply()).rejects.toMatchObject({ code: 'HATABO_STALE' });
-		row.showAvatarDecorations = true;
-		const effect = await (await run('アイコンデコをオフにして')).apply();
-		row.showAvatarDecorations = true;
-		expect((await effect.undo?.())?.type).toBe('result');
+	it.each(['無限スクロールは今オフか', '無限スクロールは現在オフ', '無限スクロールはオフです', '無限スクロールはオフか教えて', '無限スクロールってオフかな'])('疑問符を省いた確認で設定を書き換えない %s', message => {
+		expect(parse(message)[0].intent).toMatchObject({ kind: 'displayOption', key: 'enableInfiniteScroll', list: true });
 	});
 
 	it('UI Cのタイムラインの排他的な2項目だけを復元し、他の表示設定は残す', async () => {

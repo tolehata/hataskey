@@ -189,9 +189,6 @@ describe('画面の中のリンク', () => {
 		'pages/hatask.vue': 'goes through the table; another session is editing this file',
 		'utility/hatagoes-catalog.ts': 'goes through the table; another session is editing this file',
 		'utility/hatagoes-navigation.ts': 'matches the registered path above, not a link',
-		// 作業 5 で HATabo の以前の読み取りと一緒に直す
-		'hatabo/settings.ts': 'task 5',
-		'hatabo/display-option.ts': 'task 5',
 	};
 
 	function sources(dir: string): string[] {

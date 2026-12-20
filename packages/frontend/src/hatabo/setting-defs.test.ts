@@ -42,7 +42,8 @@ vi.mock('@/i18n.js', async () => {
 
 const fixture = createPreferFixture();
 const { parse, copy } = await import('./core.js');
-const { resolveSetting } = await import('./setting-defs.js');
+const { resolveSetting, settingLinks } = await import('./setting-defs.js');
+const { displayOption } = await import('./display-option.js');
 const { settingIntent } = await import('./ja/setting-intents.js');
 const { needsReview } = await import('./execute.js');
 const { settingDefs } = await import('@/settings/catalog.js');
@@ -247,6 +248,93 @@ describe('HATabo の設定の読み書き', () => {
 			const change = mutationOf(await resolveSetting({ kind: 'setting', key: newKey, on }, context(raw)));
 			await change.apply();
 			expect(prefer.s[key], raw).toBe(on);
+		}
+	});
+});
+
+describe('以前の表示の言い方（displayOption）は、新しい設定画面の項目を変える', () => {
+	// 言い方、新しい項目、保存の鍵、変えたあとの保存の値
+	const cases = [
+		['公開範囲のコピーボタンを表示して', 'btnCopyVis', 'showCopyVisibilityButtonInNoteFooter', true],
+		['投稿フォームの公開範囲ごとの枠の色分けをオンにして', 'borderEnabled', 'postFormVisibilityBorder.enabled', true],
+		['ノートの返信ボタンを表示', 'btnReply', 'showReplyButtonInNoteFooter', true],
+		['アイコンデコを表示して', 'avatarDeco', 'showAvatarDecorations', true],
+		['リアクション数をオンにして', 'reactCount', 'showReactionsCount', true],
+		['無限スクロールを有効にして', 'infinite', 'enableInfiniteScroll', true],
+		['ノートのクリップボタンを表示して', 'btnClip', 'showClipButtonInNoteFooter', true],
+		['ノートのリノートボタンを表示して', 'btnRenote', 'showRenoteButtonInNoteFooter', true],
+		['リアクションボタンを表示して', 'btnReact', 'showDoReactionButtonInNoteFooter', true],
+		['親ノートのアクションを表示して', 'btnSub', 'showSubNoteFooterButton', true],
+		['通知内の返信の設定をオンにして', 'replyParent', 'showReplyInNotification', true],
+		['ノート本文の余白をオンにして', 'bodyGap', 'showGapBodyOfTheNote', true],
+		['長いノートの折りたたみをオンにして', 'collapseLong', 'collapseLongNoteContent', true],
+		// 以前の真偽は「スマート」に当たる
+		['リノートの折りたたみを有効にして', 'collapseRenote', 'collapseRenotes', true],
+		['返信の折りたたみをオンにして', 'collapseReply', 'collapseReplies', true],
+		['季節のエフェクトを有効にして', 'seasonal', 'enableSeasonalScreenEffect', true],
+		['引っ張って更新をオンにして', 'pull', 'enablePullToRefresh', true],
+		['未読通知の数の設定をオンにして', 'unreadCount', 'showUnreadNotificationsCount', true],
+		// 「減らす」をオンにすると、保存の値（動きを見せる）はオフ
+		['アニメーションを減らすをオンにして', 'animation', 'animation', false],
+	] as const;
+
+	test.each(cases)('%s', async (raw, key, prefKey, after) => {
+		const intent = parse(raw)[0].intent;
+		expect(intent.kind, raw).toBe('displayOption');
+		await prefer.commit(prefKey, !after);
+		if (key === 'collapseRenote') await prefer.commit('forceCollapseAllRenotes', false);
+		const change = mutationOf(await displayOption(intent, context(raw)));
+		expect(change.kind).toBe('setting.configure');
+		expect(change.answer.links?.map(l => l.path)).toEqual([`/settings/${def(key).page}?focusSetting=${key}`]);
+		const effect = await change.apply();
+		expect(prefer.s[prefKey]).toBe(after);
+		await mutationOf(await effect.undo!()).apply();
+		expect(prefer.s[prefKey]).toBe(!after);
+	});
+
+	test('今の値を聞くと、新しい項目の値と場所を答える', async () => {
+		await prefer.commit('enableInfiniteScroll', false);
+		const view = await displayOption(parse('無限スクロールは今オフか')[0].intent, context('無限スクロールは今オフか'));
+		expect(view.type).toBe('result');
+		expect(view.answer.table?.rows).toEqual([[def('infinite').label, copy.off]]);
+		expect(view.answer.links?.map(l => l.path)).toEqual([`/settings/${def('infinite').page}?focusSetting=infinite`]);
+		expect(prefer.s.enableInfiniteScroll).toBe(false);
+	});
+
+	test('確かめている間に値が変わったら、書き戻さない', async () => {
+		await prefer.commit('showAvatarDecorations', true);
+		const change = mutationOf(await displayOption(parse('アイコンのデコレーションを非表示にして')[0].intent, context('アイコンのデコレーションを非表示にして')));
+		await prefer.commit('showAvatarDecorations', false);
+		await expect(change.apply()).rejects.toMatchObject({ code: 'HATABO_STALE' });
+		expect(prefer.s.showAvatarDecorations).toBe(false);
+	});
+
+	test('リノートの折りたたみをオフにすると、「すべて」も「しない」になる', async () => {
+		await prefer.commit('forceCollapseAllRenotes', true);
+		const change = mutationOf(await displayOption(parse('リノートの折りたたみをオフにして')[0].intent, context('リノートの折りたたみをオフにして')));
+		await change.apply();
+		expect(prefer.s.forceCollapseAllRenotes).toBe(false);
+		expect(prefer.s.collapseRenotes).toBe(false);
+	});
+});
+
+describe('「…の設定を探して」は、新しい設定画面の項目のリンクを返す（settingLinks。hatabo/settings.ts の settings が使う）', () => {
+	test('項目の場所へ直接移るリンクで、場所の名前を添える', async () => {
+		const found = await settingLinks(def('animation').label, 8);
+		expect(found[0]).toEqual({ label: expect.stringContaining(def('animation').label + ' · '), path: `/settings/${def('animation').page}?focusSetting=animation` });
+		expect(found.filter(link => link.path.startsWith('/settings?focusSetting='))).toEqual([]);
+	});
+
+	test('UI C の項目は、UI C を使えるときだけ出す', async () => {
+		const find = async () => (await settingLinks(def('cProgress').label, 8)).some(l => l.path.endsWith('?focusSetting=cProgress'));
+		const policies = $i!.policies as Record<string, unknown>;
+		policies.canUseUiC = true;
+		try {
+			expect(await find()).toBe(true);
+			policies.canUseUiC = false;
+			expect(await find()).toBe(false);
+		} finally {
+			delete policies.canUseUiC;
 		}
 	});
 });

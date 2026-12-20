@@ -125,6 +125,12 @@ async function save(def: SettingDef, value: unknown, host: SettingHost): Promise
 	finishSetting(def, value);
 }
 
+/** 名前で探した項目の、場所つきのリンク（「…の設定を探して」）。出していない項目は入れない */
+export async function settingLinks(query: string, limit: number): Promise<Link[]> {
+	await prepareSettingSearch().catch(() => undefined);
+	return rankSettings(query, limit).map(({ hit: { def } }) => ({ ...linkOf(def), label: [def.label, placeOf(def)].filter(Boolean).join(' · ') }));
+}
+
 export async function resolveSetting(d: Intent, ctx: ResolveContext, host: SettingHost = ctx.settingHost ?? {}): Promise<Resolution> {
 	if (d.misskeyTheme) {
 		if (themeMoved.value) return result(copy.settingMisskeyTheme, { links: [{ label: settingDefs.get('themeInstall')?.label ?? i18n.ts.settings, path: '/settings/look/theme?open=themeInstall' }] });
