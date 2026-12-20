@@ -347,6 +347,22 @@ describe('UI Cのサイドメニューと切り替え', () => {
 			expect(header()).not.toBeNull();
 		}
 	});
+	it('スマホの設定からメニューとウィジェットを開ける', async () => {
+		await mount(390);
+		mainRouter.pushByPath('/settings');
+		await nextTick();
+		const trigger = button(i18n.ts._hata._hatasabaUi._simple.expandMenu)!;
+		trigger.click();
+		await nextTick();
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await nextTick();
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		button(i18n.ts._hata._uiC.showWidgets)!.click();
+		await nextTick();
+		expect(root.querySelector('#widgets')).not.toBeNull();
+	});
+
 	it('設定画面を開いても右ウィジェットは自動で閉じない', async () => {
 		setRightWidgetsCollapsed(false);
 		await mount(1200);

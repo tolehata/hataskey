@@ -26,6 +26,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="!wide && workspace?.showWidgets" ref="widgetToggle" type="button" class="_button" :aria-label="copy.showWidgets" :title="copy.showWidgets" @click="openDrawer('widgets')"><PanelRight :size="18"/></button>
 			<MkMascotRestoreButton priority/>
 		</header>
+		<!-- 設定には独自の見出しがある。折りたたんだペインの操作だけ残す -->
+		<div v-else-if="isSettings && (compact || collapsed || (!wide && workspace?.showWidgets))" :class="[$style.header, $style.settingsTools]">
+			<button v-if="compact || collapsed" ref="menuToggle" class="_button" type="button" :title="simple.expandMenu" :aria-label="simple.expandMenu" :aria-expanded="drawer === 'menu'" @click="toggleLeft"><PanelLeft :size="18"/></button>
+			<div :class="$style.spacer"></div>
+			<button v-if="!wide && workspace?.showWidgets" ref="widgetToggle" type="button" class="_button" :aria-label="copy.showWidgets" :title="copy.showWidgets" @click="openDrawer('widgets')"><PanelRight :size="18"/></button>
+		</div>
 		<div v-if="layoutError && !unsaved" role="alert" :class="$style.error">
 			{{ layoutError }} <button type="button" class="_button" @click="ensureWorkspace(true)">{{ i18n.ts.retry }}</button>
 		</div>
@@ -459,6 +465,7 @@ onBeforeUnmount(() => {
 	> h1 { margin: 0 3px; font-size: 17px; font-weight: 650; }
 	.brand { font: 400 19px 'Righteous', system-ui, sans-serif; }
 }
+.settingsTools { height: 40px; padding-inline: 8px; }
 .routeHeader {
 	display: none;
 	min-width: 0;
