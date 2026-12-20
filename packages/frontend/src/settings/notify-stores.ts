@@ -197,6 +197,14 @@ type Quake = { enabled: boolean; mode: QuakeMode; threshold: number };
 const QUAKE_DEFAULT: Quake = { enabled: false, mode: 'intensity', threshold: 40 };
 const quake = shallowRef<Quake>(QUAKE_DEFAULT);
 let quakeLoading: Promise<void> | null = null;
+let quakeQueue: Promise<unknown> = Promise.resolve();
+
+/** 地震の通知設定と都道府県の送信を直列化する（送信中の切り替えで古い値が残らないように） */
+function enqueueQuake<T>(run: () => Promise<T>): Promise<T> {
+	const result = quakeQueue.then(run, run);
+	quakeQueue = result.catch(() => {});
+	return result;
+}
 
 function toQuake(value: { enabled: boolean; mode: string; threshold: number }): Quake {
 	return { enabled: value.enabled, mode: value.mode === 'pref' ? 'pref' : 'intensity', threshold: value.threshold };
@@ -224,9 +232,9 @@ function quakeStore<K extends keyof Quake>(key: K): AsyncStore<Quake[K]> {
 			return quake.value[key];
 		},
 		read: () => quake.value[key],
-		write: async value => {
+		write: value => enqueueQuake(async () => {
 			quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', quakeParams(key, value)));
-		},
+		}),
 		initial: QUAKE_DEFAULT[key],
 		defaultValue: QUAKE_DEFAULT[key],
 	});
@@ -242,11 +250,15 @@ export const quakeMinStore = quakeStore('threshold');
  */
 export const quakePrefStore: SettingStore<string> = serverStore<string>({
 	read: () => earthquakePref.value,
-	write: async value => {
+	write: value => enqueueQuake(async () => {
+		if (!quakeNotifyStore.loaded.value) {
+			await quakeNotifyStore.load();
+		}
+		if (quake.value.enabled && quake.value.mode === 'pref') {
+			quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', value ? { pref: value } : { mode: 'intensity', pref: null }));
+		}
 		setEarthquakePref(value);
-		if (!quakeNotifyStore.loaded.value || !quake.value.enabled || quake.value.mode !== 'pref') return;
-		quake.value = toQuake(await misskeyApi('hata/earthquake/notification-settings-update', value ? { pref: value } : { mode: 'intensity', pref: null }));
-	},
+	}),
 });
 
 /** 地震ビューアが情報を取得する間隔（秒）。この端末だけに残す */
@@ -393,9 +405,64 @@ export function activeMascotCharacter(): Record<string, unknown> | null {
 	return characters.find(c => c.id === data?.activeCharacterId) ?? characters[0] ?? null;
 }
 
+// hata/mascot/update の minInterval（1 秒）に当たらないよう、少し余裕を持って間隔を空け、待機中の変更は最新値にまとめる
+const MASCOT_NAME_MIN_INTERVAL_MS = 1100;
+let lastMascotNameUpdateAt = -Infinity;
+let pendingMascotName: boolean | null = null;
+let mascotNameTimer: ReturnType<typeof setTimeout> | null = null;
+let mascotNameInFlight: Promise<void> | null = null;
+let mascotNameWaiters: { resolve: () => void; reject: (err: unknown) => void }[] = [];
+
+async function flushMascotName(): Promise<void> {
+	mascotNameTimer = null;
+	if (pendingMascotName == null || mascotNameInFlight != null) return;
+	const target = pendingMascotName;
+	const waiters = mascotNameWaiters;
+	pendingMascotName = null;
+	mascotNameWaiters = [];
+
+	const run = (async () => {
+		try {
+			const latest = await readMascotServer();
+			if (latest.data.showName !== target) {
+				await misskeyApi('hata/mascot/update', {
+					characters: latest.data.characters ?? [],
+					activeCharacterId: latest.data.activeCharacterId ?? null,
+					showName: target,
+				} as never);
+				lastMascotNameUpdateAt = Date.now();
+				mascotServer.value = { ...latest, data: { ...latest.data, showName: target } };
+				void import('@/utility/mascot-store.js').then(module => module.loadMascot(true));
+			} else {
+				mascotServer.value = latest;
+			}
+			for (const w of waiters) w.resolve();
+		} catch (err) {
+			for (const w of waiters) w.reject(err);
+		}
+	})().finally(() => {
+		mascotNameInFlight = null;
+		if (pendingMascotName != null) scheduleMascotNameFlush();
+	});
+	mascotNameInFlight = run;
+	await run;
+}
+
+function scheduleMascotNameFlush(): void {
+	if (mascotNameTimer != null || mascotNameInFlight != null) return;
+	const elapsed = Date.now() - lastMascotNameUpdateAt;
+	const wait = elapsed >= 0 && elapsed < MASCOT_NAME_MIN_INTERVAL_MS ? MASCOT_NAME_MIN_INTERVAL_MS - elapsed : 0;
+	if (wait === 0) {
+		void flushMascotName();
+		return;
+	}
+	mascotNameTimer = window.setTimeout(() => { void flushMascotName(); }, wait);
+}
+
 /**
  * 名前の表示。hata/mascot/update は characters を省くと使うキャラクターが先頭に戻るので、送る直前に全体を読み直し、
- * キャラクターと使っているキャラクターはそのまま返して showName だけを変える。読み直せなければ送らない
+ * キャラクターと使っているキャラクターはそのまま返して showName だけを変える。読み直せなければ送らない。
+ * 1 秒以内に続けて押したときは、最小間隔を空けて最新値 1 回だけ送る。
  */
 export const mascotNameStore: AsyncStore<boolean> = asyncStore<boolean>({
 	load: async () => {
@@ -403,16 +470,11 @@ export const mascotNameStore: AsyncStore<boolean> = asyncStore<boolean>({
 		return mascotServer.value.data.showName === true;
 	},
 	read: () => mascotServer.value?.data.showName === true,
-	write: async value => {
-		const latest = await readMascotServer();
-		await misskeyApi('hata/mascot/update', {
-			characters: latest.data.characters ?? [],
-			activeCharacterId: latest.data.activeCharacterId ?? null,
-			showName: value,
-		} as never);
-		mascotServer.value = { ...latest, data: { ...latest.data, showName: value } };
-		void import('@/utility/mascot-store.js').then(module => module.loadMascot(true));
-	},
+	write: value => new Promise<void>((resolve, reject) => {
+		pendingMascotName = value;
+		mascotNameWaiters.push({ resolve, reject });
+		scheduleMascotNameFlush();
+	}),
 	initial: false,
 	defaultValue: false,
 });

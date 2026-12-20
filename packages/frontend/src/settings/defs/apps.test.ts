@@ -177,6 +177,32 @@ const show = (path = 'apps/hatask') => pageOf(path)!.onShown!();
 
 // 保存先は読み込んだ状態を持ち続けるので、読む前の確かめは、どれかを読む前のこの組が先にする
 describe('まだ読んでいないとき', () => {
+	test('未読み込みで読み込みが失敗したら、端末の都道府県を変えない', async () => {
+		const { setEarthquakePref } = await import('@/utility/hatasaba-device-prefs.js');
+		setEarthquakePref('東京都');
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'hata/earthquake/notification-settings') throw new Error('offline');
+			throw new Error(`unexpected: ${endpoint}`);
+		});
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await change('eqPref', '大阪府');
+		expect(valueOf('eqPref')).toBe('東京都');
+		expect(backend.quakeUpdates).toEqual([]);
+		error.mockRestore();
+		installApi();
+		setEarthquakePref('');
+	});
+
+	test('未読み込みで都道府県を変えると、先に設定を読んでからサーバーに送る', async () => {
+		const { setEarthquakePref } = await import('@/utility/hatasaba-device-prefs.js');
+		setEarthquakePref('東京都');
+		backend.quake = { enabled: true, mode: 'pref', threshold: 40, pref: '東京都' };
+		await change('eqPref', '大阪府');
+		expect(backend.quakeUpdates).toEqual([{ pref: '大阪府' }]);
+		expect(valueOf('eqPref')).toBe('大阪府');
+		setEarthquakePref('');
+	});
+
 	test('export reminder switch is disabled when unreadable', async () => {
 		backend.fail.add('exportReminder');
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -425,6 +451,60 @@ describe('地震情報と天気', () => {
 		expect(valueOf('eqPoll')).toBe(300);
 		await change('eqPoll', 10);
 	});
+
+	test('送信中に都道府県を変えると、前の送信のあとで最新を送る', async () => {
+		const { setEarthquakePref } = await import('@/utility/hatasaba-device-prefs.js');
+		setEarthquakePref('東京都');
+		backend.quake = { enabled: false, mode: 'pref', threshold: 40, pref: '東京都' };
+		await show('apps/quake');
+
+		let releaseFirst!: () => void;
+		const firstStarted = new Promise<void>(resolve => {
+			mocks.api.mockImplementation(async (endpoint: string, params: Record<string, any>) => {
+				if (endpoint === 'hata/earthquake/notification-settings') return copy(backend.quake);
+				if (endpoint === 'hata/earthquake/notification-settings-update') {
+					backend.quakeUpdates.push(copy(params));
+					if (backend.quakeUpdates.length === 1) {
+						resolve();
+						await new Promise<void>(r => { releaseFirst = r; });
+					}
+					Object.assign(backend.quake, params);
+					return copy(backend.quake);
+				}
+				throw new Error(`unexpected: ${endpoint}`);
+			});
+		});
+
+		const first = changer.change(def('eqNotify'), true);
+		await vi.advanceTimersByTimeAsync(900);
+		await firstStarted;
+		const second = changer.change(def('eqPref'), '大阪府');
+		await vi.advanceTimersByTimeAsync(900);
+		releaseFirst();
+		await Promise.all([first, second]);
+
+		expect(backend.quakeUpdates.at(-1)).toEqual({ pref: '大阪府' });
+		expect(backend.quake.pref).toBe('大阪府');
+		installApi();
+		setEarthquakePref('');
+	});
+
+	test('サーバー更新が失敗したら端末の都道府県を書き換えない', async () => {
+		const { setEarthquakePref } = await import('@/utility/hatasaba-device-prefs.js');
+		setEarthquakePref('東京都');
+		backend.quake = { enabled: true, mode: 'pref', threshold: 40, pref: '東京都' };
+		await show('apps/quake');
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'hata/earthquake/notification-settings-update') throw new Error('offline');
+			return copy(backend.quake);
+		});
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await change('eqPref', '京都府');
+		expect(valueOf('eqPref')).toBe('東京都');
+		error.mockRestore();
+		installApi();
+		setEarthquakePref('');
+	});
 });
 
 describe('マスコット', () => {
@@ -452,6 +532,52 @@ describe('マスコット', () => {
 		expect(backend.mascotUpdates).toHaveLength(1);
 		expect(valueOf('msName')).toBe(true);
 		error.mockRestore();
+	});
+
+	test('名前の表示を 1 秒以内に続けて押しても、1 秒以上空けて最新値で送る', async () => {
+		await vi.advanceTimersByTimeAsync(2000);
+		backend.mascot = { consented: true, data: { characters: copy(chars), activeCharacterId: 'c1', showName: false } };
+		await showMascot();
+		let lastAt = -Infinity;
+		mocks.api.mockImplementation(async (endpoint: string, params: Record<string, any>) => {
+			if (endpoint === 'hata/mascot/get') return copy(backend.mascot);
+			if (endpoint === 'hata/mascot/update') {
+				const now = Date.now();
+				if (now - lastAt < 1000) throw Object.assign(new Error('rate limit'), { code: 'RATE_LIMIT_EXCEEDED' });
+				lastAt = now;
+				backend.mascotUpdates.push(copy(params));
+				backend.mascot!.data.showName = params.showName;
+				return undefined;
+			}
+			throw new Error(`unexpected: ${endpoint}`);
+		});
+
+		// 1 回目（即送信）
+		const c1 = changer.change(def('msName'), true);
+		await vi.advanceTimersByTimeAsync(850);
+		await c1;
+		expect(backend.mascotUpdates.map(u => u.showName)).toEqual([true]);
+
+		// 1 回目から 100ms 後（1 秒以内）に 2 回目（オフ）・その 100ms 後に 3 回目（オン）→ 最後の値 1 回だけ送る
+		await vi.advanceTimersByTimeAsync(100);
+		const c2 = changer.change(def('msName'), false);
+		await vi.advanceTimersByTimeAsync(100);
+		const c3 = changer.change(def('msName'), true);
+		await vi.advanceTimersByTimeAsync(1500);
+		await Promise.all([c2, c3]);
+
+		expect(valueOf('msName')).toBe(true);
+		expect(backend.mascotUpdates.at(-1)?.showName).toBe(true);
+		expect(mocks.os.toast).not.toHaveBeenCalled();
+
+		// 続けて 1 秒以内に元の値（オフ）へ戻す → 1 秒以上空けて成功
+		const c4 = changer.change(def('msName'), false);
+		await vi.advanceTimersByTimeAsync(2000);
+		await c4;
+		expect(valueOf('msName')).toBe(false);
+		expect(backend.mascot.data.showName).toBe(false);
+		expect(mocks.os.toast).not.toHaveBeenCalled();
+		installApi();
 	});
 
 	test('frequency writes both keys', async () => {
