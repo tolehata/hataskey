@@ -24,13 +24,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import SetOrder from '@/components/settings-hub/SetOrder.vue';
 import { i18n } from '@/i18n.js';
-import * as os from '@/os.js';
 import { whenReady } from '@/settings/async-store.js';
 import { canRearrangeHatagoesHome } from '@/settings/defs/hatagoes-home.js';
 import { HATAGOES_HATASK_DESKTOP_PIN_LIMIT, HATAGOES_HATASK_PIN_LIMIT, HATAGOES_PIN_LIMIT, HATASK_NAV_FIXED, hatagoesHataskDesktopPinsDef, hatagoesHataskPinsDef, hatagoesNavDef, hatagoesNavItems, hataskNavItems, loadHatagoesPins } from '@/settings/defs/hatagoes-pins.js';
+import { loadOnShow } from '../load-on-show.js';
 
 const copy = i18n.ts._hata._settingsHub._apps._pins;
 const hatagoes = whenReady(hatagoesNavDef);
@@ -44,12 +44,7 @@ const devices = [
 /** はじめは、いま見ている画面の幅に合う方（HataGoes が PC の並びを使う幅と同じ） */
 const device = ref<'pc' | 'phone'>(canRearrangeHatagoesHome() ? 'pc' : 'phone');
 
-onMounted(() => {
-	loadHatagoesPins().catch(error => {
-		console.error(error);
-		os.toast(i18n.ts._hata._settingsHub._notify._load.failed);
-	});
-});
+loadOnShow(loadHatagoesPins);
 </script>
 
 <style lang="scss" module>

@@ -12,22 +12,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted } from 'vue';
 import SetOrder from '@/components/settings-hub/SetOrder.vue';
 import { i18n } from '@/i18n.js';
-import * as os from '@/os.js';
 import { whenReady } from '@/settings/async-store.js';
 import { HATAGOES_APP_PIN_LIMIT, hatagoesPlusDef, hatagoesPlusItems, loadHatagoesPins } from '@/settings/defs/hatagoes-pins.js';
+import { loadOnShow } from '../load-on-show.js';
 
 const goes = i18n.ts._hata._hatask._goesSettings;
 const def = whenReady(hatagoesPlusDef);
 
-onMounted(() => {
-	loadHatagoesPins().catch(error => {
-		console.error(error);
-		os.toast(i18n.ts._hata._settingsHub._notify._load.failed);
-	});
-});
+loadOnShow(loadHatagoesPins);
 </script>
 
 <style lang="scss" module>

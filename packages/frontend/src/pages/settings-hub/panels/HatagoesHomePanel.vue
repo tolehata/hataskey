@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import FormSection from '@/components/form/section.vue';
 import MkButton from '@/components/MkButton.vue';
 import SetChips from '@/components/settings-hub/SetChips.vue';
@@ -29,7 +29,7 @@ import { i18n } from '@/i18n.js';
 import { useRouter } from '@/router.js';
 import { whenReady } from '@/settings/async-store.js';
 import { canRearrangeHatagoesHome, hatagoesHomeCardDefs, hatagoesHomeDarkSyncDef, hatagoesHomeWidgetsDef, loadHatagoesHome, openHatagoesHomeEditor } from '@/settings/defs/hatagoes-home.js';
-import * as os from '@/os.js';
+import { loadOnShow } from '../load-on-show.js';
 
 const goes = i18n.ts._hata._hatask._goesSettings;
 const copy = i18n.ts._hata._settingsHub._apps._home;
@@ -75,12 +75,7 @@ function rearrange(): void {
 	void openHatagoesHomeEditor(router);
 }
 
-onMounted(() => {
-	loadHatagoesHome().catch(error => {
-		console.error(error);
-		os.toast(i18n.ts._hata._settingsHub._notify._load.failed);
-	});
-});
+loadOnShow(loadHatagoesHome);
 </script>
 
 <style lang="scss" module>
