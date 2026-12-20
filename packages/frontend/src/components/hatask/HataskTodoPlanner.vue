@@ -139,10 +139,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 
 							<div :class="$style.actions" role="group" :aria-label="item.text">
+								<button v-if="item.canSkip" type="button" :disabled="readOnly" :aria-label="labels.skipTask(item.text)" :title="labels.skipTask(item.text)" @click.stop="emit('skip', item)"><i class="ti ti-player-skip-forward" aria-hidden="true"></i></button>
 								<button type="button" :disabled="readOnly" :aria-label="labels.editTask(item.text)" :title="labels.editTask(item.text)" @click.stop="emit('edit', item)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
 								<button type="button" :disabled="readOnly" :aria-label="item.archivedAt ? labels.restoreTask(item.text) : labels.archiveTask(item.text)" :title="item.archivedAt ? labels.restoreTask(item.text) : labels.archiveTask(item.text)" @click.stop="item.archivedAt ? emit('restore', item) : emit('archive', item)"><i :class="item.archivedAt ? 'ti ti-archive-off' : 'ti ti-archive'" aria-hidden="true"></i></button>
 								<button type="button" :class="$style.moreAction" :aria-label="labels.moreActions(item.text)" :title="labels.moreActions(item.text)" @click.stop="toggleItemMenu(item.id)"><i class="ti ti-dots" aria-hidden="true"></i></button>
 								<div v-if="itemMenuId === item.id" :class="$style.itemMenu">
+									<button v-if="item.canSkip" type="button" :disabled="readOnly" :aria-label="labels.skipTask(item.text)" @click="emit('skip', item); itemMenuId = null"><i class="ti ti-player-skip-forward" aria-hidden="true"></i>{{ labels.skipTask(item.text) }}</button>
 									<button type="button" :disabled="!canMoveUp(item, index)" :aria-label="labels.moveUp(item.text)" @click="emit('move-up', item, index); itemMenuId = null"><i class="ti ti-arrow-up" aria-hidden="true"></i>{{ labels.moveUp(item.text) }}</button>
 									<button type="button" :disabled="!canMoveDown(item, index)" :aria-label="labels.moveDown(item.text)" @click="emit('move-down', item, index); itemMenuId = null"><i class="ti ti-arrow-down" aria-hidden="true"></i>{{ labels.moveDown(item.text) }}</button>
 									<button type="button" :disabled="readOnly" :class="$style.danger" :aria-label="labels.deleteTask(item.text)" @click="emit('delete', item); itemMenuId = null"><i class="ti ti-trash" aria-hidden="true"></i>{{ labels.deleteTask(item.text) }}</button>
@@ -161,6 +163,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="selectionMode" :class="$style.selectionDock" role="toolbar" :aria-label="labels.selectedCount(selectedIds.length)">
 			<strong>{{ labels.selectedCount(selectedIds.length) }}</strong>
 			<button type="button" :disabled="selectedIds.length === 0" :aria-label="labels.bulkComplete" :title="labels.bulkComplete" @click="bulk('complete')"><i class="ti ti-checks" aria-hidden="true"></i><span>{{ labels.bulkComplete }}</span></button>
+			<button v-if="canBulkSkip" type="button" :disabled="selectedIds.length === 0" :aria-label="labels.bulkSkip" :title="labels.bulkSkip" @click="bulk('skip')"><i class="ti ti-player-skip-forward" aria-hidden="true"></i><span>{{ labels.bulkSkip }}</span></button>
 			<button type="button" :disabled="selectedIds.length === 0" :aria-label="labels.bulkMove" :title="labels.bulkMove" @click="bulk('move')"><i class="ti ti-folder-symlink" aria-hidden="true"></i><span>{{ labels.bulkMove }}</span></button>
 			<button type="button" :disabled="selectedIds.length === 0" :aria-label="labels.bulkDue" :title="labels.bulkDue" @click="bulk('due')"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>{{ labels.bulkDue }}</span></button>
 			<button type="button" :disabled="selectedIds.length === 0" :aria-label="labels.bulkPriority" :title="labels.bulkPriority" @click="bulk('priority')"><i class="ti ti-flag" aria-hidden="true"></i><span>{{ labels.bulkPriority }}</span></button>
@@ -214,6 +217,7 @@ const emit = defineEmits<{
 	(ev: 'update:mobileTabOrder', value: HataskTodoMobileTab[]): void;
 	(ev: 'toggle-filter', filterId: string): void;
 	(ev: 'complete', item: HataskTodoItem, done: boolean): void;
+	(ev: 'skip', item: HataskTodoItem): void;
 	(ev: 'move-up', item: HataskTodoItem, index: number): void;
 	(ev: 'move-down', item: HataskTodoItem, index: number): void;
 	(ev: 'edit', item: HataskTodoItem): void;
@@ -223,7 +227,7 @@ const emit = defineEmits<{
 	(ev: 'add-folder'): void;
 	(ev: 'manage-folder', filterId: string): void;
 	(ev: 'drop-target', itemIds: string[], targetId: string): void;
-	(ev: 'bulk-action', action: 'complete' | 'move' | 'due' | 'priority' | 'archive', itemIds: string[]): void;
+	(ev: 'bulk-action', action: 'complete' | 'skip' | 'move' | 'due' | 'priority' | 'archive', itemIds: string[]): void;
 	(ev: 'captureTarget', target: HTMLElement | undefined): void;
 	(ev: 'compactLayout', compact: boolean): void;
 }>();
@@ -256,6 +260,7 @@ const reorderMode = ref(false); const draggedMobileTab = ref<HataskTodoMobileTab
 const viewDirection = ref<'forward' | 'back'>('forward');
 const viewTransitionName = computed(() => viewDirection.value === 'forward' ? 'todo-view-forward' : 'todo-view-back');
 const selectedIds = ref<string[]>([]); const draggingIds = ref<string[]>([]); const selectionMode = computed(() => selectedIds.value.length > 0);
+const canBulkSkip = computed(() => props.items.some(item => selectedIds.value.includes(item.id) && item.canSkip));
 const rootEl = ref<HTMLElement | null>(null); const compactLayout = ref(false);
 let layoutObserver: ResizeObserver | null = null;
 let longPressTimer: number | null = null; let suppressClickTimer: number | null = null; let suppressClickId: string | null = null; let pointerOrigin: { x: number; y: number } | null = null; let selectionAnchor = -1;
@@ -450,7 +455,7 @@ function cancelLongPress(): void { if (longPressTimer != null) window.clearTimeo
 
 function clearSelection(): void { selectedIds.value = []; selectionAnchor = -1; }
 
-function bulk(action: 'complete' | 'move' | 'due' | 'priority' | 'archive'): void { emit('bulk-action', action, [...selectedIds.value]); if (action !== 'move' && action !== 'due' && action !== 'priority') clearSelection(); }
+function bulk(action: 'complete' | 'skip' | 'move' | 'due' | 'priority' | 'archive'): void { emit('bulk-action', action, [...selectedIds.value]); if (action !== 'move' && action !== 'due' && action !== 'priority') clearSelection(); }
 
 function onTodoDragStart(item: HataskTodoItem, event: DragEvent): void { const ids = selectedIds.value.includes(item.id) ? [...selectedIds.value] : [item.id]; draggingIds.value = ids; event.dataTransfer?.setData('application/x-hatask-todo-ids', JSON.stringify(ids)); if (event.dataTransfer != null) event.dataTransfer.effectAllowed = 'move'; }
 

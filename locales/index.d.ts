@@ -34632,6 +34632,10 @@ export interface Locale extends ILocale {
                  */
                 "complete": string;
                 /**
+                 * スキップ
+                 */
+                "skip": string;
+                /**
                  * 再開
                  */
                 "reopen": string;
@@ -34691,6 +34695,10 @@ export interface Locale extends ILocale {
                  * 完了
                  */
                 "bulkComplete": string;
+                /**
+                 * スキップ
+                 */
+                "bulkSkip": string;
                 /**
                  * 移動
                  */
@@ -34815,6 +34823,10 @@ export interface Locale extends ILocale {
                  * {count}件完了
                  */
                 "completedCount": ParameterizedString<"count">;
+                /**
+                 * {count}件スキップ
+                 */
+                "skippedCount": ParameterizedString<"count">;
                 /**
                  * テンプレートデータを安全に読み込めませんでした
                  */
@@ -34975,6 +34987,10 @@ export interface Locale extends ILocale {
                  * 「{title}」を完了にする
                  */
                 "completeTaskLabel": ParameterizedString<"title">;
+                /**
+                 * 「{title}」をスキップ
+                 */
+                "skipTaskLabel": ParameterizedString<"title">;
                 /**
                  * 「{title}」を未完了に戻す
                  */
@@ -40739,6 +40755,18 @@ export interface Locale extends ILocale {
                  * {undoCount}件完了
                  */
                 "completed": ParameterizedString<"undoCount">;
+                /**
+                 * {skipUndoCount}件スキップ
+                 */
+                "skipped": ParameterizedString<"skipUndoCount">;
+                /**
+                 * スキップ
+                 */
+                "skip": string;
+                /**
+                 * 「{title}」をスキップ
+                 */
+                "skipTodo": ParameterizedString<"title">;
                 /**
                  * 復元
                  */

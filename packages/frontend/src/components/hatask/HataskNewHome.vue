@@ -163,11 +163,17 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 						<button type="button" role="checkbox" :class="[$style.check, $style.press]" :aria-checked="row.done" :aria-label="row.title" :disabled="readOnly || busyTodos.includes(row.id)" @click="toggleTodo(row)"><span :class="$style.box" :data-done="row.done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span></button>
 						<span :class="$style.todoText" :data-done="row.done">{{ row.title }}</span>
 						<span :class="[$style.due, $style.num]" :data-overdue="row.overdue">{{ row.due }}</span>
+						<button v-if="row.canSkip && actions.skipTodo" type="button" :class="[$style.skipBtn, $style.press]" :aria-label="homeCopyX.skipTodo({ title: row.title })" :title="homeCopy.skip" :disabled="readOnly || busyTodos.includes(row.id)" @click="skipTodo(row)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM19 5v14"/></svg></button>
 					</div>
 					<div v-if="undoCount > 0" :class="[$style.undo, $style.dropIn]" role="status">
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19zm-1.2 13.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4z"/></svg>
 						<span>{{ homeCopyX.completed({ undoCount }) }}</span>
 						<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoing" @click="undo">{{ homeCopy.restore }}</button>
+					</div>
+					<div v-if="skipUndoCount > 0 && actions.undoSkip" :class="[$style.undo, $style.dropIn]" role="status">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM19 5v14"/></svg>
+						<span>{{ homeCopyX.skipped({ skipUndoCount }) }}</span>
+						<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoingSkip" @click="undoSkip">{{ homeCopy.restore }}</button>
 					</div>
 				</div>
 
@@ -478,6 +484,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 									<span :class="$style.todoCopy"><span :class="$style.todoText" :data-done="row.done">{{ row.title }}</span><span v-if="row.folderLabel || row.sub" :class="$style.todoMeta"><template v-if="row.folderLabel"><span :class="$style.folderDot" :style="{ background: row.folderColor ?? 'var(--hl-line2)' }"></span>{{ row.folderLabel }}</template><span v-if="row.sub" :class="[$style.sub, $style.num]"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 4v10a4 4 0 0 0 4 4h8M14 14l4 4-4 4"/></svg>{{ row.sub }}</span></span></span>
 									<svg v-if="row.flag" width="15" height="15" viewBox="0 0 24 24" fill="var(--hl-accent)" role="img" :aria-label="homeCopy.important"><path d="M6 3v18M7 4h11l-2.5 4L18 12H7z"/></svg>
 									<span :class="[$style.due, $style.num]" :data-overdue="row.overdue">{{ row.due }}</span>
+									<button v-if="row.canSkip && actions.skipTodo" type="button" :class="[$style.skipBtn, $style.press]" :aria-label="homeCopyX.skipTodo({ title: row.title })" :title="homeCopy.skip" :disabled="readOnly || busyTodos.includes(row.id)" @click="skipTodo(row)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM19 5v14"/></svg></button>
 								</div>
 							</div>
 						</div>
@@ -488,12 +495,18 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 						<button type="button" role="checkbox" :class="[$style.check, $style.press]" :aria-checked="row.done" :aria-label="row.title" :disabled="readOnly || busyTodos.includes(row.id)" @click="toggleTodo(row)"><span :class="$style.box" :data-done="row.done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span></button>
 						<span :class="$style.todoText" :data-done="row.done">{{ row.title }}</span>
 						<span :class="[$style.due, $style.num]" :data-overdue="row.overdue">{{ row.due }}</span>
+						<button v-if="row.canSkip && actions.skipTodo" type="button" :class="[$style.skipBtn, $style.press]" :aria-label="homeCopyX.skipTodo({ title: row.title })" :title="homeCopy.skip" :disabled="readOnly || busyTodos.includes(row.id)" @click="skipTodo(row)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM19 5v14"/></svg></button>
 					</div>
 				</template>
 				<div v-if="undoCount > 0" :class="[$style.undo, $style.dropIn]" role="status">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19zm-1.2 13.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4z"/></svg>
 					<span>{{ homeCopyX.completed({ undoCount }) }}</span>
 					<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoing" @click="undo">{{ homeCopy.restore }}</button>
+				</div>
+				<div v-if="skipUndoCount > 0 && actions.undoSkip" :class="[$style.undo, $style.dropIn]" role="status">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7V5zM19 5v14"/></svg>
+					<span>{{ homeCopyX.skipped({ skipUndoCount }) }}</span>
+					<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoingSkip" @click="undoSkip">{{ homeCopy.restore }}</button>
 				</div>
 			</div>
 			</div></Teleport>
@@ -712,6 +725,7 @@ const props = withDefaults(defineProps<{
 	countsKnown?: boolean;
 	tools?: readonly string[];
 	undoCount?: number;
+	skipUndoCount?: number;
 }>(), {
 	layout: 'desktop',
 	loading: false,
@@ -732,6 +746,7 @@ const props = withDefaults(defineProps<{
 	countsKnown: false,
 	tools: () => [],
 	undoCount: 0,
+	skipUndoCount: 0,
 });
 
 const RSVP_CHOICES = [{ id: 'going', label: homeCopy.going }, { id: 'maybe', label: homeCopy.maybe }, { id: 'declined', label: homeCopy.decline }] as const;
@@ -1177,6 +1192,7 @@ const draft = ref('');
 const adding = ref(false);
 const busyTodos = ref<string[]>([]);
 const undoing = ref(false);
+const undoingSkip = ref(false);
 // いま完了にしたばかりのものは、復元できるあいだ打ち消し線で残す。
 const justDone = ref<string[]>([]);
 watch(() => props.undoCount, count => { if (count === 0) justDone.value = []; });
@@ -1186,7 +1202,7 @@ const openCount = computed(() => props.todos.filter(todo => !todo.done && !todo.
 const progress = computed(() => htnTodayProgress(props.todos, props.now));
 const sections = computed(() => htnTodoSections(props.todos, props.folders, folder.value, props.now, justDone.value));
 const mobileTodos = computed(() => htnTodoList(props.todos, props.folders, folder.value, props.now, justDone.value));
-const todoEmpty = computed(() => inShell.value && props.known.planner && !props.loading && openCount.value === 0 && justDone.value.length === 0 && props.undoCount === 0);
+const todoEmpty = computed(() => inShell.value && props.known.planner && !props.loading && openCount.value === 0 && justDone.value.length === 0 && props.undoCount === 0 && props.skipUndoCount === 0);
 
 async function toggleTodo(row: HtnTodoRow): Promise<void> {
 	if (props.readOnly || busyTodos.value.includes(row.id)) return;
@@ -1201,10 +1217,26 @@ async function toggleTodo(row: HtnTodoRow): Promise<void> {
 	}
 }
 
+async function skipTodo(row: HtnTodoRow): Promise<void> {
+	if (props.readOnly || !props.actions.skipTodo || busyTodos.value.includes(row.id)) return;
+	busyTodos.value = [...busyTodos.value, row.id];
+	try {
+		await props.actions.skipTodo(row.id);
+	} catch { /* 親が知らせる */ } finally {
+		busyTodos.value = busyTodos.value.filter(id => id !== row.id);
+	}
+}
+
 async function undo(): Promise<void> {
 	if (undoing.value) return;
 	undoing.value = true;
 	try { await props.actions.undo(); } catch { /* 親が知らせる */ } finally { undoing.value = false; }
+}
+
+async function undoSkip(): Promise<void> {
+	if (undoingSkip.value || !props.actions.undoSkip) return;
+	undoingSkip.value = true;
+	try { await props.actions.undoSkip(); } catch { /* 親が知らせる */ } finally { undoingSkip.value = false; }
 }
 
 async function submitTodo(): Promise<void> {
@@ -2762,6 +2794,33 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	white-space: nowrap;
 
 	&[data-overdue='true'] { color: var(--hl-accent); }
+}
+
+.skipBtn {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	margin-right: -6px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-muted);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	transition: background-color 0.2s, color 0.2s;
+
+	&:hover {
+		background: var(--hl-line);
+		color: var(--hl-accent);
+	}
+
+	&:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
 }
 
 .undo {

@@ -69,6 +69,7 @@
 		:countsKnown="newHomeCountsKnown"
 		:tools="newHomeTools"
 		:undoCount="completedUndoItems.length"
+		:skipUndoCount="skippedUndoItems.length"
 	/>
 </template>
 <template #home-feedback>
@@ -88,11 +89,15 @@
 		</div>
 	</section>
 </template>
-<template v-if="completedUndoItems.length || pendingRsvps.length || (settings.showEarthquake !== false && rawQuakes.length)" #home-extra>
+<template v-if="completedUndoItems.length || skippedUndoItems.length || pendingRsvps.length || (settings.showEarthquake !== false && rawQuakes.length)" #home-extra>
   <div class="htk-akatsuki-extras">
     <div v-if="completedUndoItems.length" class="htk-planner-undo htk-complete-undo" role="status">
       <i class="ti ti-circle-check-filled" aria-hidden="true"></i><span>{{plannerCopyx.completedCount({count:completedUndoItems.length.toString()})}}</span>
       <button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoCompletedTodos">{{plannerCopy.restore}}</button>
+    </div>
+    <div v-if="skippedUndoItems.length" class="htk-planner-undo" role="status">
+      <i class="ti ti-player-skip-forward" aria-hidden="true"></i><span>{{plannerCopyx.skippedCount({count:skippedUndoItems.length.toString()})}}</span>
+      <button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoSkippedTodos">{{plannerCopy.restore}}</button>
     </div>
     <section v-if="pendingRsvps.length" class="htk-akatsuki-extra">
       <h3>{{copy.rsvp}}</h3>
@@ -518,6 +523,7 @@
 	    </section>
 	  </Transition>
 	  <div v-if="completedUndoItems.length" class="htk-planner-undo htk-complete-undo" role="status"><i class="ti ti-circle-check-filled" aria-hidden="true"></i><span>{{plannerCopyx.completedCount({count:completedUndoItems.length.toString()})}}</span><button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoCompletedTodos">{{plannerCopy.restore}}</button></div>
+	  <div v-if="skippedUndoItems.length" class="htk-planner-undo" role="status"><i class="ti ti-player-skip-forward" aria-hidden="true"></i><span>{{plannerCopyx.skippedCount({count:skippedUndoItems.length.toString()})}}</span><button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="undoSkippedTodos">{{plannerCopy.restore}}</button></div>
 		  <div v-if="lastArchivedTodoId" class="htk-planner-undo" role="status"><span>{{plannerCopy.archivedNotice}}</span><button type="button" class="htk-btn htk-xs" :disabled="plannerReadOnly" @click="restoreTodo(lastArchivedTodoId)">{{plannerCopy.restore}}</button></div>
 	  </Teleport>
 	  <HataskTodoPlanner
@@ -542,6 +548,7 @@
 	    @update:mobileTabOrder="setPlannerTodoMobileTabOrder"
 	    @toggle-filter="togglePlannerTodoFilter"
 	    @complete="completePlannerTodo"
+	    @skip="skipPlannerTodo"
 	    @move-up="movePlannerTodo($event,-1)"
 	    @move-down="movePlannerTodo($event,1)"
 	    @edit="editPlannerTodo"
@@ -915,7 +922,8 @@ import type { HataskPlannerCollectionKey, HataskPlannerEvent, HataskPlannerFolde
 import { normalizeHataskPlannerTemplates } from '@/utility/hatask-planner-templates.js';
 import { parseHataskCapture } from '@/utility/hatask-capture-parser.js';
 import { expandHataskEventOccurrences } from '@/utility/hatask-planner-recurrence.js';
-import { completeHataskTodos } from '@/utility/hatask-todo-completion.js';
+import { completeHataskTodos, skipHataskTodos, undoSkippedHataskTodos } from '@/utility/hatask-todo-completion.js';
+import type { HataskTodoSkipUndo } from '@/utility/hatask-todo-completion.js';
 import { hatakMascotActive } from '@/utility/mascot-store.js';
 import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
 const pageCopy = i18n.ts._hata._hatask._page;
@@ -3227,7 +3235,7 @@ const plannerTodoItems=computed<HataskTodoItem[]>(()=>plannerFilteredTodos.value
 		id:todo.id,text:todo.text,done:todo.done,due:todo.due,time:todo.time,dueLabel:todo.due?formatDue(todo.due,todo.time):undefined,
 		folder:todo.folder,folderLabel:folder?.name,folderEmoji:folder?.emoji,comment:todo.comment,commentPreview:todo.comment?.split('\n')[0],
 		priority:todo.priority||'none',recurrenceLabel:recurrenceLabel(todo.recurrence?.frequency||'none'),subtasks:todo.subtasks||[],archivedAt:todo.archivedAt,
-		archivedLabel:todo.archivedAt?formatSearchDate(localDateKey(new Date(todo.archivedAt))):undefined,canMoveUp:index>0,canMoveDown:index<plannerFilteredTodos.value.length-1,
+		archivedLabel:todo.archivedAt?formatSearchDate(localDateKey(new Date(todo.archivedAt))):undefined,canSkip:!todo.done&&todo.archivedAt==null&&(todo.recurrence?.frequency??'none')!=='none',canMoveUp:index>0,canMoveDown:index<plannerFilteredTodos.value.length-1,
 	};
 }));
 const plannerTodoFilters=computed<HataskPlannerFilter[]>(()=>[
@@ -3239,12 +3247,12 @@ const plannerTodoLabels=computed<HataskTodoLabels>(()=>({
 	search: plannerCopy.search, searchPlaceholder: pageCopy.searchTodos, addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
 	readOnly: plannerStorageDetail.value || plannerCopy.readOnly,
 	priorities:{none:plannerCopy.priorityNone,low:plannerCopy.priorityLow,medium:plannerCopy.priorityMedium,high:plannerCopy.priorityHigh},
-		completeTask:title=>plannerCopyx.completeTaskLabel({title}),reopenTask:title=>plannerCopyx.reopenTaskLabel({title}),editTask:title=>plannerCopyx.editTaskLabel({title}),
+		completeTask:title=>plannerCopyx.completeTaskLabel({title}),skipTask:title=>plannerCopyx.skipTaskLabel({title}),reopenTask:title=>plannerCopyx.reopenTaskLabel({title}),editTask:title=>plannerCopyx.editTaskLabel({title}),
 		archiveTask:title=>plannerCopyx.archiveTaskLabel({title}),restoreTask:title=>plannerCopyx.restoreTaskLabel({title}),deleteTask:title=>plannerCopyx.deleteTaskLabel({title}),
 		moveUp:title=>plannerCopyx.moveTaskUpLabel({title}),moveDown:title=>plannerCopyx.moveTaskDownLabel({title}),
 	subtaskProgress:(completed,total)=>plannerCopyx.subtaskProgress({completed:completed.toString(),total:total.toString()}),
 	sort:plannerCopy.sort,sortOptions:{manual:plannerCopy.sortManual,dueAsc:plannerCopy.sortDueAsc,priority:plannerCopy.sortPriority,createdDesc:plannerCopy.sortCreatedDesc},folders:plannerCopy.folders,
-		selectedCount:count=>plannerCopyx.selectedCount({count:count.toString()}),bulkComplete:plannerCopy.bulkComplete,bulkMove:plannerCopy.bulkMove,bulkDue:plannerCopy.bulkDue,bulkPriority:plannerCopy.bulkPriority,bulkArchive:plannerCopy.bulkArchive,clearSelection:plannerCopy.clearSelection,
+		selectedCount:count=>plannerCopyx.selectedCount({count:count.toString()}),bulkComplete:plannerCopy.bulkComplete,bulkSkip:plannerCopy.bulkSkip,bulkMove:plannerCopy.bulkMove,bulkDue:plannerCopy.bulkDue,bulkPriority:plannerCopy.bulkPriority,bulkArchive:plannerCopy.bulkArchive,clearSelection:plannerCopy.clearSelection,
 			addFolder:plannerCopy.addFolder,manageFolder:name=>plannerCopyx.manageFolderLabel({name}),moreActions:title=>plannerCopyx.moreTaskActionsLabel({title}),moreViews:plannerCopy.todoMore,reorderViews:plannerCopy.reorderTodoTabs,reorderView:viewName=>plannerCopyx.reorderTodoTabLabel({name:viewName}),
 	customizeViews: plannerCopy.customizeTodoTabs,
 	customizeViewsHint: plannerCopy.customizeTodoTabsHint,
@@ -3651,6 +3659,8 @@ type CompletedTodoUndoItem={before:HataskPlannerTodo;after:HataskPlannerTodo;gen
 const todoCompletionIds=ref<string[]>([]);
 const completedUndoItems=ref<CompletedTodoUndoItem[]>([]);
 let completedUndoTimer:number|null=null;
+const skippedUndoItems=ref<HataskTodoSkipUndo[]>([]);
+let skippedUndoTimer:number|null=null;
 function clonePlannerTodo(todo:HataskPlannerTodo):HataskPlannerTodo{return{...todo,subtasks:(todo.subtasks||[]).map(subtask=>({...subtask})),recurrence:{...(todo.recurrence||{frequency:'none',interval:1})}}}
 function resetTodoEditor():void{editingTodoId.value=null;newTodo.value='';newTodoDue.value='';newTodoTime.value='';newTodoFolder.value='';newTodoComment.value='';newTodoPriority.value='none';newTodoRecurrence.value='none';newTodoSubtasks.value=[];newSubtaskText.value='';showTodoExtra.value=false;todoCaptureEditor.value=null}
 function addTodoSubtask():void{const text=newSubtaskText.value.trim();if(!text)return;newTodoSubtasks.value.push({id:generateId(),text,done:false});newSubtaskText.value=''}
@@ -3698,6 +3708,24 @@ function registerCompletedUndo(entries:CompletedTodoUndoItem[]):void{
 	if(entries.length===0)return;completedUndoItems.value=[...completedUndoItems.value,...entries];
 	if(completedUndoTimer)window.clearTimeout(completedUndoTimer);completedUndoTimer=window.setTimeout(()=>{completedUndoItems.value=[];completedUndoTimer=null},8000);
 }
+function registerSkippedUndo(entries:HataskTodoSkipUndo[]):void{
+	if(entries.length===0)return;skippedUndoItems.value=[...skippedUndoItems.value,...entries];
+	if(skippedUndoTimer)window.clearTimeout(skippedUndoTimer);skippedUndoTimer=window.setTimeout(()=>{skippedUndoItems.value=[];skippedUndoTimer=null},8000);
+}
+async function skipTodosByIds(ids:readonly string[]):Promise<HataskTodoSkipUndo[]>{
+	if(plannerReadOnly.value||ids.length===0)return[];
+	const skipped=skipHataskTodos(todos.value,ids);
+	if(skipped.undo.length===0)return[];
+	await registrySet('todos',skipped.next);
+	todos.value=skipped.next;
+	return skipped.undo;
+}
+async function undoSkippedTodos():Promise<void>{
+	if(plannerReadOnly.value||skippedUndoItems.value.length===0)return;
+	const {next,restored}=undoSkippedHataskTodos(todos.value,skippedUndoItems.value);
+	if(restored>0){await registrySet('todos',next);todos.value=next}
+	skippedUndoItems.value=[];if(skippedUndoTimer)window.clearTimeout(skippedUndoTimer);skippedUndoTimer=null;
+}
 async function toggleTodo(id:string,done?:boolean):Promise<CompletedTodoUndoItem[]>{
 	if(plannerReadOnly.value)return[];
 	const index=todos.value.findIndex(item=>item.id===id);if(index<0)return[];
@@ -3739,6 +3767,14 @@ async function completePlannerTodo(item:HataskTodoItem,done:boolean):Promise<voi
 	if(done)todoCompletionIds.value=[...new Set([...todoCompletionIds.value,item.id])];
 	try{const entries=await toggleTodo(item.id,done);if(done&&entries)registerCompletedUndo(entries)}
 	finally{window.setTimeout(()=>{todoCompletionIds.value=todoCompletionIds.value.filter(id=>id!==item.id)},520)}
+}
+async function skipPlannerTodo(item:HataskTodoItem):Promise<void>{
+	const entries=await skipTodosByIds([item.id]);
+	registerSkippedUndo(entries);
+}
+async function skipPlannerTodos(ids:readonly string[]):Promise<void>{
+	const entries=await skipTodosByIds(ids);
+	registerSkippedUndo(entries);
 }
 async function undoCompletedTodos():Promise<void>{
 	if(plannerReadOnly.value||completedUndoItems.value.length===0)return;
@@ -3799,9 +3835,10 @@ async function handleTodoDropTarget(ids:string[],targetId:string):Promise<void>{
 	if(targetId==='completed'){await completePlannerTodos(ids);return}
 	if(targetId==='templates'){await saveTodosAsTemplates(ids)}
 }
-async function handleTodoBulkAction(action:'complete'|'move'|'due'|'priority'|'archive',ids:string[]):Promise<void>{
+async function handleTodoBulkAction(action:'complete'|'skip'|'move'|'due'|'priority'|'archive',ids:string[]):Promise<void>{
 	if(plannerReadOnly.value||ids.length===0)return;
 	if(action==='complete'){await completePlannerTodos(ids);return}
+	if(action==='skip'){await skipPlannerTodos(ids);return}
 	if(action==='move'){
 		const {canceled,result}=await dialogs.actions({type:'question',title:plannerCopy.bulkMove,actions:[{value:'',text:copy.noFolder},...activeFolders.value.map(folder=>({value:folder.id,text:`${folder.emoji||'📁'} ${folder.name}`}))]});
 		if(!canceled&&typeof result==='string')await updatePlannerTodos(ids,todo=>({...todo,folder:result}));return;
@@ -4207,8 +4244,18 @@ const newHomeActions: HataskNewHomeActions = {
 			if (done) registerCompletedUndo(entries);
 		} catch (error) { newHomeSaveFailed(error); }
 	},
+	async skipTodo(id) {
+		if (plannerReadOnly.value) throw new Error('Hatask planner is read-only');
+		try {
+			const entries = await skipTodosByIds([id]);
+			registerSkippedUndo(entries);
+		} catch (error) { newHomeSaveFailed(error); }
+	},
 	async undo() {
 		try { await undoCompletedTodos(); } catch (error) { newHomeSaveFailed(error); }
+	},
+	async undoSkip() {
+		try { await undoSkippedTodos(); } catch (error) { newHomeSaveFailed(error); }
 	},
 	async addTodo(text, folder) {
 		const title = text.trim();
@@ -4589,6 +4636,7 @@ if (clockInterval) clearInterval(clockInterval);
 if (eyeTimer) clearInterval(eyeTimer);
 	if (archiveUndoTimer) window.clearTimeout(archiveUndoTimer);
 	if (completedUndoTimer) window.clearTimeout(completedUndoTimer);
+	if (skippedUndoTimer) window.clearTimeout(skippedUndoTimer);
 	flowerMainConnection.dispose();
 	useStream().off('_connected_', invalidateCommunityFlowers);
 	window.document.removeEventListener('visibilitychange', invalidateCommunityFlowers);

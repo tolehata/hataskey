@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from 'vitest';
 import type { HataskPlannerEvent, HataskPlannerTodo } from '@/utility/hatask-planner-storage.js';
-import { createNextRecurringTodo, expandHataskEventOccurrences, nextRecurrenceDate } from '@/utility/hatask-planner-recurrence.js';
+import { createNextRecurringTodo, expandHataskEventOccurrences, nextRecurrenceDate, skipRecurringTodo } from '@/utility/hatask-planner-recurrence.js';
 
 const baseEvent: HataskPlannerEvent = {
 	id: 'event-a', title: '定例', date: '2026-01-31', dateEnd: '2026-02-01', visibility: 'private',
@@ -74,5 +74,118 @@ describe('Hatask planner recurrence', () => {
 		if (first == null) throw new Error('first recurring Todo was not created');
 		expect(createNextRecurringTodo(first, 'todo-c', new Date('2026-09-06T12:00:00+09:00'))).toBeNull();
 		expect(createNextRecurringTodo({ ...baseTodo, recurrence: { ...baseTodo.recurrence, count: 1 } }, 'todo-b', new Date('2026-08-30T12:00:00+09:00'))).toBeNull();
+	});
+
+	test('skipping an overdue daily todo advances directly to today or later and preserves recurrence chain', () => {
+		const daily: HataskPlannerTodo = {
+			...baseTodo,
+			id: 'daily-1',
+			done: false,
+			due: '2026-12-01',
+			recurrence: { frequency: 'daily', interval: 1, anchorDate: '2026-12-01' },
+		};
+		const skippedNextDay = skipRecurringTodo(daily, new Date('2026-12-02T09:00:00+09:00'));
+		expect(skippedNextDay).toMatchObject({
+			id: 'daily-1',
+			done: false,
+			due: '2026-12-02',
+			archivedAt: null,
+			recurrence: { frequency: 'daily', interval: 1, anchorDate: '2026-12-01', occurrenceIndex: 1 },
+		});
+		expect(skippedNextDay?.subtasks).toEqual([{ id: 'sub-a', text: '確認', done: false }]);
+
+		const completedAfterSkip = createNextRecurringTodo(
+			{ ...skippedNextDay!, done: true },
+			'daily-2',
+			new Date('2026-12-02T10:00:00+09:00'),
+		);
+		expect(completedAfterSkip).toMatchObject({ id: 'daily-2', due: '2026-12-03', recurrence: { occurrenceIndex: 2 } });
+
+		const skippedMultipleDays = skipRecurringTodo(daily, new Date('2026-12-05T09:00:00+09:00'));
+		expect(skippedMultipleDays).toMatchObject({
+			id: 'daily-1',
+			due: '2026-12-05',
+			recurrence: { anchorDate: '2026-12-01', occurrenceIndex: 4 },
+		});
+	});
+
+	test('skipping a today or upcoming recurring todo advances by one occurrence', () => {
+		const dailyToday: HataskPlannerTodo = {
+			...baseTodo,
+			id: 'daily-today',
+			done: false,
+			due: '2026-12-02',
+			recurrence: { frequency: 'daily', interval: 1, anchorDate: '2026-12-01', occurrenceIndex: 1 },
+		};
+		expect(skipRecurringTodo(dailyToday, new Date('2026-12-02T09:00:00+09:00'))).toMatchObject({
+			due: '2026-12-03',
+			recurrence: { anchorDate: '2026-12-01', occurrenceIndex: 2 },
+		});
+
+		const dailyFuture: HataskPlannerTodo = {
+			...baseTodo,
+			id: 'daily-future',
+			done: false,
+			due: '2026-12-05',
+			recurrence: { frequency: 'daily', interval: 1, anchorDate: '2026-12-05' },
+		};
+		expect(skipRecurringTodo(dailyFuture, new Date('2026-12-02T09:00:00+09:00'))).toMatchObject({
+			due: '2026-12-06',
+			recurrence: { anchorDate: '2026-12-05', occurrenceIndex: 1 },
+		});
+	});
+
+	test('skipping overdue weekly, monthly, distant, and bounded recurring todos respects rules', () => {
+		const weekly: HataskPlannerTodo = {
+			...baseTodo,
+			done: false,
+			due: '2026-12-07',
+			recurrence: { frequency: 'weekly', interval: 1, weekdays: [1, 3, 5], anchorDate: '2026-12-07' },
+		};
+		expect(skipRecurringTodo(weekly, new Date('2026-12-10T09:00:00+09:00'))).toMatchObject({
+			due: '2026-12-11',
+			recurrence: { occurrenceIndex: 2 },
+		});
+
+		const monthly: HataskPlannerTodo = {
+			...baseTodo,
+			done: false,
+			due: '2026-01-31',
+			recurrence: { frequency: 'monthly', interval: 1, anchorDate: '2026-01-31' },
+		};
+		expect(skipRecurringTodo(monthly, new Date('2026-03-15T09:00:00+09:00'))).toMatchObject({
+			due: '2026-03-31',
+			recurrence: { occurrenceIndex: 2 },
+		});
+
+		const distant: HataskPlannerTodo = {
+			...baseTodo,
+			done: false,
+			due: '2020-01-01',
+			recurrence: { frequency: 'daily', interval: 1, anchorDate: '2020-01-01' },
+		};
+		expect(skipRecurringTodo(distant, new Date('2026-12-08T09:00:00+09:00'))).toMatchObject({
+			due: '2026-12-08',
+		});
+
+		expect(skipRecurringTodo({
+			...baseTodo,
+			done: false,
+			due: '2026-12-01',
+			recurrence: { frequency: 'daily', interval: 1, until: '2026-12-03', anchorDate: '2026-12-01' },
+		}, new Date('2026-12-05T09:00:00+09:00'))).toBeNull();
+
+		expect(skipRecurringTodo({
+			...baseTodo,
+			done: false,
+			due: '2026-12-01',
+			recurrence: { frequency: 'daily', interval: 1, count: 2, anchorDate: '2026-12-01' },
+		}, new Date('2026-12-05T09:00:00+09:00'))).toBeNull();
+
+		expect(skipRecurringTodo({
+			...baseTodo,
+			done: false,
+			recurrence: { frequency: 'none', interval: 1 },
+		}, new Date('2026-12-05T09:00:00+09:00'))).toBeNull();
 	});
 });
