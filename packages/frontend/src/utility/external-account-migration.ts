@@ -16,7 +16,8 @@ const SYNC_SCOPE = ['client', 'preferences', 'sync'];
 const BACKUP_SCOPE = ['client', 'preferences', 'backups'];
 
 async function purgeRetiredExternalAccountSyncData(): Promise<boolean> {
-	const syncValues = await misskeyApi('i/registry/get-all', { scope: SYNC_SCOPE });
+	const signal = AbortSignal.timeout(20_000);
+	const syncValues = await misskeyApi('i/registry/get-all', { scope: SYNC_SCOPE }, undefined, signal);
 	const originalPreferences: Record<string, unknown> = {};
 	for (const key of Object.keys(RETIRED_EXTERNAL_ACCOUNT_DEFAULTS)) {
 		const records = syncValues[`default:${key}`];
@@ -35,27 +36,31 @@ async function purgeRetiredExternalAccountSyncData(): Promise<boolean> {
 			scope: SYNC_SCOPE,
 			key: `default:${key}`,
 			value: after,
-		}));
+		}, undefined, signal));
 	}
 	await Promise.all(writes);
 
 	return true;
 }
 
-async function purgeRetiredExternalAccountBackups(): Promise<boolean> {
-	const backups = await misskeyApi('i/registry/get-all', { scope: BACKUP_SCOPE });
-	const writes: Promise<unknown>[] = [];
+// 一覧は対象の選別だけに使う。保存する内容と更新日時は必ず同じ応答から取る。
+async function cleanBackups(clean: (stored: unknown) => { changed: boolean; profile: unknown }): Promise<boolean> {
+	const signal = AbortSignal.timeout(20_000);
+	const backups = await misskeyApi('i/registry/get-all', { scope: BACKUP_SCOPE }, undefined, signal);
+	if (backups == null || typeof backups !== 'object' || Array.isArray(backups)) throw new Error('Invalid backup list');
+	let changed = false;
 	for (const [key, stored] of Object.entries(backups)) {
-		const purged = purgeRetiredExternalAccountsFromProfile(stored);
-		if (!purged.changed) continue;
-		writes.push(misskeyApi('i/registry/set', {
-			scope: BACKUP_SCOPE,
-			key,
-			value: purged.profile,
-		}));
+		if (!clean(stored).changed) continue;
+		const detail = await misskeyApi('i/registry/get-detail', { scope: BACKUP_SCOPE, key }, undefined, signal);
+		if (!detail.updatedAt) throw new Error('Missing backup revision');
+		const next = clean(detail.value);
+		if (!next.changed) continue;
+		await misskeyApi('i/registry/set', {
+			scope: BACKUP_SCOPE, key, value: next.profile, expectedBackupUpdatedAt: detail.updatedAt,
+		}, undefined, signal);
+		changed = true;
 	}
-	await Promise.all(writes);
-	return writes.length > 0;
+	return changed;
 }
 
 async function purgeRetiredExternalAccountCloudData(): Promise<boolean> {
@@ -63,7 +68,7 @@ async function purgeRetiredExternalAccountCloudData(): Promise<boolean> {
 	const marker = `${CLOUD_MIGRATION_MARKER_PREFIX}${$i.id}`;
 	if (window.localStorage.getItem(marker) === '1') return false;
 	const syncChanged = await purgeRetiredExternalAccountSyncData();
-	const backupChanged = await purgeRetiredExternalAccountBackups();
+	const backupChanged = await cleanBackups(purgeRetiredExternalAccountsFromProfile);
 	window.localStorage.setItem(marker, '1');
 	return syncChanged || backupChanged;
 }
@@ -72,7 +77,7 @@ async function purgeRetiredExternalAccountCloudData(): Promise<boolean> {
  * 廃止した外部サーバーを利用中だった端末から、認証情報と付随データを取り除く。
  * `prefer.cloudReady` 後に実行し、設定同期で古いトークンが直後に戻るのを防ぐ。
  */
-export async function migrateRetiredExternalAccount(): Promise<boolean> {
+export async function migrateRetiredExternalAccount(background = false): Promise<boolean> {
 	try {
 		await prefer.cloudReady;
 	} catch {
@@ -103,15 +108,18 @@ export async function migrateRetiredExternalAccount(): Promise<boolean> {
 	// 端末内の清掃を保存した後、同期済みレコードとバックアップもホスト対応が
 	// 確認できるものだけ清掃する。通常のcommit()は使わないため、別ホストの値を
 	// キー単位の同期で上書きしない。
-	let cloudChanged = false;
-	try {
-		cloudChanged = await purgeRetiredExternalAccountCloudData();
-	} catch (error) {
-		// 移行済み印は付かないため、クラウド清掃だけ次回起動で再試行される。
+	const localChanged = retiredAccountWasLinked || localPurge.changed || profilePurge.changed;
+	const cleanup = purgeRetiredExternalAccountCloudData().catch(error => {
 		console.error('[external-account-migration] Failed to purge cloud data:', error);
+		return false;
+	});
+	if (background) {
+		// 起動は端末の清掃だけ待つ。2 種類のクラウド清掃は順に実行する。
+		void cleanup.then(() => purgeDeviceOnlyKeysFromCloudBackups())
+			.catch(error => console.error('[external-account-migration] Failed to purge backups:', error));
+		return localChanged;
 	}
-
-	return retiredAccountWasLinked || localPurge.changed || profilePurge.changed || cloudChanged;
+	return await cleanup || localChanged;
 }
 
 /**
@@ -123,23 +131,7 @@ export async function purgeDeviceOnlyKeysFromCloudBackups(): Promise<boolean> {
 	const marker = `${BACKUP_DEVICE_ONLY_CLEANUP_MARKER_PREFIX}${$i.id}`;
 	if (window.localStorage.getItem(marker) === '1') return false;
 
-	const backups = await misskeyApi('i/registry/get-all', { scope: BACKUP_SCOPE });
-	if (backups == null || typeof backups !== 'object' || Array.isArray(backups)) {
-		window.localStorage.setItem(marker, '1');
-		return false;
-	}
-
-	const writes: Promise<unknown>[] = [];
-	for (const [key, stored] of Object.entries(backups)) {
-		const stripped = stripDeviceOnlyKeysFromProfile(stored);
-		if (!stripped.changed) continue;
-		writes.push(misskeyApi('i/registry/set', {
-			scope: BACKUP_SCOPE,
-			key,
-			value: stripped.profile,
-		}));
-	}
-	await Promise.all(writes);
+	const changed = await cleanBackups(stripDeviceOnlyKeysFromProfile);
 	window.localStorage.setItem(marker, '1');
-	return writes.length > 0;
+	return changed;
 }

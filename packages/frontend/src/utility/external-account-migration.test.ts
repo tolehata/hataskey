@@ -66,6 +66,12 @@ function noSuchKeyError(): Error & { code: string } {
 }
 
 describe('撤去した外部アカウントの移行', () => {
+	test('起動時の端末処理はクラウドの応答を待たない', async () => {
+		mocks.api.mockImplementationOnce(() => new Promise(() => {}));
+		await migrateRetiredExternalAccount(true);
+		expect(mocks.api).toHaveBeenCalledTimes(1);
+		expect(mocks.state['external.token']).toBeNull();
+	});
 	beforeEach(() => {
 		localStorage.clear();
 		mocks.me = { id: 'local-user' };
@@ -183,6 +189,7 @@ describe('撤去した外部アカウントの移行', () => {
 				return Object.fromEntries(Object.entries(cloudRecords).map(([key, value]) => [`default:${key}`, value]));
 			}
 			if (endpoint === 'i/registry/get-all' && params.scope.at(-1) === 'backups') return { 'legacy-backup': backup };
+			if (endpoint === 'i/registry/get-detail') return { updatedAt: 'v1', value: backup };
 			if (endpoint === 'i/registry/set') return null;
 			throw noSuchKeyError();
 		});
@@ -297,6 +304,7 @@ describe('保存済みバックアップの外部アカウント認証情報の�
 		};
 		const broken = { id: 'p-broken', preferences: null };
 		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'i/registry/get-detail') return { updatedAt: 'v1', value: dirty };
 			if (endpoint === 'i/registry/get-all') {
 				return {
 					'old-main': dirty,
@@ -328,6 +336,27 @@ describe('保存済みバックアップの外部アカウント認証情報の�
 		expect(localStorage.getItem(BACKUP_MARKER)).toBe('1');
 	});
 
+	test('別端末が更新した控えを上書きせず、次回は更新後の設定を保つ', async () => {
+		const old = { preferences: { 'external.token': 'old', sound: 1 } };
+		const current = { preferences: { sound: 2 } };
+		let saved: unknown = old;
+		mocks.api.mockImplementation(async (endpoint, params) => {
+			if (endpoint === 'i/registry/get-all') return { main: saved };
+			if (endpoint === 'i/registry/get-detail') {
+				saved = current;
+				return { updatedAt: 'v1', value: old };
+			}
+			if (params.expectedBackupUpdatedAt === 'v1') throw new Error('SETTINGS_CONFLICT');
+			saved = params.value;
+			return null;
+		});
+		await expect(purgeDeviceOnlyKeysFromCloudBackups()).rejects.toThrow('SETTINGS_CONFLICT');
+		expect(saved).toEqual(current);
+		expect(localStorage.getItem(BACKUP_MARKER)).toBeNull();
+		expect(await purgeDeviceOnlyKeysFromCloudBackups()).toBe(false);
+		expect(localStorage.getItem(BACKUP_MARKER)).toBe('1');
+	});
+
 	test('すべて clean なバックアップなら書き込まずに済んだ印を付け、2 回目は通信しない', async () => {
 		mocks.api.mockImplementation(async (endpoint: string) => {
 			if (endpoint === 'i/registry/get-all') {
@@ -355,6 +384,7 @@ describe('保存済みバックアップの外部アカウント認証情報の�
 		let shouldFail = true;
 		mocks.api.mockImplementation(async (endpoint: string, params: { key?: string }) => {
 			if (endpoint === 'i/registry/get-all') return { a: dirty('a'), b: dirty('b') };
+			if (endpoint === 'i/registry/get-detail') return { updatedAt: 'v1', value: dirty(params.key!) };
 			if (endpoint === 'i/registry/set' && shouldFail && params.key === 'b') throw new Error('network error');
 			return null;
 		});

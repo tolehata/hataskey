@@ -444,13 +444,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 廃止ホストは external-api 側でも拒否するため、移行途中に通信が再開することはない。
 	// 旗鯖fork(2026-12-20): 保存済みバックアップに残る外部アカウントの認証情報（5 鍵）もアカウントごとに 1 回取り除く。
 	await import('@/utility/external-account-migration.js')
-		.then(async ({ migrateRetiredExternalAccount, purgeDeviceOnlyKeysFromCloudBackups }) => {
-			await migrateRetiredExternalAccount()
-				.catch(err => console.error('[external-account-migration] Failed to purge retired host data:', err));
-			await purgeDeviceOnlyKeysFromCloudBackups()
-				.catch(err => console.error('[external-account-migration] Failed to purge device-only keys from backups:', err));
-		})
-		.catch(err => console.error('[external-account-migration] Failed to load external account migration:', err));
+		.then(({ migrateRetiredExternalAccount }) => migrateRetiredExternalAccount(true))
+		.catch(err => console.error('[external-account-migration] Failed to migrate external accounts:', err));
 
 	//#region Detect language & fetch translations
 	storeBootloaderErrors({ ...i18n.ts._bootErrors, reload: i18n.ts.reload });

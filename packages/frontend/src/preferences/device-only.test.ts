@@ -169,7 +169,8 @@ describe('保存済みバックアップからの連携情報の除去', () => {
 		original.preferences['external.avatarUrl'] = [[{}, 'https://backup.example/a.png', {}]];
 		original.preferences['external.enabled'] = [[{}, true, {}]];
 		original.preferences['external.enableOHTL'] = [[{}, false, {}]];
-		original.preferences.lang = [[{}, 'ja-JP', {}]];
+		// 現行の設定定義にない過去のキーも残す。
+		Object.assign(original.preferences, { lang: [[{}, 'ja-JP', {}]] });
 
 		const result = stripDeviceOnlyKeysFromProfile(original);
 		expect(result.changed).toBe(true);
@@ -185,7 +186,7 @@ describe('保存済みバックアップからの連携情報の除去', () => {
 		expect(next.preferences['external.enabled']).toEqual([[{}, true, {}]]);
 		expect(next.preferences['external.enableOHTL']).toEqual([[{}, false, {}]]);
 		expect(next.preferences.animation).toEqual([[{}, false, {}]]);
-		expect(next.preferences.lang).toEqual([[{}, 'ja-JP', {}]]);
+		expect(next.preferences).toHaveProperty(['lang'], [[{}, 'ja-JP', {}]]);
 		// 元のオブジェクトは破壊しない
 		expect(original.preferences).toHaveProperty(['external.token']);
 	});
