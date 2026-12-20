@@ -135,6 +135,10 @@ export class MiUserProfile {
 	@Column('boolean', { default: true })
 	public hataskRankingParticipating: boolean;
 
+	/** 旗鯖fork: 最後に宴を始めた時刻。ノートを削除してもクールタイムが消えないよう、宴の記録とは別に残す。 */
+	@Column('timestamp with time zone', { nullable: true })
+	public lastUtageStartedAt: Date | null;
+
 	@Column('enum', {
 		enum: followingVisibilities,
 		default: 'public',

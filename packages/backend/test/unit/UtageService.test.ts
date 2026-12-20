@@ -6,6 +6,8 @@ import { MiUtageSession } from '@/models/UtageSession.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
 import { MiNote } from '@/models/Note.js';
 import { MiUser } from '@/models/User.js';
+import { MiUserProfile } from '@/models/UserProfile.js';
+import { UTAGE_COOLDOWN_MS } from '@/misc/utage.js';
 import { drawRevival, revivalTargetRange, utageSnapshot } from '@/misc/utage-revival.js';
 
 vi.mock('node:crypto', async original => ({ ...await original<object>(), randomInt: vi.fn((min: number, max?: number) => max == null ? 0 : min) }));
@@ -14,7 +16,7 @@ const note = (extra = {}) => ({ id: 'note', userId: 'author', userHost: null, te
 const user = (id: string, extra = {}) => ({ id, host: null, isBot: false, isSuspended: false, isDeleted: false, ...extra }) as MiUser;
 
 function fixture() {
-	const db = { now: new Date(+origin + 1000), session: null as MiUtageSession | null, note: note(), online: 20, users: new Map<string, MiUser>(), reactions: new Map<string, MiNoteReaction>() };
+	const db = { now: new Date(+origin + 1000), session: null as MiUtageSession | null, note: note(), online: 20, users: new Map<string, MiUser>(), reactions: new Map<string, MiNoteReaction>(), noteCreatedAt: origin, lastUtage: new Map<string, Date>() };
 	let sequence = 0;
 	let tail: Promise<unknown> = Promise.resolve();
 	const manager: any = {
@@ -31,7 +33,24 @@ function fixture() {
 		delete: vi.fn(async (_type: unknown, id: string) => ({ affected: db.reactions.delete(id) ? 1 : 0 })),
 		save: vi.fn(async (_type: unknown, session: MiUtageSession) => { db.session = session; return session; }),
 		createQueryBuilder: () => {
-			const q: any = { where: () => q, andWhere: () => q, getCount: async () => db.online }; return q;
+			const params: any = {};
+			let type: unknown, values: any;
+			const q: any = {
+				where: (_sql: string, p: object) => { Object.assign(params, p); return q; },
+				andWhere: (_sql: string, p: object) => { Object.assign(params, p); return q; },
+				getCount: async () => db.online,
+				update: (t: unknown) => { type = t; return q; },
+				set: (v: unknown) => { values = v; return q; },
+				// クールタイムの条件付き UPDATE（SQL そのものは PostgreSQL で別に確かめる）
+				execute: async () => {
+					if (type !== MiUserProfile) throw new Error('unexpected update');
+					const last = db.lastUtage.get(params.userId);
+					if (last && last > params.availableSince) return { affected: 0 };
+					db.lastUtage.set(params.userId, values.lastUtageStartedAt);
+					return { affected: 1 };
+				},
+			};
+			return q;
 		},
 		transaction: (fn: (m: unknown) => Promise<unknown>) => {
 			const run = tail.then(async () => {
@@ -54,7 +73,7 @@ function fixture() {
 	const queue = { createUtageResolveJob: vi.fn().mockResolvedValue(undefined) };
 	const events = { publishNoteStream: vi.fn().mockResolvedValue(1) };
 	const achievements = { reconcileUtageAchievements: vi.fn().mockResolvedValue(undefined) };
-	const sut = new UtageService(repo as never, { gen: () => `session-${++sequence}`, parse: () => ({ date: origin }) } as never, queue as never, events as never, achievements as never, { manager } as never);
+	const sut = new UtageService(repo as never, { gen: () => `session-${++sequence}`, parse: () => ({ date: db.noteCreatedAt }) } as never, queue as never, events as never, achievements as never, { manager } as never);
 
 	async function start(extra = {}) {
 		db.note = note(extra);
@@ -96,6 +115,38 @@ describe('宴の作成と復活ルール', () => {
 			const f = fixture(); await f.start(); if (legacy) f.db.session!.ruleVersion = 0;
 			await f.react(legacy ? 'blocker' : 'author'); expect(f.db.session?.status).toBe('failed');
 		}
+	});
+});
+
+describe('次の宴までのクールタイム', () => {
+	const post = async (f: ReturnType<typeof fixture>, elapsed: number, author = 'author', extra = {}) => {
+		f.db.noteCreatedAt = new Date(+origin + elapsed);
+		return f.sut.onNoteSaved(f.manager, note({ id: `note-${elapsed}`, userId: author, ...extra }), user(author));
+	};
+	test('開始から10時間は始まらず、ちょうど10時間で始まる', async () => {
+		expect(UTAGE_COOLDOWN_MS).toBe(10 * 60 * 60 * 1000);
+		const f = fixture(); expect(await post(f, 0)).toHaveLength(1);
+		expect(await post(f, 1000)).toEqual([]);
+		expect(await post(f, UTAGE_COOLDOWN_MS - 1)).toEqual([]);
+		// クールタイム中の投稿では延びない
+		expect(await post(f, UTAGE_COOLDOWN_MS)).toHaveLength(1);
+		expect(await post(f, UTAGE_COOLDOWN_MS + 1)).toEqual([]);
+	});
+	test('失敗やノートの削除でクールタイムを消さない', async () => {
+		const f = fixture(); await f.start(); await f.react('author'); expect(f.db.session!.status).toBe('failed');
+		f.db.session = null; expect(await post(f, 60_000)).toEqual([]); expect(f.db.session).toBeNull();
+	});
+	test('ほかの人の宴は止めない', async () => {
+		const f = fixture(); await post(f, 0); expect(await post(f, 1000, 'other')).toHaveLength(1);
+	});
+	test('宴にならないノートではクールタイムに入らない', async () => {
+		const f = fixture(); await post(f, 0, 'author', { visibility: 'home' }); expect(f.db.lastUtage.size).toBe(0);
+		expect(await post(f, 1000)).toHaveLength(1);
+	});
+	test('クールタイム中でも、ほかの人の宴への返信は反応として扱う', async () => {
+		const f = fixture(); f.db.lastUtage.set('blocker', origin); await f.start(); f.db.online = 1;
+		const changed = await f.sut.onNoteSaved(f.manager, note({ id: 'reply', userId: 'blocker' }), user('blocker'), [{ note: f.db.note, kind: 'reply' }]);
+		expect(changed).toHaveLength(1); expect(changed[0]).toMatchObject({ userId: 'author', status: 'failed', interruptedByUserId: 'blocker' });
 	});
 });
 

@@ -6,6 +6,8 @@
 import * as mfm from 'mfm-js';
 
 const UTAGE_REGEX = /宴|うたげ|ぅたげ|utage/i;
+/** 宴を始めてから、同じ人が次の宴を始められるまでの時間。変えるときは宴のヒントと機能解説の文も合わせる。 */
+export const UTAGE_COOLDOWN_MS = 10 * 60 * 60 * 1000;
 const VISIBLE_FUNCTIONS = new Set(['x2', 'x3', 'x4', 'font']);
 
 type UtageNote = {
