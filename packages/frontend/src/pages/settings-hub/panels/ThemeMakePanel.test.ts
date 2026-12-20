@@ -396,4 +396,22 @@ describe('テーマのカスタマイズ', () => {
 		unmount();
 		expect(unload()).toBe(false);
 	});
+
+	test('pagehide writes a pending draft immediately and clears when reverted', async () => {
+		await mount(themeMakeOpenFrom(sakura.id, false));
+		const initialName = $<HTMLInputElement>('[data-make-name]')!.value;
+		await typeInto('[data-make-name]', '再読み込み直前');
+		window.dispatchEvent(new window.Event('pagehide'));
+		expect(readThemeMakeDraft('u1')?.edit.name).toBe('再読み込み直前');
+
+		await changeAccent();
+		await click('[data-make-undo]');
+		await typeInto('[data-make-name]', initialName);
+		window.dispatchEvent(new window.Event('pagehide'));
+		expect(readThemeMakeDraft('u1')).toBeNull();
+
+		unmount();
+		window.dispatchEvent(new window.Event('pagehide'));
+		expect(readThemeMakeDraft('u1')).toBeNull();
+	});
 });

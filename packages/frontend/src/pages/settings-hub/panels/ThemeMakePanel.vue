@@ -105,7 +105,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
+import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import ThemeSampleFrame from '../sample-frame/ThemeSampleFrame.vue';
 import type { SampleDevice, SampleSceneId } from '../sample-frame/scenes/index.js';
 import { isThemeMakePath, themeMakeQuery } from './theme-make-route.js';
@@ -414,9 +414,12 @@ function cancelDraft(): void {
 	draftTimer = null;
 }
 
-/** まとめて書くのを待っている下書きを、今すぐ書く */
+/** まとめて書くのを待っている下書きを、今すぐ書く（元に戻していたら消す） */
 function flushDraft(): void {
-	if (draftTimer != null && edit.value != null && $i != null && dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
+	if (draftTimer != null && edit.value != null && $i != null) {
+		if (dirty.value) writeThemeMakeDraft($i.id, entry, edit.value);
+		else clearThemeMakeDraft();
+	}
 	cancelDraft();
 }
 
@@ -474,9 +477,19 @@ useLeaveBlocker({
 
 useBeforeUnload(() => dirty.value);
 
+// 再読み込みやタブ閉じの直前（0.5 秒以内）の変更も下書きに残す
+window.addEventListener('pagehide', flushDraft);
+onActivated(() => {
+	window.addEventListener('pagehide', flushDraft);
+});
+onDeactivated(() => {
+	flushDraft();
+	window.removeEventListener('pagehide', flushDraft);
+});
 onBeforeUnmount(() => {
 	// 書きかけの下書きは、外す前に書いておく
 	flushDraft();
+	window.removeEventListener('pagehide', flushDraft);
 });
 // #endregion
 
