@@ -162,3 +162,14 @@ export function legacyHubPath(fullPath: string): string | null {
 	if (target == null) return null;
 	return typeof target === 'function' ? target(query, hash) : target;
 }
+
+/** 新しい設定画面の、テーマのカスタマイズ（外観 › テーマ） */
+const THEME_MAKE = '/settings/look/theme?open=themeMake';
+
+/**
+ * 以前のテーマエディター（/theme-editor。設定の外の道筋）を開いたときの行き先。新しい設定画面の端末と、テーマを引き継いだ人は
+ * 新しい画面のカスタマイズを開く。以前の設定画面の端末で、まだ引き継いでいない人だけ、以前のエディターのまま（null）
+ */
+export function themeEditorTarget(usesNewSettings: boolean, themeMoved: boolean): string | null {
+	return usesNewSettings || themeMoved ? THEME_MAKE : null;
+}

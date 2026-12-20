@@ -93,8 +93,16 @@ import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { useLeaveGuard } from '@/composables/use-leave-guard.js';
 import { definePage } from '@/page.js';
+import { useRouter } from '@/router.js'; // 旗鯖fork(2026-12-20)
+import { themeEditorTarget } from '@/settings/legacy-paths.js'; // 旗鯖fork(2026-12-20)
+import { themeMoved } from '@/theme/theme-moved.js'; // 旗鯖fork(2026-12-20)
+import { usesNewSettings } from '@/utility/open-app-settings.js'; // 旗鯖fork(2026-12-20)
 
 const $i = ensureSignin();
+
+// 旗鯖fork(2026-12-20): 新しい設定画面の端末と、テーマを引き継いだ人には、新しい画面のテーマのカスタマイズを開く（履歴に残さない）
+const movedTo = themeEditorTarget(usesNewSettings(), themeMoved.value);
+if (movedTo != null) useRouter().replaceByPath(movedTo);
 
 const bgColors = [
 	{ color: '#f5f5f5', kind: 'light', forPreview: '#f5f5f5' },

@@ -32,7 +32,7 @@ vi.mock('@/pages/_error_.vue', () => ({ default: { render: () => null } }));
 
 holder.prefer = await createPreferFixture().boot();
 
-const { LEGACY_SETTINGS_PATHS, legacyHubPath } = await import('./legacy-paths.js');
+const { LEGACY_SETTINGS_PATHS, legacyHubPath, themeEditorTarget } = await import('./legacy-paths.js');
 const { parseHubPath } = await import('@/pages/settings-hub/hub-route.js');
 const { pageOf, settingCategories, settingDefs } = await import('./catalog.js');
 const { ROUTE_DEF } = await import('@/router.definition.js');
@@ -211,5 +211,26 @@ describe('画面の中のリンク', () => {
 			}
 		}
 		expect(found).toEqual([]);
+	});
+});
+
+describe('以前のテーマエディター（/theme-editor）', () => {
+	test('新しい設定画面の端末では、新しい画面のテーマのカスタマイズを開く', () => {
+		expect(themeEditorTarget(true, false)).toBe('/settings/look/theme?open=themeMake');
+		expect(legacyHubPath(themeEditorTarget(true, false)!)).toBeNull();
+	});
+
+	test('テーマを引き継いだ人は、以前の設定画面の端末でも新しい画面のカスタマイズを開く', () => {
+		expect(themeEditorTarget(false, true)).toBe('/settings/look/theme?open=themeMake');
+	});
+
+	test('以前の設定画面の端末で、まだ引き継いでいない人だけ、以前のエディターのまま', () => {
+		expect(themeEditorTarget(false, false)).toBeNull();
+	});
+
+	test('以前のエディターの画面は、開くときに行き先を確かめて置き換える', () => {
+		const text = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/theme-editor.vue'), 'utf8');
+		expect(text).toMatch(/themeEditorTarget\(usesNewSettings\(\), themeMoved\.value\)/);
+		expect(text).toMatch(/replaceByPath\(/);
 	});
 });
