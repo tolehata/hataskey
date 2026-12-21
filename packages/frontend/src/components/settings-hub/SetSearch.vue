@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				type="text"
 				:class="$style.input"
 				:value="text"
-				:placeholder="hatabo ? copy.ask : copy.title"
+				:placeholder="hatabo ? (phone ? copy.title + '…' : copy.ask) : copy.title"
 				:aria-label="hatabo ? copy.askLabel : copy.title"
 				:maxlength="hatabo ? 200 : 100"
 				autocomplete="off"
@@ -87,6 +87,17 @@ const emit = defineEmits<{
 }>();
 
 const copy = i18n.ts._hata._settingsHub._search;
+
+const phoneWidth = window.matchMedia?.('(max-width: 699px)');
+const phone = ref(phoneWidth?.matches ?? false);
+
+function updatePhone() {
+	phone.value = phoneWidth?.matches ?? false;
+}
+
+phoneWidth?.addEventListener('change', updatePhone);
+onBeforeUnmount(() => phoneWidth?.removeEventListener('change', updatePhone));
+
 const hataboCopy = i18n.ts._hata._hatabo;
 const rootEl = useTemplateRef('rootEl');
 const inputEl = useTemplateRef('inputEl');
@@ -281,6 +292,10 @@ function onKeydown(ev: KeyboardEvent): void {
 	align-items: center;
 	gap: 12px;
 
+	@container st (width < 350px) {
+		gap: 6px;
+	}
+
 	> i {
 		position: absolute;
 		top: 0;
@@ -399,7 +414,10 @@ function onKeydown(ev: KeyboardEvent): void {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 18px;
 	min-height: 0;
-	margin-top: 14px;
+
+	&:not(:empty) {
+		margin-top: 14px;
+	}
 }
 
 .status {

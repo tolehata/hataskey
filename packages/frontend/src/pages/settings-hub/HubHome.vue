@@ -172,7 +172,7 @@ function skipAutoBackup(): void {
 }
 
 .search {
-	padding-top: 12px;
+	margin-top: 12px;
 }
 
 .tools {
@@ -503,7 +503,7 @@ function skipAutoBackup(): void {
 
 @include hub.phone {
 	.search {
-		padding-top: 2px;
+		margin-top: 2px;
 	}
 
 	.categories {

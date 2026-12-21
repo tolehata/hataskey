@@ -432,6 +432,20 @@ describe('HATabo に送る', () => {
 		expect(send).toHaveBeenCalledTimes(2);
 	});
 
+	test('スマホでは案内を短くし、依頼できることは読み上げに残す', async () => {
+		unmount();
+		const media = window.matchMedia('(max-width: 699px)');
+		vi.spyOn(window, 'matchMedia').mockReturnValue(media);
+		Object.defineProperty(media, 'matches', { configurable: true, value: true });
+		mount({ hatabo: true });
+		expect(input().placeholder).toBe('設定を検索…');
+		expect(input().getAttribute('aria-label')).toBe('設定を検索、または HATabo に依頼');
+		Object.defineProperty(media, 'matches', { configurable: true, value: false });
+		media.dispatchEvent(new Event('change'));
+		await nextTick();
+		expect(input().placeholder).toBe('設定を検索、または変更を依頼');
+	});
+
 	test('no hits say that sending asks HATabo', async () => {
 		expect(input().placeholder).toBe('設定を検索、または変更を依頼');
 		expect(input().getAttribute('aria-label')).toBe('設定を検索、または HATabo に依頼');
