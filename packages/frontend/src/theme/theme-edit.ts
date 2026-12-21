@@ -4,7 +4,6 @@
  */
 
 // 旗鯖fork(2026-12-19): 新しい設定画面のテーマのカスタマイズの、編集の状態と計算。DOM も prefer も使わない。
-// 規則はモック（docs/superpowers/mocks/2026-12-16-settings-redesign/theme-tools.js の start・tokens・follow・paint・step・check・A.fix）と同じ。
 // 関数はどれも新しいものを返し、渡されたものを書き換えない（元に戻す・やり直すで、前の状態をそのまま使うため）。
 
 import { ref } from 'vue';
@@ -49,7 +48,7 @@ const BLACK: Rgba = [0, 0, 0, 1];
 const col = (v: string): Rgba => parseColor(v) ?? BLACK;
 const lum = (c: Rgba) => contrast(c, BLACK) * 0.05 - 0.05;
 
-/** 明るい色か（相対輝度が 0.18 より上。モックの rgbLum） */
+/** 明るい色か（相対輝度が 0.18 より上） */
 export function isLightColor(v: string): boolean {
 	return lum(col(v)) > 0.18;
 }
@@ -106,7 +105,7 @@ export function editedTokens(e: ThemeEdit): { tokens: HataLookTokens; extra: Rec
 	return { tokens, extra };
 }
 
-/** 背景の明暗が入れ替わったら、パネルと文字も合わせる。前と同じ明暗に戻れば、そのときの色に戻す（モックの follow） */
+/** 背景の明暗が入れ替わったら、パネルと文字も合わせる。前と同じ明暗に戻れば、そのときの色に戻す */
 function follow(prev: ThemeEdit, four: EditFour): Pick<ThemeEdit, 'four' | 'flipped'> {
 	const l = isLightColor(four.bg);
 	const was = isLightColor(prev.four.bg);
@@ -141,7 +140,7 @@ export function resetToAuto(e: ThemeEdit, key: EditKey): ThemeEdit {
 
 export type ReadabilityCheck = { key: 'text' | 'sub' | 'muted' | 'accent' | 'onAccent'; ratio: number };
 
-/** 読みやすさ（モックの check）。4.5 未満は読みにくい */
+/** 読みやすさ。4.5 未満は読みにくい */
 export function readabilityChecks(t: HataLookTokens): ReadabilityCheck[] {
 	const r = (a: string, ...gs: string[]) => Math.min(...gs.map(g => contrast(col(a), col(g))));
 	return [
@@ -153,7 +152,7 @@ export function readabilityChecks(t: HataLookTokens): ReadabilityCheck[] {
 	];
 }
 
-/** 読みにくい色を読めるようにする（モックの A.fix） */
+/** 読みにくい色を読めるようにする */
 export function fixReadability(e0: ThemeEdit): ThemeEdit {
 	let e = e0;
 	const light = isLightColor(e.four.bg);
@@ -187,7 +186,7 @@ export type EditHistory = {
 	canRedo: Ref<boolean>;
 };
 
-/** 元に戻す・やり直す（モックの step。積むのは limit 個まで） */
+/** 元に戻す・やり直す（履歴は limit 個まで） */
 export function createEditHistory(limit = 60): EditHistory {
 	const past: ThemeEdit[] = [];
 	const future: ThemeEdit[] = [];
@@ -267,7 +266,7 @@ export function buildEditedTheme(e: ThemeEdit, meta: { id: string; author: strin
 
 /**
  * 色の選び手の見本の色。[ライトの地の組, ダークの地の組]。背景はテーマエディタ（theme-editor.vue）の 16 色のまま、
- * アクセントと文字はその色みを地の上で読める明るさにした物（設定画面のモックと同じ）。
+ * アクセントと文字はその色みを地の上で読める明るさにした物。
  */
 export const EDITOR_SWATCHES = {
 	bg: [['#f5f5f5', '#f0eee9', '#e9eff0', '#f0e9ee', '#dce2e0', '#e2e0dc', '#d5dbe0', '#dad5d5'], ['#2b2b2b', '#362e29', '#303629', '#293436', '#2e2936', '#252722', '#212525', '#191919']],

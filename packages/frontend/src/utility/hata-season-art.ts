@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork(2026-12-13 利用者の指摘「hataskの正月、クリスマステーマがただ色を変えただけで全然季節感がありません」):
+// 旗鯖fork(2026-12-13):
 // 季節テーマ（クリスマス・お正月）の小さな絵と地のタイル。どれも 1 枚の SVG の文字列で返し、data URI にして CSS の変数で配る
 // （components/hataseason/hata-season-look.scss が読む）。data URI の絵は 1 枚ずつ別の文書なので、中の id はぶつからない。
-// 正本はモックの docs/superpowers/mocks/2026-12-13-seasonal-look/art.js・corner.js。乱数は種付きで、毎回同じ絵になる。
+// 乱数は種付きで、毎回同じ絵になる。
 // 決まり：塗りより線。外光・グラデーションの字・光る粒は使わない。
 
 import type { HataSeason } from './hata-look.js';

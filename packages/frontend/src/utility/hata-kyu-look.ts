@@ -7,7 +7,6 @@
 // 色と地は hata-look.ts のトークンがそのまま効く。ここは「いまハタキュテーマか」を画面の部品へ伝える道筋だけを持つ。
 // シェル（pages/hatagoes.vue）が provideHataKyuLook で配り、各部品は useHataKyuArt で絵を出すか決める。
 // 手描きの線・丸ゴシックの見出し・シールの縁は、シェルの根の data-kyu と components/hatakyu/hata-kyu-look.scss が受け持つ。
-// 正本はモック docs/superpowers/mocks/2026-12-02-hatakyu-theme/（kyu-theme.css・kyu-theme.js）。
 
 import { computed, inject, provide } from 'vue';
 import type { ComputedRef, InjectionKey } from 'vue';

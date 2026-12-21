@@ -4,8 +4,8 @@
  */
 
 // 旗鯖fork: Hataskey のテーマ（HataTheme）。Misskey のテーマの形に、Hatask の 11 色（hataLook）を添えたもの。
-// Misskey のテーマは convertToHataTheme で 11 色に変換する。規則はモック（docs/superpowers/mocks/2026-12-16-settings-redesign/theme-convert.js の
-// convert・derive）と同じで、読み込み → 参照と関数の解決（compileSafe）→ 11 色への割り当て → 読みやすさの調整、の順に行う。
+// Misskey のテーマは convertToHataTheme で 11 色に変換する。
+// 読み込み → 参照と関数の解決（compileSafe）→ 11 色への割り当て → 読みやすさの調整、の順に行う。
 // 同じ入力からは必ず同じ中身になる（乱数・時刻・端末の状態を使わない）。
 
 import { compileSafe } from '@/theme.js';
@@ -60,7 +60,7 @@ export type HataTokenHints = {
 };
 
 /**
- * 4 色（背景・カード・文字・差し色）から 11 色を作る（モックの derive）。fix は読みやすさの調整。
+ * 4 色（背景・カード・文字・差し色）から 11 色を作る。fix は読みやすさの調整。
  * given は元のテーマが決めていた色で、使える範囲で使う。
  */
 export function deriveHataTokens(
@@ -106,7 +106,7 @@ export function deriveHataTokens(
 	};
 }
 
-/** 11 色から、Misskey のテーマの props の鍵に書く値（モックの file() が書く鍵のうち、11 色で決まるもの） */
+/** 11 色から、Misskey のテーマの props の鍵に書く値 */
 export function hataTokenProps(t: HataLookTokens): Record<string, string> {
 	return {
 		accent: t.accent,
@@ -133,7 +133,7 @@ function fileTokens(v: unknown): Partial<HataLookTokens> {
 }
 
 /**
- * Misskey のテーマを Hataskey のテーマにする（モックの convert）。fix は既定で true（読みやすさの調整をする）。
+ * Misskey のテーマを Hataskey のテーマにする。fix は既定で true（読みやすさの調整をする）。
  * id・name・author・desc・base・codeHighlighter は残す。props は元の props に、11 色で決まる鍵と 7 色を重ねる。
  * 元のテーマが hataLook を持っていれば、その 11 色（色として読めるものだけ）と模様をそのまま使う。
  */

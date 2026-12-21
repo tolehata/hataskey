@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <!-- 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の帯・カードの中身（絵・文・操作のカプセル）。
-     文は中央に置き、絵は文のすぐ左、操作は右端（帯）か 3 段目（カード）。見た目の正はモック docs/superpowers/mocks/2026-12-08-disconnect -->
+     文は中央に置き、絵は文のすぐ左、操作は右端（帯）か 3 段目（カード）。 -->
 <template>
 <div :class="$style.body" data-connection-body :data-layout="layout" :data-back="back" :data-motion="motion">
 	<span :class="$style.mark" aria-hidden="true">

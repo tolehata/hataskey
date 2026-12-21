@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork(2026-12-13 利用者の指摘「ただ色を変えただけで全然季節感がありません」): 今日の窓の季節の景色（HataSeasonScene.vue）の、
+// 旗鯖fork(2026-12-13): 今日の窓の季節の景色（HataSeasonScene.vue）の、
 // 繰り返しで作る形（もみの木・遠くの林・雪の粒・松のかたまり）。決まった形はテンプレートに直接書く。
-// 正本はモックの docs/superpowers/mocks/2026-12-13-seasonal-look/art.js の xmasScene・nySceneSvg。乱数は種付きで、毎回同じ景色になる。
+// 乱数は種付きで、毎回同じ景色になる。
 
 import { HS_XMAS, hataSeasonRng, hsRound as f } from '@/utility/hata-season-art.js';
 

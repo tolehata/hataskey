@@ -4,7 +4,7 @@
  */
 
 /*
- * 旗鯖fork(2026-12-13 利用者の指摘「hataskの正月、クリスマステーマがただ色を変えただけで全然季節感がありません」):
+ * 旗鯖fork(2026-12-13):
  * 季節テーマ（クリスマス holly・お正月 shogatsu）の、色より先の見た目（シェル pages/hatagoes.vue が読み込む）。
  * シェルの根に data-season="holly|shogatsu" が付いている間だけ効く。絵は根の --hs-*（utility/hata-season-art.ts の hataSeasonVars）。
  * 今日の窓の景色は Vue の部品（components/hataseason/HataSeasonScene.vue）で、ここでは描かない。
@@ -24,7 +24,6 @@
  *
  * 決まり（hata-season-look.test.ts が見る）: 規則は入れ子にせず、どれも [data-season…] から書く。光らせない（影・外光・字のグラデーションを使わない）。
  * 動きは [data-motion='true'] の下だけで、端末の「動きを減らす」でも止める。枠は outline で描くので、キーボードで選んだときの輪（:focus-visible）は消さない。
- * 正本はモック docs/superpowers/mocks/2026-12-13-seasonal-look/overlay.js・overlay-extra.js。
  */
 
 // Hatask を開く前（Hatady・HataFeed だけを開いたとき）でも、お正月の明朝（Shippori Mincho B1）が読めるように
@@ -34,7 +33,7 @@
 [data-season] :is([data-season-heading]:not([data-season-heading='plain']), [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3)::before {
 	content: '';
 	display: inline-block;
-	/* 細い列では字やボタンより先に模様が縮む（利用者の指摘「幅が狭いと背景側に表示がはみ出してしまう」）。字との間（6px）も箱に含める */
+	/* 細い列では字やボタンより先に模様が縮む。字との間（6px）も箱に含める */
 	flex: 0 1 auto;
 	min-width: 0;
 	width: 26px;

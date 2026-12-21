@@ -4,7 +4,6 @@
  */
 
 // 旗鯖fork: テーマの変換に使う色の計算。DOM は使わない。
-// 式はモック（docs/superpowers/mocks/2026-12-16-settings-redesign/theme-convert.js の「色」の節）と同じ。
 // 色は [r, g, b, a]（r・g・b は 0〜255 の小数を含む数、a は 0〜1）で持つ。
 
 export type Rgba = readonly [number, number, number, number];

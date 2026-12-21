@@ -4,7 +4,6 @@
  */
 
 // 旗鯖fork: Hataskey のテーマ（HataTheme）を、Misskey UI の色（--MI_THEME-*）に読み替える。Misskey UI はこの変数だけで描かれる。
-// 規則はモック（docs/superpowers/mocks/2026-12-16-settings-redesign/theme-convert.js の full・raw・misskey・PAIRS・file）と同じ。
 // 元のテーマが決めた細部の色は残し、文字と地の組で読めないときは、色みを保って文字の明るさだけを変える。
 
 import { compileSafe } from '@/theme.js';
@@ -59,7 +58,7 @@ function rawColors(theme: Theme): Record<string, string> {
 	return out;
 }
 
-/** 7 色（リンク・メンション・ハッシュタグ・リノート・成功・注意・誤り）。props にあればそれを、無ければモックの full() の色を、カードと背景の上で読めるようにして使う */
+/** 7 色（リンク・メンション・ハッシュタグ・リノート・成功・注意・誤り）。props にあればそれを、無ければ既定の色を、カードと背景の上で読めるようにして使う */
 export function hataExtraColors(theme: HataTheme): Record<HataExtraKey, string> {
 	const t = theme.hataLook.tokens, light = theme.base === 'light';
 	const P = col(t.panel), B = col(t.bg), G = [P, B];
@@ -79,7 +78,7 @@ export function hataExtraColors(theme: HataTheme): Record<HataExtraKey, string> 
 	})) as Record<HataExtraKey, string>;
 }
 
-/** HataTheme を、Misskey UI の変数の値（resolveThemeProps と同じ形）にする（モックの misskey）。土台の鍵をすべて含む */
+/** HataTheme を、Misskey UI の変数の値（resolveThemeProps と同じ形）にする。土台の鍵をすべて含む */
 export function hataMisskeyProps(theme: HataTheme): Record<string, string> {
 	const light = theme.base === 'light';
 	const tk: HataLookTokens = theme.hataLook.tokens;
@@ -159,7 +158,7 @@ const quote = (v: unknown) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g,
 const key = (k: string) => /^[A-Za-z_]\w*$/.test(k) ? k : quote(k);
 
 /**
- * テーマコード（JSON5）に書き出す（モックの file）。ほかの Misskey サーバーでも使えるよう、props に読み替えた色を書き、
+ * テーマコード（JSON5）に書き出す。ほかの Misskey サーバーでも使えるよう、props に読み替えた色を書き、
  * Hatask の配色（hataLook）を添える。
  */
 export function hataThemeCode(theme: HataTheme): string {
