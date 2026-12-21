@@ -1272,7 +1272,7 @@ defineExpose({
 	/* 旗鯖fork: スマホ表示では日付の帯がノート(カード)と色が違って浮くため、ノートと同じ背景色にする。
 	   旗鯖fork(#15): 上下幅が広すぎるため padding も詰める。 */
 	&.dateMobile {
-		background: var(--MI_THEME-panel);
+		background: var(--bambu-note, var(--MI_THEME-panel));
 		padding: 2px 8px 3px;
 	}
 
@@ -1356,7 +1356,11 @@ defineExpose({
 	width: 100%;
 	box-sizing: border-box;
 	padding: 16px;
-	background: var(--MI_THEME-panel);
+	background: var(--bambu-note, var(--MI_THEME-panel));
+}
+
+.more:hover {
+	background-color: var(--bambu-toolbar, var(--MI_THEME-panel));
 }
 
 .mediaGrid {
@@ -1571,7 +1575,7 @@ html.hataGlassUiBubble.hataGlassUi [data-bubble="on"] [data-note-content]::befor
 
 /* 本文エリア */
 [data-bubble="on"] [data-note-content] {
-	background: color-mix(in srgb, var(--MI_THEME-accent) 5%, var(--MI_THEME-panel)) !important;
+	background: var(--bambu-bubble-bg, color-mix(in srgb, var(--MI_THEME-accent) 5%, var(--MI_THEME-panel))) !important;
 	border-radius: 12px !important;
 	padding: 10px 12px !important;
 	border: 2px solid color-mix(in srgb, var(--MI_THEME-accent) 25%, transparent) !important;
@@ -1806,6 +1810,10 @@ html.hataGlassUi [data-bubble="on"][data-spacing="moderate"] article,
 /* 旗鯖fork(glass): 背景ぼかし透過中の hover ハイライトは、透けたカード上で .root::after の
    panelHighlight 背景が目立ち、角丸差で三日月状にはみ出すため、背景での覆いをやめる
    (影 box-shadow でのフィードバックは残る)。 */
+[data-bambu="glass"] [data-glass-bg="on"] article > div:hover,
+[data-bambu="glass"] [data-hatasaba-spacer="on"] article:hover {
+	background-image: linear-gradient(var(--bambu-hover, transparent), var(--bambu-hover, transparent)) !important;
+}
 [data-glass-bg="on"] > div::after,
 html.hataGlassUi [data-bubble="on"] > div::after {
 	background: transparent !important;

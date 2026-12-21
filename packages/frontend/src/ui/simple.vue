@@ -770,8 +770,12 @@ const normalNoBannerBg = computed(() => prefer.r['simpleUi.normalNoBannerBg'].va
 // 旗鯖fork(ベータ): 通常表示タイムラインの背景ぼかしは Hataskey UI 2(glassUiLocal)有効時のみ適用する。
 // Hataskey UI 2 は「背景ぼかし + ノート透過」のセット機能で、それ以外の状況(単なる glassEffect ON
 // 等)では通常表示のタイムライン背景にぼかしを敷かない = 従来のノート表示を維持する。
-// 竹林はプロフィールのヘッダー画像に依存しない。設定画面や各アプリには重ねない。
-const glassSky = computed(() => isSafeMode || isPageView.value ? null : activeBambuSky(prefer.r['simpleUi.glassTheme'].value));
+// タイムラインと設定・Hatask 系の画面で同じ竹林を使う。
+const glassSky = computed(() => {
+	if (isSafeMode || (isPageView.value && !isSettingsPage.value && !isHataGoesPage.value &&
+		!isHataskPage.value && !isHatadyPage.value && !isHataFeedPage.value)) return null;
+	return activeBambuSky(prefer.r['simpleUi.glassTheme'].value);
+});
 const timelineGlassBg = computed(() => !isPageView.value && !deckActive.value && glassUiLocal.value &&
 	(glassSky.value != null ? glassEffect.value : !normalNoBannerBg.value && !!$i?.bannerUrl));
 
@@ -3023,6 +3027,29 @@ onUnmounted(() => {
 	}
 }
 
+@media not (prefers-reduced-transparency: reduce) {
+	.root[data-bambu='glass'] {
+		--bambu-tint: 18%;
+		--bambu-note: color-mix(in srgb, color-mix(in srgb, var(--MI_THEME-accent) var(--bambu-tint), var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent);
+		--bambu-hover: color-mix(in srgb, var(--MI_THEME-accent) 14%, transparent);
+		--bambu-toolbar: color-mix(in srgb, var(--MI_THEME-panel) 74%, transparent);
+		--bambu-blur: var(--MI-blur, blur(18px) saturate(1.3));
+
+		:global([data-glass-bg="on"]) {
+			--bambu-bubble-bg: transparent;
+		}
+
+		.pageContainer {
+			--bambu-page-alpha: 32%;
+			--bambu-card-alpha: 72%;
+			--bambu-inner-bg: transparent;
+		}
+	}
+	:global(html[data-color-scheme=light]) .root[data-bambu='glass'] {
+		--bambu-tint: 8%;
+	}
+}
+
 .root[data-bambu='solid'] {
 	--htk-glass-card-opacity: 100%;
 
@@ -4557,7 +4584,9 @@ onUnmounted(() => {
     justify-content:flex-end;
     gap:6px;
     padding:6px 12px;
-    background:var(--MI_THEME-panel);
+    background:var(--bambu-toolbar, var(--MI_THEME-panel));
+    -webkit-backdrop-filter:var(--bambu-blur, none);
+    backdrop-filter:var(--bambu-blur, none);
     border-bottom:1px solid var(--MI_THEME-divider);
     font-size:0.8em;
     > span { flex:1; min-width:0; overflow-wrap:anywhere; }

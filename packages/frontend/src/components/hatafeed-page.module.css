@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-.root { position: relative; container: hatafeed / inline-size; min-height: 100%; background: var(--hy-bg); }
+.root { position: relative; container: hatafeed / inline-size; min-height: 100%; background: color-mix(in srgb, var(--hy-bg) var(--bambu-page-alpha, 100%), transparent); }
 /* 読み込み中のマークは本文の場所の真ん中（PC・スマホは縦の並びの残りを埋める。それ以外は高さの目安で） */
 .loadingCenter { flex: 1; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: min(60vh, 480px); }
 .page { position: relative; max-width: 1500px; margin: 0 auto; padding: 0 24px calc(24px + var(--MI-page-bottom-inset, 0px)); }

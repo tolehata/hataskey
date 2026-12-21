@@ -1224,7 +1224,7 @@ function emitUpdReaction(emoji: string, delta: number) {
 		margin: auto;
 		//width: calc(100% - 8px);
 		//height: calc(100% - 8px);
-		background: var(--MI_THEME-panelHighlight);
+		background: var(--bambu-hover, var(--MI_THEME-panelHighlight));
 		//border: dashed 2px var(--MI_THEME-focus);
 		border-radius: var(--MI-radius);
 		box-sizing: border-box;
@@ -1632,13 +1632,13 @@ function emitUpdReaction(emoji: string, delta: number) {
 	height: 64px;
 
 	&:hover > .collapsedLabel {
-		background: var(--MI_THEME-panelHighlight);
+		background: var(--bambu-toolbar, var(--MI_THEME-panelHighlight));
 	}
 }
 
 .collapsedLabel {
 	display: inline-block;
-	background: color-mix(in srgb, var(--MI_THEME-accent) 5%, var(--MI_THEME-panel));
+	background: var(--bambu-toolbar, color-mix(in srgb, var(--MI_THEME-accent) 5%, var(--MI_THEME-panel)));
 	padding: 6px 10px;
 	font-size: 0.8em;
 	border-radius: 999px;

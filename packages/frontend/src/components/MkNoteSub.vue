@@ -158,7 +158,7 @@ function showOnRemote() {
 		margin: auto;
 		//width: calc(100% - 8px);
 		//height: calc(100% - 8px);
-		background: var(--MI_THEME-panelHighlight);
+		background: var(--bambu-hover, var(--MI_THEME-panelHighlight));
 		//border: dashed 2px var(--MI_THEME-focus);
 		border-radius: var(--MI-radius);
 		box-sizing: border-box;

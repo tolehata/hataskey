@@ -1142,7 +1142,7 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 	flex-direction: column;
 	height: calc(100cqh - var(--MI-stickyTop, 0px));
 	min-height: 0;
-	background: var(--hy-bg);
+	background: color-mix(in srgb, var(--hy-bg) var(--bambu-page-alpha, 100%), transparent);
 	overflow: hidden;
 	container: hatady / inline-size;
 }

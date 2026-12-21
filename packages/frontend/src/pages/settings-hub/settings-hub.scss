@@ -50,7 +50,7 @@ $phone: 700px;
 
 @mixin card {
 	border-radius: 18px;
-	background: var(--hl-panel);
+	background: color-mix(in srgb, var(--hl-panel) var(--bambu-card-alpha, 100%), transparent);
 }
 
 /// 押せる物に共通の形。_button の上に重ねる

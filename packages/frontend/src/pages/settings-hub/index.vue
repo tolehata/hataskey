@@ -371,7 +371,7 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 	height: var(--st-height);
 	min-height: 0;
 	overflow: clip;
-	background: var(--hl-bg-image), var(--hl-bg);
+	background: var(--hl-bg-image), color-mix(in srgb, var(--hl-bg) var(--bambu-page-alpha, 100%), transparent);
 	color: var(--hl-text);
 	font-size: 14px;
 	font-weight: 500;

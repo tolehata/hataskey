@@ -152,11 +152,12 @@ test.each([{ desktop: false }, { deck: true }, { available: false }])('preserves
 });
 
 function mountBackground(safe = false) {
-	const state = Vue.reactive({ desktop: true, glass: true, glassUi: true, theme: 'off', noBanner: false, page: false, deck: false, bannerUrl: '/banner.webp' as string | null });
+	const state = Vue.reactive({ desktop: true, glass: true, glassUi: true, theme: 'off', noBanner: false, page: false, app: '', deck: false, bannerUrl: '/banner.webp' as string | null });
 	const account = Vue.reactive({ get bannerUrl() { return state.bannerUrl; } });
-	const bindings = new Function('computed', 'isDesktop', 'prefer', 'glassUiLocal', 'normalNoBannerBg', 'isPageView', 'deckActive', '$i', 'isSafeMode', 'activeBambuSky', backgroundCode)(
+	const bindings = new Function('computed', 'isDesktop', 'prefer', 'glassUiLocal', 'normalNoBannerBg', 'isPageView', 'deckActive', '$i', 'isSafeMode', 'activeBambuSky', 'isSettingsPage', 'isHataGoesPage', 'isHataskPage', 'isHatadyPage', 'isHataFeedPage', backgroundCode)(
 		Vue.computed, Vue.toRef(state, 'desktop'), { r: { 'simpleUi.glassEffect': Vue.toRef(state, 'glass'), 'simpleUi.glassTheme': Vue.toRef(state, 'theme') } },
 		Vue.toRef(state, 'glassUi'), Vue.toRef(state, 'noBanner'), Vue.toRef(state, 'page'), Vue.toRef(state, 'deck'), account, safe, bambuSkyFor,
+		...['settings', 'hatagoes', 'hatask', 'hatady', 'hatafeed'].map(app => Vue.computed(() => state.app === app)),
 	);
 	const host = window.document.createElement('div'); window.document.body.append(host);
 	const sheet = window.document.createElement('style'); sheet.textContent = backgroundCss; window.document.head.append(sheet);
@@ -220,6 +221,13 @@ test('Bambu shares one sky without needing a profile banner and restores the ban
 	state.page = true;
 	await Vue.nextTick();
 	expect(host.querySelector('[data-bambu-sky]')).toBeNull();
+	for (const app of ['settings', 'hatagoes', 'hatask', 'hatady', 'hatafeed']) {
+		state.app = app;
+		await Vue.nextTick();
+		expect(host.querySelectorAll('[data-bambu-sky="morning"]')).toHaveLength(1);
+		expect(bindings.timelineGlassBg.value).toBe(false);
+	}
+	state.app = '';
 	state.page = false;
 	state.desktop = true;
 	state.bannerUrl = '/banner.webp';

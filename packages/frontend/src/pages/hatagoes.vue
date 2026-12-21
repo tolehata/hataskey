@@ -1709,7 +1709,7 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 </style>
 <style module>
 @font-face { font-family: 'Righteous'; font-style: normal; font-weight: 400; font-display: swap; src: url('/client-assets/Righteous-Regular.woff2') format('woff2'); }
-.shell { --hg-case: var(--case-radius, 999px); --hg-radius: var(--card-radius, 24px); --hg-button: var(--control-radius, 999px); position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--fg, var(--MI_THEME-fg)); background: var(--bg-image, none), var(--bg, var(--MI_THEME-bg)); container-type: inline-size; transition: background-color 240ms ease, color 240ms ease; }
+.shell { --hg-case: var(--case-radius, 999px); --hg-radius: var(--card-radius, 24px); --hg-button: var(--control-radius, 999px); position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--fg, var(--MI_THEME-fg)); background: var(--bg-image, none), color-mix(in srgb, var(--bg, var(--MI_THEME-bg)) var(--bambu-page-alpha, 100%), transparent); container-type: inline-size; transition: background-color 240ms ease, color 240ms ease; }
 .overlayTheme { color: var(--fg, var(--MI_THEME-fg)); }
 :is(.shell, .overlayTheme):not([data-hatask-theme]):not(:global(.hatady-scope)) { --bg: var(--MI_THEME-bg); --surface: var(--MI_THEME-panel); --fg: var(--MI_THEME-fg); --rule: var(--MI_THEME-divider); --accent: var(--MI_THEME-accent); }
 :is(.shell, .overlayTheme, :global([data-hatagoes-palette]))[data-hatask-theme='akatsuki'] { --bg: #fff3ec; --bg-image: none; --surface: #fffaf7; --fg: #2b1f2c; --rule: #ead8df; --accent: #b02e56; --accent-ink: #b02e56; --fg-2: #66525d; --fg-3: #806c75; --on-accent: #fff; --card-radius: 24px; --case-radius: 999px; --control-radius: 999px; --shadow: 0 20px 40px -28px #5a32468c; }
@@ -1872,7 +1872,7 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 .shell[data-window='true'] .lookHeader { flex-wrap: nowrap; padding: 10px 14px 6px; }
 .shell[data-window='true'] .lookCenter { order: 0; flex: 0 1 auto; }
 .shell[data-window='true'] .content[data-panel='true'] { margin: 4px 12px 12px; }
-.content[data-panel='true'] { margin: 4px 32px 16px; overflow: hidden; border: 1px solid var(--hl-line); border-radius: 20px; background: var(--hl-panel); }
+.content[data-panel='true'] { margin: 4px 32px 16px; overflow: hidden; border: 1px solid var(--hl-line); border-radius: 20px; background: color-mix(in srgb, var(--hl-panel) var(--bambu-card-alpha, 100%), transparent); }
 .panelBar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--hl-line); color: var(--hl-text); }
 .panelActions { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* 旗鯖fork(2026-11-19 利用者の指示): 題名の帯が太すぎたので細くする（73px → 47px。上下の余白 14px → 6px、← とホームのボタン 44px → 34px、題名 20px → 17px） */

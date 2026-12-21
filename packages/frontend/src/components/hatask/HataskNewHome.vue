@@ -1361,7 +1361,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	width: 100%;
 	min-height: 100%;
 	padding: 14px 28px 16px;
-	background-color: var(--hl-bg);
+	background-color: var(--bambu-inner-bg, var(--hl-bg));
 	background-image: var(--hl-bg-image, none);
 	// 段階⑤: オーロラ系統のにじみは画面に固定する（入れ子の面どうしで継ぎ目が出ない）
 	background-attachment: fixed;
@@ -1680,7 +1680,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	flex-direction: column;
 	gap: 8px;
 	padding: 12px 14px;
-	background: var(--hl-panel);
+	background: color-mix(in srgb, var(--hl-panel) var(--bambu-card-alpha, 100%), transparent);
 	border: 1px solid var(--hl-line);
 	border-radius: 20px;
 	transition: transform 0.4s $ease, box-shadow 0.4s $ease, border-color 0.3s, background-color 0.3s;

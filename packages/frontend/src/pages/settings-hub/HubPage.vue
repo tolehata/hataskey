@@ -183,7 +183,9 @@ watch(() => props.page, () => {
 		left: -#{hub.$side};
 		width: 100cqw;
 		height: var(--st-height);
-		background: var(--hl-bg-image), var(--hl-bg);
+		background: var(--hl-bg-image), var(--bambu-toolbar, var(--hl-bg));
+		-webkit-backdrop-filter: var(--bambu-blur, none);
+		backdrop-filter: var(--bambu-blur, none);
 	}
 }
 
