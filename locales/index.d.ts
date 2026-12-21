@@ -78228,6 +78228,466 @@ export interface Locale extends ILocale {
             "error": string;
         };
     };
+    "_aiUsage": {
+        /**
+         * 生成AIの使用範囲
+         */
+        "title": string;
+        /**
+         * 生成AIの使用表示を許可
+         */
+        "allow": string;
+        /**
+         * 投稿者が本文や画像に生成AIを使ったことを明記できます。
+         */
+        "description": string;
+        /**
+         * 本文
+         */
+        "body": string;
+        /**
+         * 画像{number}
+         */
+        "image": ParameterizedString<"number">;
+        /**
+         * 使用なし
+         */
+        "none": string;
+        /**
+         * 一部
+         */
+        "partial": string;
+        /**
+         * すべて
+         */
+        "full": string;
+        /**
+         * Hataskey内でも追記する
+         */
+        "append": string;
+        /**
+         * 本文に入れる位置
+         */
+        "position": string;
+        /**
+         * 先頭
+         */
+        "start": string;
+        /**
+         * 末尾
+         */
+        "end": string;
+        /**
+         * カーソル位置
+         */
+        "cursor": string;
+        /**
+         * Hataskey内
+         */
+        "internal": string;
+        /**
+         * 連合先
+         */
+        "remote": string;
+        /**
+         * 連合先には本文や画像のキャプションに必ず明記します。
+         */
+        "required": string;
+        /**
+         * このアカウントでは生成AIの使用表示を設定できません。
+         */
+        "revoked": string;
+    };
+    "_bambuGlass": {
+        /**
+         * 透き通るガラス
+         */
+        "name": string;
+        /**
+         * オフ
+         */
+        "off": string;
+        /**
+         * 朝
+         */
+        "morning": string;
+        /**
+         * 夕暮れ
+         */
+        "dusk": string;
+        /**
+         * 夜
+         */
+        "night": string;
+        /**
+         * タイムラインとデッキに竹林を映します。
+         */
+        "hint": string;
+    };
+    "_hataskThemeNotice": {
+        /**
+         * 新しいテーマが加わりました
+         */
+        "title": string;
+        /**
+         * 「今日」の窓に、雪の積もる森が広がります。
+         */
+        "holly": string;
+        /**
+         * 富士山の向こうから、今年最初の朝日が昇ります。
+         */
+        "shogatsu": string;
+        /**
+         * みどり
+         */
+        "sampleName": string;
+    };
+    "_bambuWizard": {
+        /**
+         * はじめる
+         */
+        "begin": string;
+        /**
+         * 目次
+         */
+        "contents": string;
+        /**
+         * 見本
+         */
+        "demo": string;
+        /**
+         * 次の見本
+         */
+        "nextPreview": string;
+        /**
+         * 屋上で、ひとやすみ。
+         */
+        "vTitle": string;
+        /**
+         * 空中庭園「HATARIA」の屋上に、ノートがふわりと浮かびます。水面に映る街の灯りを眺めながら、会話を楽しめます。
+         */
+        "vBody": string;
+        /**
+         * あの会話の続きへ
+         */
+        "cTitle": string;
+        /**
+         * 返信を開くと、チャットのように会話を追えます。名前を付けたスレッドは左メニューからいつでも開けます。
+         */
+        "cBody": string;
+        /**
+         * 日本語で頼んでみよう
+         */
+        "botTitle": string;
+        /**
+         * 予定の確認や、ごはんの記録を頼めます。HATabo は決まった言い方に対応するチャットボットです。
+         */
+        "botBody": string;
+        /**
+         * 新しい設定画面
+         */
+        "settingsLabel": string;
+        /**
+         * いつもの設定を、すぐに
+         */
+        "settingsTitle": string;
+        /**
+         * よく変える設定はホームから。設定名を検索したり、最近使った項目に戻ったりできます。
+         */
+        "settingsBody": string;
+        /**
+         * テーマのカスタマイズ
+         */
+        "colorLabel": string;
+        /**
+         * 好きな色を、ひとつ。
+         */
+        "colorTitle": string;
+        /**
+         * 色を選んで、ノートやボタンの見え方を確かめてみましょう。設定では、背景や文字の色も細かく調整できます。
+         */
+        "colorBody": string;
+        /**
+         * 透き通るガラス
+         */
+        "glassLabel": string;
+        /**
+         * ガラスの向こうの空
+         */
+        "glassTitle": string;
+        /**
+         * Hataskey UI の特殊テーマです。朝から夕暮れ、そして夜へ。ノート越しに見える光も移り変わります。
+         */
+        "glassBody": string;
+        /**
+         * 指先に届く、小さな動き
+         */
+        "uiTitle": string;
+        /**
+         * スクロールに合わせて動く上部のナビバー。タブを切り替えると、選択の印がすっと移動します。通知のベルが揺れる瞬間まで、動きを滑らかにしました。
+         */
+        "uiBody": string;
+        /**
+         * コンカレント連携
+         */
+        "ctlLabel": string;
+        /**
+         * 見つけた話題に、そのまま参加
+         */
+        "ctlTitle": string;
+        /**
+         * 人も、投稿も、コミュニティも「探す」から。好きな話題をリストにまとめて、最新の投稿をリアルタイムで読めます。返信や引用、絵文字パックの追加もHataskeyから。
+         */
+        "ctlBody": string;
+        /**
+         * コンカレントへの同時投稿
+         */
+        "crossLabel": string;
+        /**
+         * ふたつの場所に届ける
+         */
+        "crossTitle": string;
+        /**
+         * 投稿フォームの「CTL」を押すと、対象の公開ノートをコンカレントにも送るかどうか、投稿ごとに選べます。
+         */
+        "crossBody": string;
+        /**
+         * コンカレントでログイン
+         */
+        "signinLabel": string;
+        /**
+         * 同じ絵文字を選んで承認
+         */
+        "signinTitle": string;
+        /**
+         * 対応サーバーでは、コンカレントのアプリでログインを承認できます。「設定」→「外部アカウント連携」→「ログイン」で、CTLとは別に連携してください。
+         */
+        "signinBody": string;
+        /**
+         * 同じ並びを選んでください
+         */
+        "match": string;
+        /**
+         * ログインを承認しました
+         */
+        "approved": string;
+        /**
+         * もう一度試す
+         */
+        "retry": string;
+        /**
+         * 絵文字が一致しませんでした
+         */
+        "mismatch": string;
+        /**
+         * 生成AIの使用表示
+         */
+        "aiLabel": string;
+        /**
+         * どこに使ったかを伝える
+         */
+        "aiTitle": string;
+        /**
+         * 本文と画像ごとに、一部かすべてかを指定できます。⟨AI⟩ を押して確認できます。連合先には本文や画像の説明で伝えます。
+         */
+        "aiBody": string;
+        /**
+         * 土曜日は図書館で読書会です。
+         */
+        "note": string;
+        /**
+         * 本文の一部に生成AIを使用
+         */
+        "partial": string;
+        /**
+         * スポンジ工房
+         */
+        "spongeLabel": string;
+        /**
+         * ぎゅっと、ひと絞り。
+         */
+        "spongeTitle": string;
+        /**
+         * 押したり、ひねったり、ちぎったり。好きな写真から自分だけの形を作って「みんなのスポンジ」に公開できます。
+         */
+        "spongeBody": string;
+        /**
+         * ハタキュ
+         */
+        "mascotLabel": string;
+        /**
+         * こんなところにも、ハタキュ
+         */
+        "mascotTitle": string;
+        /**
+         * 音楽を聴いたり、絵文字を選んだり。新しいイラストは20点。設定を開いたら、何をしているかのぞいてみてください。
+         */
+        "mascotBody": string;
+        /**
+         * 今日の窓を着替えよう
+         */
+        "themesTitle": string;
+        /**
+         * ハタキュと過ごす昼と夜、雪が降るクリスマス、初日の出を迎えるお正月。お好きな景色をいつでも選べます。
+         */
+        "themesBody": string;
+        /**
+         * 季節の花まつり
+         */
+        "flowerLabel": string;
+        /**
+         * 季節ごとに、新しいお花
+         */
+        "flowerTitle": string;
+        /**
+         * 春はディモルフォセカ、夏はサギソウ、秋はネリネ、冬はシンビジウム。花まつりでもらった種から育てられます。
+         */
+        "flowerBody": string;
+        /**
+         * 今日の読書を記録しよう
+         */
+        "hatadyTitle": string;
+        /**
+         * 「やれること」から本を追加して、読んだところまで記録しましょう。続きは「記録状況」から開けます。
+         */
+        "hatadyBody": string;
+        /**
+         * イシューの内容を共有
+         */
+        "feedTitle": string;
+        /**
+         * イシューの詳細を開き、右上のコピーから題名と本文を選べます。スマホでは「…」から本文をコピーできます。
+         */
+        "feedBody": string;
+        /**
+         * 海辺の図書館
+         */
+        "book": string;
+        /**
+         * 検索結果が表示されない
+         */
+        "subject": string;
+        /**
+         * 検索すると、画面が真っ白になります。
+         */
+        "issue": string;
+        /**
+         * この一年、どう過ごした？
+         */
+        "recapTitle": string;
+        /**
+         * よく使った絵文字や育てたお花を、20の場面で振り返ります。開催期間中に Apps から作れます。
+         */
+        "recapBody": string;
+        /**
+         * Misskeyからの各種変更も取り込みました。
+         */
+        "endBody": string;
+        /**
+         * リリースノートを見る
+         */
+        "link": string;
+        /**
+         * タイムライン
+         */
+        "timeline": string;
+        /**
+         * 返信
+         */
+        "replies": string;
+        /**
+         * スレッド
+         */
+        "thread": string;
+        /**
+         * 依頼の例
+         */
+        "example": string;
+        /**
+         * 予定を追加
+         */
+        "request": string;
+        /**
+         * 変更した設定
+         */
+        "recent": string;
+        /**
+         * 朝
+         */
+        "morning": string;
+        /**
+         * 夕暮れ
+         */
+        "evening": string;
+        /**
+         * 夜
+         */
+        "night": string;
+        /**
+         * ローカル
+         */
+        "local": string;
+        /**
+         * 探す
+         */
+        "explore": string;
+        /**
+         * リストに追加
+         */
+        "list": string;
+        /**
+         * 同時投稿
+         */
+        "both": string;
+        /**
+         * Hataskeyのみ
+         */
+        "only": string;
+        /**
+         * らくがき
+         */
+        "doodle": string;
+        /**
+         * よふかし
+         */
+        "late": string;
+        /**
+         * クリスマス
+         */
+        "christmas": string;
+        /**
+         * お正月
+         */
+        "newYear": string;
+        /**
+         * 春
+         */
+        "spring": string;
+        /**
+         * 夏
+         */
+        "summer": string;
+        /**
+         * 秋
+         */
+        "fall": string;
+        /**
+         * 冬
+         */
+        "winter": string;
+        /**
+         * 題名
+         */
+        "title": string;
+        /**
+         * 本文
+         */
+        "body": string;
+        /**
+         * 両方
+         */
+        "all": string;
+    };
 }
 declare const locales: {
     [lang: string]: Locale;
