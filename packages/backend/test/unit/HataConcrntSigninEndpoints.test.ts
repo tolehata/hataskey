@@ -16,6 +16,7 @@ import { HataConcrntSigninError, HataConcrntSigninService } from '@/core/HataCon
 import { UserAuthService } from '@/core/UserAuthService.js';
 import Logger from '@/logger.js';
 import { LogManager } from '@/logging/LogManager.js';
+import { envOption } from '@/env.js';
 import { logManager } from '@/logging/logging-runtime.js';
 import { verifyUserPassword } from '@/misc/verify-user-password.js';
 import { ApiCallService } from '@/server/api/ApiCallService.js';
@@ -103,6 +104,7 @@ describe('hata/concrnt/signin endpoints', () => {
 	const limiter = { limit: vi.fn() };
 	const notifier = { notifyMoved: vi.fn() };
 
+	const previousQuiet = envOption.quiet;
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(new Date('2026-12-17T00:00:00Z'));
@@ -120,6 +122,7 @@ describe('hata/concrnt/signin endpoints', () => {
 
 		const backend = { write: (r: unknown) => { logs.push(JSON.stringify(r)); }, writeAccess: (r: unknown) => { logs.push(JSON.stringify(r)); } };
 		logManager.setBackend(backend);
+		envOption.quiet = false;
 		const accessManager = new LogManager(backend, { isQuiet: () => false, isVerbose: () => false, getNodeEnv: () => 'development' });
 		accessManager.configure({ access: { statusClasses: ['2xx', '3xx', '4xx', '5xx'], bodies: { request: true, response: false } } });
 
@@ -182,6 +185,7 @@ describe('hata/concrnt/signin endpoints', () => {
 	});
 
 	afterEach(async () => {
+		envOption.quiet = previousQuiet;
 		await server.close();
 		apiCall.dispose();
 		vi.restoreAllMocks();

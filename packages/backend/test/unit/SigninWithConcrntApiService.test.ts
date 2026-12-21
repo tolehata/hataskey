@@ -18,6 +18,7 @@ import { UserAuthService } from '@/core/UserAuthService.js';
 import { WebAuthnService } from '@/core/WebAuthnService.js';
 import { verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
 import { LogManager } from '@/logging/LogManager.js';
+import { envOption } from '@/env.js';
 import { logManager } from '@/logging/logging-runtime.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import type { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
@@ -77,6 +78,7 @@ describe('SigninWithConcrntApiService', () => {
 	const oldSignin = { signin: vi.fn() };
 	const oldPasskey = { signin: vi.fn() };
 
+	const previousQuiet = envOption.quiet;
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(new Date('2026-12-17T00:00:00Z'));
@@ -104,6 +106,7 @@ describe('SigninWithConcrntApiService', () => {
 		// 記録した行は、アプリのログも Access log も全部ここに集める
 		const backend = { write: (r: unknown) => { logs.push(JSON.stringify(r)); }, writeAccess: (r: unknown) => { logs.push(JSON.stringify(r)); } };
 		logManager.setBackend(backend);
+		envOption.quiet = false;
 		const accessManager = new LogManager(backend, { isQuiet: () => false, isVerbose: () => false, getNodeEnv: () => 'development' });
 		accessManager.configure({ access: { statusClasses: ['2xx', '3xx', '4xx', '5xx'], bodies: { request: true, response: true } } });
 
@@ -154,6 +157,7 @@ describe('SigninWithConcrntApiService', () => {
 	});
 
 	afterEach(async () => {
+		envOption.quiet = previousQuiet;
 		await settle();
 		await server.close();
 		vi.restoreAllMocks();
