@@ -42,6 +42,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkInfo v-if="isSafeMode" warn>{{ i18n.ts.themeIsDefaultBecauseSafeMode }}</MkInfo>
 
 		<div v-else class="_gaps">
+			<SearchMarker v-if="currentUiId() === 'simple'" :keywords="['glass', 'bambu']">
+				<MkRadios v-model="glassTheme">
+					<template #label><SearchLabel>{{ i18n.ts._bambuGlass.name }}</SearchLabel></template>
+					<template #caption>{{ i18n.ts._bambuGlass.hint }}</template>
+					<option value="off">{{ activeBambuSky('off') ? i18n.ts.auto : i18n.ts._bambuGlass.off }}</option>
+					<option value="morning">{{ i18n.ts._bambuGlass.morning }}</option>
+					<option value="dusk">{{ i18n.ts._bambuGlass.dusk }}</option>
+					<option value="night">{{ i18n.ts._bambuGlass.night }}</option>
+				</MkRadios>
+			</SearchMarker>
 			<template v-if="!store.r.darkMode.value">
 				<SearchMarker :keywords="['light', 'theme']">
 					<MkFolder :defaultOpen="true" :max-height="500">
@@ -213,6 +223,8 @@ import { isSafeMode } from '@@/js/config.js';
 import { uniqueBy } from '@@/js/array.js';
 import type { Theme } from '@/theme.js';
 import * as os from '@/os.js';
+import MkRadios from '@/components/MkRadios.vue';
+import { currentUiId } from '@/settings/current-ui.js';
 import MkSwitch from '@/components/MkSwitch.vue';
 import FormSection from '@/components/form/section.vue';
 import FormLink from '@/components/form/link.vue';
@@ -229,6 +241,8 @@ import { prefer } from '@/preferences.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { checkDragDataType, getDragData, getPlainDragData, setDragData, setPlainDragData } from '@/drag-and-drop.js';
 // 旗鯖fork(2026-12-19): 引き継いだアカウントでは Hataskey のテーマだけを出し、選んだテーマは入口（theme-entry.ts）を通して保存する
+import { activeBambuSky } from '@/theme/bambu-theme.js';
+import { bambuGlassTheme } from '@/theme/hata-builtin-themes.js';
 import { admitTheme, builtinThemeChoices, commitSchemeTheme, listedThemes } from '@/theme/theme-entry.js';
 import { builtinDefaultTheme } from '@/theme/theme-defaults.js';
 import { themeMoved } from '@/theme/theme-moved.js';
@@ -236,7 +250,10 @@ import { themeMoved } from '@/theme/theme-moved.js';
 const savedThemes = getThemesRef();
 const misskeyBuiltinThemes = getBuiltinThemesRef();
 const installedThemes = computed(() => listedThemes(savedThemes.value)); // 旗鯖fork(2026-12-19)
-const builtinThemes = computed(() => builtinThemeChoices(misskeyBuiltinThemes.value)); // 旗鯖fork(2026-12-19)
+const builtinThemes = computed(() => {
+	const themes = builtinThemeChoices(misskeyBuiltinThemes.value);
+	return currentUiId() === 'simple' ? [bambuGlassTheme('light'), bambuGlassTheme('dark'), ...themes] : themes;
+}); // 旗鯖fork(2026-12-19)
 // 旗鯖fork(2026-12-19): サーバーの既定のテーマも、引き継いだアカウントでは変換して出す
 const instanceTheme = (code: string | null): Theme | null => code ? admitTheme(JSON5.parse(code)) : null;
 
@@ -277,6 +294,7 @@ const lightThemeId = computed({
 	},
 });
 
+const glassTheme = prefer.model('simpleUi.glassTheme');
 const syncDeviceDarkMode = prefer.model('syncDeviceDarkMode');
 const themesCount = installedThemes.value.length;
 

@@ -6,7 +6,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- ヘッダー画像の上に重なる、すりガラスの札とウィジェット -->
 <template>
 <div :class="$style.root">
-	<div :class="$style.picture" :data-on="background" data-picture>
+	<div v-if="sky" :class="$style.picture" data-picture>
+		<HataBambuSky :time="sky"/>
+	</div>
+	<div v-else :class="$style.picture" :data-on="background" data-picture>
 		<img :src="hatakyuAssetUrl('vacation')" alt="">
 		<img :src="hatakyuAssetUrl('wateringFlower')" alt="">
 	</div>
@@ -27,6 +30,8 @@ import { computed } from 'vue';
 import MiniNote from './MiniNote.vue';
 import { useSampleValue } from './use-sample-value.js';
 import type { BackgroundPlace } from '@/settings/defs/look.js';
+import HataBambuSky from '@/components/HataBambuSky.vue';
+import { activeBambuSky } from '@/theme/bambu-theme.js';
 import { i18n } from '@/i18n.js';
 import { currentUiId } from '@/settings/current-ui.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
@@ -35,6 +40,7 @@ const sample = i18n.ts._hata._settingsHub._sample;
 const valueOf = useSampleValue();
 const ui = currentUiId();
 
+const sky = computed(() => ui === 'simple' ? activeBambuSky(valueOf('glassTheme')) : null);
 const background = computed(() => valueOf<BackgroundPlace[]>('bgAt').includes('tl'));
 
 /** 札の不透明度（%）。UI S は 2 段階、Hataskey UI はすりガラス効果がオフなら透けない */

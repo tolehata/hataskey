@@ -5,8 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <svg viewBox="0 0 200 150">
-	<g fill-rule="evenodd">
-		<rect width="200" height="150" :fill="themeVariables.bg"/>
+	<HataBambuSky v-if="sky" :time="sky"/>
+	<g fill-rule="evenodd" :opacity="sky ? 0.58 : 1">
+		<rect v-if="!sky" width="200" height="150" :fill="themeVariables.bg"/>
 		<rect width="64" height="150" :fill="themeVariables.navBg"/>
 		<rect x="64" width="136" height="41" :fill="themeVariables.pageHeaderBg"/>
 		<path transform="scale(.26458)" d="m439.77 247.19c-43.673 0-78.832 35.157-78.832 78.83v249.98h407.06v-328.81z" :fill="themeVariables.panel"/>
@@ -44,17 +45,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import lightTheme from '@@/themes/_light.json5';
-import darkTheme from '@@/themes/_dark.json5';
+import { computed, ref, watch } from 'vue';
 import type { Theme } from '@/theme.js';
-import { compile } from '@/theme.js';
-import { deepClone } from '@/utility/clone.js';
+import { resolveThemeProps } from '@/theme.js';
+import { bambuSkyFor } from '@/utility/bambu-glass.js';
+import HataBambuSky from './HataBambuSky.vue';
 
 const props = defineProps<{
 	theme: Theme;
 }>();
 
+const sky = computed(() => bambuSkyFor('off', props.theme?.id));
 const themeVariables = ref<{
 	bg: string;
 	panel: string;
@@ -90,14 +91,7 @@ const themeVariables = ref<{
 watch(() => props.theme, (theme) => {
 	if (theme == null) return;
 
-	const _theme = deepClone(theme);
-
-	if (_theme.base != null) {
-		const base = [lightTheme, darkTheme].find(x => x.id === _theme.base);
-		if (base) _theme.props = Object.assign({}, base.props, _theme.props);
-	}
-
-	const compiled = compile(_theme);
+	const compiled = resolveThemeProps(theme);
 
 	themeVariables.value = {
 		bg: compiled.bg ?? 'var(--MI_THEME-bg)',

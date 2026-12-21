@@ -48,6 +48,14 @@ beforeEach(() => {
 afterEach(() => setHataLookThemeSource(null));
 
 describe('useHataLook().current', () => {
+	test('settings can follow the client theme before migration without changing Hatask', async () => {
+		const hatask = await lookWith('koke');
+		const settings = useHataLook({ followClientTheme: true });
+		fake.lightTheme = hataBuiltinTheme('sakura');
+		expect(toHataLook(settings.current()).look).toBe('sakura');
+		expect(hatask.current()).toBe('koke');
+	});
+
 	test('before moving, current() is the registry choice', async () => {
 		const look = await lookWith('koke');
 		expect(look.current()).toBe('koke');

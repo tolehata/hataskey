@@ -6,6 +6,8 @@ import { parse as parseCss } from 'postcss';
 import * as ts from 'typescript';
 import * as Vue from 'vue';
 import { afterEach, beforeAll, expect, test } from 'vitest';
+import HataBambuSky from '@/components/HataBambuSky.vue';
+import { bambuSkyFor } from '@/utility/bambu-glass.js';
 import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
 import { isNoteCharmLanePath } from '@/utility/note-charm-lane-routes.js';
 
@@ -52,12 +54,12 @@ function binding(node: ElementNode, name: string): string {
 	return prop.exp.content;
 }
 
-const backgroundCode = ts.transpileModule(['timelineGlassBg', 'glassEffect', 'desktopGlassBg'].map(name => {
+const backgroundCode = ts.transpileModule(['glassSky', 'timelineGlassBg', 'glassEffect', 'desktopGlassBg'].map(name => {
 	const declaration = setup.statements.find(statement => ts.isVariableStatement(statement)
 		&& statement.declarationList.declarations.some(item => ts.isIdentifier(item.name) && item.name.text === name));
 	if (!declaration) throw new Error(`Missing ${name} production binding`);
 	return declaration.getText(setup);
-}).join('\n') + '\nreturn { timelineGlassBg, glassEffect, desktopGlassBg };', {
+}).join('\n') + '\nreturn { glassSky, timelineGlassBg, glassEffect, desktopGlassBg };', {
 	compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 }).outputText;
 
@@ -83,7 +85,7 @@ beforeAll(async () => {
 		return matches[0].loc.source;
 	};
 	const backgroundTemplate = compileTemplate({
-		source: `<div class="${classes.root}" :data-shared-glass="${binding(root, 'data-shared-glass')}">${background('desktopBanner')}<nav class="${classes.sidebar}">${background('sidebarBanner')}</nav><main class="${classes.mainColumn}">${background('timelineBanner')}</main><aside class="${classes.desktopWidgets}">${background('desktopWidgetsBanner')}</aside></div>`,
+		source: `<div class="${classes.root}" :data-bambu="${binding(root, 'data-bambu')}" :data-shared-glass="${binding(root, 'data-shared-glass')}">${background('bambuSky')}${background('desktopBanner')}<nav class="${classes.sidebar}">${background('sidebarBanner')}</nav><main class="${classes.mainColumn}">${background('timelineBanner')}</main><aside class="${classes.desktopWidgets}">${background('desktopWidgetsBanner')}</aside></div>`,
 		filename: 'simple-background-test.vue', id: 'simple-background-test', compilerOptions: { mode: 'function', prefixIdentifiers: true },
 	});
 	expect(backgroundTemplate.errors).toEqual([]);
@@ -149,16 +151,16 @@ test.each([{ desktop: false }, { deck: true }, { available: false }])('preserves
 	expect(shell.padding()).toBe(0);
 });
 
-function mountBackground() {
-	const state = Vue.reactive({ desktop: true, glass: true, glassUi: true, noBanner: false, page: false, deck: false, bannerUrl: '/banner.webp' as string | null });
+function mountBackground(safe = false) {
+	const state = Vue.reactive({ desktop: true, glass: true, glassUi: true, theme: 'off', noBanner: false, page: false, deck: false, bannerUrl: '/banner.webp' as string | null });
 	const account = Vue.reactive({ get bannerUrl() { return state.bannerUrl; } });
-	const bindings = new Function('computed', 'isDesktop', 'prefer', 'glassUiLocal', 'normalNoBannerBg', 'isPageView', 'deckActive', '$i', backgroundCode)(
-		Vue.computed, Vue.toRef(state, 'desktop'), { r: { 'simpleUi.glassEffect': Vue.toRef(state, 'glass') } },
-		Vue.toRef(state, 'glassUi'), Vue.toRef(state, 'noBanner'), Vue.toRef(state, 'page'), Vue.toRef(state, 'deck'), account,
+	const bindings = new Function('computed', 'isDesktop', 'prefer', 'glassUiLocal', 'normalNoBannerBg', 'isPageView', 'deckActive', '$i', 'isSafeMode', 'activeBambuSky', backgroundCode)(
+		Vue.computed, Vue.toRef(state, 'desktop'), { r: { 'simpleUi.glassEffect': Vue.toRef(state, 'glass'), 'simpleUi.glassTheme': Vue.toRef(state, 'theme') } },
+		Vue.toRef(state, 'glassUi'), Vue.toRef(state, 'noBanner'), Vue.toRef(state, 'page'), Vue.toRef(state, 'deck'), account, safe, bambuSkyFor,
 	);
 	const host = window.document.createElement('div'); window.document.body.append(host);
 	const sheet = window.document.createElement('style'); sheet.textContent = backgroundCss; window.document.head.append(sheet);
-	const app = Vue.createApp({ render: backgroundRender, setup: () => bindings });
+	const app = Vue.createApp({ components: { HataBambuSky }, render: backgroundRender, setup: () => bindings });
 	app.config.globalProperties.$style = classes;
 	app.config.globalProperties.$i = account;
 	app.mount(host);
@@ -191,4 +193,48 @@ test.each(['desktop', 'glass', 'glassUi', 'noBanner', 'page', 'deck', 'bannerUrl
 		expect(host.querySelector(`.${classes.sidebarBanner} img`)).not.toBeNull();
 		expect(host.querySelector(`.${classes.desktopWidgetsBanner} img`)).not.toBeNull();
 	}
+});
+
+test('Bambu shares one sky without needing a profile banner and restores the banner when disabled', async () => {
+	const { state, host, bindings } = mountBackground();
+	state.theme = 'dusk';
+	await Vue.nextTick();
+	expect(host.querySelectorAll('[data-bambu-sky="dusk"]')).toHaveLength(1);
+	expect(host.querySelector('img')).toBeNull();
+	state.bannerUrl = null;
+	state.desktop = false;
+	state.theme = 'night';
+	await Vue.nextTick();
+	expect(bindings.timelineGlassBg.value).toBe(true);
+	expect(host.querySelector('[data-bambu-sky="night"]')).not.toBeNull();
+	state.glass = false;
+	await Vue.nextTick();
+	expect(bindings.timelineGlassBg.value).toBe(false);
+	expect(host.firstElementChild!.getAttribute('data-bambu')).toBe('solid');
+	state.glass = true;
+	state.deck = true;
+	state.theme = 'morning';
+	await Vue.nextTick();
+	expect(host.querySelector('[data-bambu-sky="morning"]')).not.toBeNull();
+	state.deck = false;
+	state.page = true;
+	await Vue.nextTick();
+	expect(host.querySelector('[data-bambu-sky]')).toBeNull();
+	state.page = false;
+	state.desktop = true;
+	state.bannerUrl = '/banner.webp';
+	for (const theme of ['off', 'unknown']) {
+		state.theme = theme;
+		await Vue.nextTick();
+		expect(host.querySelector('[data-bambu-sky]')).toBeNull();
+		expect(host.querySelector(`.${classes.desktopBanner} img`)).not.toBeNull();
+	}
+});
+
+test('Bambu stays disabled in safe mode', async () => {
+	const { state, host } = mountBackground(true);
+	state.theme = 'night';
+	await Vue.nextTick();
+	expect(host.querySelector('[data-bambu-sky]')).toBeNull();
+	expect(host.querySelector(`.${classes.desktopBanner} img`)).not.toBeNull();
 });

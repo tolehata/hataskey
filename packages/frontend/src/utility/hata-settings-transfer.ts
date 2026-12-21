@@ -9,6 +9,7 @@ import { version } from '@@/js/config.js';
 import type { PREF_DEF } from '@/preferences/def.js';
 import type { Keys as LocalStorageKey } from '@/local-storage.js';
 import { getInitialPrefValue } from '@/preferences/manager.js';
+import { BAMBU_GLASS_THEMES } from '@/utility/bambu-glass.js';
 import { prefer } from '@/preferences.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -96,7 +97,7 @@ const generalPreferenceKeys = [
 const hatasabaUiPreferenceKeys = [
 	'simpleUi.extraTabOrder', 'virtual.timelineOrder',
 	'simpleUi.showTrendingTab', 'simpleUi.showHatadyTab', 'simpleUi.topNav', 'simpleUi.bottomNav', 'simpleUi.sidebar', 'simpleUi.widgetBorder',
-	'simpleUi.glassEffect', 'simpleUi.showPageHeader', 'simpleUi.deckMode', 'simpleUi.sidebarCollapsed',
+	'simpleUi.glassEffect', 'simpleUi.glassTheme', 'simpleUi.showPageHeader', 'simpleUi.deckMode', 'simpleUi.sidebarCollapsed',
 	'simpleUi.topNavMode', 'simpleUi.deckNoBannerBg', 'simpleUi.normalNoBannerBg', 'simpleUi.profileNoBannerBg',
 	'simpleUi.deckLatestNoteText', 'simpleUi.glassUiCardOpacity', 'simpleUi.showLegacyChannelPostButton',
 	'simpleUi.hideBotsInTimeline', 'simpleUi.botAllowlist', 'simpleUi.deckLayout', 'simpleUi.deckColumns',
@@ -333,6 +334,7 @@ const deckRssFeedSchema: NestedSchema = {
 };
 
 const nestedPreferenceSchemas: Partial<Record<PreferenceKey, NestedSchema>> = {
+	'simpleUi.glassTheme': { type: 'string', values: BAMBU_GLASS_THEMES },
 	'simpleUi.extraTabOrder': { type: 'array', item: { type: 'string', values: ['following', 'local', 'social', 'mixed', 'trending', 'hatady'] }, maxItems: 6 },
 	'virtual.timelineOrder': { type: 'array', item: { type: 'string', values: ['home', 'local', 'social', 'global', 'media', 'bubble'] }, maxItems: 6 },
 	'simpleUi.topNav': { type: 'array', item: navItemSchema, maxItems: 100 },

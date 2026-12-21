@@ -108,7 +108,7 @@ onActivated(() => { away = false; });
 onDeactivated(onLeave);
 onBeforeUnmount(onLeave);
 
-const look = useHataLook();
+const look = useHataLook({ followClientTheme: true });
 const lookView = hataLookView(look, inject(hataLookOverrideKey, null));
 const rootStyle = computed(() => ({
 	...hataLookVars(lookView.look()),

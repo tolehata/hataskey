@@ -19,7 +19,7 @@ import { convertDeviceThemes } from '@/theme/theme-entry.js';
 import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
 import { runStartupThemeFlow } from '@/theme/theme-auto-move.js';
 import { markNewAccountMoved } from '@/theme/theme-new-account.js';
-import { isHataTheme } from '@/theme/hata-theme.js';
+import { toMovedTheme } from '@/theme/theme-admit.js';
 import { setHataLookThemeSource } from '@/utility/hata-look.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
 import { updateI18n, i18n } from '@/i18n.js';
@@ -541,8 +541,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		return effectiveTheme(darkMode ? 'dark' : 'light', {
 			safeMode: isSafeMode,
 			moved: themeMoved.value,
-			own: (darkMode ? prefer.s.darkTheme : prefer.s.lightTheme) ?? null,
-			fix: prefer.s.themeReadableFix,
+			own: (darkMode ? prefer.r.darkTheme.value : prefer.r.lightTheme.value) ?? null,
+			fix: prefer.r.themeReadableFix.value,
 		});
 	};
 	// 試している間は端末に控えない（読み込み直したら元のテーマで始まる）
@@ -554,8 +554,9 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	// 旗鯖fork(2026-12-19): 引き継いだアカウントでは、Hatask などの画面も当てているテーマの配色で描く（useHataLook().current）
 	setHataLookThemeSource(() => {
-		const theme = themeFor(store.s.darkMode);
-		return isHataTheme(theme) ? theme : null;
+		// 設定画面は引き継ぎ前も現在の配色を使う。表示用の変換は保存しない。
+		if (isSafeMode) return null;
+		return toMovedTheme(themeFor(store.r.darkMode.value), { fix: prefer.r.themeReadableFix.value });
 	});
 
 	window.document.documentElement.dataset.colorScheme = store.s.darkMode ? 'dark' : 'light';

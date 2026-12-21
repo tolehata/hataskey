@@ -7,7 +7,8 @@ import { computed, ref } from 'vue';
 import type { Theme } from '@/theme.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
-import { findHataBuiltinTheme, getHataBuiltinThemes } from '@/theme/hata-builtin-themes.js';
+import { currentUiId } from './current-ui.js';
+import { bambuGlassTheme, findHataBuiltinTheme, getHataBuiltinThemes } from '@/theme/hata-builtin-themes.js';
 import { listedThemes } from '@/theme/theme-entry.js';
 import { themeMoved } from '@/theme/theme-moved.js';
 
@@ -47,7 +48,10 @@ export function themeScheme(theme: Theme): ThemeScheme {
 /** タブの一覧。misskey は Misskey の組み込みのテーマ（読み込みに時間がかかるので、渡してもらう） */
 export function themesOf(source: ThemeSource, scheme: ThemeScheme, misskey: readonly Theme[]): Theme[] {
 	switch (source) {
-		case 'hataskey': return getHataBuiltinThemes().filter(t => themeScheme(t) === scheme);
+		case 'hataskey': {
+			const themes = getHataBuiltinThemes().filter(t => themeScheme(t) === scheme);
+			return currentUiId() === 'simple' ? [bambuGlassTheme(scheme), ...themes] : themes;
+		}
 		case 'misskey': return themeMoved.value ? [] : misskey.filter(t => themeScheme(t) === scheme);
 		case 'user': return listedThemes(prefer.r.themes.value).filter(t => findHataBuiltinTheme(t.id) == null && themeScheme(t) === scheme);
 	}

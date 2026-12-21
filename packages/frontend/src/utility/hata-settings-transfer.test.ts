@@ -184,6 +184,24 @@ describe('旗鯖独自設定の入出力', () => {
 		expect(result.skipped).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'hatasabaLastListId' })]));
 	});
 
+	test('透き通るガラスは既知の時間帯とオフだけを復元する', async () => {
+		const key = 'simpleUi.glassTheme';
+		for (const value of ['morning', 'dusk', 'night', 'off', 'unknown']) {
+			const file = parseHataSettingsTransfer(JSON.stringify({
+				format: HATA_SETTINGS_TRANSFER_FORMAT,
+				formatVersion: HATA_SETTINGS_TRANSFER_VERSION,
+				categories: { hatasabaUi: { preferences: { [key]: value } } },
+			})).file;
+			const result = await applyHataSettingsTransfer(file, ['hatasabaUi']);
+			if (value === 'unknown') {
+				expect(result.skipped).toContainEqual(expect.objectContaining({ key }));
+				expect(commits).not.toContainEqual([key, value]);
+			} else {
+				expect(commits).toContainEqual([key, value]);
+			}
+		}
+	});
+
 	test('ナビ配列の壊れた要素と未知フィールドだけを落とし、正常な要素を読み込む', async () => {
 		const file = parseHataSettingsTransfer(JSON.stringify({
 			format: HATA_SETTINGS_TRANSFER_FORMAT,

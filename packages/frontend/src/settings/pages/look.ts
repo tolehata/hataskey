@@ -44,6 +44,11 @@ const theme: SettingPage = {
 		}],
 	}, {
 		rows: [{
+			as: 'pictures', key: 'glassTheme', hint: i18n.ts._bambuGlass.hint,
+			art: { off: { icon: 'ti ti-circle-off' }, morning: { icon: 'ti ti-sun' }, dusk: { icon: 'ti ti-sunset' }, night: { icon: 'ti ti-moon' } },
+		}],
+	}, {
+		rows: [{
 			as: 'custom', key: 'themeSource', component: SetThemeSource, icon: 'ti ti-palette',
 		}, {
 			as: 'two', rows: [

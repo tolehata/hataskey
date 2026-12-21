@@ -9,6 +9,7 @@ import * as Misskey from 'cherrypick-js';
 import { hemisphere } from '@@/js/intl-const.js';
 import { prefersReducedMotion } from '@@/js/config.js';
 import { definePreferences } from './manager.js';
+import type { BambuGlassTheme } from '@/utility/bambu-glass.js';
 import type { Theme } from '@/theme.js';
 import type { SoundType } from '@/utility/sound.js';
 import type { Plugin } from '@/plugin.js';
@@ -939,6 +940,9 @@ export const PREF_DEF = definePreferences({
 	// 旗鯖fork: hata-13.0 でユーザーパネルを廃止し参照箇所はない。保存済みプロファイルを読むために残す互換定義
 	'simpleUi.directProfile': {
 		default: false,
+	},
+	'simpleUi.glassTheme': {
+		default: 'off' as BambuGlassTheme,
 	},
 	'simpleUi.glassEffect': {
 		default: true,

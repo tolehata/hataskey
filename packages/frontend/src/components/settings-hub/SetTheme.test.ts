@@ -101,7 +101,8 @@ describe('外観 › テーマ', () => {
 		themeSource.value = 'hataskey';
 		await mount();
 		const ids = [...listed('themeLight'), ...listed('themeDark')].map(el => el.dataset.themeId);
-		expect(ids).toHaveLength(24);
+		expect(ids.filter(id => !id?.startsWith('hata-bambu-'))).toHaveLength(24);
+		expect(ids.filter(id => id?.startsWith('hata-bambu-'))).toEqual(['hata-bambu-light', 'hata-bambu-dark']);
 		expect(ids.every(id => id!.startsWith('hata-'))).toBe(true);
 		expect(item('themeFix')).toBeNull();
 		tab('user').click();
@@ -117,6 +118,27 @@ describe('外観 › テーマ', () => {
 		await settle();
 		expect(prefer.s.lightTheme!.id).toBe('hata-sakura');
 		expect(sakura.getAttribute('aria-checked')).toBe('true');
+	});
+
+	test('ガラスを選ぶと使用中の配色に応じて竹林を切り替え、時間指定も引き継ぐ', async () => {
+		const { store } = await import('@/store.js');
+		const { activeBambuSky } = await import('@/theme/bambu-theme.js');
+		themeSource.value = 'hataskey';
+		await mount();
+		for (const [key, scheme, sky] of [['themeLight', 'light', 'morning'], ['themeDark', 'dark', 'night']]) {
+			store.set('darkMode', scheme === 'dark');
+			const glass = listed(key)[0];
+			expect(glass.dataset.themeId).toBe('hata-bambu-' + scheme);
+			expect(glass.querySelector('[data-bambu-sky]')?.getAttribute('data-bambu-sky')).toBe(sky);
+			glass.click();
+			await settle();
+			expect(glass.getAttribute('aria-checked')).toBe('true');
+			expect(activeBambuSky('off')).toBe(sky);
+			expect(activeBambuSky('dusk')).toBe('dusk');
+			listed(key)[1].click();
+			await settle();
+			expect(activeBambuSky('off')).toBeNull();
+		}
 	});
 
 	test('the pencil opens the customize panel from the current theme', async () => {

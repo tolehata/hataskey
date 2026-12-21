@@ -22,6 +22,8 @@ import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
 import { DEFAULT_HATA_FONT_ID, resolveHataFontId } from '@/scripts/hata-font-manager.js';
+import { activeBambuSky } from '@/theme/bambu-theme.js';
+import { BAMBU_GLASS_THEMES } from '@/utility/bambu-glass.js';
 import { federationAvatarShapeUpdate } from '@/utility/federation-avatar-shape.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
 import { commitSchemeTheme } from '@/theme/theme-entry.js';
@@ -101,6 +103,14 @@ const theme: SettingDef[] = [
 		// 簡易トグルでは、ダークとライトを切り替える
 		quick: { on: 'dark', off: 'light' },
 		aliases: words(themeCopy._aliases.darkMode, i18n.ts.syncDeviceDarkMode, 'dark mode light brightness'),
+	}),
+	setting({
+		key: 'glassTheme', page: 'look/theme', label: i18n.ts._bambuGlass.name, kind: 'segment', origin: 'hataskey', uis: ['simple'],
+		store: pref('simpleUi.glassTheme'),
+		get options() {
+			return BAMBU_GLASS_THEMES.map(value => ({ value, label: value === 'off' && activeBambuSky('off') ? i18n.ts.auto : i18n.ts._bambuGlass[value] }));
+		},
+		aliases: words(aliases.glass, i18n.ts._bambuGlass.hint, 'glass bamboo bambu'),
 	}),
 	setting<ThemeSource>({
 		// どの一覧を見るかのタブ。保存しない

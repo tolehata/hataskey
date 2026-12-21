@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!-- タイムラインと、表示するノートの絞り込み -->
 <template>
-<div :class="$style.root">
+<div :class="$style.root" :data-bambu="sky ? 'on' : undefined">
+	<HataBambuSky v-if="sky" :class="$style.sky" :time="sky"/>
 	<NoteScene v-if="samples.length > 0" :samples="samples"/>
 	<ul :class="$style.filters">
 		<li v-for="{ key, label, icon, def } in filters" :key="key" :class="$style.filter" :data-on="def.store?.get() === true">
@@ -16,10 +17,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { provide, ref } from 'vue';
+import { computed, provide, ref } from 'vue';
 import NoteScene from './NoteScene.vue';
+import { useSampleValue } from './use-sample-value.js';
 import type { SampleNoteId } from './sample-notes.js';
+import HataBambuSky from '@/components/HataBambuSky.vue';
+import { activeBambuSky } from '@/theme/bambu-theme.js';
+import { currentUiId } from '@/settings/current-ui.js';
 import { pageOf, shownItems } from '@/settings/catalog.js';
+
+const sampleValue = useSampleValue();
+const sky = computed(() => currentUiId() === 'simple' ? activeBambuSky(sampleValue('glassTheme')) : null);
 
 const FILTERS = new Set(['fRenote', 'fReply', 'fNsfw', 'fFiles', 'fCats']);
 
@@ -44,6 +52,18 @@ const samples = (['renote', 'lunch', 'long', 'image'] satisfies SampleNoteId[]).
 	align-items: center;
 	gap: 16px;
 	height: 100%;
+}
+
+.root[data-bambu] {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	border-radius: 18px;
+}
+
+.sky {
+	z-index: -1;
+	opacity: .63;
 }
 
 .filters {

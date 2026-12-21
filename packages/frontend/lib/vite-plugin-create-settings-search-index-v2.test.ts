@@ -1313,7 +1313,12 @@ describe('settings control search index V2', () => {
 		const descriptors = JSON.parse(payload);
 		// 2026-12-17: 外部アカウント連携の「ログイン」のタブ（SigninConnection.vue）で 566 → 569
 		// 2026-12-18: 連携を始める処理を utility に移したので、MisskeyConnection.vue の「連携する」ボタンが外れて 569 → 568
-		expect(descriptors).toHaveLength(568);
+		expect(descriptors).toHaveLength(569);
+		expect(descriptors).toContainEqual(expect.objectContaining({
+			sourceFile: 'src/pages/settings/theme.vue',
+			labelI18nKeys: expect.arrayContaining(['i18n.ts._bambuGlass.name']),
+			searchable: true,
+		}));
 		expect(descriptors).toContainEqual(expect.objectContaining({
 			sourceFile: 'src/components/MkUISetup.vue',
 			labelI18nKeys: expect.arrayContaining(['i18n.ts._hata._uiSetup.uiCDescription']),

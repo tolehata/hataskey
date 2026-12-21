@@ -367,7 +367,7 @@ let savedRevision = 0;
  * 新テーマの保存（registry の新キー `look`）。旧キー `theme` は読みも書きもしない。
  * 読み込みに失敗したときは既定値を書き込まない。キーが無いときは choice が null のまま ready になる。
  */
-export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
+export function useHataLook(options: { prefersDark?: () => boolean; followClientTheme?: boolean } = {}) {
 	const prefersDark = options.prefersDark ?? (() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true);
 	const ready = ref(false);
 	const error = ref(false);
@@ -382,7 +382,7 @@ export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 	 * 今当てているテーマ（明暗に合わせたもの）の配色
 	 */
 	function current(): HataLookInput {
-		if (themeMovedView.value && appliedThemeSource != null) {
+		if ((options.followClientTheme || themeMovedView.value) && appliedThemeSource != null) {
 			const applied = appliedThemeSource();
 			if (applied != null) return hataLookFromTheme(applied);
 		}

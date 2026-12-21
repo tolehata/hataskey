@@ -4,15 +4,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="timelineCollapseRoot" :class="[$style.root, { [$style.desktopLayout]: isDesktop }]" :style="{ '--simple-announcements-height': `${announcementsHeight}px`, '--note-charm-rail-width': `${CHARM_RAIL_WIDTH}px` }" :data-hata-foldable="isFoldableWide ? 'true' : undefined" :data-shared-glass="desktopGlassBg ? 'true' : undefined" :data-note-charm-lane="noteCharmShellAvailable && isNoteCharmLanePage && isDesktop && !deckActive ? 'on' : undefined">
+<div ref="timelineCollapseRoot" :class="[$style.root, { [$style.desktopLayout]: isDesktop }]" :style="{ '--simple-announcements-height': `${announcementsHeight}px`, '--note-charm-rail-width': `${CHARM_RAIL_WIDTH}px` }" :data-hata-foldable="isFoldableWide ? 'true' : undefined" :data-bambu="glassSky ? (glassEffect ? 'glass' : 'solid') : undefined" :data-shared-glass="desktopGlassBg ? 'true' : undefined" :data-note-charm-lane="noteCharmShellAvailable && isNoteCharmLanePage && isDesktop && !deckActive ? 'on' : undefined">
+	<HataBambuSky v-if="glassSky" :class="$style.bambuSky" :time="glassSky"/>
 	<!-- PCの通常TLでは左右も同じ背景画像を共有し、列の境界で切り抜き位置を変えない。 -->
-	<div v-if="desktopGlassBg && $i?.bannerUrl" :class="$style.desktopBanner" aria-hidden="true">
+	<div v-if="!glassSky && desktopGlassBg && $i?.bannerUrl" :class="$style.desktopBanner" aria-hidden="true">
 		<img :src="$i.bannerUrl" :class="$style.timelineBannerImg" alt=""/>
 	</div>
 	<!-- PC/タブレット: オリジナル左サイドバー (上部メニューモード時は隠す) -->
 	<nav v-if="isDesktop && !topNavActive" :class="[$style.sidebar, { [$style.sidebarSolid]: !glassEffect, [$style.sidebarWide]: !sidebarFolded && studioProfile.expanded.width === 'wide', [$style.sidebarDeckFolded]: deckActive || sidebarCollapsed }]">
 		<!-- バナーすりガラス背景 -->
-		<div v-if="glassEffect && !desktopGlassBg" :class="$style.sidebarBanner">
+		<div v-if="!glassSky && glassEffect && !desktopGlassBg" :class="$style.sidebarBanner">
 			<img v-if="$i?.bannerUrl" :src="$i.bannerUrl" :class="$style.sidebarBannerImg"/>
 		</div>
 		<div :class="$style.sidebarInner">
@@ -165,7 +166,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div :class="$style.mainColumn">
 		<!-- 同じ背景画像で、ノート列と外側のチャーム領域を覆う。スクロール領域の外に置く。 -->
-		<div v-if="timelineGlassBg && !desktopGlassBg && $i?.bannerUrl" :class="$style.timelineBanner">
+		<div v-if="!glassSky && timelineGlassBg && !desktopGlassBg && $i?.bannerUrl" :class="$style.timelineBanner">
 			<img :src="$i.bannerUrl" :class="$style.timelineBannerImg"/>
 		</div>
 		<div :class="$style.mainColumnInner">
@@ -375,7 +376,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<!-- 旗鯖fork: デッキモード (デスクトップのみ)。背景にヘッダー画像のぼかしを敷く(無効化可) -->
 				<div v-if="deckActive" data-hata-collapse-items :class="$style.deckArea">
-					<div v-if="glassEffect && !deckNoBannerBg && $i?.bannerUrl" :class="$style.deckBanner">
+					<div v-if="!glassSky && glassEffect && !deckNoBannerBg && $i?.bannerUrl" :class="$style.deckBanner">
 						<img :src="$i.bannerUrl" :class="$style.deckBannerImg"/>
 					</div>
 					<HatasabaDeck :class="$style.deckAreaInner"/>
@@ -450,7 +451,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<Transition name="simple-drawer">
 			<nav v-if="simpleDrawerShowing" data-hata-collapse-teleport :class="[$style.drawerNav, { [$style.drawerNavSolid]: !glassEffect }]">
 				<!-- ヘッダー背景（すりガラス） -->
-				<div v-if="glassEffect" :class="$style.drawerBanner">
+				<div v-if="glassEffect && !glassSky" :class="$style.drawerBanner">
 					<img v-if="$i?.bannerUrl" :src="$i.bannerUrl" :class="$style.drawerBannerImg"/>
 				</div>
 				<div :class="$style.sidebarInner">
@@ -531,7 +532,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!-- 旗鯖fork: 折りたたみ端末の広い面でも、このバーだけPCと同じ構成・同じ表示で常時出す。
 	     ⚠️isDesktop は広げない(下部ナビ等までPC化して「モバイル表示のまま」が崩れるため)。 -->
 	<div v-if="(isDesktop || isFoldableWide) && !deckActive" :inert="navbarSearchOpen" data-note-charm-exclusion data-hata-collapse-part :class="[$style.desktopWidgets, { [$style.desktopWidgetsSolid]: !glassEffect }]" :data-collapsed="rightWidgetsCollapsed" :data-motion="prefer.r.animation.value" :data-widget-border="showWidgetBorder ? 'on' : 'off'">
-		<div v-if="glassEffect && !desktopGlassBg" :class="$style.desktopWidgetsBanner">
+		<div v-if="!glassSky && glassEffect && !desktopGlassBg" :class="$style.desktopWidgetsBanner">
 			<img v-if="$i?.bannerUrl" :src="$i.bannerUrl" :class="$style.desktopWidgetsBannerImg"/>
 		</div>
 		<div :class="$style.desktopWidgetsInner">
@@ -551,7 +552,9 @@ import type * as Misskey from 'cherrypick-js';
 import { noteCharmDeckActiveKey, useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
 import { CHARM_RAIL_WIDTH } from '@/utility/note-charm-physics.js';
 import { isNoteCharmLanePath } from '@/utility/note-charm-lane-routes.js';
-import { instanceName } from '@@/js/config.js';
+import { instanceName, isSafeMode } from '@@/js/config.js';
+import HataBambuSky from '@/components/HataBambuSky.vue';
+import { activeBambuSky } from '@/theme/bambu-theme.js';
 import XCommon from './_common_/common.vue';
 import MkTimelineNewNotesContent from '@/components/MkTimelineNewNotesContent.vue';
 import MkNavbarLoadingRing from '@/components/MkNavbarLoadingRing.vue';
@@ -767,7 +770,10 @@ const normalNoBannerBg = computed(() => prefer.r['simpleUi.normalNoBannerBg'].va
 // 旗鯖fork(ベータ): 通常表示タイムラインの背景ぼかしは Hataskey UI 2(glassUiLocal)有効時のみ適用する。
 // Hataskey UI 2 は「背景ぼかし + ノート透過」のセット機能で、それ以外の状況(単なる glassEffect ON
 // 等)では通常表示のタイムライン背景にぼかしを敷かない = 従来のノート表示を維持する。
-const timelineGlassBg = computed(() => !isPageView.value && !deckActive.value && glassUiLocal.value && !normalNoBannerBg.value && !!$i?.bannerUrl);
+// 竹林はプロフィールのヘッダー画像に依存しない。設定画面や各アプリには重ねない。
+const glassSky = computed(() => isSafeMode || isPageView.value ? null : activeBambuSky(prefer.r['simpleUi.glassTheme'].value));
+const timelineGlassBg = computed(() => !isPageView.value && !deckActive.value && glassUiLocal.value &&
+	(glassSky.value != null ? glassEffect.value : !normalNoBannerBg.value && !!$i?.bannerUrl));
 
 function setDeckMode(v: boolean) {
 	prefer.commit('simpleUi.deckMode', v);
@@ -2988,6 +2994,59 @@ onUnmounted(() => {
 .root[data-shared-glass] .desktopWidgets {
     background:transparent;
     border-color:transparent;
+}
+
+// 竹林は 1 枚だけ敷く。配色とカードの濃さは利用中のテーマ・すりガラス設定を引き継ぐ。
+.root[data-bambu] {
+	position: relative;
+	isolation: isolate;
+}
+
+.bambuSky {
+	z-index: -1;
+	opacity: .63;
+}
+
+// 本文は MkStreamingNotesTimeline のガラス面だけを使う。重ねぼかしはしない。
+.root[data-bambu='glass'] {
+	.sidebar, .desktopWidgets, .topNav {
+		background: linear-gradient(152deg, #ffffff1c, transparent 43%, #ffd6aa0d),
+			color-mix(in srgb, var(--MI_THEME-panel) 64%, transparent);
+		box-shadow: inset 0 1px #ffffff38, inset 0 -1px #ffc89612;
+		-webkit-backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5));
+		backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5));
+	}
+
+	.topPill, .navPill {
+		-webkit-backdrop-filter: var(--MI-blur, blur(20px) saturate(1.4));
+		backdrop-filter: var(--MI-blur, blur(20px) saturate(1.4));
+	}
+}
+
+.root[data-bambu='solid'] {
+	--htk-glass-card-opacity: 100%;
+
+	.topPill, .navPill {
+		background: var(--MI_THEME-panel);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.root[data-bambu] {
+		--htk-glass-card-opacity: 100%;
+
+		.bambuSky {
+			display: none;
+		}
+
+		.sidebar, .desktopWidgets, .topNav, .topPill, .navPill {
+			background: var(--MI_THEME-panel);
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+		}
+	}
 }
 
 // ===== オリジナルサイドバー =====
