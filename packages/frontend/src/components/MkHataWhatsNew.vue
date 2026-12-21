@@ -4,7 +4,8 @@ The caller keeps the dialog queue and records the displayed version on closed.
 旗鯖fork: 更新案内は強制的に見せる。×ボタンは置かず、Esc と外側のクリックでは閉じない（最後のページの「わかった」でだけ閉じる）。
 -->
 <template>
-<MkModal ref="modal" preferType="dialog" zPriority="middle" :motionPreset="modalMotionPreset" @close="stop" @opened="startOpening" @closed="onClosed">
+<BambuWizard v-if="!legacy" @closed="onClosed"/>
+<MkModal v-else ref="modal" preferType="dialog" zPriority="middle" :motionPreset="modalMotionPreset" @close="stop" @opened="startOpening" @closed="onClosed">
 	<section ref="releaseRoot" :class="$style.releasePanel" data-release-opening-shell :data-opening="!contentReady" :data-page="page" :data-motion="motion" :data-arrival="arrival" :data-mode="mode" :inert="!opened" :aria-hidden="!opened" role="dialog" aria-modal="true" aria-labelledby="hata-whats-new-title">
 		<ReleaseOpening v-if="opened && !contentReady" ref="opening" :motion="motion"/>
 		<header :class="$style.releaseHeader">
@@ -44,11 +45,12 @@ The caller keeps the dialog queue and records the displayed version on closed.
 </template>
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import BambuWizard from './hata-whats-new/BambuWizard.vue';
 import ReleaseOpening from './hata-whats-new/ReleaseOpening.vue';
 import HatagoesMergeMotion from './hatagoes/motion/HatagoesMergeMotion.vue';
 import ReleaseFilm from './hata-whats-new/ReleaseFilm.vue';
 import { createReveal } from './hata-whats-new/reveal.js';
-import { getHataWhatsNewStories, getHataWhatsNewDisplayVersion, HATA_WHATS_NEW } from '@/utility/hata-whats-new.js';
+import { getHataWhatsNewStories, getHataWhatsNewDisplayVersion, LEGACY_WHATS_NEW } from '@/utility/hata-whats-new.js';
 import MkHatakyuIllustration from '@/components/MkHatakyuIllustration.vue';
 import MkModal from '@/components/MkModal.vue';
 import { useHatakyuBranding } from '@/utility/hatakyu-assets.js';
@@ -58,17 +60,20 @@ import { i18n } from '@/i18n.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 const whatsNewUiCopy = i18n.ts._hata._whatsNew._dialog;
 
+// Only explicit requests for the previous release use the film.
+const props = defineProps<{ releasedVersion?: string }>();
+const legacy = props.releasedVersion === LEGACY_WHATS_NEW.version;
 const emit = defineEmits<{ closed: [] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 const copy = i18n.ts._hata._whatsNew._window;
-const displayVersion = getHataWhatsNewDisplayVersion(HATA_WHATS_NEW.version);
+const displayVersion = getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version);
 const modal = useTemplateRef('modal');
 const releaseRoot = useTemplateRef('releaseRoot');
 const pageTitle = useTemplateRef('pageTitle');
 const pageBody = useTemplateRef('pageBody');
 const opening = useTemplateRef('opening');
 const stories = getHataWhatsNewStories();
-const pageId = ref(HATA_WHATS_NEW.groups[0].cards[0].id);
+const pageId = ref(LEGACY_WHATS_NEW.groups[0].cards[0].id);
 const page = computed(() => Math.max(0, stories.findIndex(story => story.id === pageId.value || story.cards.some(card => card.id === pageId.value))) + 1);
 const totalPages = computed(() => stories.length);
 const currentStory = computed(() => stories[page.value - 1]);
@@ -191,13 +196,14 @@ function visibility() { documentVisible.value = !window.document.hidden; if (!do
 
 function focusTitle() { if (opened.value && contentReady.value) pageTitle.value?.focus({ preventScroll: true }); }
 
-watch(motion, enabled => { if (!enabled) settle(); });
+watch(motion, enabled => { if (legacy && !enabled) settle(); });
 onMounted(() => {
+	if (!legacy) return;
 	media.addEventListener('change', syncMotion);
 	window.document.addEventListener('visibilitychange', visibility);
 	if (!motion.value || window.document.hidden) void startOpening();
 });
-onBeforeUnmount(() => { disposed = true; stop(); media.removeEventListener('change', syncMotion); window.document.removeEventListener('visibilitychange', visibility); });
+onBeforeUnmount(() => { if (!legacy) return; disposed = true; stop(); media.removeEventListener('change', syncMotion); window.document.removeEventListener('visibilitychange', visibility); });
 </script>
 <style module src="./hata-whats-new/release.module.css"></style>
 <style lang="scss">

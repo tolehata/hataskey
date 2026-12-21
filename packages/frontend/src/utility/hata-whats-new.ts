@@ -9,7 +9,12 @@ export type HataWhatsNewGroup = {
 	rotating?: string[];
 };
 export type HataWhatsNewStory = HataWhatsNewGroup & { id: string };
-export const HATA_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = {
+export const HATA_WHATS_NEW = {
+	version: '2026.12.0-hata.14.2-Bambu',
+	releaseNotes: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-142-bambu',
+} as const;
+
+export const LEGACY_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = {
 	version: '2026.11.0-hata.14.1',
 	groups: [
 		// 旗鯖fork: Hataskey 14.0 のリリースフィルム（components/hata-whats-new/ReleaseFilm.vue）。「14.0」は映像の中だけ。
@@ -29,9 +34,9 @@ export const HATA_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = 
 	] satisfies HataWhatsNewGroup[],
 };
 export function getHataWhatsNewStories(): HataWhatsNewStory[] {
-	return HATA_WHATS_NEW.groups.map(group => ({ ...group, id: group.cards[0].id }));
+	return LEGACY_WHATS_NEW.groups.map(group => ({ ...group, id: group.cards[0].id }));
 }
 export function getHataWhatsNewDisplayVersion(version: string): string {
-	const match = version.match(/-hata\.(\d+(?:\.\d+)+)$/);
+	const match = version.match(/-hata\.(\d+(?:\.\d+)+(?:-[A-Za-z0-9-]+)?)$/);
 	return match == null ? version : `hata-${match[1]}`;
 }

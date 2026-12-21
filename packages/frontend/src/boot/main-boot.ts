@@ -209,7 +209,7 @@ export async function mainBoot() {
 	// 旗鯖fork: 「今回の更新内容」。⚠️版が変わったときだけ・端末ごとに1回。
 	if ($i && miLocalStorage.getItem('hataWhatsNewShownVersion') !== HATA_WHATS_NEW.version) {
 		enqueueHataDialog(() => new Promise<void>(resolve => {
-			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkHataWhatsNew.vue')), {}, {
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkHataWhatsNew.vue')), { releasedVersion: HATA_WHATS_NEW.version }, {
 				closed: () => {
 					// ⚠️閉じられて初めて記録する（先に書くと、再読み込みで消えたとき二度と出ない）。
 					miLocalStorage.setItem('hataWhatsNewShownVersion', HATA_WHATS_NEW.version);

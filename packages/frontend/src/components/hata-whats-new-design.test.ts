@@ -14,7 +14,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatadyNotice, hatadyNotify } from '@/utility/hatady-ui.js';
 import { createHataskeyNotificationToasts, getNotificationPageContext, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
 import { hataFeedNotify, registerHataFeedNoticeHost } from '@/utility/hatafeed-ui.js';
-import { getHataWhatsNewStories, HATA_WHATS_NEW } from '@/utility/hata-whats-new.js';
+import { getHataWhatsNewStories, HATA_WHATS_NEW, LEGACY_WHATS_NEW } from '@/utility/hata-whats-new.js';
 
 vi.mock('@/i18n.js', async () => {
 	const { I18n } = await import('@@/js/i18n.js');
@@ -89,7 +89,7 @@ function globals(instance: App) {
 	instance.config.warnHandler = warning => errors.push(warning);
 }
 
-async function mount() { app = createApp(MkHataWhatsNew, { onClosed: closed }); globals(app); app.mount(host); await flush(); }
+async function mount() { app = createApp(MkHataWhatsNew, { releasedVersion: LEGACY_WHATS_NEW.version, onClosed: closed }); globals(app); app.mount(host); await flush(); }
 
 function requiredElement<T extends Element = HTMLElement>(selector: string, parent: Element = host): T {
 	const element = parent.querySelector<T>(selector);
@@ -252,7 +252,7 @@ describe('production update introduction', () => {
 		expect(motions.length).toBe(count);
 		expect(host.querySelector('[data-story]')).toBeNull();
 	});
-	test('the shipped notice opens on the release film and keeps the version heading', async () => {
+	test('the legacy notice opens on the release film and keeps the version heading', async () => {
 		await mount();
 		expect(host.querySelector('#hata-whats-new-title')?.textContent).toBe('今回の更新内容(hata-14.1)');
 		expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('release-film');
@@ -488,5 +488,65 @@ describe('production update introduction', () => {
 		};
 		expect(await contract(css.replaceAll('.simplePage', '.missingPageExample'))).toEqual({ narrowPadding: false, shortStartsAtTop: false, compactPadding: false });
 		expect(await contract(css)).toEqual({ narrowPadding: true, shortStartsAtTop: true, compactPadding: true });
+	});
+});
+
+describe('Bambu update guide', () => {
+	async function preview(releasedVersion?: string) {
+		app = createApp(MkHataWhatsNew, { releasedVersion, onClosed: closed });
+		globals(app);
+		app.mount(host);
+		await flush();
+	}
+
+	async function press(selector: string) {
+		requiredElement<HTMLButtonElement>(selector).click();
+		await flush();
+	}
+
+	const forward = 'footer > button:last-child';
+	const contents = '[aria-label^="目次"]';
+
+	test('walks the complete guide, centers bookend actions and keeps the examples local', async () => {
+		await preview(HATA_WHATS_NEW.version);
+		expect(host.textContent).toContain('hata-14.2-Bambu');
+		const order = ['start', 'v', 'c', 'bot', 'settings', 'color', 'glass', 'ui', 'ctl', 'cross', 'signin', 'ai', 'sponge', 'mascot', 'themes', 'flower', 'hatady', 'feed', 'recap', 'end'];
+		for (const id of order) {
+			const cover = id === 'start' || id === 'end';
+			expect(requiredElement('[data-page]').dataset.page).toBe(id);
+			expect(Boolean(host.querySelector(contents))).toBe(!cover);
+			expect(requiredElement(forward).dataset.center).toBe(String(cover));
+			if (id === 'end') expect(requiredElement('a').getAttribute('href')).toMatch(/#hata-142-bambu$/);
+			const options = Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-pressed]'));
+			if (['v', 'sponge', 'recap'].includes(id)) expect(options).toHaveLength(0);
+			for (const button of options) {
+				button.click();
+				await flush();
+				expect(button.getAttribute('aria-pressed')).toBe('true');
+				const img = host.querySelector('img[src^="/client-assets/bambu/"]');
+				if (img) expect(fs.existsSync(path.join(process.cwd(), 'assets/bambu', path.basename(img.getAttribute('src')!)))).toBe(true);
+			}
+			await press(forward);
+		}
+		expect(closed).toHaveBeenCalledTimes(1);
+		expect(misskeyApi).not.toHaveBeenCalled();
+	});
+
+	test('jumps to Concrnt sign-in, retries emoji matching and opens the AI usage summary', async () => {
+		await preview();
+		await press(forward);
+		await press(contents);
+		const login = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('コンカレントでログイン'));
+		login!.click();
+		await flush();
+		await press('[role="group"] button');
+		expect(requiredElement('[role="status"]').textContent).toBe('絵文字が一致しませんでした');
+		await press('[role="group"] button');
+		await press('[role="group"] button:last-child');
+		expect(requiredElement('[role="status"]').textContent).toBe('ログインを承認しました');
+		await press(forward);
+		await press('[aria-label="生成AIの使用表示"]');
+		expect(host.textContent).toContain('本文の一部に生成AIを使用');
+		expect(misskeyApi).not.toHaveBeenCalled();
 	});
 });
