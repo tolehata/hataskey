@@ -7,7 +7,7 @@
 		"type": "git",
 		"url": "https://home.tolehata.net/changelog"
 	},
-	"packageManager": "pnpm@12.24.0",
+	"packageManager": "pnpm@12.29.0",
 	"workspaces": [
 		"packages/frontend-shared",
 		"packages/frontend",
