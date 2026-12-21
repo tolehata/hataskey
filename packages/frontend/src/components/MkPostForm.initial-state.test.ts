@@ -26,7 +26,7 @@ visit(ast);
 
 function initialize(props: PostFormProps) {
 	const values: Record<string, { value: unknown }> = {};
-	for (const key of ['text', 'useCw', 'cw', 'disableRightClick', 'saveToDraft', 'visibility', 'localOnly', 'files', 'quoteId', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets']) values[key] = ref(null);
+	for (const key of ['text', 'useCw', 'cw', 'disableRightClick', 'aiUsage', 'effectiveAiUsage', 'saveToDraft', 'visibility', 'localOnly', 'files', 'quoteId', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets']) values[key] = ref(null);
 	values.text.value = props.initialText;
 	values.files.value = props.initialFiles;
 	const draft = { data: { text: 'unrelated saved text', files: [{ id: 'saved' }], poll: { choices: ['saved a', 'saved b'] }, event: { title: 'saved event' }, reactionAcceptance: 'likeOnly' } };

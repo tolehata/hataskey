@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { sourceAiFiles } from '@/components/ai-usage.js';
+import { note as noteUtils } from 'cherrypick-js';
 import { inject, onUnmounted, reactive, unref, watch } from 'vue';
 import { EventEmitter } from 'eventemitter3';
 import { createVisibilityAwareInterval } from '@@/js/interval.js';
@@ -121,7 +123,7 @@ function pollingSubscribe(props: {
 }
 
 function realtimeSubscribe(props: {
-	note: Pick<Misskey.entities.Note, 'id' | 'createdAt' | 'updatedAt' | 'cw' | 'text' | 'emojis'>;
+	note: Pick<Misskey.entities.Note, 'id' | 'createdAt' | 'updatedAt' | 'cw' | 'text' | 'emojis' | 'aiUsage'> & Partial<Pick<Misskey.entities.Note, 'files'>>;
 }): void {
 	const note = props.note;
 	const connection = useStream();
@@ -168,6 +170,15 @@ function realtimeSubscribe(props: {
 				if (body.emojis != null) note.emojis = body.emojis;
 				note.cw = body.cw;
 				note.text = body.text;
+				if ('aiUsage' in body) {
+					if (note.files && (note.aiUsage?.images?.length || body.aiUsage?.images?.length)) {
+						note.files = sourceAiFiles(note.files, note.aiUsage).map(file => ({
+							...file,
+							comment: noteUtils.aiCaption(file.comment, file.id, body.aiUsage, false),
+						}));
+					}
+					note.aiUsage = body.aiUsage ?? undefined;
+				}
 				break;
 			}
 

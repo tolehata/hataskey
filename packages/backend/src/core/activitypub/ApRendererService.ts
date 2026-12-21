@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { note as noteUtils } from 'cherrypick-js';
 import { createPublicKey, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
@@ -448,7 +449,7 @@ export class ApRendererService {
 
 		const files = await getPromisedFiles(note.fileIds);
 
-		const text = note.text ?? '';
+		const text = noteUtils.aiText(note.text ?? '', note.aiUsage, true);
 		let poll: MiPoll | null = null;
 
 		if (note.hasPoll) {
@@ -477,7 +478,7 @@ export class ApRendererService {
 
 		const summary = note.cw === '' ? String.fromCharCode(0x200B) : note.cw;
 
-		const { content, noMisskeyContent } = this.apMfmService.getNoteHtml(note, apAppend);
+		const { content, noMisskeyContent } = this.apMfmService.getNoteHtml({ text, mentionedRemoteUsers: note.mentionedRemoteUsers }, apAppend);
 
 		const emojis = await this.getEmojis(note.emojis);
 		const apemojis = emojis.filter(emoji => !emoji.localOnly).map(emoji => this.renderEmoji(emoji));
@@ -525,8 +526,9 @@ export class ApRendererService {
 			type: 'Note',
 			attributedTo,
 			summary: summary ?? undefined,
+			...asEvent,
 			content: content ?? undefined,
-			...(noMisskeyContent ? {} : {
+			...(noMisskeyContent && !note.aiUsage?.text ? {} : {
 				_misskey_content: text,
 				source: {
 					content: text,
@@ -540,12 +542,14 @@ export class ApRendererService {
 			to,
 			cc,
 			inReplyTo,
-			attachment: files.map(x => this.renderDocument(x)),
+			attachment: files.map(file => ({
+				...this.renderDocument(file),
+				name: noteUtils.aiCaption(file.comment, file.id, note.aiUsage, true),
+			})),
 			sensitive: note.cw != null || files.some(file => file.isSensitive),
 			tag,
 			disableRightClick: note.disableRightClick,
 			...asDeleteAt,
-			...asEvent,
 			...asPoll,
 		};
 	}
@@ -656,7 +660,7 @@ export class ApRendererService {
 			type: 'Question',
 			id: `${this.config.url}/questions/${note.id}`,
 			actor: this.userEntityService.genLocalUserUri(user.id),
-			content: note.text ?? '',
+			content: noteUtils.aiText(note.text ?? '', note.aiUsage, true),
 			[poll.multiple ? 'anyOf' : 'oneOf']: poll.choices.map((text, i) => ({
 				name: text,
 				_misskey_votes: poll.votes[i],

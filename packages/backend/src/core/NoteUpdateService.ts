@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { note as noteUtils } from 'cherrypick-js';
+import { RoleService } from '@/core/RoleService.js';
+import { validateAiUsage } from '@/misc/ai-usage.js';
 import { setImmediate } from 'node:timers/promises';
 import { DataSource } from 'typeorm';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
@@ -42,6 +45,7 @@ type Option = {
 	files?: MiDriveFile[] | null;
 	name?: string | null;
 	text?: string | null;
+	aiUsage?: MiNote['aiUsage'];
 	disableRightClick?: boolean | null;
 	cw?: string | null;
 	apHashtags?: string[] | null;
@@ -76,6 +80,7 @@ export class NoteUpdateService implements OnApplicationShutdown {
 		private noteHistoryService: NoteHistorySerivce,
 		private utageService: UtageService,
 		private customEmojiService: CustomEmojiService,
+		private roleService: RoleService,
 	) { }
 
 	@bindThis
@@ -85,6 +90,12 @@ export class NoteUpdateService implements OnApplicationShutdown {
 		host: MiUser['host'];
 		isBot: MiUser['isBot'];
 	}, data: Option, note: MiNote, silent = false): Promise<MiNote | null> {
+		// A legacy client omitting the field cannot silently drop a declaration.
+		if (data.aiUsage === undefined) data.aiUsage = note.aiUsage;
+		if (data.aiUsage != null || note.aiUsage != null) {
+			const allowed = note.userId === user.id && user.host == null && (await this.roleService.getUserPolicies(user.id)).canUseAiUsage === true;
+			validateAiUsage(data.aiUsage, allowed, user.id, data.text, data.files, note.aiUsage);
+		}
 		if (data.updatedAt == null) data.updatedAt = new Date();
 
 		if (data.text) {
@@ -143,6 +154,7 @@ export class NoteUpdateService implements OnApplicationShutdown {
 			cw: data.cw ?? null,
 			tags: tags.map(tag => normalizeTag(tag)),
 			emojis,
+			aiUsage: data.aiUsage ?? null,
 			disableRightClick: data.disableRightClick!,
 			attachedFileTypes: data.files ? data.files.map(file => file.type) : [],
 			updatedAtHistory: [...updatedAtHistory, new Date()],
@@ -304,7 +316,8 @@ export class NoteUpdateService implements OnApplicationShutdown {
 			}
 			this.globalEventService.publishNoteStream(note, 'updated', {
 				cw: note.cw,
-				text: note.text,
+				text: note.text == null ? null : noteUtils.aiText(note.text, note.aiUsage, false),
+				aiUsage: note.aiUsage ?? null,
 				updatedAt: note.updatedAt,
 				...(emojis == null ? {} : { emojis }),
 				disableRightClick: note.disableRightClick,

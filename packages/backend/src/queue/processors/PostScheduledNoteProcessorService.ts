@@ -51,6 +51,7 @@ export class PostScheduledNoteProcessorService {
 				cw: draft.cw,
 				localOnly: draft.localOnly,
 				reactionAcceptance: draft.reactionAcceptance,
+				aiUsage: draft.aiUsage,
 				disableRightClick: draft.disableRightClick,
 				visibility: draft.visibility,
 				deliveryTargets: draft.deliveryTargets,

@@ -67,7 +67,8 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 			<Transition name="hk3-composer-preview" :css="!reducedMotion" :duration="{ enter: 0, leave: 220 }" @afterLeave="clearPreviewText">
 				<section v-if="previewVisible || !reducedMotion" v-show="previewVisible" :class="$style.preview" data-composer-preview>
 					<span :class="$style.previewLabel"><Eye :size="13"/>{{ copy.preview }}</span>
-					<div :class="$style.previewBody"><Mfm :text="previewText" :author="$i ?? undefined" :nyaize="'respect'"/></div>
+					<MkNotePreview v-if="effectiveAiUsage && $i" :aiUsage="effectiveAiUsage" :localOnly="effectiveLocalOnly" :text="previewText" :files="draftFiles" :user="$i" :useCw="false" :cw="null"/>
+					<div v-else :class="$style.previewBody"><Mfm :text="previewText" :author="$i ?? undefined" :nyaize="'respect'"/></div>
 				</section>
 			</Transition>
 		</div>
@@ -120,6 +121,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 			<button type="button" :class="$style.fedBtn" :data-local="effectiveLocalOnly ? 'true' : undefined" :title="effectiveLocalOnly ? copy.localOnlyTitle : copy.federateTitle" :disabled="composerChannel != null || threadReply?.localOnly" @click="toggleLocalOnly">
 				<component :is="effectiveLocalOnly ? GlobeLock : Rocket" :size="15"/><span v-if="!compact" :class="$style.btnLabel">{{ effectiveLocalOnly ? copy.localOnly : copy.federate }}</span>
 			</button>
+			<MkAiUsageButton v-if="$i?.policies.canUseAiUsage" v-model="aiUsage" :text="draftText" :files="draftFiles" :field="inputEl" :localOnly="effectiveLocalOnly"/>
 			<div :class="$style.meter" :title="copy.remaining" :data-over="overLimit ? 'true' : undefined">
 				<span :class="$style.meterFill" :style="{ height: `${Math.min(100, characterCount / maxLength * 100)}%` }"></span>
 				<span :class="$style.odo">
@@ -182,6 +184,9 @@ import { AtSign, CalendarPlus, ChartBar, Check, ChevronLeft, ChevronUp, Code, Ey
 import type * as Misskey from 'cherrypick-js';
 import type { Component } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
+import MkAiUsageButton from '@/components/MkAiUsageButton.vue';
+import MkNotePreview from '@/components/MkNotePreview.vue';
+import { activeAiUsage, sourceAiFiles, sourceAiText } from '@/components/ai-usage.js';
 import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import MkEventEditor from '@/components/MkEventEditor.vue';
 import * as os from '@/os.js';
@@ -298,6 +303,8 @@ const visTriggerEl = shallowRef<HTMLButtonElement | null>(null);
 const emojiPickerEl = shallowRef<{ focus: (force?: boolean) => void; reset: () => void } | null>(null);
 const ctxEl = shallowRef<HTMLElement | null>(null);
 const draftText = ref('');
+const aiUsage = ref<Misskey.note.AiUsage | null>(null);
+const effectiveAiUsage = computed(() => activeAiUsage(aiUsage.value, draftText.value, draftFiles.value));
 const draftFiles = ref<Misskey.entities.DriveFile[]>([]);
 const cwEnabled = ref(false);
 const cwText = ref('');
@@ -344,6 +351,7 @@ const composerDraft = useHataFormDraft({
 	capture: () => deepClone({
 		schemaVersion: 1 as const,
 		draftText: draftText.value,
+		aiUsage: effectiveAiUsage.value,
 		draftFiles: draftFiles.value,
 		cwEnabled: cwEnabled.value,
 		cwText: cwText.value,
@@ -364,6 +372,7 @@ const composerDraft = useHataFormDraft({
 	restore: (snapshot) => {
 		const data = parseHk3ComposerDraft(snapshot);
 		draftText.value = data.draftText;
+		aiUsage.value = data.aiUsage ?? null;
 		draftFiles.value = data.draftFiles;
 		cwEnabled.value = data.cwEnabled;
 		cwText.value = data.cwText;
@@ -420,7 +429,7 @@ let confirmationCloseTimer: number | undefined;
 let confirmationEpoch = 0;
 let focusAfterConfirmation = false;
 let confirmationPreviousFocus: HTMLElement | null = null;
-const previewVisible = computed(() => draftText.value.trim().length > 0 && sendState.value === 'idle');
+const previewVisible = computed(() => (draftText.value.trim().length > 0 || effectiveAiUsage.value != null) && sendState.value === 'idle');
 const previewText = ref('');
 
 // Freeze the outgoing MFM until the wrapper has finished collapsing.
@@ -821,7 +830,7 @@ async function selectReactionAcceptance() {
 // the user changes a value and later restores it while the dialog is open.
 let fullComposerDraftRevision = 0;
 watch([
-	draftText, draftFiles, cwEnabled, cwText, pollEnabled, pollChoices,
+	draftText, draftFiles, aiUsage, cwEnabled, cwText, pollEnabled, pollChoices,
 	pollMultiple, pollExpiresAt, pollExpiredAfterUnit, event, reactionAcceptance,
 	visibility, localOnly, visibleUsers, context, editingNote, autoRenote,
 ], () => { fullComposerDraftRevision++; }, { deep: true, flush: 'sync' });
@@ -863,6 +872,7 @@ function clearComposer() {
 	invalidateDraft();
 	autoRenote.value = null;
 	draftText.value = '';
+	aiUsage.value = null;
 	draftFiles.value = [];
 	cwEnabled.value = false;
 	cwText.value = '';
@@ -902,14 +912,15 @@ function cancelPostReceipt(receipt: Hk3PostReceipt | null = pendingPostReceipt) 
 /** 「削除して編集」「編集」: 元ノートの内容を投稿欄に戻す。 */
 function restoreFromNote(init: Misskey.entities.Note, channel: Channel | null, updateMode: boolean) {
 	const generation = draftGeneration;
-	draftText.value = init.text ?? '';
+	aiUsage.value = init.aiUsage ?? null;
+	draftText.value = sourceAiText(init.text ?? '', init.aiUsage);
 	cwEnabled.value = init.cw != null;
 	cwText.value = init.cw ?? '';
 	if (!channel) {
 		visibility.value = init.visibility as Visibility;
 		localOnly.value = init.localOnly ?? false;
 	}
-	draftFiles.value = [...(init.files ?? [])];
+	draftFiles.value = sourceAiFiles([...(init.files ?? [])], init.aiUsage);
 	// 編集では投票を変えられないため、削除して編集のときだけ戻す。
 	if (init.poll && !updateMode) {
 		pollEnabled.value = true;
@@ -1057,6 +1068,7 @@ async function submitDraft() {
 	const choices = pollChoices.value.map(value => value.trim()).filter(Boolean);
 	let postData: Record<string, any> | null = deepClone({
 		text: draftText.value === '' ? null : draftText.value,
+		aiUsage: effectiveAiUsage.value,
 		fileIds: submittedFiles.length > 0 ? submittedFiles.map(file => file.id) : undefined,
 		visibility: effectiveVisibility.value,
 		visibleUserIds: !composerChannel.value && visibility.value === 'specified' ? visibleUsers.value.map(user => user.id) : undefined,
@@ -1113,6 +1125,7 @@ async function submitDraft() {
 			} : null;
 			await misskeyApi('notes/update', {
 				noteId: editing.id,
+				aiUsage: postData.aiUsage,
 				text: postData.text ?? '',
 				cw: postData.cw ?? null,
 				fileIds: fileIds.length > 0 || editing.files?.length ? fileIds : undefined,

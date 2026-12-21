@@ -4,19 +4,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root">
-	<MkAvatar v-if="!prefer.s.hideAvatarsInNote && showProfile" :class="$style.avatar" :user="user"/>
-	<div :class="$style.main">
-		<div v-if="showProfile" :class="$style.header">
-			<MkUserName :user="user" :nowrap="true"/>
-		</div>
-		<div>
-			<p v-if="useCw" :class="$style.cw">
-				<Mfm v-if="cw != null && cw != ''" :text="cw" :author="user" :nyaize="'respect'" :i="user" style="margin-right: 8px;"/>
-				<MkCwButton v-model="showContent" :text="text.trim()" :files="files" :poll="poll" style="margin: 4px 0;"/>
-			</p>
-			<div v-show="!useCw || showContent">
-				<Mfm :text="text.trim()" :author="user" :nyaize="'respect'" :i="user"/>
+<div class="_gaps_s">
+	<div v-for="away in aiUsage && !localOnly ? [false, true] : [false]" :key="Number(away)">
+		<strong v-if="aiUsage">{{ away ? i18n.ts._aiUsage.remote : i18n.ts._aiUsage.internal }}</strong>
+		<MkAiUsageMark v-if="aiUsage && !away" :usage="aiUsage" :fileIds="(aiFiles ?? files).map(file => file.id)"/>
+		<div :class="$style.root">
+			<MkAvatar v-if="!prefer.s.hideAvatarsInNote && showProfile" :class="$style.avatar" :user="user"/>
+			<div :class="$style.main">
+				<div v-if="showProfile" :class="$style.header">
+					<MkUserName :user="user" :nowrap="true"/>
+				</div>
+				<div>
+					<p v-if="useCw" :class="$style.cw">
+						<Mfm v-if="cw != null && cw != ''" :text="cw" :author="user" :nyaize="'respect'" :i="user" style="margin-right: 8px;"/>
+						<MkCwButton v-model="showContent" :text="text.trim()" :files="files" :poll="poll" style="margin: 4px 0;"/>
+					</p>
+					<div v-show="!useCw || showContent">
+						<Mfm :text="Misskey.note.aiText(text.trim(), aiUsage, away)" :author="user" :nyaize="'respect'" :i="user"/>
+						<template v-if="aiUsage?.images?.length">
+							<div v-for="(file, i) in aiFiles ?? files" :key="file.id" :class="$style.caption">
+								<template v-if="file.type.startsWith('image/')">{{ i18n.tsx._aiUsage.image({ number: i + 1 }) }}&ensp;{{ Misskey.note.aiCaption(file.comment, file.id, aiUsage, away) }}</template>
+							</div>
+						</template>
+					</div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -24,9 +35,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import type { AiAttachment } from './ai-usage.js';
 import { ref } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
+import { i18n } from '@/i18n.js';
+import MkAiUsageMark from '@/components/MkAiUsageMark.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import { prefer } from '@/preferences.js';
 
@@ -40,12 +54,21 @@ const props = defineProps<{
 	cw: string | null;
 	user: Misskey.entities.User;
 	showProfile?: boolean;
+	aiUsage?: Misskey.note.AiUsage | null;
+	aiFiles?: AiAttachment[];
+	localOnly?: boolean;
 }>();
 
 if (prefer.s.alwaysShowCw) showContent.value = true;
 </script>
 
 <style lang="scss" module>
+.caption {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-size: .9em;
+	margin-top: 4px;
+}
 .root {
 	display: flex;
 	margin: 0;

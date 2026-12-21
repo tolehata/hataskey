@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { note as noteUtils } from 'cherrypick-js';
 import { Inject, Injectable } from '@nestjs/common';
 import { EntityNotFoundError, In } from 'typeorm';
 import { ModuleRef } from '@nestjs/core';
@@ -397,6 +398,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		packedNote.visibleUserIds = undefined;
 		packedNote.fileIds = [];
 		packedNote.files = [];
+		delete packedNote.aiUsage;
 		packedNote.text = null;
 		packedNote.poll = undefined;
 		packedNote.event = undefined;
@@ -682,6 +684,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			localOnly: note.localOnly,
 			reactionAcceptance: note.reactionAcceptance,
 			visibleUserIds: note.visibility === 'specified' ? note.visibleUserIds : undefined,
+			aiUsage: note.aiUsage ?? undefined,
 			disableRightClick: note.disableRightClick || undefined,
 			renoteCount: note.renoteCount,
 			repliesCount: note.repliesCount,
@@ -773,6 +776,14 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		// 旗鯖fork: 管理者はノート可視性の自動変換をbypass (モデレーション目的)
 		const meIsAdmin = visibilityContext.iAmAdministrator ?? (meId != null ? await this.roleService.isAdministrator({ id: meId }) : false);
 		visibilityContext.iAmAdministrator = meIsAdmin;
+		// Never mutate the shared Drive objects in the packMany cache.
+		if (note.aiUsage?.append !== false && note.aiUsage != null) {
+			if (packed.text != null) packed.text = noteUtils.aiText(packed.text, note.aiUsage, false);
+			packed.files = packed.files?.map(file => ({
+				...file,
+				comment: noteUtils.aiCaption(file.comment, file.id, note.aiUsage, false),
+			}));
+		}
 		this.treatVisibility(packed, meIsAdmin);
 
 		if (!opts.skipHide) {

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { aiUsageParam } from '@/models/json-schema/ai-usage.js';
+import { aiUsageErrors } from '@/misc/ai-usage.js';
 import ms from 'ms';
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -29,6 +31,7 @@ export const meta = {
 	},
 
 	errors: {
+		...aiUsageErrors,
 		noSuchNote: {
 			message: 'No such note.',
 			code: 'NO_SUCH_NOTE',
@@ -113,6 +116,7 @@ export const paramDef = {
 			},
 		},
 		cw: { type: 'string', nullable: true, maxLength: 100 },
+		aiUsage: aiUsageParam,
 		disableRightClick: { type: 'boolean', default: false },
 		scheduledDelete: {
 			type: 'object',
@@ -209,6 +213,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				} : null,
 				text: ps.text ?? null,
 				cw: ps.cw ?? null,
+				aiUsage: ps.aiUsage,
 				disableRightClick: ps.disableRightClick,
 				deleteAt: ps.scheduledDelete?.deleteAt ? new Date(ps.scheduledDelete.deleteAt) : ps.scheduledDelete?.deleteAfter ? new Date(Date.now() + ps.scheduledDelete.deleteAfter) : null,
 			};

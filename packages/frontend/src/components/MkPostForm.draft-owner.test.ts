@@ -34,7 +34,7 @@ const code = [
 ].join('\n');
 const restoreCode = pick(n => ts.isIfStatement(n) && n.expression.getText(ast).startsWith('props.restoreDraft !== false'));
 const compiled = ts.transpileModule(`${code}\noutput = { saveDraft, deleteDraft, restore() {\n${restoreCode}\n} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-const FIELDS = ['text', 'useCw', 'cw', 'disableRightClick', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets'];
+const FIELDS = ['text', 'useCw', 'cw', 'disableRightClick', 'aiUsage', 'effectiveAiUsage', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets'];
 const storage = new Map<string, string>();
 const stored = () => JSON.parse(storage.get('drafts') ?? '{}') as Record<string, { stamp?: string; data: { text: string } }>;
 

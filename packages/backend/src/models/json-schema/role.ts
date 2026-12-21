@@ -345,6 +345,9 @@ export const packedRolePoliciesSchema = {
 			type: 'integer',
 			optional: false, nullable: false,
 		},
+		canUseAiUsage: {
+			type: 'boolean', nullable: false, optional: false,
+		},
 		canUseNoteCharm: {
 			type: 'boolean', nullable: false, optional: false,
 		},

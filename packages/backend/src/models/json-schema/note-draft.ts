@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { packedAiUsage } from './ai-usage.js';
+
 export const packedNoteDraftSchema = {
 	type: 'object',
 	properties: {
@@ -55,6 +57,7 @@ export const packedNoteDraftSchema = {
 			optional: true, nullable: true,
 			ref: 'Note',
 		},
+		aiUsage: packedAiUsage,
 		disableRightClick: {
 			type: 'boolean',
 			optional: true, nullable: false,

@@ -132,6 +132,7 @@ export interface NoteEventTypes {
 		emojis?: Record<string, string>;
 		cw: string | null;
 		text: string | null;
+		aiUsage?: MiNote['aiUsage'];
 		disableRightClick: boolean | null;
 		deleteAt: Date | null;
 	};

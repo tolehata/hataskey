@@ -13,6 +13,7 @@ export type Hk3ComposerDraft = {
 	schemaVersion: 1;
 	autoRenote?: AutoRenoteOptions | null;
 	draftText: string;
+	aiUsage?: Misskey.note.AiUsage | null;
 	draftFiles: Misskey.entities.DriveFile[];
 	cwEnabled: boolean;
 	cwText: string;
@@ -31,6 +32,18 @@ export type Hk3ComposerDraft = {
 };
 
 const record = (value: unknown): value is Record<string, unknown> => value != null && typeof value === 'object' && !Array.isArray(value);
+
+function validAiUsage(value: unknown): boolean {
+	if (value == null) return true;
+	if (!record(value)) return false;
+	const scope = (v: unknown) => v === 'partial' || v === 'full';
+	return (value.text == null || scope(value.text))
+		&& (value.append == null || typeof value.append === 'boolean')
+		&& (value.offset == null || Number.isSafeInteger(value.offset))
+		&& (value.images == null || (Array.isArray(value.images) && value.images.length <= 16
+			&& value.images.every(image => record(image) && typeof image.fileId === 'string' && scope(image.scope))));
+}
+
 const identified = (value: unknown): boolean => record(value) && typeof value.id === 'string';
 const user = (value: unknown): boolean => identified(value) && record(value) && typeof value.username === 'string';
 const file = (value: unknown): boolean => identified(value) && record(value)
@@ -42,7 +55,7 @@ const channel = (value: unknown): boolean => record(value) && identified(value) 
 
 /** Validate the complete snapshot before applying any fields, including reply/edit targets. */
 export function parseHk3ComposerDraft(value: unknown): Hk3ComposerDraft {
-	if (!record(value) || value.schemaVersion !== 1
+	if (!record(value) || value.schemaVersion !== 1 || !validAiUsage(value.aiUsage)
 		|| !['draftText', 'cwText'].every(key => typeof value[key] === 'string')
 		|| !['cwEnabled', 'pollEnabled', 'pollMultiple', 'localOnly'].every(key => typeof value[key] === 'boolean')
 		|| !Array.isArray(value.draftFiles) || value.draftFiles.length > 16 || !value.draftFiles.every(file)

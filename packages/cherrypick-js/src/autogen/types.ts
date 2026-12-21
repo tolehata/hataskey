@@ -7265,6 +7265,18 @@ export type components = {
             renoteId?: string | null;
             reply?: components['schemas']['Note'] | null;
             renote?: components['schemas']['Note'] | null;
+            aiUsage?: {
+                /** @enum {string} */
+                text?: 'partial' | 'full';
+                offset?: number;
+                append?: boolean;
+                images?: {
+                    /** Format: id */
+                    fileId: string;
+                    /** @enum {string} */
+                    scope: 'partial' | 'full';
+                }[];
+            };
             disableRightClick?: boolean;
             isHidden?: boolean;
             /** @enum {string} */
@@ -7377,6 +7389,18 @@ export type components = {
             renoteId: string | null;
             reply?: components['schemas']['Note'] | null;
             renote?: components['schemas']['Note'] | null;
+            aiUsage?: {
+                /** @enum {string} */
+                text?: 'partial' | 'full';
+                offset?: number;
+                append?: boolean;
+                images?: {
+                    /** Format: id */
+                    fileId: string;
+                    /** @enum {string} */
+                    scope: 'partial' | 'full';
+                }[];
+            };
             disableRightClick?: boolean;
             /** @enum {string} */
             visibility: 'public' | 'home' | 'followers' | 'specified';
@@ -8425,6 +8449,7 @@ export type components = {
             webhookLimit: number;
             clipLimit: number;
             favoriteFolderLimit: number;
+            canUseAiUsage: boolean;
             canUseNoteCharm: boolean;
             canCreateFavoriteSubfolders: boolean;
             noteEachClipsLimit: number;
@@ -18004,6 +18029,15 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
+                        canUseAiUsage?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         canUseNoteCharm?: {
                             value: boolean;
                             /** @default 0 */
@@ -18476,6 +18510,15 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
+                        canUseAiUsage?: {
+                            value: boolean;
+                            /** @default 0 */
+                            priority?: number;
+                            /** @default false */
+                            useDefault?: boolean;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         canUseNoteCharm?: {
                             value: boolean;
                             /** @default 0 */
@@ -18660,6 +18703,7 @@ export interface operations {
                     policies: {
                         favoriteFolderLimit?: number;
                         canCreateFavoriteSubfolders?: boolean;
+                        canUseAiUsage?: boolean;
                         canUseNoteCharm?: boolean;
                         canAutoRenote?: boolean;
                         emailNotifyMention?: boolean;
@@ -57122,6 +57166,18 @@ export interface operations {
                      * @enum {string|null}
                      */
                     reactionAcceptance?: null | 'likeOnly' | 'likeOnlyForRemote' | 'nonSensitiveOnly' | 'nonSensitiveOnlyForLocalLikeOnlyForRemote';
+                    aiUsage?: {
+                        /** @enum {string} */
+                        text?: 'partial' | 'full';
+                        offset?: number;
+                        append?: boolean;
+                        images?: {
+                            /** Format: misskey:id */
+                            fileId: string;
+                            /** @enum {string} */
+                            scope: 'partial' | 'full';
+                        }[];
+                    } | null;
                     /** @default false */
                     disableRightClick?: boolean;
                     /** @default false */
@@ -57380,6 +57436,18 @@ export interface operations {
                      * @enum {string|null}
                      */
                     reactionAcceptance?: null | 'likeOnly' | 'likeOnlyForRemote' | 'nonSensitiveOnly' | 'nonSensitiveOnlyForLocalLikeOnlyForRemote';
+                    aiUsage?: {
+                        /** @enum {string} */
+                        text?: 'partial' | 'full';
+                        offset?: number;
+                        append?: boolean;
+                        images?: {
+                            /** Format: misskey:id */
+                            fileId: string;
+                            /** @enum {string} */
+                            scope: 'partial' | 'full';
+                        }[];
+                    } | null;
                     /** @default false */
                     disableRightClick?: boolean;
                     /** Format: misskey:id */
@@ -57631,6 +57699,18 @@ export interface operations {
                     visibility?: 'public' | 'home' | 'followers' | 'specified';
                     visibleUserIds?: string[];
                     cw?: string | null;
+                    aiUsage?: {
+                        /** @enum {string} */
+                        text?: 'partial' | 'full';
+                        offset?: number;
+                        append?: boolean;
+                        images?: {
+                            /** Format: misskey:id */
+                            fileId: string;
+                            /** @enum {string} */
+                            scope: 'partial' | 'full';
+                        }[];
+                    } | null;
                     /** @default false */
                     disableRightClick?: boolean;
                     hashtag?: string | null;
@@ -60151,6 +60231,18 @@ export interface operations {
                         metadata?: Record<string, never>;
                     } | null;
                     cw: string | null;
+                    aiUsage?: {
+                        /** @enum {string} */
+                        text?: 'partial' | 'full';
+                        offset?: number;
+                        append?: boolean;
+                        images?: {
+                            /** Format: misskey:id */
+                            fileId: string;
+                            /** @enum {string} */
+                            scope: 'partial' | 'full';
+                        }[];
+                    } | null;
                     /** @default false */
                     disableRightClick?: boolean;
                     scheduledDelete?: {

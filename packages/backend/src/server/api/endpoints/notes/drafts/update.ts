@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { aiUsageParam } from '@/models/json-schema/ai-usage.js';
+import { aiUsageErrors } from '@/misc/ai-usage.js';
 import { Injectable } from '@nestjs/common';
 import ms from 'ms';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -34,6 +36,7 @@ export const meta = {
 	},
 
 	errors: {
+		...aiUsageErrors,
 		noSuchRenoteTarget: {
 			message: 'No such renote target.',
 			code: 'NO_SUCH_RENOTE_TARGET',
@@ -200,6 +203,7 @@ export const paramDef = {
 			type: 'string', format: 'misskey:id',
 		} },
 		cw: { type: 'string', nullable: true, minLength: 1, maxLength: 100 },
+		aiUsage: aiUsageParam,
 		disableRightClick: { type: 'boolean', default: false },
 		hashtag: { type: 'string', nullable: true, maxLength: 200 },
 		localOnly: { type: 'boolean' },
@@ -297,6 +301,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				hashtag: ps.hashtag,
 				localOnly: ps.localOnly,
 				reactionAcceptance: ps.reactionAcceptance,
+				aiUsage: ps.aiUsage,
 				disableRightClick: ps.disableRightClick,
 				visibility: ps.visibility,
 				visibleUserIds: ps.visibleUserIds,

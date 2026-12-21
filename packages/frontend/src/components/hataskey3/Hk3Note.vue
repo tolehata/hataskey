@@ -69,6 +69,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 						<component :is="visibilityIcon" v-if="visibilityIcon" :size="13"/>
 						<GlobeLock v-if="appearNote.localOnly && !showLocalOnlyIcon" :size="13"/>
 					</template>
+					<MkAiUsageMark v-if="appearNote.aiUsage" :usage="appearNote.aiUsage" :fileIds="appearNote.fileIds ?? []"/>
 					<MkA :to="notePage(appearNote)" :class="$style.time"><MkTime :time="appearNote.createdAt"/></MkA>
 				</span>
 			</header>
@@ -205,6 +206,7 @@ import XReaction from '@/components/MkReactionsViewer.reaction.vue';
 import { useHk3Reactions } from './use-hk3-reactions.js';
 import Hk3ConfirmBubble from './Hk3ConfirmBubble.vue';
 import Hk3InstanceBadge from './Hk3InstanceBadge.vue';
+import MkAiUsageMark from '@/components/MkAiUsageMark.vue';
 import Hk3AudienceIcons from './Hk3AudienceIcons.vue';
 import Hk3NoteContent from './Hk3NoteContent.vue';
 import Hk3VisibilityRail from './Hk3VisibilityRail.vue';

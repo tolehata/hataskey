@@ -524,7 +524,7 @@ describe('書きかけは本物の投稿欄の下書きに残る（本物の MkP
 	const deleteCode = pick(n => ts.isFunctionDeclaration(n) && n.name?.text === 'deleteDraft');
 	const restoreCode = pick(n => ts.isIfStatement(n) && n.expression.getText(ast).startsWith('props.restoreDraft !== false'));
 	const compiled = ts.transpileModule(`${draftKeyCode}\n${stampCode}\n${saveCode}\n${deleteCode}\noutput = { saveDraft, deleteDraft, restore() {\n${restoreCode}\n} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-	const FIELDS = ['text', 'useCw', 'cw', 'disableRightClick', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets'];
+	const FIELDS = ['text', 'useCw', 'cw', 'disableRightClick', 'aiUsage', 'effectiveAiUsage', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets'];
 	/** 本物の投稿欄の既定の props（withDefaults のうち下書きに関わる分） */
 	const DEFAULTS = { restoreDraft: true, mock: false };
 	const storage = new Map<string, string>();

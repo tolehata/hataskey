@@ -239,6 +239,7 @@ export const rolePolicies = [
 	'mascotMaxPhrases',
 	'mascotMaxCharacters',
 	'hataSideStudioProfileLimit',
+	'canUseAiUsage',
 	'canUseNoteCharm',
 	'canUseMascot',
 	'canUseHatabonfireUpperFloor',

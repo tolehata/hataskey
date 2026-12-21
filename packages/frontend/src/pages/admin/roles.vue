@@ -216,6 +216,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 
 					<!-- 旗鯖fork: マスコット機能の利用可否(デフォルト不許可) -->
+					<MkFolder v-if="matchQuery([i18n.ts._aiUsage.title, 'canUseAiUsage'])">
+						<template #label>{{ i18n.ts._aiUsage.title }}</template>
+						<template #suffix>{{ policies.canUseAiUsage ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.canUseAiUsage">
+							<template #label>{{ i18n.ts._aiUsage.allow }}</template>
+							<template #caption>{{ i18n.ts._aiUsage.description }}</template>
+						</MkSwitch>
+					</MkFolder>
+
 					<MkFolder v-if="matchQuery([roleCopy.noteCharmAccessName, 'canUseNoteCharm'])">
 						<template #label>{{ roleCopy.noteCharmAccessName }}</template>
 						<template #suffix>{{ policies.canUseNoteCharm ? i18n.ts.yes : i18n.ts.no }}</template>
@@ -667,6 +676,7 @@ const roles = await misskeyApi('admin/roles/list');
 
 const policies = reactive({
 	...deepClone(instance.policies),
+	canUseAiUsage: instance.policies.canUseAiUsage ?? true,
 	canUseNoteCharm: instance.policies.canUseNoteCharm ?? false,
 	favoriteFolderLimit: instance.policies.favoriteFolderLimit ?? 2,
 	canCreateFavoriteSubfolders: instance.policies.canCreateFavoriteSubfolders ?? false,

@@ -38,6 +38,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 					<i v-if="visIcon" :class="`ti ti-${visIcon}`" aria-hidden="true" :title="visLabel"></i>
 					<!-- 連合なしの印（本物の MkNoteHeader と同じ ti-rocket-off） -->
 					<i v-if="note.localOnly" class="ti ti-rocket-off" role="img" :aria-label="T.localOnly" :title="T.localOnly"></i>
+					<MkAiUsageMark v-if="note.aiUsage" :usage="note.aiUsage" :fileIds="note.fileIds"/>
 					<button type="button" :class="c('mk-time')" :title="T.openNote" @click="openNote">{{ ago }}</button>
 				</span>
 			</header>
@@ -106,6 +107,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 </template>
 
 <script lang="ts" setup>
+import MkAiUsageMark from '@/components/MkAiUsageMark.vue';
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useCssModule, useTemplateRef } from 'vue';
 import { copyNoteLink, notePath, openRenoteMenu, reportNote, setReaction, showError, showReactionPicker } from '../data/cards.js';
 import { loadAvatarImage } from '../data/avatar.js';

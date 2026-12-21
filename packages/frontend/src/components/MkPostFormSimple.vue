@@ -41,6 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 					<span v-else><i class="ti ti-rocket-off"></i></span>
 				</button>
+				<MkAiUsageButton v-if="canUseAiUsage" v-model="aiUsage" :text="text" :files="aiFiles" :field="textareaEl" :localOnly="localOnly"/>
 				<button ref="otherSettingsButton" v-tooltip="i18n.ts.other" class="_button" :class="$style.headerRightItem" @click="playHataIconMotion($event, 'more-dots', 540); showOtherSettings()"><i class="ti ti-dots"></i></button>
 				<div :class="$style.submit">
 					<button v-click-anime class="_button" :class="$style.submitButton" :disabled="!canPost && !postDelay.active.value" :title="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : undefined" data-cy-open-post-form-submit @click="onSubmitClick">
@@ -115,7 +116,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkPollEditor v-if="poll && !props.updateMode && showForm" v-model="poll" @destroyed="poll = null"/>
 	<MkScheduledNoteDelete v-if="scheduledNoteDelete" v-model="scheduledNoteDelete" @destroyed="scheduledNoteDelete = null"/>
 	<MkDeliveryTargetEditor v-if="deliveryTargets" v-model="deliveryTargets" @destroyed="deliveryTargets = null"/>
-	<MkNotePreview v-if="showPreview && showForm && textLength > 0" :class="$style.preview" :text="text" :files="files" :poll="poll ?? undefined" :useCw="useCw" :cw="cw" :user="postAccount ?? $i" :showProfile="showProfilePreview"/>
+	<MkNotePreview v-if="showPreview && showForm && (textLength > 0 || previewAiUsage)" :aiUsage="previewAiUsage" :aiFiles="aiFiles" :localOnly="localOnly" :class="$style.preview" :data-comparison="previewAiUsage && !localOnly ? true : undefined" :text="text" :files="files" :poll="poll ?? undefined" :useCw="useCw" :cw="cw" :user="postAccount ?? $i" :showProfile="showProfilePreview"/>
 	<div v-if="showingOptions && showForm" style="padding: 8px 16px;">
 	</div>
 	<Transition
@@ -163,6 +164,8 @@ import type { UploaderItem } from '@/composables/use-uploader.js';
 import type { DeleteScheduleEditorModelValue } from '@/components/MkScheduledNoteDelete.vue';
 import type { DeliveryTargetEditorModelValue } from '@/components/MkDeliveryTargetEditor.vue';
 import { parseMfmCached } from '@/utility/mfm-cache.js';
+import MkAiUsageButton from '@/components/MkAiUsageButton.vue';
+import { activeAiUsage, aiAttachments, resolveAiUpload, sourceAiFiles, sourceAiText } from '@/components/ai-usage.js';
 import MkNotePreview from '@/components/MkNotePreview.vue';
 import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import MkEmojiWordSuggestHost from '@/components/MkEmojiWordSuggestHost.vue';
@@ -281,6 +284,9 @@ const recentHashtags = ref(JSON.parse(miLocalStorage.getItem('hashtags') ?? '[]'
 const imeText = ref('');
 const showingOptions = ref(false);
 const disableRightClick = ref(false);
+const aiUsage = ref<Misskey.note.AiUsage | null>(null);
+const canUseAiUsage = computed(() => postAccount.value == null && $i.policies.canUseAiUsage === true);
+const effectiveAiUsage = computed(() => canUseAiUsage.value ? activeAiUsage(aiUsage.value, text.value, files.value) : null);
 const saveToDraft = ref(false);
 const textAreaReadOnly = ref(false);
 const justEndedComposition = ref(false);
@@ -317,8 +323,12 @@ onUnmounted(() => {
 	if (visibilityFlashTimer != null) window.clearTimeout(visibilityFlashTimer);
 });
 
+const aiFiles = computed(() => aiAttachments(files.value, uploader.items.value));
+const previewAiUsage = computed(() => canUseAiUsage.value ? activeAiUsage(aiUsage.value, text.value, aiFiles.value) : null);
+
 uploader.events.on('itemUploaded', ctx => {
-	files.value.push(ctx.item.uploaded!);
+	aiUsage.value = resolveAiUpload(aiUsage.value, ctx.item.id, ctx.item.uploaded!.id);
+	files.value = [...files.value, ctx.item.uploaded!];
 	uploader.removeItem(ctx.item);
 });
 
@@ -486,6 +496,7 @@ function watchForDraft() {
 	watch(text, () => saveDraft());
 	watch(useCw, () => saveDraft());
 	watch(cw, () => saveDraft());
+	watch(aiUsage, () => saveDraft(), { deep: true });
 	watch(disableRightClick, () => saveDraft());
 	watch(saveToDraft, () => saveDraft());
 	watch(poll, () => saveDraft());
@@ -829,6 +840,7 @@ function clear() {
 	scheduledNoteDelete.value = null;
 	saveToDraft.value = false;
 	disableRightClick.value = false;
+	aiUsage.value = null;
 	deliveryTargets.value = null;
 }
 
@@ -990,6 +1002,7 @@ function saveDraft() {
 			text: text.value,
 			useCw: useCw.value,
 			cw: cw.value,
+			aiUsage: effectiveAiUsage.value,
 			disableRightClick: disableRightClick.value,
 			saveToDraft: text.value === '' ? false : saveToDraft.value,
 			visibility: visibility.value,
@@ -1029,6 +1042,7 @@ async function saveServerDraft(options: {
 		...(serverDraftId.value == null ? {} : { draftId: serverDraftId.value }),
 		text: text.value,
 		cw: useCw.value ? cw.value || null : null,
+		aiUsage: effectiveAiUsage.value,
 		disableRightClick: disableRightClick.value,
 		visibility: visibility.value,
 		localOnly: localOnly.value,
@@ -1065,7 +1079,8 @@ async function uploadFiles() {
 	await uploader.upload();
 
 	for (const uploadedItem of uploader.items.value.filter(x => x.uploaded != null)) {
-		files.value.push(uploadedItem.uploaded!);
+		aiUsage.value = resolveAiUpload(aiUsage.value, uploadedItem.id, uploadedItem.uploaded!.id);
+		files.value = [...files.value, uploadedItem.uploaded!];
 		uploader.removeItem(uploadedItem);
 	}
 }
@@ -1080,6 +1095,10 @@ function onSubmitClick(ev: MouseEvent) {
 }
 
 async function post(ev?: MouseEvent) {
+	if (aiUsage.value && !canUseAiUsage.value) {
+		await os.alert({ type: 'warning', text: i18n.ts._aiUsage.revoked });
+		return;
+	}
 	if (autoRenote.value && !autoRenoteAllowed()) {
 		await os.alert({ type: 'warning', text: i18n.ts._autoRenote.composeUnavailable });
 		return;
@@ -1114,7 +1133,13 @@ async function post(ev?: MouseEvent) {
 
 	if (props.mock) return;
 
-	if (saveToDraft.value) return await saveServerDraft();
+	if (saveToDraft.value) {
+		if (aiUsage.value?.images?.length && uploader.items.value.length) {
+			await uploadFiles();
+			if (uploader.items.value.some(x => x.uploaded == null)) return;
+		}
+		return await saveServerDraft();
+	}
 
 	if (useCw.value && (cw.value == null || cw.value.trim() === '')) {
 		os.alert({
@@ -1205,6 +1230,7 @@ async function post(ev?: MouseEvent) {
 		visibility: visibility.value,
 		visibleUserIds: visibility.value === 'specified' ? visibleUsers.value.map(u => u.id) : undefined,
 		reactionAcceptance: reactionAcceptance.value,
+		aiUsage: effectiveAiUsage.value,
 		disableRightClick: disableRightClick.value,
 		noteId: props.updateMode ? props.initialNote?.id : undefined,
 		scheduledDelete: scheduledNoteDelete.value,
@@ -1476,6 +1502,7 @@ async function openAccountMenu(ev: MouseEvent) {
 				text.value = draft.text ?? '';
 				useCw.value = draft.cw != null;
 				cw.value = draft.cw ?? null;
+				aiUsage.value = draft.aiUsage ?? null;
 				disableRightClick.value = draft.disableRightClick ?? false;
 				visibility.value = draft.visibility;
 				localOnly.value = draft.localOnly ?? false;
@@ -1701,6 +1728,7 @@ onMounted(() => {
 				text.value = draft.data.text;
 				useCw.value = draft.data.useCw;
 				cw.value = draft.data.cw;
+				aiUsage.value = draft.data.aiUsage ?? null;
 				disableRightClick.value = draft.data.disableRightClick;
 				saveToDraft.value = draft.data.saveToDraft;
 				visibility.value = draft.data.visibility;
@@ -1730,12 +1758,13 @@ onMounted(() => {
 		if (props.initialNote) {
 			autoRenote.value = null;
 			const init = props.initialNote;
-			text.value = init.text ? init.text : '';
+			aiUsage.value = init.aiUsage ?? null;
+			text.value = init.aiUsage ? sourceAiText(init.text ?? '', init.aiUsage) : init.text ?? '';
 			useCw.value = init.cw != null;
 			cw.value = init.cw ?? null;
 			visibility.value = init.visibility;
 			localOnly.value = init.localOnly ?? false;
-			files.value = init.files ?? [];
+			files.value = init.aiUsage ? sourceAiFiles(init.files ?? [], init.aiUsage) : init.files ?? [];
 			if (init.poll) {
 				poll.value = {
 					choices: init.poll.choices.map(x => x.text),
@@ -2054,6 +2083,10 @@ defineExpose({
 	max-height: 150px;
 	overflow: auto;
 	background-size: auto auto;
+
+	&[data-comparison] {
+		max-height: clamp(150px, 36dvh, 300px);
+	}
 }
 
 html[data-color-scheme=dark] .preview {

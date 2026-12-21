@@ -663,6 +663,29 @@ type AdminVoteRegistrationRequest = operations['admin___vote-registration']['req
 type AdminVoteRegistrationResponse = operations['admin___vote-registration']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+function aiCaption(comment: string | null, id: string, usage: AiUsage | null | undefined, federated: boolean): string | null;
+
+// @public (undocumented)
+function aiLabel(scope: AiScope): string;
+
+// @public (undocumented)
+type AiScope = 'partial' | 'full';
+
+// @public (undocumented)
+function aiText(text: string, usage: AiUsage | null | undefined, federated: boolean): string;
+
+// @public (undocumented)
+type AiUsage = {
+    text?: AiScope;
+    offset?: number;
+    images?: {
+        fileId: string;
+        scope: AiScope;
+    }[];
+    append?: boolean;
+};
+
+// @public (undocumented)
 type Announcement = components['schemas']['Announcement'];
 
 // @public (undocumented)
@@ -5218,7 +5241,12 @@ type Note = components['schemas']['Note'];
 
 declare namespace note {
     export {
-        isPureRenote
+        isPureRenote,
+        aiLabel,
+        aiText,
+        aiCaption,
+        AiScope,
+        AiUsage
     }
 }
 export { note }
@@ -5760,7 +5788,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canUseUiC", "canUseHatabo", "hataboLimit", "hataboWindow", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "emailNotifyMention", "emailNotifyReply", "emailNotifyQuote", "emailNotifyFollow", "emailNotifyFollowRequest", "emailNotifyGroupInvited", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseAiUsage", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canUseUiC", "canUseHatabo", "hataboLimit", "hataboWindow", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "emailNotifyMention", "emailNotifyReply", "emailNotifyQuote", "emailNotifyFollow", "emailNotifyFollowRequest", "emailNotifyGroupInvited", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];

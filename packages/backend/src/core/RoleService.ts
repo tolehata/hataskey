@@ -92,6 +92,7 @@ export type RolePolicies = {
 	clipLimit: number;
 	favoriteFolderLimit: number;
 	canCreateFavoriteSubfolders: boolean;
+	canUseAiUsage: boolean;
 	canUseNoteCharm: boolean;
 	noteEachClipsLimit: number;
 	userListLimit: number;
@@ -167,6 +168,7 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	clipLimit: 10,
 	favoriteFolderLimit: 2,
 	canCreateFavoriteSubfolders: false,
+	canUseAiUsage: true,
 	canUseNoteCharm: false,
 	noteEachClipsLimit: 200,
 	userListLimit: 10,
@@ -480,6 +482,7 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 
 		basePolicies.favoriteFolderLimit = normalizeFavoriteFolderLimit([basePolicies.favoriteFolderLimit]);
 		basePolicies.canCreateFavoriteSubfolders = basePolicies.canCreateFavoriteSubfolders === true;
+		basePolicies.canUseAiUsage = basePolicies.canUseAiUsage === true;
 		basePolicies.canUseNoteCharm = basePolicies.canUseNoteCharm === true;
 		basePolicies.canAutoRenote = basePolicies.canAutoRenote === true;
 		basePolicies.autoRenoteMonthlyLimit = normalizeAutoRenoteMonthlyLimit([basePolicies.autoRenoteMonthlyLimit]);
@@ -567,6 +570,7 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			clipLimit: calc('clipLimit', vs => Math.max(...vs)),
 			favoriteFolderLimit: calc('favoriteFolderLimit', normalizeFavoriteFolderLimit),
 			canCreateFavoriteSubfolders: calc('canCreateFavoriteSubfolders', vs => vs.some(v => v === true)),
+			canUseAiUsage: calc('canUseAiUsage', vs => vs.every(v => v === true)),
 			canUseNoteCharm: calc('canUseNoteCharm', vs => vs.some(v => v === true)),
 			noteEachClipsLimit: calc('noteEachClipsLimit', vs => Math.max(...vs)),
 			userListLimit: calc('userListLimit', vs => Math.max(...vs)),

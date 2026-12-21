@@ -396,6 +396,7 @@ export type NoteUpdatedEvent = { id: Note['id'] } & ({
 } | {
 	type: 'updated';
 	body: {
+		aiUsage?: Note['aiUsage'] | null;
 		cw: Note['cw'];
 		text: Note['text'];
 		updatedAt?: Note['updatedAt'];

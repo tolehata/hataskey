@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { validateAiUsage } from '@/misc/ai-usage.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
 import type { noteVisibilities, noteReactionAcceptances } from '@/types.js';
@@ -82,7 +83,7 @@ export class NoteDraftService {
 		}
 		//#endregion
 
-		await this.validate(me, data);
+		await this.validate(me, data, policies.canUseAiUsage);
 		await this.assertChannelVisibility(data);
 
 		const draft = await this.noteDraftsRepository.insertOne({
@@ -123,7 +124,13 @@ export class NoteDraftService {
 		}
 		//#endregion
 
-		await this.validate(me, data);
+		const usage = data.aiUsage === undefined ? draft.aiUsage : data.aiUsage;
+		await this.validate(me, usage ? {
+			...data,
+			aiUsage: usage,
+			text: data.text === undefined ? draft.text : data.text,
+			fileIds: data.fileIds ?? draft.fileIds,
+		} : data, policies.canUseAiUsage, draft.aiUsage);
 		// A partial update is checked against the draft it will produce. `??` would be wrong here:
 		// an explicit null clears the field, and only undefined keeps the saved value.
 		/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
@@ -184,6 +191,8 @@ export class NoteDraftService {
 	public async validate(
 		me: MiLocalUser,
 		data: Partial<NoteDraftOptions>,
+		allowAiUsage = false,
+		previousUsage?: MiNoteDraft['aiUsage'],
 	): Promise<void> {
 		if (data.isActuallyScheduled) {
 			if (data.scheduledAt == null) {
@@ -226,6 +235,8 @@ export class NoteDraftService {
 			}
 		}
 		//#endregion
+
+		validateAiUsage(data.aiUsage, allowAiUsage, me.id, data.text, files, previousUsage);
 
 		//#region renote
 		let renote: MiNote | null = null;

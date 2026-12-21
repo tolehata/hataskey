@@ -46,6 +46,7 @@ describe('note edit stream', () => {
 			{} as never, {} as never, {} as never, {} as never, search as never,
 			{ write: vi.fn() } as never, { recordHistory: vi.fn() } as never,
 			{ isCandidate: () => false } as never, { populateEmojis } as never,
+			{} as never,
 		);
 		services.push(service);
 		const updatedAt = new Date('2026-11-01T10:00:00Z');
@@ -54,7 +55,7 @@ describe('note edit stream', () => {
 		}, original);
 		await setImmediate();
 
-		const expected = { text: 'after', cw: 'updated warning', updatedAt, disableRightClick: undefined, deleteAt: undefined };
+		const expected = { aiUsage: null, text: 'after', cw: 'updated warning', updatedAt, disableRightClick: undefined, deleteAt: undefined };
 		const sendsDictionary = scenario !== 'failed' && scenario !== 'local';
 		expect(publishNoteStream).toHaveBeenCalledExactlyOnceWith(updated, 'updated', sendsDictionary
 			? { ...expected, emojis: scenario === 'remote' ? urls : {} }
@@ -148,6 +149,7 @@ describe('notes/update attachments', () => {
 			{ write: vi.fn() } as never,
 			{ recordHistory: vi.fn() } as never,
 			{ isCandidate: () => false, onNoteUpdatedInTransaction: vi.fn().mockResolvedValue(null) } as never,
+			{} as never,
 			{} as never,
 		);
 		services.push(service);

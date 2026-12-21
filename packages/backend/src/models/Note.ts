@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { note } from 'cherrypick-js';
 import { Entity, Index, JoinColumn, Column, PrimaryColumn, ManyToOne } from 'typeorm';
 import { noteVisibilities, noteReactionAcceptances } from '@/types.js';
 import { id } from './util/id.js';
@@ -133,6 +134,9 @@ export class MiNote {
 		default: false,
 	})
 	public disableRightClick: boolean;
+
+	@Column('jsonb', { nullable: true })
+	public aiUsage?: note.AiUsage | null;
 
 	@Column('smallint', {
 		default: 0,

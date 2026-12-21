@@ -46,7 +46,7 @@ function intercept(options: { shown?: boolean; reply?: boolean; countdown?: bool
 
 function restoreWithDraft(props: PostFormProps) {
 	const values: Record<string, { value: unknown }> = {};
-	for (const key of ['text', 'useCw', 'cw', 'disableRightClick', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets']) values[key] = ref(null);
+	for (const key of ['text', 'useCw', 'cw', 'disableRightClick', 'aiUsage', 'effectiveAiUsage', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets']) values[key] = ref(null);
 	values.visibility.value = props.initialVisibility ?? 'home';
 	values.localOnly.value = props.initialLocalOnly ?? false;
 	const draft = { data: { text: 'draft text', visibility: 'public', localOnly: false, files: [] } };

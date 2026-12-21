@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { validateAiUsage } from '@/misc/ai-usage.js';
 import { setImmediate } from 'node:timers/promises';
 import * as mfm from 'mfm-js';
 import { In, DataSource, IsNull, LessThan } from 'typeorm';
@@ -187,6 +188,7 @@ type Option = {
 	event?: IEvent | null;
 	localOnly?: boolean | null;
 	reactionAcceptance?: MiNote['reactionAcceptance'];
+	aiUsage?: MiNote['aiUsage'];
 	disableRightClick?: boolean | null;
 	cw?: string | null;
 	visibility?: string;
@@ -314,6 +316,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		channelId: MiChannel['id'] | null;
 		localOnly: boolean;
 		reactionAcceptance: MiNote['reactionAcceptance'];
+		aiUsage?: MiNote['aiUsage'];
 		disableRightClick: boolean | null;
 		poll: IPoll | null;
 		event: IEvent | null;
@@ -472,6 +475,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			cw: data.cw,
 			localOnly: data.localOnly,
 			reactionAcceptance: data.reactionAcceptance,
+			aiUsage: data.aiUsage,
 			disableRightClick: data.disableRightClick,
 			visibility: data.visibility,
 			visibleUsers,
@@ -492,6 +496,11 @@ export class NoteCreateService implements OnApplicationShutdown {
 		isBot: MiUser['isBot'];
 		isCat: MiUser['isCat'];
 	}, data: Option, silent = false): Promise<MiNote> {
+		if (data.aiUsage != null) {
+			const allowed = user.host == null && (await this.roleService.getUserPolicies(user.id)).canUseAiUsage;
+			validateAiUsage(data.aiUsage, allowed, user.id, data.text, data.files);
+		}
+
 		// チャンネル外にリプライしたら対象のスコープに合わせる
 		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
 		if (data.reply && data.channel && data.reply.channelId !== data.channel.id) {
@@ -727,6 +736,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			userId: user.id,
 			localOnly: data.localOnly!,
 			reactionAcceptance: data.reactionAcceptance ?? null,
+			aiUsage: data.aiUsage ?? null,
 			disableRightClick: data.disableRightClick!,
 			deleteAt: data.deleteAt,
 			deliveryTargets: data.deliveryTargets ?? null,

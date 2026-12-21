@@ -550,6 +550,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkFolder>
 
 			<!-- 旗鯖fork: マスコット機能の利用可否(デフォルト不許可) -->
+			<MkFolder v-if="matchQuery([i18n.ts._aiUsage.title, 'canUseAiUsage'])">
+				<template #label>{{ i18n.ts._aiUsage.title }}</template>
+				<template #suffix>
+					<span v-if="role.policies.canUseAiUsage.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.canUseAiUsage.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.canUseAiUsage)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.canUseAiUsage.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.canUseAiUsage.value" :disabled="role.policies.canUseAiUsage.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._aiUsage.allow }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.canUseAiUsage.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
 			<MkFolder v-if="matchQuery([roleCopy.noteCharmAccessName, 'canUseNoteCharm'])">
 				<template #label>{{ roleCopy.noteCharmAccessName }}</template>
 				<template #suffix>
@@ -1567,6 +1587,7 @@ const HATA_FORK_POLICY_DEFAULTS: Record<string, boolean | number> = {
 	emailNotifyFollow: false,
 	emailNotifyFollowRequest: false,
 	emailNotifyGroupInvited: false,
+	canUseAiUsage: true,
 	canUseNoteCharm: false,
 	favoriteFolderLimit: 2,
 	canCreateFavoriteSubfolders: false,
