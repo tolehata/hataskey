@@ -22,7 +22,7 @@ function chatPage(...args: Parameters<typeof page>) {
 	return $i?.policies.chatAvailability !== 'unavailable' ? page(...args) : page(() => import('@/pages/not-found.vue'));
 }
 
-export const ROUTE_DEF = [{
+const routes = [{
 	name: 'index',
 	path: '/',
 	component: $i ? PageTimeline : page(() => import('@/pages/welcome.vue')),
@@ -831,3 +831,15 @@ export const ROUTE_DEF = [{
 	path: '/:(*)',
 	component: page(() => import('@/pages/not-found.vue')),
 }] as const satisfies RouteDef[];
+
+// 旗鯖fork: 以前の設定画面は /old/settings からだけ開く。子ページとログイン条件は通常の設定と共通。
+const settings = routes.find(route => route.path === '/settings')!;
+export const ROUTE_DEF = [{
+	...settings,
+	name: 'old-settings',
+	path: '/old/settings',
+	children: settings.children.map(child => child.path === '/concrnt'
+		? { ...child, redirect: () => '/old/settings/external-account?service=concrnt' }
+		: child),
+	component: page(() => import('@/pages/settings-redesign/gateway.vue')),
+}, ...routes] as const satisfies RouteDef[];

@@ -5,7 +5,6 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-// 新しい設定画面を使う端末かは、端末の印だけで決まる（管理者かどうかは見ない）
 const state = vi.hoisted(() => ({ store: new Map<string, string>(), push: vi.fn() }));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 	getItem: (key: string) => state.store.get(key) ?? null,
@@ -14,43 +13,38 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 } }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: state.push } }));
 
-const { appSettingsPath, choosePreviousSettings, openAppSettings, usesNewSettings } = await import('./open-app-settings.js');
+const { appSettingsPath, settingsContentPath, settingsNavigationPath, openAppSettings, usesNewSettings } = await import('./open-app-settings.js');
 
 beforeEach(() => {
 	state.store.clear();
 	state.push.mockReset();
 });
 
-describe('the gate', () => {
-	test('everyone uses the new settings unless this device chose the previous screen', () => {
-		expect(usesNewSettings()).toBe(true);
-		// 開発中に管理者が残した印は、新しい画面のまま
+describe('以前の設定画面の入口', () => {
+	test('古い切り替えの印を無視し、パスの区切りを判定する', () => {
 		state.store.set('settingsHub', 'true');
-		expect(usesNewSettings()).toBe(true);
 		state.store.set('settingsPrevious', 'true');
-		expect(usesNewSettings()).toBe(false);
-		for (const value of ['false', '1', '']) {
-			state.store.set('settingsPrevious', value);
-			expect(usesNewSettings()).toBe(true);
+		for (const path of ['/settings', '/settings/profile', '/old/settings-other', '/settings?next=/old/settings', '/theme-editor']) {
+			expect(usesNewSettings(path)).toBe(true);
+		}
+		for (const path of ['/old/settings', '/old/settings/', '/old/settings?category=apps', '/old/settings#top', '/old/settings/profile']) {
+			expect(usesNewSettings(path)).toBe(false);
 		}
 	});
 
-	test('choosing writes one mark on this device and clears the old one', () => {
-		state.store.set('settingsHub', 'true');
-		choosePreviousSettings(true);
-		expect([...state.store]).toEqual([['settingsPrevious', 'true']]);
-		expect(usesNewSettings()).toBe(false);
-		state.store.set('settingsHub', 'true');
-		choosePreviousSettings(false);
-		expect([...state.store]).toEqual([]);
-		expect(usesNewSettings()).toBe(true);
+	test('設定内だけ接頭辞を保ち、検索条件とハッシュは変えない', () => {
+		const target = '/settings/profile?focusSetting=name#icon';
+		expect(settingsNavigationPath('/old/settings', target)).toBe('/old' + target);
+		expect(settingsNavigationPath('/old/settings', '/hatask')).toBe('/hatask');
+		expect(settingsNavigationPath('/settings', target)).toBe(target);
+		expect(settingsContentPath('/old' + target)).toBe(target);
 	});
 });
 
 describe('アプリの設定の入口', () => {
 	test('opens the app page of the new settings, even on a device that chose the previous screen', async () => {
 		for (const previous of [false, true]) {
-			choosePreviousSettings(previous);
+			state.store.set('settingsPrevious', String(previous));
 			state.push.mockReset();
 			const fallback = vi.fn();
 			await openAppSettings('hatady', 'manage', fallback);

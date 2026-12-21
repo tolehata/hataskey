@@ -100,7 +100,7 @@ import { usesNewSettings } from '@/utility/open-app-settings.js'; // 旗鯖fork(
 
 const $i = ensureSignin();
 
-// 旗鯖fork(2026-12-20): 新しい設定画面の端末と、テーマを引き継いだ人には、新しい画面のテーマのカスタマイズを開く（履歴に残さない）
+// 旗鯖fork(2026-12-20): 通常の URL では新しい画面のテーマのカスタマイズを開く（履歴に残さない）
 const movedTo = themeEditorTarget(usesNewSettings(), themeMoved.value);
 if (movedTo != null) useRouter().replaceByPath(movedTo);
 

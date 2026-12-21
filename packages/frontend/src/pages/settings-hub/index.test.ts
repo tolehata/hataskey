@@ -68,6 +68,7 @@ const empty = { render: () => null };
 const routes: RouteDef[] = [
 	{ path: '/', component: empty },
 	{ path: '/notes', component: empty },
+	{ path: '/old/settings', component: empty },
 	{ path: '/settings', component: Gateway, children: [
 		{ path: '/timeline', component: empty },
 		{ path: '/moved', redirect: () => '/settings/timeline/media?from=moved' },
@@ -79,7 +80,6 @@ const fixture = createPreferFixture();
 let router: Router;
 let root: HTMLElement;
 let unmount = () => {};
-const openPrevious = vi.fn();
 
 beforeEach(async () => {
 	holder.prefer = await fixture.boot();
@@ -88,7 +88,6 @@ beforeEach(async () => {
 	mocks.mainRouter.pushByPath.mockClear();
 	mocks.mainRouter.replaceByPath.mockClear();
 	mocks.unisonReload.mockClear();
-	openPrevious.mockClear();
 	mocks.actions.mockReset().mockResolvedValue({ canceled: true });
 	mocks.alert.mockReset();
 	mocks.misskeyApi.mockReset().mockImplementation(async () => { throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' }); });
@@ -105,7 +104,7 @@ async function mount(path: string, { component = Hub as Component, inWindow = fa
 	router = new Nirax(routes, path, true, empty) as unknown as Router;
 	root = window.document.createElement('div');
 	window.document.body.append(root);
-	const app = createApp(component, { onOpenPrevious: openPrevious });
+	const app = createApp(component);
 	app.component('MkLoading', empty);
 	app.provide(DI.router, router);
 	if (inWindow) app.provide(DI.pageWindowClose, () => {});
@@ -274,11 +273,10 @@ describe('設定の外へ', () => {
 		expect(button('戻る')).toBeUndefined();
 	});
 
-	test('ホームの「以前の設定画面」を押すと、切り替えを頼む', async () => {
+	test('ホームに以前の設定画面の入口を表示しない', async () => {
 		await mount('/settings');
-		button('以前の設定画面').click();
-		await settle();
-		expect(openPrevious).toHaveBeenCalledTimes(1);
+		expect(root.textContent).not.toContain('以前の設定画面');
+		expect(root.querySelector('a[href^="/old/settings"]')).toBeNull();
 	});
 });
 
@@ -920,16 +918,17 @@ describe('「反映」の帯', () => {
 		expect(shown()).toBe(true);
 	});
 
-	test('「以前の設定画面」も、ためた変更があれば、聞いてから切り替える', async () => {
+	test('隠しページへ移るときも、未反映の変更を確認する', async () => {
 		staged.stage(settingDefs.get('imgNewTab')!, true);
 		await mount('/settings');
-		button('以前の設定画面').click();
+		router.pushByPath('/old/settings', 'forcePage');
 		await settle();
-		expect(openPrevious).not.toHaveBeenCalled();
+		expect(router.getCurrentFullPath()).toBe('/settings');
+		expect(staged.size.value).toBe(1);
 		mocks.actions.mockResolvedValue({ canceled: false, result: 'discard' });
-		button('以前の設定画面').click();
+		router.pushByPath('/old/settings', 'forcePage');
 		await settle();
-		expect(openPrevious).toHaveBeenCalledTimes(1);
+		expect(router.getCurrentFullPath()).toBe('/old/settings');
 		expect(staged.size.value).toBe(0);
 	});
 });

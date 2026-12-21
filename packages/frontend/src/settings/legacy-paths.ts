@@ -167,8 +167,7 @@ export function legacyHubPath(fullPath: string): string | null {
 const THEME_MAKE = '/settings/look/theme?open=themeMake';
 
 /**
- * 以前のテーマエディター（/theme-editor。設定の外の道筋）を開いたときの行き先。新しい設定画面の端末と、テーマを引き継いだ人は
- * 新しい画面のカスタマイズを開く。以前の設定画面の端末で、まだ引き継いでいない人だけ、以前のエディターのまま（null）
+ * 以前のテーマエディター（/theme-editor。設定の外の道筋）を開いたときの行き先。通常の URL や引き継ぎ後は新しい画面のカスタマイズを開く。
  */
 export function themeEditorTarget(usesNewSettings: boolean, themeMoved: boolean): string | null {
 	return usesNewSettings || themeMoved ? THEME_MAKE : null;

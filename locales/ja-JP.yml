@@ -16340,7 +16340,6 @@ _hata:
     _frame:
       categories: "設定のカテゴリー"
       openNew: "新しい設定画面に戻る"
-      openPrevious: "以前の設定画面"
       emailMissing: "メールアドレスの設定が完了していません"
       reload: "再読み込みして反映"
     _help:

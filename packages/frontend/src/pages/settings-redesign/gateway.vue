@@ -25,12 +25,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<LegacySettings/>
 </section>
-<!-- 旗鯖fork(2026-12-20): 新しい設定画面。既定で、「以前の設定画面」を選んだ端末でも新しい道筋ではこちら -->
-<section v-else-if="isHubMode" ref="hubRegion" :class="$style.settingsRegion" role="region" :aria-label="i18n.ts.settings" tabindex="-1">
-	<SettingsHub @openPrevious="closeHub">
-		<!-- まだ新しい画面に移していない設定 -->
-		<template #previous><SettingsRedesign @openLegacy="openLegacy"/></template>
-	</SettingsHub>
+<section v-else-if="isHubMode" :class="$style.settingsRegion" role="region" :aria-label="i18n.ts.settings" tabindex="-1">
+	<SettingsHub/>
 </section>
 <section v-else ref="redesignedRegion" :class="$style.settingsRegion" role="region" :aria-label="copy.gateway.redesignedRegion" tabindex="-1">
 	<SettingsRedesign @openLegacy="openLegacy"/>
@@ -41,9 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, nextTick, onActivated, onDeactivated, provide, ref, useTemplateRef } from 'vue';
 import { i18n } from '@/i18n.js';
-// 旗鯖fork(2026-12-20): 新しい設定画面を既定にした。「以前の設定画面」を選んだかは端末の印（アプリの設定の入口と同じ）
-import { choosePreviousSettings, usesNewSettings } from '@/utility/open-app-settings.js';
-import { isNewSettingsPath } from '@/pages/settings-hub/hub-route.js';
+import { settingsNavigationPath, usesNewSettings } from '@/utility/open-app-settings.js';
 import { DI } from '@/di.js';
 
 const LegacySettings = defineAsyncComponent(() => import('@/pages/settings/index.vue'));
@@ -53,43 +47,32 @@ const SettingsHub = defineAsyncComponent(() => import('@/pages/settings-hub/entr
 // この状態は設定の親ルートが有効な間だけ保持する。設定内の子ルート遷移では維持し、
 // KeepAlive により親がキャッシュされる場合も、設定から離れた時点で保存せず初期化する。
 const isLegacyMode = ref(false);
-// ⚠️`@/router.js` は先頭で読まない（openLegacyList の注記）。ルーターは差し込まれた物だけを見る
+// 画面ごとに差し込まれたルーターを使う。
 const router = inject(DI.router, null);
 const currentPath = (): string => router?.getCurrentFullPath() ?? window.location.pathname + window.location.search;
-const previousChosen = ref(!usesNewSettings());
 const path = ref(currentPath());
-// 新しい道筋（HATabo・アプリの歯車・通知のリンク）は、以前の画面を選んだ端末でも新しい画面で開く
-const isHubMode = computed(() => !previousChosen.value || isNewSettingsPath(path.value));
-// 設定の外へ移ったときは変えない。隠れている画面（KeepAlive）が描き直される
+// 旗鯖fork: 子ページのリンクも、別のタブで開く場合を含めて旧画面内に保つ。
+provide('settingsLinkDestination', (target: string) => settingsNavigationPath(path.value, target));
+const isHubMode = computed(() => usesNewSettings(path.value));
 router?.useListener('change', ({ fullPath }) => {
-	if (fullPath.split(/[?#]/, 1)[0].split('/').filter(part => part !== '')[0] === 'settings') path.value = fullPath;
+	if (!/^\/(?:old\/)?settings(?:[/?#]|$)/u.test(fullPath)) return;
+	if (usesNewSettings(fullPath)) isLegacyMode.value = false;
+	path.value = fullPath;
 });
 const copy = i18n.ts._hata._settingsRedesign;
 const legacyRegion = useTemplateRef<HTMLElement>('legacyRegion');
 const redesignedRegion = useTemplateRef<HTMLElement>('redesignedRegion');
-const hubRegion = useTemplateRef<HTMLElement>('hubRegion');
 
-function focusSettingsContext(mode: 'legacy' | 'redesigned' | 'hub') {
+function focusSettingsContext(mode: 'legacy' | 'redesigned') {
 	void nextTick(() => window.requestAnimationFrame(() => {
-		const region = { legacy: legacyRegion, redesigned: redesignedRegion, hub: hubRegion }[mode].value;
+		const region = { legacy: legacyRegion, redesigned: redesignedRegion }[mode].value;
 		region?.focus({ preventScroll: true });
 	}));
 }
 
-/**
- * 旗鯖fork: 旧設定の一覧へ戻す。
- *
- * ⚠️`@/router.js` をこのファイルの先頭で取り込まないこと。
- *   ルータ定義が画面と部品を芋づるで引き込み、その中に読み込み時点で
- *   端末設定を読む処理があるため、⚠️この画面の単体検査が丸ごと起動しなくなる
- *   （実測: use-note-capture.ts で Cannot read properties of undefined）。
- *   ⚠️押された瞬間にだけ読み込む。
- * ⚠️`forcePage` を付けること。デッキUIでは navHook が働き、付けないと
- *   同じ画面で戻る代わりに**新しい窓が開く**。
- */
-async function openLegacyList() {
-	const { mainRouter } = await import('@/router.js');
-	mainRouter.pushByPath('/settings', 'forcePage');
+// デッキの窓でも、その窓のルーターで移動する。
+function openLegacyList() {
+	router?.pushByPath('/old/settings', 'forcePage');
 	focusSettingsContext('legacy');
 }
 
@@ -103,24 +86,9 @@ function openRedesignedSettings() {
 	focusSettingsContext('redesigned');
 }
 
-function openHub() {
-	choosePreviousSettings(false);
-	previousChosen.value = false;
-	focusSettingsContext('hub');
-}
+provide('openSettingsHub', () => router?.pushByPath('/settings', 'forcePage'));
 
-// 以前の画面の「新しい設定画面に戻る」（SettingsHubSwitch.vue）。だれにでも出す
-provide('openSettingsHub', openHub);
-
-function closeHub() {
-	choosePreviousSettings(true);
-	previousChosen.value = true;
-	focusSettingsContext('redesigned');
-}
-
-// ほかのウィンドウで切り替えていることがある
 onActivated(() => {
-	previousChosen.value = !usesNewSettings();
 	path.value = currentPath();
 });
 

@@ -30,7 +30,7 @@ import mkaSource from '@/components/global/MkA.vue?raw';
 describe('settings redesign popup navigation', () => {
 	test('MkAは自前でrouter遷移する（この前提が崩れたら本テストの理由が消える）', () => {
 		// ⚠️陽性対照。MkA が遷移しなくなったなら、この見張り自体を見直すこと。
-		expect(mkaSource).toContain('router.pushByPath(props.to');
+		expect(mkaSource).toContain('router.pushByPath(destination.value');
 		expect(mkaSource).toContain('@click.prevent="nav"');
 	});
 

@@ -3,25 +3,23 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { miLocalStorage } from '@/local-storage.js';
-
 // アプリの中の「設定」の入口を 1 つにまとめる。新しい設定画面の、そのアプリのページへ移る
 
 export type SettingsApp = 'hatask' | 'hatady' | 'hatafeed' | 'quake' | 'mascot';
 
-/**
- * 設定のトップで新しい設定画面を出す端末か。既定は新しい画面で、「以前の設定画面」を選んだ端末だけ以前の画面。
- * 選んだかは端末ごと（アカウントには残さない）。以前の画面は次の版で無くなる
- */
-export function usesNewSettings(): boolean {
-	return miLocalStorage.getItem('settingsPrevious') !== 'true';
+// 旗鯖fork: 端末の選択は使わず、開いている設定画面の URL だけで判定する。
+export function usesNewSettings(path = window.location.pathname): boolean {
+	return !/^\/old\/settings(?:[/?#]|$)/u.test(path);
 }
 
-/** 「以前の設定画面」を選ぶ・やめる。開発中に管理者が使った印（settingsHub）も、ここで消す */
-export function choosePreviousSettings(previous: boolean): void {
-	if (previous) miLocalStorage.setItem('settingsPrevious', 'true');
-	else miLocalStorage.removeItem('settingsPrevious');
-	miLocalStorage.removeItem('settingsHub');
+/** 以前の設定画面の検索・項目の照合には従来の道筋を使う。 */
+export function settingsContentPath(path: string): string {
+	return usesNewSettings(path) ? path : path.slice(4);
+}
+
+/** 以前の設定画面内で移動するときだけ、設定のリンクに接頭辞を付ける。 */
+export function settingsNavigationPath(current: string, target: string): string {
+	return !usesNewSettings(current) && /^\/settings(?:[/?#]|$)/u.test(target) ? '/old' + target : target;
 }
 
 const THEME = '/settings/look/theme';
@@ -62,7 +60,6 @@ export function appSettingsPath(app: SettingsApp, section?: string): string {
 
 /**
  * アプリの設定を開く。新しい設定画面のそのページへ（デッキでも窓を増やさない forcePage）。
- * 新しい道筋は、以前の設定画面を選んだ端末でも新しい画面で開く（gateway.vue）。
  * fallback（今までの窓）は、窓を消す次の版まで呼ぶ側に残しているだけで、呼ばない。
  * 道筋の定義は画面と部品を芋づるで引き込むので、押したときにだけ読む
  */

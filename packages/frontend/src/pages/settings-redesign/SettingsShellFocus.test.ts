@@ -12,7 +12,7 @@ const fixtures = await vi.hoisted(async () => {
 	const { rememberHatagoesOrigin, getHatagoesOrigin } = await import('@/utility/hatagoes-navigation.js');
 	const { settingsSearchV2ContextKey } = await import('@/utility/settings-search-v2-context.js');
 	const empty = vue.defineComponent({ render: () => null });
-	const routes = ['/', '/settings', '/settings/:page(*)', '/my/auto-renote', '/hatask', '/hatady', '/hatafeed', '/hatagoes', '/hata-side-studio'].map(path => ({ path, component: empty }));
+	const routes = ['/', '/old/settings', '/old/settings/:page(*)', '/settings', '/settings/:page(*)', '/my/auto-renote', '/hatask', '/hatady', '/hatafeed', '/hatagoes', '/hata-side-studio'].map(path => ({ path, component: empty }));
 	const createRouter = () => new Nirax(routes, '/settings', true, empty);
 	const router = createRouter();
 	const pushes: string[] = [];
@@ -236,6 +236,20 @@ afterEach(async () => {
 });
 
 describe('settings shell DOM focus', () => {
+	it('隠しページのカテゴリを開いて戻っても /old を維持する', async () => {
+		fixtures.deviceKind.value = 'smartphone';
+		fixtures.width = 375;
+		fixtures.animation.value = false;
+		const container = await mountShell('/old/settings');
+		button(container, '[data-settings-category-id="appearance"]').click();
+		await settle();
+		expect(fixtures.router.getCurrentFullPath()).toBe('/old/settings?category=appearance');
+		button(container, 'header button:has(.ti-arrow-left)').click();
+		await settle();
+		expect(fixtures.router.getCurrentFullPath()).toBe('/old/settings');
+		expect(window.document.activeElement).toBe(button(container, '[data-settings-category-id="appearance"]'));
+	});
+
 	it.each([1024, 375])('設定の投稿カテゴリから自動リノート管理へ移動できる（幅=%s）', async width => {
 		fixtures.width = width;
 		fixtures.animation.value = false;

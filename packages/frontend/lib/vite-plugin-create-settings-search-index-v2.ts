@@ -980,12 +980,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'設定のホームのテーマの統合の案内を小さくしたかを保持する端末ローカルの表示状態', ['src/pages/settings-hub/HubHome.vue']);
 	add('local', ['hataMascotPosition:' + dynamicKey], 'runtime',
 		'ドラッグしたマスコットの位置を端末・アカウントごとに保持する表示状態', ['src/utility/hatasaba-device-prefs.ts']);
-	// 旗鯖fork(2026-12-17): 開発中の新しい設定画面を使うか（管理者だけ）。今の画面の検索には出さない
-	// 旗鯖fork(2026-12-20): 新しい設定画面が既定になり、もう読まない。切り替えたときに消すだけ。以前の設定画面を選んだ端末の印は settingsPrevious
-	add('local', ['settingsHub'], 'internal',
-		'開発中に管理者が新しい設定画面へ切り替えた古い目印で、もう読まず、画面を切り替えたときに消す。設定項目ではない', ['src/utility/open-app-settings.ts']);
-	add('local', ['settingsPrevious'], 'internal',
-		'以前の設定画面を選んだことを端末ごとに保持する画面の目印で、設定項目ではない', ['src/utility/open-app-settings.ts']);
+	// 旗鯖fork: 端末の印では設定画面を切り替えない。
+	add('local', ['settingsHub', 'settingsPrevious'], 'internal',
+		'以前の画面切り替えの目印。現在は参照しない', ['src/local-storage.ts']);
 	add('local', ['hataskAkatsukiUsage:' + dynamicKey], 'cache',
 		'暁ホームの優先表示に使う端末・アカウント別のツール利用履歴で、設定項目ではない', ['src/utility/hatask-akatsuki-usage.ts']);
 	add('local', ["hatagoes:${'state' | 'create' | 'scroll'}:" + dynamicKey], 'cache',

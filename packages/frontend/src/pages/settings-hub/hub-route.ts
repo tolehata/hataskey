@@ -34,7 +34,7 @@ function queryOf(fullPath: string): URLSearchParams {
 	return new URLSearchParams(fullPath.split('#', 1)[0].split('?')[1]);
 }
 
-/** まだ新しい画面に移していない設定か。以前の画面で開く */
+/** 新しい画面のカテゴリーや項目に直接対応しない設定の道筋か */
 export function isPreviousSettingsPath(fullPath: string): boolean {
 	const [root, categoryId] = segments(fullPath);
 	if (root !== 'settings') return false;
@@ -44,7 +44,7 @@ export function isPreviousSettingsPath(fullPath: string): boolean {
 }
 
 /**
- * 新しい画面の道筋か（カテゴリーか、新しい項目の鍵を指す）。以前の設定画面を選んだ端末でも、新しい画面で開く。
+ * 新しい画面の道筋か（カテゴリーか、新しい項目の鍵を指す）。通常の設定リンクは新しい画面で開く。
  * HATabo・アプリの歯車・通知のリンクを、選んだ画面ごとに出し分けずに済むように
  */
 export function isNewSettingsPath(fullPath: string): boolean {

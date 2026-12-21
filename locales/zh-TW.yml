@@ -15722,7 +15722,6 @@ _hata:
     _frame:
       categories: "設定類別"
       openNew: "返回新的設定頁面"
-      openPrevious: "以前的設定頁面"
       emailMissing: "電子郵件地址尚未設定完成"
       reload: "重新載入以套用"
     _help:

@@ -25,6 +25,7 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
+import { settingsNavigationPath } from '@/utility/open-app-settings.js'; // 旗鯖fork: 旧設定内では /old を維持する
 
 const router = useRouter();
 const installThemeCode = ref<string | null>(null);
@@ -38,7 +39,7 @@ async function install(code: string): Promise<void> {
 			text: i18n.tsx._theme.installed({ name: theme.name }),
 		});
 		installThemeCode.value = null;
-		router.push('/settings/theme');
+		router.pushByPath(settingsNavigationPath(router.getCurrentFullPath(), '/settings/theme'));
 	} catch (err: any) {
 		switch (err.message.toLowerCase()) {
 			case 'builtin theme':

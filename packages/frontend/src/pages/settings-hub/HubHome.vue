@@ -91,9 +91,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span :class="$style.icon"><i :class="category.icon" aria-hidden="true"></i></span><span :class="$style.name">{{ category.label }}</span>
 		</button>
 	</div>
-	<button type="button" class="_button" :class="$style.previous" @click="emit('openPrevious')">
-		<i class="ti ti-history" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.openPrevious }}
-	</button>
 </div>
 </template>
 
@@ -120,7 +117,6 @@ const emit = defineEmits<{
 	go: [path: string];
 	/** 検索で選んだ項目へ移る */
 	select: [def: SettingDef];
-	openPrevious: [];
 }>();
 
 /** パスワードを忘れると、メールが無ければ戻れない */
@@ -503,27 +499,6 @@ function skipAutoBackup(): void {
 	place-items: center;
 	min-height: 2.8em;
 	text-align: center;
-}
-
-.previous {
-	@include hub.control;
-
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	margin: 28px auto 0;
-	padding: 0 20px;
-	border: 1px solid var(--hl-line2);
-	border-radius: 22px;
-	background: var(--hl-panel);
-	color: var(--hl-sub);
-	font-size: 13px;
-	font-weight: 700;
-
-	> i {
-		font-size: 18px;
-	}
 }
 
 @include hub.phone {

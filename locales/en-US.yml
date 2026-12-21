@@ -16189,7 +16189,6 @@ _hata:
     _frame:
       categories: "Settings categories"
       openNew: "Back to the new settings"
-      openPrevious: "Previous settings"
       emailMissing: "Your email address is not set up"
       reload: "Reload to apply"
     _help:

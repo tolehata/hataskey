@@ -8,16 +8,17 @@ import type { App } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DI } from '@/di.js';
 
-const state = vi.hoisted(() => ({ admin: false, hubLoaded: false, confirm: vi.fn(async () => true) }));
+const state = vi.hoisted(() => ({ push: vi.fn(), admin: false, hubLoaded: false, confirm: vi.fn(async () => true) }));
 
+vi.mock('@@/js/config.js', () => ({ url: 'https://example.test' }));
+vi.mock('@/os.js', () => ({}));
+vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: vi.fn() }));
+vi.mock('@/utility/haptic.js', () => ({ haptic: vi.fn() }));
+vi.mock('@/router.js', () => ({ useRouter: () => ({ pushByPath: state.push }) }));
 vi.mock('@/i.js', () => ({ get iAmAdmin() { return state.admin; } }));
-// 新しい画面の道筋かの判定は hub-route.test.ts で試す。ここでは、外観のページだけを新しい道筋とみなす
-vi.mock('@/pages/settings-hub/hub-route.js', () => ({ isNewSettingsPath: (path: string) => path.startsWith('/settings/look') }));
-
 vi.mock('@/pages/settings-hub/entry.vue', () => {
 	const hub = defineComponent({
-		emits: ['openPrevious'],
-		template: '<button type="button" data-open-previous @click="$emit(\'openPrevious\')">以前の設定画面</button>',
+		template: '<div data-settings-hub>設定</div>',
 	});
 	return {
 		__esModule: true,
@@ -44,14 +45,15 @@ vi.mock('@/pages/settings/index.vue', () => ({
 }));
 
 vi.mock('./index.vue', async () => {
+	const { default: MkA } = await import('@/components/global/MkA.vue');
 	const { default: SettingsHubSwitch } = await import('./SettingsHubSwitch.vue');
 	return {
 		__esModule: true,
 		default: defineComponent({
-			components: { SettingsHubSwitch },
+			components: { SettingsHubSwitch, MkA },
 			emits: ['openLegacy'],
 			setup: () => ({ confirm: state.confirm }),
-			template: '<button type="button" data-open-legacy @click="$emit(\'openLegacy\')">旧設定へ</button><SettingsHubSwitch :confirm="confirm"/>',
+			template: '<button type="button" data-open-legacy @click="$emit(\'openLegacy\')">旧設定へ</button><SettingsHubSwitch :confirm="confirm"/><MkA to="/settings/profile?tab=edit#icon">プロフィール</MkA><MkA to="/hatask">Hatask</MkA>',
 		}),
 	};
 });
@@ -75,6 +77,7 @@ afterEach(() => {
 	}
 	window.document.querySelectorAll('[aria-label="以前の設定画面に戻る"]').forEach(element => element.remove());
 	vi.restoreAllMocks();
+	state.push.mockClear();
 	state.admin = false;
 	state.hubLoaded = false;
 	state.confirm.mockReset().mockResolvedValue(true);
@@ -88,8 +91,8 @@ describe('settings redesign gateway', () => {
 			callback(0);
 			return 1;
 		});
-		window.localStorage.setItem('settingsPrevious', 'true');
 		const app = createApp(SettingsGateway);
+		app.provide(DI.router, { getCurrentFullPath: () => '/old/settings', useListener: vi.fn() } as never);
 		const container = window.document.createElement('div');
 		window.document.body.append(container);
 		app.mount(container);
@@ -122,7 +125,7 @@ describe('the gate', () => {
 			app.provide(DI.router, {
 				getCurrentFullPath: () => router.path,
 				useListener: (_event: string, listener: (ctx: { fullPath: string }) => void) => { router.listeners.push(listener); },
-				replaceByPath: (next: string) => { router.path = next; },
+				pushByPath: (next: string) => { router.path = next; for (const listener of router.listeners) listener({ fullPath: next }); },
 			} as never);
 		}
 		const container = window.document.createElement('div');
@@ -157,64 +160,54 @@ describe('the gate', () => {
 	test.each([false, true])('管理者でなくても（%s）、印の無い端末は新しい画面', async admin => {
 		state.admin = admin;
 		const container = await mount();
-		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
+		expect(container.querySelector('[data-settings-hub]')).not.toBeNull();
 		expect(container.querySelector('[data-open-legacy]')).toBeNull();
 	});
 
 	test('開発中に管理者が残した印があっても、新しい画面', async () => {
 		window.localStorage.setItem('settingsHub', 'true');
 		const container = await mount();
-		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
+		expect(container.querySelector('[data-settings-hub]')).not.toBeNull();
 	});
 
-	test('「以前の設定画面」で印が付いて以前の画面になり、「新しい設定画面に戻る」で印が消える', async () => {
-		vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
-			callback(0);
-			return 1;
-		});
-		window.localStorage.setItem('settingsHub', 'true');
-		const container = await mount();
-		container.querySelector<HTMLButtonElement>('[data-open-previous]')!.click();
-		await settle();
-		expect(window.localStorage.getItem('settingsPrevious')).toBe('true');
-		expect(window.localStorage.getItem('settingsHub')).toBeNull();
-		expect(container.querySelector('[data-open-previous]')).toBeNull();
-		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
-		expect(window.document.activeElement).toBe(container.querySelector('[role="region"][aria-label="以前の設定画面"]'));
+	test.each(['/settings', '/settings/deck', '/settings/look/theme'])('昔の選択が端末に残っていても %s は新しい画面', async path => {
+		window.localStorage.setItem('settingsPrevious', 'true');
+		const container = await mount(path);
+		expect(container.querySelector('[data-settings-hub]')).not.toBeNull();
+		expect(container.querySelector('[data-open-legacy]')).toBeNull();
+		expect(switchButton(container)).toBeUndefined();
+	});
 
-		// 管理者でない人にも出る
+	test.each(['/old/settings', '/old/settings/profile?tab=edit#icon'])('%s は以前の画面で開き、戻ると通常の設定になる', async path => {
+		const container = await mount(path);
+		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
+		expect(state.hubLoaded).toBe(false);
 		await press(switchButton(container)!);
+		expect(routers[0].path).toBe('/settings');
 		expect(window.localStorage.getItem('settingsPrevious')).toBeNull();
-		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
-		expect(window.document.activeElement).toBe(container.querySelector('[role="region"][aria-label="設定"]'));
-	});
-
-	test('以前の画面を選んだ端末でも、新しい道筋は新しい画面で開き、トップに戻ると以前の画面', async () => {
-		window.localStorage.setItem('settingsPrevious', 'true');
-		const container = await mount('/settings/look/theme');
-		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
+		expect(container.querySelector('[data-settings-hub]')).not.toBeNull();
+		await go('/old/settings');
+		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
 		await go('/settings');
-		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
-		await go('/settings/look/text');
-		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
-		// 設定の外へ移っても描き直さない（隠れている画面）
-		await go('/timeline');
-		expect(container.querySelector('[data-open-previous]')).not.toBeNull();
+		expect(container.querySelector('[data-settings-hub]')).not.toBeNull();
 	});
 
-	test('以前の画面を選んだ端末で、まだ移していない道筋は以前の画面', async () => {
-		window.localStorage.setItem('settingsPrevious', 'true');
-		const container = await mount('/settings/deck');
-		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
+	test('旧画面内のリンクとクリック先は /old を維持し、設定外のリンクには付けない', async () => {
+		const container = await mount('/old/settings');
+		const links = container.querySelectorAll('a');
+		expect(links[0].getAttribute('href')).toBe('/old/settings/profile?tab=edit#icon');
+		expect(links[1].getAttribute('href')).toBe('/hatask');
+		await new Promise(resolve => window.setTimeout(resolve, 3));
+		links[0].click();
+		expect(state.push).toHaveBeenCalledWith('/old/settings/profile?tab=edit#icon', null);
 	});
 
 	test('書きかけを捨てないと答えたら、切り替えない', async () => {
-		window.localStorage.setItem('settingsPrevious', 'true');
 		state.confirm.mockResolvedValue(false);
-		const container = await mount();
+		const container = await mount('/old/settings');
 		await press(switchButton(container)!);
 		expect(state.confirm).toHaveBeenCalledTimes(1);
-		expect(window.localStorage.getItem('settingsPrevious')).toBe('true');
+		expect(routers[0].path).toBe('/old/settings');
 		expect(container.querySelector('[data-open-legacy]')).not.toBeNull();
 		expect(state.hubLoaded).toBe(false);
 	});

@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<!-- 板を開いている間は、後ろの物に触れない。知らせ（SetToast）は、切り替えのあとに使うので残す -->
 		<main ref="mainEl" :class="[$style.main, reloadNeeded && $style.reloading]" :inert="searchOpen || help != null">
 			<HubPage v-if="category != null && page != null" :key="category.id" :category="category" :page="page" :panel="panel" :theme="lookView.look()" :viewedUi="viewedUi" :viewedTab="viewedTab" :from="from" @go="go" @closePanel="closePanel" @viewUi="ui => { viewedUi = ui; }" @viewTab="tab => { viewedTab = tab; }"/>
-			<HubHome v-else @go="go" @select="showSetting" @openPrevious="openPrevious"/>
+			<HubHome v-else @go="go" @select="showSetting"/>
 			<div role="status" :class="$style.reload">
 				<div v-if="reloadNeeded" :class="$style.reloadPill">
 					<button type="button" class="_button" :class="$style.reloadButton" @click="reload">
@@ -81,10 +81,6 @@ import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
 import { shouldSuggestReload } from '@/utility/reload-suggest.js';
 import { unisonReload } from '@/utility/unison-reload.js';
-
-const emit = defineEmits<{
-	openPrevious: [];
-}>();
 
 // ウィンドウとデッキの列では、その中のルーターが渡される。mainRouter を直接使わない
 const router = useRouter();
@@ -256,11 +252,7 @@ function exit(): void {
 	router.pushByPath('/', 'forcePage');
 }
 
-const { confirmLeave } = useStagedLeave(router, changer.applyStaged);
-
-async function openPrevious(): Promise<void> {
-	if (await confirmLeave()) emit('openPrevious');
-}
+useStagedLeave(router, changer.applyStaged);
 
 /** 保存に失敗したら、知らせを見せるために残る */
 async function reload(): Promise<void> {

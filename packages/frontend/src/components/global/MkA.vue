@@ -4,10 +4,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<a v-if="noteClick" ref="el" :href="to" :class="active ? activeClass : null" @click.prevent.stop="nav" @contextmenu.prevent.stop="onContextmenu">
+<a v-if="noteClick" ref="el" :href="destination" :class="active ? activeClass : null" @click.prevent.stop="nav" @contextmenu.prevent.stop="onContextmenu">
 	<slot></slot>
 </a>
-<a v-else ref="el" :href="to" :class="active ? activeClass : null" @click.prevent="nav" @contextmenu.prevent.stop="onContextmenu">
+<a v-else ref="el" :href="destination" :class="active ? activeClass : null" @click.prevent="nav" @contextmenu.prevent.stop="onContextmenu">
 	<slot></slot>
 </a>
 </template>
@@ -44,10 +44,13 @@ const el = useTemplateRef('el');
 defineExpose({ $el: el });
 
 const router = useRouter();
+// 旗鯖fork: 設定画面内のリンクは、表示先とクリック・コピー先を一致させる。
+const settingsLink = inject<((path: string) => string) | null>('settingsLinkDestination', null);
+const destination = computed(() => settingsLink?.(props.to) ?? props.to);
 
 const active = computed(() => {
 	if (props.activeClass == null) return false;
-	const resolved = router.resolve(props.to);
+	const resolved = router.resolve(destination.value);
 	if (resolved == null) return false;
 	if (resolved.route.path === router.currentRoute.value.path) return true;
 	if (resolved.route.name == null) return false;
@@ -58,7 +61,7 @@ const active = computed(() => {
 function onContextmenu(ev) {
 	const selection = window.getSelection();
 	if (selection && selection.toString() !== '') return;
-	const targetTo = props.to;
+	const targetTo = destination.value;
 	os.contextMenu([{
 		type: 'label',
 		text: targetTo,
@@ -90,7 +93,7 @@ function onContextmenu(ev) {
 }
 
 function openWindow() {
-	os.pageWindow(props.to);
+	os.pageWindow(destination.value);
 }
 
 function nav(ev: MouseEvent) {
@@ -102,7 +105,7 @@ function nav(ev: MouseEvent) {
 	ev.preventDefault();
 
 	if (behavior.value === 'browser') {
-		window.location.href = props.to;
+		window.location.href = destination.value;
 		return;
 	}
 
@@ -114,6 +117,6 @@ function nav(ev: MouseEvent) {
 		return openWindow();
 	}
 
-	router.pushByPath(props.to, ev.ctrlKey ? 'forcePage' : null);
+	router.pushByPath(destination.value, ev.ctrlKey ? 'forcePage' : null);
 }
 </script>

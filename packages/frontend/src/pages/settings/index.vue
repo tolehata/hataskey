@@ -250,7 +250,7 @@ onMounted(() => {
 	narrow.value = el.value.offsetWidth < NARROW_THRESHOLD;
 
 	if (!narrow.value && currentPage.value?.route.name == null) {
-		router.replace('/settings/profile');
+		router.replaceByPath('/old/settings/profile');
 	}
 });
 
@@ -260,7 +260,7 @@ onActivated(() => {
 	narrow.value = el.value.offsetWidth < NARROW_THRESHOLD;
 
 	if (!narrow.value && currentPage.value?.route.name == null) {
-		router.replace('/settings/profile');
+		router.replaceByPath('/old/settings/profile');
 	}
 });
 
@@ -269,8 +269,8 @@ onUnmounted(() => {
 });
 
 watch(router.currentRef, (to) => {
-	if (to.route.name === 'settings' && to.child?.route.name == null && !narrow.value) {
-		router.replace('/settings/profile');
+	if (to.route.name === 'old-settings' && to.child?.route.name == null && !narrow.value) {
+		router.replaceByPath('/old/settings/profile');
 	}
 });
 

@@ -25,7 +25,7 @@
 						<button v-for="item in destructiveItems" :key="item.id" type="button" :data-settings-search-id="item.searchId" data-settings-search-destructive="true" @click="runShellAction(item.id)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button>
 					</div>
 					<button type="button" :class="$style.legacyMenu" @click="requestOpenLegacy"><i class="ti ti-history" aria-hidden="true"></i>{{ copy.legacySettings }}</button>
-					<!-- 旗鯖fork: 開発中の新しい設定画面への入口。管理者にだけ出る -->
+					<!-- 旗鯖fork: 通常の設定画面へ戻る -->
 					<SettingsHubSwitch :class="$style.legacyMenu" :confirm="confirmLeaveForHub"/>
 				</footer>
 			</aside>
@@ -130,6 +130,7 @@ import { prefer } from '@/preferences.js';
 import { signout, signoutAll } from '@/signout.js';
 import { definePage, provideReactiveMetadata } from '@/page.js';
 import { useChatHeader } from '@/ui/chat/route-header.js';
+import { settingsContentPath, settingsNavigationPath } from '@/utility/open-app-settings.js';
 import { mainRouter, useRouter } from '@/router.js';
 
 type SettingsActivation = NonNullable<SettingsSearchNavigationTargetV2['activation']>;
@@ -221,7 +222,7 @@ const navigationNoticeKey = ref('');
 const navigationNoticeZIndex = ref(0);
 const motionEnabled = computed(() => prefer.r.animation?.value !== false && !prefersReducedMotion.value);
 const currentFullPath = computed(() => {
-	return router.currentRef.value == null ? '' : router.getCurrentFullPath();
+	return router.currentRef.value == null ? '' : settingsContentPath(router.getCurrentFullPath());
 });
 const currentPath = computed(() => currentFullPath.value.replace(/[?#].*$/u, ''));
 const isServiceConnectionSurfaceActive = computed(() => currentPath.value === '/settings/connect');
@@ -332,7 +333,7 @@ function legacyHashFromPath(fullPath: string) {
 }
 
 function isHataCustomPath(fullPath: string) {
-	return pathWithoutQueryOrHash(fullPath) === '/settings/hata-custom';
+	return pathWithoutQueryOrHash(settingsContentPath(fullPath)) === '/settings/hata-custom';
 }
 
 // A direct, hashless legacy URL is now the compatible entry point for the
@@ -822,7 +823,8 @@ const settingsSurfaceLeaveGuard = createSettingsSurfaceLeaveGuard({
 	requestDiscard: requestSurfaceDiscard,
 });
 
-function pushShellRoute(fullPath: string, flag?: RouterFlag) {
+function pushShellRoute(target: string, flag?: RouterFlag) {
+	const fullPath = settingsNavigationPath(router.getCurrentFullPath(), target);
 	// Shell actions ask requestDiscard before arriving here. Let the global
 	// guard know this one retry is already approved, without bypassing an
 	// upstream Nirax hook such as the deck/page-window handler.
@@ -876,7 +878,7 @@ function navigationPathForTarget(target: SettingsSearchNavigationTargetV2, focus
 function activeNavigationTargetMatchesCurrentPath() {
 	const target = activeNavigationTarget.value;
 	if (target == null || target.route !== currentPath.value) return target == null;
-	return navigationPathForTarget(target, focusTargetForNavigation(target)) === router.getCurrentFullPath();
+	return navigationPathForTarget(target, focusTargetForNavigation(target)) === settingsContentPath(router.getCurrentFullPath());
 }
 
 async function scheduleNavigationTargetActivation(target: SettingsSearchNavigationTargetV2, revision: number, opener: HTMLElement | null): Promise<boolean> {
@@ -1078,7 +1080,7 @@ const routeRelatedItems = computed<SettingsRelatedLink[]>(() => {
 			const relatedDestination = related.route === '/settings/preferences' ? destinationForSearchDescriptor(related) : null;
 			if (related.route !== '/settings/preferences' && related.route === currentPath.value) continue;
 			if (related.route === '/settings/preferences' && relatedDestination != null && relatedDestination === activePreferenceDestinationId.value) continue;
-			if (navigationPathForTarget(relatedTarget, focusTargetForNavigation(relatedTarget)) === router.getCurrentFullPath()) continue;
+			if (navigationPathForTarget(relatedTarget, focusTargetForNavigation(relatedTarget)) === settingsContentPath(router.getCurrentFullPath())) continue;
 			items.push({
 				stableId: related.stableId,
 				route: related.route,
@@ -1497,7 +1499,7 @@ async function goSettingsTop() {
 
 /** 旗鯖fork: いま設定の中にいるか。⚠️下位ルートも含める。 */
 function isSettingsFullPath(fullPath: string) {
-	const path = fullPath.split('?')[0].split('#')[0];
+	const path = settingsContentPath(fullPath).split('?')[0].split('#')[0];
 	return path === '/settings' || path.startsWith('/settings/');
 }
 

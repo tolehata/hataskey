@@ -37,6 +37,24 @@ const { parseHubPath } = await import('@/pages/settings-hub/hub-route.js');
 const { pageOf, settingCategories, settingDefs } = await import('./catalog.js');
 const { ROUTE_DEF } = await import('@/router.definition.js');
 
+test('以前の設定の入口と子ページもログインを必要とし、通常のリンクの変換には含めない', async () => {
+	const { Nirax } = await import('@/lib/nirax.js');
+	const router = new Nirax(ROUTE_DEF, '/old/settings', true, { render: () => null });
+	for (const path of ['/old/settings', '/old/settings/profile?tab=edit#icon']) {
+		const resolved = router.resolve(path);
+		expect(resolved?.route.path).toBe('/old/settings');
+		expect(resolved?.route.loginRequired).toBe(true);
+		expect(legacyHubPath(path)).toBeNull();
+	}
+	expect(router.resolve('/old/settings/profile')?.child?.route.name).toBe('profile');
+	expect(router.resolve('/settings/profile')?.route.path).toBe('/settings');
+	router.pushByPath('/old/settings/concrnt');
+	expect(router.getCurrentFullPath()).toBe('/old/settings/external-account?service=concrnt');
+	expect(router.current.child?.props.get('service')).toBe('concrnt');
+	router.pushByPath('/settings/concrnt');
+	expect(router.getCurrentFullPath()).toBe('/settings/external-account?service=concrnt');
+});
+
 /** 行き先が新しい画面で読めて、示す項目・開く項目がある */
 function expectReadable(target: string): void {
 	const place = parseHubPath(target);

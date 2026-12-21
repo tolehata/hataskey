@@ -63147,10 +63147,6 @@ export interface Locale extends ILocale {
                  */
                 "openNew": string;
                 /**
-                 * 以前の設定画面
-                 */
-                "openPrevious": string;
-                /**
                  * メールアドレスの設定が完了していません
                  */
                 "emailMissing": string;

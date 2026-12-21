@@ -80,6 +80,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
+import { settingsNavigationPath } from '@/utility/open-app-settings.js'; // 旗鯖fork: 旧設定内では /old を維持する
 
 const router = useRouter();
 
@@ -135,7 +136,7 @@ async function del(): Promise<void> {
 		webhookId: props.webhookId,
 	});
 
-	router.push('/settings/connect');
+	router.pushByPath(settingsNavigationPath(router.getCurrentFullPath(), '/settings/connect'));
 }
 
 async function test(type: Misskey.entities.UserWebhook['on'][number]): Promise<void> {

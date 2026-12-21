@@ -37,6 +37,7 @@ import { instance } from '@/instance.js';
 import { definePage } from '@/page.js';
 import { prefer } from '@/preferences.js';
 import { useRouter } from '@/router.js';
+import { settingsContentPath } from '@/utility/open-app-settings.js'; // 旗鯖fork: /old からの表示にも対応
 import { i18n } from '@/i18n.js';
 import { instanceName } from '@@/js/config.js';
 
@@ -157,7 +158,7 @@ onActivated(() => {
 // 指定のタブを開いたままなら section は変わらず、進めている手順は残る。
 const router = useRouter();
 router.useListener('same', () => {
-	if (left || router.getCurrentFullPath().split(/[?#]/u, 1)[0] !== '/settings/external-account') return;
+	if (left || settingsContentPath(router.getCurrentFullPath()).split(/[?#]/u, 1)[0] !== '/settings/external-account') return;
 	showRequested(prefersSmooth());
 });
 
