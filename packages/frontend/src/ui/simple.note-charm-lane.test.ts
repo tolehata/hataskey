@@ -92,7 +92,8 @@ beforeAll(async () => {
 	backgroundRender = new Function('Vue', backgroundTemplate.code)(Vue);
 	const surfaceRules: string[] = [];
 	parseCss(result.code).walkRules(rule => {
-		if (rule.selector.includes('[data-shared-glass]')) surfaceRules.push(rule.toString());
+		if (rule.selector.includes('[data-shared-glass]') ||
+			(rule.selector.includes('[data-bambu=') && rule.selector.includes(`.${classes.sidebar}`))) surfaceRules.push(rule.toString());
 	});
 	expect(surfaceRules.length).toBeGreaterThan(0);
 	backgroundCss = surfaceRules.join('\n');
@@ -193,6 +194,22 @@ test.each(['desktop', 'glass', 'glassUi', 'noBanner', 'page', 'deck', 'bannerUrl
 	if (key === 'noBanner' || key === 'glassUi' || key === 'page' || key === 'deck') {
 		expect(host.querySelector(`.${classes.sidebarBanner} img`)).not.toBeNull();
 		expect(host.querySelector(`.${classes.desktopWidgetsBanner} img`)).not.toBeNull();
+	}
+});
+
+test('Bambu keeps the sky continuous across the side panes even on routed pages', async () => {
+	const { state, host } = mountBackground();
+	state.theme = 'night';
+	state.page = true;
+	state.app = 'settings';
+	await Vue.nextTick();
+	expect(host.firstElementChild!.hasAttribute('data-shared-glass')).toBe(false);
+	expect(host.querySelectorAll('[data-bambu-sky]')).toHaveLength(1);
+	for (const selector of ['nav', 'aside']) {
+		const style = window.getComputedStyle(host.querySelector(selector)!);
+		expect(style.backgroundColor).toBe('transparent');
+		expect(style.borderColor).toBe('transparent');
+		expect(style.getPropertyValue('backdrop-filter')).not.toContain('blur(');
 	}
 });
 

@@ -2995,7 +2995,9 @@ onUnmounted(() => {
     isolation:isolate;
 }
 .root[data-shared-glass] .sidebar,
-.root[data-shared-glass] .desktopWidgets {
+.root[data-shared-glass] .desktopWidgets,
+.root[data-bambu='glass'] .sidebar,
+.root[data-bambu='glass'] .desktopWidgets {
     background:transparent;
     border-color:transparent;
 }
@@ -3013,7 +3015,12 @@ onUnmounted(() => {
 
 // 本文は MkStreamingNotesTimeline のガラス面だけを使う。重ねぼかしはしない。
 .root[data-bambu='glass'] {
-	.sidebar, .desktopWidgets, .topNav {
+	// 両端の文字の下だけ、共通の空を緩やかに薄める。列ごとの塗りやぼかしで竹を切らない。
+	&.desktopLayout .bambuSky, &[data-hata-foldable='true'] .bambuSky {
+		mask-image: linear-gradient(to right, #0009, #000 28% 68%, #0009);
+	}
+
+	.topNav {
 		background: linear-gradient(152deg, #ffffff1c, transparent 43%, #ffd6aa0d),
 			color-mix(in srgb, var(--MI_THEME-panel) 64%, transparent);
 		box-shadow: inset 0 1px #ffffff38, inset 0 -1px #ffc89612;
@@ -3034,6 +3041,10 @@ onUnmounted(() => {
 		--bambu-hover: color-mix(in srgb, var(--MI_THEME-accent) 14%, transparent);
 		--bambu-toolbar: color-mix(in srgb, var(--MI_THEME-panel) 74%, transparent);
 		--bambu-blur: var(--MI-blur, blur(18px) saturate(1.3));
+
+		&.desktopLayout .pageContainer, &[data-hata-foldable='true'] .pageContainer {
+			--bambu-page-alpha: 0%;
+		}
 
 		:global([data-glass-bg="on"]) {
 			--bambu-bubble-bg: transparent;
