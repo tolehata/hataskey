@@ -4,8 +4,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, inject, nextTick } from 'vue';
+import { createApp, h, inject, nextTick, ref } from 'vue';
 import type { Locale } from '../../../../locales/index.js';
+import { useChatSettingsTools } from './chat/route-header.js';
 import { incomingThreadKey } from './chat/keys.js';
 import CodeUi from './code.vue';
 import { mainRouter } from '@/router.js';
@@ -106,7 +107,11 @@ vi.mock('@/components/global/RouterView.vue', () => ({
 	default: {
 		setup() {
 			const incoming = inject(incomingThreadKey)!;
-			return () => h('div', { id: 'page' }, [
+			const page = ref<HTMLElement | null>(null);
+			useChatSettingsTools(page);
+			return () => h('div', { ref: page, id: 'page' }, [
+				h('nav', { 'data-hub-nav-head': '' }),
+				h('div', { 'data-hub-bar': '', style: { height: '54px' } }),
 				h('button', { id: 'received', onClick: () => incoming.note({
 					id: 'n12', userId: 'other', text: '返信です', user: { username: 'riku' }, reply: { userId: 'me' },
 				} as never) }),
@@ -348,8 +353,18 @@ describe('UI Cのサイドメニューと切り替え', () => {
 		}
 	});
 	it('スマホの設定からメニューとウィジェットを開ける', async () => {
-		await mount(390);
-		mainRouter.pushByPath('/settings');
+		const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(54);
+		try {
+			await mount(390);
+			mainRouter.pushByPath('/settings');
+			await nextTick();
+			await nextTick();
+			const bar = root.querySelector('[data-hub-bar]')!;
+			expect(bar.querySelector('[data-chat-menu]')).not.toBeNull();
+			expect(bar.querySelector('[data-chat-widgets]')).not.toBeNull();
+		} finally {
+			height.mockRestore();
+		}
 		await nextTick();
 		const trigger = button(i18n.ts._hata._hatasabaUi._simple.expandMenu)!;
 		trigger.click();

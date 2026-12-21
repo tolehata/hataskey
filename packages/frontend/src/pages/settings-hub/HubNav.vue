@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 左の一覧。幅が狭くなると絵だけになり、スマホの形では出さない（ホームが代わりになる） -->
 <template>
 <nav :class="$style.root" :aria-label="i18n.ts._hata._settingsHub._frame.categories">
-	<div :class="$style.head">
+	<div :class="$style.head" data-hub-nav-head>
 		<button v-if="showExit" type="button" class="_button" :class="$style.exit" :inert="searchOpen" :aria-label="i18n.ts.goBack" :title="i18n.ts.goBack" @click="emit('exit')">
 			<i class="ti ti-arrow-left" aria-hidden="true"></i>
 		</button>

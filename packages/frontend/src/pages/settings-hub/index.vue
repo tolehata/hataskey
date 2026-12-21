@@ -77,6 +77,7 @@ import { recordRecent } from '@/settings/recent.js';
 import { flushAccount } from '@/settings/server-stores.js';
 import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
+import { useChatSettingsTools } from '@/ui/chat/route-header.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
 import { shouldSuggestReload } from '@/utility/reload-suggest.js';
@@ -87,6 +88,7 @@ const router = useRouter();
 const inWindow = inject(DI.pageWindowClose, null) != null;
 const rootEl = useTemplateRef('rootEl');
 const mainEl = useTemplateRef('mainEl');
+if (!inWindow) useChatSettingsTools(rootEl);
 
 /** この画面が見えていない */
 let away = false;
@@ -407,7 +409,7 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 }
 
 .barTitle {
-	flex: 1;
+	grid-column: 3;
 	min-width: 0;
 	overflow: hidden;
 	font-size: 16px;
@@ -518,7 +520,18 @@ definePage(() => ({ title: i18n.ts.settings, icon: 'ti ti-settings' }));
 
 @include hub.phone {
 	.bar {
-		display: flex;
+		display: grid;
+		// 戻る・検索、UI C の左右の操作に同じ幅を予約して、題を画面の中央に置く。
+		--side: 0px;
+		grid-template-columns: var(--side) 40px minmax(0, 1fr) 40px var(--side);
+		padding-top: env(safe-area-inset-top);
+
+		&:has([data-chat-menu], [data-chat-widgets]) { --side: 40px; }
+		> * { grid-row: 1; }
+		> [data-chat-menu] { grid-column: 1; }
+		> .back { grid-column: 2; }
+		> [data-hub-search] { grid-column: 4; }
+		> [data-chat-widgets] { grid-column: 5; }
 	}
 
 	.main {

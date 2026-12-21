@@ -27,11 +27,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkMascotRestoreButton priority/>
 		</header>
 		<!-- 設定には独自の見出しがある。折りたたんだペインの操作だけ残す -->
-		<div v-else-if="isSettings && (compact || collapsed || (!wide && workspace?.showWidgets))" :class="[$style.header, $style.settingsTools]">
-			<button v-if="compact || collapsed" ref="menuToggle" class="_button" type="button" :title="simple.expandMenu" :aria-label="simple.expandMenu" :aria-expanded="drawer === 'menu'" @click="toggleLeft"><PanelLeft :size="18"/></button>
-			<div :class="$style.spacer"></div>
-			<button v-if="!wide && workspace?.showWidgets" ref="widgetToggle" type="button" class="_button" :aria-label="copy.showWidgets" :title="copy.showWidgets" @click="openDrawer('widgets')"><PanelRight :size="18"/></button>
-		</div>
+		<Teleport v-else-if="isSettings && settingsTools && (compact || collapsed || (!wide && workspace?.showWidgets))" :to="settingsTools">
+			<button v-if="compact || collapsed" ref="menuToggle" class="_button" :class="$style.settingsControl" data-chat-menu type="button" :title="simple.expandMenu" :aria-label="simple.expandMenu" :aria-expanded="drawer === 'menu'" @click="toggleLeft"><PanelLeft :size="18"/></button>
+			<button v-if="!wide && workspace?.showWidgets" ref="widgetToggle" type="button" class="_button" :class="$style.settingsControl" data-chat-widgets :aria-label="copy.showWidgets" :title="copy.showWidgets" @click="openDrawer('widgets')"><PanelRight :size="18"/></button>
+		</Teleport>
 		<div v-if="layoutError && !unsaved" role="alert" :class="$style.error">
 			{{ layoutError }} <button type="button" class="_button" @click="ensureWorkspace(true)">{{ i18n.ts.retry }}</button>
 		</div>
@@ -203,7 +202,8 @@ provide(incomingThreadKey, {
 		void saveThread({ id, name: '@' + user.username, visible: true, pinned: false });
 	},
 });
-provide(chatHeaderKey, { slot: routeHeader, page: target });
+const settingsTools = shallowRef<HTMLElement | null>(null);
+provide(chatHeaderKey, { slot: routeHeader, page: target, settingsTools });
 provide(DI.router, mainRouter);
 provideMetadataReceiver(get => {
 	if (!onHome.value) pageMetadata.value = get();
@@ -465,7 +465,17 @@ onBeforeUnmount(() => {
 	> h1 { margin: 0 3px; font-size: 17px; font-weight: 650; }
 	.brand { font: 400 19px 'Righteous', system-ui, sans-serif; }
 }
-.settingsTools { height: 40px; padding-inline: 8px; }
+.settingsControl {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	flex: none;
+	border-radius: 50%;
+	color: var(--hl-text);
+	&:hover { background: var(--hl-panel2); }
+	&[data-chat-menu] { order: -1; }
+}
 .routeHeader {
 	display: none;
 	min-width: 0;
