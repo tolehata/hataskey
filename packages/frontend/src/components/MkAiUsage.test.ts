@@ -18,14 +18,15 @@ vi.mock('@/i18n.js', async () => {
 vi.mock('@/preferences.js', () => ({ prefer: { s: { hideAvatarsInNote: true } } }));
 vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 vi.mock('@/components/MkCwButton.vue', () => ({ default: () => null }));
+const align = vi.hoisted(() => vi.fn());
 vi.mock('@/components/MkModal.vue', () => ({ default: {
 	props: { disableBgBlur: Boolean, transparentBg: Boolean },
 	emits: ['click', 'closed', 'esc'],
 	setup(props: { disableBgBlur: boolean; transparentBg: boolean }, { slots, expose, emit }: SetupContext) {
 		expect(props.disableBgBlur).toBe(true);
 		expect(props.transparentBg).toBe(true);
-		expose({ close: () => emit('closed') });
-		return () => h('div', slots.default?.());
+		expose({ align, close: () => emit('closed') });
+		return () => h('div', slots.default?.({ type: 'popup', maxHeight: 210 }));
 	},
 } }));
 vi.mock('@/components/MkSwitch.vue', () => ({ default: (props: { modelValue: boolean }, { slots, emit }: SetupContext) =>
@@ -57,6 +58,14 @@ test('⟨AI⟩から本文と画像を設定し、内外のプレビューとマ
 			await nextTick();
 		};
 		await click('⟨AI⟩');
+		const panel = window.document.querySelector<HTMLElement>('[role=dialog]')!;
+		expect(panel.style.maxHeight).toContain('210px');
+		align.mockClear();
+		window.dispatchEvent(new Event('resize'));
+		field.dispatchEvent(new Event('scroll'));
+		expect(align).toHaveBeenCalledOnce();
+		host.dispatchEvent(new Event('scroll'));
+		expect(align).toHaveBeenCalledTimes(2);
 		await click('一部');
 		await click('すべて', 1);
 		await click('カーソル位置');
@@ -72,6 +81,11 @@ test('⟨AI⟩から本文と画像を設定し、内外のプレビューとマ
 		localOnly.value = true;
 		await nextTick();
 		expect(host.textContent).not.toContain('連合先');
+		panel.querySelector('header button')!.dispatchEvent(new MouseEvent('click'));
+		await nextTick();
+		align.mockClear();
+		window.dispatchEvent(new Event('resize'));
+		expect(align).not.toHaveBeenCalled();
 	} finally {
 		app.unmount();
 		host.remove();

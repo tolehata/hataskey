@@ -2,8 +2,8 @@
 <template>
 <button ref="anchor" type="button" class="_button" :class="[$style.trigger, { [$style.on]: active }]" :title="t.title" :aria-label="t.title" aria-haspopup="dialog" :aria-expanded="open" @click="open = true">⟨AI⟩</button>
 <Teleport to="body">
-	<MkModal v-if="open" ref="modal" :anchorElement="anchor" :transparentBg="true" :disableBgBlur="true" motionPreset="postform" zPriority="high" @click="modal?.close()" @esc="modal?.close()" @closed="open = false">
-		<div class="_popup _gaps_s" :class="$style.panel" role="dialog" :aria-label="t.title">
+	<MkModal v-if="open" ref="modal" v-slot="{ maxHeight, type }" :anchorElement="anchor" :anchor="{ x: 'center', y: 'auto' }" :transparentBg="true" :disableBgBlur="true" motionPreset="postform" zPriority="high" @click="modal?.close()" @esc="modal?.close()" @closed="open = false">
+		<div class="_popup _gaps_s" :class="$style.panel" :style="{ maxHeight: maxHeight == null ? undefined : `min(75dvh, ${maxHeight}px)`, marginInline: type === 'drawer' ? 'auto' : undefined }" role="dialog" :aria-label="t.title">
 			<header :class="$style.row"><strong>{{ t.title }}</strong><button type="button" class="_button" :class="$style.done" @click="modal?.close()">{{ i18n.ts.done }}</button></header>
 			<div v-for="row in rows" :key="row.id" :class="$style.row">
 				<span>{{ row.label }}</span>
@@ -27,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import { i18n } from '@/i18n.js';
 import MkSwitch from '@/components/MkSwitch.vue';
@@ -46,6 +46,23 @@ const t = i18n.ts._aiUsage;
 const anchor = useTemplateRef<HTMLButtonElement>('anchor');
 const modal = useTemplateRef<InstanceType<typeof MkModal>>('modal');
 const open = ref(false);
+// UI V ではプレビューが伸びると、下端に固定された投稿欄のボタンも移動する。
+watch(open, (shown, _, onCleanup) => {
+	if (!shown || !anchor.value) return;
+	const align = () => modal.value?.align();
+	const observer = new ResizeObserver(align);
+	observer.observe(anchor.value);
+	const form = anchor.value.closest('[data-htk-weather-postform]');
+	if (form) observer.observe(form);
+	window.addEventListener('resize', align);
+	window.addEventListener('scroll', align, true);
+	onCleanup(() => {
+		observer.disconnect();
+		window.removeEventListener('resize', align);
+		window.removeEventListener('scroll', align, true);
+	});
+}, { flush: 'post' });
+
 const scopes = ['none', 'partial', 'full'] as const;
 const positions = ['start', 'end', 'cursor'] as const;
 const active = computed(() => activeAiUsage(usage.value, props.text, props.files));

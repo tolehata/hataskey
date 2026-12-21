@@ -262,6 +262,20 @@ describe('MkModal popup viewport top exclusion', () => {
 		await settle();
 		expect(parseFloat(content.style.top) + originTop - documentOffset).toBe(360);
 		expect(Number(button.dataset.popupHeight)).toBe(560 - inset - 16);
+
+		// AI メニューは、下にも収まるときでも入力欄側より広い上を選ぶ。
+		anchorY.value = 'auto';
+		anchorTop = 340;
+		await settle();
+		modal.value!.align();
+		await settle();
+		expect(parseFloat(content.style.top) + originTop - documentOffset).toBe(140);
+		expect(Number(button.dataset.popupHeight)).toBe(340 - inset - 16);
+		anchorTop = 80;
+		modal.value!.align();
+		await settle();
+		expect(parseFloat(content.style.top) + originTop - documentOffset).toBe(100);
+		expect(Number(button.dataset.popupHeight)).toBe(600 - 100 - 16);
 		modal.value!.close();
 		await settle();
 		expect(anchor.style.pointerEvents).toBe('auto');

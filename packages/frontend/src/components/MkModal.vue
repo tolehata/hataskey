@@ -244,11 +244,20 @@ const align = () => {
 		top = (y - (height / 2));
 	} else if (props.anchor.y === 'top') {
 		// TODO
+	} else if (props.anchor.y === 'auto') {
+		// 内容が開閉しても上下を往復しないよう、ボタンの上下で広い方に置く。
+		const above = anchorTop - topInset - MARGIN;
+		const below = viewportBottom - anchorTop - anchorRect.height - MARGIN;
+		maxHeight.value = Math.max(0, above, below);
+		top = above > below ? y - height : y + anchorRect.height;
 	} else if (props.anchor.y === 'bottom') {
 		top = y + props.anchorElement.offsetHeight;
 	}
 
-	if (fixed.value) {
+	if (props.anchor.y === 'auto') {
+		const scrollLeft = fixed.value ? 0 : window.scrollX;
+		left = scrollLeft + Math.max(0, Math.min(anchorRect.left + (anchorRect.width - width) / 2, window.document.documentElement.clientWidth - width));
+	} else if (fixed.value) {
 		// 画面から横にはみ出る場合
 		if (left + width > (window.innerWidth - SCROLLBAR_THICKNESS)) {
 			left = (window.innerWidth - SCROLLBAR_THICKNESS) - width;
@@ -385,6 +394,7 @@ onUnmounted(() => {
 });
 
 defineExpose({
+	align,
 	close,
 });
 </script>
