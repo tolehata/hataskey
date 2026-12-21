@@ -1,8 +1,8 @@
 {
 	"name": "hataskey-hata",
-	"version": "2026.11.0-hata.14.1",
-	"basedMisskeyVersion": "2026.11.0",
-	"codename": "2026.11",
+	"version": "2026.12.0-hata.14.2-Bambu",
+	"basedMisskeyVersion": "2026.12.0",
+	"codename": "2026.12",
 	"repository": {
 		"type": "git",
 		"url": "https://home.tolehata.net/changelog"

@@ -11,7 +11,7 @@ type Handler = (request: { headers: Record<string, string> }, reply: unknown) =>
 function serve() {
 	const chart = { getChart: async () => ({ local: { total: [1] } }) };
 	const service = new NodeinfoServerService(
-		{ url: 'https://flag.test', version: '2026.11.0-hata.14.1', basedMisskeyVersion: '2026.11.0' } as never,
+		{ url: 'https://flag.test', version: '2026.12.0-hata.14.2-Bambu', basedMisskeyVersion: '2026.12.0' } as never,
 		{ fetch: async () => ({ username: 'proxy' }) } as never,
 		{ fetch: async () => ({ policies: {}, repositoryUrl: 'https://github.com/tolehata/hataskey', langs: [] }) } as never,
 		chart as never,
@@ -30,6 +30,6 @@ describe('nodeinfo', () => {
 		['/nodeinfo/2.1', 'JoinMisskey/1.0'],
 	])('%s names the software Hataskey for %s', async (path, userAgent) => {
 		const body = await serve()(path, userAgent);
-		expect(body.software).toMatchObject({ name: 'hataskey', version: '2026.11.0-hata.14.1' });
+		expect(body.software).toMatchObject({ name: 'hataskey', version: '2026.12.0-hata.14.2-Bambu' });
 	});
 });
