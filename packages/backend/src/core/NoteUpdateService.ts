@@ -4,16 +4,14 @@
  */
 
 import { setImmediate } from 'node:timers/promises';
-import util from 'util';
-import { In, DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import * as mfm from 'mfm-js';
-import type { IMentionedRemoteUsers } from '@/models/Note.js';
 import { MiNote } from '@/models/Note.js';
 import { MiEvent } from '@/models/Event.js';
 import type { IEvent } from '@/models/Event.js';
 import type { NotesRepository, UsersRepository } from '@/models/_.js';
-import type { MiUser, MiLocalUser, MiRemoteUser } from '@/models/User.js';
+import type { MiUser } from '@/models/User.js';
 import { RelayService } from '@/core/RelayService.js';
 import { DI } from '@/di-symbols.js';
 import ActiveUsersChart from '@/core/chart/charts/active-users.js';
@@ -22,6 +20,7 @@ import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { QueueService } from '@/core/QueueService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
+import { deliverNoteActivity } from '@/core/activitypub/note-delivery.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
 import { bindThis } from '@/decorators.js';
 import { DB_MAX_NOTE_TEXT_LENGTH } from '@/const.js';
@@ -264,7 +263,7 @@ export class NoteUpdateService implements OnApplicationShutdown {
 
 			return await this.notesRepository.findOneBy({ id: note.id });
 		} catch (e) {
-			console.error(e);
+			logger.error('Failed to update a note');
 
 			throw e;
 		}
@@ -314,63 +313,16 @@ export class NoteUpdateService implements OnApplicationShutdown {
 
 			//#region AP deliver
 			if (this.userEntityService.isLocalUser(user) && !note.localOnly) {
-				await (async () => {
-					// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-					// @ts-expect-error
-					const noteActivity = await this.renderNoteActivity(note, user);
-
-					await this.deliverToConcerned(user, note, noteActivity);
-				})();
+				await deliverNoteActivity(note, user, {
+					users: this.usersRepository, entities: this.userEntityService,
+					manager: this.apDeliverManagerService, relay: this.relayService, renderer: this.apRendererService,
+				});
 			}
 			//#endregion
 		}
 
 		// Register to search database
 		this.reIndex(note);
-	}
-
-	@bindThis
-	private async renderNoteActivity(note: MiNote, user: MiUser) {
-		const content = this.apRendererService.renderUpdate(await this.apRendererService.renderNote(note, false), user);
-
-		return this.apRendererService.addContext(content);
-	}
-
-	@bindThis
-	private async getMentionedRemoteUsers(note: MiNote) {
-		const where = [] as any[];
-
-		// mention / reply / dm
-		const uris = (JSON.parse(note.mentionedRemoteUsers) as IMentionedRemoteUsers).map(x => x.uri);
-		if (uris.length > 0) {
-			where.push(
-				{ uri: In(uris) },
-			);
-		}
-
-		// renote / quote
-		if (note.renoteUserId) {
-			where.push({
-				id: note.renoteUserId,
-			});
-		}
-
-		if (where.length === 0) return [];
-
-		return await this.usersRepository.find({
-			where,
-		}) as MiRemoteUser[];
-	}
-
-	@bindThis
-	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
-		console.log('deliverToConcerned', util.inspect(content, { depth: null }));
-		await this.apDeliverManagerService.deliverToFollowers(user, content);
-		await this.relayService.deliverToRelays(user, content);
-		const remoteUsers = await this.getMentionedRemoteUsers(note);
-		for (const remoteUser of remoteUsers) {
-			await this.apDeliverManagerService.deliverToUser(user, content, remoteUser);
-		}
 	}
 
 	@bindThis

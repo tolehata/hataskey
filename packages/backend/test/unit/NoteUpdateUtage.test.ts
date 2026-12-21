@@ -47,7 +47,8 @@ describe('宴の編集判定と保存の原子性', () => {
 			const backup = { ...saved };
 			try { await fn(manager); } catch (error) { saved = backup; throw error; }
 		} };
-		const deliverManager = { deliverToFollowers: vi.fn().mockResolvedValue(undefined) };
+		const dm = { addFollowersRecipe: vi.fn(), execute: vi.fn().mockResolvedValue(undefined) };
+		const deliverManager = { createDeliverManager: vi.fn(() => dm) };
 		const relayService = { deliverToRelays: vi.fn().mockResolvedValue(undefined) };
 		const apRendererService = {
 			renderNote: vi.fn().mockResolvedValue({ type: 'Note', id: 'https://local.example/notes/note-a' }),
@@ -77,7 +78,7 @@ describe('宴の編集判定と保存の原子性', () => {
 		if (utageFails) {
 			await expect(sut.update(user, { text, cw: null }, original)).rejects.toThrow(utageError);
 			expect(saved.text).toBe(original.text);
-			expect(deliverManager.deliverToFollowers).not.toHaveBeenCalled();
+			expect(deliverManager.createDeliverManager).not.toHaveBeenCalled();
 			expect(utageService.afterCommit).not.toHaveBeenCalled();
 			return;
 		}
@@ -89,7 +90,9 @@ describe('宴の編集判定と保存の原子性', () => {
 		expect(utageService.afterCommit).toHaveBeenCalledWith([{ id: 'session' }]);
 		expect(noteHistoryService.recordHistory).toHaveBeenCalledTimes(1);
 		expect(apRendererService.renderNote).toHaveBeenCalledWith(expect.objectContaining({ text, cw: null }), false);
-		expect(deliverManager.deliverToFollowers).toHaveBeenCalledWith(user, apRendererService.renderUpdate.mock.results[0].value);
+		expect(deliverManager.createDeliverManager).toHaveBeenCalledWith(user, apRendererService.renderUpdate.mock.results[0].value);
+		expect(dm.addFollowersRecipe).toHaveBeenCalledOnce();
+		expect(dm.execute).toHaveBeenCalledOnce();
 		expect(globalEventService.publishNoteStream).toHaveBeenCalledWith(
 			expect.objectContaining({ id: original.id }), 'updated', expect.objectContaining({ text, cw: null }),
 		);

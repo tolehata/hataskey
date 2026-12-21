@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import httpSignature from '@peertube/http-signature';
+import type { ApDbResolverService } from '@/core/activitypub/ApDbResolverService.js';
+import { permitsNoteHost } from '@/core/activitypub/note-delivery.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { InstancesRepository, MiMeta } from '@/models/_.js';
@@ -45,37 +48,41 @@ export class ActivityPubAccessControlService {
 
 		private utilityService: UtilityService,
 		private loggerService: LoggerService,
+		@Inject('ApDbResolverService')
+		private apDbResolverService: ApDbResolverService,
 	) {
 		this.logger = this.loggerService.getLogger('ap-access-control');
 	}
 
 	@bindThis
 	public async checkNoteAccess(note: MiNote, request: FastifyRequest): Promise<boolean> {
-		if (note.deliveryTargets == null || !Array.isArray(note.deliveryTargets.hosts)) {
-			return true;
+		if (note.deliveryTargets == null) return true;
+		// User-Agent は認証には使えない。同じ一覧に複数の限定投稿があっても署名の確認は一度だけ。
+		let host = this.signedHosts.get(request);
+		if (!host) {
+			host = this.verifiedHost(request);
+			this.signedHosts.set(request, host);
 		}
+		const remoteHost = await host;
+		return remoteHost != null && permitsNoteHost(note.deliveryTargets, remoteHost);
+	}
 
-		const remoteHost = this.extractRemoteHostFromRequest(request);
-		if (remoteHost == null) {
-			// Not a remote request
-			return true;
+	private readonly signedHosts = new WeakMap<FastifyRequest, Promise<string | null>>();
+
+	private async verifiedHost(request: FastifyRequest): Promise<string | null> {
+		const dateHeader = request.headers['x-date'] == null ? 'date' : 'x-date';
+		const date = request.headers[dateHeader];
+		if (request.headers.host !== this.config.host || typeof date !== 'string' || !Number.isFinite(Date.parse(date))) return null;
+		try {
+			const signature = httpSignature.parseRequest(request.raw, {
+				headers: ['(request-target)', 'host', dateHeader], authorizationHeaderName: 'signature',
+			});
+			const actor = await this.apDbResolverService.getAuthUserFromKeyId(signature.keyId);
+			if (actor?.user.host == null || !httpSignature.verifySignature(signature, actor.key.keyPem)) return null;
+			return actor.user.host;
+		} catch {
+			return null;
 		}
-
-		const deliveryTargets = note.deliveryTargets;
-
-		if (deliveryTargets.mode === 'include') {
-			if (!deliveryTargets.hosts.includes(remoteHost)) {
-				this.logger.info(`Access to note ${note.id} denied for ${remoteHost} (not in include list)`);
-				return false;
-			}
-		} else { // exclude
-			if (deliveryTargets.hosts.includes(remoteHost)) {
-				this.logger.info(`Access to note ${note.id} denied for ${remoteHost} (in exclude list)`);
-				return false;
-			}
-		}
-
-		return true;
 	}
 
 	/**

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
@@ -13,11 +14,39 @@ import { LoggerService } from '@/core/LoggerService.js';
 
 describe('ActivityPubAccessControlService', () => {
 	let service: ActivityPubAccessControlService;
+	const lookup = vi.fn();
 	let mockInstancesRepository: any;
 	let mockUtilityService: any;
 	let mockLoggerService: any;
 	let mockConfig: any;
 	let mockMeta: any;
+
+	test.each(['include', 'exclude'])('rejects unsigned %s reads even with a matching User-Agent', async mode => {
+		const request = { headers: { host: 'test.example.com', 'user-agent': 'Misskey/1.0 (https://allowed.example/)' } } as unknown as FastifyRequest;
+		expect(await service.checkNoteAccess({ deliveryTargets: { mode, hosts: ['allowed.example'] } } as never, request)).toBe(false);
+	});
+
+	test('uses the verified signer for both modes and checks a collection signature only once', async () => {
+		const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+		const host = 'test.example.com';
+		const date = new Date().toUTCString();
+		const url = '/notes/123';
+		const signature = sign('sha256', Buffer.from(`(request-target): get ${url}\nhost: ${host}\ndate: ${date}`), privateKey).toString('base64');
+		const headers = {
+			host, date, 'user-agent': 'Misskey/1.0 (https://other.example/)',
+			signature: `keyId="https://allowed.example/actor#main-key",algorithm="rsa-sha256",headers="(request-target) host date",signature="${signature}"`,
+		};
+		const request = { headers, raw: { method: 'GET', url, headers } } as unknown as FastifyRequest;
+		lookup.mockResolvedValue({
+			user: { host: 'allowed.example' }, key: { keyPem: publicKey.export({ format: 'pem', type: 'spki' }) },
+		});
+		const note = (mode: string, ...hosts: string[]) => ({ deliveryTargets: { mode, hosts } }) as never;
+		expect(await service.checkNoteAccess(note('include', 'allowed.example'), request)).toBe(true);
+		expect(await service.checkNoteAccess(note('include', 'other.example'), request)).toBe(false);
+		expect(await service.checkNoteAccess(note('exclude', 'allowed.example'), request)).toBe(false);
+		expect(await service.checkNoteAccess(note('exclude', 'other.example'), request)).toBe(true);
+		expect(lookup).toHaveBeenCalledOnce();
+	});
 
 	beforeEach(async () => {
 		mockInstancesRepository = {
@@ -51,6 +80,7 @@ describe('ActivityPubAccessControlService', () => {
 		const module: TestingModule = await Test.createTestingModule({
 			providers: [
 				ActivityPubAccessControlService,
+				{ provide: 'ApDbResolverService', useValue: { getAuthUserFromKeyId: lookup } },
 				{ provide: DI.config, useValue: mockConfig },
 				{ provide: DI.meta, useValue: mockMeta },
 				{ provide: DI.instancesRepository, useValue: mockInstancesRepository },

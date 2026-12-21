@@ -114,6 +114,13 @@ describe('public ActivityPub private note access', () => {
 		expect(f.reply.code).not.toHaveBeenCalled();
 	});
 
+	test.each(['featured', 'outbox'] as const)('%s observes delivery targets before rendering', async method => {
+		const f = fixture(true, false);
+		await f.service[method](f.request, f.reply);
+		expect(f.service.activityPubAccessControlService.checkNoteAccess).toHaveBeenCalledWith(f.note, f.request);
+		expect(f.renderer).not.toHaveBeenCalled();
+	});
+
 	test.each(['featured', 'outbox'] as const)('%s removes hidden references before rendering collections', async method => {
 		const f = fixture();
 		await f.service[method](f.request, f.reply);

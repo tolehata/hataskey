@@ -455,9 +455,11 @@ export class ActivityPubServerService {
 		const pinnedCandidates = (await Promise.all(pinings.map(pining =>
 			this.notesRepository.findOneByOrFail({ id: pining.noteId }))))
 			.filter(note => !note.localOnly && ['public', 'home'].includes(note.visibility));
-		const pinnedNotes = await this.noteEntityService.filterChannelVisibleNotes(pinnedCandidates, null);
+		const visible = await this.noteEntityService.filterChannelVisibleNotes(pinnedCandidates, null);
+		const allowed = await Promise.all(visible.map(note => this.activityPubAccessControlService.checkNoteAccess(note, request)));
+		const pinnedNotes = visible.filter((_, i) => allowed[i]);
 
-		const renderedNotes = await Promise.all(pinnedNotes.map(note => this.apRendererService.renderNote(note)));
+		const renderedNotes = await Promise.all(pinnedNotes.map(note => this.apRendererService.renderNote(note, false)));
 
 		const rendered = this.apRendererService.renderOrderedCollection(
 			`${this.config.url}/users/${userId}/collections/featured`,
@@ -467,7 +469,7 @@ export class ActivityPubServerService {
 			renderedNotes,
 		);
 
-		reply.header('Cache-Control', 'public, max-age=180');
+		reply.header('Cache-Control', 'private, no-store');
 		this.setResponseType(request, reply);
 		return (this.apRendererService.addContext(rendered));
 	}
@@ -557,8 +559,11 @@ export class ActivityPubServerService {
 				limit,
 				userId: user.id,
 			});
-			const notes = await this.noteEntityService.filterChannelVisibleNotes(candidates, null);
+			const visible = await this.noteEntityService.filterChannelVisibleNotes(candidates, null);
+			const allowed = await Promise.all(visible.map(note => this.activityPubAccessControlService.checkNoteAccess(note, request)));
+			const notes = visible.filter((_, i) => allowed[i]);
 
+			reply.header('Cache-Control', 'private, no-store');
 			if (sinceId) notes.reverse();
 
 			const activities = await Promise.all(notes.map(note => this.packActivity(note)));
@@ -745,7 +750,7 @@ export class ActivityPubServerService {
 				return;
 			}
 
-			reply.header('Cache-Control', 'public, max-age=180');
+			reply.header('Cache-Control', note.deliveryTargets == null ? 'public, max-age=180' : 'private, no-store');
 			this.setResponseType(request, reply);
 			return this.apRendererService.addContext(await this.apRendererService.renderNote(note, false));
 		});
@@ -775,7 +780,7 @@ export class ActivityPubServerService {
 				return;
 			}
 
-			reply.header('Cache-Control', 'public, max-age=180');
+			reply.header('Cache-Control', note.deliveryTargets == null ? 'public, max-age=180' : 'private, no-store');
 			this.setResponseType(request, reply);
 			return (this.apRendererService.addContext(await this.packActivity(note)));
 		});
@@ -993,7 +998,7 @@ export class ActivityPubServerService {
 				return;
 			}
 
-			reply.header('Cache-Control', 'public, max-age=180');
+			reply.header('Cache-Control', note.deliveryTargets == null ? 'public, max-age=180' : 'private, no-store');
 			this.setResponseType(request, reply);
 			return (this.apRendererService.addContext(await this.apRendererService.renderLike(reaction, note)));
 		});

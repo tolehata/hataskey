@@ -10,7 +10,8 @@ import * as mfm from 'mfm-js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import type { MiPartialLocalUser, MiLocalUser, MiPartialRemoteUser, MiRemoteUser, MiUser } from '@/models/User.js';
-import type { IMentionedRemoteUsers, MiNote } from '@/models/Note.js';
+import { noteAudienceIds, permitsNoteHost } from './note-delivery.js';
+import type { MiNote } from '@/models/Note.js';
 import type { MiBlocking } from '@/models/Blocking.js';
 import type { MiFollowRequest } from '@/models/FollowRequest.js';
 import type { MiRelay } from '@/models/Relay.js';
@@ -396,7 +397,8 @@ export class ApRendererService {
 					if (inReplyToNote.uri) {
 						inReplyTo = inReplyToNote.uri;
 					} else {
-						if (dive) {
+						if (dive && !inReplyToNote.localOnly && inReplyToNote.channelId == null && inReplyToNote.deliveryTargets == null
+							&& ['public', 'home'].includes(inReplyToNote.visibility)) {
 							inReplyTo = await this.renderNote(inReplyToNote, false);
 						} else {
 							inReplyTo = `${this.config.url}/notes/${inReplyToNote.id}`;
@@ -420,7 +422,10 @@ export class ApRendererService {
 
 		const attributedTo = this.userEntityService.genLocalUserUri(note.userId);
 
-		const mentions = (JSON.parse(note.mentionedRemoteUsers) as IMentionedRemoteUsers).map(x => x.uri);
+		const ids = noteAudienceIds(note);
+		const mentionedUsers = ids.length > 0 ? (await this.usersRepository.findBy({ id: In(ids) }))
+			.filter(user => user.host == null || permitsNoteHost(note.deliveryTargets, user.host)) : [];
+		const mentions = mentionedUsers.flatMap(user => user.host != null && user.uri != null ? [user.uri] : []);
 
 		let to: string[] = [];
 		let cc: string[] = [];
@@ -437,10 +442,6 @@ export class ApRendererService {
 		} else {
 			to = mentions;
 		}
-
-		const mentionedUsers = note.mentions.length > 0 ? await this.usersRepository.findBy({
-			id: In(note.mentions),
-		}) : [];
 
 		const hashtagTags = note.tags.map(tag => this.renderHashtag(tag));
 		const mentionTags = mentionedUsers.map(u => this.renderMention(u as MiLocalUser | MiRemoteUser));
