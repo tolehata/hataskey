@@ -123,10 +123,11 @@ describe('次の宴までのクールタイム', () => {
 		f.db.noteCreatedAt = new Date(+origin + elapsed);
 		return f.sut.onNoteSaved(f.manager, note({ id: `note-${elapsed}`, userId: author, ...extra }), user(author));
 	};
-	test('開始から10時間は始まらず、ちょうど10時間で始まる', async () => {
-		expect(UTAGE_COOLDOWN_MS).toBe(10 * 60 * 60 * 1000);
+	test('開始から24時間未満は始まらず、ちょうど24時間で始まる', async () => {
+		expect(UTAGE_COOLDOWN_MS).toBe(24 * 60 * 60 * 1000);
 		const f = fixture(); expect(await post(f, 0)).toHaveLength(1);
 		expect(await post(f, 1000)).toEqual([]);
+		expect(await post(f, 10 * 60 * 60 * 1000)).toEqual([]);
 		expect(await post(f, UTAGE_COOLDOWN_MS - 1)).toEqual([]);
 		// クールタイム中の投稿では延びない
 		expect(await post(f, UTAGE_COOLDOWN_MS)).toHaveLength(1);
