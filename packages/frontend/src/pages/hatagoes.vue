@@ -440,7 +440,7 @@ async function startLook(theme: HataLookTheme) {
 	lookError.value = null;
 	try {
 		await look.save(theme);
-		// 旗鯖fork(2026-12-02): この一覧にはハタキュも並ぶので、ハタキュテーマの告知は案内済みにする（「さっき見たのに」と二度手間にしない）
+		// 初回の一覧で新テーマを見たので、別途案内は出さない
 		markHatakyuLookNoticeSeen();
 	} catch { lookError.value = shellCopy.couldNotSavePlease; }
 }
@@ -1602,7 +1602,7 @@ const kyuLook = provideHataKyuLook(() => lookShell.value && !noticeThemed.value 
 });
 // 旗鯖fork(2026-12-13): 季節テーマ（クリスマス・お正月）のとき、根に data-season を付け、絵（--hs-*）を配る。ハタキュテーマと同じく、通知の画面の色・旧い見出しのときは付けない
 const season = computed(() => lookShell.value && !noticeThemed.value ? hataLookSeason(lookView.look()) : null);
-// Hatask を開いたとき（ホーム・Hatask の画面）に、ハタキュテーマが使えるようになったことを1回だけ知らせる。
+// Hatask を開いたとき（ホーム・Hatask の画面）に、ハタキュ・クリスマス・お正月を1回だけ紹介する。
 // 最初のテーマ選択（HataLookWelcome）が出ている人・テーマを読めなかった人には出さない
 // 旗鯖fork(2026-12-08): 外から見た目が差し込まれているとき（Hataskey UI V の臨時のページ）も出さない（そこでは利用者のテーマを描かない）
 const kyuNoticeReady = computed(() => shellActive.value && welcomeShell.value && lookView.own && look.ready.value && look.choice.value !== null && !lookWelcome.value);

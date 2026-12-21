@@ -28,6 +28,7 @@ vi.mock('@/os.js', async () => {
 });
 vi.mock('@/utility/misskey-api.js', () => ({
 	misskeyApi: vi.fn(async (endpoint: string, params: Record<string, unknown>) => {
+		if (params.key === 'kyuNotice') return { shownAt: '2026-12-01', choice: 'yofukashi' };
 		if (endpoint === 'i/registry/set') { fixture.writes.push(params.value); fixture.stored = params.value; return undefined; }
 		if (fixture.readFails) throw new Error('offline');
 		if (fixture.stored === undefined) throw Object.assign(new Error('missing'), { code: 'NO_SUCH_KEY' });
@@ -68,7 +69,7 @@ async function run(theme: HataLookTheme = 'night', stillOpen: () => boolean = ()
 }
 
 // 旗鯖fork(2026-12-02 利用者の指示): 以前の Hatask V3 Akatsuki の紹介と同じく、Hatask を開いたときに1回だけ出す
-describe('ハタキュテーマのお知らせ', () => {
+describe('Hatask の新テーマのお知らせ', () => {
 	test('まだ見ていない人には、出す前に印を残して1回だけ出す', async () => {
 		const { apply } = await run('night');
 		expect(fixture.popupEvents).toHaveLength(1);
@@ -101,8 +102,15 @@ describe('ハタキュテーマのお知らせ', () => {
 		expect(fixture.writes).toHaveLength(0);
 	});
 
-	test('もうハタキュテーマを使っている人には出さず、案内済みにする', async () => {
+	test('旧案内でハタキュを適用した人にも、季節テーマを紹介する', async () => {
 		await run('yofukashi');
+		expect(fixture.popupEvents).toHaveLength(1);
+		fixture.popupEvents[0].done('holly');
+		expect(fixture.stored).toEqual(expect.objectContaining({ choice: 'holly' }));
+	});
+
+	test.each(['holly', 'shogatsu'] as const)('季節テーマ %s を既に使っていたら案内済みにする', async theme => {
+		await run(theme);
 		expect(fixture.popupEvents).toHaveLength(0);
 		expect(fixture.stored).toEqual(expect.objectContaining({ choice: 'already' }));
 	});
@@ -127,6 +135,20 @@ describe('ハタキュテーマのお知らせ', () => {
 		expect(fixture.writes).toHaveLength(0);
 		await run('night');
 		expect(fixture.popupEvents).toHaveLength(1);
+	});
+
+	test('待ち行列に入ったあとにテーマを引き継いだ場合も表示しない', async () => {
+		const { holdHataDialogs, releaseHataDialogs } = await import('@/utility/hata-dialog-queue.js');
+		holdHataDialogs();
+		try {
+			await run('day');
+			moved.value = true;
+		} finally {
+			releaseHataDialogs();
+		}
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fixture.popupEvents).toHaveLength(0);
+		expect(fixture.writes).toHaveLength(0);
 	});
 
 	test('印が読めなかった回は出さない', async () => {

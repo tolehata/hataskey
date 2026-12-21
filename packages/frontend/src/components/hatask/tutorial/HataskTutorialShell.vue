@@ -7,14 +7,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 見せるだけの部品で、ボタンは押せない（案内の絵は inert）。
 -->
 <template>
-<div :class="$style.shell" :data-layout="layout">
-	<header :class="$style.lookHeader" :data-narrow="String(layout === 'mobile')">
+<div :class="$style.shell" :data-layout="layout" :data-theme-preview="themePreview || undefined">
+	<header :class="$style.lookHeader" :data-narrow="String(layout === 'mobile')" :data-season-garland="themePreview || undefined">
 		<div :class="$style.lookLeft">
 			<span v-if="layout === 'desktop' && view === 'settings'" :class="[$style.lookIcon, $style.lookEdge]"><i class="ti ti-arrow-left"></i></span>
 			<span v-else :class="[$style.lookIcon, $style.lookEdge]"><i class="ti ti-x"></i></span>
 		</div>
 		<h1 v-if="layout === 'mobile'" :class="[$style.lookTitle, mobileTitle === 'Hatask' && $style.lookTitleBrand]">
-			<template v-if="mobileTitle === 'Hatask'"><HataAppLogo app="hatask" :size="20"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask"/></template>
+			<template v-if="mobileTitle === 'Hatask'"><HataAppLogo app="hatask" :size="20" :monochrome="onDark"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask" :onDark="onDark"/></template>
 			<template v-else>{{ mobileTitle }}</template>
 		</h1>
 		<div v-else :class="$style.lookCenter">
@@ -57,7 +57,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<slot v-else/>
 	</div>
-	<div v-if="layout === 'mobile'" :class="$style.mobileDock">
+	<div v-if="layout === 'mobile' && !themePreview" :class="$style.mobileDock">
 		<nav :class="$style.lookNav" :data-mark="mark === 'nav' || undefined">
 			<span :aria-current="view === 'home' ? 'page' : undefined"><HataAppMark app="hatask" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Today</span></span>
 			<span :aria-current="view === 'apps' ? 'page' : undefined"><HataShellIcon name="apps" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></span>
@@ -84,6 +84,9 @@ const props = withDefaults(defineProps<{
 	view: 'home' | 'apps' | 'screen' | 'settings' | 'notifications';
 	/** Hatask の画面の題名（PC は帯の真ん中、スマホは見出し） */
 	title?: string;
+	/** テーマのプレビューには上部ナビと「今日」の窓だけを収める。 */
+	themePreview?: boolean;
+	onDark?: boolean;
 	unread?: number;
 	/** 案内で目を向けてほしいところに印を付ける（輪で囲む） */
 	mark?: 'search' | 'bell' | 'settings' | 'nav' | null;
@@ -151,4 +154,11 @@ const mobileTitle = computed(() => props.view === 'apps' ? 'Apps' : props.view =
 
 /* 案内の印（本物には無い）：目を向けてほしいボタンを輪で囲む。点滅はしない */
 [data-mark] { box-shadow: 0 0 0 3px var(--hl-accent); }
+
+@container (max-width: 400px) {
+	.shell[data-theme-preview] .lookRight .lookIcon { width: 28px; }
+}
+@container (max-width: 318px) {
+	.shell[data-theme-preview] .lookRight .lookIcon:first-child { display: none; }
+}
 </style>

@@ -331,6 +331,7 @@ export function normalizeHataLookChoice(value: unknown): HataLookChoice | null {
 
 const scope = ['client', 'hatagoes'];
 const key = 'look';
+export const HATASK_THEME_NOTICE_KEY = 'bambuThemeNotice';
 
 /**
  * テーマ選択で「NEW LOOK」（移行）を出すか。前のデザインのころの保存が残っていれば移行とみなす。
@@ -342,8 +343,8 @@ export async function loadHataLookMigrating(): Promise<boolean> {
 		misskeyApi('i/registry/get-all', { scope }),
 		misskeyApi('i/registry/get-all', { scope: ['client', 'hatask'] }),
 	]);
-	// ハタキュテーマの告知の印（kyuNotice）も、テーマを選んだあとにしか書かないので数えない
-	const goesKeys = Object.keys(object(goes)).filter(name => name !== 'theme' && name !== key && name !== 'kyuNotice');
+	// 旧版・Bambu のテーマ案内の印は、移行判定に数えない
+	const goesKeys = Object.keys(object(goes)).filter(name => name !== 'theme' && name !== key && name !== 'kyuNotice' && name !== HATASK_THEME_NOTICE_KEY);
 	return goesKeys.length > 0 || object(hatask).settings != null;
 }
 
