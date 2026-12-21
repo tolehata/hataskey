@@ -3040,9 +3040,17 @@ onUnmounted(() => {
 		}
 
 		.pageContainer {
+			// RouterView とそのスクロール面の下地も透かす。
+			--MI-page-canvas: transparent;
 			--bambu-page-alpha: 32%;
 			--bambu-card-alpha: 72%;
 			--bambu-inner-bg: transparent;
+
+			// Hatask の予定・タスク等はホームと異なり、ルートとレイアウトの両方に地色がある。
+			:global(.htk-root[data-embedded='true']:not(.htk-goes-capture)),
+			:global(.htk-akatsuki-layout[data-embedded='true']) {
+				background: transparent;
+			}
 		}
 	}
 	:global(html[data-color-scheme=light]) .root[data-bambu='glass'] {

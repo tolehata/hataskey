@@ -570,12 +570,12 @@ function emitUpdReaction(emoji: string, delta: number) {
 			left: 0;
 			width: 100%;
 			height: 74px;
-			background: linear-gradient(0deg, var(--MI_THEME-panel), color(from var(--MI_THEME-panel) srgb r g b / 0));
+			background: linear-gradient(0deg, var(--bambu-note, var(--MI_THEME-panel)), color(from var(--MI_THEME-panel) srgb r g b / 0));
 			z-index: 2;
 
 			> .fadeLabel {
 				display: inline-block;
-				background: var(--MI_THEME-panel);
+				background: var(--bambu-toolbar, var(--MI_THEME-panel));
 				padding: 6px 10px;
 				font-size: 0.8em;
 				border-radius: 999px;
@@ -584,7 +584,7 @@ function emitUpdReaction(emoji: string, delta: number) {
 
 			&:hover {
 				> .fadeLabel {
-					background: var(--MI_THEME-panelHighlight);
+					background: var(--bambu-note, var(--MI_THEME-panelHighlight));
 				}
 			}
 		}
