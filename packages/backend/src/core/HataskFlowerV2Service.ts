@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import { IdService } from '@/core/IdService.js';
-import { HATASK_FESTIVAL_FLOWERS, isHataskFestivalFlower, HATASK_FLOWER_CATALOG, HATASK_FLOWER_SEASONS, type HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
+import { HATASK_FESTIVAL_FLOWERS, isHataskFestivalFlower, HATASK_FLOWER_CATALOG, HATASK_FLOWER_SEASONS, HATASK_SEASONAL_CATALOG, type HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
 import { FLOWER_ARCHIVE_KEY, RECORD_SCOPE } from '@/server/api/endpoints/hatask/records/_shared.js';
 import { recordHataskFlowerCollectionCompletion } from '@/core/hatask-flower-completion.js';
 import { NotificationService } from './NotificationService.js';
@@ -16,10 +16,12 @@ type Flower = { seedKey?: string; id: string; speciesId: string; season: HataskF
 type Wallet = { userId: string; drops: number; timezone: string | null; flower: Flower | null; seeds: HataskFlowerSeason[]; rareSeeds: HataskFlowerSeason[] };
 export type FlowerReward = { granted: boolean; why?: 'rewarded' | 'short' | 'dup' | 'young' | 'cap' | 'gap' | 'store'; left?: number };
 type Rules = typeof DEFAULT_FLOWER_RULES;
+
 /** Keep a whole percentage stable when repeated fractional awards land just below its binary representation. */
 function flowerProgress(totalMinutes: number, targetMinutes: number): number {
 	return Math.min(100, Math.floor(totalMinutes / targetMinutes * 100 + 1e-9));
 }
+
 export const HATAGOES_RITUALS = ['mood', 'meal', 'todo', 'water', 'reading'] as const;
 export type HatagoesRitual = typeof HATAGOES_RITUALS[number];
 const ritualSource = (ritual: HatagoesRitual) => `hatagoes-${ritual}`;
@@ -75,20 +77,22 @@ export class HataskFlowerV2Service {
 	private async festivalSeeds(m: EntityManager, userId: string): Promise<{ id: string; season: HataskFlowerSeason }[]> {
 		return m.query('SELECT f.id,f.season FROM hatask_flower_participant p JOIN hatask_flower_festival f ON f.id=p."festivalId" WHERE p."userId"=$1 AND f."bloomedAt" IS NOT NULL ORDER BY f."startsAt"', [userId]);
 	}
-	private catalogSpecies(w: Wallet, discovered: { speciesId: string }[], now: Date) {
+	private collection(w: Wallet, entries: { speciesId: string; season: HataskFlowerSeason }[], season: HataskFlowerSeason) {
+		const catalog = HATASK_SEASONAL_CATALOG.get(season) ?? [];
+		const harvested = new Set(entries.filter(entry => entry.season === season).map(entry => entry.speciesId));
+		const missing = catalog.filter(flower => !harvested.has(flower.id));
+		if (catalog.length > 0 && !missing.length && !w.rareSeeds.includes(season)) w.rareSeeds.push(season);
+		return { catalog, missing, count: catalog.length - missing.length };
+	}
+	private catalogSpecies(w: Wallet, discovered: { speciesId: string; season: HataskFlowerSeason }[], now: Date) {
 		let season = this.season(now);
 		if (season === 'winter' && !w.seeds.includes('winter')) season = 'autumn';
-		const all = HATASK_FLOWER_CATALOG.filter(f => f.season === season);
-		const missing = all.filter(f => !discovered.some(e => e.speciesId === f.id));
-		const choices = missing.length ? missing : all;
+		const { catalog, missing } = this.collection(w, discovered, season);
+		const choices = missing.length ? missing : catalog;
 		return choices[randomInt(choices.length)];
 	}
 	private async newFlower(m: EntityManager, w: Wallet, now: Date): Promise<Flower> {
 		const discovered: { speciesId: string; season: HataskFlowerSeason; entry: { seedKey?: string } }[] = await m.query('SELECT "speciesId",season,entry FROM hatask_flower_harvest WHERE "userId"=$1', [w.userId]);
-		for (const s of HATASK_FLOWER_SEASONS) {
-			const count = new Set(discovered.filter(e => e.season === s && HATASK_FLOWER_CATALOG.some(f => f.id === e.speciesId)).map(e => e.speciesId)).size;
-			if (count >= 12 && !w.rareSeeds.includes(s)) w.rareSeeds.push(s);
-		}
 		const festivals = await this.festivalSeeds(m, w.userId);
 		// Festival rewards require participation; collection completion does not grant a seed.
 		const seeds = festivals.map(f => ({ key: `festival:${f.id}`, season: f.season }));
@@ -110,9 +114,18 @@ export class HataskFlowerV2Service {
 				// Importing a legacy flower must not consume the newly selected festival seed.
 				delete f.seedKey;
 				const species = HATASK_FLOWER_CATALOG.find(s => s.id === old.speciesId || (typeof old.name === 'string' && old.name.endsWith(s.name) && old.emoji === s.emoji));
-				if (species) { Object.assign(f, species); f.speciesId = species.id; f.id = this.idService.gen(); if (typeof old.name === 'string' && old.name.trim()) f.name = old.name.slice(0, 80); }
-				// Preserve legacy flowers even when they are outside the new seasonal catalog.
-				else { f.speciesId = 'legacy'; f.name = String(old.name || f.name).slice(0, 80); f.emoji = String(old.emoji || f.emoji).slice(0, 32); f.rare = old.rare === true; }
+				if (species) {
+					Object.assign(f, species);
+					f.speciesId = species.id;
+					f.id = this.idService.gen();
+					if (typeof old.name === 'string' && old.name.trim()) f.name = old.name.slice(0, 80);
+				} else {
+					// Preserve legacy flowers even when they are outside the seasonal catalog.
+					f.speciesId = 'legacy';
+					f.name = String(old.name || f.name).slice(0, 80);
+					f.emoji = String(old.emoji || f.emoji).slice(0, 32);
+					f.rare = old.rare === true;
+				}
 				const number = (v: unknown, fallback: number) => typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 				f.targetMinutes = Math.max(480, Math.min(f.rare ? 5760 : 1920, number(old.targetMinutes, 1200)));
 				f.totalMinutes = Math.max(0, Math.min(f.targetMinutes, number(old.totalMinutes, 0)));
@@ -124,7 +137,7 @@ export class HataskFlowerV2Service {
 		if (f.speciesId === 'limited-evening-primrose' || Object.values(HATASK_FESTIVAL_FLOWERS).some(species => species.id === f.speciesId)) {
 			const seeds = f.seedKey?.startsWith('festival:') ? await this.festivalSeeds(m, w.userId) : [];
 			if (!seeds.some(seed => f.seedKey === `festival:${seed.id}` && f.season === seed.season && isHataskFestivalFlower(f.speciesId, seed.season))) {
-				const discovered: { speciesId: string }[] = await m.query('SELECT "speciesId",season,entry FROM hatask_flower_harvest WHERE "userId"=$1', [w.userId]);
+				const discovered: { speciesId: string; season: HataskFlowerSeason }[] = await m.query('SELECT "speciesId",season,entry FROM hatask_flower_harvest WHERE "userId"=$1', [w.userId]);
 				const species = this.catalogSpecies(w, discovered, now);
 				// Repair unearned limited flowers without resetting growth, identity or memories.
 				Object.assign(f, species, { id: f.id, speciesId: species.id });
@@ -319,16 +332,15 @@ export class HataskFlowerV2Service {
 		const archivedEntries = archiveRows.flatMap(row => Array.isArray(row.value) ? row.value : []);
 		const seedAvailable: HataskFlowerSeason[] = [];
 		for (const [i, season] of HATASK_FLOWER_SEASONS.entries()) {
-			const count = new Set(entries.filter((e: { season: string }) => e.season === season).map((e: { speciesId: string }) => e.speciesId).filter((id: string) => HATASK_FLOWER_CATALOG.some(f => f.id === id))).size;
+			const { count } = this.collection(w, entries, season);
 			const next = HATASK_FLOWER_SEASONS[(i + 1) % 4];
 			if (count >= 8 && !w.seeds.includes(next)) seedAvailable.push(next);
-			if (count >= 12 && !w.rareSeeds.includes(season)) w.rareSeeds.push(season);
 		}
 		const festival = await this.festival(m, w, now, rules);
 		const festivalSeeds = await this.festivalSeeds(m, w.userId);
 		const ledger = await m.query('SELECT "sourceId",day,title FROM hatask_drop_ledger WHERE "userId"=$1 AND source=$2', [w.userId, 'todo']);
 		const tracked = await m.query('SELECT id,"createdAt" FROM hatask_flower_todo WHERE "userId"=$1', [w.userId]);
-		const registry = await m.query('SELECT value FROM registry_item WHERE "userId"=$1 AND domain IS NULL AND scope=$2 AND key=$3 ORDER BY "updatedAt" DESC LIMIT 1', [w.userId, ['client','hatask'], 'todos']);
+		const registry = await m.query('SELECT value FROM registry_item WHERE "userId"=$1 AND domain IS NULL AND scope=$2 AND key=$3 ORDER BY "updatedAt" DESC LIMIT 1', [w.userId, ['client', 'hatask'], 'todos']);
 		const todoRewards: Record<string, FlowerReward> = {};
 		for (const todo of Array.isArray(registry[0]?.value) ? registry[0].value : []) {
 			const title = normalizeFlowerTodoTitle(String(todo.text ?? ''));

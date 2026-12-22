@@ -79,13 +79,15 @@ describe('Hatask seasonal collection achievement', () => {
 		expect(manager.query).toHaveBeenCalledTimes(1);
 	});
 
-	test('the migration backfill freezes all catalog IDs and uses the same Japan-time season', async () => {
+	test('the migration backfill freezes the original 48 catalog IDs and uses the same Japan-time season', async () => {
 		const query = vi.fn().mockResolvedValue([]);
 		await new HataskAvatarDecorationRewards1790380400000().up({ query });
 		const backfill = query.mock.calls.map(([sql]) => String(sql)).find(sql => sql.startsWith('WITH current_season'));
 		if (backfill == null) throw new Error('Missing seasonal achievement backfill');
 		const ids = [...backfill.matchAll(/'(sp|su|au|wi)(\d+)'/g)].map(match => `${match[1]}${match[2]}`);
-		expect(ids).toEqual(HATASK_FLOWER_CATALOG.map(flower => flower.id));
+		const originalIds = ['sp', 'su', 'au', 'wi'].flatMap(prefix => Array.from({ length: 12 }, (_, i) => prefix + (i + 1)));
+		expect(ids).toEqual(originalIds);
+		expect(HATASK_FLOWER_CATALOG.map(flower => flower.id)).toEqual(expect.arrayContaining(originalIds));
 		expect(backfill).toContain('now() AT TIME ZONE \'Asia/Tokyo\'');
 		expect(backfill).toContain('WHERE NOT EXISTS');
 		expect(backfill).toContain('harvest."userId" = wallet."userId"');

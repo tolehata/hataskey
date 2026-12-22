@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, test, vi } from 'vitest';
 import { getHataskFlowerImageId, getHataskFlowerImageSource, HATASK_FLOWER_IMAGE_NAMES } from './hatask-flower-image.js';
-import { floraData } from './hatask-flora.js';
+import seasonalFlora from './hatask-seasonal-flora.json';
+import { floraData, isRareHataskFlower, localizeFloraName } from './hatask-flora.js';
 
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
 
@@ -11,10 +12,24 @@ describe('Hatask generated flower image identity', () => {
 	test('covers every current server species plus all seasonal festival flowers with distinct assets', () => {
 		const catalog = readFileSync(`${process.cwd()}/../backend/src/misc/hatask-flower-catalog.ts`, 'utf8');
 		const entries = [...catalog.matchAll(/\{ id: '([^']+)', season: '[^']+', emoji: '[^']+', name: '([^']+)'/gu)].map(match => [match[1], match[2]]);
-		expect(entries).toHaveLength(52);
+		expect(entries).toHaveLength(204);
+		expect(new Set(entries.map(([, name]) => name)).size).toBe(entries.length);
 		expect(HATASK_FLOWER_IMAGE_NAMES).toMatchObject(Object.fromEntries([...entries, ['limited-evening-primrose', '月見草']]));
 		const paths = entries.map(([speciesId]) => getHataskFlowerImageSource({ speciesId }));
-		expect(new Set(paths).size).toBe(52);
+		expect(paths).not.toContain(null);
+		expect(new Set(paths).size).toBe(204);
+		expect(seasonalFlora).toHaveLength(152);
+		for (const item of seasonalFlora) {
+			const { speciesId, name, emoji, rare } = item;
+			const row = catalog.split('\n').find(line => line.includes(`id: '${speciesId}'`));
+			expect(row).toContain(`emoji: '${emoji}', name: '${name}'`);
+			expect(row).toContain(`rare: ${rare}`);
+			expect(isRareHataskFlower({ speciesId, name: '思い出の花' })).toBe(rare);
+			expect(localizeFloraName(name, 'en-US')).toBe(item.en);
+			expect(localizeFloraName(name, 'zh-CN')).toBe(item.zh);
+			expect(localizeFloraName(name, 'zh-TW')).toBe(item.zhTW);
+			expect(localizeFloraName(`きらめく${name}`, 'en-US')).toContain(item.en);
+		}
 	});
 	test('covers ordinary, rare and seasonal legacy flowers with one distinct asset per species', () => {
 		const identities = floraData.map(flower => getHataskFlowerImageId(flower));
@@ -40,6 +55,7 @@ describe('Hatask generated flower image identity', () => {
 		expect(manifest.license).toBe('MIT');
 		expect(readFileSync(`${root}/LICENSE.txt`, 'utf8')).toContain('MIT License');
 		expect(manifest.images.map(item => item.id).sort()).toEqual(Object.keys(HATASK_FLOWER_IMAGE_NAMES).sort());
+		expect(new Set(manifest.images.map(item => item.sha256)).size).toBe(manifest.images.length);
 		for (const item of manifest.images) {
 			const source = getHataskFlowerImageSource({ speciesId: item.id });
 			expect(source).toBe(`/client-assets/hatask/flowers/${item.file}`);

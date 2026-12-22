@@ -5,6 +5,7 @@
  * Hatask お花・アイテムデータベース（100種+奇妙アイテム）
  */
 
+import seasonalFlora from './hatask-seasonal-flora.json';
 import { versatileLang } from '@/utility/intl-const.js';
 import { adjectiveTranslations, floraTranslations } from '@/utility/hatask-flora-i18n.js';
 
@@ -278,7 +279,10 @@ function resolveContentLanguage(locale?: string): HataskContentLanguage {
 }
 
 const floraNameIndex = new Map(floraData.map((item, index) => [item.name, index]));
-const floraNamesByLength = [...floraData]
+// The server draws these species. Do not change the odds of the legacy client picker.
+const seasonalById = new Map(seasonalFlora.map(item => [item.speciesId, item]));
+const seasonalByName = new Map(seasonalFlora.map(item => [item.name, item]));
+const floraNamesByLength = [...floraData, ...seasonalFlora]
   .map((item) => item.name)
   .sort((a, b) => b.length - a.length);
 const adjectivesByLength = [...nameAdjectives]
@@ -288,7 +292,7 @@ const adjectivesByLength = [...nameAdjectives]
 /** 改名後は品種IDを使い、旧データは絵文字と生成可能な名前の両方で照合する。 */
 export function findHataskFlora(value: { speciesId?: unknown; emoji?: unknown; name?: unknown }): FloraItem | undefined {
   if (typeof value.speciesId === 'string') {
-    const identified = floraData.find((item) => item.speciesId === value.speciesId);
+		const identified = seasonalById.get(value.speciesId) ?? floraData.find((item) => item.speciesId === value.speciesId);
     if (identified != null) return identified;
   }
   if (typeof value.emoji !== 'string') return undefined;
@@ -325,8 +329,8 @@ const festivalFlowerNames: Record<string, { en: string; zh: string; zhTW: string
 export function localizeFloraName(sourceName: string, locale?: string): string {
   const language = resolveContentLanguage(locale);
   if (language === 'ja') return sourceName;
-  const festivalName = festivalFlowerNames[sourceName];
-  if (festivalName) return festivalName[language];
+	const localized = seasonalByName.get(sourceName) ?? festivalFlowerNames[sourceName];
+	if (localized) return localized[language];
 
   const exactIndex = floraNameIndex.get(sourceName);
   if (exactIndex != null) return floraTranslations[exactIndex]?.[language].name ?? sourceName;
@@ -335,11 +339,10 @@ export function localizeFloraName(sourceName: string, locale?: string): string {
     if (!sourceName.endsWith(floraName)) continue;
     const prefix = sourceName.slice(0, -floraName.length);
     const itemIndex = floraNameIndex.get(floraName);
-    if (itemIndex == null) continue;
     const prefixIndexes = splitAdjectives(prefix);
     if (prefixIndexes == null) continue;
     const adjectives = prefixIndexes.map((index) => adjectiveTranslations[index]?.[language]);
-    const translatedName = floraTranslations[itemIndex]?.[language].name;
+		const translatedName = itemIndex == null ? seasonalByName.get(floraName)?.[language] : floraTranslations[itemIndex][language].name;
     if (adjectives.some((adjective) => adjective == null) || translatedName == null) return sourceName;
     return language === 'en' ? `${adjectives.join(' ')} ${translatedName}` : `${adjectives.join('')}${translatedName}`;
   }

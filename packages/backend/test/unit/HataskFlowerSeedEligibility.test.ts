@@ -82,7 +82,41 @@ function existingLimitedFlower(now: Date, season: HataskFlowerSeason, seedKey?: 
 afterEach(() => vi.useRealTimers());
 
 describe.each(seasons)('Hatask limited seeds in $season', ({ season, date }) => {
-	test('completing all twelve catalog species cannot supply the festival flower', async () => {
+	test('draws all 50 different species before repeating, with four slow-growing rares', async () => {
+		const f = fixture(new Date(date));
+		const catalog = HATASK_FLOWER_CATALOG.filter(flower => flower.season === season);
+		expect(catalog).toHaveLength(50);
+		expect(catalog.filter(flower => flower.rare)).toHaveLength(4);
+		const found = new Set<string>();
+		for (let i = 0; i < catalog.length; i++) {
+			const flower = await f.newFlower();
+			expectCatalogFlower(flower, season);
+			expect(found.has(flower.speciesId)).toBe(false);
+			expect(f.wallet.rareSeeds).not.toContain(season);
+			found.add(flower.speciesId);
+			f.harvested.push({ speciesId: flower.speciesId, season, entry: flower });
+		}
+		expectCatalogFlower(await f.newFlower(), season);
+		expect(f.wallet.rareSeeds).toContain(season);
+	});
+
+	test('keeps the eight-species seed reward without counting repeats or festival flowers', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(date));
+		const f = fixture(new Date(date));
+		const next = seasons[(seasons.findIndex(s => s.season === season) + 1) % seasons.length].season;
+		f.wallet.seeds = [];
+		f.completeCollection(season);
+		const eighth = f.harvested.splice(7)[0];
+		const festivalId = HATASK_FESTIVAL_FLOWERS[season].id;
+		f.harvested.push(f.harvested[0], { season, speciesId: festivalId, entry: { season, speciesId: festivalId } });
+		expect((await f.service.show('owner')).zukan.seedAvailable).not.toContain(next);
+		f.harvested.push(eighth);
+		expect((await f.service.show('owner')).zukan.seedAvailable).toContain(next);
+		expect(f.wallet.rareSeeds).not.toContain(season);
+	});
+
+	test('completing all catalog species cannot supply the festival flower', async () => {
 		const f = fixture(new Date(date));
 		f.completeCollection(season);
 		expectCatalogFlower(await f.newFlower(), season);
@@ -149,7 +183,7 @@ describe.each(seasons)('Hatask limited seeds in $season', ({ season, date }) => 
 		const result = await f.service.harvest('owner', shown.flower.id, '');
 		expectCatalogFlower(result.flower, season);
 		expect(result.entry.speciesId).toBe(shown.flower.speciesId);
-		expect(f.harvested).toHaveLength(13);
+		expect(f.harvested).toHaveLength(51);
 	});
 
 	test('show and harvest deliver a festival flower once while preserving its receipt', async () => {

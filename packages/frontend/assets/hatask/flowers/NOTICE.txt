@@ -1,7 +1,7 @@
 Hataskey botanical image assets
 
-These original images were generated for Hataskey with OpenAI image generation
-on 2026-11-12 and 2026-11-13, without third-party reference artwork. They replace the Twemoji
+The original PNG cutouts were generated for Hataskey with OpenAI image
+generation, without third-party reference artwork. They replace the Twemoji
 representations of Hatask flower species. They are distributed with Hataskey
 under the MIT License (see LICENSE.txt in this directory). This applies to all
 WebP images in this directory, including the previously generated images.
@@ -10,7 +10,11 @@ The surrounding application source remains under its existing license.
 manifest.json records the original output file names and SHA-256 hashes,
 the distributed WebP hashes, dimensions, and conversion settings.
 The original generated PNG files are retained outside the source repository.
-The added images also record their individual generation prompts in the manifest.
+The seasonal catalog extensions (sp13–sp50, su13–su50, au13–au50 and
+wi13–wi50) are original procedural illustrations drawn for Hataskey. Each
+flower was composed from SVG petals, leaves, branches and stamens and rendered
+with a fine grain on a transparent background. Their source hashes refer to
+the individual SVG drawings before rasterization. No third-party artwork was used.
 
 These images are decorative representations, not botanical identification
 material. Existing third-party emoji and icon credits elsewhere in Hataskey

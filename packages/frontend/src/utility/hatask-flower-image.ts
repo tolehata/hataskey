@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import seasonalFlora from './hatask-seasonal-flora.json';
 import { findHataskFlora } from '@/utility/hatask-flora.js';
 
 /** Image identities cover the server catalog and legacy flora; presentation never changes saved records. */
 export const HATASK_FLOWER_IMAGE_NAMES = {
+	...Object.fromEntries(seasonalFlora.map(item => [item.speciesId, item.name])),
 	'sp1': 'サクラソウ',
 	'sp2': 'チューリップ',
 	'sp3': 'スイートピー',

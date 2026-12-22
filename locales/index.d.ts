@@ -37438,7 +37438,7 @@ export interface Locale extends ILocale {
                  */
                 "tutorialMoodDisclaimer": string;
                 /**
-                 * サーバーを使うほどお花が育ちます。全125種類以上！
+                 * 春夏秋冬、それぞれ50種類。お花を育てて、全200種類の図鑑を埋めてみましょう。
                  */
                 "tutorialGardenBody": string;
                 /**
@@ -37757,13 +37757,13 @@ export interface Locale extends ILocale {
                  */
                 "resetDaily": string;
                 /**
-                 * {season}の図鑑 {count}/12、Hataskで開く
+                 * {season}の図鑑 {count}/{total}、Hataskで開く
                  */
-                "openCatalog": ParameterizedString<"season" | "count">;
+                "openCatalog": ParameterizedString<"season" | "count" | "total">;
                 /**
-                 * {season}の図鑑、12種類
+                 * {season}の図鑑、{total}種類
                  */
-                "catalogTwelve": ParameterizedString<"season">;
+                "catalogSize": ParameterizedString<"season" | "total">;
                 /**
                  * 未発見
                  */

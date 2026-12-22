@@ -30,7 +30,7 @@ function owner(userId: string, values: Partial<Owner> = {}): Owner {
 }
 
 function autumnHarvests(userId: string, harvestedAt = new Date(now)): Harvest[] {
-	return Array.from({ length: 12 }, (_, index): Harvest => ({ userId, speciesId: `au${index + 1}`, season: 'autumn', harvestedAt }));
+	return Array.from({ length: 50 }, (_, index): Harvest => ({ userId, speciesId: `au${index + 1}`, season: 'autumn', harvestedAt }));
 }
 
 // A deterministic SQL/transaction fixture. These tests assert query predicates and
@@ -167,12 +167,12 @@ describe('Hatask decoration unlock outbox delivery', () => {
 		const winterStart = Date.parse('2026-11-30T15:00:00Z');
 		const nextAutumn = Date.parse('2027-08-31T15:00:00Z');
 		const f = fixture([owner('alice', { completed: false })]);
-		f.harvests.push(...autumnHarvests('alice', new Date(lastAutumnDay)).slice(0, 11));
+		f.harvests.push(...autumnHarvests('alice', new Date(lastAutumnDay)).slice(0, -1));
 		vi.mocked(Date.now).mockReturnValue(lastAutumnDay);
 		await f.service.notifyUnlockedDecorations();
 		expect(f.completionDates.has('alice')).toBe(false);
 
-		f.harvests.push({ userId: 'alice', speciesId: 'au12', season: 'autumn', harvestedAt: new Date(winterStart) });
+		f.harvests.push({ userId: 'alice', speciesId: 'au50', season: 'autumn', harvestedAt: new Date(winterStart) });
 		vi.mocked(Date.now).mockReturnValue(winterStart);
 		await f.service.notifyUnlockedDecorations();
 		expect(f.completionDates.has('alice')).toBe(false);
@@ -183,7 +183,7 @@ describe('Hatask decoration unlock outbox delivery', () => {
 		expect(f.completionDates.get('alice')).toEqual(new Date(nextAutumn));
 		expect(f.completionCalls.map(call => call.season)).toEqual(['autumn', 'winter', 'autumn']);
 		expect(f.completionCalls[2]).toEqual({
-			at: new Date(nextAutumn), season: 'autumn', speciesIds: Array.from({ length: 12 }, (_, index) => `au${index + 1}`),
+			at: new Date(nextAutumn), season: 'autumn', speciesIds: Array.from({ length: 50 }, (_, index) => `au${index + 1}`),
 		});
 		expect(f.notification.createNotificationAsync.mock.calls.map(call => call[0])).toEqual(['alice']);
 		expect([...f.notices.values()]).toEqual([{ userId: 'alice', type: noticeType, sourceId: 'crown', sentAt: new Date(nextAutumn) }]);
@@ -195,11 +195,11 @@ describe('Hatask decoration unlock outbox delivery', () => {
 		expect(f.notification.createNotificationAsync).toHaveBeenCalledOnce();
 	});
 
-	test('現在季節の12種だけを記録し、別季節・11種・重複を含む12本を達成扱いしない', async () => {
-		const f = fixture(['complete', 'other-season', 'eleven', 'duplicate'].map(userId => owner(userId, { completed: false })));
-		f.harvests.push(...autumnHarvests('complete'), ...autumnHarvests('eleven').slice(0, 11), ...autumnHarvests('duplicate').slice(0, 11));
+	test('現在季節の50種だけを記録し、別季節・49種・重複を含む50本を達成扱いしない', async () => {
+		const f = fixture(['complete', 'other-season', 'incomplete', 'duplicate'].map(userId => owner(userId, { completed: false })));
+		f.harvests.push(...autumnHarvests('complete'), ...autumnHarvests('incomplete').slice(0, -1), ...autumnHarvests('duplicate').slice(0, -1));
 		f.harvests.push({ userId: 'duplicate', speciesId: 'au1', season: 'autumn', harvestedAt: new Date(now) });
-		f.harvests.push(...Array.from({ length: 12 }, (_, index): Harvest => ({
+		f.harvests.push(...Array.from({ length: 50 }, (_, index): Harvest => ({
 			userId: 'other-season', speciesId: `sp${index + 1}`, season: 'spring', harvestedAt: new Date('2026-05-01T00:00:00Z'),
 		})));
 		await f.service.notifyUnlockedDecorations();
