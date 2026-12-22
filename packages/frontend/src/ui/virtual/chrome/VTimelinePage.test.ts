@@ -198,6 +198,40 @@ describe('VTimelinePage：上のカプセルのナビ（モック timeline-fake.
 		expect([...measure.children].map(s => s.textContent)).toEqual(expect.arrayContaining(['焚き火仲間', 'ホーム', 'ローカル', 'リスト', 'アンテナ', 'チャンネル', 'トレンド']));
 	});
 
+	test('縦長では長いリスト名の幅を引き継がず、切り替えたタブの両隣に余白を残す', async () => {
+		await mount();
+		const bar = cap();
+		const measure = must(bar.querySelector<HTMLElement>('.tl-cap-measure'));
+		expect(measure.textContent).toContain('海と船とずっと遠くの島');
+		bar.style.setProperty('--tl-label-w', '600px');
+
+		state.portrait = true;
+		await flush();
+		expect(measure.childElementCount).toBe(0);
+		expect(bar.style.getPropertyValue('--tl-label-w')).toBe('');
+
+		const scrollTabs = vi.fn();
+		Object.defineProperties(bar, {
+			clientWidth: { value: 300 },
+			scrollWidth: { value: 800 },
+			scrollTo: { value: scrollTabs },
+		});
+		const target = tab('social');
+		Object.defineProperties(target, {
+			offsetLeft: { value: 360 },
+			offsetWidth: { value: 180 },
+		});
+		target.click();
+		await flush();
+		expect(target.getAttribute('aria-pressed')).toBe('true');
+		expect(scrollTabs).toHaveBeenCalledWith(expect.objectContaining({ left: 300 }));
+		expect(bar.hasAttribute('data-swipe-ignore')).toBe(true);
+
+		state.portrait = false;
+		await flush();
+		expect(measure.textContent).toContain('海と船とずっと遠くの島');
+	});
+
 	test('タブの並び：ピン留めしたリスト → ホーム・ローカル・ソーシャル・グローバル・メディア・バブル → リスト・アンテナ・チャンネル → トレンド', async () => {
 		await mount();
 		expect(tabs().map(b => b.dataset.tab ?? `[${b.dataset.chooser}]`)).toEqual([

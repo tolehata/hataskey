@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!--
 タイムラインのページ（設計 6.5.3。モック ui/timeline-fake.js と index.html 538〜596 行の写し）。
-上のナビは Hataskey UI のカプセル（HyCapsule）と同じ形：選んでいないタブは絵だけ、選んだタブは絵と名前。名前の欄は一番長い名前の幅に固定し、
+上のナビは Hataskey UI のカプセル（HyCapsule）と同じ形：選んでいないタブは絵だけ、選んだタブは絵と名前。縦長では表示中の名前だけに幅を取り、横長では一番長い名前に揃える。
 選んだタブの下地が滑って移る。入りきらないときはカプセルの中を横に送る。左上は自分のアイコン（押すと自分のプロフィール）。
 タブの並び・名前・絵は本物の pages/timeline.vue と同じ（data/timeline-tabs.ts）。リスト・アンテナ・チャンネルは、押すとタブの下にガラスの一覧が開く。
 投稿の一覧は本物の MkStreamingNotesTimeline（トレンドは MkTrendingTimeline）を、暗いガラスの外枠（VDarkGlass）の中に 0.8 倍（縦長は 1.6 倍）で描く。
@@ -377,8 +377,8 @@ function openMyProfile() {
 }
 
 // ── カプセルの名前の欄・下地・端のぼかし（VCapsuleNav と同じ） ──
-/** 名前の欄の幅を測る名前：タブの名前と、選ぶ一覧の中の名前（選ぶと、そのタブの名前になる） */
-const measureLabels = computed(() => [...new Set([
+/** 横長のときだけ全候補を採寸する。縦長では表示中の名前の自然な幅を使う。 */
+const measureLabels = computed(() => props.portrait ? [] : [...new Set([
 	...tabs.value.map(t => t.label),
 	...Object.values(chooserItems.value).flatMap(items => items.map(it => it.label)),
 	...(choiceLabel.value ? [choiceLabel.value] : []),
@@ -412,7 +412,8 @@ function placeIndicator() {
 	if (!ind.dataset.animate && !animateTimer) animateTimer = window.setTimeout(() => { ind.dataset.animate = 'true'; animateTimer = 0; }, 0);
 	// 選んだタブが帯の外にあれば、帯の中だけを送って見せる（scrollIntoView は外の枠まで動かすので使わない）
 	if (!overflows()) return;
-	const pad = b.offsetWidth * 0.6;
+	// 狭い帯では左右の余白を残り幅の半分までにして、両隣のタブを押せるようにする。
+	const pad = Math.min(b.offsetWidth * 0.6, Math.max(0, (cap.clientWidth - b.offsetWidth) / 2));
 	const l = b.offsetLeft - pad;
 	const r = b.offsetLeft + b.offsetWidth + pad;
 	const to = l < cap.scrollLeft ? l : r > cap.scrollLeft + cap.clientWidth ? r - cap.clientWidth : null;
@@ -428,6 +429,7 @@ function refit() {
 	if (!cap || !measure) return;
 	const w = Math.ceil(Math.max(0, ...[...measure.children].map(s => (s as HTMLElement).offsetWidth)));
 	if (w > 0) cap.style.setProperty('--tl-label-w', `${w}px`);
+	else cap.style.removeProperty('--tl-label-w');
 	// タブの帯が板に入りきらないときは、帯の上の横なぞりを帯の送りに使う（ページ送りにしない）
 	cap.toggleAttribute('data-swipe-ignore', overflows());
 	placeIndicator();
@@ -442,7 +444,7 @@ function onWheel(ev: WheelEvent) {
 	cap.scrollLeft += ev.deltaY;
 }
 
-watch([tab, tabs, measureLabels], () => { void nextTick(refit); });
+watch([tab, tabs, measureLabels, choiceLabel], () => { void nextTick(refit); });
 
 // ── 引っ張ってリロード（本物の Hataskey UI のタイムラインと同じ。logic/pull-refresh.js） ──
 // 一覧のいちばん上で下へ引く：スマホは指、PC は中ボタンで引く。高さは画面の px で決め、板の縮み（--gp-k）で割る
@@ -688,6 +690,11 @@ onBeforeUnmount(() => {
    タブが画面の上で 44px を下回らないようにする */
 .tl-head { position: relative; z-index: 2; flex: none; display: flex; justify-content: center; padding: .1em 0 .55em; }
 @include cap.nav;
+/* 両隣にアイコンと間隔（各 40 + 4）を確保する。特に狭いときも選択中のタブに半分は使える。 */
+.tl-cap:has(> button:nth-of-type(3)) .tl-cap-tab[data-active="true"] { max-inline-size: max(50%, calc(100% - 88em / 14)); }
+.tl-cap-label { min-inline-size: 0; max-inline-size: 6em; overflow: hidden; text-overflow: ellipsis; }
+/* 採寸用の名前が並んだ分だけ、最後のタブの先までスクロールできてしまうのを防ぐ。 */
+.tl-cap-measure { max-inline-size: 100%; }
 /* 左上の自分のアイコン（押すと自分のプロフィール）。カプセルと同じ高さ・同じガラスの丸。カプセルは、場所があれば板の真ん中に置き、
    狭いときはアイコンの右に寄って横に送る */
 .tl-head.has-me { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: start; column-gap: .5em; }
