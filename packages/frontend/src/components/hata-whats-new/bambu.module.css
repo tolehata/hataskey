@@ -134,7 +134,7 @@
 	.copy { text-align: center; }
 	.copy h2 { font-size: 23px; margin: 6px 0 10px; }
 	.copy strong { font-size: 17px; }
-	.copy p { font-size: 14px; line-height: 1.75; text-align: start; }
+	.copy p { font-size: 14px; line-height: 1.75; }
 }
 @media (max-width: 440px) { .steps i { display: none; } }
 .wizard[data-motion=false],.wizard[data-motion=false] * { animation: none; transition: none; }
