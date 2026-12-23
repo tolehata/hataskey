@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { reflect } from './everyday.js';
+
 // 雑談は定型の応答で、話題と直前の質問だけを保持する。雑談の返事をそのまま操作指示に渡さない。
 const conversationStarters = [
 	[
@@ -324,6 +326,9 @@ function conversationReply(d, state, make) {
 	}
 	if (previous.favorite) return finish('そこが魅力なんですね。' + previous.favorite + 'を好きになったきっかけも聞いてみたいです。', { step: 2 });
 	if (/^(?:うん|はい|そう|そうだよ|そうだね|いいよ|ぜひ|それな|そうなんだ|いいね|なるほど|笑|w+)$/i.test(s)) return start();
+	// 質問を「印象に残ったことは？」と受け流さず、発言の内容を使って返す。
+	const echoed = reflect(s, !!d.asked, state.counts?.dialogue || 0);
+	if (echoed) return finish(echoed, { step: previous.step || 0 }, ['話題を変えて', 'なぞなぞ']);
 	const replies = [
 		'もう少し聞かせてください。その中でいちばん印象に残ったことは何ですか？',
 		'そのとき、どんな気持ちでしたか？',

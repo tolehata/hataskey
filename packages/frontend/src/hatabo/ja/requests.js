@@ -11,6 +11,7 @@ import { smallTalkIntent } from './smalltalk.js';
 import { noteFilters, restrictedPrompt } from './bot-filters.js';
 import { recordDetails } from './record-requests.js';
 import { talkIsRequest } from './dialogue.js';
+import { casualStatement } from './everyday.js';
 
 // 入力を端末内で依頼の列に分解する。ここでは書き込まない。
 export const batchSize = 12;
@@ -50,7 +51,7 @@ function splitRequests(input, previous) {
 	const flush = () => {
 		const s = segment
 			.trim()
-			.replace(/^(?:[-・*]|\d+[.)、])\s*/, '')
+			.replace(/^(?:[-・*]|\d+(?:[)、]|\.(?!\d)))\s*/, '')
 			.replace(/^(?:(?:そして|続いて|ついでに|追加で|それから|あとで|あと|次に|さらに)[、, ]*)+/, '');
 		if (s) parts.push(s);
 		segment = '';
@@ -284,7 +285,10 @@ function planRequests(text, previous = null, now = new Date(), chatState = {}) {
 				/好き|ハマって|観た|の話|が趣味|したい|食べたい|なかった|決めてない|してる|してた|いっぱい|たくさん|読んだ|考えて|かわいい|んだ|かな|だよ|だね|いいね|いいよね|だった/.test(
 					clean,
 				));
-		if (inConversation && !isAppRequest(clean) && !revise && (intent.kind === 'unknown' || everyday)) {
+		// 会話を始めていなくても、「髪切った」のような近況は依頼の失敗ではなく雑談として受け取る。
+		const watched = intent.kind === 'media' && intent.list && /(?:[見観みやっ]た|[んい]だ)(?:んだ|よ|の|ー|よー)*[!！。]*$/.test(clean);
+		const statement = !quoted && !context && (intent.kind === 'unknown' || watched) && !['bye', 'night'].includes(chatState.topic) && casualStatement(clean.replace(/[\s。、,.!?！？…♪〜~♡]+/gu, ''));
+		if ((inConversation || statement) && !isAppRequest(clean) && !revise && (intent.kind === 'unknown' || everyday || watched)) {
 			intent =
 				chatState.topic === 'riddle' && chatState.index != null && /^[ぁ-んァ-ン一-龠ー]{1,20}[!！?？]*$/.test(raw)
 					? { kind: 'chat', topic: 'miss', index: chatState.index }
@@ -296,6 +300,7 @@ function planRequests(text, previous = null, now = new Date(), chatState = {}) {
 								.slice(0, 240)
 								.normalize('NFKC')
 								.replace(/[\s。、,.!?…♪〜~♡]+/gu, ''),
+							asked: /[?？]\s*$/.test(raw),
 						};
 		}
 		intent = details(intent, raw, now);
