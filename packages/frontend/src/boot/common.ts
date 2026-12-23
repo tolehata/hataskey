@@ -789,8 +789,14 @@ export async function common(createVue: () => Promise<App<Element>>) {
 function removeSplash() {
 	const splash = window.document.getElementById('splash');
 	if (splash) {
-		splash.style.opacity = '0';
 		splash.style.pointerEvents = 'none';
+		// 旗鯖fork: アイコンを並べた読み込み画面（backend の splash.js）は、アイコンが少し広がりながら消える（動きは style.css）。
+		// UI V や並べられなかったとき、動きを減らす設定のときは、今までどおり薄くして消す
+		if (splash.classList.contains('sp-on') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			splash.classList.add('sp-out');
+		} else {
+			splash.style.opacity = '0';
+		}
 
 		// transitionendイベントが発火しない場合があるため
 		window.setTimeout(() => {
