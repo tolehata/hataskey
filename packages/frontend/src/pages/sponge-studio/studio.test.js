@@ -26,6 +26,21 @@ vi.mock('@/os.js', () => ({ claimZIndex: (priority) => priority === 'high' ? 20 
 vi.mock('@/preferences.js', async () => ({ prefer: { s: (await import('vue')).reactive({ animation: false, nsfw: 'respect' }) } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
 vi.mock('@/utility/device-kind.js', () => ({ deviceKind: 'desktop' }));
+// 作者名は本物の Mfm で描く。名前（plain）に出ない葉は、os・router まで読み込むので空にする。
+const mfmLeaf = vi.hoisted(() => () => ({ default: { render: () => null } }));
+vi.mock('@/components/global/MkUrl.vue', mfmLeaf);
+vi.mock('@/components/global/MkTime.vue', mfmLeaf);
+vi.mock('@/components/global/MkA.vue', mfmLeaf);
+vi.mock('@/components/global/MkEmoji.vue', mfmLeaf);
+vi.mock('@/components/MkLink.vue', mfmLeaf);
+vi.mock('@/components/MkMention.vue', mfmLeaf);
+vi.mock('@/components/MkCode.vue', mfmLeaf);
+vi.mock('@/components/MkCodeInline.vue', mfmLeaf);
+vi.mock('@/components/MkGoogle.vue', mfmLeaf);
+vi.mock('@/components/MkSparkle.vue', mfmLeaf);
+vi.mock('@/components/global/MkCustomEmoji.vue', () => ({
+	default: { props: ['name', 'host'], render() { return h('img', { class: 'emoji', alt: this.name, 'data-host': this.host }); } },
+}));
 vi.mock('@/components/MkButton.vue', () => ({ default: { render: () => h('button', { class: 'confirm' }) } }));
 vi.mock('@/components/MkInput.vue', () => ({ default: { render: () => h('input') } }));
 vi.mock('@/components/MkSelect.vue', () => ({ default: { render: () => null } }));
@@ -915,6 +930,18 @@ test('作品一覧をゲストも読める。未信頼の名前・題名を文�
 	await click('.exhibitBack');
 	expect(scene.world).toBe(original);
 	expect(fixture.api.mock.calls.map(c => c[0])).not.toContain('hata/sponge/play');
+});
+
+test('作者名のカスタム絵文字を、一覧でも作品でも絵にする', async () => {
+	fixture.account = null;
+	galleryApi({ ...work, author: { ...work.author, name: 'はた:hata:ちゃ' } });
+	const { click, el } = await mount();
+	await click('.gallery');
+	expect(el('.exhibitCard .exhibitCredit').textContent).toBe('はたちゃ @abc');
+	expect(el('.exhibitCard .exhibitCredit .emoji').alt).toBe('hata');
+	await click('.exhibitCard');
+	expect(el('.exhibitTitle .exhibitCredit').textContent).toContain('はたちゃ @abc');
+	expect(el('.exhibitTitle .exhibitCredit .emoji').alt).toBe('hata');
 });
 
 test('センシティブな作品は閲覧を選ぶまで描かない。ゲストの試遊コピーだけを濡らし、工房の視点・水・道具を復元', async () => {
