@@ -669,12 +669,9 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖fork(Hataskey UI 2): `simpleUi.glassUiCardOpacity` (0-100) を CSS 変数
 	// `--htk-glass-card-opacity` (パーセント値) として <html> に注入する。
 	// MkStreamingNotesTimeline のノートカード面が `color-mix` の中でこの変数を消費する。
+	// 竹林の上で使う下限つきの濃さ（--htk-bambu-card-opacity）も一緒に書く。
 	{
-		const applyOpacity = (v: unknown) => {
-			const raw = typeof v === 'number' ? v : Number(v);
-			const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 55;
-			window.document.documentElement.style.setProperty('--htk-glass-card-opacity', clamped + '%');
-		};
+		const { applyGlassCardOpacity: applyOpacity } = await import('@/utility/glass-card-opacity.js');
 		applyOpacity(prefer.r['simpleUi.glassUiCardOpacity']?.value ?? 55);
 		const { watch } = await import('vue');
 		watch(prefer.r['simpleUi.glassUiCardOpacity'], v => applyOpacity(v), { immediate: false });

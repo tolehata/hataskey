@@ -3013,11 +3013,18 @@ onUnmounted(() => {
 	opacity: .63;
 }
 
+// 配色と明るさが逆の空（明るい配色に夕暮れ・夜、暗い配色に朝）は、配色の地の色に寄せる。
+// そのままだと、明るいカードの下に暗い空（またはその逆）が透けてカードが中間の明るさになり、本文もボタンの字も沈む。
+:global(html[data-color-scheme=light]) .bambuSky:is([data-bambu-sky='dusk'], [data-bambu-sky='night']),
+:global(html[data-color-scheme=dark]) .bambuSky[data-bambu-sky='morning'] {
+	opacity: .25;
+}
+
 // 本文は MkStreamingNotesTimeline のガラス面だけを使う。重ねぼかしはしない。
 .root[data-bambu='glass'] {
 	// 両端の文字の下だけ、共通の空を緩やかに薄める。列ごとの塗りやぼかしで竹を切らない。
 	&.desktopLayout .bambuSky, &[data-hata-foldable='true'] .bambuSky {
-		mask-image: linear-gradient(to right, #0009, #000 28% 68%, #0009);
+		mask-image: linear-gradient(to right, #0007, #000 28% 68%, #0007);
 	}
 
 	.topNav {
@@ -3036,6 +3043,8 @@ onUnmounted(() => {
 
 @media not (prefers-reduced-transparency: reduce) {
 	.root[data-bambu='glass'] {
+		// 絵の上のカードは、設定が薄くても下限までは濃くする（utility/glass-card-opacity.ts）
+		--htk-glass-card-opacity: var(--htk-bambu-card-opacity, 78%);
 		--bambu-tint: 18%;
 		--bambu-note: color-mix(in srgb, color-mix(in srgb, var(--MI_THEME-accent) var(--bambu-tint), var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent);
 		--bambu-hover: color-mix(in srgb, var(--MI_THEME-accent) 14%, transparent);
