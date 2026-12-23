@@ -48,7 +48,8 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 			<li v-for="r in sec.rows" :key="r.person.id">
 				<button type="button" :class="c('lc-person')" :data-key="`p-${r.person.id}`" @click="onRow(r, $event)">
 					<canvas v-face="{ person: r.person, image: imageOf(r.person), size: 64 }"></canvas>
-					<span :class="c('lc-name')"><span :class="c('lc-name-text')">{{ r.person.name }}</span><span v-if="r.isMe" :class="c('lc-me')">{{ T.me }}</span></span>
+					<!-- 名前は本物の MkUserName と同じく plain の Mfm（絵文字を絵にする） -->
+					<span :class="c('lc-name')"><span :class="c('lc-name-text')"><Mfm :text="r.person.name" :author="authorOf(r.person)" :plain="true" :nowrap="true"/></span><span v-if="r.isMe" :class="c('lc-me')">{{ T.me }}</span></span>
 					<span :class="c('lc-handle')">{{ r.person.handle ?? '' }}</span>
 					<span :class="c('lc-place', r.place)">
 						<i :class="`ti ti-${placeOf(r.place)[1]}`" aria-hidden="true"></i>
@@ -69,9 +70,11 @@ import { loadAvatarImage } from '../data/avatar.js';
 import { escStack } from '../esc.js';
 import { V_CHROME, V_LEFT_ISLAND, V_WORLD } from '../inject.js';
 import { vFace } from './face.js';
+import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from '../data/online.js';
 import type { VLeftWant } from '../inject.js';
 import type { VFloor, VPerson } from '../world-types.js';
+import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';
 
 /** オンラインの一覧の人（place は Task 9 の API の「いる所」） */
@@ -169,6 +172,9 @@ const sections = computed<Section[]>(() => rosterSections({
 	titles: garden.value ? { ...T.value.sections, fire: garden.value.group } : T.value.sections,
 })
 	.map(sec => ({ id: sec.id, title: sec.title, rows: sec.rows.map(r => ({ person: r.person as VPerson, place: r.place as string, isMe: r.isMe })) })));
+
+/** 名前の絵文字を引くサーバー（Mfm の author）。人のカード（VPersonCard）と同じく、ハンドル（@ユーザー名@ホスト）から取る */
+const authorOf = (p: VPerson) => ({ host: p.handle.split('@')[2] ?? null }) as Misskey.entities.UserLite;
 
 /** 行を押した：その行の真ん中の下に、人の小さなカードを開いてもらう（モック people.js の openCard(…, { below: true })） */
 function onRow(r: Section['rows'][number], e: MouseEvent) {

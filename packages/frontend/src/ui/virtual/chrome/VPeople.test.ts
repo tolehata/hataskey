@@ -28,6 +28,16 @@ vi.mock('../scene/presence.js', () => ({
 }));
 const avatars = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock('../data/avatar.js', () => ({ loadAvatarImage: avatars.load }));
+// 名前の Mfm は実物を使う。リンクから開くウィンドウと画面遷移はここで扱わない（VPersonCard.test と同じ）
+vi.mock('@/os.js', () => ({}));
+vi.mock('@/router.js', () => ({}));
+vi.mock('@/components/global/MkCustomEmoji.vue', async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({
+		props: { name: String, url: String, host: String, normal: Boolean },
+		setup: p => () => el('img', { src: p.url ?? `/emoji/${p.name}${p.host ? `@${p.host}` : ''}.webp`, alt: `:${p.name}:` }),
+	}) };
+});
 
 // ── happy-dom は大きさを測らないので、ResizeObserver は手で呼ぶ偽物、getBoundingClientRect は class ごとの決まった値にする ──
 class FakeResizeObserver {
@@ -346,6 +356,19 @@ describe('左上のカプセルの人の所（people.js）', () => {
 		// 9 − (この火の 1 人＋自分) − 5 行
 		expect(online.querySelector(':scope > p.lc-more')!.textContent).toBe('ほか 2人');
 		expect(faces.calls.filter(c => c.size === 64).map(c => c.id)).toEqual(expect.arrayContaining(['me', 'a', 'u', 'k', 'h', 'o', 'l']));
+	});
+
+	test('名前のカスタム絵文字は絵にする（自分・この火の人・オンラインの人）', async () => {
+		state.fire = [person('a', ':wave: あおい')];
+		state.online = 3;
+		state.onlinePeople = [{ ...person('u', 'うみ:sea:なみ'), place: 'hataskey' }];
+		mount();
+		await openRoster();
+		const nameOf = (id: string) => roster().querySelector<HTMLElement>(`[data-key="p-${id}"] .lc-name`)!;
+		expect(nameOf('a').textContent!.trim()).toBe('あおい');
+		expect(nameOf('a').querySelector('img')!.getAttribute('src')).toBe('/emoji/wave.webp');
+		expect(nameOf('u').textContent).toBe('うみなみ');
+		expect(nameOf('u').querySelector('img')!.getAttribute('alt')).toBe(':sea:');
 	});
 
 	test('2F では最初の節が「この閲覧室にいる人」で、いる所は「この閲覧室」。手を振るはない', async () => {
