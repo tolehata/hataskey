@@ -622,9 +622,10 @@ watch(() => props.activeTab, async () => {
 });
 watch(motionEnabled, enabled => { if (!enabled) { restoreNav(); cancelTabAnimation(); } });
 watch([() => props.mode, () => props.now], ([mode], [previousMode]) => {
-	// Clock ticks blend for their full 30-second cadence. A manual light/dark
-	// change is shorter so foregrounds never linger on the previous surface.
-	daylightDuration.value = mode === previousMode ? '30s' : '220ms';
+	// 旗鯖fork: 時刻の色は30秒ごとに少しだけ変わる。30秒かけてつなぐと、登録したカスタム
+	// プロパティが止まる間なく動き続け、画面全体のスタイルを毎フレーム計算し直していた。
+	// 1回の差は目で追えないほど小さいので、短くつないで残りの時間は休ませる。
+	daylightDuration.value = mode === previousMode ? '1s' : '220ms';
 });
 watch(isMobile, mobile => { restoreNav(); if (!mobile) { closeFab(false); searching.value = false; } });
 watch(notificationActive, active => {

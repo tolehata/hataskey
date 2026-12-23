@@ -119,6 +119,11 @@ function* assemble({ renderer, camera, quality: initialQuality, tier: initialTie
 			if (obj.isMesh && obj.material.isNodeMaterial && !obj.material.maskNode) obj.material.maskNode = nearMask;
 		});
 		fitInstanceBuffers(scene, renderer);
+		// 不透明な物は、手前の庭園から描く。素材ごとに一つへまとめた物は中心が揃っていて距離では並ばず、
+		// 作った順（奥の街が先）に描いて、あとから木と石で隠していた。深度で決まる絵は変わらない。
+		local.traverse(obj => {
+			if (obj.isMesh && !obj.material.transparent && obj.renderOrder === 0) obj.renderOrder = -1;
+		});
 		// 小さな庭の範囲だけを正射影する。太陽が移動した時だけ影を描き直す。
 		let lastAzimuth = NaN, lastWidth = -1;
 		let restoreLayer = false;

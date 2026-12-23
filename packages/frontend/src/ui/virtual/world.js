@@ -17,7 +17,7 @@
 
 import * as THREE from 'three/webgpu';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
-import { backdropCap, clampDelta, FramePacer } from './logic/loop.js';
+import { backdropCap, clampDelta, FramePacer, RestPacer } from './logic/loop.js';
 import { QualityGovernor } from './logic/governor.js';
 import { frameStats } from './logic/frame-stats.js';
 import { ShadowSchedule } from './logic/shadow-schedule.js';
@@ -1669,6 +1669,8 @@ export function createWorld() {
 
 		let last = performance.now();
 		const pacer = new FramePacer();
+		const rest = new RestPacer();
+		for (const type of ['pointerdown', 'pointermove', 'wheel']) listen(window, type, () => rest.touch(performance.now()), { capture: true, passive: true });
 		// 確認用の計測：直近のコマの間隔と、描画の呼び出しにかかった CPU の時間（ms、最大 600 件）
 		const frameLog = [], cpuLog = [];
 		const pushLog = (log, ms) => { log.push(ms); if (log.length > 600) log.splice(0, log.length - 600); };
@@ -1683,12 +1685,17 @@ export function createWorld() {
 			if (disposed || frozen || lowSpecOpen) return;
 			const reading = mobile && !booting && !elevatorBusy() && !pager.moving && pager.targetPage !== FIRE_PAGE &&
 				shownPage === pager.targetPage && !annPose && !annBurst && !dim;
-			if (!pacer.shouldRender(now, reading ? backdropCap(fpsCap) : fpsCap)) return;
+			// 推奨の画質で屋上やラウンジを眺めている間。街の周回・扉・ページの移動・開いたカードの間は抑えない
+			const still = mobile && qualityState.auto && !booting && !reading && !elevatorBusy() && !pager.moving && !pager.dragging &&
+				viewMs == null && !annPose && !annBurst && openCapId == null;
+			const cap = rest.cap(now, fpsCap, still);
+			if (!pacer.shouldRender(now, reading ? backdropCap(fpsCap) : cap)) return;
 			pushLog(frameLog, now - last);
 			// 自動調整の段は、描く前に当てる（描いたあとに解像度を変えると、canvas が作り直されて 1 コマ空になる）
 			// 起動・移動中のシェーダー生成時間で、到着後の解像度や影の更新頻度を下げない。
 			const preparing = booting || elevator.blocksInput;
-			if (!preparing && !reading && governor.frame(now - last)) applyGovernor();
+			const measured = preparing || reading ? null : rest.measured(now - last, fpsCap);
+			if (measured != null && governor.frame(measured)) applyGovernor();
 			// 低スペックの警告：自動の画質なら先にいちばん軽い設定（低・自動の解像度を下限）を試し（保存はしない）、
 			// 低なら自動の解像度を下限へ下げ、それでも 5 fps 以下なら出す。覚えた端末で見直して速ければ、覚えを消す
 			const ls = preparing ? null : lowSpec.frame({ dtMs: now - last, lowest: isLowest({ tier: qualityState.tier, pixelRatio: pixelRatioScale, dynScale }), auto: qualityState.auto, low: qualityState.tier === 'low' && !pinnedRes(qualityState) });
