@@ -42,7 +42,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, ref } from 'vue';
+import { defineAsyncComponent, h, ref, useCssModule } from 'vue';
+import type { Component } from 'vue';
 import { i18n } from '@/i18n.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { prefer } from '@/preferences.js';
@@ -61,7 +62,15 @@ const props = withDefaults(defineProps<{
 
 const show = ref(props.forceShow ? true : !prefer.s.dataSaver.code);
 
-const XCode = defineAsyncComponent(() => import('@/components/MkCode.core.vue'));
+const $style = useCssModule();
+
+// 旗鯖fork: 色分けの部品は外部の CDN からも読み込む。読み込めないときも本文を消さず、色なしのコードを表示する。
+const PlainCode = (p: { code: string; withOuterStyle?: boolean }) => h('pre', {
+	class: [$style.codeBlockFallbackRoot, { [$style.outerStyle]: p.withOuterStyle }],
+}, h('code', { class: $style.codeBlockFallbackCode }, p.code));
+PlainCode.props = ['code', 'withOuterStyle', 'lang'];
+
+const XCode = defineAsyncComponent<Component>(() => import('@/components/MkCode.core.vue').catch(() => PlainCode));
 
 function copy() {
 	copyToClipboard(props.code);
