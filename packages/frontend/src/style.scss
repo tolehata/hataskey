@@ -374,6 +374,12 @@ rt {
 	-webkit-user-select: text;
 }
 
+// リアクションなどを長押ししている間（utility/touch-hold-guard.ts）は、近くの本文が代わりに選ばれないようにする。
+html[data-touch-hold] ._selectable {
+	user-select: none;
+	-webkit-user-select: none;
+}
+
 ._selectableAtomic {
 	user-select: all;
 	-webkit-user-select: all;
