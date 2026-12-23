@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
 	overscroll-behavior: contain;
 	pointer-events: none;
 }
-.scroll { flex: 1; margin-bottom: var(--chat-keyboard, 0px); padding-bottom: var(--chat-dock, 0px); scroll-padding-bottom: var(--chat-dock, 0px); min-height: 0; overflow: auto; overflow-anchor: none; scrollbar-width: thin; overscroll-behavior: contain; }
+.scroll { flex: 1; margin-bottom: var(--chat-keyboard, 0px); padding-bottom: var(--chat-dock, 0px); scroll-padding-bottom: var(--chat-dock, 0px); min-height: 0; overflow: hidden auto; overflow-anchor: none; scrollbar-width: thin; overscroll-behavior: contain; }
 .stream { max-width: 744px; margin: 0 auto; padding: 6px 24px 24px; }
 .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .choices .primary, .primary, .choices .primary:hover, .primary:hover { color: var(--hl-on-accent); background: var(--hl-accent-fill); font-weight: 600; }

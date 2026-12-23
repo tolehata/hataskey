@@ -189,8 +189,10 @@ defineExpose({ refresh: () => load('refresh'), end, focusTimeline, focus: () => 
 	--chat-bottom: var(--chat-dock, 0px);
 	&[data-top=true] { --chat-top: var(--chat-dock, 0px); --chat-bottom: 0px; }
 }
-.scroll { flex: 1; margin-bottom: var(--chat-keyboard, 0px); scroll-padding-block: var(--chat-top) var(--chat-bottom); min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: thin; }
+.scroll { flex: 1; margin-bottom: var(--chat-keyboard, 0px); scroll-padding-block: var(--chat-top) var(--chat-bottom); min-height: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: thin; }
 .body { box-sizing: border-box; margin-inline: auto; padding: calc(8px + var(--chat-top)) 24px calc(18px + var(--chat-bottom)); width: 100%; max-width: 792px; }
+// 端のアイコンに付けたデコレーションなどがはみ出しても、タイムラインを左右に動かせる幅として数えない。
+@container chat-pane (max-width: 880px) { .body { overflow-x: clip; } }
 .hatady { order: 1; }
 .body:has(.hatady) { display: flex; flex-direction: column; }
 .empty, .older { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 12px auto; padding: 8px 12px; color: var(--hl-sub); }
