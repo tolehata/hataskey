@@ -121,15 +121,14 @@ html {
 	}
 }
 
-/* 旗鯖fork: アイコンと背景（splash.js が #splash に .sp-on を付けて並べる）。
+/* 旗鯖fork: アイコンのまわりの線の記号（splash.js が #splash に .sp-on を付けて並べる）。
    動かすのは transform と opacity だけ。色はすべて今のテーマの地・字・アクセントから作り、
    テーマがまだ無い初回だけ、下の既定の色を使う */
 #splash {
 	--sp-bg: var(--MI_THEME-bg, #fff7f8);
 	--sp-fg: var(--MI_THEME-fg, #3a2630);
 	--sp-1: var(--MI_THEME-accent, #e2557c);
-	--sp-2: var(--sp-1);
-	--sp-size: 130px;
+	--sp-2: color-mix(in oklab, var(--sp-1) 55%, var(--sp-fg));
 	overflow: hidden;
 }
 
@@ -140,10 +139,10 @@ html {
 	}
 }
 
-/* 外側の四角には隣の色相を混ぜて、アクセント 1 色のテーマでも単調にしない */
+/* 4 本に 1 本は隣の色相にして、アクセント 1 色のテーマでも単調にしない */
 @supports (color: oklch(from red l c h)) {
 	#splash {
-		--sp-2: oklch(from var(--sp-1) l c calc(h + 36));
+		--sp-2: oklch(from var(--sp-1) l c calc(h + 60));
 	}
 }
 
@@ -154,13 +153,26 @@ html {
 	color: var(--sp-fg);
 }
 
-.sp-on #splashIcon,
 .sp-on #splashSpinner {
 	display: none;
 }
 
+/* アイコンは絵のまま */
+.sp-on #splashIcon {
+	top: calc(50% - 122px);
+	right: auto;
+	bottom: auto;
+	left: calc(50% - 58px);
+	margin: 0;
+	width: 116px;
+	height: 116px;
+	border-radius: 32px;
+	background-color: color-mix(in oklab, var(--sp-1) 14%, var(--sp-bg));
+	animation: sp-pop .5s cubic-bezier(.2, .9, .3, 1.1) backwards, sp-fade .3s backwards;
+}
+
 .sp-on .sp-words {
-	top: calc(50% + 50px);
+	top: calc(50% + 78px);
 }
 
 .sp-on #splashName {
@@ -171,79 +183,71 @@ html {
 	animation: sp-fade .5s .4s backwards;
 }
 
-/* 内側から 0・1・2・3 枚目。中心はアイコンに合わせる */
-.sp-ring {
-	--s: calc(250px + var(--i) * max(190px, 17vmax));
+/* 原点＝アイコンの中心 */
+.sp-glyph {
 	position: absolute;
-	top: calc(50% - 45px - var(--s) / 2);
-	left: calc(50% - var(--s) / 2);
-	width: var(--s);
-	height: var(--s);
-	box-sizing: border-box;
-	/* 回したときに縁がぎざぎざにならないよう、縁の外に透明な 2px を残す */
-	border: 2px solid transparent;
-	border-radius: 26%;
-	background: padding-box color-mix(in oklab, var(--sp-1) calc(100% - var(--i) * 33%), var(--sp-2));
-	opacity: .07;
-	transform: rotate(var(--r));
-	animation: sp-turn 9s calc(.5s + var(--i) * .16s) infinite;
+	top: calc(50% - 64px);
+	left: 50%;
+	animation: sp-fade .5s .15s backwards;
 }
 
-.sp-mark {
+/* 記号は全体が回り続ける（読み込み中の回る輪の印の代わり）。記号 3 つぶんの時間で 1 回転 */
+.sp-spin {
 	position: absolute;
-	top: calc(50% - 45px - var(--sp-size) / 2);
-	left: calc(50% - var(--sp-size) / 2);
-	width: var(--sp-size);
-	height: var(--sp-size);
-	border-radius: 34px;
-	overflow: hidden;
-	background: color-mix(in oklab, var(--sp-1) 18%, var(--sp-bg));
-	animation: sp-pop .45s cubic-bezier(.2, .9, .3, 1.1) backwards;
+	animation: sp-spin 5.4s linear infinite;
 }
 
-.sp-piece {
+/* 1 本の線。位置・向き・長さは記号ごとの --t0〜--t6（splash.js）。太さは変えない */
+.sp-bar {
 	position: absolute;
-	top: calc(var(--y) * 20%);
-	left: calc(var(--x) * 20%);
-	width: 20%;
-	height: 20%;
-	background-color: color-mix(in oklab, var(--sp-1) var(--c), var(--sp-bg));
-	background-position: calc(var(--x) * var(--sp-size) / -5) calc(var(--y) * var(--sp-size) / -5);
-	background-size: var(--sp-size) var(--sp-size);
-	animation: sp-mosaic 4.5s calc(.12s + var(--w)) infinite backwards;
+	top: -1.5px;
+	left: -20px;
+	width: 40px;
+	height: 3px;
+	background: var(--sp-1);
+	transform: var(--t0);
+	animation: sp-seq 10.8s calc(.9s + var(--w)) infinite;
+	animation-timing-function: cubic-bezier(.76, 0, .18, 1);
 }
 
-/* 透けているアイコンの下に、小片の色を見せない */
-.sp-icon .sp-piece {
-	background-color: color-mix(in oklab, var(--sp-1) 10%, var(--sp-bg));
+.sp-bar-1 {
+	background: var(--sp-fg);
 }
 
-/* 開くとき：アイコンと四角が少し広がりながら消える */
+.sp-bar-3 {
+	background: var(--sp-2);
+}
+
+/* 開くとき：記号が外へ広がりながら消える */
 .sp-out {
 	animation: sp-out .4s ease-out both;
 }
 
-.sp-out .sp-mark {
-	transform: scale(1.18);
+.sp-glyph {
 	transition: transform .4s ease-out;
 }
 
-/* 4.5 秒ごとに、1.6 秒かけて向きを変えて止まる */
-@keyframes sp-turn {
-	0% { transform: rotate(var(--r)); animation-timing-function: cubic-bezier(.65, 0, .2, 1); }
-	18%, 50% { transform: rotate(calc(var(--r) + var(--q))); animation-timing-function: cubic-bezier(.65, 0, .2, 1); }
-	68%, 100% { transform: rotate(calc(var(--r) + 90deg)); }
+.sp-out .sp-glyph {
+	transform: scale(1.3);
 }
 
-/* 小さい → 元の大きさ → また小さい、をつなげて、波が 1 度通るように見せる */
-@keyframes sp-mosaic {
-	0% { transform: var(--f); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-	12%, 89% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .8, .2); }
-	100% { transform: var(--f); }
+/* 記号を 1.04 秒見せ、0.76 秒で次へ組み替える。最後は最初の記号に戻ってつながる */
+@keyframes sp-seq {
+	0%, 9.67% { transform: var(--t0); }
+	16.67%, 26.33% { transform: var(--t1); }
+	33.33%, 43% { transform: var(--t2); }
+	50%, 59.67% { transform: var(--t3); }
+	66.67%, 76.33% { transform: var(--t4); }
+	83.33%, 93% { transform: var(--t5); }
+	100% { transform: var(--t6); }
+}
+
+@keyframes sp-spin {
+	to { transform: rotate(360deg); }
 }
 
 @keyframes sp-pop {
-	from { transform: scale(.6); opacity: 0; }
+	from { transform: scale(.7); }
 }
 
 @keyframes sp-rise {

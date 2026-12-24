@@ -787,7 +787,7 @@ function removeSplash() {
 	const splash = window.document.getElementById('splash');
 	if (splash) {
 		splash.style.pointerEvents = 'none';
-		// 旗鯖fork: アイコンを並べた読み込み画面（backend の splash.js）は、アイコンが少し広がりながら消える（動きは style.css）。
+		// 旗鯖fork: 線の記号を並べた読み込み画面（backend の splash.js）は、記号が外へ広がりながら消える（動きは style.css）。
 		// UI V や並べられなかったとき、動きを減らす設定のときは、今までどおり薄くして消す
 		if (splash.classList.contains('sp-on') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			splash.classList.add('sp-out');
