@@ -7,6 +7,8 @@
 // - 選んだタブの下に敷くピル（indicator）は 1 つだけにし、前のタブから次のタブへ滑らせる。
 // - タブの名前は、幅を 0 から伸ばして出し、0 まで縮めて消す（Vue の Transition の JS フック）。
 // 名前の幅が動いている間もピルが追いつくよう、ピルは毎フレーム行き先の今の位置を測り直す。
+// - 画面を左右にスワイプしている間は、指の進み具合のぶんだけ、ピルを隣のタブへ寄せる（drag）。
+//   指を離してタブが替われば、寄せた所からそのまま隣へ滑り、替わらなければ元のタブへ戻る。
 
 export type HataTopTabRect = { x: number; y: number; width: number; height: number };
 
@@ -76,6 +78,7 @@ export function createHataTopTabIndicator(options: IndicatorOptions) {
 	let from: HataTopTabRect | null = null;
 	let startedAt = 0;
 	let frame: number | null = null;
+	let dragging = false;
 
 	function paint(rect: HataTopTabRect | null) {
 		const indicator = options.indicator();
@@ -105,6 +108,7 @@ export function createHataTopTabIndicator(options: IndicatorOptions) {
 	/** 行き先のタブを変える。null なら（タブでない画面）ピルをその場で消す */
 	function moveTo(element: HTMLElement | null) {
 		if (element === target) { sync(); return; }
+		dragging = false;
 		target = element;
 		const to = measureTopTab(element);
 		if (!to) { stopFrame(); from = null; if (!element) current = null; paint(null); return; }
@@ -120,15 +124,40 @@ export function createHataTopTabIndicator(options: IndicatorOptions) {
 		step();
 	}
 
+	/**
+	 * スワイプの間、ピルを隣のタブへ寄せる。progress は指の進み具合（0〜1）。
+	 * toward が無い・測れない・動きを切っているときは何もしない（ピルは今のタブに置いたまま）
+	 */
+	function drag(toward: HTMLElement | null, progress: number) {
+		const home = measureTopTab(target);
+		const neighbor = toward === target ? null : measureTopTab(toward);
+		if (!home || !neighbor || !options.motion()) return;
+		stopFrame();
+		from = null;
+		dragging = true;
+		current = lerpTopTabRect(home, neighbor, Math.min(1, Math.max(0, progress)));
+		paint(current);
+	}
+
+	/** 指を離した。タブが替わらなかったときは、寄せた所から今のタブへ滑って戻る（替わったときは moveTo が同じ所から滑らせる） */
+	function release() {
+		if (!dragging) return;
+		dragging = false;
+		if (frame != null || !current || !measureTopTab(target)) return;
+		from = current;
+		startedAt = now();
+		step();
+	}
+
 	/** 大きさが変わったとき（字の読み込み・幅の変化・ナビバーが出てきたとき）に今の行き先へ合わせ直す */
 	function sync() {
-		if (frame != null) return;
+		if (frame != null || dragging) return;
 		const rect = measureTopTab(target);
 		current = rect ?? current;
 		paint(rect);
 	}
 
-	return { moveTo, sync, dispose: stopFrame, target: () => target };
+	return { moveTo, sync, drag, release, dispose: stopFrame, target: () => target };
 }
 
 type RevealAnimationKeyframe = { width: string; marginInlineStart: string; opacity: number };

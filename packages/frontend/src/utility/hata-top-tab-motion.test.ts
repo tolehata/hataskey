@@ -93,6 +93,63 @@ describe('上のナビバーのタブの動き', () => {
 		expect(view.rect().transform).toBe('translate(42px, 0px)');
 	});
 
+	it('スワイプの間は、指の進み具合のぶんだけ隣のタブへ寄る', () => {
+		const view = indicatorFixture();
+		const home = tab({ x: 0, width: 90 });
+		const local = tab({ x: 92, width: 40 });
+		view.controller.moveTo(home.element);
+		view.controller.drag(local.element, 0.5);
+		expect(view.rect()).toEqual({ transform: 'translate(46px, 0px)', width: '65px', visible: 'true' });
+		view.controller.drag(local.element, 3);
+		expect(view.rect()).toEqual({ transform: 'translate(92px, 0px)', width: '40px', visible: 'true' });
+		// 寄せている間は、大きさの変化の合図で元へ飛ばない
+		view.controller.sync();
+		expect(view.rect().transform).toBe('translate(92px, 0px)');
+	});
+
+	it('指を離してタブが替わらなければ、寄せた所から元のタブへ滑って戻る', () => {
+		const view = indicatorFixture();
+		const home = tab({ x: 0, width: 90 });
+		const local = tab({ x: 92, width: 40 });
+		view.controller.moveTo(home.element);
+		view.controller.drag(local.element, 0.5);
+		view.controller.release();
+		view.advance(50);
+		const middle = Number.parseFloat(view.indicator.style.transform.slice('translate('.length));
+		expect(middle).toBeGreaterThan(0);
+		expect(middle).toBeLessThan(46);
+		view.advance(100);
+		expect(view.rect()).toEqual({ transform: 'translate(0px, 0px)', width: '90px', visible: 'true' });
+	});
+
+	it('指を離してタブが替われば、寄せた所からそのまま隣へ滑る', () => {
+		const view = indicatorFixture();
+		const home = tab({ x: 0, width: 90 });
+		const local = tab({ x: 92, width: 40 });
+		view.controller.moveTo(home.element);
+		view.controller.drag(local.element, 0.5);
+		view.controller.moveTo(local.element);
+		view.controller.release();
+		view.advance(1);
+		expect(Number.parseFloat(view.indicator.style.transform.slice('translate('.length))).toBeGreaterThanOrEqual(46);
+		view.advance(100);
+		expect(view.rect()).toEqual({ transform: 'translate(92px, 0px)', width: '40px', visible: 'true' });
+	});
+
+	it('隣が無い・動きを切っているときは、スワイプしても動かさない', () => {
+		const view = indicatorFixture();
+		const home = tab({ x: 0, width: 90 });
+		const local = tab({ x: 92, width: 40 });
+		view.controller.moveTo(home.element);
+		view.controller.drag(null, 0.5);
+		view.controller.drag(home.element, 0.5);
+		expect(view.rect().transform).toBe('translate(0px, 0px)');
+		view.setMotion(false);
+		view.controller.drag(local.element, 0.5);
+		view.controller.release();
+		expect(view.rect()).toEqual({ transform: 'translate(0px, 0px)', width: '90px', visible: 'true' });
+	});
+
 	it('途中で別のタブを選んだら、その時の位置から向きを変える', () => {
 		const view = indicatorFixture();
 		const a = tab({ x: 0, width: 40 });

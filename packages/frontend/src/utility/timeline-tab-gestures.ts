@@ -20,6 +20,8 @@ export function blocksTimelineTabGesture(target: EventTarget | null, root: HTMLE
 /** 横の動きと見なすまでの距離と、指についてこさせる距離の上限（px。上限は MkSwiper と同じ） */
 const TOUCH_SLOP = 12;
 const MAX_DRAG_DISTANCE = 120;
+/** drag に渡す offset の大きさの上限（指の進み具合を 0〜1 にするときに使う） */
+export const TIMELINE_TAB_DRAG_MAX = MAX_DRAG_DISTANCE;
 
 /** One horizontal gesture switches at most one tab, including trackpad inertia. */
 export function createTimelineTabGestures(options: {

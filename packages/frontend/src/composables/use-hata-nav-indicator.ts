@@ -56,7 +56,33 @@ export function useHataNavIndicator(options: {
 		});
 	}, { flush: 'post' });
 	watch([options.active, ...(options.sources ?? [])], sync, { flush: 'post' });
-	onUnmounted(() => { resize?.disconnect(); controller.dispose(); });
+	onUnmounted(() => { resize?.disconnect(); controller.dispose(); clearPull(); });
 
-	return { sync };
+	let pulled: HTMLElement | null = null;
+
+	function clearPull() {
+		pulled?.removeAttribute('data-nav-pull');
+		pulled?.style.removeProperty('--hata-nav-pull');
+		pulled = null;
+	}
+
+	return {
+		sync,
+		/**
+		 * スワイプの間、印を key のボタンへ progress（0〜1）のぶんだけ寄せる。
+		 * 寄せる先のボタンには data-nav-pull と --hata-nav-pull（0〜1）を付ける（色を選んだ色へ近づけるのに使う）
+		 */
+		drag: (key: string | null, progress: number) => {
+			const toward = options.motion() ? find(key) : null;
+			if (pulled !== toward) clearPull();
+			if (toward && toward !== observed) {
+				pulled = toward;
+				toward.dataset.navPull = 'true';
+				toward.style.setProperty('--hata-nav-pull', String(Math.min(1, Math.max(0, progress))));
+			}
+			controller.drag(toward, progress);
+		},
+		/** 指を離した */
+		release: () => { clearPull(); controller.release(); },
+	};
 }

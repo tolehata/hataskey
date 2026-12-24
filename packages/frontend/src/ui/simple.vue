@@ -624,7 +624,7 @@ import { positionExtraTabs } from '@/utility/hataskey-timeline-order.js';
 import { normalizeTopNavIcons } from '@/utility/timeline-icons.js';
 import { isHataskeyTimelineAllowed } from '@/utility/hataskey-timeline-availability.js';
 import { antennasCache, userListsCache } from '@/cache.js';
-import { createTimelineTabGestures } from '@/utility/timeline-tab-gestures.js';
+import { createTimelineTabGestures, TIMELINE_TAB_DRAG_MAX } from '@/utility/timeline-tab-gestures.js';
 import { deckIgnoreWidth, glassUiLocal, tabSwipeEnabled, rightWidgetsCollapsed as savedRightWidgetsCollapsed, setRightWidgetsCollapsed } from '@/utility/hatasaba-device-prefs.js';
 import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { prefer } from '@/preferences.js';
@@ -1855,8 +1855,13 @@ const timelineTabGestures = createTimelineTabGestures({
 		else if (source === 'touch' && direction === -1 && index === 0) simpleDrawerShowing.value = true;
 	},
 	// 隣にタブが無い向き（先頭のタブからメニューを開くスワイプ）では、TL は動かさない
-	drag: (element, offset, direction) => timelineSwitchMotion.drag(element, highlightTabOrder.value[highlightTabIndex.value + direction] != null ? offset : 0),
-	release: () => timelineSwitchMotion.release(),
+	drag: (element, offset, direction) => {
+		const next = highlightTabOrder.value[highlightTabIndex.value + direction];
+		timelineSwitchMotion.drag(element, next != null ? offset : 0);
+		// 上のナビバーのピルも、指の進み具合のぶんだけ隣のタブへ寄せる
+		topTabIndicator.drag(next ?? null, Math.abs(offset) / TIMELINE_TAB_DRAG_MAX);
+	},
+	release: () => { timelineSwitchMotion.release(); topTabIndicator.release(); },
 });
 const onTouchStart = timelineTabGestures.touchStart;
 const onTouchMove = timelineTabGestures.touchMove;
@@ -2568,7 +2573,7 @@ const activeTopTab = computed<string | null>(() => {
 	return tab.value;
 });
 const topTabIndicatorVariant = computed(() => activeTopTab.value === 'highlights' ? 'accent' : activeTopTab.value === 'list' || activeTopTab.value === 'antenna' ? 'collection' : 'plain');
-useHataNavIndicator({
+const topTabIndicator = useHataNavIndicator({
 	indicator: topTabIndicatorEl, active: () => activeTopTab.value, attribute: 'topTab',
 	motion: () => newNotesMotionEnabled.value, sources: [highlightTopTabs, showOHTL, showOLTL, showCTL],
 });
@@ -4489,6 +4494,10 @@ onUnmounted(() => {
 }
 .topBarDark .topTabBtn { color:rgba(255,255,255,.4); }
 .topBarLight .topTabBtn { color:rgba(0,0,0,.38); }
+// 旗鯖fork: 左右のスワイプの間、寄せる先のタブの印を、指の進み具合のぶんだけ選んだ色へ近づける（--hata-nav-pull は use-hata-nav-indicator.ts）
+.topTabBtn[data-nav-pull] { transition:none; }
+.topBarDark .topTabBtn[data-nav-pull] { color:color-mix(in srgb, var(--MI_THEME-accent) calc(var(--hata-nav-pull, 0) * 100%), rgba(255,255,255,.4)); }
+.topBarLight .topTabBtn[data-nav-pull] { color:color-mix(in srgb, var(--MI_THEME-accent) calc(var(--hata-nav-pull, 0) * 100%), rgba(0,0,0,.38)); }
 .topTabActive, .topTabBtn[data-timeline-active='true'] { color:var(--MI_THEME-accent) !important; }
 .topTabBtn[data-concrnt-active='true'] { color:var(--MI_THEME-accent) !important; opacity:1; }
 .topTabBtn[data-highlights-active='true'] { color:var(--MI_THEME-accent) !important; }
