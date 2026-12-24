@@ -32,7 +32,8 @@ import type { Intent, Request, Resolution, Resolver } from './types.js';
 
 export function enrichRequest(request: Request, now: Date): Request {
 	const { raw, intent: d } = request;
-	if (d.declined) return request;
+	// ひとことの会話と判断できた発言は、アプリの起動や記録の検索に読み替えない。
+	if (d.declined || d.kind === 'chat' && d.settled) return request;
 	if (d.kind === 'help') {
 		const intent = appDiscovery(raw);
 		return intent ? { ...request, intent } : request;

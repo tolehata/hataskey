@@ -7,6 +7,7 @@
  * preference until save() is called; preview-only changes stay on <html>.
  */
 
+import { applyGlassCardOpacity } from '@/utility/glass-card-opacity.js';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { prefer } from '@/preferences.js';
 import { PREF_DEF } from '@/preferences/def.js';
@@ -123,7 +124,7 @@ export function useHatasabaUi2Draft() {
 	function setOpacity(value: number): void {
 		if (!Number.isFinite(value)) return;
 		draft.editedOpacity = Math.max(0, Math.min(100, Math.round(value)));
-		window.document.documentElement.style.setProperty('--htk-glass-card-opacity', `${draft.editedOpacity}%`);
+		applyGlassCardOpacity(draft.editedOpacity);
 	}
 
 	function onOpacityInput(event: Event): void {
@@ -149,7 +150,7 @@ export function useHatasabaUi2Draft() {
 		window.document.documentElement.classList.toggle('hataGlassUi', snapshot.glassUi);
 		window.document.documentElement.classList.toggle('hataGlassUiBubble', snapshot.glassUiBubble);
 		window.document.documentElement.classList.toggle('hataProfileNoBannerBg', snapshot.profileNoBannerBg);
-		window.document.documentElement.style.setProperty('--htk-glass-card-opacity', `${snapshot.opacity}%`);
+		applyGlassCardOpacity(snapshot.opacity);
 	}
 
 	function resetDraftToSnapshot(): void {

@@ -99,7 +99,9 @@ async function renderChart() {
 				borderWidth: 0,
 				borderRadius: 3,
 				backgroundColor(c) {
-					const v = c.dataset.data[c.dataIndex] as unknown as typeof data[0];
+					// 記録がまだ1件もないサーバーでも、Chart.js は凡例用に色を尋ねてくる。
+					const v = c.dataset.data[c.dataIndex] as unknown as typeof data[0] | undefined;
+					if (v == null) return alpha(color, 0);
 					const value = v.v;
 					const m = max(v.y);
 					if (m === 0) {

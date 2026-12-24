@@ -118,11 +118,32 @@ afterEach(() => {
 });
 
 describe('shared reaction custom rendering', () => {
+	test('指を置いている間だけ、近くの本文を選択できなくする', async () => {
+		const { button, unmount } = await mountReaction();
+		const held = () => 'touchHold' in window.document.documentElement.dataset;
+		const touch = (type: string) => {
+			const point = { clientX: 5, clientY: 5 };
+			const list = Object.assign([point], { item: (i: number) => [point][i] ?? null });
+			button.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === 'touchstart' ? list : Object.assign([], { item: () => null }), changedTouches: list }));
+		};
+		touch('touchstart');
+		expect(held()).toBe(true);
+		touch('touchend');
+		expect(held()).toBe(false);
+		touch('touchstart');
+		touch('touchcancel');
+		expect(held()).toBe(false);
+		touch('touchstart');
+		unmount();
+		expect(held()).toBe(false);
+	});
 	test('renders only the slot, retains parent classes and emits the original click without built-in effects', async () => {
 		const { button, activate, props } = await mountReaction();
 		expect(button.querySelector('[data-custom-slot]')).not.toBeNull();
 		expect(button.querySelector('[data-builtin-emoji]')).toBeNull();
-		expect([...button.classList]).toEqual(['parent-chip']);
+		// 部品側が付けるのは、長押しで本文や画像が選ばれないようにするクラスだけ。
+		expect(button.classList.contains('parent-chip')).toBe(true);
+		expect(button.classList).toHaveLength(2);
 		expect(fixture.ripple).toHaveBeenCalledWith(false);
 		const event = new MouseEvent('click', { bubbles: true });
 		button.dispatchEvent(event);

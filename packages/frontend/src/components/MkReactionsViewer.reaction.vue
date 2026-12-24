@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	ref="buttonEl"
 	v-ripple="!custom && canToggle"
 	type="button"
-	:class="custom ? [] : ['_button', $style.root, { [$style.reacted]: myReaction == reaction, [$style.canToggle]: (canToggle || alternative), [$style.small]: prefer.s.reactionsDisplaySize === 'small', [$style.large]: prefer.s.reactionsDisplaySize === 'large' }]"
+	:class="custom ? $style.touch : ['_button', $style.touch, $style.root, { [$style.reacted]: myReaction == reaction, [$style.canToggle]: (canToggle || alternative), [$style.small]: prefer.s.reactionsDisplaySize === 'small', [$style.large]: prefer.s.reactionsDisplaySize === 'large' }]"
 	@click.stop="onReactionClick"
 	@touchstart.stop.passive="onReactionTouchStart"
 	@touchmove.passive="onReactionTouchMove"
@@ -56,6 +56,7 @@ import { haptic } from '@/utility/haptic.js';
 import { hideReaction, unhideReaction, isReactionHidden } from '@/utility/hidden-reactions.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { ReactionTouchGesture } from '@/utility/reaction-touch-gesture.js';
+import { holdTouchSelection } from '@/utility/touch-hold-guard.js';
 
 const props = withDefaults(defineProps<{
 	/** Render the default slot and emit activate; reuse standard tooltips, long press and context menus. */
@@ -144,12 +145,16 @@ function touchPoint(ev: TouchEvent) {
 	return touch == null ? null : { x: touch.clientX, y: touch.clientY };
 }
 
+let releaseSelection: (() => void) | null = null;
+
 function onReactionTouchStart(ev: TouchEvent) {
 	const point = touchPoint(ev);
 	if (point == null || ev.touches.length !== 1) {
 		reactionTouchGesture.cancel();
 		return;
 	}
+	// 「誰がリアクションしたか」を長押しで見る間、OS の文字選択を始めさせない。
+	releaseSelection = holdTouchSelection();
 	reactionTouchGesture.start(point);
 }
 
@@ -159,10 +164,12 @@ function onReactionTouchMove(ev: TouchEvent) {
 }
 
 function onReactionTouchEnd() {
+	releaseSelection?.();
 	reactionTouchGesture.end();
 }
 
 function onReactionTouchCancel() {
+	releaseSelection?.();
 	reactionTouchGesture.cancel();
 }
 
@@ -644,11 +651,24 @@ onBeforeUnmount(() => {
 	onReactionBlur();
 	if (touchDetailsShowing != null) touchDetailsShowing.value = false;
 	for (const showing of activeDetailsShowings) showing.value = false;
+	releaseSelection?.();
 	reactionTouchGesture.dispose();
 });
 </script>
 
 <style lang="scss" module>
+// 長押しは詳細の表示に使う。絵文字の画像が指を直接受けると、OS の画像メニューや選択が先に始まる。
+.touch {
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	touch-action: manipulation;
+
+	> * {
+		pointer-events: none;
+	}
+}
+
 .root {
 	display: inline-flex;
 	height: 38px;

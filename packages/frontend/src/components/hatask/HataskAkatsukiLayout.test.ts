@@ -714,7 +714,7 @@ describe('HataskAkatsukiLayout', () => {
 		liveProps.now = new Date(2026, 8, 5, 12);
 		await nextTick();
 		checkColors();
-		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('30s');
+		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('1s');
 		liveProps.mode = 'dark';
 		await nextTick();
 		checkColors();
@@ -734,7 +734,7 @@ describe('HataskAkatsukiLayout', () => {
 		expect(globalEvents.listenerCount('themeChanging')).toBe(listeners + 1);
 		liveProps.now = new Date(2026, 8, 5, 7);
 		await nextTick();
-		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('30s');
+		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('1s');
 		globalEvents.emit('themeChanging');
 		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('220ms');
 		await nextTick();

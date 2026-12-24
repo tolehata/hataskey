@@ -26,6 +26,40 @@ export function backdropCap(fpsCap) {
 	return fpsCap > 0 && fpsCap <= 30 ? Math.min(fpsCap, 20) : 30;
 }
 
+/** 最後に触ってから、この時間は上限どおりのなめらかさを保つ */
+const REST_AFTER_MS = 2500;
+const REST_FPS = 30;
+
+/**
+ * 触らずに眺めている間だけ、3D を描く回数を 30 に抑える。触れば次のコマから上限に戻す。
+ * 風・水面・投稿の動きはゆっくりなので見え方は変わらず、発熱で全体が遅くなるのを防ぐ。
+ * 自動調整には、30fps さえ保てないときだけ遅さを伝える（休んでいる間隔を「苦しい」と数えない）。
+ */
+export class RestPacer {
+	constructor() {
+		this._touchedAt = -Infinity;
+		this._slow = 1000 / REST_FPS;
+		this.resting = false;
+	}
+
+	touch(nowMs) { this._touchedAt = nowMs; }
+
+	/** @returns {number} このコマの fps の上限 */
+	cap(nowMs, fpsCap, still) {
+		this.resting = still && (!fpsCap || fpsCap > REST_FPS) && nowMs - this._touchedAt > REST_AFTER_MS;
+		if (!this.resting) this._slow = 1000 / REST_FPS;
+		return this.resting ? REST_FPS : fpsCap;
+	}
+
+	/** @returns {number | null} 自動調整に渡すコマの間隔。数えないときは null */
+	measured(dtMs, fpsCap) {
+		if (!this.resting) return dtMs;
+		if (!(dtMs > 0) || dtMs > 250) return null;
+		this._slow += (dtMs - this._slow) * 0.1;
+		return this._slow > 1000 / REST_FPS * 1.2 ? dtMs * REST_FPS / (fpsCap || 60) : null;
+	}
+}
+
 /**
  * fps の上限に合わせて、どのコマを描くかを決める（画面の更新が 90・120・144Hz でも上限どおりに描く）。
  * 前のコマからの時間をためていき、上限の間隔ぶんたまったら描く。60Hz の倍数でない画面で

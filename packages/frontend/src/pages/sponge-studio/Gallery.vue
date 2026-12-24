@@ -12,11 +12,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<h2 class="exhibitHeading">
 			<span v-if="ui.page === 'detail' && ui.detail" class="exhibitTitle">
 				<bdi class="exhibitWork" :title="ui.detail.title">{{ ui.detail.title }}</bdi>
-				<span class="exhibitCredit"><bdi>{{ author(ui.detail.author) }}</bdi> <time :datetime="ui.detail.createdAt">{{ stamp(ui.detail.createdAt) }}</time></span>
+				<span class="exhibitCredit"><AuthorName :user="ui.detail.author"/> <time :datetime="ui.detail.createdAt">{{ stamp(ui.detail.createdAt) }}</time></span>
 			</span>
 			<span v-else-if="ui.trial" class="exhibitTitle">
 				<bdi class="exhibitWork" :title="ui.trial.title">{{ ui.trial.title }}</bdi>
-				<bdi class="exhibitCredit">{{ author(ui.trial.author) }}</bdi>
+				<AuthorName :user="ui.trial.author"/>
 			</span>
 			<template v-else>{{ heading }}</template>
 		</h2>
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<canvas v-else v-picture="post.thumbnail" width="0" height="0" aria-hidden="true"></canvas>
 				<span class="exhibitCaption">
 					<bdi class="exhibitWork" :title="post.title">{{ post.title }}</bdi>
-					<bdi class="exhibitCredit">{{ author(post.author) }}</bdi>
+					<AuthorName :user="post.author" nowrap/>
 				</span>
 				<span class="exhibitAccess"><i class="ti" :class="post.access === 'play' ? 'ti-hand-finger' : 'ti-eye'" aria-hidden="true"></i>{{ post.access === 'play' ? copy.canPlay : copy.onlyView }}</span>
 			</button>
@@ -67,7 +67,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button v-for="row in ui.reviews" :key="row.id" class="exhibitRow" :data-review="row.id" @click="inspect(row.id)">
 			<span class="exhibitCaption">
 				<bdi class="exhibitWork" :title="row.title">{{ row.title }}</bdi>
-				<bdi class="exhibitCredit">{{ author(row.author) }}</bdi>
+				<AuthorName :user="row.author" nowrap/>
 			</span>
 			<span v-if="row.pendingReports" class="exhibitState exhibitPending">{{ count(row.pendingReports) }}</span>
 			<span v-else class="exhibitState">{{ statuses[row.status] }}</span>
@@ -83,7 +83,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div class="exhibitCaption">
 				<bdi class="exhibitWork">{{ ui.record.title }}</bdi>
-				<bdi class="exhibitCredit">{{ author(ui.record.author) }}</bdi>
+				<AuthorName :user="ui.record.author"/>
 				<time class="exhibitCredit" :datetime="ui.record.createdAt">{{ stamp(ui.record.createdAt) }}</time>
 			</div>
 			<span class="exhibitState">{{ statuses[ui.record.status] }}</span>
@@ -96,7 +96,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-for="event in ui.record.events" :key="event.revision" class="exhibitEntry">
 				<b>{{ actions[event.action] }}</b>
 				<span v-if="event.action === 'report'" class="exhibitState" :class="{ exhibitPending: event.pending }">{{ event.pending ? copy.pendingReport : copy.closedReport }}</span>
-				<bdi class="exhibitCredit">{{ event.actor ? author(event.actor) : copy.formerMember }}</bdi>
+				<AuthorName v-if="event.actor" :user="event.actor"/>
+				<bdi v-else class="exhibitCredit">{{ copy.formerMember }}</bdi>
 				<time class="exhibitCredit" :datetime="event.createdAt">{{ stamp(event.createdAt) }}</time>
 				<p v-if="event.reason" dir="auto">{{ event.reason }}</p>
 			</div>
@@ -129,7 +130,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template v-if="ui.page === 'confirm' && target">
 				<div class="exhibitCaption">
 					<bdi class="exhibitWork">{{ target.title }}</bdi>
-					<bdi class="exhibitCredit">{{ author(target.author) }}</bdi>
+					<AuthorName :user="target.author"/>
 				</div>
 				<template v-if="ui.action !== 'withdraw'">
 					<label :for="uid + 'reason'">{{ copy.reason }}</label>
@@ -152,6 +153,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onBeforeUnmount, useId } from 'vue';
 import type { ObjectDirective } from 'vue';
 import { lang } from '@@/js/config.js';
+import AuthorName from './AuthorName.vue';
 import type { createStudio } from './studio.js';
 import { useGallery } from './gallery.js';
 import { drawPrint, drawThumbnail, photograph, playMold, stillFrame } from './gallery-frame.js';
@@ -166,7 +168,6 @@ const copy = i18n.locale._hata._games._sponge;
 const { reportCount } = i18n.tsx._hata._games._sponge;
 const count = (value: number) => reportCount({ count: value.toLocaleString(lang) });
 const stamp = (value: string) => new Date(value).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
-const author = (user: { name: string | null; username: string }) => (user.name ? user.name + ' ' : '') + '@' + user.username;
 const statuses = { public: copy.publicWork, hidden: copy.hiddenWork, deleted: copy.deletedWork, withdrawn: copy.withdrawnWork };
 const actions = {
 	report: copy.report, withdraw: copy.withdraw, hide: copy.hideWork, restore: copy.restoreWork,

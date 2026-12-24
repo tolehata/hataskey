@@ -97,7 +97,7 @@ function interruptWord(raw, chatState) {
 	if (
 		chatState?.topic &&
 		!['bye', 'night'].includes(chatState.topic) &&
-		/^(?:よく)?(?:分からない|わからない|わかりません|わかんない)$/.test(loose)
+		/^(?:(?:よく)?(?:分からない|わからない|わかりません|わかんない)|(?:え+っ?)?(?:それ)?(?:は|って)?どういう(?:こと|意味))$/.test(loose)
 	) return '';
 	if (helpPatterns.some((pattern) => pattern.test(loose)) && !noteFromSuffix(raw)) return 'help';
 	if (/^(?:違う|ちがう|違います|それは?違う|そうじゃない|間違ってる|間違い|ちがいます|違った|想定と違う)$/.test(value)) return 'wrong';

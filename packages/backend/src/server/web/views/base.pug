@@ -96,13 +96,19 @@ html
 			| Please turn on your JavaScript
 			br
 			| JavaScript를 활성화해주세요
+		//- 旗鯖fork: アイコンの小片と背景は splash.js が並べる。並べられないときは、このアイコンと回る印がそのまま出る
 		div#splash
-			img#splashIcon(src= appleTouchIcon || icon || '/apple-touch-icon.png' alt='')
-			span#splashText
-				block customSplashText
-					= customSplashText
-			div#splashSpinner
-				<svg class="spinner" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
-					<circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="6px" style="fill: none; stroke: currentColor; stroke-width: 6px;"></circle>
-				</svg>
+			div.sp-scene
+				img#splashIcon(src= appleTouchIcon || icon || '/apple-touch-icon.png' alt='')
+				div.sp-words
+					div#splashName(dir='auto')= hasInstanceName ? instanceName : config.host
+					span#splashText(dir='auto')
+						block customSplashText
+							= customSplashText
+				div#splashSpinner
+					<svg class="spinner" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+						<circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="6px" style="fill: none; stroke: currentColor; stroke-width: 6px;"></circle>
+					</svg>
+		script
+			include ../splash.js
 		block content

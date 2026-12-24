@@ -4,6 +4,7 @@
  */
 
 import { conversationSignal, conversationReply, talkIsRequest } from './dialogue.js';
+import { crisisWords, everydayIntent, everydayReply } from './everyday.js';
 
 // 発言全体を定型句と照合する。雑談の返事の一部を操作指示として抽出しない。
 const conversation = { conversationSignal, conversationReply, talkIsRequest };
@@ -232,6 +233,8 @@ function chatInvitation(phrase) {
 }
 
 function smallTalkIntent(raw, state = {}) {
+	// つらい気持ちは、長い文や改行のある文でも受け取る。引用した本文（「」の中）の検索や投稿とは区別する。
+	if (!/[「『"“]/u.test(raw) && crisisWords.test(raw) && !conversation.talkIsRequest(raw)) return { kind: 'chat', topic: 'crisis', settled: true };
 	if (raw.length > 100 || /[「『"“\n]/u.test(raw)) return;
 	const greeting = chatText(raw);
 	const phrase = greeting.replace(/^(?:こんにちは|こんばんは|おはよう(?:ございます)?|やっほー|ねえ|ねぇ)/, '') || greeting;
@@ -256,6 +259,9 @@ function smallTalkIntent(raw, state = {}) {
 	if (state.topic === 'morning' && /^(?:あまり|全然|よく|あんまり)?(?:眠れなかった|寝てない|ねてない|寝られなかった)(?:よ|です)?$/.test(phrase)) return choose('tired');
 	if (state.topic === 'weather' && /^(?:晴れ|曇り|雨|雪|晴れてる|降ってる|雨だ|晴れだ)(?:よ|です|だね)?$/.test(phrase)) return choose('sky', { sun: /晴/.test(phrase) });
 	if (chatInvitation(phrase) && phrase !== 'のんびり雑談') return choose('chat');
+	const everyday = everydayIntent(raw, greeting, state) ?? (phrase === greeting ? undefined : everydayIntent(raw, phrase, state));
+	const known = !everyday && chatPhrases.some(([, pattern]) => pattern?.test(phrase));
+	if (everyday && !known) return choose(everyday.topic, { ...everyday, settled: true });
 	const interests = phrase.match(
 		/^(?:あなた|君|きみ|そっち)?(?:の)?(?:好きな|すきな)(音楽|ゲーム|映画|アニメ|小説|本|漫画|動物|飲み物)(?:を)?(?:教えて|おしえて)(?:よ|ください)?$/,
 	);
@@ -267,6 +273,7 @@ function smallTalkIntent(raw, state = {}) {
 				.normalize('NFKC')
 				.replace(/[\s。、,.!?…♪〜~♡]+/gu, '')
 				.slice(0, 240),
+			asked: /[?？]\s*$/.test(raw),
 		});
 	if (signal && (state.story || signal !== 'continue')) return dialogue(signal);
 	for (const [name, pattern] of chatPhrases) if (pattern?.test(phrase)) return choose(name);
@@ -297,6 +304,9 @@ function smallTalkIntent(raw, state = {}) {
 	}
 }
 
+// なぞなぞ・じゃんけんなど、下で返事を組み立てる話題。それ以外の話題は everyday.js が受け持つ。
+const gameTopics = new Set(['miss', 'interest', 'playStyle', 'riddle', 'hint', 'solved', 'solution', 'hand', 'snack', 'filling', 'sky']);
+
 function smallTalkReply(d, state = {}) {
 	const topic = d.topic,
 		n = state.counts?.[topic] || 0;
@@ -306,6 +316,7 @@ function smallTalkReply(d, state = {}) {
 		next: { topic: next, index, counts: { ...state.counts, [topic]: n + 1 } },
 	});
 	if (topic === 'dialogue') return conversation.conversationReply(d, state, response);
+	if (!chatPhrases.some((it) => it[0] === topic) && !gameTopics.has(topic)) return everydayReply(d, state, (text, next, choices) => response(text, next, choices));
 	if (topic === 'miss') return response('惜しい！　もう一度考えてみますか？', 'riddle', ['ヒント', '答えを教えて'], d.index);
 	if (topic === 'interest') return response(chatInterests[d.index][1] || d.subject + '、いいですね。おいしいものの話をしていると、おなかがすいてきそうです。');
 	if (topic === 'playStyle') return response(d.single ? '自分のペースで、じっくり遊べるのがいいですね。' : '一緒に遊ぶと、ちょっとした失敗も笑い話になったりしますね。');

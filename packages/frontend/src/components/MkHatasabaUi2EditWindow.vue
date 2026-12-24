@@ -197,6 +197,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { applyGlassCardOpacity } from '@/utility/glass-card-opacity.js';
 import { ref, computed, onMounted, onBeforeUnmount, useTemplateRef, defineAsyncComponent } from 'vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import draggable from 'vuedraggable';
@@ -290,13 +291,13 @@ function onOpacityInput(e: Event) {
 	if (!Number.isFinite(raw)) return;
 	const n = Math.max(0, Math.min(100, Math.round(raw)));
 	editedOpacity.value = n;
-	document.documentElement.style.setProperty('--htk-glass-card-opacity', n + '%');
+	applyGlassCardOpacity(n);
 }
 function setOpacity(n: number) {
 	if (!Number.isFinite(n)) return;
 	const v = Math.max(0, Math.min(100, Math.round(n)));
 	editedOpacity.value = v;
-	document.documentElement.style.setProperty('--htk-glass-card-opacity', v + '%');
+	applyGlassCardOpacity(v);
 }
 function setGlassUiBubble(v: boolean) {
 	editedGlassUiBubble.value = !!v;
@@ -491,7 +492,7 @@ function restoreLivePreviewToSnapshot() {
 	document.documentElement.classList.toggle('hataGlassUi', snapshot.glassUi);
 	document.documentElement.classList.toggle('hataGlassUiBubble', snapshot.glassUiBubble);
 	document.documentElement.classList.toggle('hataProfileNoBannerBg', snapshot.profileNoBannerBg);
-	document.documentElement.style.setProperty('--htk-glass-card-opacity', snapshot.opacity + '%');
+	applyGlassCardOpacity(snapshot.opacity);
 }
 
 /** 旗鯖fork: true なら窓の枠を持たず、設定画面の右ペインの中身として描く。 */

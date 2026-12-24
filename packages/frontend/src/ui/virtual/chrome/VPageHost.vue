@@ -298,6 +298,8 @@ function backToAnchor() {
 	:global(.gpage) :global(.gp-ctrl-sep) { flex: none; width: calc(1px / var(--gp-k, 1)); height: calc(18px / var(--gp-k, 1)); margin: 0 calc(3.5px / var(--gp-k, 1)); border-radius: 1px; background: rgba(255,255,255,.14); }
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
 	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+	/* 見えない板の中で回り続ける飾りも休ませる。近づいて .gp-far が外れると、止めた所から続きを動かす */
+	:global(.gpage.gp-far *) { animation-play-state: paused !important; }
 }
 
 /* 上のナビの段にカプセルを出しているとき（chrome/VTempControls.vue）は、板の外のカプセルを隠す。

@@ -5,7 +5,7 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { backdropCap, shouldRender, clampDelta, FramePacer } from '../loop.js';
+import { backdropCap, shouldRender, clampDelta, FramePacer, RestPacer } from '../loop.js';
 import { createRng } from '../rng.js';
 
 test('shouldRender keeps to the 30fps cap', () => {
@@ -78,4 +78,30 @@ test('FramePacer does not burst after a long pause', () => {
 	pacer.shouldRender(0, 60);
 	assert.equal(pacer.shouldRender(5000, 60), true);
 	assert.equal(pacer.shouldRender(5000 + 1000 / 90, 60), false, 'the next 90 Hz frame right after the pause is skipped');
+});
+
+test('触らずに眺めている間だけ 30fps に休ませ、触れば次のコマから戻す', () => {
+	const rest = new RestPacer();
+	rest.touch(0);
+	assert.equal(rest.cap(2000, 60, true), 60);
+	assert.equal(rest.cap(2600, 60, true), 30);
+	assert.equal(rest.cap(2700, 60, false), 60, '周回や扉の間は抑えない');
+	assert.equal(rest.cap(2800, 30, true), 30);
+	assert.equal(rest.resting, false, 'もともと 30 以下の設定には手を出さない');
+	assert.equal(rest.cap(2900, 0, true), 30);
+	rest.touch(3000);
+	assert.equal(rest.cap(3001, 60, true), 60);
+});
+
+test('休んでいる間隔を遅さと数えず、30fps さえ保てないときだけ自動調整へ伝える', () => {
+	const rest = new RestPacer();
+	assert.equal(rest.measured(16.7, 60), 16.7);
+	rest.cap(5000, 60, true);
+	for (let i = 0; i < 100; i++) assert.equal(rest.measured(33.3, 60), null);
+	assert.equal(rest.measured(400, 60), null, '固まった長いコマは数えない');
+	let last: number | null = null;
+	for (let i = 0; i < 60; i++) last = rest.measured(50, 60);
+	assert.equal(last, 25);
+	rest.cap(6000, 60, false);
+	assert.equal(rest.measured(50, 60), 50);
 });

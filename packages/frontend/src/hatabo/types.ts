@@ -13,7 +13,7 @@ export type Receipt = Begin['previous'][number];
 export type Status = Endpoints['hata/hatabo/finish']['req']['status'];
 export type Mode = 'auto' | 'approval';
 export type Filters = { scope?: string; who?: string; host?: string; query?: string; from?: string; to?: string; invalid?: boolean };
-export type TalkState = { topic?: string; index?: number; counts?: Record<string, number> };
+export type TalkState = { topic?: string; index?: number; counts?: Record<string, number>; word?: string; used?: string[] };
 export type Request = { raw: string; intent: Intent; revise?: boolean };
 export type OrderTarget = 'simple' | 'hataskey3' | 'code' | 'virtual';
 export type OrderDraft = { target: OrderTarget; section: 'timelines' | 'menu'; items: { id: string; label: string; icon: string }[] };
@@ -43,6 +43,8 @@ export type Intent = {
 	input?: string; contextMissing?: boolean; unclosed?: boolean; declined?: boolean;
 	value?: string | boolean; section?: string; how?: string; ids?: string[]; item?: string; option?: string; field?: string; on?: boolean;
 	mode?: string; family?: string; preview?: string[]; current?: boolean; awaiting?: boolean; all?: boolean;
+	/** ひとことの会話として確定した発言。ほかの依頼に読み替えない */
+	settled?: boolean;
 	unknown?: boolean; pinned?: boolean; enabled?: boolean; key?: string; position?: number; step?: number;
 	/** 設定の依頼。phrase は「動きを減らす」のような言い方、misskeyTheme は Misskey のテーマを選ぶ依頼 */
 	phrase?: string; misskeyTheme?: boolean;

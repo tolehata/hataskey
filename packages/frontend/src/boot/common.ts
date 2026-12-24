@@ -669,12 +669,9 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖fork(Hataskey UI 2): `simpleUi.glassUiCardOpacity` (0-100) を CSS 変数
 	// `--htk-glass-card-opacity` (パーセント値) として <html> に注入する。
 	// MkStreamingNotesTimeline のノートカード面が `color-mix` の中でこの変数を消費する。
+	// 竹林の上で使う下限つきの濃さ（--htk-bambu-card-opacity）も一緒に書く。
 	{
-		const applyOpacity = (v: unknown) => {
-			const raw = typeof v === 'number' ? v : Number(v);
-			const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 55;
-			window.document.documentElement.style.setProperty('--htk-glass-card-opacity', clamped + '%');
-		};
+		const { applyGlassCardOpacity: applyOpacity } = await import('@/utility/glass-card-opacity.js');
 		applyOpacity(prefer.r['simpleUi.glassUiCardOpacity']?.value ?? 55);
 		const { watch } = await import('vue');
 		watch(prefer.r['simpleUi.glassUiCardOpacity'], v => applyOpacity(v), { immediate: false });
@@ -789,8 +786,14 @@ export async function common(createVue: () => Promise<App<Element>>) {
 function removeSplash() {
 	const splash = window.document.getElementById('splash');
 	if (splash) {
-		splash.style.opacity = '0';
 		splash.style.pointerEvents = 'none';
+		// 旗鯖fork: アイコンを並べた読み込み画面（backend の splash.js）は、アイコンが少し広がりながら消える（動きは style.css）。
+		// UI V や並べられなかったとき、動きを減らす設定のときは、今までどおり薄くして消す
+		if (splash.classList.contains('sp-on') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			splash.classList.add('sp-out');
+		} else {
+			splash.style.opacity = '0';
+		}
 
 		// transitionendイベントが発火しない場合があるため
 		window.setTimeout(() => {

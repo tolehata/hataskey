@@ -65,7 +65,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 		<div :class="$style.previewClip">
 			<!-- Keep the same DOM during reversal; the persistent wrapper owns the motion. -->
 			<Transition name="hk3-composer-preview" :css="!reducedMotion" :duration="{ enter: 0, leave: 220 }" @afterLeave="clearPreviewText">
-				<section v-if="previewVisible || !reducedMotion" v-show="previewVisible" :class="$style.preview" data-composer-preview>
+				<section v-if="previewVisible || !reducedMotion" v-show="previewVisible" ref="previewEl" :class="$style.preview" data-composer-preview>
 					<span :class="$style.previewLabel"><Eye :size="13"/>{{ copy.preview }}</span>
 					<MkNotePreview v-if="effectiveAiUsage && $i" :aiUsage="effectiveAiUsage" :localOnly="effectiveLocalOnly" :text="previewText" :files="draftFiles" :user="$i" :useCw="false" :cw="null"/>
 					<div v-else :class="$style.previewBody"><Mfm :text="previewText" :author="$i ?? undefined" :nyaize="'respect'"/></div>
@@ -82,7 +82,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 		<Pencil :size="15"/><b>{{ i18n.ts.edit }}</b>
 		<button v-if="!threadReply && !threadChannel" type="button" :class="$style.ctxClear" :title="i18n.ts.cancel" @click="cancelEditing"><X :size="16"/></button>
 	</div>
-	<div ref="pillEl" :class="$style.pill" :style="pillStyle" :data-focused="focused ? 'true' : undefined" :data-waiting="postDelay.active.value ? 'true' : undefined">
+	<div ref="pillEl" data-composer-pill :class="$style.pill" :style="pillStyle" :data-focused="focused ? 'true' : undefined" :data-waiting="postDelay.active.value ? 'true' : undefined">
 		<span v-if="postDelay.active.value" :class="$style.delayRail" aria-hidden="true"><span :style="{ transform: `scaleX(${postDelay.progress.value})` }"></span></span>
 		<textarea
 			ref="inputEl"
@@ -431,6 +431,7 @@ let focusAfterConfirmation = false;
 let confirmationPreviousFocus: HTMLElement | null = null;
 const previewVisible = computed(() => (draftText.value.trim().length > 0 || effectiveAiUsage.value != null) && sendState.value === 'idle');
 const previewText = ref('');
+const previewEl = shallowRef<HTMLElement | null>(null);
 
 // Freeze the outgoing MFM until the wrapper has finished collapsing.
 watch([previewVisible, draftText, reducedMotion], ([visible, text, motionOff]) => {
@@ -440,6 +441,14 @@ watch([previewVisible, draftText, reducedMotion], ([visible, text, motionOff]) =
 		clearPreviewText();
 	}
 }, { immediate: true });
+
+// 長い文を書いている間は、プレビューも書いている所を追う。途中を直しているときは、読んでいる位置を動かさない。
+watch(previewText, () => {
+	const input = inputEl.value;
+	const preview = previewEl.value;
+	if (!input || !preview || input.selectionStart < input.value.trimEnd().length) return;
+	preview.scrollTop = preview.scrollHeight;
+}, { flush: 'post' });
 
 function clearPreviewText() {
 	if (!previewVisible.value) previewText.value = '';
@@ -2509,6 +2518,8 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	}
 	.input { padding: 9px 7px 6px; font-size: max(15px, 1em); line-height: 1.6; }
 	.ctx, .cwRow, .recipients, .editing, .autoRenote, .poll, .preview { border-radius: 17px; background: var(--hl-panel); }
+	// 使える高さは、キーボードを除いた残り（use-floating-composer.ts）から決める。214px は本文4行と操作の列の分で、狭い画面でも送るボタンを隠さない。
+	.preview, &[data-compact] .preview { max-height: clamp(64px, calc(var(--chat-dock-limit, 60dvh) - 214px), 260px); overscroll-behavior: contain; scrollbar-width: thin; }
 	.iconBtn, .shortcut, .visBtn, .fedBtn, .ctxClear, .sendCancelButton {
 		-webkit-tap-highlight-color: transparent;
 		border-radius: 999px;

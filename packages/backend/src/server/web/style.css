@@ -35,15 +35,38 @@ html {
 	pointer-events: none;
 }
 
-#splashText {
+/* 旗鯖fork: サーバー名と、コントロールパネルで決めたスプラッシュテキスト。アイコンの下に流し込む */
+.sp-words {
 	position: absolute;
-	inset: 0;
-	margin: auto;
-	display: inline-block;
-	inline-size: 70%;
-	block-size: 0;
+	top: calc(50% + 116px);
+	left: 50%;
+	display: grid;
+	gap: 8px;
+	justify-items: center;
+	width: min(84%, 34rem);
+	transform: translateX(-50%);
 	text-align: center;
-	padding-block-start: 200px;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+#splashName {
+	max-width: 100%;
+	font-size: clamp(20px, 5.6vmin, 30px);
+	font-weight: 800;
+	line-height: 1.25;
+	letter-spacing: .02em;
+	text-wrap: balance;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+
+#splashText {
+	font-size: 14px;
+	text-wrap: balance;
+	opacity: .78;
 }
 
 #splashSpinner {
@@ -98,6 +121,149 @@ html {
 	}
 }
 
+/* 旗鯖fork: アイコンと背景（splash.js が #splash に .sp-on を付けて並べる）。
+   動かすのは transform と opacity だけ。色はすべて今のテーマの地・字・アクセントから作り、
+   テーマがまだ無い初回だけ、下の既定の色を使う */
+#splash {
+	--sp-bg: var(--MI_THEME-bg, #fff7f8);
+	--sp-fg: var(--MI_THEME-fg, #3a2630);
+	--sp-1: var(--MI_THEME-accent, #e2557c);
+	--sp-2: var(--sp-1);
+	--sp-size: 130px;
+	overflow: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+	#splash {
+		--sp-bg: var(--MI_THEME-bg, #1b141a);
+		--sp-fg: var(--MI_THEME-fg, #f4e8ee);
+	}
+}
+
+/* 外側の四角には隣の色相を混ぜて、アクセント 1 色のテーマでも単調にしない */
+@supports (color: oklch(from red l c h)) {
+	#splash {
+		--sp-2: oklch(from var(--sp-1) l c calc(h + 36));
+	}
+}
+
+.sp-scene {
+	position: absolute;
+	inset: 0;
+	background-color: var(--sp-bg);
+	color: var(--sp-fg);
+}
+
+.sp-on #splashIcon,
+.sp-on #splashSpinner {
+	display: none;
+}
+
+.sp-on .sp-words {
+	top: calc(50% + 50px);
+}
+
+.sp-on #splashName {
+	animation: sp-rise .5s .2s cubic-bezier(.2, .8, .2, 1) backwards;
+}
+
+.sp-on #splashText {
+	animation: sp-fade .5s .4s backwards;
+}
+
+/* 内側から 0・1・2・3 枚目。中心はアイコンに合わせる */
+.sp-ring {
+	--s: calc(250px + var(--i) * max(190px, 17vmax));
+	position: absolute;
+	top: calc(50% - 45px - var(--s) / 2);
+	left: calc(50% - var(--s) / 2);
+	width: var(--s);
+	height: var(--s);
+	box-sizing: border-box;
+	/* 回したときに縁がぎざぎざにならないよう、縁の外に透明な 2px を残す */
+	border: 2px solid transparent;
+	border-radius: 26%;
+	background: padding-box color-mix(in oklab, var(--sp-1) calc(100% - var(--i) * 33%), var(--sp-2));
+	opacity: .07;
+	transform: rotate(var(--r));
+	animation: sp-turn 9s calc(.5s + var(--i) * .16s) infinite;
+}
+
+.sp-mark {
+	position: absolute;
+	top: calc(50% - 45px - var(--sp-size) / 2);
+	left: calc(50% - var(--sp-size) / 2);
+	width: var(--sp-size);
+	height: var(--sp-size);
+	border-radius: 34px;
+	overflow: hidden;
+	background: color-mix(in oklab, var(--sp-1) 18%, var(--sp-bg));
+	animation: sp-pop .45s cubic-bezier(.2, .9, .3, 1.1) backwards;
+}
+
+.sp-piece {
+	position: absolute;
+	top: calc(var(--y) * 20%);
+	left: calc(var(--x) * 20%);
+	width: 20%;
+	height: 20%;
+	background-color: color-mix(in oklab, var(--sp-1) var(--c), var(--sp-bg));
+	background-position: calc(var(--x) * var(--sp-size) / -5) calc(var(--y) * var(--sp-size) / -5);
+	background-size: var(--sp-size) var(--sp-size);
+	animation: sp-mosaic 4.5s calc(.12s + var(--w)) infinite backwards;
+}
+
+/* 透けているアイコンの下に、小片の色を見せない */
+.sp-icon .sp-piece {
+	background-color: color-mix(in oklab, var(--sp-1) 10%, var(--sp-bg));
+}
+
+/* 開くとき：アイコンと四角が少し広がりながら消える */
+.sp-out {
+	animation: sp-out .4s ease-out both;
+}
+
+.sp-out .sp-mark {
+	transform: scale(1.18);
+	transition: transform .4s ease-out;
+}
+
+/* 4.5 秒ごとに、1.6 秒かけて向きを変えて止まる */
+@keyframes sp-turn {
+	0% { transform: rotate(var(--r)); animation-timing-function: cubic-bezier(.65, 0, .2, 1); }
+	18%, 50% { transform: rotate(calc(var(--r) + var(--q))); animation-timing-function: cubic-bezier(.65, 0, .2, 1); }
+	68%, 100% { transform: rotate(calc(var(--r) + 90deg)); }
+}
+
+/* 小さい → 元の大きさ → また小さい、をつなげて、波が 1 度通るように見せる */
+@keyframes sp-mosaic {
+	0% { transform: var(--f); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+	12%, 89% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .8, .2); }
+	100% { transform: var(--f); }
+}
+
+@keyframes sp-pop {
+	from { transform: scale(.6); opacity: 0; }
+}
+
+@keyframes sp-rise {
+	from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes sp-fade {
+	from { opacity: 0; }
+}
+
+@keyframes sp-out {
+	to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sp-on .sp-scene * {
+		animation: none !important;
+	}
+}
+
 /* 旗鯖fork(UI V): 開く UI が Hataskey UI V のとき（boot.js が html に data-boot-ui="virtual" を付ける）は、
    UI V の暗い地（ui/virtual.vue の --bg）にしてアプリのアイコンを出さない（UI V の起動画面は、暗い地のまま閉じた扉から始まる）。
    遅いときの回る印は残す。字は暗い地で読めるよう、UI V の薄い字の色にする */
@@ -112,4 +278,16 @@ html[data-boot-ui='virtual'] #splashIcon {
 
 html[data-boot-ui='virtual'] #splashText {
 	color: rgba(244, 239, 232, .62);
+}
+
+html[data-boot-ui='virtual'] .sp-scene {
+	background: none;
+}
+
+html[data-boot-ui='virtual'] #splashName {
+	display: none;
+}
+
+html[data-boot-ui='virtual'] .sp-words {
+	top: calc(50% + 100px);
 }

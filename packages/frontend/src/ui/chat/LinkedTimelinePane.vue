@@ -82,7 +82,7 @@ defineExpose({
 .scroll {
 	flex: 1;
 	min-height: 0;
-	overflow: auto;
+	overflow: hidden auto;
 	overscroll-behavior: contain;
 }
 .body {
@@ -90,5 +90,6 @@ defineExpose({
 	max-width: 790px;
 	margin-inline: auto;
 	padding: 12px clamp(8px, 3%, 24px) max(16px, env(safe-area-inset-bottom));
+	@media (max-width: 879px) { overflow-x: clip; }
 }
 </style>
