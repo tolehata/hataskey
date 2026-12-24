@@ -40,9 +40,11 @@ describe('approved release stories', () => {
 		expect(changelog).toContain('Hataskey UI Sをベータ公開');
 		expect(changelog).toContain('レシピと料理記録');
 		expect(changelog).toContain('1790035500000-hatask-recipes.js');
-		// 先頭の版と案内の表示名を揃える。
+		// 公開中の版と案内の表示名を揃える。その上に置けるのは、次の版の節 1 つだけ。
 		const versions = Array.from(changelog.matchAll(/^## (hata-[\d.]+(?:-[A-Za-z0-9-]+)?)$/gmu), match => match[1]);
-		expect(versions.slice(0, 2)).toEqual([version, getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version)]);
+		const current = versions.indexOf(version);
+		expect([0, 1]).toContain(current);
+		expect(versions.slice(current, current + 2)).toEqual([version, getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version)]);
 		expect(getHataWhatsNewDisplayVersion('development')).toBe('development');
 	});
 	test('新機能を使う場面を、詳しい変更点より先に紹介する', () => {
