@@ -35,7 +35,7 @@ html {
 	pointer-events: none;
 }
 
-/* 旗鯖fork: サーバー名と、コントロールパネルで決めたスプラッシュテキスト。アイコンの下に流し込む */
+/* 旗鯖fork: コントロールパネルで決めたスプラッシュテキスト。アイコンの下に流し込む */
 .sp-words {
 	position: absolute;
 	top: calc(50% + 116px);
@@ -48,19 +48,6 @@ html {
 	text-align: center;
 	line-height: 1.4;
 	overflow-wrap: anywhere;
-}
-
-#splashName {
-	max-width: 100%;
-	font-size: clamp(20px, 5.6vmin, 30px);
-	font-weight: 800;
-	line-height: 1.25;
-	letter-spacing: .02em;
-	text-wrap: balance;
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	overflow: hidden;
 }
 
 #splashText {
@@ -159,7 +146,7 @@ html {
 
 /* アイコンは絵のまま */
 .sp-on #splashIcon {
-	top: calc(50% - 122px);
+	top: calc(50% - 58px);
 	right: auto;
 	bottom: auto;
 	left: calc(50% - 58px);
@@ -168,33 +155,113 @@ html {
 	height: 116px;
 	border-radius: 32px;
 	background-color: color-mix(in oklab, var(--sp-1) 14%, var(--sp-bg));
-	animation: sp-pop .5s cubic-bezier(.2, .9, .3, 1.1) backwards, sp-fade .3s backwards;
+	animation: sp-beat 1.8s .9s infinite, sp-fade .3s backwards;
 }
 
 .sp-on .sp-words {
-	top: calc(50% + 78px);
-}
-
-.sp-on #splashName {
-	animation: sp-rise .5s .2s cubic-bezier(.2, .8, .2, 1) backwards;
+	top: calc(50% + 146px);
 }
 
 .sp-on #splashText {
 	animation: sp-fade .5s .4s backwards;
 }
 
-/* 原点＝アイコンの中心 */
+/* 原点＝アイコンの中心＝画面の中心 */
 .sp-glyph {
 	position: absolute;
-	top: calc(50% - 64px);
+	top: 50%;
 	left: 50%;
 	animation: sp-fade .5s .15s backwards;
+}
+
+/* いちばん奥の大きな面。--u は画面の短い辺（splash.js）。位置・向き・大きさは拍ごとの --t0〜--t6。
+   色は透かして重ね、面どうしが重なった所は濃くなる */
+.sp-shapes {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	animation: sp-fade .9s backwards;
+	transition: transform .4s ease-out;
+}
+
+.sp-shape {
+	position: absolute;
+	transform: var(--t0);
+	animation: sp-seq 10.8s calc(.82s + var(--w)) infinite;
+	animation-timing-function: cubic-bezier(.83, 0, .12, 1);
+}
+
+.sp-disc {
+	top: calc(var(--u) * -.36);
+	left: calc(var(--u) * -.36);
+	width: calc(var(--u) * .72);
+	height: calc(var(--u) * .72);
+	border-radius: 50%;
+	background: var(--sp-1);
+	opacity: .13;
+}
+
+.sp-hoop {
+	box-sizing: border-box;
+	top: calc(var(--u) * -.5);
+	left: calc(var(--u) * -.5);
+	width: var(--u);
+	height: var(--u);
+	border: calc(var(--u) * .05) solid var(--sp-2);
+	border-radius: 50%;
+	opacity: .22;
+}
+
+.sp-block {
+	top: calc(var(--u) * -.24);
+	left: calc(var(--u) * -.24);
+	width: calc(var(--u) * .48);
+	height: calc(var(--u) * .48);
+	background: var(--sp-fg);
+	opacity: .07;
+}
+
+.sp-beam {
+	top: calc(var(--u) * -.04);
+	left: calc(var(--u) * -.8);
+	width: calc(var(--u) * 1.6);
+	height: calc(var(--u) * .08);
+	background: var(--sp-1);
+	opacity: .2;
+}
+
+.sp-half {
+	top: calc(var(--u) * -.15);
+	left: calc(var(--u) * -.3);
+	width: calc(var(--u) * .6);
+	height: calc(var(--u) * .3);
+	border-radius: calc(var(--u) * .3) calc(var(--u) * .3) 0 0;
+	background: var(--sp-2);
+	opacity: .2;
+}
+
+.sp-dots {
+	top: calc(var(--u) * -.2);
+	left: calc(var(--u) * -.2);
+	width: calc(var(--u) * .4);
+	height: calc(var(--u) * .4);
+	background: radial-gradient(circle, var(--sp-fg) 17%, transparent 20%) 0 0 / 20% 20%;
+	opacity: .34;
+}
+
+.sp-stripes {
+	top: calc(var(--u) * -.14);
+	left: calc(var(--u) * -.26);
+	width: calc(var(--u) * .52);
+	height: calc(var(--u) * .28);
+	background: repeating-linear-gradient(90deg, var(--sp-1) 0 calc(var(--u) * .02), transparent 0 calc(var(--u) * .052));
+	opacity: .36;
 }
 
 /* 背景の図。原点は記号と同じ。線は地の色に近づけて、文字の邪魔をしない */
 .sp-field {
 	position: absolute;
-	top: calc(50% - 64px);
+	top: 50%;
 	left: 50%;
 	animation: sp-fade .8s backwards;
 }
@@ -266,6 +333,10 @@ html {
 	transform: scale(1.12);
 }
 
+.sp-out .sp-shapes {
+	transform: scale(1.06);
+}
+
 /* 記号を 1.04 秒見せ、0.76 秒で次へ組み替える。最後は最初の記号に戻ってつながる */
 @keyframes sp-seq {
 	0%, 9.67% { transform: var(--t0); }
@@ -281,12 +352,11 @@ html {
 	to { transform: rotate(360deg); }
 }
 
-@keyframes sp-pop {
-	from { transform: scale(.7); }
-}
-
-@keyframes sp-rise {
-	from { opacity: 0; transform: translateY(10px); }
+/* 記号が組み替わる拍ごとに、アイコンがわずかに沈んで戻る */
+@keyframes sp-beat {
+	0%, 58% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .4); }
+	74% { transform: scale(.93); animation-timing-function: cubic-bezier(.2, 1.6, .4, 1); }
+	100% { transform: none; }
 }
 
 @keyframes sp-fade {
@@ -321,10 +391,6 @@ html[data-boot-ui='virtual'] #splashText {
 
 html[data-boot-ui='virtual'] .sp-scene {
 	background: none;
-}
-
-html[data-boot-ui='virtual'] #splashName {
-	display: none;
 }
 
 html[data-boot-ui='virtual'] .sp-words {

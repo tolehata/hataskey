@@ -41,11 +41,11 @@ function run(o: { locals?: Record<string, unknown>; virtual?: boolean; modern?: 
 }
 
 describe('読み込み画面', () => {
-	test('サーバー名とスプラッシュテキストを出す。名前が未設定ならホスト名。HTML は文字として出す', () => {
-		const { $ } = run({ locals: { instanceName: '<b>旗</b>', customSplashText: '<i>a</i>' } });
-		expect($('#splashName').textContent).toBe('<b>旗</b>');
+	test('スプラッシュテキストを出す（サーバー名は出さない）。HTML は文字として出す', () => {
+		const { $ } = run({ locals: { instanceName: 'はたすきー', customSplashText: '<i>a</i>' } });
 		expect($('#splashText').textContent).toBe('<i>a</i>');
-		expect(run({ locals: { hasInstanceName: false, instanceName: 'Hataskey' } }).$('#splashName').textContent).toBe('hata.example');
+		expect($('#splash').textContent).not.toContain('はたすきー');
+		expect($('#splashName')).toBeNull();
 		expect(run({ locals: { customSplashText: undefined } }).$('#splashText').textContent).toBe('');
 	});
 
@@ -56,7 +56,7 @@ describe('読み込み画面', () => {
 		expect($('#splash').className).toBe('sp-on');
 		expect($$('.sp-glyph > .sp-spin > .sp-bar')).toHaveLength(16);
 		expect($$('.sp-field > .sp-spin > .sp-bar')).toHaveLength(48);
-		expect($$('#splash *').length).toBeLessThan(80);
+		expect($$('#splash *').length).toBeLessThan(90);
 		for (const bar of $$('.sp-bar')) {
 			const steps = [0, 1, 2, 3, 4, 5, 6].map(k => parse(bar.style.getPropertyValue(`--t${k}`)));
 			// 最後は最初と同じ形（線は半回転で同じ）なので、くり返しの継ぎ目が見えない
@@ -102,6 +102,24 @@ describe('読み込み画面', () => {
 		expect(Math.max(...far)).toBeGreaterThan(Math.hypot(w, h) / 2 * 0.85);
 	});
 
+	test('奥の大きな面は 7 つ。大きな輪がアイコンを囲む所から始め、最後は最初の形に戻る', () => {
+		for (let n = 0; n < 10; n++) {
+			const { $, $$ } = run();
+			expect($$('.sp-shapes > .sp-shape')).toHaveLength(7);
+			expect($('.sp-shapes').style.getPropertyValue('--u')).toBe('390px');
+			expect($('.sp-hoop').style.getPropertyValue('--t0')).toMatch(/^translate\(0\.0px,0\.0px\) rotate\(-?\d+deg\) scale\(1\)$/);
+			for (const shape of $$('.sp-shape')) {
+				expect(shape.style.getPropertyValue('--t6')).toBe(shape.style.getPropertyValue('--t0'));
+				// 画面の外へ出きらない（中心は画面の中）
+				for (let k = 0; k < 6; k++) {
+					const [x, y] = shape.style.getPropertyValue(`--t${k}`).match(/-?[\d.]+(?=px)/g)!.map(Number);
+					expect(Math.abs(x)).toBeLessThanOrEqual(195);
+					expect(Math.abs(y)).toBeLessThanOrEqual(422);
+				}
+			}
+		}
+	});
+
 	test('アイコンは絵のまま見せる。届かなければ透明な絵に替えて、角丸の板だけにする', () => {
 		const { window, $ } = run();
 		expect($('#splashIcon').getAttribute('src')).toBe('/icon.png');
@@ -112,7 +130,7 @@ describe('読み込み画面', () => {
 	test.each([{ name: 'UI V', o: { virtual: true } }, { name: '古いブラウザ', o: { modern: false } }])('$name では並べず、サーバーが出した画面のままにする', ({ o }) => {
 		const { $, $$ } = run(o);
 		expect($('#splash').className).toBe('');
-		expect($$('.sp-glyph, .sp-field, .sp-bar')).toHaveLength(0);
+		expect($$('.sp-glyph, .sp-field, .sp-shapes, .sp-bar')).toHaveLength(0);
 		expect($('#splashIcon')).not.toBeNull();
 		expect($('#splashSpinner')).not.toBeNull();
 	});

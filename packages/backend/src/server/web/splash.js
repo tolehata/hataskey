@@ -9,6 +9,7 @@
 // 16 本の短い線が、読み込み中の回る輪から始まって、放射・枠・矢印・点線…と、互いに関係のない記号へ次々に組み替わる。
 // 記号は全体がゆっくり回り続ける（回る輪の印の代わり）。どの記号がどの順に出るかは開くたびに変わる。
 // 背景でも、48 本の淡い線が画面いっぱいに、同じ拍で別の図（同心の輪・放射・格子・波…）へ組み替わりながら、同じ向きにゆっくり回る。
+// いちばん奥では、大きな面（円・輪・四角・帯・半円・点の格子・縞）が、同じ拍で画面じゅうを入れ替わる。
 // ここで行うのは、線ごとに「記号ごとの位置・向き・長さ」を CSS 変数で配ることだけ。動きは style.css の
 // transform のアニメーションに任せる（アプリの読み込みでメインスレッドがふさがっている間も、動きが止まらない）。
 // 失敗しても、base.pug のアイコンと回る印がそのまま残る。
@@ -94,7 +95,9 @@
 
 	// 背景の図。線 j（0〜47）の [x, y, 向き, 長さ]。R は画面の中心から角までの長さ（回っても画面を覆う）
 	const M = 48;
-	const R = Math.hypot(window.innerWidth || 390, window.innerHeight || 844) / 2 + 64;
+	const W = window.innerWidth || 390;
+	const H = window.innerHeight || 844;
+	const R = Math.hypot(W, H) / 2;
 	const ringOf = j => {
 		const [ring, k, count] = j < 12 ? [0, j, 12] : j < 28 ? [1, j - 12, 16] : [2, j - 28, 20];
 		return [R * [0.34, 0.6, 0.86][ring], k * 360 / count + ring * 9, count];
@@ -139,13 +142,17 @@
 		return [0, ...order.slice(0, STEPS - 1), 0].map(i => list[i]);
 	};
 
+	const make = (className, parent) => {
+		const el = document.createElement('i');
+		el.className = className;
+		parent?.append(el);
+		return el;
+	};
+
 	/** 線を count 本つくり、図ごとの位置・向き・長さを --t0〜--t6 に配る */
 	const layer = (className, count, list, gap) => {
-		const root = document.createElement('i');
-		root.className = className;
-		const spin = document.createElement('i');
-		spin.className = 'sp-spin';
-		root.append(spin);
+		const root = make(className);
+		const spin = make('sp-spin', root);
 		const sequence = sequenceOf(list);
 		const tint = int(4);
 		for (let i = 0; i < count; i++) {
@@ -157,16 +164,49 @@
 				last += ((deg - last) % 180 + 270) % 180 - 90;
 				vars.push(`--t${step}:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${last.toFixed(1)}deg) scaleX(${(len / 40).toFixed(3)})`);
 			});
-			const bar = document.createElement('i');
-			bar.className = `sp-bar sp-bar-${(i + tint) % 4}`;
-			bar.style.cssText = vars.join(';');
-			spin.append(bar);
+			make(`sp-bar sp-bar-${(i + tint) % 4}`, spin).style.cssText = vars.join(';');
 		}
 		return root;
 	};
 
+	// 奥の大きな面。拍ごとに、8 つの方角のどれか（面ごとに別の方角）へ移り、向きと大きさを変える。
+	// 最初は、大きな輪がアイコンを囲む（回る輪・同心の輪とそろえる）
+	const KINDS = ['disc', 'hoop', 'block', 'beam', 'half', 'dots', 'stripes'];
+	const shapes = () => {
+		const root = make('sp-shapes');
+		root.style.setProperty('--u', `${Math.min(W, H)}px`);
+		const poses = KINDS.map(() => []);
+		for (let step = 0; step < STEPS; step++) {
+			const ways = [0, 1, 2, 3, 4, 5, 6, 7];
+			for (let i = ways.length - 1; i > 0; i--) {
+				const j = int(i + 1);
+				[ways[i], ways[j]] = [ways[j], ways[i]];
+			}
+			KINDS.forEach((kind, i) => {
+				const reach = 0.55 + Math.random() * 0.45;
+				const deg = ways[i] * 45 + Math.random() * 24 - 12;
+				const centered = kind === 'hoop' && (step === 0 || Math.random() < 0.4);
+				const before = poses[i][step - 1];
+				poses[i].push([
+					centered ? 0 : Math.cos(rad(deg)) * 0.44 * W * reach,
+					centered ? 0 : Math.sin(rad(deg)) * 0.44 * H * reach,
+					(before ? before[2] : int(8) * 45) + [-90, -45, 45, 90, 135, 180][int(6)],
+					centered ? 1 : [0.7, 0.85, 1, 1.2][int(4)],
+				]);
+			});
+		}
+		KINDS.forEach((kind, i) => {
+			const vars = [`--w:${(i * 0.05).toFixed(2)}s`];
+			[...poses[i], poses[i][0]].forEach(([x, y, deg, scale], step) => {
+				vars.push(`--t${step}:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg}deg) scale(${scale})`);
+			});
+			make(`sp-shape sp-${kind}`, root).style.cssText = vars.join(';');
+		});
+		return root;
+	};
+
 	const mark = layer('sp-glyph', N, glyphs, 0.028);
-	icon.parentElement.prepend(layer('sp-field', M, fields, 0.012));
+	icon.parentElement.prepend(shapes(), layer('sp-field', M, fields, 0.012));
 	icon.before(mark);
 	splash.classList.add('sp-on');
 
