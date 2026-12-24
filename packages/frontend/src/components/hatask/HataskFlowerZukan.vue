@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<div :id="panelId" role="tabpanel" :aria-labelledby="`${panelId}-${selectedSeason}`" :aria-label="i18n.tsx._hata._hatask._flowerZukan.seasonCatalog({ season: seasonNames[selectedSeason] })" :class="$style.grid">
 		<button v-for="item in slots" :key="item.id" type="button" :disabled="locked" :class="[$style.slot, !item.entry && $style.unknown, item.entry?.rare && $style.rare]" :aria-label="slotLabel(item)" aria-haspopup="dialog" @click="openDetail(item, $event)">
-			<span v-if="item.entry?.id === newestEntryId" :class="$style.new">NEW</span><i v-if="item.entry?.rare" class="ti ti-sparkles" :class="$style.sparkle" :aria-label="copy.rare"></i>
+			<span v-if="item.entry && item.entry.id === newestEntryId" :class="$style.new">NEW</span><i v-if="item.entry?.rare" class="ti ti-sparkles" :class="$style.sparkle" :aria-label="copy.rare"></i>
 			<span :class="$style.art"><i v-if="locked" class="ti ti-lock" aria-hidden="true"></i><HataskFlowerImage v-else loading="lazy" :flower="{ speciesId: item.id, name: item.name }" :class="!item.entry && $style.silhouette"/></span>
 			<span :class="$style.name">{{ locked ? copy.waitingForSeed : item.entry ? (item.entry.nickname || localizeFloraName(item.entry.name)) : '？？？' }}</span>
 			<small v-if="!locked">{{ item.entry ? dateLabel(item.entry.harvestedAt) : i18n.tsx._hata._hatask._flowerZukan.undiscoveredMeaning({ meaning: localizeHanakotoba(item.hanakotoba) }) }}</small>

@@ -45,3 +45,22 @@ test('counts the entire catalog, including the final slot, and ignores duplicate
 		app.unmount();
 	}
 });
+
+test.each([
+	{ name: '1 つも収穫していなければ、どこにも付けない', harvested: [], expected: [] },
+	{ name: 'いちばん新しく収穫した花にだけ付ける', harvested: ['sp1', 'sp2'], expected: ['sp2'] },
+])('NEW の印は、$name', ({ harvested, expected }) => {
+	const catalog = ['sp1', 'sp2', 'sp3'].map(id => ({ id, name: id, season: 'spring' as const, emoji: '🌼', rare: false, hanakotoba: '希望' }));
+	const entries = harvested.map((id, i) => ({ ...catalog.find(item => item.id === id)!, id: `entry-${id}`, speciesId: id, harvestedAt: `2026-04-0${i + 1}T00:00:00Z` }));
+	const zukan: HataskZukanData = { catalog, entries, unlockedSeasons: ['spring'], seedAvailable: [], seedClaimed: [], rareSeeds: [] };
+	const root = window.document.createElement('div');
+	const app = createApp({ render: () => h(HataskFlowerZukan, { zukan, season: 'spring' }) });
+	app.mount(root);
+	try {
+		const slots = [...root.querySelectorAll('[role="tabpanel"] button')];
+		expect(slots).toHaveLength(3);
+		expect(slots.flatMap((slot, i) => slot.textContent?.includes('NEW') ? [catalog[i].id] : [])).toEqual(expected);
+	} finally {
+		app.unmount();
+	}
+});
