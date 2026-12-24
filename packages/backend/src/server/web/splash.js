@@ -5,12 +5,11 @@
 
 'use strict';
 
-// 旗鯖fork: 読み込み画面（base.pug の #splash）のアイコンと背景を並べる。
-// ・アイコン：角丸の四角いサーバーアイコンを 5×5 の小片に分けたもの。小片が波のように小さくなっては戻る。
-//   波の向きと縮み方は開くたびに変わる。小片の場所は変えない（顔の絵が崩れて見えないように）。
-// ・背景：アイコンと同じ角丸の四角を、薄い色で大きく重ねたもの。内側から順に、ゆっくり向きを変える。
-// ここで行うのは並べることと乱数を配ることだけ。動きは style.css の transform と opacity のアニメーションに任せる
-// （アプリの読み込みでメインスレッドがふさがっている間も、動きが止まらない）。
+// 旗鯖fork: 読み込み画面（base.pug の #splash）で、アイコンのまわりに線の記号を並べる。
+// 16 本の短い線が、読み込み中の回る輪から始まって、放射・枠・矢印・点線…と、互いに関係のない記号へ次々に組み替わる。
+// 記号は全体がゆっくり回り続ける（回る輪の印の代わり）。どの記号がどの順に出るかは開くたびに変わる。
+// ここで行うのは、線ごとに「記号ごとの位置・向き・長さ」を CSS 変数で配ることだけ。動きは style.css の
+// transform のアニメーションに任せる（アプリの読み込みでメインスレッドがふさがっている間も、動きが止まらない）。
 // 失敗しても、base.pug のアイコンと回る印がそのまま残る。
 (() => {
 	const splash = document.getElementById('splash');
@@ -18,57 +17,114 @@
 	if (!splash || !icon || document.documentElement.dataset.bootUi === 'virtual') return;
 	if (!window.CSS || !CSS.supports('color', 'color-mix(in oklab, red, blue)')) return;
 
-	const rand = (min, max) => min + Math.random() * (max - min);
+	const N = 16;
+	const STEPS = 6;
 	const int = n => Math.floor(Math.random() * n);
-	const pick = list => list[int(list.length)];
-	const make = (className, vars) => {
-		const el = document.createElement('i');
-		el.className = className;
-		if (vars) el.style.cssText = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
-		return el;
-	};
+	const rad = deg => deg * Math.PI / 180;
+	/** 角度 deg・半径 r の点 */
+	const at = (deg, r) => [r * Math.cos(rad(deg)), r * Math.sin(rad(deg))];
+	const turn = i => i * 360 / N;
 
-	const N = 5;
-	const last = N - 1;
-	const fold = pick(['scale(0)', 'scale(0) rotate(90deg)', 'scale(0) rotate(-90deg)']);
-	const order = pick([
-		(x) => x / last,
-		(x, y) => (x + y) / (last * 2),
-		(x, y) => (last - x + y) / (last * 2),
-		(x, y) => Math.hypot(x - 2, y - 2) / 2.83,
-		(x, y) => 1 - Math.hypot(x - 2, y - 2) / 2.83,
-		() => Math.random(),
-	]);
+	// 記号。線 i（0〜15）の [x, y, 向き(度), 長さ(px)] を返す。原点はアイコンの中心、長さ 0 は「出さない」。
+	// どれもアイコン（半径 58px の角丸四角）の外、半径 125px までに収める（下のサーバー名に重ねない）
+	const glyphs = [
+		// 読み込み中の回る輪（4 分の 3 の弧）。いつもここから始める
+		i => [...at(turn(i) - 90, 100), turn(i), i < 12 ? 40 : 0],
+		// 輪
+		i => [...at(turn(i), 100), turn(i) + 90, 40],
+		// 二重の点線の輪
+		i => [...at(turn(i) + (i % 2 ? 11.25 : 0), i % 2 ? 112 : 94), turn(i) + 90, i % 2 ? 5 : 14],
+		// 放射
+		i => [...at(turn(i), i % 2 ? 110 : 100), turn(i), i % 2 ? 12 : 30],
+		// 四角い枠
+		i => {
+			const side = i >> 2;
+			const off = (i % 4 - 1.5) * 47;
+			return [[off, -94], [94, off], [-off, 94], [-94, -off]][side].concat(side % 2 ? 90 : 0, 34);
+		},
+		// 四隅のかぎと、辺の十字
+		i => {
+			const c = i >> 2;
+			const k = i % 4;
+			const sx = c === 0 || c === 3 ? -1 : 1;
+			const sy = c < 2 ? -1 : 1;
+			if (k === 0) return [sx * 73, sy * 88, 0, 30];
+			if (k === 1) return [sx * 88, sy * 73, 90, 30];
+			return [...at(c * 90 - 90, 96), k === 2 ? 0 : 90, 12];
+		},
+		// 左右に伸びる信号
+		i => {
+			const row = i >> 1;
+			const len = [18, 34, 26, 46, 40, 22, 36, 16][row];
+			return [(i % 2 ? 1 : -1) * (74 + len / 2), (row - 3.5) * 21, 0, len];
+		},
+		// 同じ向きに回る矢印
+		i => {
+			const [x, y] = at((i >> 1) * 45, 102);
+			const dir = (i >> 1) * 45 + 90 + (i % 2 ? 35 : -35);
+			return [x - 8 * Math.cos(rad(dir)), y - 8 * Math.sin(rad(dir)), dir, 16];
+		},
+		// 十字
+		i => [...at((i >> 1) * 45 + 22.5, 100), i % 2 ? 90 : 0, 14],
+		// 斜線
+		i => [...at(turn(i), 100), -45, 22],
+		// 六角形と 4 つの点
+		i => {
+			if (i >= 12) return [...at(45 + 90 * (i - 12), 122), 45, 4];
+			const side = i >> 1;
+			const [x, y] = at(side * 60, 93.5);
+			const along = (i % 2 ? 1 : -1) * 27;
+			return [x + along * Math.cos(rad(side * 60 + 90)), y + along * Math.sin(rad(side * 60 + 90)), side * 60 + 90, 44];
+		},
+		// 渦
+		i => [...at(turn(i), 84 + i * 2.5), turn(i) + 98, 24],
+		// 向かい合う弧
+		i => {
+			const deg = (i < 8 ? -90 : 90) + (i % 8 - 3.5) * 14;
+			return [...at(deg, 100), deg + 90, 25];
+		},
+		// 照準
+		i => {
+			if (i < 8) return [...at((i >> 1) * 90, i % 2 ? 110 : 84), (i >> 1) * 90, 18];
+			const deg = 45 + 90 * ((i - 8) >> 1);
+			return [...at(deg, i % 2 ? 106 : 96), deg + 90, 20];
+		},
+	];
 
-	const mark = make('sp-mark');
-	const image = `url(${JSON.stringify(icon.currentSrc || icon.src)})`;
-	for (let y = 0; y < N; y++) {
-		for (let x = 0; x < N; x++) {
-			const piece = make('sp-piece', {
-				'--x': x,
-				'--y': y,
-				'--f': fold,
-				'--w': `${(order(x, y) * 0.45 + rand(0, 0.06)).toFixed(2)}s`,
-				'--c': `${Math.round(rand(24, 60))}%`,
-			});
-			piece.style.backgroundImage = image;
-			mark.append(piece);
-		}
+	// 回る輪から始めて、残りから 5 つ選んで並べ、最後に回る輪へ戻る
+	const order = glyphs.map((_, i) => i).slice(1);
+	for (let i = order.length - 1; i > 0; i--) {
+		const j = int(i + 1);
+		[order[i], order[j]] = [order[j], order[i]];
+	}
+	const sequence = [0, ...order.slice(0, STEPS - 1), 0];
+
+	const mark = document.createElement('i');
+	mark.className = 'sp-glyph';
+	const spin = document.createElement('i');
+	spin.className = 'sp-spin';
+	mark.append(spin);
+	const tint = int(4);
+	for (let i = 0; i < N; i++) {
+		const vars = [`--w:${(i * 0.028).toFixed(3)}s`];
+		let last = 0;
+		sequence.forEach((g, step) => {
+			const [x, y, deg, len] = glyphs[g](i);
+			// 線は半回転で同じ形。前の向きからいちばん近い向きへ回す
+			last += ((deg - last) % 180 + 270) % 180 - 90;
+			vars.push(`--t${step}:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${last.toFixed(1)}deg) scaleX(${(len / 40).toFixed(3)})`);
+		});
+		const bar = document.createElement('i');
+		bar.className = `sp-bar sp-bar-${(i + tint) % 4}`;
+		bar.style.cssText = vars.join(';');
+		spin.append(bar);
 	}
 
-	const turn = pick([1, -1]);
-	const rings = [0, 1, 2, 3].map(i => make('sp-ring', {
-		'--i': i,
-		'--r': `${int(90)}deg`,
-		'--q': `${turn * (i % 2 ? -1 : 1) * pick([30, 45, 60])}deg`,
-	}));
-
-	icon.parentElement.prepend(...rings.reverse());
-	icon.after(mark);
+	icon.before(mark);
 	splash.classList.add('sp-on');
 
-	// 絵が届くまでは、テーマの色の小片だけで動く。届かなければそのまま待つ
-	const show = () => splash.classList.add('sp-icon');
-	if (icon.complete && icon.naturalWidth > 0) show();
-	else icon.addEventListener('load', show, { once: true });
+	// 絵が届かなければ、透明な 1 画素に差し替えて、アイコンの場所は角丸の板だけにする
+	const blank = () => { icon.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; };
+	if (icon.complete && icon.naturalWidth === 0) blank();
+	else icon.addEventListener('error', blank, { once: true });
 })();

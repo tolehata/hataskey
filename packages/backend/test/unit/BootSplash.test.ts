@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork: 読み込み画面（base.pug の #splash・splash.js・style.css）。アイコンの小片と背景は splash.js が並べ、
+// 旗鯖fork: 読み込み画面（base.pug の #splash・splash.js・style.css）。アイコンのまわりの線の記号は splash.js が並べ、
 // 並べられないときは、base.pug が出したアイコンと回る印がそのまま残る。
 
 import { readFileSync } from 'node:fs';
@@ -49,51 +49,79 @@ describe('読み込み画面', () => {
 		expect(run({ locals: { customSplashText: undefined } }).$('#splashText').textContent).toBe('');
 	});
 
-	test('アイコンを 25 の小片に分け、絵が届いてから見せる', () => {
-		const { window, $, $$ } = run();
-		expect($$('.sp-piece')).toHaveLength(25);
-		expect(new Set($$('.sp-piece').map(e => `${e.style.getPropertyValue('--x')},${e.style.getPropertyValue('--y')}`)).size).toBe(25);
-		expect($('.sp-piece').style.backgroundImage).toContain('https://hata.example/icon.png');
+	const parse = (v: string) => v.match(/^translate\((-?[\d.]+)px,(-?[\d.]+)px\) rotate\((-?[\d.]+)deg\) scaleX\(([\d.]+)\)$/)!.slice(1).map(Number);
+
+	test('16 本の線に、6 つの記号と「最初へ戻る」ぶんの位置・向き・長さを配る', () => {
+		const { $, $$ } = run();
 		expect($('#splash').className).toBe('sp-on');
-		$('#splashIcon').dispatchEvent(new window.Event('load'));
-		expect($('#splash').className).toBe('sp-on sp-icon');
+		expect($$('.sp-glyph > .sp-spin > .sp-bar')).toHaveLength(16);
+		expect($$('#splash *').length).toBeLessThan(30);
+		for (const bar of $$('.sp-bar')) {
+			const steps = [0, 1, 2, 3, 4, 5, 6].map(k => parse(bar.style.getPropertyValue(`--t${k}`)));
+			// 最後は最初と同じ形（線は半回転で同じ）なので、くり返しの継ぎ目が見えない
+			expect(steps[6].slice(0, 2)).toEqual(steps[0].slice(0, 2));
+			expect(steps[6][3]).toBe(steps[0][3]);
+			expect(Math.abs(steps[6][2] - steps[0][2]) % 180).toBeCloseTo(0, 5);
+			// 次の記号へは、半回転より多く回さない
+			for (let k = 1; k < 7; k++) expect(Math.abs(steps[k][2] - steps[k - 1][2])).toBeLessThanOrEqual(90);
+		}
 	});
 
-	test('小片は場所を動かさない（顔の絵を崩さない）', () => {
-		for (let i = 0; i < 20; i++) expect(run().$('.sp-piece').style.getPropertyValue('--f')).toMatch(/^scale\(0\)( rotate\(-?90deg\))?$/);
+	test('記号はアイコンの外、サーバー名の上に収める。出る記号は開くたびに変わる', () => {
+		const seen = new Set<string>();
+		for (let n = 0; n < 30; n++) {
+			for (const bar of run().$$('.sp-bar')) {
+				for (let k = 0; k < 6; k++) {
+					const [x, y, deg, scale] = parse(bar.style.getPropertyValue(`--t${k}`));
+					const half = scale * 20;
+					for (const s of [-1, 1]) {
+						const px = x + s * half * Math.cos(deg * Math.PI / 180);
+						const py = y + s * half * Math.sin(deg * Math.PI / 180);
+						expect(Math.hypot(px, py)).toBeLessThan(130);
+						expect(Math.max(Math.abs(px), Math.abs(py))).toBeGreaterThan(58);
+					}
+					if (bar.previousElementSibling == null) seen.add(`${x},${y},${scale}`);
+				}
+			}
+		}
+		expect(seen.size).toBeGreaterThan(8);
 	});
 
-	test('アイコンの URL に引用符や括弧があっても、背景の指定を壊さない', () => {
-		const { $ } = run({ locals: { appleTouchIcon: 'https://m.example/a(1)\'".png' } });
-		expect($('.sp-piece').style.backgroundImage).toMatch(/^url\("?https:\/\/m\.example\/a/);
-		expect($('.sp-piece').style.getPropertyValue('--f')).toMatch(/^scale/);
-		expect($('.sp-piece').style).toHaveLength(6);
+	test('いつも読み込み中の回る輪（4 分の 3 の弧）から始め、全体を回し続ける', () => {
+		for (let n = 0; n < 10; n++) {
+			const first = run().$$('.sp-bar').map(bar => parse(bar.style.getPropertyValue('--t0')));
+			expect(first.map(([, , , scale]) => scale)).toEqual([...Array(12).fill(1), 0, 0, 0, 0]);
+			for (const [x, y] of first) expect(Math.hypot(x, y)).toBeCloseTo(100, 0);
+		}
+		expect(styleSource).toMatch(/\.sp-spin \{[^}]*animation: sp-spin [\d.]+s linear infinite;/);
 	});
 
-	test('背景は、アイコンの後ろに大きい順で重ねる 4 枚だけ', () => {
-		const { $$ } = run();
-		expect($$('.sp-scene > .sp-ring').map(e => e.style.getPropertyValue('--i'))).toEqual(['3', '2', '1', '0']);
-		expect($$('#splash *').length).toBeLessThan(45);
+	test('アイコンは絵のまま見せる。届かなければ透明な絵に替えて、角丸の板だけにする', () => {
+		const { window, $ } = run();
+		expect($('#splashIcon').getAttribute('src')).toBe('/icon.png');
+		$('#splashIcon').dispatchEvent(new window.Event('error'));
+		expect($('#splashIcon').getAttribute('src')).toMatch(/^data:image\/gif;base64,/);
 	});
 
 	test.each([{ name: 'UI V', o: { virtual: true } }, { name: '古いブラウザ', o: { modern: false } }])('$name では並べず、サーバーが出した画面のままにする', ({ o }) => {
 		const { $, $$ } = run(o);
 		expect($('#splash').className).toBe('');
-		expect($$('.sp-mark, .sp-ring')).toHaveLength(0);
+		expect($$('.sp-glyph, .sp-bar')).toHaveLength(0);
 		expect($('#splashIcon')).not.toBeNull();
 		expect($('#splashSpinner')).not.toBeNull();
 	});
 
 	test('動かすのは transform と opacity だけ（読み込みでメインスレッドがふさがっても止まらない）', () => {
 		const frames = [...styleSource.matchAll(/@keyframes (sp-[\w-]+) \{([\s\S]*?)\n\}/g)];
-		expect(frames.length).toBeGreaterThan(4);
+		expect(frames.length).toBeGreaterThan(3);
 		for (const [, name, body] of frames) {
 			const props = [...body.matchAll(/([\w-]+):/g)].map(m => m[1]).filter(p => !p.startsWith('--') && p !== 'animation-timing-function');
 			expect(props.filter(p => p !== 'transform' && p !== 'opacity'), name).toEqual([]);
 		}
 	});
 
-	test('動きを減らす設定では、アイコンと背景を止める', () => {
+	test('動きを減らす設定では、記号を最初の形のまま止める', () => {
+		expect(styleSource).toMatch(/\.sp-bar \{[^}]*transform: var\(--t0\);/);
 		expect(styleSource).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.sp-on \.sp-scene \* \{\s*animation: none !important;/);
 	});
 });
