@@ -55,7 +55,8 @@ describe('読み込み画面', () => {
 		const { $, $$ } = run();
 		expect($('#splash').className).toBe('sp-on');
 		expect($$('.sp-glyph > .sp-spin > .sp-bar')).toHaveLength(16);
-		expect($$('#splash *').length).toBeLessThan(30);
+		expect($$('.sp-field > .sp-spin > .sp-bar')).toHaveLength(48);
+		expect($$('#splash *').length).toBeLessThan(80);
 		for (const bar of $$('.sp-bar')) {
 			const steps = [0, 1, 2, 3, 4, 5, 6].map(k => parse(bar.style.getPropertyValue(`--t${k}`)));
 			// 最後は最初と同じ形（線は半回転で同じ）なので、くり返しの継ぎ目が見えない
@@ -70,7 +71,7 @@ describe('読み込み画面', () => {
 	test('記号はアイコンの外、サーバー名の上に収める。出る記号は開くたびに変わる', () => {
 		const seen = new Set<string>();
 		for (let n = 0; n < 30; n++) {
-			for (const bar of run().$$('.sp-bar')) {
+			for (const bar of run().$$('.sp-glyph .sp-bar')) {
 				for (let k = 0; k < 6; k++) {
 					const [x, y, deg, scale] = parse(bar.style.getPropertyValue(`--t${k}`));
 					const half = scale * 20;
@@ -89,11 +90,16 @@ describe('読み込み画面', () => {
 
 	test('いつも読み込み中の回る輪（4 分の 3 の弧）から始め、全体を回し続ける', () => {
 		for (let n = 0; n < 10; n++) {
-			const first = run().$$('.sp-bar').map(bar => parse(bar.style.getPropertyValue('--t0')));
+			const first = run().$$('.sp-glyph .sp-bar').map(bar => parse(bar.style.getPropertyValue('--t0')));
 			expect(first.map(([, , , scale]) => scale)).toEqual([...Array(12).fill(1), 0, 0, 0, 0]);
 			for (const [x, y] of first) expect(Math.hypot(x, y)).toBeCloseTo(100, 0);
 		}
 		expect(styleSource).toMatch(/\.sp-spin \{[^}]*animation: sp-spin [\d.]+s linear infinite;/);
+	});
+
+	test.each([[390, 844], [844, 390], [1920, 1080], [3840, 2160]])('背景の図は、回っても画面（%i×%i）の角まで届く', (w, h) => {
+		const far = run({ size: [w, h] }).$$('.sp-field .sp-bar').map(bar => Math.hypot(...parse(bar.style.getPropertyValue('--t0')).slice(0, 2)));
+		expect(Math.max(...far)).toBeGreaterThan(Math.hypot(w, h) / 2 * 0.85);
 	});
 
 	test('アイコンは絵のまま見せる。届かなければ透明な絵に替えて、角丸の板だけにする', () => {
@@ -106,7 +112,7 @@ describe('読み込み画面', () => {
 	test.each([{ name: 'UI V', o: { virtual: true } }, { name: '古いブラウザ', o: { modern: false } }])('$name では並べず、サーバーが出した画面のままにする', ({ o }) => {
 		const { $, $$ } = run(o);
 		expect($('#splash').className).toBe('');
-		expect($$('.sp-glyph, .sp-bar')).toHaveLength(0);
+		expect($$('.sp-glyph, .sp-field, .sp-bar')).toHaveLength(0);
 		expect($('#splashIcon')).not.toBeNull();
 		expect($('#splashSpinner')).not.toBeNull();
 	});

@@ -8,6 +8,7 @@
 // 旗鯖fork: 読み込み画面（base.pug の #splash）で、アイコンのまわりに線の記号を並べる。
 // 16 本の短い線が、読み込み中の回る輪から始まって、放射・枠・矢印・点線…と、互いに関係のない記号へ次々に組み替わる。
 // 記号は全体がゆっくり回り続ける（回る輪の印の代わり）。どの記号がどの順に出るかは開くたびに変わる。
+// 背景でも、48 本の淡い線が画面いっぱいに、同じ拍で別の図（同心の輪・放射・格子・波…）へ組み替わりながら、同じ向きにゆっくり回る。
 // ここで行うのは、線ごとに「記号ごとの位置・向き・長さ」を CSS 変数で配ることだけ。動きは style.css の
 // transform のアニメーションに任せる（アプリの読み込みでメインスレッドがふさがっている間も、動きが止まらない）。
 // 失敗しても、base.pug のアイコンと回る印がそのまま残る。
@@ -91,35 +92,81 @@
 		},
 	];
 
-	// 回る輪から始めて、残りから 5 つ選んで並べ、最後に回る輪へ戻る
-	const order = glyphs.map((_, i) => i).slice(1);
-	for (let i = order.length - 1; i > 0; i--) {
-		const j = int(i + 1);
-		[order[i], order[j]] = [order[j], order[i]];
-	}
-	const sequence = [0, ...order.slice(0, STEPS - 1), 0];
+	// 背景の図。線 j（0〜47）の [x, y, 向き, 長さ]。R は画面の中心から角までの長さ（回っても画面を覆う）
+	const M = 48;
+	const R = Math.hypot(window.innerWidth || 390, window.innerHeight || 844) / 2 + 64;
+	const ringOf = j => {
+		const [ring, k, count] = j < 12 ? [0, j, 12] : j < 28 ? [1, j - 12, 16] : [2, j - 28, 20];
+		return [R * [0.34, 0.6, 0.86][ring], k * 360 / count + ring * 9, count];
+	};
+	const fields = [
+		// 同心の輪。いつもここから始める
+		j => {
+			const [r, deg, count] = ringOf(j);
+			return [...at(deg, r), deg + 90, 2 * Math.PI * r / count * 0.55];
+		},
+		// 放射
+		j => {
+			const [r, deg] = ringOf(j);
+			return [...at(deg, r), deg, R * 0.12];
+		},
+		// 種の並び（点）
+		j => [...at(j * 137.5, R * 0.95 * Math.sqrt((j + 6) / 54)), j * 137.5, 5],
+		// 十字の格子
+		j => {
+			const p = j >> 1;
+			return [(p % 6 - 2.5) / 2.5 * 0.8 * R, ((p / 6 | 0) - 1.5) / 1.5 * 0.8 * R, j % 2 ? 90 : 0, 16];
+		},
+		// 破線の横線
+		j => [(j % 6 - 2.5) * R / 3, ((j / 6 | 0) - 3.5) / 3.5 * 0.85 * R, 0, R / 3 * 0.72],
+		// 斜線の格子
+		j => [(j % 8 - 3.5) / 3.5 * 0.85 * R, ((j / 8 | 0) - 2.5) / 2.5 * 0.85 * R, -45, 26],
+		// 上下の波
+		j => {
+			const u = (j % 24) / 23;
+			const slope = Math.atan2(0.12 * R * 3 * Math.PI * Math.cos(u * 3 * Math.PI), 1.9 * R) * 180 / Math.PI;
+			return [(u - 0.5) * 1.9 * R, (j < 24 ? -0.45 : 0.45) * R + Math.sin(u * 3 * Math.PI) * 0.12 * R, slope, 1.9 * R / 24 * 0.7];
+		},
+	];
 
-	const mark = document.createElement('i');
-	mark.className = 'sp-glyph';
-	const spin = document.createElement('i');
-	spin.className = 'sp-spin';
-	mark.append(spin);
-	const tint = int(4);
-	for (let i = 0; i < N; i++) {
-		const vars = [`--w:${(i * 0.028).toFixed(3)}s`];
-		let last = 0;
-		sequence.forEach((g, step) => {
-			const [x, y, deg, len] = glyphs[g](i);
-			// 線は半回転で同じ形。前の向きからいちばん近い向きへ回す
-			last += ((deg - last) % 180 + 270) % 180 - 90;
-			vars.push(`--t${step}:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${last.toFixed(1)}deg) scaleX(${(len / 40).toFixed(3)})`);
-		});
-		const bar = document.createElement('i');
-		bar.className = `sp-bar sp-bar-${(i + tint) % 4}`;
-		bar.style.cssText = vars.join(';');
-		spin.append(bar);
-	}
+	/** 最初の図から始めて、残りから 5 つ選んで並べ、最後に最初の図へ戻る */
+	const sequenceOf = list => {
+		const order = list.map((_, i) => i).slice(1);
+		for (let i = order.length - 1; i > 0; i--) {
+			const j = int(i + 1);
+			[order[i], order[j]] = [order[j], order[i]];
+		}
+		return [0, ...order.slice(0, STEPS - 1), 0].map(i => list[i]);
+	};
 
+	/** 線を count 本つくり、図ごとの位置・向き・長さを --t0〜--t6 に配る */
+	const layer = (className, count, list, gap) => {
+		const root = document.createElement('i');
+		root.className = className;
+		const spin = document.createElement('i');
+		spin.className = 'sp-spin';
+		root.append(spin);
+		const sequence = sequenceOf(list);
+		const tint = int(4);
+		for (let i = 0; i < count; i++) {
+			const vars = [`--w:${(i * gap).toFixed(3)}s`];
+			let last = 0;
+			sequence.forEach((shape, step) => {
+				const [x, y, deg, len] = shape(i);
+				// 線は半回転で同じ形。前の向きからいちばん近い向きへ回す
+				last += ((deg - last) % 180 + 270) % 180 - 90;
+				vars.push(`--t${step}:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${last.toFixed(1)}deg) scaleX(${(len / 40).toFixed(3)})`);
+			});
+			const bar = document.createElement('i');
+			bar.className = `sp-bar sp-bar-${(i + tint) % 4}`;
+			bar.style.cssText = vars.join(';');
+			spin.append(bar);
+		}
+		return root;
+	};
+
+	const mark = layer('sp-glyph', N, glyphs, 0.028);
+	icon.parentElement.prepend(layer('sp-field', M, fields, 0.012));
 	icon.before(mark);
 	splash.classList.add('sp-on');
 
