@@ -5,7 +5,7 @@
 
 // Hatask Recap の決まりの道具。DOM を使わない純粋な関数だけを置く（場面・名前・日付・ハッシュタグ・文節）。
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 export type HataskRecapStatus = Misskey.entities.HataHataskRecapStatusResponse;
 // show と create は同じ形

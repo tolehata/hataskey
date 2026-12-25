@@ -116,7 +116,7 @@ import { reactionBadge, reactionText } from '../data/notify-text.js';
 import { V_ACTIONS } from '../inject.js';
 import { vFace } from './face.js';
 import { placeCard } from './card-place.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { CardPoint } from './card-place.js';
 import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';

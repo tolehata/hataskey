@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import XDialog from './AvatarDecorationDialog.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { DecorationLook } from './AvatarDecorationDialog.vue';
 import type { AccountDecoration } from '@/settings/defs/account.js';
 import MkButton from '@/components/MkButton.vue';

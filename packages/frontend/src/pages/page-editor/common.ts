@@ -4,7 +4,7 @@
  */
 
 import type { MkSelectItem } from '@/components/MkSelect.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 
 export function getPageBlockList() {

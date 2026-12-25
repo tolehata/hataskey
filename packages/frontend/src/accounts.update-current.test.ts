@@ -11,7 +11,7 @@ const { me, storeSet, setItem } = vi.hoisted(() => ({
 	storeSet: vi.fn(),
 	setItem: vi.fn(),
 }));
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/os.js', () => ({ popup: vi.fn(), waiting: vi.fn(), popupMenu: vi.fn(), success: vi.fn(), alert: vi.fn() }));
 vi.mock('@/utility/show-suspended-dialog.js', () => ({ showSuspendedDialog: vi.fn() }));
 vi.mock('@/i18n.js', () => ({ i18n: { ts: {} } }));

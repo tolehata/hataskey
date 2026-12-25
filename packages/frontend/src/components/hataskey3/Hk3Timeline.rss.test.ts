@@ -12,7 +12,7 @@ import { hk3PostContextKey } from './hk3-post-context.js';
 import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
 import type { Hk3ComposerEmojiHost } from './hk3-composer-emoji-host.js';
 import type { Hk3PostContext } from './hk3-post-context.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn(), sound: vi.fn(), api: vi.fn(), channel: vi.fn(), dispose: vi.fn(), lists: vi.fn(), antennas: vi.fn(),

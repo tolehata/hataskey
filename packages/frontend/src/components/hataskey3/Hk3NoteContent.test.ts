@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import Hk3NoteContent from './Hk3NoteContent.vue';
 import Hk3Note from './Hk3Note.vue';
 import { prefer } from '@/preferences.js';

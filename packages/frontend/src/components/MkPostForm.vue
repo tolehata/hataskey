@@ -180,7 +180,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { getExternalAccount, isExternalAccountLinked, callExternalApi, uploadDriveFilesToExternal } from '@/utility/external-api.js';
 import { inject, watch, nextTick, onMounted, defineAsyncComponent, provide, shallowRef, ref, computed, useTemplateRef, onUnmounted } from 'vue';
 import * as mfm from 'mfm-js';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import insertTextAtCursor from 'insert-text-at-cursor';
 import { toASCII } from 'punycode.js';
 import { host, url } from '@@/js/config.js';

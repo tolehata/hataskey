@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { Component, Ref } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import * as os from '@/os.js';
 import MkSigninDialog from '@/components/MkSigninDialog.vue';
 import MkSignupBranchDialog from '@/components/MkSignupBranchDialog.vue';
@@ -12,7 +12,7 @@ import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import { prefer } from '@/preferences.js';
 
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn().mockResolvedValue({ available: true }) }));
 vi.mock('@/preferences.js', async () => ({ prefer: {
 	s: { animation: false, useBlurEffectForModal: false, dataSaver: {}, showingAnimatedImages: 'always' },

@@ -29,7 +29,7 @@ import { loadAvatarImage } from '../data/avatar.js';
 import { toPerson } from '../data/presence.js';
 import { reactionBadge } from '../data/notify-text.js';
 import { vFace } from './face.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { notificationBrand } from '@/utility/notification-brand.js';
 import { prefer } from '@/preferences.js';
 

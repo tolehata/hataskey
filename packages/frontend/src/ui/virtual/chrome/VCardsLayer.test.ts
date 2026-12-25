@@ -16,7 +16,7 @@ import { V_ACTIONS, V_WORLD, createVActions, registerActions } from '../inject.j
 import { escStack, listenEsc } from '../esc.js';
 import { personLook } from '../person-look.js';
 import VCardsLayer from './VCardsLayer.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { VActions } from '../inject.js';
 import type { VEmitter, VPerson, VWorldEvents } from '../world-types.js';

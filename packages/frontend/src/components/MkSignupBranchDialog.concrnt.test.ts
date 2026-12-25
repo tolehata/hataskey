@@ -11,7 +11,7 @@ import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 
 // 旗鯖fork: 未連携の画面の「登録を申請する」から、確認済みのコンカレントのアカウントを持って開く。
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn().mockResolvedValue({ available: true }) }));
 vi.mock('@/i18n.js', async () => ({ i18n: (await import('@/utility/hatask-test-i18n.js')).createTestHataskI18n() }));
 vi.mock('@/os.js', () => ({ alert: vi.fn(), popup: vi.fn() }));

@@ -5,7 +5,7 @@
 
 // 一覧の投稿（MkNote）からその投稿の詳細を開くとき、画面に出ている中身を詳細へ渡す。
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ReactiveNoteData } from '@/composables/use-note-capture.js';
 import { notePage } from '@@/js/note.js';
 import { handOffNote } from '@/utility/note-handoff.js';

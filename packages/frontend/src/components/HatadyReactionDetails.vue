@@ -34,7 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { getEmojiName } from '@@/js/emojilist.js';
 import MkTooltip from '@/components/MkTooltip.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';

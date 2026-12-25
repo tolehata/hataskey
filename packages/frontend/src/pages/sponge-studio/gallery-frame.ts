@@ -4,7 +4,7 @@
  */
 
 import { BufferAttribute, BufferGeometry } from 'three';
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import { makeMold, PhotoError } from './mold.js';
 
 type Print = Endpoints['hata/sponge/list']['res'][number]['thumbnail'];

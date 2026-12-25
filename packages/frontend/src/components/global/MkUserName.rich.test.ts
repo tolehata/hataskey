@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { createApp, h } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import MkUserName from './MkUserName.vue';
 
 vi.mock('@/filters/user.js', () => ({ userName: (u: entities.User) => u.name || u.username }));

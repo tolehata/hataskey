@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { FIRST_DIALOG_MS, useAnnouncementFlow } from './announcement-flow.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VAnnouncements } from './announcements.js';
 import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 import { resetAnnouncementDialogSuppressionForTest, shouldSuppressAnnouncementDialogs } from '@/utility/announcement-dialog-suppression.js';

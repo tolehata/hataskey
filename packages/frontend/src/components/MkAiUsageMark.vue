@@ -4,7 +4,7 @@
 </template>
 
 <script setup lang="ts">
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{ usage?: Misskey.note.AiUsage; fileIds?: string[] }>();

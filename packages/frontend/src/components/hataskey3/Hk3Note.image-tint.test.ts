@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import Hk3Note from './Hk3Note.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({
 	apiWithDialog: vi.fn(),

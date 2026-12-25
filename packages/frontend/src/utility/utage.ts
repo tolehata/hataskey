@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 export type UtageSnapshot = Pick<entities.Note, 'utageStatus' | 'utageRevision' | 'utageExpiresAt' | 'utageServerNow' | 'utageRevival' | 'utageSuccessMethod' | 'utageMyParticipation'>;
 export type UtageEvent = UtageSnapshot & { status?: UtageSnapshot['utageStatus'] };

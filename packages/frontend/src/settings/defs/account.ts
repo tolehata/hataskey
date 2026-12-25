@@ -9,7 +9,7 @@ import { account, pizzax, serverStore, updateAccount } from '../server-stores.js
 import { settleBeforeReload } from '../settle-staged.js';
 import { staged } from '../staged.js';
 import { once, panel, setting, words } from './define.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { AccountPatch, SettingDef, SettingRunContext } from '../types.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import { $i } from '@/i.js';

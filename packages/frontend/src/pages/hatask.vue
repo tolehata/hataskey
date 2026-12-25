@@ -830,7 +830,7 @@ import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { fallbackHataLook, hataLookVars, isLightHataLook, toHataLook } from '@/utility/hata-look.js';
 import type { HataLookInput } from '@/utility/hata-look.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
 import type { HataskEventDetails, HataskEventDetailsLabels } from '@/components/hatask/hatask-event-details-types.js';
 import type { HataskCalendarBlankEvent, HataskCalendarBlankLabels } from '@/components/hatask/HataskCalendarBlankDialog.vue';

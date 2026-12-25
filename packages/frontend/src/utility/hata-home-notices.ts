@@ -6,7 +6,7 @@
 // 旗鯖fork: HataGoes 新ホームの「Notifications」カード。3アプリ（Hatask / Hatady / HataFeed）の通知だけを
 // 数件、1行の要約にして見せる。開くと既存の HataGoes 通知ページか、通知の行き先へ移動する。
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { notificationBrand } from '@/utility/notification-brand.js';
 import { hataFeedNotificationDisplayBody } from '@/utility/hatafeed-bell-group.js';

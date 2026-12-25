@@ -39,7 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { markRaw, reactive } from 'vue';
 import { dateTimeFormat } from '@@/js/intl-const.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { IPaginator } from '@/utility/paginator.js';
 import MkPagination from '@/components/MkPagination.vue';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';

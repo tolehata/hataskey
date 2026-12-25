@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const fixture = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('@/utility/hatady-reaction-details.js', () => ({ listHatadyReactionPage: fixture.list }));

@@ -57,7 +57,7 @@ import { V_CHROME, V_WORLD } from '../inject.js';
 import { loadAvatarImage } from '../data/avatar.js';
 import VNotifyFace from './VNotifyFace.vue';
 import { vFace } from './face.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ComponentPublicInstance } from 'vue';
 import type { VNotifyFeed } from '../data/notify-feed.js';
 import type { VNotifyText } from '../data/notify-text.js';

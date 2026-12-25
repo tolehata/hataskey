@@ -10,7 +10,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
 import { notifyText, reactionBadge, reactionText } from './notify-text.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
 

@@ -8,7 +8,7 @@
 // 読めなかった回は、前に読めた数のまま（一度出した数を「–」に戻さない）。
 
 import { ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 

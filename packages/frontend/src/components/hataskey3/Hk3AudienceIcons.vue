@@ -14,7 +14,7 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
 import { Globe, House, Lock, Mail, Rocket } from '@lucide/vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { useHk3AvatarClearance } from './use-hk3-avatar-clearance.js';
 import { i18n } from '@/i18n.js';
 

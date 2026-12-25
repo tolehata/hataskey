@@ -5,7 +5,7 @@ import Hk3Note from './Hk3Note.vue';
 import TimelinePane from '@/ui/chat/TimelinePane.vue';
 import { chatSessionKey } from '@/ui/chat/keys.js';
 import { createActivityLog } from '@/ui/chat/activity.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { prefer } from '@/preferences.js';
 
 const mocks = vi.hoisted(() => ({

@@ -5,7 +5,7 @@
 
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { notificationTypes, hatadyNotificationSubtypes } from 'cherrypick-js';
+import { notificationTypes, hatadyNotificationSubtypes } from 'misskey-js';
 import NotificationSelectWindow from './MkNotificationSelectWindow.vue';
 import type { App } from 'vue';
 import type { NotificationFilterDetails } from '@/utility/notification-filter.js';
@@ -13,7 +13,7 @@ import type { NotificationFilterDetails } from '@/utility/notification-filter.js
 /* Test-only component stubs share this file with their integration test. */
 /* eslint-disable vue/one-component-per-file */
 vi.mock('@/i18n.js', async () => {
-	const types = await import('cherrypick-js');
+	const types = await import('misskey-js');
 	return { i18n: { ts: {
 		notificationSetting: 'Notification settings', notificationSettingDesc: 'Select notifications', disableAll: 'Disable all', enableAll: 'Enable all',
 		_notification: { _types: Object.fromEntries(types.notificationTypes.map(type => [type, type])) },

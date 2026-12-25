@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
 import VNoteCard from './VNoteCard.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { CardPoint } from './card-place.js';
 

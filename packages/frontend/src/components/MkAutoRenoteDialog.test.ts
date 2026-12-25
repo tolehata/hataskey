@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import MkAutoRenoteDialog from './MkAutoRenoteDialog.vue';
 import type { AutoRenoteSchedule } from '@/utility/auto-renote.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), closeDialog: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));

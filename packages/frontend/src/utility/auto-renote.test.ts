@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { autoRenoteNoteId, bindPostedAutoRenote, canComposeAutoRenote, parseAutoRenoteOptions } from './auto-renote-schedule.js';
 import { autoRenoteErrorText, canAutoRenoteNote, registerPostedAutoRenote } from './auto-renote.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), alert: vi.fn(), policies: { canAutoRenote: true, autoRenoteMonthlyLimit: 10, canPublicNote: true } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));

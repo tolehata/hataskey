@@ -125,7 +125,7 @@ const knownNoteIds = ref<Set<string>>(new Set());
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 // offsetMode の Paginator (explore.featured.vue と同じパターン)
-// 注: notes/trending は旗鯖fork 独自エンドポイントのため、cherrypick-js の autogen 型定義に
+// 注: notes/trending は旗鯖fork 独自エンドポイントのため、misskey-js の autogen 型定義に
 //     まだ含まれていない。pnpm build で型再生成するまでは型制約を満たさないため、
 //     ここでは endpoint 名を型キャストして Paginator に渡す (vite build は型チェックしないので実行時は問題なし)。
 const paginator = markRaw(new Paginator('notes/trending' as 'notes/featured', {

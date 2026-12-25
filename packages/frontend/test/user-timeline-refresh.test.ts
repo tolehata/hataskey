@@ -11,7 +11,7 @@ import XTimeline from '@/pages/user/index.timeline.vue';
 import { Paginator } from '@/utility/paginator.js';
 import { components } from '@/components/index.js';
 import { directives } from '@/directives/index.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 vi.mock('@/components/MkNotesTimeline.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('@/components/MkPagination.vue', () => ({ default: { template: '<div />' } }));

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, effectScope, ref } from 'vue';
 import { useHataskeyNavbarNotices } from './use-hataskey-navbar-notices.js';
 import type { EffectScope } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { createHataskeyNotificationToasts } from '@/utility/hataskey-notification-toast.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';

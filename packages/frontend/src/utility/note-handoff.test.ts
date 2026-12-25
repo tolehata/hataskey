@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { handOffNote, needsRebuild, takeHandedOffNote } from './note-handoff.js';
 import { globalEvents } from '@/events.js';
 import { mutedUsersRevision } from '@/utility/muted-users.js';

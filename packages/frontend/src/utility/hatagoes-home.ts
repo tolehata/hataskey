@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { normalizeHataskPlannerData } from '@/utility/hatask-planner-storage.js';
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import { expandHataskEventOccurrences, toLocalDateKey } from '@/utility/hatask-planner-recurrence.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { getHataskFlowerState } from '@/utility/hatask-flower-v2.js';

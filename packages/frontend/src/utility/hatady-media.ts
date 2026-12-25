@@ -5,7 +5,7 @@
  * API の値は保存値のまま扱い、表示文言だけ共通 locale の _hata._hatady._media から解決する。
  */
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 
 export type HatadyMediaKind = 'movie' | 'game' | 'work';

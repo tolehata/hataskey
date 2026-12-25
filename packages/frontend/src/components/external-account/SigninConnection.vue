@@ -114,7 +114,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import ConnectionServiceHead from '@/components/external-account/ConnectionServiceHead.vue';
 import ConcrntApproval from '@/components/concrnt/ConcrntApproval.vue';
 import ConcrntVerifiedId from '@/components/concrnt/ConcrntVerifiedId.vue';

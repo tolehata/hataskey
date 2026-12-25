@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatadyNotify } from '@/utility/hatady-ui.js';
 import { i18n } from '@/i18n.js';

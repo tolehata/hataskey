@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, provide, ref } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const fixtures = vi.hoisted(() => ({

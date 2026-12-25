@@ -5,7 +5,7 @@
 
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import MkTimelineHighlights from './MkTimelineHighlights.vue';
 
 const { api, eventHandlers, dayMotion } = vi.hoisted(() => ({

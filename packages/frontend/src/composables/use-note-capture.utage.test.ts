@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { EventEmitter } from 'eventemitter3';
 import { emitRefreshedNotes, noteEvents, useNoteCapture } from './use-note-capture.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { useStream } from '@/stream.js';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), intervals: [] as { tick: () => void; stop: ReturnType<typeof vi.fn> }[] }));

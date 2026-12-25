@@ -82,7 +82,7 @@ import { escStack } from '../esc.js';
 import { V_ACTIONS, V_WORLD } from '../inject.js';
 import { vFace } from './face.js';
 import VCapsuleFull from './VCapsuleFull.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VCapsuleNotes } from '../data/capsule-notes.js';
 import type { VCapsuleTimeline, VCapsuleView, VPerson } from '../world-types.js';
 import { i18n } from '@/i18n.js';

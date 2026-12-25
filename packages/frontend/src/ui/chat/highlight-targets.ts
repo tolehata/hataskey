@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import { i18n } from '@/i18n.js';
 import { navbarItemDef } from '@/navbar.js';
 import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';

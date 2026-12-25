@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import MkMediaList from './MkMediaList.vue';
 
 const mocks = vi.hoisted(() => ({

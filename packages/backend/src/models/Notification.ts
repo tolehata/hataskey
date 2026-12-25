@@ -12,7 +12,7 @@ import { MiDriveFile } from './DriveFile.js';
 import { MiNoteDraft } from './NoteDraft.js';
 import { MiChannelInvitation } from './ChannelInvitation.js';
 
-// cherrypick-js の notificationTypes と同期すべし
+// misskey-js の notificationTypes と同期すべし
 // 旗鯖fork: CherryPick のユーザーグループは廃止した（groupInvited は無い。残っている通知は obsoleteNotificationTypes で飛ばす）
 export type MiNotification = {
 	type: 'note';

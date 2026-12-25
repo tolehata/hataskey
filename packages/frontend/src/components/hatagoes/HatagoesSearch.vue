@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatagoesSearchResultUrl } from '@/utility/hatagoes-search.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';

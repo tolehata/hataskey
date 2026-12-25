@@ -215,8 +215,8 @@ const ownedPaginator = markRaw(new Paginator('channels/owned', {
 const adminFilter = ref<'all' | 'public' | 'private' | 'archived'>('all');
 const adminAllKey = ref(0);
 function buildAdminAllPaginator() {
-	// 旗鯖fork: admin/channels/list は新規エンドポイントで cherrypick-js SDK 型が未生成のため as any。
-	// SDK 再生成 (pnpm build-cherrypick-js-with-types) 後はリテラル型として解決される。
+	// 旗鯖fork: admin/channels/list は新規エンドポイントで misskey-js SDK 型が未生成のため as any。
+	// SDK 再生成 (pnpm build-misskey-js-with-types) 後はリテラル型として解決される。
 	return markRaw(new Paginator('admin/channels/list' as any, {
 		limit: 30,
 		params: () => ({ filter: adminFilter.value }),

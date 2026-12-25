@@ -9,7 +9,7 @@ import * as assert from 'assert';
 import { setTimeout } from 'node:timers/promises';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { api, post, signup, waitFire } from '../utils.js';
-import type * as misskey from 'cherrypick-js';
+import type * as misskey from 'misskey-js';
 
 const waitForPushToTlOptions = { timeout: 3000, interval: 25 };
 

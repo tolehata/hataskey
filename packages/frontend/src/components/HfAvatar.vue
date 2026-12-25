@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { hfAvatarColor, hfInitial } from '@/utility/hatafeed.js';
 // MkAvatar / MkUserName 等は components/global/ のグローバル登録コンポーネントのため import 不要
 // (現行 hatafeed.vue と同じ流儀)。

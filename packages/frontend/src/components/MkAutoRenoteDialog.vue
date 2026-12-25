@@ -49,7 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { AutoRenoteSchedule } from '@/utility/auto-renote.js';
 import type { AutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import MkModalWindow from '@/components/MkModalWindow.vue';

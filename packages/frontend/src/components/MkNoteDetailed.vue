@@ -343,7 +343,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import MkAiUsageMark from '@/components/MkAiUsageMark.vue';
 import { computed, inject, markRaw, onMounted, provide, ref, shallowReactive, useTemplateRef, watch } from 'vue';
 import * as mfm from 'mfm-js';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { isLink } from '@@/js/is-link.js';
 import { host } from '@@/js/config.js';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { onScopeDispose, watch } from 'vue';
 import type { ComputedRef } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { HataskeyNotificationToasts } from '@/utility/hataskey-notification-toast.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';

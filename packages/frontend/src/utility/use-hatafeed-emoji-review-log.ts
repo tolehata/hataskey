@@ -6,7 +6,7 @@
 // 旗鯖fork(2026-11-24): 絵文字の審査一覧の状態（キャンバス HataFeedEmojiAdmin* の hfLogVals）。結果・種類・審査した人・期間・言葉で絞り込む。
 
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { EmojiReviewLogKind, EmojiReviewLogPeriod, EmojiReviewLogResponse, EmojiReviewLogRow, EmojiReviewResult } from '@/utility/hatafeed-emoji-review.js';
 import { formatEmojiDayHeading } from '@/utility/hatafeed-emoji-format.js';
 import { emojiReviewSince } from '@/utility/hatafeed-emoji-review.js';

@@ -41,7 +41,7 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, useCssModule, useTemp
 import { loadAvatarImage } from '../data/avatar.js';
 import { seatName } from '../logic/hataria-labels.js';
 import { vFace } from './face.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VPerson } from '../world-types.js';
 import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';

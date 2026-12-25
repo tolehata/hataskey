@@ -5,7 +5,7 @@
 
 import { computed, ref, shallowRef, watch } from 'vue';
 import { isSame } from './same.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { AccountPatch, SettingStore } from './types.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import { $i } from '@/i.js';

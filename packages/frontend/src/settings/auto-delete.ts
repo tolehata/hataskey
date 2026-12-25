@@ -5,7 +5,7 @@
 
 import { computed, ref, shallowRef } from 'vue';
 import { serverStore } from './server-stores.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { SettingStore } from './types.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 

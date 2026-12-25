@@ -12,7 +12,7 @@ import { createEmitter } from '../world-events.js';
 import { createVActions, registerActions } from '../inject.js';
 import { useComposer } from './composer.js';
 import { createCapsuleNotes } from './capsule-notes.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VActions } from '../inject.js';
 import type { VCapsuleNotes } from './capsule-notes.js';
 import type { VEmitter, VFloor, VFrame, VWorldEvents } from '../world-types.js';

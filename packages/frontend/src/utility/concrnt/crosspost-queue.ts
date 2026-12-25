@@ -8,7 +8,7 @@
 // 実際に送るのは ConcrntService.publish（その投稿の記録は publish が作る）。鍵と時刻は最初に決めたものを毎回使うので、
 // 届いていたものを送り直しても写しは 1 つになる。写しの削除の待ちは Hataskey のサーバーの対応（hata/concrnt/copies/*）にある。
 import { computed, reactive } from 'vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { forgetConcrntCopy } from './copy-cache.js';
 import { concrntOwnPostProfile } from './post-key.js';
 import { concrntState, initializeConcrnt, recheckConcrnt, runConcrntAction, withConcrntQueueStore } from './runtime.js';

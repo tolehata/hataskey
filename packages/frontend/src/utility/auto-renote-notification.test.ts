@@ -9,7 +9,7 @@ import { isNotificationFromBot, STANDARD_NOTIFICATION_TYPES } from '@/utility/no
 import createNotificationSource from '../../../sw/src/scripts/create-notification.ts?raw';
 import swSource from '../../../sw/src/sw.ts?raw';
 import type { AutoRenoteStopNotice } from '@@/js/auto-renote-notification.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 vi.mock('@/i18n.js', async () => {
 	const { I18n: I18nClass } = await import('@@/js/i18n.js');

@@ -4,7 +4,7 @@
  */
 
 import { reactive, shallowRef, watch } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
 
 export type ActivityIcon = 'read' | 'write' | 'wait' | 'upload' | 'connect' | 'notice' | 'search';

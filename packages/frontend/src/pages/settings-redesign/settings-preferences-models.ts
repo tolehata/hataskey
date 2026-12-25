@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { PreferenceContainerKey } from './settings-preferences-catalog.js';
 import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';

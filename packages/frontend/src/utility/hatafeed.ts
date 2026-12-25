@@ -5,7 +5,7 @@
  */
 
 import { ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hataFeedNotificationDisplayBody } from '@/utility/hatafeed-bell-group.js';

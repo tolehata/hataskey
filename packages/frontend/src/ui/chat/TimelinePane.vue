@@ -49,7 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, provide, useTemplateRef, watch } from 'vue';
 import { ArrowDown, ChevronUp, Reply } from '@lucide/vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { createNoteActivity } from './note-activity.js';
 import { advance, useChatWelcome } from './activity.js';
 import type { Activity } from './activity.js';

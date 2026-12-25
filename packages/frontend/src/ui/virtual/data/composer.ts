@@ -23,7 +23,7 @@
 import { detectGreeting } from '../logic/capsules.js';
 import { registerActions } from '../inject.js';
 import { capsuleTextOf } from './capsule-feed.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import type { VActions } from '../inject.js';
 import type { VFloor, VWorld } from '../world-types.js';

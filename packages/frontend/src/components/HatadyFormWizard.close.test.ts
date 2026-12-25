@@ -12,7 +12,7 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 	getItemAsJson: (key: string) => JSON.parse(fixture.storage.get(key) ?? 'null'),
 	setItemAsJson: (key: string, value: unknown) => { fixture.storage.set(key, JSON.stringify(value)); },
 } }));
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/components/MkPostFormDialog.vue', () => ({ default: {} }));
 vi.mock('@/components/MkWaitingDialog.vue', () => ({ default: {} }));
 vi.mock('@/components/MkPageWindow.vue', () => ({ default: {} }));

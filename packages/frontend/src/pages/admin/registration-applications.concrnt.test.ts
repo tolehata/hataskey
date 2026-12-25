@@ -10,7 +10,7 @@ import { i18n } from '@/i18n.js';
 
 // 旗鯖fork: 審査の画面に、申請に添えられたコンカレントのアカウントを出す。
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/i.js', () => ({ $i: { id: 'moderator', isAdmin: false, isModerator: true } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ alert: vi.fn(), confirm: vi.fn() }));

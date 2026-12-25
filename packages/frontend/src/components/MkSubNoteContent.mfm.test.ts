@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import MkNoteSimple from './MkNoteSimple.vue';
 import MkNoteSub from './MkNoteSub.vue';
 import Mfm from './global/MkMfm.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 const prefs = vi.hoisted(() => ({ hideAvatarsInNote: true, advancedMfm: true, alwaysShowCw: false }));
 const stream = Object.assign(new EventEmitter(), { send: vi.fn() });

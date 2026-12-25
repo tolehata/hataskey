@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { checkNoteTreeWordMute } from './check-note-tree-word-mute.js';
 
 function note(id: string, text: string | null, extra: Partial<entities.Note> = {}): entities.Note {

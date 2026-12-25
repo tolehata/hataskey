@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { defineAsyncComponent, computed, watch, ref, onUnmounted } from 'vue';
 import HataSlidingPill from '@/components/HataSlidingPill.vue';
 import HataPillLabel from '@/components/HataPillLabel.vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import * as os from '@/os.js';
 import { acct as getAcct } from '@/filters/user.js';
 import { misskeyApi } from '@/utility/misskey-api.js';

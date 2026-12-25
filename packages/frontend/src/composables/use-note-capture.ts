@@ -4,11 +4,11 @@
  */
 
 import { sourceAiFiles } from '@/components/ai-usage.js';
-import { note as noteUtils } from 'cherrypick-js';
+import { note as noteUtils } from 'misskey-js';
 import { inject, onUnmounted, reactive, unref, watch } from 'vue';
 import { EventEmitter } from 'eventemitter3';
 import { createVisibilityAwareInterval } from '@@/js/interval.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { MaybeRef, Reactive } from 'vue';
 import { applyUtage, pickUtage } from '@/utility/utage.js';
 import type { UtageEvent, UtageSnapshot } from '@/utility/utage.js';

@@ -240,7 +240,7 @@ import VRingEditor from './virtual/chrome/VRingEditor.vue';
 import VAddSheet from './virtual/chrome/VAddSheet.vue';
 import VFocusTimer from './virtual/chrome/VFocusTimer.vue';
 import VLowSpecDialog from './virtual/chrome/VLowSpecDialog.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { LiveV } from './virtual/data/live.js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';

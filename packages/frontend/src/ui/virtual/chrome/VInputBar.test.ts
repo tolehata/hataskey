@@ -11,7 +11,7 @@ import { createApp, h, nextTick, reactive, ref } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { V_WORLD } from '../inject.js';
 import VInputBar from './VInputBar.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 import { globalEvents } from '@/events.js';

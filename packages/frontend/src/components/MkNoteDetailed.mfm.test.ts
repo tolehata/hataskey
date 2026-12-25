@@ -3,7 +3,7 @@ import { createApp, h, nextTick } from 'vue';
 import { expect, test, vi } from 'vitest';
 import Detail from './MkNoteDetailed.vue';
 import Mfm from './global/MkMfm.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 const capture = vi.hoisted(() => ({ note: undefined as entities.Note | undefined }));
 vi.mock('@/composables/use-note-capture.js', () => ({ useNoteCapture: ({ note }: { note: entities.Note }) => {

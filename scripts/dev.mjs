@@ -254,7 +254,7 @@ try {
 		stderr: process.stderr,
 	});
 
-	startChildProcess('pnpm', ['--filter', 'cherrypick-js', 'watch', '--no-clean'], {
+	startChildProcess('pnpm', ['--filter', 'misskey-js', 'watch', '--no-clean'], {
 		cwd: _dirname + '/../',
 		stdout: process.stdout,
 		stderr: process.stderr,

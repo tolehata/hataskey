@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed } from 'vue';
 import type { MfmNode } from 'mfm-js';
 import { parseMfmCached } from '@/utility/mfm-cache.js';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { userName } from '@/filters/user.js';
 
 const props = withDefaults(defineProps<{

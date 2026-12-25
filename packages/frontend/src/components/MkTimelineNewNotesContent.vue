@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataskeyTimelineNewNotesAvatar } from '@/utility/hataskey-timeline-new-notes.js';
 
 const props = withDefaults(defineProps<{

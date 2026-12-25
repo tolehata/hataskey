@@ -34,7 +34,7 @@ Hataskey UI 3: デッキのカラム用タイムライン。標準表示と同�
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { ArrowUp } from '@lucide/vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import Hk3Note from './Hk3Note.vue';
 import type { TimelineAdMarker } from '@/utility/timeline-ad.js';
 import { i18n } from '@/i18n.js';

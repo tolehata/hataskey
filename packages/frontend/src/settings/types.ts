@@ -4,7 +4,7 @@
  */
 
 import type { Component } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { SettingChanger } from './change.js';
 import type { PREF_DEF } from '@/preferences/def.js';
 import type { Router } from '@/router.js';

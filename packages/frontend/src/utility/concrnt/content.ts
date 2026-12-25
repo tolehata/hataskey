@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import * as mfm from 'mfm-js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ConcrntCfmNode } from './cfm.js';
 import type { ConcrntMedia, ConcrntMessage } from './types.js';
 import { i18n } from '@/i18n.js';

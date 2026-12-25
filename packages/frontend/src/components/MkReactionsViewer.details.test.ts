@@ -15,7 +15,7 @@ vi.mock('@/components/MkReactionIcon.vue', () => ({ default: { render: () => nul
 vi.mock('@@/js/emojilist.js', () => ({ getEmojiName: () => 'emoji' }));
 
 import Details from './MkReactionsViewer.details.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { PropType } from 'vue';
 
 function user(id: string): Misskey.entities.UserLite {

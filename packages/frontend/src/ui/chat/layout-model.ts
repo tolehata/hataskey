@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 
 export type ChatLayout = Endpoints['hata/ui-c/save']['req']['layout'];
 export type ChatItem = ChatLayout['menu'][number];

@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { onMounted, ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import UiCHighlightSettings from './settings.ui-c-highlight.vue';
 import MkButton from '@/components/MkButton.vue';
 import { i18n } from '@/i18n.js';

@@ -6,7 +6,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { ExternalEmojiUrls } from '@/utility/external-text-emoji.js';
 import { externalTextEmojiUrls } from '@/utility/external-text-emoji.js';
 import Mfm from '@/components/global/MkMfm.js';

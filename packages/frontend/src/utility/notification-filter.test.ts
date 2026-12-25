@@ -4,10 +4,10 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { notificationTypes, hatadyNotificationSubtypes } from 'cherrypick-js';
+import { notificationTypes, hatadyNotificationSubtypes } from 'misskey-js';
 import { HATASK_NOTIFICATION_TYPES, STANDARD_NOTIFICATION_TYPES, hasConfiguredNotificationFilter, isNotificationFromBot, migrateNotificationFilterSnapshot, resolveNotificationFilter, resolveNotificationFilterDetails, serializeNotificationFilter, serializeNotificationFilterDetails } from './notification-filter.js';
 import { effectiveNotificationType, matchesNotificationView, notificationBrand } from './notification-brand.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 vi.mock('@/i18n.js', () => ({ i18n: {} }));
 

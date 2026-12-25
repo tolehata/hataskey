@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import MkDriveFileThumbnail from '@/components/MkDriveFileThumbnail.vue';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import * as os from '@/os.js';

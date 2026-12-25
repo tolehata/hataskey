@@ -6,7 +6,7 @@
 // 一覧で押した投稿を、投稿の詳細（pages/note.vue）へ渡す。詳細はこれを先に出し、裏で notes/show を取り直して合わせる。
 // 置くのはメモリの中の直前の 1 件だけで、使ったら捨てる。
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { globalEvents } from '@/events.js';
 import { deepClone } from '@/utility/clone.js';
 import { mutedUsersRevision } from '@/utility/muted-users.js';

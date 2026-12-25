@@ -348,7 +348,7 @@ Hatask レシピ。一覧・詳細・調理中・料理の記録・作成編集�
 <script lang="ts" setup>
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import { computed, nextTick, onBeforeUnmount, onDeactivated, reactive, ref, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import * as os from '@/os.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopupMenu } from '@/utility/hatagoes-popup.js';

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 export type Hk3HighlightContextPage = {
 	limit: number;

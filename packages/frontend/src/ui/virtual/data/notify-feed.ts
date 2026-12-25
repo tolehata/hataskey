@@ -16,10 +16,10 @@
 // - target は通知を押したときのつながる先。画面の文字は持たず、道筋だけを返す。
 
 import { computed } from 'vue';
-import { hatadyNotificationSubtypes, notificationTypes } from 'cherrypick-js';
+import { hatadyNotificationSubtypes, notificationTypes } from 'misskey-js';
 import { notePage } from '@@/js/note.js';
 import { createEmitter } from '../world-events.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ComputedRef } from 'vue';
 import type { VEmitter } from '../world-types.js';
 import { $i } from '@/i.js';

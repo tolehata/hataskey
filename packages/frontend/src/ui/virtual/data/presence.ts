@@ -13,7 +13,7 @@
 //   見るだけの画面で操作があったら reclaim() で join を送り直し、またその画面が勝つ。
 // - タブが表に戻ったら（visibilitychange）、姿を見せない画面も join を 1 回送る（裏の間に掃除で居場所が外れていても戻る）。
 //   見える画面は reclaim と同じ（座っていなければ送る）。返事を待つ 5 秒の内は重ねない。
-// - ストリームが切れてつながり直したら、join を 1 回だけ送り直す。cherrypick-js の Stream は、開いたとき
+// - ストリームが切れてつながり直したら、join を 1 回だけ送り直す。misskey-js の Stream は、開いたとき
 //   _connected_ を出してからチャンネルの connect を送り直すので、join はその後（マイクロタスク）で送る。
 //   切れている間に送ったものは、開いたときにチャンネルの connect より先に流れて捨てられるので、切れている間は何も送らない。
 // - ping は 20 秒ごと。手を振るのは画面の側でも 4 秒に 1 回（logic/presence.js の Throttle(4000)）。
@@ -23,7 +23,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { Throttle } from '../logic/presence.js';
 import { createEmitter } from '../world-events.js';
 import { personLook } from '../person-look.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import type { VEmitter, VFloor, VPerson } from '../world-types.js';
 

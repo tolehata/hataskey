@@ -5,7 +5,7 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { HighlightFetchPage, HighlightSource } from './timeline-highlights.js';
 import {
 	buildHighlightBins,

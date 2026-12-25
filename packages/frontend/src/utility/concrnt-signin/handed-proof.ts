@@ -5,7 +5,7 @@
 
 // 旗鯖fork: 未連携の画面から登録の窓へ渡す、確認済みのコンカレントのアカウント。
 // ログインの窓・登録の窓・申請の画面は、写しを作らずに同じ 1 つを持つ。だから、どこか 1 か所で捨てれば全部で使えなくなる。
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { PROOF_LIFETIME_MS, effectiveDeadlineMs } from './lifetime.js';
 import { CONCRNT_EXPIRY_MARGIN_MS } from '@/utility/registration-application-steps.js';
 

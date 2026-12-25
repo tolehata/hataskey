@@ -10,7 +10,7 @@ import { parseAutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import type { PostFormProps } from '@/types/post-form.js';
 import { hk3CanAdoptPostForm } from './hataskey3/hk3-state.js';
 import { createPostFormRecipients } from './post-form-recipients.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/MkPostForm.vue'), 'utf8').match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
 const ast = ts.createSourceFile('MkPostForm.ts', source, ts.ScriptTarget.Latest, true);

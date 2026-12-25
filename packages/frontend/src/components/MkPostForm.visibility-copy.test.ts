@@ -9,7 +9,7 @@ import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { hk3CanAdoptPostForm } from './hataskey3/hk3-state.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { PostFormProps } from '@/types/post-form.js';
 import { buildVisibilityCopyRequest, createVisibilityCopySession, isVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 

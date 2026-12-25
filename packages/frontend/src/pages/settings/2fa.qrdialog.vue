@@ -108,7 +108,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { hostname, port } from '@@/js/config';
 import { qrcode } from 'etiket/qr';
 import { useTemplateRef, computed, ref } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
 import MkKeyValue from '@/components/MkKeyValue.vue';

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { createApp, h, nextTick, ref } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({ entry: undefined as { delta: Record<string, number> } | undefined }));
 vi.mock('@/components/MkReactionsViewer.reaction.vue', () => ({ default: {

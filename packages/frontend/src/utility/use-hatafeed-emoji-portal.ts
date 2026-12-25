@@ -7,7 +7,7 @@
 // このサーバーの絵文字は全部読んで手元でしぼり込む。リモートは数が多いので、サーバーに探してもらう。
 
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { PortalEmoji, PortalFilter, PortalHost, PortalRemoteEmoji, PortalRole, PortalValues } from '@/utility/hatafeed-emoji-portal.js';
 import { PORTAL_FLAGS, REMOTE_PAGE, emojiTypeLabel, hasPortalFlag, importEmojis, loadLocalEmojis, loadNewestEmojis, loadRemoteEmojis, loadRemoteHosts, loadRemoteTotal, matchesPortal, portalChanges, portalErrorText, portalFailure, portalNameError, portalValues, remoteEmojiName, remoteLicense, sortPortal, splitTags } from '@/utility/hatafeed-emoji-portal.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';

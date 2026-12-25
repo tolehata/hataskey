@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, createApp as createVueApp, defineComponent, h, nextTick, provide, ref } from 'vue';
 import * as Vue from 'vue';
 import type { App } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { createHataskeyNotificationToasts, hataskeyNotificationToastsKey, hataskeyToastMotionEnabled, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
 import { prefer } from '@/preferences.js';

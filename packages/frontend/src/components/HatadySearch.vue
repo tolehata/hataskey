@@ -261,7 +261,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { usersSearchAvailable } from '@/utility/check-permissions.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 const hSearchCopy = i18n.ts._hata._hatady._searchView;
 
 const popup = useHataGoesPopup();

@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { computed, ref, shallowRef } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { createPostFormRecipients } from './post-form-recipients.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 // Exercise the actual setup, restore callbacks and submission methods, without
 // importing unrelated editor/upload UI. This also runs against the old source.

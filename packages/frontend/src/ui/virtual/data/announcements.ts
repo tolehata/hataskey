@@ -12,7 +12,7 @@
 // - この層が作られても共通のお知らせダイアログは自動では止まらない。止めるのは UI 側が suppressCommonAnnouncements の札を取ること。
 
 import { ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import { $i } from '@/i.js';
 import { updateCurrentAccount } from '@/accounts.js';

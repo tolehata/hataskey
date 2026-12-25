@@ -6,7 +6,7 @@
 import { computed, inject } from 'vue';
 import { host, url } from '@@/js/config.js';
 import type { ComputedRef } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { AccountDecoration, AccountImage } from '@/settings/defs/account.js';
 import { $i } from '@/i.js';
 import { settingDefs } from '@/settings/catalog.js';

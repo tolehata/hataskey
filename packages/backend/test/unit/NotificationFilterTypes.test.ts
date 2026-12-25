@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { notificationTypes as clientNotificationTypes } from 'cherrypick-js';
+import { notificationTypes as clientNotificationTypes } from 'misskey-js';
 import { describe, expect, test } from 'vitest';
 import { hatadyNotificationSubtypes, notificationFilterTypes } from '@/types.js';
 import { paramDef as notificationsParamDef } from '@/server/api/endpoints/i/notifications.js';

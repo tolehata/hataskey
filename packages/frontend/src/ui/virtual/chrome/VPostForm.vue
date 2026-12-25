@@ -71,7 +71,7 @@ import { V_WORLD } from '../inject.js';
 import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ComponentPublicInstance } from 'vue';
 import { fitPostText } from './post-text-fit.js';
 import { draftTargetOf } from '../data/composer.js';

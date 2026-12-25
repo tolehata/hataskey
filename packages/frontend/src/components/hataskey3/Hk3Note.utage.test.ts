@@ -4,7 +4,7 @@ import { createApp, h, nextTick, ref } from 'vue';
 import Hk3Note from './Hk3Note.vue';
 import { useNoteCapture } from '@/composables/use-note-capture.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { UtageSnapshot } from '@/utility/utage.js';
 
 vi.mock('@/os.js', () => ({}));

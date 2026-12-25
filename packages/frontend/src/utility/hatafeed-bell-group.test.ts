@@ -5,7 +5,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { groupHataFeedBellNotifications, hataFeedNotificationDisplayBody } from './hatafeed-bell-group.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'en-US' }));
 

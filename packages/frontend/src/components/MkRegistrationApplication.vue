@@ -189,7 +189,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref, shallowRef, computed, nextTick, onBeforeUnmount, useId, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ApplicationDraft, ApplicationInputStep, ApplicationRelation, ApplicationStep, ApplicationStepError } from '@/utility/registration-application-steps.js';
 import type { ConcrntApplyProblem } from '@/components/MkRegistrationApplication.concrnt.vue';
 import type { Captcha } from '@/components/MkCaptcha.vue';

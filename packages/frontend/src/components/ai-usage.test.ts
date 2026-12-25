@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { note } from 'cherrypick-js';
-import type { entities } from 'cherrypick-js';
+import { note } from 'misskey-js';
+import type { entities } from 'misskey-js';
 import { aiOffset, activeAiUsage, aiAttachments, resolveAiUpload, sourceAiFiles, sourceAiText } from './ai-usage.js';
 
 describe('生成AIの使用表示', () => {

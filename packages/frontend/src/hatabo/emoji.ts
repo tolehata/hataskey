@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { customEmojis, fetchCustomEmojis } from '@/custom-emojis.js';

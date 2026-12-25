@@ -1,6 +1,7 @@
 {
 	"type": "module",
-	"name": "cherrypick-js",
+	"name": "misskey-js",
+	"private": true,
 	"version": "11.4.0",
 	"basedMisskeyVersion": "2026.11.0",
 	"description": "Hataskey SDK for JavaScript",
@@ -29,15 +30,15 @@
 		"lint": "pnpm typecheck && pnpm eslint",
 		"vitest": "vitest run --coverage",
 		"test": "pnpm vitest",
-		"update-autogen-code": "pnpm --filter cherrypick-js-type-generator generate && ncp generator/built/autogen src/autogen",
+		"update-autogen-code": "pnpm --filter misskey-js-type-generator generate && ncp generator/built/autogen src/autogen",
 		"biome-lint": "pnpm typecheck && pnpm biome lint src",
 		"format": "pnpm biome format",
 		"format:write": "pnpm biome format --write"
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/kokonect-link/cherrypick.git",
-		"directory": "packages/cherrypick-js"
+		"url": "git+https://github.com/tolehata/hataskey.git",
+		"directory": "packages/misskey-js"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.3.1",

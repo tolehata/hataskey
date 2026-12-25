@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { note } from 'cherrypick-js';
+import type { note } from 'misskey-js';
 import { ApiError } from '@/server/api/error.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 

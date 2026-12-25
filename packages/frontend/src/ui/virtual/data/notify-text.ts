@@ -16,7 +16,7 @@
 import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
 import { concrntMovedNotificationCopy } from '@@/js/concrnt-signin-notification.js';
 import { getCustomEmojiImagePath, isCustomEmojiImagePath, normalizeCustomEmojiName } from '@@/js/emoji-name.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { acct, userName } from '@/filters/user.js';
 import { i18n } from '@/i18n.js';
 import { notificationCopyI18n } from '@/utility/notification-copy-i18n.js';

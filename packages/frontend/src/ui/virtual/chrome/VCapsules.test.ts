@@ -17,7 +17,7 @@ import { useVHistory } from '../use-v-history.js';
 import { createCapsuleNotes } from '../data/capsule-notes.js';
 import { personLook } from '../person-look.js';
 import VCapsules from './VCapsules.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App, Ref } from 'vue';
 import type { VCapsuleNotes } from '../data/capsule-notes.js';
 import type { VCapsuleTimeline, VCapsuleView, VEmitter, VFrame, VWorld, VWorldEvents } from '../world-types.js';

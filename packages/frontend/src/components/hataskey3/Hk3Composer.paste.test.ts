@@ -4,7 +4,7 @@ import { computed, createApp, defineComponent, h, nextTick, ref, shallowRef } fr
 import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
 import { hk3PostContextKey } from './hk3-post-context.js';
 import { hk3PostedNote } from './hk3-state.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Hk3PostContext } from './hk3-post-context.js';
 import type { PostFormProps } from '@/types/post-form.js';
 import Hk3Composer from './Hk3Composer.vue';

@@ -7,7 +7,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import Mfm from '@/components/global/MkMfm.js';
 import { getNoteSummaryParts } from '@/utility/get-note-summary.js';
 

@@ -195,7 +195,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, proxyRefs, reactive, ref, shallowRef, watch } from 'vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { ArrowDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis, Eye, EyeOff, Heart, House, Info, Lock, Mail, MessageCircle, Paperclip, Quote, Repeat2, Reply, GlobeLock, SmilePlus, Tv, X } from '@lucide/vue';
 import type { Component } from 'vue';
 import MkMediaList from '@/components/MkMediaList.vue';

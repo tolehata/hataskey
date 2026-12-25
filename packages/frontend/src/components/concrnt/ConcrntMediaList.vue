@@ -37,7 +37,7 @@ CTL の添付。画像と、プロキシ経由のサムネイルがある動画�
 
 <script lang="ts" setup>
 import { computed, markRaw, reactive } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import MkMediaList from '@/components/MkMediaList.vue';
 import { concrntNeedsPlayCover } from '@/utility/concrnt/content.js';
 import { canRevealFile, shouldHideFileByDefault } from '@/utility/sensitive-file.js';

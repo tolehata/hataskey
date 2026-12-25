@@ -33,7 +33,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef
 import { announceStamp, announceStampParts } from '../logic/announce-stamp.js';
 import { V_WORLD } from '../inject.js';
 import { markOverflow } from './announce-title.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 
 type Announcement = Misskey.entities.Announcement;

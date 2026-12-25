@@ -10,7 +10,7 @@ import { MiAbuseUserReport } from '@/models/AbuseUserReport.js';
 import { MiHataSpongeWork } from '@/models/HataSponge.js';
 import { MiNote } from '@/models/Note.js';
 import { api, createAppToken, initTestDb, role, signup, successfulApiCall } from '../utils.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { DataSource } from 'typeorm';
 
 // 工房の packMold と同じ RGB + 高さ。縁と中央を抜き、左右の厚みを 1 倍と 1.5 倍にする。

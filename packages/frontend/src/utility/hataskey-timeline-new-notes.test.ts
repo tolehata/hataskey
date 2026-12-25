@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { createApp, defineComponent, h, KeepAlive, nextTick, provide, ref } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { App, Ref } from 'vue';
 import type { HataskeyTimelineNewNotes } from './hataskey-timeline-new-notes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';

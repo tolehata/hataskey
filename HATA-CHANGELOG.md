@@ -107,6 +107,7 @@ hata-14.2-Bambu 以降の更新です。データベースのマイグレーシ�
 - 廃止した API は `users/groups/*`・`i/user-group-invites`・`notes/events/search` です。ノートの `event`、通知の `groupInvited`、アンテナの対象の `group` も廃止しました。
 - `drive/files/create` の `source` と、`hata/consent` の `drawing` を廃止しました。`hata/consent/get` の `type` は必須になりました。
 - `i/registry/get-all` に `keys`、`hatask/flowers/state` に `growthOnly` を追加しました。
+- リポジトリ内の `packages/cherrypick-js` を `packages/misskey-js` に改名しました。API の型と動作は変わりません。npm への公開は廃止しました。ソースから直接ビルドしているサーバーでは、更新後に `pnpm install` を実行してください。
 - 返信先のさらに返信先（`reply.reply`）は返しません。必要なときは `notes/show` で取得してください。
 - 時間のかかる日次の処理を、新しいキュー `systemDaily` に分けました。`system` キューを一時停止して運用しているサーバーでは、`systemDaily` も一時停止してください。
 - `i/apps` の最終使用日時は、最大5分遅れて更新されます。

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
 import { computed, ref, shallowRef } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 /** Keep recipient IDs intact while their display information is loading. */
 export function createPostFormRecipients(fetchUsers: (ids: string[]) => Promise<Misskey.entities.UserLite[]>) {

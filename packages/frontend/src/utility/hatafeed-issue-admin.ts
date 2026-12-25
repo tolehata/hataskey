@@ -8,7 +8,7 @@
 // 受付の終了と再開・削除・担当者・コメントの印は、押したときにすぐ反映する。
 
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import type { HataFeedCategory, HataFeedEditableStatus, HataFeedPriority, HataFeedStatus } from '@/utility/hatafeed.js';
 import { hfPlainName } from '@/utility/hatafeed.js';

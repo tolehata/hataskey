@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 
 type Usage = Misskey.note.AiUsage;
 export type AiAttachment = Pick<Misskey.entities.DriveFile, 'id' | 'type' | 'comment'>;

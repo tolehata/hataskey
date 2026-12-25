@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createApp, defineComponent, h, nextTick, onUnmounted, provide, ref } from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { notificationTypes } from 'cherrypick-js';
+import { notificationTypes } from 'misskey-js';
 import Notifications from './notifications.vue';
 import { hataNotificationView, readHataNotificationView, setHataNotificationView } from '@/utility/hatasaba-device-prefs.js';
 import { miLocalStorage } from '@/local-storage.js';

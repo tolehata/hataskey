@@ -73,7 +73,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import '@/components/hatafeed/hatafeed-look.css';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataFeedCategory } from '@/utility/hatafeed.js';
 import type { HataFeedHomeIssue } from '@/utility/hatafeed-home.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';

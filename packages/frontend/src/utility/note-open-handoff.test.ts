@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { handOffOpenedNote, openedLinkPath } from './note-open-handoff.js';
 import type { ReactiveNoteData } from '@/composables/use-note-capture.js';
 import noteSource from '@/components/MkNote.vue?raw';

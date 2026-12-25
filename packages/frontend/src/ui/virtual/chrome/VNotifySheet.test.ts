@@ -17,7 +17,7 @@ import { escStack, listenEsc } from '../esc.js';
 import { notifyText } from '../data/notify-text.js';
 import VChrome from './VChrome.vue';
 import VNotifySheet from './VNotifySheet.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
 import type { VNotifyFeed, VNotifyReadState } from '../data/notify-feed.js';

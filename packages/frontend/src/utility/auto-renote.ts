@@ -4,7 +4,7 @@
  */
 
 import { defineAsyncComponent } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { AutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import { bindPostedAutoRenote } from '@/utility/auto-renote-schedule.js';
 import { misskeyApi } from '@/utility/misskey-api.js';

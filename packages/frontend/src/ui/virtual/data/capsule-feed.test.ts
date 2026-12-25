@@ -4,12 +4,12 @@
  */
 
 // 火から立ちのぼる投稿の取り込み（createCapsuleFeed）を、つないだ・閉じたチャンネルを記録する偽のストリームで確かめる。
-// 偽のストリームは cherrypick-js の Stream と同じに、切れたら届かなくなり、開き直すとチャンネルをつなぎ直す（呼び手は何もしない）。
+// 偽のストリームは misskey-js の Stream と同じに、切れたら届かなくなり、開き直すとチャンネルをつなぎ直す（呼び手は何もしない）。
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 import { createCapsuleFeed } from './capsule-feed.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VCapsuleNote, VCapsuleTimeline } from '../world-types.js';
 
 class FakeConnection extends EventEmitter<{ note: (n: Misskey.entities.Note) => void }> {

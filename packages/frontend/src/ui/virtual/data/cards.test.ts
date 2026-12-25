@@ -23,7 +23,7 @@ import {
 	showReactionPicker,
 	userPath,
 } from './cards.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
 const mocks = vi.hoisted(() => ({

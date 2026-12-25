@@ -4,7 +4,7 @@
  */
 
 import { shallowReactive, shallowRef, computed, markRaw, watch } from 'vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import type { CustomEmojiFolderTree } from '@@/js/emojilist.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { get, set, exist } from '@/utility/idb-proxy.js';

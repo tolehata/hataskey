@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { Endpoints, entities } from 'cherrypick-js';
+import type { Endpoints, entities } from 'misskey-js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import type { SettingChanger } from '@/settings/change.js';
 

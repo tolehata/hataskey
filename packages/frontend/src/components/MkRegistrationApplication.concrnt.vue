@@ -41,7 +41,7 @@ export type ConcrntApplyProblem = 'denied' | 'taken' | 'request-expired' | 'star
 
 <script lang="ts" setup>
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import ConcrntApproval from '@/components/concrnt/ConcrntApproval.vue';
 import ConcrntVerifiedId from '@/components/concrnt/ConcrntVerifiedId.vue';

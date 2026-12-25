@@ -3286,7 +3286,7 @@ _notification:
     hataskZukanUpdated: "Flower catalog updated"
     hataskFestivalBloomed: "Flower festival in full bloom"
     hataskDecorationUnlocked: "Hatask avatar decoration unlocked"
-    # Hata fork: cherrypick-js notificationTypes includes 'earthquake' but the label was missing,
+    # Hata fork: misskey-js notificationTypes includes 'earthquake' but the label was missing,
     # causing the settings UI to show a blank entry.
     earthquake: "Earthquake / Tsunami info"
     # Hata fork: Private channel membership changes

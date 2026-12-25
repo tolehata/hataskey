@@ -49,7 +49,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, useCssModule, useTem
 import { createAnnounceTimeline } from '../logic/announce-phases.js';
 import { announceStamp } from '../logic/announce-stamp.js';
 import { V_WORLD } from '../inject.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';
 

@@ -20,7 +20,7 @@ const jaLocale = read('locales/ja-JP.yml');
 const enLocale = read('locales/en-US.yml');
 const zhLocale = read('locales/zh-CN.yml');
 const localeTypes = read('locales/index.d.ts');
-const sdkTypes = read('packages/cherrypick-js/src/autogen/types.ts');
+const sdkTypes = read('packages/misskey-js/src/autogen/types.ts');
 
 describe('HataSideStudio tutorial achievement propagation', () => {
 	test('registers the achievement in both allowlists and its badge catalog', () => {

@@ -7,7 +7,7 @@ import { HATA_GOES_HOST, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js
 import { createHataGoesPopupSession } from '@/utility/hatagoes-popup.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 vi.mock('@/preferences.js', () => ({ prefer: {} }));
 vi.mock('@/i18n.js', async importOriginal => (await import('../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: {} } }))().i18n));

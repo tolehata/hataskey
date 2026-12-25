@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { ExternalEmojiUrls } from '@/utility/external-text-emoji.js';
 import { i18n } from '@/i18n.js';
 

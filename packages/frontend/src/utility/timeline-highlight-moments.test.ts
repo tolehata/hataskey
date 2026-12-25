@@ -5,7 +5,7 @@
 // @vitest-environment node
 
 import { describe, expect, test } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { buildHighlightMoments } from './timeline-highlight-moments.js';
 
 const START = Date.parse('2026-11-01T00:00:00Z');

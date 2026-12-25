@@ -12,7 +12,7 @@ import { createEmitter } from '../world-events.js';
 import { V_WORLD } from '../inject.js';
 import { ANNOUNCE_MS } from '../logic/announce-phases.js';
 import VAnnouncementDialog from './VAnnouncementDialog.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { VAnnouncementPose, VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 

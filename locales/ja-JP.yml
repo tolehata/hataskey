@@ -3387,7 +3387,7 @@ _notification:
     hataskZukanUpdated: "お花の図鑑に追加"
     hataskFestivalBloomed: "花まつりが満開"
     hataskDecorationUnlocked: "Hataskのアイコンデコ獲得"
-    # 旗鯖fork: cherrypick-js notificationTypes に earthquake が含まれているが
+    # 旗鯖fork: misskey-js notificationTypes に earthquake が含まれているが
     # ラベル定義が無く設定UIで空白項目になっていた問題を修正
     earthquake: "地震・津波情報"
     # 旗鯖fork: プライベートチャンネルのメンバー構成変更

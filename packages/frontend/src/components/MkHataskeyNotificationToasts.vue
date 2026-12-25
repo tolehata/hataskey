@@ -21,7 +21,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowReactive, useTemplateRef, watch } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { HataskeyNotificationToasts } from '@/utility/hataskey-notification-toast.js';
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
 import { CONCRNT_NOTIFICATION_EVENT } from '@/utility/concrnt/events.js';

@@ -43,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { mainRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
 import { getExternalEmojiUrlMapForHost } from '@/utility/external-api.js';

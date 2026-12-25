@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'vitest';
 import { computed } from 'vue';
 import { CAPSULE_NOTES_MAX, createCapsuleNotes } from './capsule-notes.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 type Note = Misskey.entities.Note;
 const note = (id: string, o: Partial<Note> = {}) => ({ id, text: `text of ${id}`, ...o }) as unknown as Note;

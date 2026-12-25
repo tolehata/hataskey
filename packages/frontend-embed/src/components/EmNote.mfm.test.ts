@@ -6,7 +6,7 @@ import { MediaProxy } from '@@/js/media-proxy.js';
 import EmNote from './EmNote.vue';
 import EmNoteDetailed from './EmNoteDetailed.vue';
 import EmNoteSub from './EmNoteSub.vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { DI } from '@/di.js';
 
 vi.mock('@@/js/config.js', () => ({ host: 'local.test', url: 'https://local.test' }));

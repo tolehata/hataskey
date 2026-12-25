@@ -136,7 +136,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ConcrntEmoji, ConcrntMessage, ConcrntReaction, ConcrntReactionUser } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
 import ConcrntMediaList from '@/components/concrnt/ConcrntMediaList.vue';

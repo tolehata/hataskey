@@ -8,7 +8,7 @@ import { isSame } from './same.js';
 import { account, counted } from './server-stores.js';
 import { pref } from './stores.js';
 import type { Ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { AccountPatch, PrefKey, SettingStore } from './types.js';
 import type { ValueOf } from '@/preferences/manager.js';
 import { $i } from '@/i.js';

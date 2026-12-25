@@ -37,7 +37,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import type { RecordModerationTarget, RecordModerationResult } from '@/utility/record-moderation.js';
 import HyDialog from '@/components/HyDialog.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';

@@ -48,7 +48,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { inject, onMounted, ref, shallowRef } from 'vue';
 import SetRowTools from './SetRowTools.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { MenuItem } from '@/types/menu.js';
 import type { SettingDef } from '@/settings/types.js';
 import { userListsCache } from '@/cache.js';

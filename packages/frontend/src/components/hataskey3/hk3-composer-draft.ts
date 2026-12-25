@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { parseAutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import type { AutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 

@@ -72,7 +72,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { ArrowLeft, Ellipsis, MessageSquarePlus, PanelLeft, PanelRight, RefreshCw, SquarePen, X } from '@lucide/vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createChatSession } from './chat/session.js';

@@ -14,7 +14,7 @@ import { V_ACTIONS, V_CHROME, V_WORLD, createVActions } from '../inject.js';
 import { notifyText } from '../data/notify-text.js';
 import VChrome from './VChrome.vue';
 import VNotifyIsland from './VNotifyIsland.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
 import type { VEmitter, VFrame, VPerson, VWorldEvents } from '../world-types.js';

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createApp, h, nextTick, ref } from 'vue';
 import { expect, test, vi } from 'vitest';
 import type { SetupContext } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Locale } from '../../../../locales/index.js';
 import MkAiUsageButton from './MkAiUsageButton.vue';
 import MkNotePreview from './MkNotePreview.vue';

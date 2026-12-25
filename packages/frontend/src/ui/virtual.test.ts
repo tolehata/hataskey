@@ -21,7 +21,7 @@ import { escStack } from './virtual/esc.js';
 import { createHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import Virtual from './virtual.vue';
 import { CLOSE_BELOW_WIDTH, CLOSE_ROOM } from './virtual/chrome/page-room.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
 import type { VBootFrame, VEmitter, VFloor, VFrame, VQualityState, VRingEntry, VWorldEvents } from './virtual/world-types.js';

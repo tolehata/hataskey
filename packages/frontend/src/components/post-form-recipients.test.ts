@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { createPostFormRecipients } from './post-form-recipients.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 function user(id: string): Misskey.entities.UserLite {
 	return { id, username: id, host: null } as Misskey.entities.UserLite;

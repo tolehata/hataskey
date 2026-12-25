@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
 import { reactionPicker } from '@/utility/reaction-picker.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';

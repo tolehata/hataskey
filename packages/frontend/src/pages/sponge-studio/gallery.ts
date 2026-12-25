@@ -4,7 +4,7 @@
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import type { createStudio } from './studio.js';
 import { ownPhoto } from './editor.js';
 import { packMold, playMold, stillFrame } from './gallery-frame.js';

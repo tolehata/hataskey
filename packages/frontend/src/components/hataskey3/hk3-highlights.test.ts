@@ -6,7 +6,7 @@
 // @vitest-environment node
 
 import { describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { prepareHk3HighlightContext } from './hk3-highlights.js';
 import type { Hk3HighlightContextPage } from './hk3-highlights.js';
 

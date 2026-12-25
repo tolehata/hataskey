@@ -46,7 +46,7 @@ import { V_ACTIONS, V_WORLD, registerActions } from '../inject.js';
 import VNoteCard from './VNoteCard.vue';
 import VProfileCard from './VProfileCard.vue';
 import VPersonCard from './VPersonCard.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VPerson } from '../world-types.js';
 import type { CardPoint } from './card-place.js';
 import { i18n } from '@/i18n.js';

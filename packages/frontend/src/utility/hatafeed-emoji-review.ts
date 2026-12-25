@@ -5,7 +5,7 @@
 
 // 旗鯖fork(2026-11-24): 絵文字の審査の見せ方（状態・種類・結果の名前とアイコン、画面のタブ）。正本はキャンバス HataFeedEmojiAdminPC / Mobile。
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataFeedEmojiChangeRequest, HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import { i18n } from '@/i18n.js';

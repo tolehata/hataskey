@@ -4,7 +4,7 @@ import { parse } from '@vue/compiler-sfc';
 import ts from 'typescript';
 import { createApp, h, nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { getEmojiNameFromReaction } from '@@/js/emoji-name.js';
 import { noteEvents, useNoteCapture } from '@/composables/use-note-capture.js';
 

@@ -11,7 +11,7 @@
 // 出ていたカプセルが capsulesChanged の一覧から消えたら、その投稿も消す（sync）。引く値は反応する。
 
 import { shallowReactive } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 type Note = Misskey.entities.Note;
 

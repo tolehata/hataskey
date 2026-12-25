@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import MkNote from '@/components/MkNote.vue';
 import { i18n } from '@/i18n.js';
 import { CHARM_MAX_SIZE, charmGeometry } from '@/utility/note-charm-physics.js';

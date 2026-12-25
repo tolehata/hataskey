@@ -180,7 +180,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { AtSign, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, Smile, Heart, Tv, X, ArrowUp } from '@lucide/vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Component } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import MkAiUsageButton from '@/components/MkAiUsageButton.vue';

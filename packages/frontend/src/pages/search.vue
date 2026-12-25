@@ -243,7 +243,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, inject, markRaw, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowRef, toRef, useId, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { MkSelectItem } from '@/components/MkSelect.vue';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkInput from '@/components/MkInput.vue';

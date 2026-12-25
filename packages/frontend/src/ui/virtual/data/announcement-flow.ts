@@ -22,7 +22,7 @@
 // - 作っている間は、共通のお知らせダイアログを止める札（suppressCommonAnnouncements）を持つ（起動時の分は main-boot が uiStyle で止める）。
 
 import { computed, readonly, ref, shallowRef } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
 import type { VAnnouncements } from './announcements.js';
 import type { VWorld } from '../world-types.js';

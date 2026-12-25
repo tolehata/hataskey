@@ -17,7 +17,7 @@ import { computed, createApp, h, nextTick, ref, shallowRef } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { V_WORLD } from '../inject.js';
 import VPostForm from './VPostForm.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App, Ref } from 'vue';
 import type { VEmitter, VWorldEvents } from '../world-types.js';
 import type { PostSendDelayController } from '@/utility/post-send-delay.js';

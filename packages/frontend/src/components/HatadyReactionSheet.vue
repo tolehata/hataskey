@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { getEmojiName } from '@@/js/emojilist.js';
 import HyDialog from '@/components/HyDialog.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';

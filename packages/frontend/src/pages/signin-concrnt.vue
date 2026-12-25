@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { ConcrntSigninView } from '@/components/MkSignin.concrnt.vue';
 import type { ConcrntResume } from '@/components/MkSignin.vue';
 import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';

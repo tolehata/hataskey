@@ -319,7 +319,7 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import { openAppSettings as openSettingsEntry } from '@/utility/open-app-settings.js';
 import type { HatagoesCommonView } from '@/utility/hatagoes-navigation.js';

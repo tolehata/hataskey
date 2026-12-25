@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ mountedUrls: 0 }));
 vi.mock('@@/js/config.js', () => ({ host: 'local.test' }));
-vi.mock('cherrypick-js', () => ({ nyaize: (text: string) => text }));
+vi.mock('misskey-js', () => ({ nyaize: (text: string) => text }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { advancedMfm: true, animatedMfm: true } } }));
 vi.mock('@/i18n.js', () => ({ i18n: {
 	ts: { deletedNote: 'deleted', invisibleNote: 'private', poll: 'poll' },
@@ -35,7 +35,7 @@ vi.mock('@/components/MkSparkle.vue', () => ({ default: {} }));
 vi.mock('@/components/global/MkA.vue', () => ({ default: {} }));
 
 import Mfm from './MkMfm.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import MkNoteSummary from '@/components/MkNoteSummary.vue';
 import { getNoteSummary } from '@/utility/get-note-summary.js';
 

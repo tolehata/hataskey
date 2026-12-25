@@ -8,7 +8,7 @@
 // 同時投稿そのものの待ちと送り直し・トーストは crosspost-queue.ts が行うので、ここでは出さない。
 import { computed, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { planConcrntCrosspost } from './crosspost.js';
 import type { ConcrntCrosspostPlan, ConcrntCrosspostSource } from './crosspost.js';
 import { startConcrntCrosspost } from './crosspost-queue.js';

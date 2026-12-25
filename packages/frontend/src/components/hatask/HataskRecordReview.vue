@@ -58,7 +58,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, useId, watch } from 'vue';
-import type { Endpoints, entities } from 'cherrypick-js';
+import type { Endpoints, entities } from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';

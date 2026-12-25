@@ -50,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, markRaw, onActivated, onBeforeUnmount, onDeactivated, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
-import { notificationTypes, hatadyNotificationSubtypes } from 'cherrypick-js';
+import { notificationTypes, hatadyNotificationSubtypes } from 'misskey-js';
 import { getScrollContainer } from '@@/js/scroll.js';
 import MkStreamingNotificationsTimeline from '@/components/MkStreamingNotificationsTimeline.vue';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';

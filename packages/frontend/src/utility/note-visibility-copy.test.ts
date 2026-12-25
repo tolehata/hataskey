@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { ref } from 'vue';
 import { buildVisibilityCopyRequest, createVisibilityCopySession, isPostFormShown, isVisibilityCopyRequest } from './note-visibility-copy.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 type Visibility = (typeof Misskey.noteVisibilities)[number];
 

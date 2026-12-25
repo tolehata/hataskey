@@ -6,7 +6,7 @@ import { updateI18n } from '@/i18n.js';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 import { hataHomeNotice, hataNoticeAge, loadHataHomeNotices } from './hata-home-notices.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const n = (value: Record<string, unknown>) => ({ id: 'n1', createdAt: '2026-11-16T05:00:00.000Z', ...value }) as unknown as Misskey.entities.Notification;
 const user = { id: 'u1', username: 'minato', name: 'みなと', avatarUrl: 'https://example.com/a.png' };

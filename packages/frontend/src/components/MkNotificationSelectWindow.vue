@@ -50,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, ref, toRefs, useTemplateRef, watch } from 'vue';
-import { notificationTypes, hatadyNotificationSubtypes } from 'cherrypick-js';
+import { notificationTypes, hatadyNotificationSubtypes } from 'misskey-js';
 import MkSwitch from './MkSwitch.vue';
 import MkInfo from './MkInfo.vue';
 import MkButton from './MkButton.vue';

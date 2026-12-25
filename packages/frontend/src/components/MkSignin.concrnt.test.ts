@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
 	modalClose: vi.fn(),
 }));
 
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/utility/misskey-api.js', () => ({
 	misskeyApi: async (endpoint: string, data: Record<string, unknown>) => {
 		mocks.calls.push({ endpoint, data });

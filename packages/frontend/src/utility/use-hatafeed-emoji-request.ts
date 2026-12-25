@@ -8,7 +8,7 @@
 // 送る API と引数は今までの申請と同じ。「修正して再申請」は、前回の内容を引き継いで開き、申請枠を使わない（resubmitOf）。
 
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import type { HataFeedEmojiDraft, HataFeedEmojiRemote } from '@/utility/hatafeed-emoji-draft.js';

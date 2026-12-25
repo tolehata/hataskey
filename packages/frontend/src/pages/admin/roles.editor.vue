@@ -1511,7 +1511,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { watch, ref, computed, useTemplateRef } from 'vue';
 import { throttle } from 'throttle-debounce';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import RolesEditorFormula from './RolesEditorFormula.vue';
 import type { MkSelectItem, GetMkSelectValueTypesFromDef } from '@/components/MkSelect.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -1557,7 +1557,7 @@ for (const ROLE_POLICY of Misskey.rolePolicies) {
 	}
 }
 
-// 旗鯖fork: SDK(cherrypick-js)の rolePolicies 一覧へ未反映でも、fork独自ポリシーを確実に補完する。
+// 旗鯖fork: SDK(misskey-js)の rolePolicies 一覧へ未反映でも、fork独自ポリシーを確実に補完する。
 //   (SDK未再ビルドでも設定項目が出るようにするための保険。value は instance.policies 優先・無ければ既定値)
 const HATA_FORK_POLICY_DEFAULTS: Record<string, boolean | number> = {
 	// 旗鯖fork: 通知のメールのため

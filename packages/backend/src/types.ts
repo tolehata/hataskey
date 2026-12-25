@@ -58,7 +58,7 @@ export const notificationTypes = [
 
 // 通知の受信設定(notificationRecieveConfig)には含めないが、通知一覧の
 // includeTypes / excludeTypes が受け付ける旗鯖独自通知を含めた集合。
-// フロント側の cherrypick-js notificationTypes と同期すること。
+// フロント側の misskey-js notificationTypes と同期すること。
 export const notificationFilterTypes = [
 	...notificationTypes,
 	'addedToPrivateChannel',

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { WelcomePublicNote } from '@/utility/welcome-public-notes.js';
 import { normalizeWelcomeNotes } from '@/utility/welcome-public-notes.js';
 import { parseServerMembers, summarizeServerActivity } from '@/utility/welcome-server-activity.js';

@@ -82,7 +82,7 @@ import { toPerson } from '../data/presence.js';
 import { reactionBadge, reactionText } from '../data/notify-text.js';
 import { V_ACTIONS } from '../inject.js';
 import { vFace } from './face.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';
 import { userName } from '@/filters/user.js';

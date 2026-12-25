@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { notificationTypes, hatadyNotificationSubtypes } from 'cherrypick-js';
-import type * as Misskey from 'cherrypick-js';
+import { notificationTypes, hatadyNotificationSubtypes } from 'misskey-js';
+import type * as Misskey from 'misskey-js';
 import type { HataNotificationCategory } from '@/utility/hatasaba-device-prefs.js';
 import { i18n } from '@/i18n.js';
 

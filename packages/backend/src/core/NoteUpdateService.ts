@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { note as noteUtils } from 'cherrypick-js';
+import { note as noteUtils } from 'misskey-js';
 import { RoleService } from '@/core/RoleService.js';
 import { validateAiUsage } from '@/misc/ai-usage.js';
 import { setImmediate } from 'node:timers/promises';

@@ -7,7 +7,7 @@
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { unreadIds, useNotifyFeed } from './notify-feed.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { notificationBrand } from '@/utility/notification-brand.js';
 import { STANDARD_NOTIFICATION_TYPES } from '@/utility/notification-filter.js';
 import {

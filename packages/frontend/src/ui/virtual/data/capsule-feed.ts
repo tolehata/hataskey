@@ -8,7 +8,7 @@
 //
 // - 選んだタイムラインのチャンネルを 1 本だけ開く（home → homeTimeline、local → localTimeline、
 //   social → hybridTimeline、global → globalTimeline）。切り替えたら前のチャンネルを閉じて、新しいほうを開く。
-// - つなぎ直しは cherrypick-js の Stream がチャンネルごとやってくれるので、ここでは何もしない。
+// - つなぎ直しは misskey-js の Stream がチャンネルごとやってくれるので、ここでは何もしない。
 // - 出さない投稿：自分の投稿（自分のカプセルは送信のときに Task 23 が mine で上げる）・ミュートした人の投稿（リノート元も）・
 //   ワードミュートに当たる投稿・ハードミュートの言葉に当たる投稿（リノート元・返信元も。本体の判定 checkNoteTreeWordMute）・logic/capsules.js の isEligible に落ちる投稿
 //   （本文のないリノート・返信）・見せる文字がない投稿（画像だけなど）。paused の間（タイムラインのページを開いている間）に届いた投稿は、
@@ -19,7 +19,7 @@
 import { watch } from 'vue';
 import { detectGreeting, isEligible } from '../logic/capsules.js';
 import { checkNoteTreeWordMute } from '@/utility/check-note-tree-word-mute.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import type { VCapsuleNote, VCapsuleTimeline } from '../world-types.js';
 

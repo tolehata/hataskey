@@ -4,7 +4,7 @@
  */
 
 import type { InjectionKey } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 export type Hk3PostReceipt = {
 	complete: (note: Misskey.entities.Note, source: DOMRectReadOnly | null) => void;

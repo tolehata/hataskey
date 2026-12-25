@@ -7,7 +7,7 @@
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { useAnnouncements } from './announcements.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({
 	me: null as { id: string; unreadAnnouncements: Array<{ id: string }> } | null,

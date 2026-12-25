@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
 import VProfileCard from './VProfileCard.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 
 const mocks = vi.hoisted(() => ({

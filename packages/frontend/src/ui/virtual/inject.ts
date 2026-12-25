@@ -12,7 +12,7 @@
 
 import { shallowRef } from 'vue';
 import type { InjectionKey, Ref, ShallowRef } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VWorld } from './world-types.js';
 
 export type VActions = {

@@ -6,7 +6,7 @@ import HatadyBookForm from './HatadyBookForm.vue';
 import HatadyMediaSessionForm from './HatadyMediaSessionForm.vue';
 import HatadyActivityCard from './HatadyActivityCard.vue';
 import type { Component } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { HatadyFormPage, HatadyFormValues } from '@/utility/hatady-form.js';
 import type { HatadyActivity, HatadyMediaSessionKind } from '@/utility/hatady-media.js';
 import { formField, formValidation } from '@/utility/hatady-form.js';

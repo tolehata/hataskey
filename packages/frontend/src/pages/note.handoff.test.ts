@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import NotePage from './note.vue';
 import { incomingThreadKey } from '@/ui/chat/keys.js';
 import { handOffNote } from '@/utility/note-handoff.js';

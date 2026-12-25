@@ -8,7 +8,7 @@
 // UI S の hk3-state.ts や MkPostForm の抽出テストからも読み込むので、@/os.js には依存させない。
 
 import type { Ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { PostFormProps } from '@/types/post-form.js';
 
 type Visibility = (typeof Misskey.noteVisibilities)[number];

@@ -26,7 +26,7 @@ COPY ["packages/frontend-embed/package.json", "./packages/frontend-embed/"]
 COPY ["packages/frontend-builder/package.json", "./packages/frontend-builder/"]
 COPY ["packages/icons-subsetter/package.json", "./packages/icons-subsetter/"]
 COPY ["packages/sw/package.json", "./packages/sw/"]
-COPY ["packages/cherrypick-js/package.json", "./packages/cherrypick-js/"]
+COPY ["packages/misskey-js/package.json", "./packages/misskey-js/"]
 COPY ["packages/misskey-reversi/package.json", "./packages/misskey-reversi/"]
 COPY ["packages/misskey-bubble-game/package.json", "./packages/misskey-bubble-game/"]
 
@@ -89,7 +89,7 @@ COPY ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "./"]
 COPY ["scripts", "./scripts"]
 COPY ["patches", "./patches"]
 COPY ["packages/backend/package.json", "./packages/backend/"]
-COPY ["packages/cherrypick-js/package.json", "./packages/cherrypick-js/"]
+COPY ["packages/misskey-js/package.json", "./packages/misskey-js/"]
 COPY ["packages/misskey-reversi/package.json", "./packages/misskey-reversi/"]
 COPY ["packages/misskey-bubble-game/package.json", "./packages/misskey-bubble-game/"]
 
@@ -128,11 +128,11 @@ WORKDIR /cherrypick
 
 COPY --chown=cherrypick:cherrypick --from=target-builder /cherrypick/node_modules ./node_modules
 COPY --chown=cherrypick:cherrypick --from=target-builder /cherrypick/packages/backend/node_modules ./packages/backend/node_modules
-COPY --chown=cherrypick:cherrypick --from=target-builder /cherrypick/packages/cherrypick-js/node_modules ./packages/cherrypick-js/node_modules
+COPY --chown=cherrypick:cherrypick --from=target-builder /cherrypick/packages/misskey-js/node_modules ./packages/misskey-js/node_modules
 COPY --chown=cherrypick:cherrypick --from=target-builder /cherrypick/packages/misskey-reversi/node_modules ./packages/misskey-reversi/node_modules
 COPY --chown=cherrypick:cherrypick --from=target-builder /cherrypick/packages/misskey-bubble-game/node_modules ./packages/misskey-bubble-game/node_modules
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/built ./built
-COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/cherrypick-js/built ./packages/cherrypick-js/built
+COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/misskey-js/built ./packages/misskey-js/built
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/misskey-reversi/built ./packages/misskey-reversi/built
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/misskey-bubble-game/built ./packages/misskey-bubble-game/built
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/backend/built ./packages/backend/built

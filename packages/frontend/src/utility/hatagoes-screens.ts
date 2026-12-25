@@ -6,7 +6,7 @@
 // HataGoes で開ける画面を、その人のロールで絞る。HataGoes（pages/hatagoes.vue）と新しい設定画面（＋メニュー・ナビの候補）が同じ判定を使う。
 // 出し入れの目安で、開いた先はそれぞれの画面が自分で確かめる
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { HATAGOES_CATALOG, isHatagoesVisibleScreen } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
 import { hataskRecapScreenVisible } from './hatask-recap-status.js';

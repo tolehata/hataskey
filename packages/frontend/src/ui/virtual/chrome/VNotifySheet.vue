@@ -103,7 +103,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
-import { hatadyNotificationSubtypes, notificationTypes } from 'cherrypick-js';
+import { hatadyNotificationSubtypes, notificationTypes } from 'misskey-js';
 import { NOTIFY_TABS, NOTIFY_TYPES, groupByDay } from '../logic/notify-filter.js';
 import { notifyText } from '../data/notify-text.js';
 import { notifyDayLabels, notifyTabName, notifyTime, notifyTypeName } from '../data/notify-labels.js';
@@ -111,7 +111,7 @@ import { unreadIds } from '../data/notify-feed.js';
 import { V_CHROME } from '../inject.js';
 import VCapsuleNav from './VCapsuleNav.vue';
 import VNotifyFace from './VNotifyFace.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VNotifyFeed, VNotifyReadState } from '../data/notify-feed.js';
 import type { VNotifyText } from '../data/notify-text.js';
 import type { HataNotificationCategory, HataNotificationView } from '@/utility/hatasaba-device-prefs.js';

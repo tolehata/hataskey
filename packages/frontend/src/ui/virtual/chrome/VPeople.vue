@@ -70,7 +70,7 @@ import { loadAvatarImage } from '../data/avatar.js';
 import { escStack } from '../esc.js';
 import { V_CHROME, V_LEFT_ISLAND, V_WORLD } from '../inject.js';
 import { vFace } from './face.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VOnlineUser } from '../data/online.js';
 import type { VLeftWant } from '../inject.js';
 import type { VFloor, VPerson } from '../world-types.js';

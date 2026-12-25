@@ -21,7 +21,7 @@ describe('service worker notification handlers', () => {
 		const differentOwner = { data: { type: 'notification', userId: 'elsewhere', body: { id: 'one' } }, close: vi.fn() };
 		const empty = vi.fn();
 		runSw(swSource, {
-			'idb-keyval': { get: vi.fn() }, 'cherrypick-js': {},
+			'idb-keyval': { get: vi.fn() }, 'misskey-js': {},
 			'@/scripts/create-notification.js': { createNotification: vi.fn(), createEmptyNotification: empty },
 			'@/scripts/lang.js': { swLang: {} }, '@/scripts/operations.js': {},
 		}, {
@@ -50,7 +50,7 @@ describe('service worker notification handlers', () => {
 		const api = vi.fn(async () => undefined);
 		const openClient = vi.fn(async () => ({ focus: vi.fn() }));
 		runSw(swSource, {
-			'idb-keyval': { get: vi.fn() }, 'cherrypick-js': {},
+			'idb-keyval': { get: vi.fn() }, 'misskey-js': {},
 			'@/scripts/create-notification.js': {}, '@/scripts/lang.js': { swLang: {} },
 			'@/scripts/operations.js': { api, openClient, sendMarkAllAsRead: vi.fn() },
 		}, { addEventListener: (name: string, handler: (event: any) => void) => handlers.set(name, handler) });

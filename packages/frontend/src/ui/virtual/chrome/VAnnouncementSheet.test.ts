@@ -12,7 +12,7 @@ import { V_ACTIONS, V_CHROME, V_WORLD, createVActions, registerActions } from '.
 import { SHEET_INSET, sheetHeight } from '../logic/notify-island.js';
 import VChrome from './VChrome.vue';
 import VAnnouncementSheet from './VAnnouncementSheet.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
 import type { VEmitter, VWorldEvents } from '../world-types.js';

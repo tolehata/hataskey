@@ -4,7 +4,7 @@
  */
 
 // 同じ火を囲む人のつなぎ（usePresence。設計 6.7）を、送ったものを記録する偽のストリームで確かめる。
-// 偽のストリームは cherrypick-js の Stream と同じ順で動く:
+// 偽のストリームは misskey-js の Stream と同じ順で動く:
 //   - 切れている間に送ったものは reconnecting-websocket がため、開いたときに「チャンネルのつなぎ直しより先に」流す
 //   - 開いたときは _connected_ を出してから、切れたチャンネルの connect を送り直す
 // サーバーは、つないだ（connect した）あとのチャンネルへの ch だけを受け取り、切れたらチャンネルを全部捨てる。
@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { personLook } from '../person-look.js';
 import { initialHidden, usePresence } from './presence.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { VFloor, VPerson } from '../world-types.js';
 
 type PresenceChannel = Misskey.Channels['hataUiVPresence'];

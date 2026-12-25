@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { launchUploader, popups, postDirect } from './os.js';
 
-vi.mock('cherrypick-js', () => ({}));
+vi.mock('misskey-js', () => ({}));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 vi.mock('@/preferences.js', () => ({ prefer: {} }));
 vi.mock('@/i18n.js', async importOriginal => (await import('../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: {} } }))().i18n));

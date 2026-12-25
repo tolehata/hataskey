@@ -8,7 +8,7 @@
 // リアクションの選び板は、板の中の本物の画面と同じく、暗い既定のテーマの値とガラスの層をかけて出す（設計 6.5.5 の色の土台・6.6）。
 // 選び板は本物と同じく静的に読み込む（iOS の PWA で、押したあとに読み込むと開かないことがある。utility/reaction-picker.ts の注）。
 
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { url } from '@@/js/config.js';
 import { defineComponent, h, shallowRef } from 'vue';
 import { darkBaseVars, glassSkinClass } from '../glass/index.js';

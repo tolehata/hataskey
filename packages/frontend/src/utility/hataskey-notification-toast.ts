@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { computed, shallowReactive, shallowRef } from 'vue';
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
 
 export const NOTIFICATION_TOAST_DURATION = 5000;

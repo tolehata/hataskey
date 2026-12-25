@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 import { getEmojiNameFromReaction, isLocalCustomEmojiReaction, normalizeCustomEmojiName, getCustomEmojiImagePath } from '@@/js/emoji-name.js';
 import { checkWordMute } from '@/utility/check-word-mute.js';
 import { getType, isPreviewable } from '@/utility/lightbox.js';

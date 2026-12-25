@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Keys } from '@/local-storage.js';
 import type { store } from '@/store.js';
 import type { PrefKey } from './types.js';

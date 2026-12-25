@@ -7,7 +7,7 @@ import { restoreUiC, setActiveUi } from '@/utility/active-ui.js';
 import { createApp, defineAsyncComponent, markRaw } from 'vue';
 import { isSafeMode, ui } from '@@/js/config.js';
 import { THEME_AUTO_MOVE_ENABLED } from '@/theme/theme-move-version.js';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { common } from './common.js';
 import { uiForPage } from './ui-style.js';
 import type { Component } from 'vue';

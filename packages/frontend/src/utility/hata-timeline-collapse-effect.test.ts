@@ -272,7 +272,7 @@ describe('Hataskey UIのタイムライン崩壊演出', () => {
 
 	test('simple UIがbroadcastの購読解除と設定変更時の中止まで結線する', () => {
 		const simple = fs.readFileSync(path.join(process.cwd(), 'src/ui/simple.vue'), 'utf8');
-		const streamingTypes = fs.readFileSync(path.join(process.cwd(), '../cherrypick-js/src/streaming.types.ts'), 'utf8');
+		const streamingTypes = fs.readFileSync(path.join(process.cwd(), '../misskey-js/src/streaming.types.ts'), 'utf8');
 
 		expect(simple).toContain('ref="timelineCollapseRoot"');
 		expect(simple).toContain('stream.on(\'hataTimelineCollapse\', onHataTimelineCollapse)');

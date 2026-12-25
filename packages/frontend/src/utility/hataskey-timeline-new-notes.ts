@@ -5,7 +5,7 @@
 
 import { computed, inject, onActivated, onDeactivated, onUnmounted, ref, shallowRef, toValue, watch, watchEffect } from 'vue';
 import type { InjectionKey, MaybeRefOrGetter } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 export type HataskeyTimelineNewNotesAvatar = {
 	id: string;

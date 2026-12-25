@@ -5,7 +5,7 @@
 
 // 旗鯖fork: 写しの有無（hata/concrnt/copies/show）の短い控え。メニューの項目だけが使う。
 // 成功した答えだけを覚え、アカウントごとに分ける。写しが作られた・消した・残したときは忘れる。
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 

@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { getNoteMenu } from './get-note-menu.js';
 import { registerNoteActionConfirmation } from './note-action-confirmation.js';
 import type { NoteActionConfirmation } from './note-action-confirmation.js';

@@ -540,7 +540,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, computed, provide, onMounted, onUnmounted, nextTick, defineAsyncComponent, watch } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { noteCharmDeckActiveKey, useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
 import { CHARM_RAIL_WIDTH } from '@/utility/note-charm-physics.js';
 import { isNoteCharmLanePath } from '@/utility/note-charm-lane-routes.js';

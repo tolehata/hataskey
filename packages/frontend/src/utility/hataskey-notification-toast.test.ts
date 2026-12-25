@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createHataskeyNotificationToasts, enqueuePageStatusToast, getToastDuration, notificationOutlinePaths, registerNotificationPageContext } from './hataskey-notification-toast.js';
 import { splitNotificationText } from './notification-text.js';
-import type { entities } from 'cherrypick-js';
+import type { entities } from 'misskey-js';
 
 const notification = (id: string): entities.Notification => ({ id, type: 'test', createdAt: '2026-09-07T00:00:00Z' });
 

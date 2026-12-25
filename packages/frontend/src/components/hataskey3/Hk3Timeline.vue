@@ -206,7 +206,7 @@ import HatadyTimelineFilterBar from '@/components/hatady/HatadyTimelineFilterBar
 import { createHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
 import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
 import { AtSign, Ellipsis, Bell, ChartBar, Check, Clock, Paperclip, Pencil, SmilePlus, Star, Trash2, Eye, Filter, Heart, Image, Moon, Quote, Repeat2, Reply, Rss, SendHorizontal, Sun, UserPlus, Zap, ZapOff } from '@lucide/vue';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import Hk3Note from './Hk3Note.vue';
 import Hk3PostSuccess from './Hk3PostSuccess.vue';
 import Hk3RssReader from './Hk3RssReader.vue';

@@ -8,7 +8,7 @@
 // 上書きするときは、元（ZIP など）に書かれていない項目に今の値を入れておく（利用者の裁定 2026-11-25。消したいときは表で消す）。
 
 import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import type { PortalEmoji, PortalImportItem, PortalRemoteEmoji, PortalRole, PortalZip } from '@/utility/hatafeed-emoji-portal.js';
 import { emojiTypeLabel, fixEmojiName, importEmojis, loadLocalEmojis, openEmojiZip, portalErrorText, portalNameError, portalValues, remoteLicense, splitTags, uploadEmojiZip } from '@/utility/hatafeed-emoji-portal.js';

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { nextTick } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import { createHk3NoteConfirmationHost } from './hk3-note-confirmation-host.js';
 import { registerNoteActionConfirmation, requestNoteActionConfirmation } from '@/utility/note-action-confirmation.js';
 

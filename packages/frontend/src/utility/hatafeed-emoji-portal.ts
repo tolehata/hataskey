@@ -6,7 +6,7 @@
 // 旗鯖fork(2026-11-25): カスタム絵文字ポータル（キャンバス HataFeedEmojiManage*・HataFeedEmojiZip*）の形と決まり。
 // 使えるのは、管理者と「カスタム絵文字の管理」のロール権限を持つ人（利用者の裁定）。サーバーの API の権限と同じ。
 
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';

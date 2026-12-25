@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { MenuItem } from '@/types/menu.js';
 import { getNoteMenu } from './get-note-menu.js';
 import { noteCharmDisplay } from './hatasaba-device-prefs.js';

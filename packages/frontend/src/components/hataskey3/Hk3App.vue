@@ -80,7 +80,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import { Bell, BookOpen, GripHorizontal, House, LayoutGrid, MessageSquareWarning, PanelBottom, Pencil, Search, Sparkles, X } from '@lucide/vue';
 import Hk3Backdrop from './Hk3Backdrop.vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { Component } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import type { PageMetadata } from '@/page.js';

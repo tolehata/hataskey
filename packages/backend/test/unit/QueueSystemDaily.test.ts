@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Global, Module } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { queueTypes } from 'cherrypick-js';
+import { queueTypes } from 'misskey-js';
 import * as Bull from 'bullmq';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';

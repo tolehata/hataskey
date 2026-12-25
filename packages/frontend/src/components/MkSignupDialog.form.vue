@@ -113,7 +113,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { ref, shallowRef, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { focusRegistrationElement } from '@/utility/registration-consent.js';
 import { toUnicode } from 'punycode.js';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import * as config from '@@/js/config.js';
 import MkButton from './MkButton.vue';
 import MkInput from './MkInput.vue';

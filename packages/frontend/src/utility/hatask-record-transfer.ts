@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { misskeyApi } from '@/utility/misskey-api.js';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 export const HATASK_RECORD_MAX_BYTES = 8 * 1024 * 1024;
 export type HataskRecordsFile = Misskey.Endpoints['hatask/records/export']['res'];

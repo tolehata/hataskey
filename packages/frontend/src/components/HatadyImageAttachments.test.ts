@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 
 const mocks = vi.hoisted(() => ({ drive: vi.fn(), pick: vi.fn(), upload: vi.fn() }));
 vi.mock('@/utility/drive.js', () => ({ chooseDriveFile: mocks.drive }));

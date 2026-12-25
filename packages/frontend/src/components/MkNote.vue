@@ -370,7 +370,7 @@ const utageTipOwnerId = vueRef<string | null>(null);
 <script lang="ts" setup>
 import { computed, inject, onMounted, onUnmounted, ref, shallowReactive, useTemplateRef, watch, provide } from 'vue';
 import * as mfm from 'mfm-js';
-import * as Misskey from 'cherrypick-js';
+import * as Misskey from 'misskey-js';
 import { isLink } from '@@/js/is-link.js';
 import { shouldCollapsed, shouldMfmCollapsed } from '@@/js/collapsed.js';
 import { host, ui } from '@@/js/config.js';

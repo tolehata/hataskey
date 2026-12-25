@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { Endpoints } from 'cherrypick-js';
+import type { Endpoints } from 'misskey-js';
 import * as os from '@/os.js';
 export type RecordModerationTarget = Endpoints['admin/record-moderation/preview']['req'];
 export type RecordModerationResult = Endpoints['admin/record-moderation/execute']['res'];

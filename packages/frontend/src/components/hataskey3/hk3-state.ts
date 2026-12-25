@@ -4,7 +4,7 @@
  */
 
 import { ref } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import type * as Misskey from 'misskey-js';
 import type { PostFormProps } from '@/types/post-form.js';
 import { isVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 
