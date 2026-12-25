@@ -16,6 +16,7 @@ import { NoteReactionUserIdIndex1798000200000 } from '../../migration/1798000200
 import { UserUsernameLowerPatternIndex1798000300000 } from '../../migration/1798000300000-user-username-lower-pattern-index.js';
 import { RenoteMutingIndex1798000400000 } from '../../migration/1798000400000-renote-muting-index.js';
 import { HataskHatadyIndexes1798000500000 } from '../../migration/1798000500000-hatask-hatady-indexes.js';
+import { ChatMessageUriIndex1798000600000 } from '../../migration/1798000600000-chat-message-uri-index.js';
 import { DropReplacedIndexes1798200000000 } from '../../migration/1798200000000-drop-replaced-indexes.js';
 
 // build していない環境でも移行のファイルを読めるようにする（索引の移行は設定ファイルの中身を使わない）
@@ -32,6 +33,7 @@ const migrations = [
 	UserUsernameLowerPatternIndex1798000300000,
 	RenoteMutingIndex1798000400000,
 	HataskHatadyIndexes1798000500000,
+	ChatMessageUriIndex1798000600000,
 	DropReplacedIndexes1798200000000,
 ];
 
@@ -52,6 +54,9 @@ const BEFORE = `
 	CREATE TABLE "hatask_flower_notice" ("userId" varchar(32), "type" varchar(32), "sourceId" varchar(64), "sentAt" timestamptz, PRIMARY KEY ("userId", "type", "sourceId"));
 	CREATE TABLE "hatady_media_reaction" ("id" varchar(32) PRIMARY KEY, "sessionId" varchar(32));
 	CREATE TABLE "hatady_notification" ("id" varchar(32) PRIMARY KEY, "logId" varchar(32), "commentId" varchar(32), "mediaSessionId" varchar(32));
+	CREATE TABLE "chat_message" ("id" varchar(32) PRIMARY KEY, "uri" varchar(512));
+	INSERT INTO "chat_message" SELECT 'm' || lpad(i::text, 3, '0'), CASE WHEN i % 4 = 0 THEN 'https://remote.example/notes/' || i END FROM generate_series(1, 200) i;
+	INSERT INTO "chat_message" VALUES ('m999', 'https://remote.example/notes/8');
 	INSERT INTO "note" SELECT 'n' || i, 'text ' || i, CASE WHEN i % 10 = 0 THEN 'c1' END FROM generate_series(1, 200) i;
 	INSERT INTO "renote_muting" VALUES ('r1', 'u1', 'u2'), ('r2', 'u1', 'u2');
 `;
@@ -135,6 +140,7 @@ describe('高速化の索引の移行', () => {
 
 		expect([...before.keys()].filter(name => !after.has(name)).sort()).toEqual(['IDX_13761f64257f40c5636d0ff95e', 'IDX_renote_muting_muteeId', 'IDX_renote_muting_muterId']);
 		expect([...after.keys()].filter(name => !before.has(name)).sort()).toEqual([
+			'IDX_hata_chat_message_uri',
 			'IDX_hata_note_channelId_id',
 			'IDX_hata_note_reaction_userId_id',
 			'IDX_hata_renote_muting_muterId_muteeId',
@@ -148,6 +154,8 @@ describe('高速化の索引の移行', () => {
 		expect(await runner.query('SELECT stxname FROM pg_statistic_ext WHERE stxnamespace = $1::regnamespace', [SCHEMA])).toEqual([{ stxname: 'STAT_hata_note_lower_text' }]);
 		// 重複したミュートの行も消さない
 		expect(await runner.query('SELECT id FROM "renote_muting" ORDER BY id')).toEqual([{ id: 'r1' }, { id: 'r2' }]);
+		// 同じ uri のチャットの行も消さない
+		expect(await runner.query(`SELECT id FROM "chat_message" WHERE "uri" = 'https://remote.example/notes/8' ORDER BY id`)).toEqual([{ id: 'm008' }, { id: 'm999' }]);
 
 		await run('down', true);
 		expect(await indexes()).toEqual(before);
@@ -165,6 +173,50 @@ describe('高速化の索引の移行', () => {
 		}
 	});
 
+	test.each(['', '1'])('チャットの uri の索引は、旗が「%s」のとき、残った無効な索引も作り直し、作成・削除の文が旗に合う', async flag => {
+		vi.stubEnv(FLAG, flag);
+		const before = await indexes();
+		await expect(runner.query('CREATE UNIQUE INDEX CONCURRENTLY "IDX_hata_chat_message_uri" ON "chat_message" ("uri")')).rejects.toThrow();
+		expect(await runner.query(`SELECT indisvalid FROM pg_index WHERE indexrelid = '"IDX_hata_chat_message_uri"'::regclass`)).toEqual([{ indisvalid: false }]);
+
+		const migration = new ChatMessageUriIndex1798000600000();
+		expect(migration.transaction).toBe(flag === '1' ? false : undefined);
+		const query = vi.spyOn(runner, 'query');
+		const step = async (direction: 'up' | 'down') => {
+			query.mockClear();
+			if (flag !== '1') await runner.startTransaction();
+			await migration[direction](runner);
+			if (flag !== '1') await runner.commitTransaction();
+			return query.mock.calls.map(([sql]) => sql).filter(sql => /^(CREATE|DROP) INDEX/.test(sql));
+		};
+		const option = flag === '1' ? 'CONCURRENTLY ' : '';
+		const drop = `DROP INDEX ${option}IF EXISTS "IDX_hata_chat_message_uri"`;
+		try {
+			expect(await step('up')).toEqual([drop, `CREATE INDEX ${option}"IDX_hata_chat_message_uri" ON "chat_message" ("uri") WHERE "uri" IS NOT NULL`]);
+			const created = (await indexes()).get('IDX_hata_chat_message_uri');
+			expect(created).toMatch(/^CREATE INDEX .* USING btree \(uri\) WHERE \(uri IS NOT NULL\)$/);
+			expect(await step('up')).toEqual([]);
+			expect(await step('down')).toEqual([drop]);
+			expect(await indexes()).toEqual(before);
+		} finally {
+			query.mockRestore();
+		}
+	});
+
+	test('チャットの uri で引いた結果は、索引の前と後で変わらない', async () => {
+		const uris = ['https://remote.example/notes/8', 'https://remote.example/notes/12', 'https://remote.example/notes/13', ''];
+		const find = () => Promise.all(uris.map(uri => runner.query('SELECT * FROM "chat_message" WHERE "uri" = $1 LIMIT 1', [uri])));
+		const before = await find();
+		expect(before.map(rows => rows.length)).toEqual([1, 1, 0, 0]);
+		await new ChatMessageUriIndex1798000600000().up(runner);
+		await runner.query('SET enable_seqscan = off');
+		try {
+			expect(await find()).toEqual(before);
+		} finally {
+			await runner.query('RESET enable_seqscan');
+		}
+	});
+
 	test('対象の問い合わせが新しい索引で引ける', async () => {
 		await run('up', true);
 		// 小さな表でも、条件と並びに合う索引を選ばせる
@@ -175,6 +227,7 @@ describe('高速化の索引の移行', () => {
 				[`SELECT * FROM "note_reaction" WHERE "userId" = 'u1' ORDER BY "id" DESC LIMIT 10`, 'IDX_hata_note_reaction_userId_id'],
 				[`SELECT * FROM "user" WHERE "usernameLower" LIKE 'ab\\_c%'`, 'IDX_hata_user_usernameLower_pattern'],
 				[`SELECT "muteeId" FROM "renote_muting" WHERE "muterId" = 'u1'`, 'IDX_hata_renote_muting_muterId_muteeId'],
+				[`SELECT * FROM "chat_message" WHERE "uri" = 'https://remote.example/notes/8' LIMIT 1`, 'IDX_hata_chat_message_uri'],
 				[`SELECT * FROM "hatask_flower_notice" WHERE "sentAt" IS NULL AND "type" = ANY('{a,b}'::varchar[]) LIMIT 1000`, 'IDX_hatask_flower_notice_pending'],
 				[`SELECT * FROM "hatady_media_reaction" WHERE "sessionId" IN ('s1', 's2')`, 'IDX_hatady_media_reaction_session'],
 				[`SELECT * FROM "hatady_notification" WHERE "logId" = 'l1'`, 'IDX_hatady_notification_logId'],

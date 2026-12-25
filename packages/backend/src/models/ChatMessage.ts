@@ -55,6 +55,8 @@ export class MiChatMessage {
 	})
 	public text: string | null;
 
+	// 旗鯖fork: 受信した返信の返信先がチャットかを uri で調べるとき、全行を読まないようにする
+	@Index('IDX_hata_chat_message_uri', { where: 'uri IS NOT NULL' })
 	@Column('varchar', {
 		length: 512, nullable: true,
 	})

@@ -5,8 +5,9 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { IsNull, Not, In } from 'typeorm';
+import type { FindOptionsWhere } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { FollowingsRepository } from '@/models/_.js';
+import type { FollowingsRepository, MiFollowing } from '@/models/_.js';
 import type { MiLocalUser, MiRemoteUser, MiUser } from '@/models/User.js';
 import { QueueService } from '@/core/QueueService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
@@ -155,55 +156,13 @@ class DeliverManager {
 				}
 			}
 
-			const followers = await this.followingsRepository.find({
-				where: whereClause,
-				select: {
-					followerSharedInbox: true,
-					followerInbox: true,
-				},
-			});
-
-			for (const following of followers) {
-				const inbox = following.followerSharedInbox ?? following.followerInbox;
-				//if (inbox === null) throw new Error('inbox is null');
-				if (inbox === null) {
-					this.logger.warn('inbox is null, skipping delivery', {
-						followerSharedInbox: following.followerSharedInbox,
-						followerInbox: following.followerInbox,
-						actorId: this.actor.id,
-					});
-					continue;
-				}
-				inboxes.set(inbox, following.followerSharedInbox != null);
-			}
+			await this.addFollowerInboxes(inboxes, whereClause);
 		} else if (this.recipes.some(r => isFollowers(r))) {
 			// followers deliver
-			// TODO: SELECT DISTINCT ON ("followerSharedInbox") "followerSharedInbox" みたいな問い合わせにすればよりパフォーマンス向上できそう
-			// ただ、sharedInboxがnullなリモートユーザーも稀におり、その対応ができなさそう？
-			const followers = await this.followingsRepository.find({
-				where: {
-					followeeId: this.actor.id,
-					followerHost: Not(IsNull()),
-				},
-				select: {
-					followerSharedInbox: true,
-					followerInbox: true,
-				},
+			await this.addFollowerInboxes(inboxes, {
+				followeeId: this.actor.id,
+				followerHost: Not(IsNull()),
 			});
-
-			for (const following of followers) {
-				const inbox = following.followerSharedInbox ?? following.followerInbox;
-				//if (inbox === null) throw new Error('inbox is null');
-				if (inbox === null) {
-					this.logger.warn('inbox is null, skipping delivery', {
-						followerSharedInbox: following.followerSharedInbox,
-						followerInbox: following.followerInbox,
-						actorId: this.actor.id,
-					});
-					continue;
-				}
-				inboxes.set(inbox, following.followerSharedInbox != null);
-			}
 		}
 
 		for (const recipe of this.recipes.filter(isDirect)) {
@@ -218,6 +177,30 @@ class DeliverManager {
 
 		// deliver
 		await this.queueService.deliverMany(this.actor, this.activity, inboxes);
+	}
+
+	/**
+	 * 旗鯖fork: フォロワー全員の行を読み込まず、宛先の重複を SQL で消す。
+	 * WHERE は find と同じ組み立て（setFindOptions）に任せ、空の hosts の扱いなどを変えない。
+	 * 並びは、これまでの読み出しに近いフォローの古い順にする（URL の順だと、同じサーバーあての個別の inbox が続いてしまう）。
+	 */
+	@bindThis
+	private async addFollowerInboxes(inboxes: Map<string, boolean>, where: FindOptionsWhere<MiFollowing>): Promise<void> {
+		const inbox = 'COALESCE(following.followerSharedInbox, following.followerInbox)';
+		const rows = await this.followingsRepository.createQueryBuilder('following')
+			.setFindOptions({ where })
+			.select(inbox, 'inbox')
+			// 同じ URL が sharedInbox でも個別の inbox でもあるときは、sharedInbox とみなす
+			.addSelect('BOOL_OR(following.followerSharedInbox IS NOT NULL)', 'isSharedInbox')
+			.groupBy(inbox)
+			.orderBy('MIN(following.id)')
+			.getRawMany<{ inbox: string | null; isSharedInbox: boolean }>();
+
+		for (const row of rows) {
+			// 宛先の無い行は飛ばす。find は選んだ列が全部 null の行を返さないので、これまでも警告は出ていなかった
+			if (row.inbox === null) continue;
+			inboxes.set(row.inbox, row.isSharedInbox);
+		}
 	}
 }
 
@@ -293,6 +276,51 @@ export class ApDeliverManagerService {
 		);
 		for (const to of targets) manager.addDirectRecipe(to);
 		await manager.execute();
+	}
+
+	/**
+	 * 旗鯖fork: 知り得る全 sharedInbox に配送する（アカウントの凍結・凍結解除・削除）。
+	 * 宛先を読めなかったときだけ例外を投げる。キューへは積み始めるだけで、終わりを待たない。
+	 * 全部をこの中で積み始めるので、呼び出し元がこのあとに積むジョブより先に Redis へ届く。
+	 */
+	@bindThis
+	public async deliverToKnownSharedInboxes(actor: { id: MiUser['id'] }, activity: IActivity): Promise<void> {
+		// 両方ある行は follower 側だけを使う
+		const inbox = 'COALESCE(following.followerSharedInbox, following.followeeSharedInbox)';
+		const rows = await this.followingsRepository.createQueryBuilder('following')
+			.setFindOptions({
+				where: [
+					{ followerSharedInbox: Not(IsNull()) },
+					{ followeeSharedInbox: Not(IsNull()) },
+				],
+			})
+			.select(inbox, 'inbox')
+			.groupBy(inbox)
+			.orderBy('MIN(following.id)')
+			.getRawMany<{ inbox: string }>()
+			.catch(error => {
+				// 凍結の処理は例外を握りつぶすので、ここで残す
+				this.logger.error({
+					eventName: 'deliver.known-shared-inboxes.fetch-failed',
+					message: 'Failed to list known shared inboxes',
+					attributes: { actorId: actor.id },
+					error,
+				});
+				throw error;
+			});
+
+		// まとめて積む deliverMany は使わない。Redis の接続が途中で切れると、ioredis は 1 件ずつの命令なら
+		// つなぎ直して送り直すが、まとめた命令の残りは捨てるので、消えたことを知らせられない相手が出る。
+		Promise.allSettled(rows.map(row => this.queueService.deliver({ id: actor.id }, activity, row.inbox, true))).then(results => {
+			const failures = results.filter(result => result.status === 'rejected');
+			if (failures.length === 0) return;
+			this.logger.error({
+				eventName: 'deliver.known-shared-inboxes.enqueue-failed',
+				message: 'Failed to enqueue deliveries to known shared inboxes',
+				attributes: { actorId: actor.id, count: failures.length, total: rows.length },
+				error: failures[0].reason,
+			});
+		});
 	}
 
 	@bindThis

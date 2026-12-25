@@ -545,6 +545,16 @@ export class ApNoteService {
 			if (emoji.updatedAt != null && !(tag.uri != null && emoji.uri == null) &&
 				!(tag.updated > emoji.updatedAt.getTime()) && emoji.originalUrl === tag.url) return emoji;
 
+			// 旗鯖fork: 下の UPDATE が書く画像の URL・uri・ライセンスがすべて手元と同じなら、受け取った時刻だけを進め、
+			// 全プロセスのキャッシュを捨てる通知と読み直しをしない。updatedAt を持たない絵文字を毎回「今の時刻」で送る
+			// サーバーがあり、届くたびに新しいと判定されるため。時刻は、遅れて届いた古いタグを捨てる判定に要る。
+			// uri の無いタグ (undefined) と手元の空の uri (null) は === で外れ、今までどおり更新する。
+			if (emoji.updatedAt != null && emoji.originalUrl === tag.url && emoji.uri === tag.uri && emoji.license === tag.license) {
+				const { updatedAt } = metadata;
+				const touched = await this.emojisRepository.update({ id: emoji.id, host, name, originalUrl: emoji.originalUrl }, { updatedAt });
+				if (touched.affected) return { ...emoji, updatedAt };
+			}
+
 			// A metadata-only refresh must keep a cached public image. If another delivery has already
 			// changed the source, read its committed result instead of overwriting it from this snapshot.
 			const updated = await this.emojisRepository.update({ id: emoji.id, host, name, originalUrl: emoji.originalUrl }, {

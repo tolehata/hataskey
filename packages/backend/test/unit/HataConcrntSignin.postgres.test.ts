@@ -581,7 +581,7 @@ describe.skipIf(!url)('登録申請での連携（本物の migration を全部�
 		reject = new RejectEndpoint(serverMeta as MiMeta, db, review, { send: async () => ({ emailSent: true, notificationStatus: 'sent' }) } as never, service);
 		changePassword = new ChangePassword(repo(MiUserProfile), {} as never);
 		deleteAccountService = new DeleteAccountService(
-			serverMeta as MiMeta, repo(MiUser), { find: async () => [] } as never,
+			serverMeta as MiMeta, repo(MiUser), { deliverToKnownSharedInboxes: async () => {} } as never,
 			{ isLocalUser: () => true, genLocalUserUri: () => 'https://hata.example/users/x' } as never, { addContext: (v: unknown) => v, renderDelete: () => ({}) } as never,
 			{ createDeleteAccountJob: () => {} } as never, { publishInternalEvent: () => {} } as never, {} as never, {} as never, { cleanup: async () => {} } as never,
 			service, { getLogger: () => ({ error: () => {} }) } as never,

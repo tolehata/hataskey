@@ -350,9 +350,9 @@ export class ChatService {
 		// Federation: Send to remote members if applicable
 		if (this.userEntityService.isLocalUser(fromUser)) {
 			// Get all members (including owner)
-			const allMembers = await Promise.all(
-				memberships.map(m => this.usersRepository.findOneBy({ id: m.userId })),
-			);
+			// 旗鯖fork: 1 人ずつではなくまとめて読む。to の並びと送る順・回数が変わらないよう、memberships の順に並べ直す（重複もそのまま残す）
+			const memberById = new Map((await this.usersRepository.findBy({ id: In(memberships.map(m => m.userId)) })).map(user => [user.id, user]));
+			const allMembers = memberships.map(m => memberById.get(m.userId));
 			const remoteMembers = allMembers.filter(m => m && this.userEntityService.isRemoteUser(m)) as any[];
 
 			if (remoteMembers.length > 0) {

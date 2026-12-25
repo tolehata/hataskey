@@ -27,6 +27,7 @@ function hasRel(link: HtmlDoc, value: string): boolean {
 }
 
 const metadataLockSeconds = 30;
+const metadataFreshMs = 1000 * 60 * 60 * 24;
 const metadataLockKey = (host: string) => `fetchInstanceMetadata:mutex:v2:${host}`;
 
 type NodeInfo = {
@@ -67,9 +68,7 @@ export class FetchInstanceMetadataService {
 	@bindThis
 	// public for test
 	public async tryLock(host: string): Promise<string | null> {
-		// TODO: マイグレーションなのであとで消す (2024.3.1)
-		this.redisClient.del(`fetchInstanceMetadata:mutex:${host}`);
-
+		// 旗鯖fork: 2024.3.1 より前の鍵 (v2 の付かない mutex) の DEL を消す。読む所も書く所ももう無い
 		return await this.redisClient.set(
 			metadataLockKey(host), '1',
 			'EX', metadataLockSeconds,
@@ -102,6 +101,13 @@ export class FetchInstanceMetadataService {
 	public async fetchInstanceMetadata(instance: MiInstance, force = false, waitForDiscovery = false): Promise<void> {
 		const host = instance.host;
 
+		// 旗鯖fork: 渡された情報が 24 時間以内なら、鍵を取っても何もせずに外すだけなので先に帰る。
+		// Date でない・不正・未来の値は、鍵を取って確かめ直す今までの経路に任せる。
+		if (!force && instance.infoUpdatedAt instanceof Date) {
+			const elapsed = Date.now() - instance.infoUpdatedAt.getTime();
+			if (elapsed >= 0 && elapsed < metadataFreshMs) return;
+		}
+
 		// finallyでunlockされてしまうのでtry内でロックチェックをしない
 		// （returnであってもfinallyは実行される）
 		if (!force && await this.tryLock(host) === '1') {
@@ -115,7 +121,7 @@ export class FetchInstanceMetadataService {
 			if (!force) {
 				const _instance = await this.federatedInstanceService.fetchOrRegister(host);
 				const now = Date.now();
-				if (_instance && _instance.infoUpdatedAt && (now - _instance.infoUpdatedAt.getTime() < 1000 * 60 * 60 * 24)) {
+				if (_instance && _instance.infoUpdatedAt && (now - _instance.infoUpdatedAt.getTime() < metadataFreshMs)) {
 					// unlock at the finally caluse
 					return;
 				}

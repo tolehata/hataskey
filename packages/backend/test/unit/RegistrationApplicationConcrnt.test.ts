@@ -322,7 +322,7 @@ describe('DeleteAccountService', () => {
 		const service = new DeleteAccountService(
 			{ rootUserId: 'root' } as never,
 			{ findOneByOrFail: async () => user, update: async () => { order.push('deleted'); } } as never,
-			{ find: async () => [] } as never,
+			{ deliverToKnownSharedInboxes: async () => {} } as never,
 			{ isLocalUser: () => host === null, genLocalUserUri: () => 'https://hata.example/users/alice' } as never,
 			{ addContext: (v: unknown) => v, renderDelete: () => ({}) } as never,
 			{ createDeleteAccountJob: () => {}, deliver: () => {} } as never,
