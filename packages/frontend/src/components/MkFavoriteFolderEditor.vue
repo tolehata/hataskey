@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<MkModalWindow ref="dialog" :width="460" :height="480" :withCloseButton="!busy" @close="cancel" @click="cancel" @esc="cancel" @closed="emit('closed')">
+<MkModalWindow ref="dialog" :fitContent="fitsContent" :fitDrawer="fitsContent" :width="460" :height="480" :withCloseButton="!busy" @close="cancel" @click="cancel" @esc="cancel" @closed="emit('closed')">
 	<template #header>{{ title }}</template>
 	<div :class="$style.body">
 		<MkLoading v-if="loading"/>
@@ -54,6 +54,8 @@ const props = defineProps<FavoriteFolderEditorOptions>();
 const emit = defineEmits<{ (ev: 'done', saved: boolean): void; (ev: 'closed'): void }>();
 const copy = i18n.ts._hata._favoriteFolders;
 const dialog = useTemplateRef('dialog');
+// 入力欄の無い削除・移動だけ、窓の高さを中身に合わせる（スマートフォンでも）。作成・編集は、入力欄がキーボードに隠れないよう全画面の引き出しのままにする。
+const fitsContent = computed(() => props.mode === 'delete' || props.mode === 'move');
 const snapshot = { id: $i?.id ?? null, token: $i?.token };
 const stale = computed(() => !isFavoriteAccountCurrent(snapshot));
 const target = computed(() => favoriteFoldersState.folders.find(f => f.id === props.folderId));

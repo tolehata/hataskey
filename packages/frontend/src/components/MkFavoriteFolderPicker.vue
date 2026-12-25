@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<MkModalWindow ref="dialog" :width="460" :height="520" :withCloseButton="!busy" @close="cancel" @click="cancel" @esc="cancel" @closed="onClosed">
+<MkModalWindow ref="dialog" fitContent fitDrawer :width="460" :height="520" :withCloseButton="!busy" @close="cancel" @click="cancel" @esc="cancel" @closed="onClosed">
 	<template #header>{{ mode === 'remove' ? i18n.ts.unfavorite : mode === 'move' ? copy.moveNote : copy.chooseDestination }}</template>
 	<div :class="$style.body">
 		<p v-if="mode === 'remove'">{{ copy.unfavoriteDescription }}</p>

@@ -66,4 +66,32 @@ describe('MkModalWindow の fitContent', () => {
 		const fit = source.slice(source.indexOf('.fit {'));
 		expect(fit).toMatch(/\.body\s*\{[^}]*flex:\s*0 1 auto;[^}]*container-type:\s*normal;/);
 	});
+
+	// お気に入りの保存先の窓（フッターあり）を、スマートフォンでも中身の高さにする。
+	test('fitDrawer を併せると、引き出し（スマートフォン）でも中身に高さを合わせる', async () => {
+		modal.type = 'drawer';
+		const { root, style } = await mountWindow({ width: 460, height: 520, fitContent: true, fitDrawer: true });
+		expect(root.className).toMatch(/asDrawer/);
+		expect(root.className).toMatch(/fit/);
+		// 高さと上限は CSS（.fit.asDrawer）が決める。
+		expect(style('height')).toBe('');
+		expect(style('max-height')).toBe('');
+		expect(fitBlock()).toMatch(/&\.asDrawer\s*\{[^}]*height:\s*auto;[^}]*max-height:\s*calc\(100dvh - max\(30px, env\(safe-area-inset-top\)\)\);/);
+	});
+
+	test('fit の引き出しでフッターがあるとき、下の安全域を本文には入れない（中身とフッターの間が空く）', () => {
+		expect(fitBlock()).toMatch(/&\.asDrawer\s*\{[^}]*\.body:not\(:last-child\)\s*\{[^}]*padding-bottom:\s*0;/);
+	});
+
+	test('fit の窓のフッターは縮めない（中身が上限を超えたら本文だけがスクロールする）', () => {
+		expect(fitBlock()).toMatch(/\.footer\s*\{[^}]*flex-shrink:\s*0;/);
+	});
 });
+
+// .fit { … } の中だけを取り出す（下に続く、fit でない窓の .footer などを拾わない）。
+function fitBlock() {
+	const source = readFileSync(resolve(process.cwd(), 'src/components/MkModalWindow.vue'), 'utf8');
+	const start = source.indexOf('\n.fit {');
+	expect(start).toBeGreaterThan(-1);
+	return source.slice(start, source.indexOf('\n}\n', start));
+}

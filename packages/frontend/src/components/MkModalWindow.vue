@@ -179,11 +179,21 @@ defineExpose({
 		height: auto;
 		max-height: calc(100dvh - max(30px, env(safe-area-inset-top)));
 		border-radius: var(--MI-radius) var(--MI-radius) 0 0;
+
+		// 旗鯖fork: フッターがあるときは、下の安全域をフッターだけに持たせる（本文にも入ると、中身とフッターの間が空く）
+		.body:not(:last-child) {
+			padding-bottom: 0;
+		}
 	}
 
 	.body {
 		flex: 0 1 auto;
 		container-type: normal;
+	}
+
+	// 旗鯖fork: 中身が上限を超えたら本文だけをスクロールさせる（フッターは overflow: auto なので、指定が無いと一緒に縮んでボタンが欠ける）
+	.footer {
+		flex-shrink: 0;
 	}
 }
 

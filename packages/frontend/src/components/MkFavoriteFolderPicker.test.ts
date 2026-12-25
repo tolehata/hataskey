@@ -25,7 +25,7 @@ vi.mock('@/i18n.js', () => ({ i18n: { ts: { save: '保存', cancel: 'キャン�
 } } }, tsx: { _hata: { _favoriteFolders: { deleteFolderDescription: ({ notes }: { notes: number }) => `move ${notes} notes`, noteAddedToFolder: ({ name }: { name: string }) => `お気に入りの${name}にノートを追加しました。` } } } } }));
 vi.mock('@/components/MkModalWindow.vue', async () => {
 	const { defineComponent } = await import('vue');
-	return { default: defineComponent({ emits: ['closed', 'close', 'click', 'esc'], setup(_props, { emit, expose }) { expose({ close: () => { modal.finishClose = () => emit('closed'); if (!modal.deferClose) modal.finishClose(); } }); }, template: '<section><header><slot name="header"/></header><slot/><footer><slot name="footer"/></footer></section>' }) };
+	return { default: defineComponent({ props: { fitContent: Boolean, fitDrawer: Boolean }, emits: ['closed', 'close', 'click', 'esc'], setup(_props, { emit, expose }) { expose({ close: () => { modal.finishClose = () => emit('closed'); if (!modal.deferClose) modal.finishClose(); } }); }, template: '<section :data-fit="fitContent ? \'true\' : \'false\'" :data-fit-drawer="fitDrawer ? \'true\' : \'false\'"><header><slot name="header"/></header><slot/><footer><slot name="footer"/></footer></section>' }) };
 });
 vi.mock('@/components/MkButton.vue', () => ({ default: { props: ['disabled'], template: '<button :disabled="disabled"><slot/></button>' } }));
 vi.mock('@/components/MkInput.vue', () => ({ default: { props: ['modelValue', 'disabled'], emits: ['update:modelValue'], template: '<label><slot name="label"/><input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)"/></label>' } }));
@@ -50,6 +50,14 @@ async function mount(editor = false, mode: 'create' | 'move' | 'remove' = 'creat
 	const container = window.document.createElement('div'); window.document.body.append(container); app.mount(container);
 	cleanup.push(() => { app.unmount(); container.remove(); });
 	await settle(); return { container, done, context };
+}
+
+async function mountEditor(mode: 'create' | 'edit' | 'delete' | 'move') {
+	const app = createApp({ render: () => h(MkFavoriteFolderEditor, { mode, folderId: mode === 'create' ? undefined : 'read' }) });
+	app.component('MkLoading', { template: '<span>Loading</span>' });
+	const container = window.document.createElement('div'); window.document.body.append(container); app.mount(container);
+	cleanup.push(() => { app.unmount(); container.remove(); });
+	await settle(); return container;
 }
 
 beforeEach(() => {
@@ -207,6 +215,22 @@ describe('favorite folder dialogs', () => {
 		expect(button(container, 'キャンセル').disabled).toBe(false);
 		favoriteFoldersState.folderLimit = 2; await settle();
 		expect(button(container, '作成').disabled).toBe(false);
+	});
+
+	// モバイルで保存先の窓が下に間延びしていた（ほぼ全画面の引き出しに、短い一覧とフッターだけが離れて載る）。
+	test.each(['create', 'move', 'remove'] as const)('保存先の窓（%s）は、スマートフォンでも中身に高さを合わせる', async mode => {
+		const { container } = await mount(false, mode);
+		const section = container.querySelector('section')!;
+		expect(section.getAttribute('data-fit')).toBe('true');
+		expect(section.getAttribute('data-fit-drawer')).toBe('true');
+	});
+
+	// 作成・編集は入力欄がある。短い引き出しにすると、キーボードに隠れるおそれがあるので全画面のままにする。
+	test.each([['create', 'false'], ['edit', 'false'], ['delete', 'true'], ['move', 'true']] as const)('フォルダの窓（%s）は、入力欄が無いときだけ中身に高さを合わせる（%s）', async (mode, fit) => {
+		const container = await mountEditor(mode);
+		const section = container.querySelector('section')!;
+		expect(section.getAttribute('data-fit')).toBe(fit);
+		expect(section.getAttribute('data-fit-drawer')).toBe(fit);
 	});
 
 	test('an account switch disables save instead of submitting the previous account selection', async () => {
