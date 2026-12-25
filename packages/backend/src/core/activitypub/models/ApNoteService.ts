@@ -409,13 +409,8 @@ export class ApNoteService {
 			throw new Error('actor has been suspended');
 		}
 
-		const files: MiDriveFile[] = [];
-
-		for (const attach of toArray(note.attachment)) {
-			attach.sensitive ??= note.sensitive;
-			const file = await this.apImageService.resolveImage(actor, attach);
-			if (file) files.push(file);
-		}
+		// 旗鯖fork: その投稿がいま使っていて URL の変わらない添付は、取り直さない
+		const files = await this.apImageService.resolveUpdatedAttachments(actor, note, target.fileIds);
 
 		const cw = note.summary === '' ? null : note.summary;
 

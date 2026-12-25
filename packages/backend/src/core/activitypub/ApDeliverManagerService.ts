@@ -49,6 +49,8 @@ class DeliverManager {
 	private activity: IActivity | null;
 	private recipes: IRecipe[] = [];
 	private logger: Logger;
+	/** 旗鯖fork: キューへ積み始めたか。execute が失敗したとき、積み直すと重なりうるかを見分ける */
+	public enqueueStarted = false;
 
 	/**
 	 * Constructor
@@ -176,6 +178,7 @@ class DeliverManager {
 		}
 
 		// deliver
+		this.enqueueStarted = true;
 		await this.queueService.deliverMany(this.actor, this.activity, inboxes);
 	}
 

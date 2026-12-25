@@ -78,6 +78,12 @@ export class DeliverProcessorService {
 			? this.federatedInstanceService.fetchOrRegister(host)
 			: this.federatedInstanceService.fetch(host));
 
+		// 旗鯖fork: 途中で停止したサーバーへ、1 時間の一覧が切り替わるまで送り続けないようにする。対象は一覧と同じ（none 以外）。
+		// 統計を切っている設定では、これまでどおり一覧だけで決める。
+		if (this.meta.enableStatsForFederatedInstances && i != null && i.suspensionState !== 'none') {
+			return 'skip (suspended)';
+		}
+
 		// suspend server by software
 		if (i != null && this.utilityService.isDeliverSuspendedSoftware(i)) {
 			return 'skip (software suspended)';

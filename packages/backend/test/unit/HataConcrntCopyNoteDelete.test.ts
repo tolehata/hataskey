@@ -31,6 +31,7 @@ function build(markNoteDeleted: () => Promise<void>) {
 		stub,
 		trendingService as never,
 		copyService as never,
+		stub,
 	);
 	return { service, notesRepository, copyService };
 }

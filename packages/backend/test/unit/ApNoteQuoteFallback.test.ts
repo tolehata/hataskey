@@ -34,6 +34,7 @@ function fixture() {
 	const checkProhibitedWordsContain = vi.fn(() => false);
 	const resolvePerson = vi.fn(async () => actor);
 	const resolveImage = vi.fn();
+	const resolveUpdatedAttachments = vi.fn(async () => []);
 	const isMediaSilencedHost = vi.fn(() => false);
 	const extractEmojis = vi.fn(async () => [{ name: 'cat' }]);
 	const service = Object.assign(Object.create(ApNoteService.prototype), {
@@ -46,7 +47,7 @@ function fixture() {
 		apMentionService: { extractApMentionObjects: () => [], extractApMentions: async () => [] },
 		apQuestionService: { extractPollFromQuestion: async () => undefined },
 		apPersonService: { resolvePerson, fetchPerson: async () => undefined },
-		apImageService: { resolveImage },
+		apImageService: { resolveImage, resolveUpdatedAttachments },
 		apAudienceService: { parseAudience: async () => ({ visibility: 'public', visibleUsers: [] }) },
 		noteCreateService: { create, checkProhibitedWordsContain },
 		noteUpdateService: { update },
@@ -59,7 +60,7 @@ function fixture() {
 	});
 	const resolver = { resolve: async (value: IPost) => value } as unknown as Resolver;
 	const note = { id: 'https://remote.test/notes/source', type: 'Note', attributedTo: actor.uri, content: fallback(quoteUrl), quoteUrl: quoteUri } as IPost;
-	return { service, create, update, resolveNote, findOneBy, checkProhibitedWordsContain, resolvePerson, resolveImage, resolver, note, isMediaSilencedHost, extractEmojis };
+	return { service, create, update, resolveNote, findOneBy, checkProhibitedWordsContain, resolvePerson, resolveImage, resolveUpdatedAttachments, resolver, note, isMediaSilencedHost, extractEmojis };
 }
 
 // 旗鯖fork: ノートのイベントは廃止した。連合の Event 型は、日時を持たない普通のノートとして取り込み続ける。
@@ -98,7 +99,7 @@ describe('remote note emoji on Create and Update', () => {
 	test('requires the saved note author before processing files or emoji tags', async () => {
 		const f = fixture();
 		await expect(f.service.updateNote(f.note, { ...quote, userId: 'different-user' }, f.resolver)).rejects.toThrow('stored author');
-		expect(f.resolveImage).not.toHaveBeenCalled();
+		expect(f.resolveUpdatedAttachments).not.toHaveBeenCalled();
 		expect(f.extractEmojis).not.toHaveBeenCalled();
 		expect(f.update).not.toHaveBeenCalled();
 	});

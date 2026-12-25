@@ -1,46 +1,60 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { runInNewContext } from 'node:vm';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import { Socket } from 'node:net';
-import ts from 'typescript';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import fetch, { Response } from 'node-fetch';
+import { ApPersonService } from '@/core/activitypub/models/ApPersonService.js';
 import { HttpRequestService } from '@/core/HttpRequestService.js';
+import { UtilityService } from '@/core/UtilityService.js';
 
 vi.mock('node-fetch', async importOriginal => ({ ...await importOriginal<typeof import('node-fetch')>(), default: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
-const source = readFileSync(resolve(process.cwd(), 'src/core/activitypub/models/ApPersonService.ts'), 'utf8');
-const ast = ts.createSourceFile('ApPersonService.ts', source, ts.ScriptTarget.Latest, true);
-const declaration = ast.statements.find(ts.isClassDeclaration)!;
-
-function collectionFetches(method: string) {
-	const member = declaration.members.find(node => ts.isMethodDeclaration(node) && node.name.getText(ast) === method) as ts.MethodDeclaration;
-	const statements = [...member.body!.statements];
-	const start = statements.findIndex(node => node.getText(ast).startsWith('let followersCount:'));
-	const end = statements.findIndex((node, index) => index > start && node.getText(ast).startsWith(method === 'createPerson' ? 'let user:' : 'const updates ='));
-	if (start < 0 || end < 0) throw new Error('Missing production collection fetches');
-	const code = statements.slice(start, end).map(node => node.getText(ast)).join('\n');
-	return (person: unknown, httpRequestService: unknown) => runInNewContext(ts.transpileModule(`(async function () { ${code}; return { followersCount, followingCount, notesCount }; }).call({ httpRequestService })`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, {
-		person, httpRequestService, fetch: () => { throw new Error('Unprotected fetch used'); },
+/** 相手の人の登録と更新だけを、DB の代わりを付けて動かす */
+function setupPerson(getJson: unknown, resolve: unknown) {
+	const saved: Record<string, unknown>[] = [];
+	const save = async (row: Record<string, unknown>) => { saved.push(row); return row; };
+	const service: ApPersonService = Object.assign(Object.create(ApPersonService.prototype), {
+		config: { url: 'https://local.example', host: 'local.example' }, meta: {},
+		utilityService: new UtilityService({ host: 'local.example' } as never, {} as never),
+		httpRequestService: { getJson }, logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }, idService: { gen: () => 'alice' },
+		cacheService: { uriPersonCache: new Map() }, apNoteService: { extractEmojis: async () => [] },
+		db: { transaction: (run: (manager: unknown) => unknown) => run({ save }) },
+		usersRepository: {
+			findOneBy: async () => ({ id: 'alice', host: 'remote.example', movedToUri: null }), findOneByOrFail: async () => ({ id: 'alice' }),
+			update: async (_: unknown, row: Record<string, unknown>) => { saved.push(row); return { affected: 1 }; },
+		},
+		userProfilesRepository: { update: vi.fn() }, followingsRepository: { update: vi.fn() }, userEntityService: { isRemoteUser: () => false },
+		avatarDecorationService: { remoteUserUpdate: async () => undefined }, usersChart: { update: vi.fn() },
+		hashtagService: { updateUsertags: vi.fn() }, globalEventService: { publishInternalEvent: vi.fn() },
 	});
+	const resolver = { resolve, resolveCollection: async (value: unknown) => value };
+	return async (method: 'createPerson' | 'updatePerson') => {
+		saved.length = 0;
+		await service[method]('https://remote.example/alice', resolver as never);
+		return { followersCount: saved[0].followersCount, followingCount: saved[0].followingCount, notesCount: saved[0].notesCount };
+	};
 }
 
 describe('remote actor collection statistics', () => {
-	test.each(['createPerson', 'updatePerson'])('%s uses protected HTTP for all three same-host URLs and tolerates unavailable counts', async method => {
-		const run = collectionFetches(method);
-		const person = { followers: 'https://remote.example/followers', following: 'https://remote.example/following', outbox: 'https://remote.example/outbox' };
+	// 旗鯖fork: followers と following の件数は、公開かどうかを見るために ActivityPub の resolver で取った応答から読む。getJson を使うのは outbox だけ
+	test.each(['createPerson', 'updatePerson'] as const)('%s fetches each same-host URL once through protected HTTP and tolerates unavailable counts', async method => {
+		const urls = { followers: 'https://remote.example/followers', following: 'https://remote.example/following', outbox: 'https://remote.example/outbox' };
+		const actor = { id: 'https://remote.example/alice', type: 'Person', preferredUsername: 'alice', inbox: 'https://remote.example/inbox' };
+		let person: object = { ...actor, ...urls };
 		const getJson = vi.fn().mockResolvedValue({ totalItems: 12 });
-		expect(await run(person, { getJson })).toEqual({ followersCount: 12, followingCount: 12, notesCount: 12 });
-		for (const url of Object.values(person)) expect(getJson).toHaveBeenCalledWith(url, 'application/json');
-		expect(getJson).toHaveBeenCalledTimes(3);
+		const resolve = vi.fn(async (url: string): Promise<object> => url === actor.id ? person : { type: 'Collection', totalItems: url === urls.followers ? 10 : 11 });
+		const run = setupPerson(getJson, resolve);
+		expect(await run(method)).toEqual({ followersCount: 10, followingCount: 11, notesCount: 12 });
+		expect(getJson.mock.calls).toEqual([[urls.outbox, 'application/json']]);
+		expect(resolve.mock.calls.map(([url]) => url)).toEqual([actor.id, urls.following, urls.followers]);
 		getJson.mockRejectedValue(new Error('Blocked address'));
-		expect(await run(person, { getJson })).toEqual({ followersCount: undefined, followingCount: undefined, notesCount: undefined });
+		resolve.mockImplementation(async url => { if (url === actor.id) return person; throw new Error('Blocked address'); });
+		expect(await run(method)).toEqual({ followersCount: undefined, followingCount: undefined, notesCount: undefined });
 		getJson.mockClear();
-		await run({ followers: { type: 'Collection', totalItems: 9 } }, { getJson });
+		person = { ...actor, followers: { type: 'Collection', id: urls.followers, totalItems: 9 } };
+		expect(await run(method)).toEqual({ followersCount: 9, followingCount: undefined, notesCount: undefined });
 		expect(getJson).not.toHaveBeenCalled();
 	});
 

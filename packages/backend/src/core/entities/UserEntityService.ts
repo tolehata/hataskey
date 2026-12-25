@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Any, In, Not } from 'typeorm';
 import * as Redis from 'ioredis';
@@ -17,6 +18,8 @@ import { toArray } from '@/misc/prelude/array.js';
 import { normalizeNoteCharmSettings, packNoteCharms } from '@/misc/note-charm.js';
 import type { PublicNoteCharm } from '@/misc/note-charm.js';
 import { canExposeLocalProfileBadge } from '@/misc/local-profile-badge.js';
+import { IdentifiableError } from '@/misc/identifiable-error.js';
+import { StatusError } from '@/misc/status-error.js';
 import { USER_ACTIVE_THRESHOLD, USER_ONLINE_THRESHOLD } from '@/const.js';
 import type { MiLocalUser, MiPartialLocalUser, MiPartialRemoteUser, MiRemoteUser, MiUser } from '@/models/User.js';
 import {
@@ -63,6 +66,12 @@ import type { PageEntityService } from './PageEntityService.js';
 const Ajv = _Ajv.default;
 const ajv = new Ajv();
 
+// 旗鯖fork: 移転先を取りに行って失敗したことを覚えておく秒数。無くなったと答えた相手は長めにする
+const MOVED_TO_FAILURE_TTL = 5 * 60;
+const MOVED_TO_GONE_TTL = 60 * 60;
+// 旗鯖fork: Resolver が、遮断しているサーバーへ要求を出す前に投げるエラーの ID
+const INSTANCE_BLOCKED_ERROR_ID = '09d79f9e-64f1-4316-9cfa-e75c4d091574';
+
 function isLocalUser(user: MiUser): user is MiLocalUser;
 function isLocalUser<T extends { host: MiUser['host'] }>(user: T): user is (T & { host: null; });
 
@@ -104,6 +113,8 @@ export class UserEntityService implements OnModuleInit {
 	private avatarDecorationService: AvatarDecorationService;
 	private chatService: ChatService;
 	private notificationService: NotificationService;
+	// 旗鯖fork: 取りに行っている最中の移転先（URI ごとに 1 つ。終わったら消す）
+	private readonly movedToFetches = new Map<string, Promise<MiUser['id'] | null>>();
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -431,6 +442,50 @@ export class UserEntityService implements OnModuleInit {
 		return `${this.config.url}/users/${userId}`;
 	}
 
+	/**
+	 * 旗鯖fork: 表示に使う移転先の ID を返す。例外は投げない。
+	 * 手元の DB を必ず先に見る（失敗を覚えている間に登録されても、すぐ表示するため）。
+	 */
+	private async getMovedToId(uri: string): Promise<MiUser['id'] | null> {
+		try {
+			const exist = await this.apPersonService.fetchPerson(uri);
+			if (exist) return exist.id;
+		} catch {
+			return null;
+		}
+
+		let fetching = this.movedToFetches.get(uri);
+		if (fetching == null) {
+			fetching = this.fetchMovedToId(uri).finally(() => this.movedToFetches.delete(uri));
+			this.movedToFetches.set(uri, fetching);
+		}
+		return await fetching;
+	}
+
+	/** 旗鯖fork: 手元に無い移転先を取りに行く。失敗は覚え、その間と Redis が使えない間は取りに行かない。 */
+	private async fetchMovedToId(uri: string): Promise<MiUser['id'] | null> {
+		try {
+			// 切れている間に命令を出すと、つなぎ直しを待って表示が止まる
+			if (this.redisClient.status !== 'ready') return null;
+
+			const failureKey = `movedToFailure:${createHash('sha256').update(uri).digest('hex')}`;
+			if (await this.redisClient.exists(failureKey)) return null;
+
+			try {
+				return (await this.apPersonService.resolvePerson(uri)).id;
+			} catch (err) {
+				// 遮断中は要求が出ていない。覚えると、解除したあとも表示されなくなる
+				if (!(err instanceof IdentifiableError && err.id === INSTANCE_BLOCKED_ERROR_ID)) {
+					const isGone = err instanceof StatusError && (err.statusCode === 404 || err.statusCode === 410);
+					await this.redisClient.set(failureKey, '1', 'EX', isGone ? MOVED_TO_GONE_TTL : MOVED_TO_FAILURE_TTL);
+				}
+				return null;
+			}
+		} catch {
+			return null;
+		}
+	}
+
 	public async pack<S extends 'MeDetailed' | 'UserDetailedNotMe' | 'UserDetailed' | 'UserLite' = 'UserLite'>(
 		src: MiUser['id'] | MiUser,
 		me?: { id: MiUser['id']; } | null | undefined,
@@ -562,7 +617,8 @@ export class UserEntityService implements OnModuleInit {
 			...(isDetailed ? {
 				url: profile!.url,
 				uri: user.uri,
-				movedTo: user.movedToUri ? this.apPersonService.resolvePerson(user.movedToUri).then(user => user.id).catch(() => null) : null,
+				// 旗鯖fork: 移転先が手元に無いとき、表示のたびに相手のサーバーへ取りに行かないようにする
+				movedTo: user.movedToUri ? this.getMovedToId(user.movedToUri) : null,
 				alsoKnownAs: user.alsoKnownAs ?
 					Promise.all(toArray(user.alsoKnownAs).map(uri => this.apPersonService.fetchPerson(uri).then(user => user?.id).catch(() => null)))
 						.then(xs => xs.length === 0 ? null : xs.filter(x => x != null))

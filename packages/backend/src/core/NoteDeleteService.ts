@@ -23,6 +23,7 @@ import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerServ
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { bindThis } from '@/decorators.js';
 import { SearchService } from '@/core/SearchService.js';
+import { LoggerService } from '@/core/LoggerService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 // 旗鯖fork: トレンドタイムライン (削除時のスコアクリア)
@@ -63,6 +64,7 @@ export class NoteDeleteService {
 		private trendingService: TrendingService,
 		// 旗鯖fork: コンカレの写しの対応に、ノートが消えた印を付ける
 		private hataConcrntCopyService: HataConcrntCopyService,
+		private loggerService: LoggerService,
 	) {}
 
 	/**
@@ -178,13 +180,17 @@ export class NoteDeleteService {
 
 		return await this.usersRepository.find({
 			where,
+			// 旗鯖fork: 配送に使う列だけを読む
+			select: { id: true, inbox: true, sharedInbox: true },
 		}) as MiRemoteUser[];
 	}
 
 	@bindThis
 	private async getRenotedOrRepliedRemoteUsers(note: MiNote) {
 		const query = this.notesRepository.createQueryBuilder('note')
-			.leftJoinAndSelect('note.user', 'user')
+			.leftJoin('note.user', 'user')
+			// 旗鯖fork: 配送に使う列だけを読む
+			.select(['note.id', 'user.id', 'user.inbox', 'user.sharedInbox'])
 			.where(new Brackets(qb => {
 				qb.orWhere('note.renoteId = :renoteId', { renoteId: note.id });
 				qb.orWhere('note.replyId = :replyId', { replyId: note.id });
@@ -197,11 +203,43 @@ export class NoteDeleteService {
 
 	@bindThis
 	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
-		this.apDeliverManagerService.deliverToFollowers(user, content);
+		// 旗鯖fork: 投稿のときと同じく 1 つの DeliverManager で配り、同じサーバーの sharedInbox と個人の inbox に同じ Delete を重ねて送らない。
+		// 指名と配送先を選んだ投稿は、sharedInbox に送るサーバーの人にも個人の inbox だけで届けていることがあるので、これまでどおり両方に送る。
+		const isDeliveredWithFollowers = note.visibility !== 'specified' && note.deliveryTargets == null;
+
+		if (!isDeliveredWithFollowers) this.apDeliverManagerService.deliverToFollowers(user, content);
 		this.relayService.deliverToRelays(user, content);
-		this.apDeliverManagerService.deliverToUsers(user, content, [
-			...await this.getMentionedRemoteUsers(note),
-			...await this.getRenotedOrRepliedRemoteUsers(note),
-		]);
+
+		let concerned: MiRemoteUser[] = [];
+		try {
+			concerned = [
+				...await this.getMentionedRemoteUsers(note),
+				...await this.getRenotedOrRepliedRemoteUsers(note),
+			];
+		} catch (error) {
+			// 直接の宛先が分からなくても、フォロワーへは必ず送る
+			this.logDeliveryFailure('note-delete.recipients.fetch-failed', 'Failed to list direct recipients of a note deletion', note, error);
+		}
+
+		if (!isDeliveredWithFollowers) {
+			await this.apDeliverManagerService.deliverToUsers(user, content, concerned);
+			return;
+		}
+
+		const manager = this.apDeliverManagerService.createDeliverManager(user, content);
+		manager.addFollowersRecipe();
+		for (const to of concerned) manager.addDirectRecipe(to);
+		try {
+			await manager.execute();
+		} catch (error) {
+			this.logDeliveryFailure('note-delete.deliver.failed', 'Failed to deliver a note deletion', note, error);
+			// フォロワーの宛先を DB から読めなかったときは、まだ何も積んでいない。直接の宛先には、これまでどおり送る。
+			// キューへの書き込みの失敗では、積めていた分と重なりうるので送らない。
+			if (!manager.enqueueStarted) await this.apDeliverManagerService.deliverToUsers(user, content, concerned);
+		}
+	}
+
+	private logDeliveryFailure(eventName: string, message: string, note: MiNote, error: unknown) {
+		this.loggerService.getLogger('note-delete').error({ eventName, message, attributes: { noteId: note.id }, error });
 	}
 }

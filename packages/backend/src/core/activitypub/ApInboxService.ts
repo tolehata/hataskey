@@ -5,6 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
+import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
@@ -34,6 +35,7 @@ import type { MiRemoteUser } from '@/models/User.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { AbuseReportService } from '@/core/AbuseReportService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
+import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { getApHrefNullable, getApId, getApIds, getApType, isAccept, isActor, isAdd, isAnnounce, isBlock, isCollection, isCollectionOrOrderedCollection, isCreate, isDelete, isFlag, isFollow, isInvite, isLike, isMove, isPost, isReject, isRemove, isTombstone, isUndo, isUpdate, validActor, validPost } from './type.js';
 import { ApNoteService } from './models/ApNoteService.js';
 import { ApLoggerService } from './ApLoggerService.js';
@@ -44,8 +46,12 @@ import { ApPersonService } from './models/ApPersonService.js';
 import { ApQuestionService } from './models/ApQuestionService.js';
 import { ApImageService } from './models/ApImageService.js';
 import { ApMfmService } from './ApMfmService.js';
+import { isStaleActor } from './misc/is-stale-actor.js';
 import type { Resolver } from './ApResolverService.js';
 import type { IAccept, IAdd, IAnnounce, IBlock, ICreate, IDelete, IFlag, IFollow, IInvite, ILike, IObject, IRead, IReject, IRemove, IUndo, IUpdate, IMove, IPost } from './type.js';
+
+// 旗鯖fork: 古いリモートユーザー情報の再取得を試す間隔（秒）。成功したあとの 24 時間より短くして、次の更新を妨げないようにする
+const STALE_ACTOR_REFRESH_COOLDOWN_SEC = 60 * 60 * 6;
 
 @Injectable()
 export class ApInboxService {
@@ -59,6 +65,9 @@ export class ApInboxService {
 
 		@Inject(DI.meta)
 		private meta: MiMeta,
+
+		@Inject(DI.redis)
+		private redisClient: Redis.Redis,
 
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
@@ -156,11 +165,17 @@ export class ApInboxService {
 
 		// ついでにリモートユーザーの情報が古かったら更新しておく
 		const actorUri = actor.uri;
-		if (actorUri && !this.staleActorRefreshes.has(actorUri)
-			&& (actor.lastFetchedAt == null || Date.now() - actor.lastFetchedAt.getTime() > 1000 * 60 * 60 * 24)) {
+		if (actorUri && !this.staleActorRefreshes.has(actorUri) && isStaleActor(actor.lastFetchedAt)) {
 			this.staleActorRefreshes.add(actorUri);
 			setImmediate(async () => {
 				try {
+					// 旗鯖fork: actorは処理を始めたときの写しなので、直前のUpdateなどで新しくなっていないかをDBで確かめる
+					const latest = await this.usersRepository.findOne({ where: { id: actor.id }, select: { id: true, lastFetchedAt: true } });
+					if (latest == null || !isStaleActor(latest.lastFetchedAt)) return;
+
+					// 旗鯖fork: 更新が失敗し続ける相手へ、受信のたびに取りに行かない。Redisが使えないときも取りに行かない
+					if (await this.redisClient.set(`stale-actor-refresh:${actor.id}`, '1', 'EX', STALE_ACTOR_REFRESH_COOLDOWN_SEC, 'NX') !== 'OK') return;
+
 					// 同一ユーザーの情報を再度処理するので、使用済みのresolverを再利用してはいけない
 					await this.apPersonService.updatePerson(actorUri);
 				} catch (err) {
@@ -364,12 +379,20 @@ export class ApInboxService {
 
 		this.logger.info(`Announce: ${uri}`);
 
+		// 旗鯖fork: 渡されたresolverは、ほかの活動と取得済みのURLや回数の上限を共有している
+		const isResolverShared = resolver != null;
+
 		// eslint-disable-next-line no-param-reassign
 		resolver ??= this.apResolverService.createResolver();
 
 		if (!activity.object) return 'skip: activity has no object property';
 		const targetUri = getApId(activity.object);
 		if (targetUri.startsWith('bear:')) return 'skip: bearcaps url not supported.';
+
+		// 旗鯖fork: 元の投稿をもう持っているなら、相手のサーバーへ取りに行かない
+		if (!isResolverShared && await this.canAnnounceWithoutFetch(actor, activity)) {
+			return await this.announceNote(actor, activity, { id: targetUri, type: 'Note' });
+		}
 
 		const target = await resolver.resolve(activity.object).catch(e => {
 			this.logger.error(`Resolution failed: ${e}`);
@@ -379,6 +402,44 @@ export class ApInboxService {
 		if (isPost(target)) return await this.announceNote(actor, activity, target);
 
 		return `skip: unknown object type ${getApType(target)}`;
+	}
+
+	/**
+	 * 旗鯖fork: 元の投稿を取りに行かず、DBにある行だけでリノートを処理してよいか。
+	 * trueを返すのは、このあとの処理から相手のサーバーへの要求が1つも出ないときだけ。
+	 * 少しでも当てはまらなければfalseを返し、取りに行って確かめる元の流れに任せる。
+	 */
+	@bindThis
+	private async canAnnounceWithoutFetch(actor: MiRemoteUser, activity: IAnnounce): Promise<boolean> {
+		const targetUri = activity.object;
+		if (typeof targetUri !== 'string' || targetUri.includes('#') || !URL.canParse(targetUri)) return false;
+
+		// 取得に失敗していた活動が成功に変わると、投稿者の情報の更新が新しく始まってしまう
+		if (isStaleActor(actor.lastFetchedAt)) return false;
+
+		// ApNoteService.resolveNoteと同じ判定
+		if (!this.utilityService.isFederationAllowedUri(targetUri)) return false;
+
+		const note = await this.apNoteService.fetchNote(targetUri);
+		if (note == null) return false;
+
+		// ローカルの/notes/:id/activityなど、投稿そのものではないURLを除く
+		if (targetUri !== (note.uri ?? `${this.config.url}/notes/${note.id}`)) return false;
+
+		// リノートの行のuriはAnnounce活動のもので、投稿ではない
+		if (isRenote(note) && !isQuote(note)) return false;
+
+		// 宛先に知らない人がいると、parseAudienceがその人を取りに行く
+		for (const audience of [activity.to ?? [], activity.cc ?? []].flat()) {
+			const id = typeof audience === 'string' ? audience : (audience as IObject | null)?.id;
+			if (typeof id !== 'string') return false;
+			if (['https://www.w3.org/ns/activitystreams#Public', 'as:Public', 'Public'].includes(id)) continue;
+			if (id === (actor.followersUri ?? `${actor.uri}/followers`)) continue;
+			// DBで引けない文字列の宛先は、元の流れでは無視される
+			if (await this.apPersonService.fetchPerson(id).catch(() => null) == null) return false;
+		}
+
+		return true;
 	}
 
 	@bindThis

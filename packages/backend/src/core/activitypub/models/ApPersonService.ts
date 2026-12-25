@@ -55,9 +55,21 @@ import type { IActor, ICollection, IObject, IOrderedCollection } from '../type.j
 const nameLength = 128;
 const summaryLength = 2048;
 const MAX_REMOTE_PROFILE_FIELDS = 16;
+// 旗鯖fork: ピン留めの項目を順に取りに行く時間の上限（ミリ秒）
+const FEATURED_RESOLVE_TIMEOUT = 1000 * 30;
 const MAX_REMOTE_PROFILE_FIELD_VALUE_HTML_LENGTH = 8192;
 
 type Field = Record<'name' | 'value', string>;
+
+/**
+ * 旗鯖fork: 相手の totalItems のうち、件数の列（integer）に入る 0 以上の整数だけを使う。
+ * null や大きすぎる値をそのまま書くと更新全体が失敗し、lastFetchedAt が進まずに取り直しが続くため、ほかは「分からない」とする。
+ */
+const toCollectionCount = (totalItems: unknown): number | undefined =>
+	typeof totalItems === 'number' && Number.isInteger(totalItems) && totalItems >= 0 && totalItems < 2 ** 31 ? totalItems : undefined;
+
+/** フォロー・フォロワーの件数。応答はあったが ActivityPub として読めなかったものは 'unreadable' */
+type CollectionCounts = { following?: number | 'unreadable'; followers?: number | 'unreadable' };
 
 @Injectable()
 export class ApPersonService implements OnModuleInit {
@@ -340,10 +352,12 @@ export class ApPersonService implements OnModuleInit {
 
 		const isBot = getApType(object) === 'Service' || getApType(object) === 'Application';
 
+		// 旗鯖fork: 件数は、公開かどうかを見るために取った応答から読む（同じ URL を 2 回取りに行かない）
+		const counts: CollectionCounts = {};
 		const [followingVisibility, followersVisibility] = await Promise.all(
 			[
-				this.isPublicCollection(person.following, resolver),
-				this.isPublicCollection(person.followers, resolver),
+				this.isPublicCollection(person.following, resolver, result => { counts.following = result; }),
+				this.isPublicCollection(person.followers, resolver, result => { counts.followers = result; }),
 			].map((p): Promise<'public' | 'private'> => p
 				.then(isPublic => isPublic ? 'public' : 'private')
 				.catch(err => {
@@ -367,37 +381,15 @@ export class ApPersonService implements OnModuleInit {
 			throw new Error('unexpected schema of person url: ' + url);
 		}
 
-		let followersCount: number | undefined;
-
-		if (typeof person.followers === 'string') {
-			try {
-				const jsonData = await this.httpRequestService.getJson<{ totalItems?: number }>(person.followers, 'application/json');
-
-				followersCount = jsonData.totalItems;
-			} catch {
-				followersCount = undefined;
-			}
-		}
-
-		let followingCount: number | undefined;
-
-		if (typeof person.following === 'string') {
-			try {
-				const jsonData = await this.httpRequestService.getJson<{ totalItems?: number }>(person.following, 'application/json');
-
-				followingCount = jsonData.totalItems;
-			} catch (e) {
-				followingCount = undefined;
-			}
-		}
+		const { following: followingCount, followers: followersCount } = await this.settleCollectionCounts(person, counts);
 
 		let notesCount: number | undefined;
 
 		if (typeof person.outbox === 'string') {
 			try {
-				const jsonData = await this.httpRequestService.getJson<{ totalItems?: number }>(person.outbox, 'application/json');
+				const jsonData = await this.httpRequestService.getJson<{ totalItems?: unknown }>(person.outbox, 'application/json');
 
-				notesCount = jsonData.totalItems;
+				notesCount = toCollectionCount(jsonData.totalItems);
 			} catch (e) {
 				notesCount = undefined;
 			}
@@ -441,7 +433,7 @@ export class ApPersonService implements OnModuleInit {
 							: person.followers &&
 							typeof person.followers !== 'string' &&
 							isCollectionOrOrderedCollection(person.followers)
-								? person.followers.totalItems
+								? toCollectionCount(person.followers.totalItems)
 								: undefined,
 					followingCount:
 						followingCount !== undefined
@@ -449,7 +441,7 @@ export class ApPersonService implements OnModuleInit {
 							: person.following &&
 							typeof person.following !== 'string' &&
 							isCollectionOrOrderedCollection(person.following)
-								? person.following.totalItems
+								? toCollectionCount(person.following.totalItems)
 								: undefined,
 					notesCount:
 						notesCount !== undefined
@@ -457,7 +449,7 @@ export class ApPersonService implements OnModuleInit {
 							: person.outbox &&
 							typeof person.outbox !== 'string' &&
 							isCollectionOrOrderedCollection(person.outbox)
-								? person.outbox.totalItems
+								? toCollectionCount(person.outbox.totalItems)
 								: undefined,
 					featured: person.featured ? getApId(person.featured) : undefined,
 					uri: person.id,
@@ -615,10 +607,12 @@ export class ApPersonService implements OnModuleInit {
 
 		const tags = extractApHashtags(person.tag).splice(0, 32).map(normalizeTag);
 
+		// 旗鯖fork: 件数は、公開かどうかを見るために取った応答から読む（同じ URL を 2 回取りに行かない）
+		const counts: CollectionCounts = {};
 		const [followingVisibility, followersVisibility] = await Promise.all(
 			[
-				this.isPublicCollection(person.following, resolver),
-				this.isPublicCollection(person.followers, resolver),
+				this.isPublicCollection(person.following, resolver, result => { counts.following = result; }),
+				this.isPublicCollection(person.followers, resolver, result => { counts.followers = result; }),
 			].map((p): Promise<'public' | 'private' | undefined> => p
 				.then(isPublic => isPublic ? 'public' : 'private')
 				.catch(err => {
@@ -650,37 +644,15 @@ export class ApPersonService implements OnModuleInit {
 			}
 		}
 
-		let followersCount: number | undefined;
-
-		if (typeof person.followers === 'string') {
-			try {
-				const jsonData = await this.httpRequestService.getJson<{ totalItems?: number }>(person.followers, 'application/json');
-
-				followersCount = jsonData.totalItems;
-			} catch {
-				followersCount = undefined;
-			}
-		}
-
-		let followingCount: number | undefined;
-
-		if (typeof person.following === 'string') {
-			try {
-				const jsonData = await this.httpRequestService.getJson<{ totalItems?: number }>(person.following, 'application/json');
-
-				followingCount = jsonData.totalItems;
-			} catch {
-				followingCount = undefined;
-			}
-		}
+		const { following: followingCount, followers: followersCount } = await this.settleCollectionCounts(person, counts);
 
 		let notesCount: number | undefined;
 
 		if (typeof person.outbox === 'string') {
 			try {
-				const jsonData = await this.httpRequestService.getJson<{ totalItems?: number }>(person.outbox, 'application/json');
+				const jsonData = await this.httpRequestService.getJson<{ totalItems?: unknown }>(person.outbox, 'application/json');
 
-				notesCount = jsonData.totalItems;
+				notesCount = toCollectionCount(jsonData.totalItems);
 			} catch (e) {
 				notesCount = undefined;
 			}
@@ -697,7 +669,7 @@ export class ApPersonService implements OnModuleInit {
 					: person.followers &&
 					typeof person.followers !== 'string' &&
 					isCollectionOrOrderedCollection(person.followers)
-						? person.followers.totalItems
+						? toCollectionCount(person.followers.totalItems)
 						: undefined,
 			followingCount:
 				followingCount !== undefined
@@ -705,7 +677,7 @@ export class ApPersonService implements OnModuleInit {
 					: person.following &&
 					typeof person.following !== 'string' &&
 					isCollectionOrOrderedCollection(person.following)
-						? person.following.totalItems
+						? toCollectionCount(person.following.totalItems)
 						: undefined,
 			notesCount:
 				notesCount !== undefined
@@ -713,7 +685,7 @@ export class ApPersonService implements OnModuleInit {
 					: person.outbox &&
 					typeof person.outbox !== 'string' &&
 					isCollectionOrOrderedCollection(person.outbox)
-						? person.outbox.totalItems
+						? toCollectionCount(person.outbox.totalItems)
 						: undefined,
 			featured: person.featured ? getApId(person.featured) : undefined,
 			emojis: emojiNames,
@@ -899,13 +871,21 @@ export class ApPersonService implements OnModuleInit {
 
 		// Resolve to Object(may be Note) arrays
 		const unresolvedItems = isCollection(collection) ? collection.items : collection.orderedItems;
-		const items = await Promise.all(toArray(unresolvedItems).map(x => _resolver.resolve(x)));
+		// 旗鯖fork: 使うのは先頭の Note 5 件だけなので、前から 5 件ずつ取り、そろったら残りは取りに行かない。
+		// 途中の 1 件でも取れなければ、これまでと同じく全体をやめて前のピン留めを残す
+		const listed = toArray(unresolvedItems);
+		const items: IObject[] = [];
+		const startedAt = Date.now();
+		for (let i = 0; i < listed.length && items.length < 5; i += 5) {
+			// Note 以外が並ぶ応答の遅い相手で、受信や表示を長く待たせない
+			if (Date.now() - startedAt > FEATURED_RESOLVE_TIMEOUT) throw new Error('Timed out while resolving featured items');
+			const resolved = await Promise.all(listed.slice(i, i + 5).map(x => _resolver.resolve(x)));
+			items.push(...resolved.filter(item => getApType(item) === 'Note'));	// TODO: Noteでなくてもいいかも
+		}
 
 		// Resolve and regist Notes
 		const limit = promiseLimit<MiNote | null>(2);
-		const featuredNotes = await Promise.all(items
-			.filter(item => getApType(item) === 'Note')	// TODO: Noteでなくてもいいかも
-			.slice(0, 5)
+		const featuredNotes = await Promise.all(items.slice(0, 5)
 			.map(item => limit(() => this.apNoteService.resolveNote(item, {
 				resolver: _resolver,
 				sentFrom: new URL(user.uri),
@@ -976,11 +956,39 @@ export class ApPersonService implements OnModuleInit {
 
 		return 'ok';
 	}
-
+	/** 旗鯖fork: 件数を決める。ActivityPub として読めなかった一覧だけは、これまでどおり JSON として取り直す */
 	@bindThis
-	private async isPublicCollection(collection: string | ICollection | IOrderedCollection | undefined, resolver: Resolver): Promise<boolean> {
+	private async settleCollectionCounts(person: IActor, counts: CollectionCounts): Promise<{ following?: number; followers?: number }> {
+		const settled: { following?: number; followers?: number } = {};
+		for (const key of ['followers', 'following'] as const) {
+			const count = counts[key];
+			settled[key] = count !== 'unreadable' ? count : await this.httpRequestService.getJson<{ totalItems?: unknown }>(person[key] as string, 'application/json')
+				.then(json => toCollectionCount(json.totalItems))
+				.catch(() => undefined);
+		}
+		return settled;
+	}
+
+	/**
+	 * 旗鯖fork: 一覧が URL のときは、その応答の件数を onCount に渡す。
+	 * 件数だけを見せて中身を隠している相手や、種類の判定で下の resolveCollection が失敗する相手でも、件数はこれまでどおり入れる。
+	 */
+	@bindThis
+	private async isPublicCollection(collection: string | ICollection | IOrderedCollection | undefined, resolver: Resolver, onCount: (count: number | 'unreadable' | undefined) => void): Promise<boolean> {
 		if (collection) {
-			const resolved = await resolver.resolveCollection(collection);
+			let object: IObject;
+			if (typeof collection === 'string') {
+				try {
+					object = await resolver.resolve(collection);
+				} catch (err) {
+					if (!(err instanceof StatusError) && !(err instanceof Error && err.name === 'AbortError')) onCount('unreadable');
+					throw err;
+				}
+				onCount(toCollectionCount((object as Partial<ICollection>).totalItems));
+			} else {
+				object = collection;
+			}
+			const resolved = await resolver.resolveCollection(object);
 			if (resolved.first || (resolved as ICollection).items || (resolved as IOrderedCollection).orderedItems) {
 				return true;
 			}

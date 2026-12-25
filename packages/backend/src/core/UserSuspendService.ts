@@ -88,7 +88,7 @@ export class UserSuspendService {
 			// 知り得る全SharedInboxにDelete配信
 			const content = this.apRendererService.addContext(this.apRendererService.renderDelete(this.userEntityService.genLocalUserUri(user.id), user));
 
-			// 旗鯖fork: 宛先の重複は SQL で消し、まとめて積む
+			// 旗鯖fork: 宛先の重複は SQL で消す
 			await this.apDeliverManagerService.deliverToKnownSharedInboxes(user, content);
 		}
 	}
@@ -101,7 +101,7 @@ export class UserSuspendService {
 			// 知り得る全SharedInboxにUndo Delete配信
 			const content = this.apRendererService.addContext(this.apRendererService.renderUndo(this.apRendererService.renderDelete(this.userEntityService.genLocalUserUri(user.id), user), user));
 
-			// 旗鯖fork: 宛先の重複は SQL で消し、まとめて積む
+			// 旗鯖fork: 宛先の重複は SQL で消す
 			await this.apDeliverManagerService.deliverToKnownSharedInboxes(user, content);
 		}
 	}

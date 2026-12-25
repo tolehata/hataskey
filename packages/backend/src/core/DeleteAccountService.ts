@@ -72,7 +72,7 @@ export class DeleteAccountService {
 			// 知り得る全SharedInboxにDelete配信
 			const content = this.apRendererService.addContext(this.apRendererService.renderDelete(this.userEntityService.genLocalUserUri(user.id), user));
 
-			// 旗鯖fork: 宛先の重複は SQL で消し、まとめて積む
+			// 旗鯖fork: 宛先の重複は SQL で消す
 			await this.apDeliverManagerService.deliverToKnownSharedInboxes(user, content);
 
 			this.queueService.createDeleteAccountJob(user, {

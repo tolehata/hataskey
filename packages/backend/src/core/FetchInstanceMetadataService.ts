@@ -30,6 +30,55 @@ const metadataLockSeconds = 30;
 const metadataFreshMs = 1000 * 60 * 60 * 24;
 const metadataLockKey = (host: string) => `fetchInstanceMetadata:mutex:v2:${host}`;
 
+// 旗鯖fork: 1 列でも DB に入らないと UPDATE 全体が失敗して infoUpdatedAt が進まず、やり取りのたびに相手へ取りに行き続ける。
+// そのため、書く前に列の長さ（models/Instance.ts）を見る。切っても読める物だけ切り詰め、ほかは入れない。
+const truncatableColumns = { name: 256, description: 4096, maintainerName: 128 };
+const exactColumns = { softwareName: 64, softwareVersion: 64, maintainerEmail: 256, iconUrl: 256, faviconUrl: 256, themeColor: 64 };
+/** PostgreSQL が boolean として読む字 */
+const pgBooleanPattern = /^[ \t\n\v\f\r]*(?:t|tr|tru|true|f|fa|fal|fals|false|y|ye|yes|n|no|on|of|off|1|0)[ \t\n\v\f\r]*$/i;
+
+/** varchar(length) に入る形にする。DB と同じくコードポイントで数え、はみ出しが空白だけなら DB と同じく収まる扱いにする。 */
+function fitVarchar(value: string, length: number): { text: string; fits: boolean } {
+	if (value.length <= length) return { text: value, fits: true };
+	const text = Array.from(value.slice(0, length * 2)).slice(0, length).join('');
+	return { text, fits: !/[^ ]/.test(value.slice(text.length)) };
+}
+
+/**
+ * DB に入らない値を切り詰めるか外す（undefined の列は書かれず、今の値が残る）。
+ * 文字列でない名前などは pg が字に直して保存できているので触らない。それで失敗したら呼び出し側が infoUpdatedAt だけを書く。
+ */
+function toStorableUpdates(updates: Record<string, any>): Record<string, any> {
+	const storable = { ...updates };
+	let allFit = true;
+
+	for (const [columns, truncatable] of [[truncatableColumns, true], [exactColumns, false]] as const) {
+		for (const [column, length] of Object.entries(columns)) {
+			const value = updates[column];
+			if (typeof value !== 'string') continue;
+			const { text, fits } = fitVarchar(value, length);
+			storable[column] = fits || truncatable ? text : undefined;
+			if (!fits) allFit = false;
+		}
+	}
+	// 長すぎる icon の代わりに favicon を使う（favicon も入らなければ、どちらも書かない）
+	if (typeof updates.iconUrl === 'string' && storable.iconUrl === undefined) storable.iconUrl = storable.faviconUrl;
+
+	const open = updates.openRegistrations;
+	if (open != null && typeof open !== 'boolean' && !((typeof open === 'string' || typeof open === 'number') && pgBooleanPattern.test(String(open)))) {
+		storable.openRegistrations = undefined;
+		allFit = false;
+	}
+
+	// 今まで保存に失敗していた相手では、ソフトの名前と版を今の値のままにする。
+	// 変えると、ソフトによる配送の停止が解けたり、デコレーションの問い合わせが始まったりして、相手への要求が増える。
+	if (!allFit) {
+		storable.softwareName = undefined;
+		storable.softwareVersion = undefined;
+	}
+	return storable;
+}
+
 type NodeInfo = {
 	openRegistrations?: unknown;
 	software?: {
@@ -163,7 +212,13 @@ export class FetchInstanceMetadataService {
 			if (favicon) updates.faviconUrl = favicon;
 			if (themeColor) updates.themeColor = themeColor;
 
-			await this.federatedInstanceService.update(instance.id, updates);
+			try {
+				await this.federatedInstanceService.update(instance.id, toStorableUpdates(updates));
+			} catch (e) {
+				// 旗鯖fork: NUL 文字などで保存できなくても取得の時刻だけは進め、次に取りに行くのを 24 時間後にする
+				await this.federatedInstanceService.update(instance.id, { infoUpdatedAt: updates.infoUpdatedAt }).catch(() => {});
+				throw e;
+			}
 
 			this.logger.succ(`Successfuly updated metadata of ${instance.host}`);
 		} catch (e) {
