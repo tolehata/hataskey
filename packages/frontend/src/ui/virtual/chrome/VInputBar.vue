@@ -9,7 +9,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 - 中身は本物の投稿欄（MkPostForm。fixed・自分ではフォーカスしない）。暗い既定のテーマの値とガラスの層（glass/index.ts）で描く。
   本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（glass/v-base.scss）を当てない（字の大きさ・行の高さ・絵はアプリの決まりのまま）。
 - 書きかけも返信の相手もない間は 1 行（.collapsed）。本文の欄だけを残し、横に ↑ を出す（書きかけがあるときだけ押せ、押すと広げて本物の送るボタンを押す）。
-  触れると collapsed が外れ、ガラスの高さを中身に合わせて伸ばす。フォーカスが外へ出て、書きかけも返信の相手もなければ 1 行に戻る（Esc も）。
+  触れると collapsed が外れ、ガラスの高さを中身に合わせて伸ばす。本文の欄も書いた字の高さに合わせて伸び縮みする（post-text-fit.ts）。フォーカスが外へ出て、書きかけも返信の相手もなければ 1 行に戻る（Esc も）。
   本物の投稿欄が開いたポップアップ（UI V の外の共通の層）へフォーカスが移ったときは、書いている途中なので戻さない。
 - 隠すボタン（∨）で景色だけにし、出すボタン（∧）を小さく残す。押した側から押された側へフォーカスを移す。
 - 焚き火のページにいる度合い（景色のコマの onFire に、お知らせのダイアログの薄暗さの分を掛けたもの）が濃さ。0.6 以下で押せなくし、0.5 未満で出すボタンも隠す。
@@ -35,7 +35,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 		</div>
 		<div ref="boxEl" :class="c('chat-box', 'glass')" :style="{ '--v-post-frame': postFormRef?.visibilityBorderStyle?.boxShadow }">
 			<div ref="annEl" :class="c('chat-ann')" :inert="!annShown"><slot name="ann"></slot></div>
-			<div ref="paneEl" :class="c('chat-pane', 'note')" @focusin="setExpanded(true)" @focusout="onFocusout" @pointerdown="onPanePointerdown" @input="syncText">
+			<div ref="paneEl" :class="c('chat-pane', 'note')" @focusin="setExpanded(true)" @focusout="onFocusout" @pointerdown="onPanePointerdown" @input="onInput">
 				<div ref="composerEl" :class="c('composer', 'compact', confirm.shown.value && 'confirming')">
 					<VLocalOnlyConfirm v-if="confirm.shown.value" @choose="choice => confirm.choose(choice, () => composerEl)"/>
 					<MkPostForm
@@ -74,6 +74,7 @@ import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.j
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';
+import { fitPostText } from './post-text-fit.js';
 import { draftTargetOf } from '../data/composer.js';
 import type { VPosted } from '../data/composer.js';
 import MkPostForm from '@/components/MkPostForm.vue';
@@ -179,17 +180,32 @@ function focusText() {
 	textEl()?.focus({ preventScroll: true });
 }
 
-/** ガラスの高さを、いま出している中身（上の段＋入力欄）に合わせる（なめらかに伸び縮みする） */
-function fit() {
+/**
+ * ガラスの高さを、いま出している中身（上の段＋入力欄）に合わせる（なめらかに伸び縮みする）。
+ * typing は書いている間の行の増減：中身は下の端にそろうので、ゆっくり伸ばすと頭の段が欠けて見える。すぐ合わせる
+ */
+function fit(typing = false) {
 	const chat = chatEl.value, box = boxEl.value, pane = paneEl.value, ann = annEl.value;
 	if (!chat || !box || !pane || !ann) return;
+	const text = textEl();
+	// 1 行のときの高さは CSS で決める
+	if (expanded.value && text) fitPostText(text, pane);
+	box.style.transitionDuration = typing ? '0s' : '';
 	const annH = annShown.value ? ann.offsetHeight : 0;
 	chat.style.setProperty('--ann-h', `${annH}px`);
 	box.style.height = `${pane.offsetHeight + annH}px`;
 	annHeight.value = annH;
 }
 
-const fitLater = () => { nextTick(fit); };
+const fitLater = () => { nextTick(() => fit()); };
+/** 窓・見えている高さが変わったとき */
+const refit = () => fit();
+
+/** 打った（変換の途中も）。変換の途中の字は本物の投稿欄の text にまだ載らないので、ここでも合わせる */
+function onInput() {
+	syncText();
+	if (expanded.value) fit(true);
+}
 
 /** 上の段は、出したいときで、中身があり、書いていない（1 行の）間だけ出す */
 function syncAnn() {
@@ -351,6 +367,11 @@ function setOnFire(k: number) {
 }
 
 watch(() => props.annWanted, syncAnn);
+// 打つ以外で本文が変わったとき（絵文字の差し込み・下書き・送ったあとの空）
+watch(() => postFormRef.value?.text, () => {
+	syncText();
+	if (expanded.value) fit(true);
+}, { flush: 'post' });
 onUpdated(syncAnn);
 
 const offs: Array<() => void> = [];
@@ -362,12 +383,19 @@ onMounted(() => {
 		// お知らせのダイアログを開いている間は、景色の薄暗さの分だけ焚き火から離れたことにする（モック main.js の setOnFire(onFire * (1 - dim))）
 		offs.push(world.events.on('frame', f => setOnFire(f.onFire * (1 - f.dim))));
 	}
-	window.addEventListener('resize', fit);
-	offs.push(() => window.removeEventListener('resize', fit));
+	window.addEventListener('resize', refit);
+	// 画面のキーボードが出た・しまった
+	window.visualViewport?.addEventListener('resize', refit);
+	offs.push(() => {
+		window.removeEventListener('resize', refit);
+		window.visualViewport?.removeEventListener('resize', refit);
+	});
 	// 中身の高さが変わったら（注意書き・添付・相手の投稿・上の段の帯）、ガラスの高さを合わせ直す
 	if (typeof ResizeObserver !== 'undefined') {
 		resizeObserver = new ResizeObserver(() => fit());
 		if (paneEl.value) resizeObserver.observe(paneEl.value);
+		// 欄が画面いっぱいまで伸びていると欄の高さは変わらないので、中身も見る（添付が増えたら本文の欄を縮める）
+		if (composerEl.value) resizeObserver.observe(composerEl.value);
 		if (annEl.value) resizeObserver.observe(annEl.value);
 	}
 	// 上の段の中身が入った・なくなった（帯の部品が自分で描き変えたときも）
@@ -377,7 +405,7 @@ onMounted(() => {
 	}
 	syncAnn();
 	fit();
-	window.requestAnimationFrame(fit);
+	window.requestAnimationFrame(refit);
 	// 本物の投稿欄は、下書きを次の間合いで戻す（戻った書きかけで ↑ を押せるように）
 	later(syncText, 0);
 });
@@ -437,6 +465,8 @@ defineExpose({
 
 /* 本物の投稿欄。人が書く欄はアプリの字でなく人の字で、選べるようにする（モック 48・712 行） */
 .form :is(input, textarea) { font-family: var(--font-content); -webkit-user-select: text; user-select: text; }
+/* 高さは書いた字に合わせて決める（post-text-fit.ts）。最低は 1 行分で、2 行目から伸びる */
+.form textarea[data-cy-post-form-text] { min-height: 24px; resize: none; }
 
 /* 1 行のとき（1075〜1079 行）：本文の欄だけを残し、横に ↑。本物の投稿欄が送ったあとに書く高さ（style の 140px）より 1 行の高さを優先する */
 .chat.collapsed .chat-pane { padding: 6px 48px 6px 6px; }

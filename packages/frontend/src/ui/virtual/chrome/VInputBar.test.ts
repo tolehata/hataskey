@@ -22,6 +22,8 @@ type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; auto
 type FormEntry = {
 	props: FormProps;
 	setBorder(shadow: string): void;
+	/** 打つ以外で本文が変わった（絵文字の差し込みなど） */
+	setText(value: string): void;
 	emit: (ev: 'posted' | 'esc', note?: Note | null) => void;
 	alive: boolean;
 	/** 本物と同じ送りの待ち（数え）。外すと本物の onUnmounted が dispose して送りを取り消す */
@@ -43,12 +45,14 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 			setup(props, { emit, expose }) {
 				const posting = r(false);
 				const border = r('');
+				const text = r('');
 				const counting = r(false);
 				const delay = createPostSendDelayController();
 				const dispose = vi.fn(() => delay.dispose());
 				const emitIt = (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note));
 				const entry: FormEntry = {
 					setBorder(shadow) { border.value = shadow; },
+					setText(value) { text.value = value; },
 					props: props as unknown as FormProps, emit: emitIt, alive: true, delay, dispose,
 					async send(note, seconds = 5) {
 						counting.value = true;
@@ -67,6 +71,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 				// 本物の口（defineExpose の busy）
 				expose({
 					busy: cmp(() => posting.value || counting.value || delay.active.value),
+					text: cmp(() => text.value),
 					visibilityBorderStyle: cmp(() => border.value && !delay.active.value ? { boxShadow: border.value } : undefined),
 				});
 				onUnmounted(() => {
@@ -78,7 +83,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 						el('button', { type: 'button', class: 'rocket' }, [el('span', [el('i', { class: 'ti ti-rocket' })])]),
 						el('button', { type: 'button', 'data-cy-open-post-form-submit': '', onClick: () => { form.submits++; } }),
 					]),
-					el('div', { class: 'text-outer' }, [el('textarea', { 'data-cy-post-form-text': '' })]),
+					el('div', { class: 'text-outer' }, [el('textarea', { 'data-cy-post-form-text': '', value: text.value })]),
 					el('footer', [el('button', { type: 'button', class: 'tool' })]),
 				]);
 			},
@@ -251,6 +256,35 @@ describe('1 行の「ノート」と、本物の投稿欄への入れ替わり',
 		expect(collapsed()).toBe(false);
 		expect(box().style.height).toBe('260px');
 		expect(bar.value!.expanded).toBe(true);
+	});
+
+	test('本文の欄は、打っても、打つ以外で変わっても、書いた行の分だけ伸び縮みする。1 行のときは触らない', async () => {
+		const lines = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLTextAreaElement) { return Math.max(140, this.value.split('\n').length * 24); });
+		try {
+			mount();
+			await flush();
+			expect(textEl().style.height).toBe('');
+			textEl().focus();
+			await flush();
+			expect(textEl().style.height).toBe('140px');
+			type(Array.from({ length: 10 }, () => 'a').join('\n'));
+			expect(textEl().style.height).toBe('240px');
+			// 書いている間は、ガラスもすぐ合わせる
+			expect(box().style.transitionDuration).toBe('0s');
+			current().setText('a\n'.repeat(19));
+			await flush();
+			expect(textEl().style.height).toBe('480px');
+			current().setText('');
+			await flush();
+			expect(textEl().style.height).toBe('140px');
+			// 1 行に戻す動きは、なめらかなまま
+			textEl().blur();
+			await settle();
+			expect(collapsed()).toBe(true);
+			expect(box().style.transitionDuration).toBe('');
+		} finally {
+			lines.mockRestore();
+		}
 	});
 
 	test('1 行のときは欄のどこを押しても書きはじめられる（ボタンの上は除く）', async () => {

@@ -2111,6 +2111,8 @@ defineExpose({
 	abortUploader: () => uploader.abortAll(),
 	canClose,
 	busy,
+	// 旗鯖fork: UI V は本文の欄を字の高さに合わせる。絵文字の差し込み・下書き・送ったあとの空など、打つ以外の変化も拾えるように見せる
+	text: computed(() => text.value),
 	// UI V では入力部分とボタンを包むガラスの縁に、同じ公開範囲色を描く。
 	visibilityBorderStyle,
 });

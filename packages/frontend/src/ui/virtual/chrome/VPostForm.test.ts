@@ -27,6 +27,8 @@ type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; auto
 type FormEntry = {
 	props: FormProps;
 	setBorder(shadow: string): void;
+	/** 打つ以外で本文が変わった（絵文字の差し込みなど） */
+	setText(value: string): void;
 	attrs: Record<string, unknown>;
 	emit: (ev: 'posted' | 'esc', note?: Note | null) => void;
 	alive: boolean;
@@ -51,6 +53,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 			setup(props, { emit, attrs, expose }) {
 				const posting = r(false);
 				const border = r('');
+				const text = r('');
 				const counting = r(false);
 				const delay = createPostSendDelayController();
 				const realDispose = delay.dispose;
@@ -58,6 +61,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 				const emitIt = (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note));
 				const entry: FormEntry = {
 					setBorder(shadow) { border.value = shadow; },
+					setText(value) { text.value = value; },
 					props: props as unknown as FormProps, attrs, emit: emitIt, alive: true, posting, delay: { ...delay, dispose }, dispose,
 					async send(note, seconds = 5) {
 						counting.value = true;
@@ -75,6 +79,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 				// 本物の口（defineExpose の busy）：添付の上げ・送りの待ち・送信・送れた印の間
 				expose({
 					busy: cmp(() => posting.value || counting.value || delay.active.value),
+					text: cmp(() => text.value),
 					visibilityBorderStyle: cmp(() => border.value && !delay.active.value ? { boxShadow: border.value } : undefined),
 				});
 				onUnmounted(() => {
@@ -83,7 +88,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 				});
 				return () => el('div', { 'data-htk-weather-postform': '' }, [
 					el('header', [el('button', { type: 'button', class: 'rocket' }, [el('span', [el('i', { class: 'ti ti-rocket' })])])]),
-					el('div', { class: 'text-outer' }, [el('textarea', { 'data-cy-post-form-text': '', disabled: posting.value })]),
+					el('div', { class: 'text-outer' }, [el('textarea', { 'data-cy-post-form-text': '', disabled: posting.value, value: text.value })]),
 					el('footer'),
 				]);
 			},
@@ -157,6 +162,29 @@ afterEach(() => {
 	app = undefined;
 	root.remove();
 	vi.useRealTimers();
+});
+
+describe('本文の欄の高さ', () => {
+	test('開いたとき・打ったとき・打つ以外で変わったときに、書いた行の分だけ伸び縮みする', async () => {
+		const lines = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLTextAreaElement) { return Math.max(140, this.value.split('\n').length * 24); });
+		try {
+			mount();
+			pf.value!.open();
+			await flush();
+			expect(textOf(live()).style.height).toBe('140px');
+			textOf(live()).value = 'a\n'.repeat(9);
+			textOf(live()).dispatchEvent(new Event('input', { bubbles: true }));
+			expect(textOf(live()).style.height).toBe('240px');
+			current().setText('a\n'.repeat(19));
+			await flush();
+			expect(textOf(live()).style.height).toBe('480px');
+			current().setText('');
+			await flush();
+			expect(textOf(live()).style.height).toBe('140px');
+		} finally {
+			lines.mockRestore();
+		}
+	});
 });
 
 describe('浮かぶ投稿欄の形（post-form.js の openPostForm）', () => {

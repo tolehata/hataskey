@@ -39,6 +39,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 		:aria-label="f.reply ? T.replyTitle : T.noteTitle"
 		data-swipe-ignore
 		:inert="f.closing"
+		@input="fit(f.key)"
 	>
 		<div :class="c('composer', confirming(f) && 'confirming')">
 			<VLocalOnlyConfirm v-if="confirming(f)" @choose="choice => confirm.choose(choice, () => formEls.get(f.key))"/>
@@ -65,13 +66,14 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, onMounted, shallowReactive, shallowRef, useCssModule } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, shallowReactive, shallowRef, useCssModule, watch } from 'vue';
 import { V_WORLD } from '../inject.js';
 import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';
 import type { ComponentPublicInstance } from 'vue';
+import { fitPostText } from './post-text-fit.js';
 import { draftTargetOf } from '../data/composer.js';
 import type { VComposerTarget, VPosted } from '../data/composer.js';
 import MkPostForm from '@/components/MkPostForm.vue';
@@ -149,6 +151,27 @@ function patch(key: number, p: Partial<Form>) {
 }
 
 const textOf = (key: number) => formEls.get(key)?.querySelector<HTMLTextAreaElement>('textarea[data-cy-post-form-text]') ?? null;
+
+/** 本文の欄を、書いた字の高さに合わせる（投稿欄は画面のまん中にあるので、上下に伸び縮みする） */
+function fit(key: number) {
+	const el = formEls.get(key), text = textOf(key);
+	if (el && text) fitPostText(text, el);
+}
+
+const refit = () => { if (live.value) fit(live.value.key); };
+// 開いたとき・打つ以外で本文が変わったとき（絵文字の差し込み・下書き）
+watch(() => live.value && [live.value.key, postForms.get(live.value.key)?.text], refit, { flush: 'post' });
+
+let resizeObserver: ResizeObserver | null = null;
+// 添付・注意書き・相手の投稿で中身の高さが変わったら、画面に収まるよう本文の欄を合わせ直す
+watch(() => live.value?.key, key => {
+	resizeObserver?.disconnect();
+	const main = key == null ? null : textOf(key)?.closest('[data-htk-weather-postform]');
+	if (!main || typeof ResizeObserver === 'undefined') return;
+	resizeObserver ??= new ResizeObserver(refit);
+	resizeObserver.observe(main);
+}, { flush: 'post' });
+
 /**
  * 本物の投稿欄が送っている途中か（本物の口 busy。送りの待ちの間は本文の欄を押せるので、本文の欄では見分けられない）。
  * watch で追わず、消える動きのタイマーの中で見る（添付を上げ終えてから送りの待ちに入るまでのような、同じ処理の続きの一瞬を拾わない）
@@ -237,6 +260,13 @@ onMounted(() => {
 		window.removeEventListener('pointerup', lifted, true);
 		window.removeEventListener('pointercancel', lifted, true);
 	});
+	window.addEventListener('resize', refit);
+	// 画面のキーボードが出た・しまった
+	window.visualViewport?.addEventListener('resize', refit);
+	offs.push(() => {
+		window.removeEventListener('resize', refit);
+		window.visualViewport?.removeEventListener('resize', refit);
+	});
 	if (world) {
 		// ページを移った・扉が閉まり始めたら閉じる（書きかけは残る。モック main.js の closePopups・hideForRide）
 		offs.push(
@@ -248,6 +278,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	for (const off of offs.splice(0)) off();
+	resizeObserver?.disconnect();
 	for (const id of timers) window.clearTimeout(id);
 	timers.clear();
 	waiting.clear();
@@ -290,6 +321,8 @@ defineExpose({
 
 /* 本物の投稿欄。人が書く欄はアプリの字でなく人の字で、選べるようにする（モック 48・712 行） */
 .form :is(input, textarea) { font-family: var(--font-content); -webkit-user-select: text; user-select: text; }
+/* 高さは書いた字に合わせて決める（post-text-fit.ts）。最低は 1 行分で、2 行目から伸びる */
+.form textarea[data-cy-post-form-text] { min-height: 24px; resize: none; }
 
 /* 閉じる ×（モックの iconButton('x', '閉じる', 'small')。頭の段の右の端）。本物の投稿欄の頭の段（高さ 50px・上下 8px・左右 12px の余白）の右に重ね、
    頭の段の右を × と間（4px）の分だけ空ける */
