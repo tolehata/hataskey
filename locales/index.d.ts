@@ -43972,37 +43972,33 @@ export interface Locale extends ILocale {
             };
             "_lookWelcome": {
                 /**
-                 * デザインが、
+                 * デザインが新しくなりました
                  */
-                "titleFirst": string;
+                "title": string;
                 /**
-                 * 新しくなりました。
+                 * 新しい{n}種類のテーマから、使うテーマを選択してください。
                  */
-                "titleSecond": string;
+                "leadMigrating": ParameterizedString<"n">;
                 /**
-                 * これまでのテーマは終わり、
+                 * ようこそ。Hatask で使うテーマを選択してください。
                  */
-                "leadRetired": string;
+                "leadFirst": string;
                 /**
-                 * 新しい{n}のテーマに生まれ変わりました。
-                 */
-                "leadReborn": ParameterizedString<"n">;
-                /**
-                 * お気に入りを、ひとつえらんでください。
-                 */
-                "leadChoose": string;
-                /**
-                 * ようこそ。
-                 */
-                "welcome": string;
-                /**
-                 * まずは、お気に入りのテーマをえらんでください。
-                 */
-                "leadChooseFirst": string;
-                /**
-                 * テーマは、あとから設定でいつでも変えられます。
+                 * テーマは、あとから設定でいつでも変更できます。
                  */
                 "note": string;
+                /**
+                 * 年賀状のデザイン
+                 */
+                "sampleCards": string;
+                /**
+                 * 大掃除
+                 */
+                "sampleCleaning": string;
+                /**
+                 * 買い出し
+                 */
+                "sampleShopping": string;
             };
             "_appsCarouselView": {
                 /**

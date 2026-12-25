@@ -11,6 +11,7 @@ vi.mock('@/os.js', () => ({ claimZIndex: (priority: keyof typeof zIndexes = 'low
 import HataLookPicker from './HataLookPicker.vue';
 import HataLookWelcome from './HataLookWelcome.vue';
 import type { HataLookTheme } from '@/utility/hata-look.js';
+import { HATA_LOOK_THEMES } from '@/utility/hata-look.js';
 import { claimZIndex } from '@/os.js';
 
 let cleanup: (() => void) | undefined;
@@ -96,31 +97,118 @@ describe('HataLookPicker', () => {
 });
 
 describe('HataLookWelcome', () => {
-	test('NEW LOOK for people from the previous version, in the chosen theme, and Start sends the choice', async () => {
-		const started: string[] = [];
-		const target = mountWith(() => h(HataLookWelcome, { migrating: true, initial: 'day', onStart: (theme: string) => started.push(theme) }));
+	const dialog = (target: HTMLElement) => target.querySelector<HTMLElement>('[role="dialog"]')!;
+	const root = (target: HTMLElement) => dialog(target).parentElement!;
+	const start = (target: HTMLElement) => [...target.querySelectorAll<HTMLButtonElement>('button')].find(button => ['Start', 'Saving'].includes(button.textContent?.trim() ?? ''))!;
+	const press = (el: Element, key: string, shiftKey = false) => { const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }); el.dispatchEvent(event); return event; };
+
+	test('the new-design wording for people from the previous version, in the chosen theme, and Start sends the choice', async () => {
+		const started: string[] = [], previews: string[] = [];
+		const target = mountWith(() => h(HataLookWelcome, { migrating: true, initial: 'day', onStart: (theme: string) => started.push(theme), onPreview: (theme: string) => previews.push(theme) }));
 		await flush();
-		const root = target.querySelector<HTMLElement>('[role="dialog"]')!;
-		expect(root.getAttribute('aria-modal')).toBe('true');
-		expect(root.querySelector(`#${CSS.escape(root.getAttribute('aria-labelledby')!)}`)?.textContent).toBe('デザインが、新しくなりました。');
-		expect(root.textContent).toContain('NEW LOOK');
-		expect(root.textContent).toContain('これまでのテーマは終わり、新しい24のテーマに生まれ変わりました。お気に入りを、ひとつえらんでください。');
-		expect(root.getAttribute('style')).toContain('--hl-bg: #F3F1EC');
-		root.querySelector<HTMLButtonElement>('[data-theme="noel"]')!.click();
+		const window_ = dialog(target);
+		expect(window_.getAttribute('aria-modal')).toBe('true');
+		expect(window_.querySelector(`#${CSS.escape(window_.getAttribute('aria-labelledby')!)}`)?.textContent).toBe('デザインが新しくなりました');
+		expect(window_.querySelector(`#${CSS.escape(window_.getAttribute('aria-describedby')!)}`)?.textContent).toBe('新しい24種類のテーマから、使うテーマを選択してください。');
+		expect(window_.textContent).toContain('テーマは、あとから設定でいつでも変更できます。');
+		expect(root(target).getAttribute('style')).toContain('--hl-bg: #F3F1EC');
+		window_.querySelector<HTMLButtonElement>('[data-theme="noel"]')!.click();
 		await flush();
-		expect(root.getAttribute('style')).toContain('--hl-bg: #1A0D10');
-		[...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Start')!.click();
+		expect(root(target).getAttribute('style')).toContain('--hl-bg: #1A0D10');
+		expect(previews).toEqual(['day', 'noel']);
+		expect(started).toEqual([]);
+		start(target).click();
 		expect(started).toEqual(['noel']);
-		expect(root.textContent).toContain('テーマは、あとから設定でいつでも変えられます。');
 	});
 
-	test('Choose Your Theme for new people; focus starts on the chosen card', async () => {
+	test('Choose Your Theme for new people; focus starts on the chosen swatch', async () => {
 		const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night' }));
 		await flush();
-		expect(target.textContent).toContain('Choose Your Theme');
-		expect(target.textContent).toContain('ようこそ。まずは、お気に入りのテーマをえらんでください。');
-		expect(target.textContent).not.toContain('NEW LOOK');
+		expect(target.querySelector('h1')?.textContent).toBe('Choose Your Theme');
+		expect(target.textContent).toContain('ようこそ。Hatask で使うテーマを選択してください。');
+		expect(target.textContent).not.toContain('デザインが新しくなりました');
 		expect(window.document.activeElement?.getAttribute('data-theme')).toBe('night');
+	});
+
+	test('every theme is on one list, families paired so that four columns fill up', async () => {
+		const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night' }));
+		await flush();
+		const ids = [...target.querySelectorAll<HTMLElement>('[role="radio"]')].map(radio => radio.dataset.theme);
+		expect([...ids].sort()).toEqual([...HATA_LOOK_THEMES].sort());
+		expect([...target.querySelectorAll('[data-family]')].map(family => family.getAttribute('data-family'))).toEqual(['basic', 'coffee', 'season', 'wa', 'pop', 'light', 'antique', 'aurora', 'sprout', 'hatakyu']);
+		// 4 列の行を、2 種の系統 2 つか 4 種の系統 1 つで埋める（途中で空きができない）
+		let filled = 0;
+		for (const family of target.querySelectorAll('[data-family]')) {
+			const width = family.hasAttribute('data-wide') ? 4 : 2;
+			expect(filled % 4 + width).toBeLessThanOrEqual(4);
+			filled += width;
+		}
+		expect(target.querySelector<HTMLElement>('[data-theme="nebula"]')!.getAttribute('style')).toContain('--c-fill: linear-gradient');
+		expect(target.querySelector('[role="radiogroup"]')?.getAttribute('aria-labelledby')).toBe(target.querySelector('h1')!.id);
+	});
+
+	test('the theme in season wears the pick tag', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date(2026, 11, 25, 12));
+		try {
+			const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night' }));
+			await flush();
+			expect([...target.querySelectorAll('[data-season-pick]')].map(tag => [tag.closest('[data-theme]')?.getAttribute('data-theme'), tag.textContent])).toEqual([['holly', 'おすすめ']]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('arrow keys move through the swatches in the shown order and wrap around', async () => {
+		const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'day' }));
+		await flush();
+		const moved: (string | null | undefined)[] = [];
+		for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowLeft', 'ArrowLeft']) {
+			press(window.document.activeElement!, key);
+			await flush();
+			moved.push(window.document.activeElement?.getAttribute('data-theme'));
+		}
+		expect(moved).toEqual(['latte', 'espresso', 'latte', 'day', 'night', 'yofukashi']);
+		expect(target.querySelectorAll('[role="radio"][tabindex="0"]')).toHaveLength(1);
+		expect(target.querySelector('[aria-checked="true"]')?.getAttribute('data-theme')).toBe('yofukashi');
+	});
+
+	test('only Start leaves the window: Escape and a press outside do nothing', async () => {
+		const started = vi.fn();
+		const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night', onStart: started }));
+		await flush();
+		press(window.document.activeElement!, 'Escape');
+		const scrim = target.querySelector<HTMLElement>('[data-look-scrim]')!;
+		const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+		scrim.dispatchEvent(down);
+		scrim.click();
+		await flush();
+		expect(down.defaultPrevented).toBe(true);
+		expect(dialog(target)).not.toBeNull();
+		expect(started).not.toHaveBeenCalled();
+		expect(window.document.activeElement?.getAttribute('data-theme')).toBe('night');
+	});
+
+	test('Tab stays between the checked swatch and Start, the page behind is inert, and focus returns afterwards', async () => {
+		const behind = window.document.createElement('button');
+		window.document.body.append(behind);
+		behind.focus();
+		try {
+			const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night' }));
+			await flush();
+			expect(behind.inert).toBe(true);
+			const checked = target.querySelector<HTMLElement>('[data-theme="night"]')!;
+			expect(press(checked, 'Tab', true).defaultPrevented).toBe(true);
+			expect(window.document.activeElement).toBe(start(target));
+			press(start(target), 'Tab');
+			expect(window.document.activeElement).toBe(checked);
+			cleanup?.();
+			cleanup = undefined;
+			expect(behind.inert).toBe(false);
+			expect(window.document.activeElement).toBe(behind);
+		} finally {
+			behind.remove();
+		}
 	});
 
 	// 旗鯖fork(2026-12-02 利用者の指摘): デッキ UI では Hatask が窓（MkPageWindow）の中に開き、窓は os.claimZIndex('low') で前に出る。
@@ -129,22 +217,26 @@ describe('HataLookWelcome', () => {
 		const windowZ = claimZIndex('low');
 		const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night' }));
 		await flush();
-		const root = target.querySelector<HTMLElement>('[role="dialog"]')!;
 		let raisedZ = windowZ;
 		for (let i = 0; i < 50; i++) raisedZ = claimZIndex('low');
-		expect(Number(root.style.zIndex)).toBeGreaterThan(raisedZ);
+		expect(Number(root(target).style.zIndex)).toBeGreaterThan(raisedZ);
 	});
 
-	test('while saving everything waits, and an error is announced', async () => {
-		const props = reactive({ migrating: true, initial: 'night' as HataLookTheme, saving: true, error: null as string | null });
+	test('while saving everything waits, and a failure is announced with Start focused again', async () => {
+		const props = reactive({ migrating: true, initial: 'night' as HataLookTheme, saving: false, error: null as string | null });
 		const target = mountWith(() => h(HataLookWelcome, props));
 		await flush();
-		const start = [...target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Saving')!;
-		expect(start.disabled).toBe(true);
+		start(target).focus();
+		props.saving = true;
+		await flush();
+		expect(start(target).textContent?.trim()).toBe('Saving');
+		expect(start(target).disabled).toBe(true);
 		expect(target.querySelector<HTMLButtonElement>('[data-theme="koke"]')!.disabled).toBe(true);
+		start(target).blur();
 		props.saving = false;
 		props.error = '保存できませんでした。もう一度お試しください。';
 		await flush();
 		expect(target.querySelector('[role="alert"]')?.textContent).toBe('保存できませんでした。もう一度お試しください。');
+		expect(window.document.activeElement).toBe(start(target));
 	});
 });

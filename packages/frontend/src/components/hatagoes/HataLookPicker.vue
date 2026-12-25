@@ -1,7 +1,7 @@
 <!--
 SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
-旗鯖fork: 新デザインのテーマのカード（キャンバス「テーマ選択（新規・移行時）」）。最初のテーマ選択と HataGoes 設定の両方で使う。
+旗鯖fork: 新デザインのテーマのカード（キャンバス「テーマ選択（新規・移行時）」）。HataGoes の設定（HataLookDialog）で使う。最初のテーマ選択は 2026-12-25 から HataLookSwatches。
 カードはそれぞれ自分のテーマの色で描く。選んだテーマの保存は親が行う。
 Hatask 統合の段階⑤: 18種を系統ごと（定番・和・季節・コーヒー・ポップ・ライト・アンティーク・オーロラ）に並べる（キャンバスのテーマ一覧）。
 2026-11-27: 14.0 のリリースフィルムの配色を「芽吹き」（Sprout・Firefly）として足し、20種・9系統。

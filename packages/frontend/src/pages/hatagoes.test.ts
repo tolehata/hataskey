@@ -968,12 +968,11 @@ describe('HataGoes first theme choice', () => {
 		expect(fixture.lookMigrating).not.toHaveBeenCalled();
 	});
 
-	test('people from the previous version see NEW LOOK, pick a theme and start', async () => {
+	test('people from the previous version see the new-design wording, pick a theme and start', async () => {
 		fixture.lookChoice = null;
 		await mount('/hatagoes');
 		await settle();
-		expect(welcome()?.textContent).toContain('NEW LOOK');
-		expect(welcome()?.textContent).toContain('デザインが、新しくなりました。');
+		expect(welcome()?.querySelector('h1')?.textContent).toBe('デザインが新しくなりました');
 		expect(welcome()?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('data-theme')).toBe('sakura');
 		welcome()!.querySelector<HTMLButtonElement>('[data-theme="koke"]')!.click();
 		await settle();
@@ -989,7 +988,7 @@ describe('HataGoes first theme choice', () => {
 		await mount('/hatagoes');
 		await settle();
 		expect(welcome()?.textContent).toContain('Choose Your Theme');
-		expect(welcome()?.textContent).not.toContain('NEW LOOK');
+		expect(welcome()?.textContent).not.toContain('デザインが新しくなりました');
 	});
 
 	test('a failed save says so and keeps the choice open', async () => {
@@ -1000,6 +999,7 @@ describe('HataGoes first theme choice', () => {
 		button(welcome()!, 'Start').click();
 		await settle();
 		expect(welcome()?.querySelector('[role="alert"]')?.textContent).toBe('保存できませんでした。もう一度お試しください。');
+		expect(button(welcome()!, 'Start').disabled).toBe(false);
 	});
 
 	test('when it cannot tell, it uses the previous-version wording', async () => {
@@ -1007,7 +1007,52 @@ describe('HataGoes first theme choice', () => {
 		fixture.lookMigrating.mockRejectedValue(new Error('offline'));
 		await mount('/hatagoes');
 		await settle();
-		expect(welcome()?.textContent).toContain('NEW LOOK');
+		expect(welcome()?.textContent).toContain('デザインが新しくなりました');
+	});
+
+	// 旗鯖fork(2026-12-25): スマホでは後ろの本物の画面が見本になるので、選択中のテーマでシェルとペインを試しに描く。保存は Start だけ
+	test('the shell behind is painted with the picked theme without saving', async () => {
+		fixture.lookChoice = null;
+		const target = await mount(hatagoesUrl('/hatask'));
+		await settle();
+		const root = () => target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+		welcome()!.querySelector<HTMLButtonElement>('[data-theme="yofukashi"]')!.click();
+		await settle();
+		expect(root().style.getPropertyValue('--hl-bg')).toBe(HATA_LOOK_TOKENS.yofukashi.bg);
+		expect(root().dataset.kyu).toBeTruthy();
+		expect(target.querySelector<HTMLElement>('[data-pane="hatask"]')!.dataset.newLook).toBe('yofukashi');
+		expect(target.querySelector<HTMLElement>('[data-pane="hatask"]')!.dataset.lookChosen).toBe('false');
+		expect(fixture.lookSaves).toEqual([]);
+	});
+
+	test('leaving the screen drops the trial and the window; coming back starts over', async () => {
+		fixture.lookChoice = null;
+		const shown = ref(true);
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const Other = { render: () => h('p') };
+		const app = createApp({ render: () => h(KeepAlive, null, { default: () => h(shown.value ? Hatagoes : Other) }) });
+		app.mount(target);
+		try {
+			await settle();
+			const root = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+			welcome()!.querySelector<HTMLButtonElement>('[data-theme="koke"]')!.click();
+			await settle();
+			expect(root.style.getPropertyValue('--hl-bg')).toBe(HATA_LOOK_TOKENS.koke.bg);
+			expect(target.inert).toBe(true);
+			shown.value = false;
+			await settle();
+			expect(welcome()).toBeNull();
+			expect(target.inert).toBe(false);
+			shown.value = true;
+			await settle();
+			expect(welcome()?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('data-theme')).toBe('sakura');
+			expect(root.style.getPropertyValue('--hl-bg')).toBe(HATA_LOOK_TOKENS.sakura.bg);
+			expect(fixture.lookSaves).toEqual([]);
+		} finally {
+			app.unmount();
+			target.remove();
+		}
 	});
 });
 // 旗鯖fork(2026-12-08): 外から差し込まれた見た目（hataLookOverrideKey）。Hataskey UI V の臨時のページが、暗いガラスに合わせて
