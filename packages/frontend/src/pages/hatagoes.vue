@@ -134,7 +134,7 @@
 			</div>
 			<nav v-show="caseMode === 'tabs'" v-else ref="screenCapsule" :class="$style.lookScreens" :aria-label="shellCopy.screens">
 				<button v-for="screen in appCapsuleScreens" :key="screen.id" type="button" :class="[$style.lookTab, isTemporaryScreen(screen) && $style.lookTemporary]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare :feature="hataFeatureForScreen(screen.id)!" :size="isCurrent(screen) ? 22 : 26"/><i v-else :class="screen.icon" aria-hidden="true"></i><span v-if="isCurrent(screen)" :class="[$style.lookWord, $style.lookWordIn]">{{ screenLabel(screen) }}</span></button>
-				<HatagoesSupportButton bare :current="location.view === 'app' && currentScreen?.id === 'hatask.support'" :class="[$style.lookTab, $style.lookExtra]" @open="navigate('/hatask?tab=support')"/>
+				<HatagoesSupportButton bare :current="location.view === 'app' && currentScreen?.id === 'hatask.support'" :class="[$style.lookTab, $style.lookExtra]" @open="leavePane(() => navigate('/hatask?tab=support'))"/>
 				<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="[$style.lookTab, $style.lookExtra]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare mode="theme" :feature="hataFeatureForScreen(screen.id)!" :size="20"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
 			</nav>
 			<MkConnectionStrip v-if="connectionOwned && narrowShell" place="case" :class="$style.connectionStrip"/>
@@ -186,7 +186,7 @@
 			<div v-if="narrowShell" ref="hatadyMobileOverview" :class="$style.hatadyOverview"></div>
 		</div>
 		<button v-if="!isDetail && (location.view === 'app' ? location.app === 'hatask' : narrowShell || location.view === 'home')" type="button" :class="$style.directoryButton" :aria-label="shellCopy.allApps" :title="shellCopy.allApps" :aria-current="location.view === 'screens' ? 'page' : undefined" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
-		<HatagoesSupportButton v-if="location.view === 'app' && location.app === 'hatask'" :monochrome="brandOnDark" :class="$style.staffButton" @open="navigate('/hatask?tab=support')"/>
+		<HatagoesSupportButton v-if="location.view === 'app' && location.app === 'hatask'" :monochrome="brandOnDark" :class="$style.staffButton" @open="leavePane(() => navigate('/hatask?tab=support'))"/>
 		<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="$style.staffButton" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="24" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
 		<button v-if="location.view === 'app' && location.app === 'hatafeed'" type="button" :class="$style.projectButton" :aria-label="shellCopyX.switchProjectTo({ p: appearances.hatafeed?.projectName || shellCopy.currentProject })" :title="appearances.hatafeed?.projectName || shellCopy.switchProject" @click="openProjectSwitch"><i class="ti ti-folders" aria-hidden="true"></i><span>{{ appearances.hatafeed?.projectName || shellCopy.switchProject }}</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 		<div ref="fallbackNoticeSurface" :class="$style.fallbackNoticeSurface" :data-notification="shellActive && narrowShell && !hasScreenCapsule && !dialogNoticeTarget && ownsNoticeSurface && noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut"><HatagoesNoticeBloom v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && !hasScreenCapsule && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true" :viewBox="noticeViewBox" :svgStyle="noticeSvgStyle" :paths="noticePaths" :source="noticeBloomSource"/><div ref="fallbackNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div></div>
@@ -323,7 +323,7 @@ import type { Endpoints } from 'cherrypick-js';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import { openAppSettings as openSettingsEntry } from '@/utility/open-app-settings.js';
 import type { HatagoesCommonView } from '@/utility/hatagoes-navigation.js';
-import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-context.js';
+import type { HataGoesAppearance, HataGoesBridge, HataGoesLeaveGuard } from '@/utility/hatagoes-context.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import { rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
@@ -353,7 +353,7 @@ import { takeHatagoesHomeEdit } from '@/utility/hatagoes-home-edit.js';
 import { canAccessHatagoesFeed, hatagoesScreensFor } from '@/utility/hatagoes-screens.js';
 import type { HatagoesPreferenceKey } from '@/utility/hatagoes-preferences.js';
 import { isHatagoesHataskPinCandidate } from '@/utility/hatagoes-hatask-pins.js';
-import { HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
+import { HATA_GOES_LEAVE_GUARDS, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 import { createHataGoesPopupSession } from '@/utility/hatagoes-popup.js';
 import HatagoesPane from '@/components/hatagoes/HatagoesPane.vue';
 import HatagoesNoticeBloom from '@/components/hatagoes/HatagoesNoticeBloom.vue';
@@ -599,6 +599,8 @@ watch(shellNoticeOutline, element => {
 const releaseNoticeReceiver = registerNotificationPageContext(noticeContext, () => shellActive.value && ownsNoticeSurface.value);
 const releaseFeedNotice = registerHataFeedNoticeHost({ active: () => shellActive.value && ownsNoticeSurface.value, notify: message => noticeContext.enqueueStatus(message) });
 provide(HATA_GOES_SESSION, createHataGoesPopupSession(shellActive));
+const leaveGuards = new Set<HataGoesLeaveGuard>();
+provide(HATA_GOES_LEAVE_GUARDS, leaveGuards);
 const contentSurface = ref<HTMLElement>();
 const homeScrollEl = ref<HTMLElement>();
 const screenCapsule = ref<HTMLElement>();
@@ -1016,7 +1018,23 @@ function scrollHomeTop() {
 	else contentSurface.value?.querySelector<HTMLElement>('[data-home-pane]')?.scrollTo({ top: 0, behavior });
 }
 
-function common(view: HatagoesCommonView) { if (createOpen.value) closeCreate(); if (view === 'search') { openSearch(); return; } if (view === 'home' && location.value.view === 'home') { scrollHomeTop(); return; } leaveHome(() => router.pushByPath(hatagoesUrl(view))); }
+// 旗鯖fork(2026-12-25): 中の画面に未保存の編集があれば、移る前にその画面の確認へ任せる。
+// 確認のあとも編集は残っている（引き止めは外れない）ので、run の中からもう一度 leavePane を通さない（goCommon・goBack を使う）
+function leavePane(run: () => void): void {
+	for (const guard of leaveGuards) if (guard(run)) return;
+	run();
+}
+
+function common(view: HatagoesCommonView) {
+	if (createOpen.value) closeCreate();
+	if (view === 'search') { openSearch(); return; }
+	leavePane(() => goCommon(view));
+}
+
+function goCommon(view: Exclude<HatagoesCommonView, 'search'>) {
+	if (view === 'home' && location.value.view === 'home') { scrollHomeTop(); return; }
+	leaveHome(() => router.pushByPath(hatagoesUrl(view)));
+}
 
 function openSearch() {
 	if (createOpen.value) closeCreate();
@@ -1146,10 +1164,10 @@ function openNotifications(): void {
 }
 
 function openApps(): void {
-	if (location.value.view !== 'apps') switchAppSmoothly(() => common('apps'));
+	if (location.value.view !== 'apps') leavePane(() => switchAppSmoothly(() => goCommon('apps')));
 }
 
-function openApp(app: HatagoesApp) { if (createOpen.value) closeCreate(); leaveHome(() => switchAppSmoothly(() => navigate(`/${app}`))); }
+function openApp(app: HatagoesApp) { if (createOpen.value) closeCreate(); leavePane(() => leaveHome(() => switchAppSmoothly(() => navigate(`/${app}`)))); }
 
 /**
  * 旗鯖fork(2026-11-18 利用者の指示): Hatask・Hatady・HataFeed のタブを移るとき、色が一度に切り替わらないよう画面ごとクロスフェードする。
@@ -1172,7 +1190,7 @@ function switchAppSmoothly(change: () => void): void {
 /** Hatask のタブ・左上のロゴ。ほかのアプリからはクロスフェードしてホームへ */
 function switchToHataskHome(): void {
 	if (hataskCurrent.value) { common('home'); return; }
-	switchAppSmoothly(() => common('home'));
+	leavePane(() => switchAppSmoothly(() => goCommon('home')));
 }
 
 async function openScreen(screen: HatagoesCatalogEntry) {
@@ -1183,14 +1201,16 @@ async function openScreen(screen: HatagoesCatalogEntry) {
 	}
 	// HATabo は独立した画面で開く。タイル表示後に権限が変わった場合も確認する。
 	if (screen.access === 'canUseHatabo' && !$i?.policies.canUseHatabo) return;
-	if (screen.standalone) { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); leaveShellTo(screen.path); return; }
-	if (isCurrent(screen)) bridges.get(screen.app)?.reselect?.();
-	navigate(hatagoesScreenPath(screen));
+	if (screen.standalone) { leavePane(() => { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); leaveShellTo(screen.path); }); return; }
+	if (isCurrent(screen)) { bridges.get(screen.app)?.reselect?.(); navigate(hatagoesScreenPath(screen)); return; }
+	leavePane(() => navigate(hatagoesScreenPath(screen)));
 }
 
-function back() {
+function back() { leavePane(goBack); }
+
+function goBack() {
 	const target = history.value.at(-1);
-	if (!target) { common('home'); return; }
+	if (!target) { goCommon('home'); return; }
 	router.replaceByPath(target);
 }
 
@@ -1303,7 +1323,7 @@ async function openTarget(app: HatagoesApp, path: string) {
 function openSearchResult(item: Endpoints['hata/hatagoes/search']['res']['items'][number]) {
 	searchOpen.value = false;
 	restoreFocusOnSearchClose.value = false;
-	navigate(hatagoesSearchResultUrl(item));
+	leavePane(() => navigate(hatagoesSearchResultUrl(item)));
 }
 
 function changed() { revision.value++; }
@@ -1505,12 +1525,12 @@ async function create(app: HatagoesApp, kind: string) {
 	if (app === 'hatask' && kind === 'meal' && narrowShell.value) return recordMeal();
 	if (app === 'hatask' && (kind === 'mood' || kind === 'meal')) {
 		closeCreate();
-		navigate(hatagoesUrl(`/hatask?tab=${kind}`));
+		leavePane(() => navigate(hatagoesUrl(`/hatask?tab=${kind}`)));
 		return;
 	}
 	if (app === 'hatask' && (kind === 'garden' || kind === 'recipe' || kind === 'cooking')) {
 		closeCreate();
-		navigate(hatagoesUrl(`/hatask?tab=${kind === 'garden' ? 'garden' : 'recipe'}`));
+		leavePane(() => navigate(hatagoesUrl(`/hatask?tab=${kind === 'garden' ? 'garden' : 'recipe'}`)));
 		const item = createKinds.hatask.find(value => value.kind === kind);
 		if (item) { recentCreates.value = [{ app, ...item }, ...recentCreates.value.filter(value => value.app !== app || value.kind !== kind)].slice(0, 3); writeHatagoesDeviceCache(recentKey, recentCreates.value); }
 		return;

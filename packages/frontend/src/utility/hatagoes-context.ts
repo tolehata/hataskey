@@ -104,6 +104,13 @@ export type HataGoesHost = {
 };
 export const HATA_GOES_HOST: InjectionKey<HataGoesHost> = Symbol('HataGoesHost');
 
+/**
+ * 旗鯖fork(2026-12-25): 殻の「もどる」は外側のルーターで画面を置き換え、中の画面の navHook を通らない。未保存の編集がある画面は、ここに足して引き止める。
+ * true を返すと殻は移らない。確認が済んだら、渡された leave を呼んで続きを任せる。
+ */
+export type HataGoesLeaveGuard = (leave: () => void) => boolean;
+export const HATA_GOES_LEAVE_GUARDS: InjectionKey<Set<HataGoesLeaveGuard>> = Symbol('HataGoesLeaveGuards');
+
 /** Popup lifetime belongs to a HataGoes shell, not its currently selected app. */
 export type HataGoesPopupSession = {
 	active: Readonly<Ref<boolean>>;

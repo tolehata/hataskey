@@ -54022,7 +54022,7 @@ export interface Locale extends ILocale {
                  */
                 "account": string;
                 /**
-                 * アカウントの保存上限
+                 * このアカウントの保存上限
                  */
                 "accountSaveLimit": string;
                 /**
@@ -54034,29 +54034,17 @@ export interface Locale extends ILocale {
                  */
                 "addMenu": string;
                 /**
-                 * プロファイルを追加（上限{limit}件）
+                 * プロファイルを追加
                  */
-                "addProfileLimit": ParameterizedString<"limit">;
+                "addProfile": string;
                 /**
-                 * グループをその場で調整
+                 * 「{name}」を追加しました
                  */
-                "adjustGroupHere": string;
-                /**
-                 * その場で調整
-                 */
-                "adjustHere": string;
+                "added": ParameterizedString<"name">;
                 /**
                  * 文字の読みやすさを調整
                  */
                 "adjustTextReadability": string;
-                /**
-                 * 高度な並び替え
-                 */
-                "advancedReorder": string;
-                /**
-                 * 詳細設定
-                 */
-                "advancedSettings": string;
                 /**
                  * 実行するAiScript
                  */
@@ -54070,19 +54058,19 @@ export interface Locale extends ILocale {
                  */
                 "applicationStatus": string;
                 /**
-                 * プレビューと実際のPCサイドメニューへ反映します。
+                 * PCのサイドメニューに反映します。
                  */
                 "appliesToPreviewAndPcSidebar": string;
                 /**
-                 * 設定済みの表示・非表示・並び順を、このプロファイルへ反映します。
+                 * 設定済みの表示・非表示と並び順を反映します。
                  */
                 "applyConfiguredVisibilityOrder": string;
                 /**
-                 * 既存のサイドメニュー設定を反映
+                 * 既存のサイドメニューの設定を反映します
                  */
                 "applyExistingSidebarSettings": string;
                 /**
-                 * 推奨色へ一括変更
+                 * 推奨色に変更
                  */
                 "applyRecommendedColor": string;
                 /**
@@ -54110,15 +54098,11 @@ export interface Locale extends ILocale {
                  */
                 "button": string;
                 /**
-                 * ボタンの形
-                 */
-                "buttonShape": string;
-                /**
                  * ボタンに表示する文字
                  */
                 "buttonText": string;
                 /**
-                 * やめる
+                 * キャンセル
                  */
                 "cancel": string;
                 /**
@@ -54134,7 +54118,7 @@ export interface Locale extends ILocale {
                  */
                 "capsule": string;
                 /**
-                 * 変更する
+                 * 変更
                  */
                 "change": string;
                 /**
@@ -54146,13 +54130,21 @@ export interface Locale extends ILocale {
                  */
                 "chatDetail": string;
                 /**
-                 * 選ぶ
+                 * 選択
                  */
                 "choose": string;
                 /**
-                 * 選び直す
+                 * 選択し直す
                  */
                 "chooseAgain": string;
+                /**
+                 * ボタンを選択
+                 */
+                "chooseButton": string;
+                /**
+                 * ウィジェットを選択
+                 */
+                "chooseWidget": string;
                 /**
                  * 丸型
                  */
@@ -54166,9 +54158,9 @@ export interface Locale extends ILocale {
                  */
                 "close": string;
                 /**
-                 * チュートリアルを閉じる
+                 * HataSideStudioを閉じる
                  */
-                "closeTutorial": string;
+                "closeStudio": string;
                 /**
                  * メニューを縮小
                  */
@@ -54186,23 +54178,15 @@ export interface Locale extends ILocale {
                  */
                 "collapsedMenu": string;
                 /**
-                 * 縮小メニューはボタン専用です。グループとウィジェットを持ち込まず、実表示幅の中に縦一列で収めます。
+                 * 縮小メニューに置けるのはボタンだけです。縦一列に並びます。
                  */
                 "collapsedMenuNotice": string;
                 /**
-                 * 縮小メニューの規則
-                 */
-                "collapsedMenuRules": string;
-                /**
-                 * ボタンのみ・縦一列・アイコン表示に固定します。色、グラデーション、形、順番は縮小側で個別に編集できます。
-                 */
-                "collapsedMenuRulesDescription": string;
-                /**
-                 * ボタン {buttons}個
+                 * ボタン {buttons}
                  */
                 "collapsedPreviewCount": ParameterizedString<"buttons">;
                 /**
-                 * 縮小 → 拡大
+                 * 縮小から拡大へコピー
                  */
                 "collapsedToExpanded": string;
                 /**
@@ -54218,9 +54202,9 @@ export interface Locale extends ILocale {
                  */
                 "columnCount": ParameterizedString<"count">;
                 /**
-                 * コントロールパネルで設定
+                 * 列数
                  */
-                "configureInControlPanel": string;
+                "columns": string;
                 /**
                  * 内容が増えた場合は、途中で切れず自動で伸びます。
                  */
@@ -54230,23 +54214,23 @@ export interface Locale extends ILocale {
                  */
                 "contentHeight": string;
                 /**
-                 * 続ける
+                 * 背景との比率は {ratio}:1 です。
                  */
-                "continue": string;
+                "contrastRatio": ParameterizedString<"ratio">;
                 /**
                  * コントロールパネル
                  */
                 "controlPanel": string;
                 /**
-                 * コピーする
+                 * コピー
                  */
                 "copyAction": string;
                 /**
-                 * ボタンだけを縦一列へコピー
+                 * ボタンだけを縦一列にコピーします
                  */
                 "copyButtonsIntoOneColumn": string;
                 /**
-                 * 縮小側の順を拡大側へコピー
+                 * 縮小メニューの順番をコピーします
                  */
                 "copyCollapsedOrderToExpanded": string;
                 /**
@@ -54258,29 +54242,9 @@ export interface Locale extends ILocale {
                  */
                 "copyToMenu": ParameterizedString<"target">;
                 /**
-                 * ボタンを作成
-                 */
-                "createButton": string;
-                /**
-                 * グループを作成
-                 */
-                "createGroup": string;
-                /**
-                 * ウィジェットを作成
-                 */
-                "createWidget": string;
-                /**
-                 * 今のサイズ
+                 * 標準
                  */
                 "currentSize": string;
-                /**
-                 * 現在のサイズ
-                 */
-                "currentSizeLabel": string;
-                /**
-                 * 任意色
-                 */
-                "customColor": string;
                 /**
                  * 破線
                  */
@@ -54294,13 +54258,17 @@ export interface Locale extends ILocale {
                  */
                 "delete": string;
                 /**
-                 * 削除する
+                 * 削除
                  */
                 "deleteAction": string;
                 /**
-                 * 中の項目{count}個もまとめて削除します。
+                 * 中の項目 {count} 件もまとめて削除します
                  */
                 "deleteChildrenTogether": ParameterizedString<"count">;
+                /**
+                 * {item}を削除
+                 */
+                "deleteItem": ParameterizedString<"item">;
                 /**
                  * {name}を削除しますか？
                  */
@@ -54313,6 +54281,10 @@ export interface Locale extends ILocale {
                  * 「{name}」を削除します。保存するまでは確定しません。
                  */
                 "deleteProfileDescription": ParameterizedString<"name">;
+                /**
+                 * まとめて削除
+                 */
+                "deleteSeveral": string;
                 /**
                  * 直接開くアンテナ
                  */
@@ -54354,49 +54326,25 @@ export interface Locale extends ILocale {
                  */
                 "displayMode": string;
                 /**
+                 * 完了
+                 */
+                "done": string;
+                /**
                  * 二重線
                  */
                 "double": string;
-                /**
-                 * ドラッグ中の簡易タイムライン
-                 */
-                "dragTimelineAria": string;
-                /**
-                 * 右の簡易タイムラインへ移動できます
-                 */
-                "dragTimelineHint": string;
-                /**
-                 * 入れたい位置にドロップ
-                 */
-                "dropAtDesiredPosition": string;
                 /**
                  * ここへボタン・ウィジェットをドラッグ
                  */
                 "dropButtonOrWidgetHere": string;
                 /**
-                 * ここへドロップ
+                 * ここへドロップして削除
                  */
-                "dropHere": string;
-                /**
-                 * グループを編集
-                 */
-                "editGroup": string;
-                /**
-                 * その場で編集
-                 */
-                "editHere": string;
-                /**
-                 * プレビューからボタンやウィジェットをドラッグして追加できます。
-                 */
-                "emptyGroupHint": string;
+                "dropHereToDelete": string;
                 /**
                  * 均等
                  */
                 "even": string;
-                /**
-                 * 既存設定
-                 */
-                "existingSettings": string;
                 /**
                  * メニューを広げる
                  */
@@ -54410,11 +54358,11 @@ export interface Locale extends ILocale {
                  */
                 "expandedMenu": string;
                 /**
-                 * ボタン{buttons}・グループ{groups}・ウィジェット{widgets}
+                 * ボタン {buttons}・グループ {groups}・ウィジェット {widgets}
                  */
                 "expandedPreviewCount": ParameterizedString<"buttons" | "groups" | "widgets">;
                 /**
-                 * 拡大 → 縮小
+                 * 拡大から縮小へコピー
                  */
                 "expandedToCollapsed": string;
                 /**
@@ -54422,11 +54370,7 @@ export interface Locale extends ILocale {
                  */
                 "exportImportSettings": string;
                 /**
-                 * 機能
-                 */
-                "feature": string;
-                /**
-                 * 編集完了
+                 * 削除を完了
                  */
                 "finishEditing": string;
                 /**
@@ -54438,7 +54382,11 @@ export interface Locale extends ILocale {
                  */
                 "fontSize": string;
                 /**
-                 * 田の字グリッド
+                 * 管理者向け
+                 */
+                "forAdmins": string;
+                /**
+                 * グリッド
                  */
                 "grid": string;
                 /**
@@ -54450,25 +54398,33 @@ export interface Locale extends ILocale {
                  */
                 "groupName": string;
                 /**
-                 * グループ「{name}」
-                 */
-                "groupNamed": ParameterizedString<"name">;
-                /**
-                 * グループ「{name}」
-                 */
-                "groupQuoted": ParameterizedString<"name">;
-                /**
                  * グループの表面
                  */
                 "groupSurface": string;
                 /**
-                 * グループ内の文字色をまとめて変更しました
+                 * グループ内の文字色
                  */
-                "groupTextColorChanged": string;
+                "groupTextColor": string;
                 /**
                  * グループを統合しました
                  */
                 "groupsMerged": string;
+                /**
+                 * あとで見る
+                 */
+                "guideLater": string;
+                /**
+                 * 移動
+                 */
+                "guideMove": string;
+                /**
+                 * HataSideStudioの使い方
+                 */
+                "guideTitle": string;
+                /**
+                 * はじめに
+                 */
+                "guideWelcome": string;
                 /**
                  * 学習状況・読書・本日の記録
                  */
@@ -54498,21 +54454,13 @@ export interface Locale extends ILocale {
                  */
                 "importCurrentOrder": string;
                 /**
-                 * 最後に入れる
+                 * ここに入れる
                  */
-                "insertAtEnd": string;
+                "insertHere": string;
                 /**
-                 * 先頭に入れる
+                 * 項目
                  */
-                "insertAtStart": string;
-                /**
-                 * この間に入れる
-                 */
-                "insertInGap": string;
-                /**
-                 * グループ「{name}」の中
-                 */
-                "insideGroup": ParameterizedString<"name">;
+                "item": string;
                 /**
                  * {count}件
                  */
@@ -54521,10 +54469,6 @@ export interface Locale extends ILocale {
                  * 「{name}」
                  */
                 "itemQuoted": ParameterizedString<"name">;
-                /**
-                 * グループ内の項目
-                 */
-                "itemsInGroup": string;
                 /**
                  * 大
                  */
@@ -54542,13 +54486,9 @@ export interface Locale extends ILocale {
                  */
                 "layout": string;
                 /**
-                 * ベースロールと個別ロールの両方で上限を設定できます。
+                 * 上限はロールごとに設定できます。
                  */
                 "limitConfigurableInRoles": string;
-                /**
-                 * 上限
-                 */
-                "limits": string;
                 /**
                  * 配置先
                  */
@@ -54570,13 +54510,9 @@ export interface Locale extends ILocale {
                  */
                 "merge": string;
                 /**
-                 * 統合する
+                 * 統合
                  */
                 "mergeAction": string;
-                /**
-                 * 「{name}」を重ねたグループへまとめます。元の囲いは削除されます。
-                 */
-                "mergeDraggedGroupDescription": ParameterizedString<"name">;
                 /**
                  * グループを統合
                  */
@@ -54590,10 +54526,6 @@ export interface Locale extends ILocale {
                  */
                 "mergeSelectedGroupDescription": string;
                 /**
-                 * 背景との比率は最小 {ratio}:1。グループ内の文字色をまとめて変更できます。
-                 */
-                "minimumContrast": ParameterizedString<"ratio">;
-                /**
                  * 最低高
                  */
                 "minimumHeight": string;
@@ -54602,17 +54534,13 @@ export interface Locale extends ILocale {
                  */
                 "more": string;
                 /**
-                 * 動き
+                 * 下へ移動
                  */
-                "motion": string;
+                "moveDown": string;
                 /**
                  * グループを移動
                  */
                 "moveGroup": string;
-                /**
-                 * ここへ移動して削除
-                 */
-                "moveHereToDelete": string;
                 /**
                  * 項目を移動
                  */
@@ -54626,9 +54554,9 @@ export interface Locale extends ILocale {
                  */
                 "moveItemUp": ParameterizedString<"item">;
                 /**
-                 * 矢印で1段ずつ移動
+                 * 上へ移動
                  */
-                "moveOneStepWithArrows": string;
+                "moveUp": string;
                 /**
                  * ウィジェットを移動
                  */
@@ -54654,7 +54582,7 @@ export interface Locale extends ILocale {
                  */
                 "noNewNotifications": string;
                 /**
-                 * 選べる項目がありません
+                 * 選択できる項目がありません
                  */
                 "noSelectableItems": string;
                 /**
@@ -54666,19 +54594,11 @@ export interface Locale extends ILocale {
                  */
                 "normalMenu": string;
                 /**
-                 * 通常メニューの列数
-                 */
-                "normalMenuColumns": string;
-                /**
                  * 通常表示
                  */
                 "normalView": string;
                 /**
-                 * プロファイル {number}
-                 */
-                "numberedProfile": ParameterizedString<"number">;
-                /**
-                 * 保存するまでは確定しません。
+                 * 保存するまでは確定しません
                  */
                 "notFinalUntilSaved": string;
                 /**
@@ -54690,31 +54610,27 @@ export interface Locale extends ILocale {
                  */
                 "noteButtonCustomization": string;
                 /**
-                 * サイドメニュー下部のノートボタンへ、アイコン・色・グラデーションを設定します。
-                 */
-                "noteButtonCustomizationDescription": string;
-                /**
                  * ノートボタンのアイコン
                  */
                 "noteButtonIcon": string;
+                /**
+                 * プロファイル {number}
+                 */
+                "numberedProfile": ParameterizedString<"number">;
                 /**
                  * 1列
                  */
                 "oneColumn": string;
                 /**
-                 * このサイズでは最低高だけを調整できます。
-                 */
-                "onlyMinimumHeightAdjustable": string;
-                /**
                  * 開く
                  */
                 "open": string;
                 /**
-                 * 指定しない場合は最後に開いた項目を表示します。
+                 * 指定しない場合は、最後に開いた項目を表示します。
                  */
                 "opensLastItemWhenUnspecified": string;
                 /**
-                 * 指定した項目をこのボタンから直接開きます。
+                 * このボタンから、指定した項目を直接開きます。
                  */
                 "opensSpecifiedItem": string;
                 /**
@@ -54722,21 +54638,17 @@ export interface Locale extends ILocale {
                  */
                 "order": string;
                 /**
+                 * その他
+                 */
+                "otherActions": string;
+                /**
                  * グループ外
                  */
                 "outsideGroup": string;
                 /**
-                 * グループ外・グループ順
-                 */
-                "outsideGroupsAndGroupOrder": string;
-                /**
                  * 全体
                  */
                 "overall": string;
-                /**
-                 * 全体レイアウト
-                 */
-                "overallLayout": string;
                 /**
                  * パララックススクロール（ベータ）
                  */
@@ -54758,9 +54670,9 @@ export interface Locale extends ILocale {
                  */
                 "preview": string;
                 /**
-                 * プレビューと実際のサイドメニューが同時に切り替わります。
+                 * プロファイル
                  */
-                "previewAndSidebarChangeTogether": string;
+                "profile": string;
                 /**
                  * プロファイル上限
                  */
@@ -54770,7 +54682,7 @@ export interface Locale extends ILocale {
                  */
                 "profileLimitDescription": ParameterizedString<"limit">;
                 /**
-                 * プロファイル数はロールで制限され、端末ごとに保存されます。
+                 * 上限はロールごとに異なります。プロファイルは端末ごとに保存されます。
                  */
                 "profileLimitPerDevice": string;
                 /**
@@ -54785,6 +54697,10 @@ export interface Locale extends ILocale {
                  * 端末内で区別しやすい名前を付けます。
                  */
                 "profileNameDescription": string;
+                /**
+                 * {count} / {limit}件
+                 */
+                "profileUsage": ParameterizedString<"count" | "limit">;
                 /**
                  * リアルタイム
                  */
@@ -54806,9 +54722,17 @@ export interface Locale extends ILocale {
                  */
                 "removeActiveProfile": string;
                 /**
+                 * 「{name}」を削除しました
+                 */
+                "removed": ParameterizedString<"name">;
+                /**
                  * アクティブなプロファイル名を変更
                  */
                 "renameActiveProfile": string;
+                /**
+                 * 名前を変更
+                 */
+                "renameProfile": string;
                 /**
                  * {target}の現在の並びを置き換えます。
                  */
@@ -54821,6 +54745,10 @@ export interface Locale extends ILocale {
                  * このプロファイルを初期化しますか？
                  */
                 "resetProfileQuestion": string;
+                /**
+                 * 元に戻す
+                 */
+                "restore": string;
                 /**
                  * デフォルトに戻す
                  */
@@ -54862,7 +54790,7 @@ export interface Locale extends ILocale {
                  */
                 "saved": string;
                 /**
-                 * このスタジオの設定はこの端末にだけ保存され、サーバーや連合には送られません。
+                 * スタジオの設定は、この端末にだけ保存されます。サーバーや連合には送信されません。
                  */
                 "savedOnlyOnDevice": string;
                 /**
@@ -54898,7 +54826,7 @@ export interface Locale extends ILocale {
                  */
                 "secondColor": string;
                 /**
-                 * このボタンから直接開く項目を選びます。
+                 * このボタンから直接開く項目を選択してください
                  */
                 "selectDirectTargetDescription": string;
                 /**
@@ -54906,17 +54834,9 @@ export interface Locale extends ILocale {
                  */
                 "selectItemFromPreview": string;
                 /**
-                 * ボタン、ウィジェット、グループを選ぶと詳細設定を表示します。
+                 * ボタン、グループ、ウィジェットの色や形、大きさを調整できます。ドラッグすると移動できます。
                  */
                 "selectItemOpensSettings": string;
-                /**
-                 * 統合先を選択
-                 */
-                "selectMergeTarget": string;
-                /**
-                 * プレビュー内の項目を選ぶと、ここで細かく調整できます。
-                 */
-                "selectPreviewItemHint": string;
                 /**
                  * サーバーメニュー
                  */
@@ -54930,6 +54850,10 @@ export interface Locale extends ILocale {
                  */
                 "shape": string;
                 /**
+                 * 形と大きさ
+                 */
+                "shapeAndSize": string;
+                /**
                  * 補助ラベルを表示
                  */
                 "showAuxiliaryLabel": string;
@@ -54938,17 +54862,13 @@ export interface Locale extends ILocale {
                  */
                 "showBorder": string;
                 /**
-                 * 枠線を表示する
+                 * 枠線を表示
                  */
                 "showBorderAction": string;
                 /**
                  * 先に枠線を表示しますか？
                  */
                 "showBorderFirstQuestion": string;
-                /**
-                 * グループ名を表示
-                 */
-                "showGroupName": string;
                 /**
                  * グループ左上に名前を表示
                  */
@@ -54957,10 +54877,6 @@ export interface Locale extends ILocale {
                  * 見出しを表示
                  */
                 "showHeading": string;
-                /**
-                 * ラベルを表示
-                 */
-                "showLabel": string;
                 /**
                  * ミリ秒を表示
                  */
@@ -54973,10 +54889,6 @@ export interface Locale extends ILocale {
                  * アイコン下に文字を表示
                  */
                 "showTextUnderIcon": string;
-                /**
-                 * チュートリアルを表示
-                 */
-                "showTutorial": string;
                 /**
                  * サイドメニュープレビュー
                  */
@@ -54993,10 +54905,6 @@ export interface Locale extends ILocale {
                  * {size}サイズの設定
                  */
                 "sizeSpecificSettings": ParameterizedString<"size">;
-                /**
-                 * スキップ
-                 */
-                "skip": string;
                 /**
                  * 終わりをゆっくり
                  */
@@ -55022,17 +54930,9 @@ export interface Locale extends ILocale {
                  */
                 "start": string;
                 /**
-                 * ステップ
-                 */
-                "step": string;
-                /**
                  * HataSideStudioの準備ができました
                  */
                 "studioReady": string;
-                /**
-                 * スタジオ設定
-                 */
-                "studioSettings": string;
                 /**
                  * HataSideStudio設定
                  */
@@ -55042,9 +54942,17 @@ export interface Locale extends ILocale {
                  */
                 "summaryUntilDedicatedWidget": string;
                 /**
+                 * プロファイルを切り替え
+                 */
+                "switchProfile": string;
+                /**
                  * 文字
                  */
                 "text": string;
+                /**
+                 * 文字の読みやすさ
+                 */
+                "textReadability": string;
                 /**
                  * ここは
                  */
@@ -55062,19 +54970,19 @@ export interface Locale extends ILocale {
                  */
                 "todayStudy": string;
                 /**
-                 * HataSideStudioチュートリアル
-                 */
-                "tutorialAria": string;
-                /**
-                 * 項目をドラッグして並び替えます。ドラッグ中は簡易タイムラインも使えます。
+                 * プレビューの項目やグループを、そのままドラッグして動かせます
                  */
                 "tutorialArrangeBody": string;
                 /**
-                 * ドラッグで整理
+                 * つかんで並び替え
                  */
                 "tutorialArrangeTitle": string;
                 /**
-                 * プレビュー左のボタンから、ウィジェット、グループ、通常ボタンを追加できます。
+                 * プレビューの項目やグループを長押しして、そのまま動かせます
+                 */
+                "tutorialArrangeTouchBody": string;
+                /**
+                 * 「追加」から、ボタン、グループ、ウィジェットを配置できます
                  */
                 "tutorialCreateBody": string;
                 /**
@@ -55082,15 +54990,15 @@ export interface Locale extends ILocale {
                  */
                 "tutorialCreateTitle": string;
                 /**
-                 * 項目を選ぶと右のインスペクターが開き、色や形、大きさを細かく調整できます。
+                 * 項目を選択すると、形や大きさ、色を細かく調整できます
                  */
                 "tutorialCustomizeBody": string;
                 /**
-                 * 詳細を調整
+                 * 色や形を調整
                  */
                 "tutorialCustomizeTitle": string;
                 /**
-                 * 仕上がったら保存します。設定はこの端末にだけ保存されます。
+                 * 設定はこの端末にだけ保存されます
                  */
                 "tutorialSaveBody": string;
                 /**
@@ -55098,11 +55006,7 @@ export interface Locale extends ILocale {
                  */
                 "tutorialSaveTitle": string;
                 /**
-                 * チュートリアルをスキップしました
-                 */
-                "tutorialSkipped": string;
-                /**
-                 * サイドメニューを直感的に組み立て、端末ごとに保存できます。
+                 * サイドメニューを自由に組み立てて、端末ごとに保存できます
                  */
                 "tutorialWelcomeBody": string;
                 /**
@@ -55126,21 +55030,13 @@ export interface Locale extends ILocale {
                  */
                 "unreadCount": ParameterizedString<"count">;
                 /**
-                 * 未保存
-                 */
-                "unsaved": string;
-                /**
-                 * 保存していない変更があります。
+                 * 保存していない変更があります
                  */
                 "unsavedChanges": string;
                 /**
                  * 強調色を使う
                  */
                 "useAccentColor": string;
-                /**
-                 * メニュー全体
-                 */
-                "wholeMenu": string;
                 /**
                  * ワイド
                  */
@@ -68734,7 +68630,7 @@ export interface Locale extends ILocale {
         };
         "_sideStudio": {
             /**
-             * 機能をさがす
+             * 機能を検索
              */
             "findFeature": string;
             /**

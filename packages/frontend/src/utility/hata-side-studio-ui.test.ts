@@ -3,19 +3,24 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 const read = (path: string) => readFileSync(`${process.cwd()}/src/${path}`, 'utf8');
+/** 編集画面の全部。ページは枠だけで、中身は components/hata-side-studio に分かれている */
+const readStudio = () => [
+	read('pages/hata-side-studio.vue'),
+	...readdirSync(`${process.cwd()}/src/components/hata-side-studio`).sort().map(name => read(`components/hata-side-studio/${name}`)),
+].join('\n');
 
 describe('HataSideStudio UI integration', () => {
 	test('ノートボタンの肉球アイコン・色・グラデーションをプレビューと実サイドメニューへ反映する', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
-		expect(studio).toContain("activeProfile.postButton.icon = 'paw'");
-		expect(studio).toContain('class="ti ti-paw"');
-		expect(studio).toContain('<GradientEditor v-if="!isUiS" :modelValue="activeProfile.postButton"/>');
-		expect(studio).toContain(':style="postButtonStyle(activeProfile.postButton)"');
+		expect(studio).toContain('v-model="postButton.icon"');
+		expect(studio).toContain("icon: 'ti ti-paw'");
+		expect(studio).toContain('<StudioColors v-if="!studio.isUiS" :item="postButton"');
+		expect(studio).toContain(':style="studio.postButtonStyle(profile.postButton)"');
 		expect(simple.match(/:style="studioPostButtonStyle"/g)).toHaveLength(2);
 		expect(simple.match(/:style="studioPostButtonStyle"[^>]*>\s*<i :class="composeIcon"/g)).toHaveLength(2);
 		expect(simple).toContain("studioProfile.value.postButton.icon === 'paw' ? 'ti ti-paw' : 'ti ti-pencil'");
@@ -37,7 +42,7 @@ describe('HataSideStudio UI integration', () => {
 
 	test('縮小サイドバーは専用ボタン配列だけを描画し、縦一列を固定する', () => {
 		const simple = read('ui/simple.vue');
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		expect(simple).toContain('v-for="item in studioCollapsedButtons"');
 		expect(simple).toContain('内幅48pxへ左右2pxずつ余白を残し');
 		expect(simple).toContain('flex-direction:column');
@@ -76,79 +81,64 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('外部通知とそれを含むグループは、確認ダイアログより前に削除を拒否する', () => {
-		const studio = read('pages/hata-side-studio.vue');
-		const requestRemove = studio.slice(studio.indexOf('async function requestRemoveNode'), studio.indexOf('function activateProfile'));
+		const studio = readStudio();
+		const requestRemove = studio.slice(studio.indexOf('async function requestRemoveNode'), studio.indexOf('const usedMenuIds'));
 		expect(studio).toContain('hataSideStudioNodeContainsRequiredMenu');
 		expect(requestRemove).toContain('if (hataSideStudioNodeContainsRequiredMenu(node))');
 		expect(requestRemove).toContain("os.toast(i18n.ts._hata._sidebarEditor.alwaysVisible, 'ti ti-lock')");
-		expect(requestRemove.indexOf('hataSideStudioNodeContainsRequiredMenu(node)')).toBeLessThan(requestRemove.indexOf('askStudioConfirm'));
-		expect(requestRemove.indexOf('return;')).toBeLessThan(requestRemove.indexOf('askStudioConfirm'));
+		expect(requestRemove.indexOf('hataSideStudioNodeContainsRequiredMenu(node)')).toBeLessThan(requestRemove.indexOf('askConfirm'));
+		expect(requestRemove.indexOf('return;')).toBeLessThan(requestRemove.indexOf('askConfirm'));
 	});
 
-	test('編集画面は拡大と縮小の相互コピー、PC二ペイン、削除モードを備える', () => {
-		const studio = read('pages/hata-side-studio.vue');
+	test('編集画面は拡大と縮小の相互コピー、PC 3 列、削除モードを備える', () => {
+		const studio = readStudio();
 		expect(studio).toContain('copyLayout(\'expandedToCollapsed\')');
 		expect(studio).toContain('copyLayout(\'collapsedToExpanded\')');
-		expect(studio).toContain('grid-template-columns:minmax(390px,1fr) minmax(430px,1fr)');
+		expect(studio).toContain('grid-template-columns: 300px minmax(0, 1fr) 372px');
 		expect(studio).toContain('deleteMode = !deleteMode');
 		expect(studio).toContain('copy.saveChangesQuestion');
-		expect(studio).toContain('src:url(\'/client-assets/Righteous-Regular.woff2\')');
-		expect(studio).toContain('font-family:\'Righteous\'');
+		expect(studio).toContain('src: url(\'/client-assets/Righteous-Regular.woff2\')');
+		expect(studio).toContain('font-family: \'Righteous\'');
 		expect(studio).toContain('instance.iconUrl');
 		expect(studio).toContain('$i?.avatarUrl');
 		expect(studio).toContain('copy.importCurrentOrder');
-		expect(studio).toContain('buttonPickerOpen');
-		expect(studio).toContain('quickEditorOpen');
+		expect(studio).toContain('<StudioPicker v-if="pick"');
+		expect(studio).toContain('<StudioItemPanel');
 	});
 
-	test('その場で調整はグラデーション、詳細設定、グループ編集を実際の操作へ接続する', () => {
-		const studio = read('pages/hata-side-studio.vue');
-		expect(studio).toContain('<GradientEditor v-if="!isUiS" :modelValue="selected"/>');
-		expect(studio).toContain('const GradientEditor = defineComponent');
-		expect(studio).toContain("h(GradientEditor, { modelValue: props.modelValue })");
-		expect(studio).toContain("h('span', copy.secondColor)");
-		expect(studio).toContain("h('span', copy.colorTransition)");
-		expect(studio).toContain('style: { background: gradientCss(value) }');
-		expect(studio).toContain('openSelectedInspector');
-		expect(studio).toContain('inspectorPaneEl.value?.scrollIntoView');
-		expect(studio).toContain('@click.stop="openQuickEditor(node.id)"');
-		expect(studio).toContain('copy.adjustGroupHere');
+	test('項目の設定はグラデーション、グループ編集を実際の操作へ接続する', () => {
+		const studio = readStudio();
+		expect(studio).toContain('v-model="gradient.gradientEnabled"');
+		expect(studio).toContain('copy.secondColor');
+		expect(studio).toContain('copy.colorTransition');
+		expect(studio).toContain(':style="{ background: gradientCss(gradient) }"');
+		expect(studio).toContain('@update:modelValue="setLayout(node, $event)"');
 		expect(studio).toContain('copy.grid');
+		expect(studio).toContain('copy.mergeIntoAnotherGroup');
 	});
 
-	test('グループへのドラッグ、高度な並び替え、機能ラベルを省略しない', () => {
-		const studio = read('pages/hata-side-studio.vue');
-		expect(studio).toContain(':group="groupChildDragGroup"');
+	test('グループへのドラッグ、並び順の一覧、機能ラベルを省略しない', () => {
+		const studio = readStudio();
 		expect(studio).toContain('copy.dropButtonOrWidgetHere');
-		expect(studio).toContain('copy.advancedReorder');
-		expect(studio).toContain('moveReorderItem');
-		expect(studio).toContain('copy.createWidget');
-		expect(studio).toContain('copy.createGroup');
-		expect(studio).toContain('copy.createButton');
-		expect(studio).toContain(':data-container="section.id"');
-		expect(studio).toContain('.reorderSection:not([data-container="root"])');
-		expect(studio).toContain('.dragTimelineSection:not([data-container="root"])');
-		expect(studio).toContain('notifyDragConstraint();');
-		expect(studio).toContain(':data-disabled="!canUseTimelineContainer(section.id) ? \'true\' : undefined"');
-		expect(studio).toContain('.dragTimelineGap[data-disabled="true"]');
+		expect(studio).toContain('studio.stepNode(entry.node.id, -1)');
+		expect(studio).toContain("drag.grab($event, entry.node.id, 'list')");
+		expect(studio).toContain(':data-studio-gap="entry.containerId"');
+		expect(studio).toContain(':data-off="!drag.canDropInto(entry.containerId) || undefined"');
+		expect(studio).toContain('onBlocked: warnLarge');
+		for (const label of ['copy.widget', 'copy.group', 'copy.button']) expect(studio).toContain(`label: ${label} }`);
 	});
 
-	test('モバイルのドラッグは座標から簡易タイムラインを判定し、上部操作を機能ごと整列する', () => {
-		const studio = read('pages/hata-side-studio.vue');
-		expect(studio).toContain('data-timeline-drop');
-		expect(studio).toContain('window.document.elementsFromPoint(dragPointer.value.x, dragPointer.value.y)');
-		expect(studio).toContain('updateDragDropTargetFromPoint();');
-		expect(studio).toContain("const target = pointTarget('[data-timeline-drop]');");
-		expect(studio).not.toContain('pointTarget<never>');
-		expect(studio).toContain('const width = Math.min(compact ? 300 : 224, window.innerWidth - 24);');
-		expect(studio).toContain('.profileBar { width:100%;padding:4px;box-sizing:border-box;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;');
-		expect(studio).toContain('.headerControlGroup { margin-left:auto;flex:0 0 auto; }');
-		expect(studio).toContain('.sideTools[data-side="right"] { top:91px;right:auto;left:8px;display:flex;justify-content:flex-start; }');
-		expect(studio).toContain('.dragTimelineGap { min-height:38px;');
+	test('指のドラッグは座標から入れ先を判定し、長押しの前はスクロールに任せる', () => {
+		const studio = readStudio();
+		expect(studio).toContain('window.document.elementFromPoint(point.x, point.y)');
+		expect(studio).toContain("addEventListener('touchmove', blockScroll, { passive: false })");
+		expect(studio).toContain('distance > TOUCH_SLIP');
+		expect(studio).toContain('window.setTimeout(() => {\n				void begin();');
+		expect(studio).toContain('class="hst-trash hst-dropbar" data-studio-trash');
 	});
 
 	test('丸型を固定寸法へ収め、錠剤型を左右対称にする', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		expect(studio).toContain('.previewButton[data-shape="circle"] { width:44px');
 		expect(studio).toContain('.previewButton[data-shape="pill"] { width:calc(100% - 8px);margin-inline:4px');
@@ -159,7 +149,7 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('枠線の四隅を選択枠や回転で切らず、回転時だけ必要な上下幅を予約する', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		expect(studio).toContain("'--hss-rotation-space': `${rotationSpace}px`");
 		expect(studio).toContain('margin-block:var(--hss-rotation-space,0)');
 		expect(studio).toContain('background-clip:padding-box');
@@ -168,69 +158,65 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('全native widgetを実コンポーネントで描画し、サイズ別設定を編集できる', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		expect(studio).toContain('HATA_SIDE_WIDGET_REGISTRY');
 		expect(studio).toContain('resolveDynamicComponent(`widget-${nativeKind}`)');
-		expect(studio).toContain('widgetSizeSettingEntries');
+		expect(studio).toContain('node.sizeSettings[size.value].data');
 		expect(studio).toContain('copy.widgetContent');
 		expect(simple).toContain('studioWidgetComponent');
 		expect(simple).toContain(':widget="studioWidgetModel(');
 	});
 
-	test('低コントラストのグループへ端末内判定のポップオーバーと一括文字色変更を出す', () => {
-		const studio = read('pages/hata-side-studio.vue');
+	test('低コントラストのグループへ端末内判定の印と一括文字色変更を出す', () => {
+		const studio = readStudio();
 		expect(studio).toContain('inspectHataSideContrast');
 		expect(studio).toContain('copy.lowContrastColors');
 		expect(studio).toContain('applyGroupTextColor');
 		expect(studio).toContain('for (const child of group.children) child.foreground = color');
 	});
 
-	test('確認・チュートリアルは小窓で表示し、終了は設定へreplaceする', () => {
-		const studio = read('pages/hata-side-studio.vue');
+	test('確認・使い方はTeleportの窓で表示し、終了は設定へreplaceする', () => {
+		const studio = readStudio();
 		expect(studio).toContain('<Teleport to="body">');
-		expect(studio).toContain('studioDialogWindow');
-		expect(studio).toContain('tutorialWindow');
-		expect(studio).toContain('z-index:3500000');
-		expect(studio).toContain('.creationPicker,.quickEditor,.reorderWindow,.dragTimeline,.studioDialogWindow,.windowLayer,.tutorialWindow { pointer-events:auto; }');
-		expect(studio).toContain('transform:translate(-50%,-50%)');
-		expect(studio).toContain('.header.tutorialFocus,.sidebarPreview.tutorialFocus { position:relative; }');
+		expect(studio.match(/<Teleport to="body">/g)).toHaveLength(1);
+		expect(studio).toContain('<StudioGuide v-if="tutorialOpen"');
+		expect(studio).toContain('<StudioWindow v-if="leaveConfirmOpen"');
+		expect(studio).toContain('<StudioWindow v-if="dialog"');
+		expect(studio).toContain('z-index: 3500000');
 		expect(studio).toContain("claimAchievement('hataSideStudioPioneer')");
 		expect(studio).toContain("studioRouter.replace('/settings/hata-custom')");
 		expect(studio).not.toContain('modalBackdrop');
 	});
 
 	test('Hataskey UIデッキで内側の戻るボタンを隠し、Studioの窓と保存操作を前面で保つ', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		expect(studio).toContain("miLocalStorage.getItem('ui') === 'simple' && prefer.r['simpleUi.deckMode'].value === true");
 		expect(studio).toContain('v-if="!isHatasabaDeckUi"');
-		expect(studio).toContain('ref="studioDialogControl"');
-		expect(studio).toContain('studioDialogControl.value?.focus');
+		expect(studio).toContain("querySelector<HTMLElement>('input, select')");
 		expect(studio).toContain('{{ hasChanges ? copy.save : copy.saved }}');
 		expect(studio).not.toContain(':disabled="!hasChanges"');
 		expect(studio).toContain('cloneHataSideStudioStore(hataSideStudioStore.value)');
 	});
 
 	test('ホバー操作、列崩れ防止、ドラッグ先削除、ワイド幅を実装する', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		expect(studio).toContain('canSetNodeSize');
 		expect(studio).toContain('canSetRootColumns');
 		expect(studio).toContain('canSetGroupColumns');
-		expect(studio).toContain('canUseTimelineContainer');
-		expect(studio).toContain('dragTimelineDelete');
-		expect(studio).toContain('dragTimelineGap');
-		expect(studio).toContain('copy.insertInGap');
-		expect(studio).toContain('sidebarPreviewEl.value?.getBoundingClientRect()');
+		expect(studio).toContain('canPlaceHataSideNode');
+		expect(studio).toContain('data-studio-trash');
+		expect(studio).toContain('copy.insertHere');
 		expect(studio).toContain('opacity:0;visibility:hidden;pointer-events:none');
 		expect(studio).toContain('[data-node-id]:hover > .dragHandle');
-		expect(studio).toContain("activeProfile.expanded.width === 'wide'");
+		expect(studio).toContain("profile.expanded.width === 'wide'");
 		expect(simple).toContain("studioProfile.expanded.width === 'wide'");
 		expect(simple).toContain('.sidebarWide');
 	});
 
 	test('ウィジェット補正をHataSideStudio内だけへ閉じ、専用の花・地震表示を使う', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		const flowers = read('components/HataSideStudioFlowers.vue');
 		const earthquake = read('components/HataSideStudioEarthquake.vue');
@@ -252,7 +238,7 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('投稿フォームの下部ツール列は独立した横スクロール幅を持つ', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		for (const source of [studio, simple]) {
 			expect(source).toContain('.mkw-post-form footer > div');
@@ -264,7 +250,7 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('モバイルもStudioプロファイルを描画し、Hataskとサーバーメニューに起動導線を持つ', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		const hatask = read('pages/hatask.vue');
 		expect(simple).toContain('$style.hssMobileRoot');
@@ -279,13 +265,13 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('縮小プレビューのモード切替はChromeでも中央に収まる固定寸法を使う', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		expect(studio).toContain('.sidebarPreviewCollapsed .modeToggle { width:44px;margin-inline:auto;');
 		expect(studio).toContain('.modeToggle button { display:grid;place-items:center;width:100%;min-width:0;');
 	});
 
 	test('小ウィジェットを切り抜かず内容高へ伸ばし、複数行型はサイズ別の完結件数に絞る', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		expect(simple).toContain('onStudioWidgetWheel(child.kind, $event)');
 		expect(simple).toContain("if (kind !== 'postForm') return;");
@@ -308,13 +294,13 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('フロント画面へTabler Iconsのライセンス文を表示しない', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		expect(studio).not.toContain('Tabler Iconsは');
 		expect(studio).not.toContain('$style.license');
 	});
 
 	test('もっと内の項目をStudioへ移し、保存中だけランチパッドから除外する', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const launchPad = read('components/MkLaunchPad.vue');
 		expect(studio).toContain('navbarItemDef');
 		expect(studio).toContain('createHataSideStudioSourceCatalog');
@@ -325,22 +311,21 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('合意済みモックの主要操作と実データプレビューを省略しない', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		const simple = read('ui/simple.vue');
 		const hatask = read('pages/hatask.vue');
 		const routes = read('router.definition.ts');
-		expect(studio).toContain('copy.createWidget');
-		expect(studio).toContain('copy.createGroup');
-		expect(studio).toContain('copy.createButton');
+		expect(studio).toContain('studio.addButton(id)');
+		expect(studio).toContain('studio.addWidget(id');
+		expect(studio).toContain('studio.addGroup()');
 		expect(studio).toContain('copy.copyOrder');
-		expect(studio).toContain('togglePreviewWidth');
+		expect(studio).toContain("studio.setEditMode(expanded ? 'collapsed' : 'expanded')");
 		expect(studio).toContain('instance.name');
 		expect(studio).toContain('instance.iconUrl');
 		expect(studio).toContain('$i?.name');
 		expect(studio).toContain('$i?.avatarUrl');
-		expect(studio).toContain('resetConfirmOpen');
+		expect(studio).toContain('copy.resetProfileQuestion');
 		expect(studio).toContain('leaveConfirmOpen');
-		expect(studio).toContain('dragHintVisible');
 		expect(studio).not.toContain('この構成を試す');
 		expect(simple).toContain("api('i/notifications', { limit: 1, markAsRead: false })");
 		expect(simple).toContain("api('chat/history', { room: false })");
@@ -352,7 +337,7 @@ describe('HataSideStudio UI integration', () => {
 	});
 
 	test('公開テーマの送受信処理は検証前の段階では実装しない', () => {
-		const studio = read('pages/hata-side-studio.vue');
+		const studio = readStudio();
 		expect(studio).not.toContain('publishTheme');
 		expect(studio).not.toContain('misskeyApi(\'hata/side-studio');
 	});

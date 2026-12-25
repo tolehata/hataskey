@@ -44,7 +44,7 @@ export const HATA_SIDE_STUDIO_CHANGE_EVENT = 'hata-side-studio:change';
 export const HATA_SIDE_STUDIO_BROADCAST_CHANNEL = 'hata-side-studio';
 
 export const HATA_SIDE_STUDIO_FIXED_IDS = new Set(['more', 'settings', 'realtime', 'admin']);
-export const HATA_SIDE_STUDIO_DEAD_IDS = new Set(['whatsNew', 'portal']);
+export const HATA_SIDE_STUDIO_DEAD_IDS = new Set(['whatsNew', 'portal', 'groups']);
 export const HATA_SIDE_STUDIO_REQUIRED_MENU_IDS = new Set(['externalNotifications']);
 export const HATA_SIDE_STUDIO_MENU_ID_ALIASES: Readonly<Record<string, string>> = {
 	// 「もっと！」では ui、従来のHataskey UIサイドバーでは uiSetup という
@@ -994,14 +994,6 @@ export function getHataSideStudioMenuIds(profile: HataSideStudioProfile): Set<st
 
 export function getActiveHataSideStudioMenuIds(store = hataSideStudioStore.value): Set<string> {
 	return getHataSideStudioMenuIds(getActiveHataSideProfile(store));
-}
-
-export function getAvailableHataSideStudioMoreItems(
-	catalog: HataSideStudioSourceCatalog,
-	store = hataSideStudioStore.value,
-): SidebarSourceItem[] {
-	const usedIds = getActiveHataSideStudioMenuIds(store);
-	return catalog.more.filter(item => !usedIds.has(item.id));
 }
 
 export function copyExpandedToCollapsed(profile: HataSideStudioProfile): HataSideStudioProfile {

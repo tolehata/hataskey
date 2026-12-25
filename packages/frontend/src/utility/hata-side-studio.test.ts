@@ -22,7 +22,6 @@ import {
 	ensureHataSideStudioInitialized,
 	findHataSideNodeParentGroup,
 	getActiveHataSideStudioMenuIds,
-	getAvailableHataSideStudioMoreItems,
 	getHataSideStudioStorageKey,
 	getHataSideNodeContainerColumns,
 	getHataSideStudioGroupDisplayName,
@@ -767,7 +766,7 @@ describe('HataSideStudio', () => {
 		}
 	});
 
-	test('もっと項目catalogは固定項目を拒否し、Studio削除後に候補へ自動復帰する', () => {
+	test('もっと項目catalogは固定項目を拒否し、Studioから削除すると使用中のIDから外れる', () => {
 		const catalog = createHataSideStudioSourceCatalog([...source, { id: 'hidden', icon: 'ti ti-eye-off', label: '非表示中', visible: false }], [
 			{ id: 'reload', icon: 'ti ti-refresh', label: 'リロード' },
 			{ id: 'cacheClear', icon: 'ti ti-trash', label: 'キャッシュをクリア' },
@@ -790,10 +789,9 @@ describe('HataSideStudio', () => {
 		profile.expanded.nodes.push(createButton(catalog.more[0]));
 		const store: HataSideStudioStore = { version: HATA_SIDE_STUDIO_FORMAT_VERSION, activeProfileId: profile.id, profiles: [profile] };
 		expect(getActiveHataSideStudioMenuIds(store).has('reload')).toBe(true);
-		expect(getAvailableHataSideStudioMoreItems(catalog, store).map(item => item.id)).toEqual(['cacheClear', 'unsafe']);
 
 		profile.expanded.nodes = profile.expanded.nodes.filter(node => node.type !== 'button' || node.menuId !== 'reload');
-		expect(getAvailableHataSideStudioMoreItems(catalog, store).map(item => item.id)).toEqual(['reload', 'cacheClear', 'unsafe']);
+		expect(getActiveHataSideStudioMenuIds(store).has('reload')).toBe(false);
 	});
 
 	test('グラデーションの方向とイージングをCSSへ反映する', () => {

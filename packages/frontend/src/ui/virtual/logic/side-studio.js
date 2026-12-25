@@ -10,7 +10,7 @@
 
 export const SIDE_STUDIO_KEYS = ['hataSideStudioUiS', 'hataSideStudio'];
 const FIXED_IDS = new Set(['more', 'settings', 'realtime', 'admin']);
-const DEAD_IDS = new Set(['whatsNew', 'portal']);
+const DEAD_IDS = new Set(['whatsNew', 'portal', 'groups']);
 const ALIASES = { hataGoes: 'hatagoes' };
 
 // 本物の HATA_SIDE_STUDIO_MENU_STORAGE_LABELS と同じ表示名（hatagoes は Hatask）

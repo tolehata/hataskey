@@ -6,7 +6,8 @@ import { createApp, h, inject, KeepAlive, nextTick, provide, ref } from 'vue';
 import { DI } from '@/di.js';
 import Hatagoes from './hatagoes.vue';
 import type { PropType } from 'vue';
-import { HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
+import { HATA_GOES_LEAVE_GUARDS, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
+import type { HataGoesLeaveGuard } from '@/utility/hatagoes-context.js';
 import { getNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
 import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
 import { hatadyDialogSurfaces, hatadyNotice } from '@/utility/hatady-ui.js';
@@ -41,6 +42,7 @@ const fixture = vi.hoisted(() => ({
 	pendingRefresh: null as Promise<void> | null,
 	pendingCreate: null as Promise<void> | null,
 	closePopup: null as (() => void) | null,
+	leaveGuards: null as Set<HataGoesLeaveGuard> | null,
 	appearance: null as { theme: string; cssVars: Record<string, string> } | null,
 	hataskMode: null as 'light' | 'dark' | null,
 	popupClosed: vi.fn(),
@@ -139,6 +141,7 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 		emits: ['register', 'unregister', 'appearance', 'mode', 'openAllApps'],
 		setup(props, { emit }) {
 			const session = inject(HATA_GOES_SESSION, null);
+			fixture.leaveGuards = inject(HATA_GOES_LEAVE_GUARDS, null);
 			definePage(() => ({ title: `Embedded ${props.app}` }));
 
 			async function homeAction(action: string) {
@@ -315,6 +318,7 @@ beforeEach(() => {
 	fixture.pendingRefresh = null;
 	fixture.pendingCreate = null;
 	fixture.closePopup = null;
+	fixture.leaveGuards = null;
 	fixture.appearance = null;
 	fixture.hataskMode = null;
 	store.r.darkMode.value = false;
@@ -929,6 +933,86 @@ describe('HataGoes new shell', () => {
 		await settle();
 		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('apps'));
 		expect(target.querySelector('header nav[aria-label="アプリ"] [aria-current="page"]')?.getAttribute('aria-label')).toBe('Apps');
+	});
+
+	test.each([['PC', 1280], ['スマホ', 390]])('「もどる」は中の画面に引き止められたら移らず、続きを任せる（%s）', async (_name, width) => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, width);
+		router().pushByPath(hatagoesUrl('/hatask?tab=todo'));
+		await settle();
+		router().pushByPath(hatagoesUrl('/hata-side-studio'));
+		await settle();
+		const goBack = async () => {
+			[...target.querySelectorAll<HTMLButtonElement>('button[aria-label="もどる"]')].at(-1)!.click();
+			await settle();
+		};
+		let resume: (() => void) | undefined;
+		const guard = vi.fn((leave: () => void) => { resume = leave; return true; });
+		fixture.leaveGuards!.add(guard);
+		await goBack();
+		expect(guard).toHaveBeenCalledTimes(1);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hata-side-studio'));
+		resume!();
+		await settle();
+		expect(guard).toHaveBeenCalledTimes(1);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask?tab=todo'));
+		// 引き止めないときは、これまでどおりすぐ移る
+		guard.mockReturnValue(false);
+		await goBack();
+		expect(guard).toHaveBeenCalledTimes(2);
+		expect(router().getCurrentFullPath()).not.toBe(hatagoesUrl('/hatask?tab=todo'));
+	});
+
+	test.each([
+		['PC', 1280, 'Hatask', hatagoesUrl('home')],
+		['PC', 1280, 'Apps', hatagoesUrl('apps')],
+		['PC', 1280, 'Hatady', hatagoesUrl('/hatady')],
+		['PC', 1280, 'HataFeed', hatagoesUrl('/hatafeed')],
+		['PC', 1280, '通知', hatagoesUrl('notifications')],
+		['スマホ', 390, 'Today', hatagoesUrl('home')],
+		['スマホ', 390, 'Apps', hatagoesUrl('apps')],
+		['スマホ', 390, 'Hatady', hatagoesUrl('/hatady')],
+	])('タブなども、中の画面に引き止められたら移らず、続きは 1 回で移る（%s %ipx・%s）', async (_name, width, label, destination) => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, width);
+		router().pushByPath(hatagoesUrl('/hata-side-studio'));
+		await settle();
+		let resume: (() => void) | undefined;
+		// 本物と同じく、確認のあとも画面が見えている間は引き止め続ける（続きで聞き直すと、ここで止まる）
+		const guard = vi.fn((leave: () => void) => { resume = leave; return true; });
+		fixture.leaveGuards!.add(guard);
+		const tab = [...target.querySelectorAll<HTMLButtonElement>('button')].find(item => (item.getAttribute('aria-label') ?? '').startsWith(label) && !item.closest('[data-pane]'));
+		if (!tab) throw new Error(`Missing tab: ${label} / ${[...target.querySelectorAll('button')].map(item => item.getAttribute('aria-label')).join(', ')}`);
+		tab.click();
+		await settle();
+		expect(guard).toHaveBeenCalledTimes(1);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hata-side-studio'));
+		resume!();
+		await settle();
+		expect(guard).toHaveBeenCalledTimes(1);
+		expect(router().getCurrentFullPath()).toBe(destination);
+	});
+
+	test('＋メニューのピンから開く画面も引き止め、開いている画面のピンでは聞かない', async () => {
+		appPins.value = ['hatask.side-studio', 'hatask.recipe'];
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 1280);
+		router().pushByPath(hatagoesUrl('/hata-side-studio'));
+		await settle();
+		let resume: (() => void) | undefined;
+		const guard = vi.fn((leave: () => void) => { resume = leave; return true; });
+		fixture.leaveGuards!.add(guard);
+		(await showCreate(target)).querySelector<HTMLButtonElement>('button[aria-label="HataSideStudio"]')!.click();
+		await settle();
+		expect(guard).not.toHaveBeenCalled();
+		(await showCreate(target)).querySelector<HTMLButtonElement>('button[aria-label="レシピ"]')!.click();
+		await settle();
+		expect(guard).toHaveBeenCalledTimes(1);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hata-side-studio'));
+		resume!();
+		await settle();
+		expect(guard).toHaveBeenCalledTimes(1);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask?tab=recipe'));
 	});
 
 	// 2026-11-26 段階8：Hatady の PC の見出しは融合型になり、Apps は置かない（キャンバス HatadyPC の他のアプリは Hatask・HataFeed）。

@@ -291,7 +291,6 @@ export const HATA_SIDE_WIDGET_LEGACY_ALIASES = {
 } as const;
 
 export type HataSideNativeWidgetKind = keyof typeof HATA_SIDE_NATIVE_WIDGET_REGISTRY;
-export type HataSideLegacyWidgetKind = keyof typeof HATA_SIDE_LEGACY_WIDGET_REGISTRY;
 export type HataSideWidgetKind = keyof typeof HATA_SIDE_WIDGET_REGISTRY;
 
 export function isHataSideWidgetKind(value: unknown): value is HataSideWidgetKind {
