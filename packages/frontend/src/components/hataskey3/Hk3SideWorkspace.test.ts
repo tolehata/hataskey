@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { computed, createApp, defineComponent, h, inject, nextTick, reactive, unref } from 'vue';
+import { computed, createApp, defineComponent, h, inject, KeepAlive, nextTick, reactive, unref } from 'vue';
 import Hk3SideWorkspace from './Hk3SideWorkspace.vue';
 import type { MaybeRef } from 'vue';
 import { DI } from '@/di.js';
 import { mobileMascotRestoreHostAvailable, setMobileMascotRestore } from '@/utility/mascot-restore.js';
+import { usePageHeaderHost } from '@/utility/page-header-host.js';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
@@ -238,4 +239,70 @@ it('blocks the split page while leaving the retained timeline composer available
 	expect(view.target.querySelector('[data-hk3-side-page]')?.hasAttribute('inert')).toBe(false);
 	expect(view.target.querySelector('input')).toBe(draft);
 	expect(draft.value).toBe('kept draft');
+});
+
+describe('page-owned headers on mobile', () => {
+	function mountWithHeader(mascot = true) {
+		const state = reactive({ mobile: true, controls: true, page: 'plain' as 'plain' | 'header', headerShown: true });
+		const Header = defineComponent({ setup() {
+			const omitTitle = inject<MaybeRef<boolean>>('shouldOmitHeaderTitle', false);
+			const { mascot: slot, back } = usePageHeaderHost(() => state.headerShown, { mascot });
+			return () => h('div', { 'data-page-header': '', 'data-omit-title': unref(omitTitle), 'data-mascot-slot': slot.value, 'data-back': back.value });
+		} });
+		const Plain = defineComponent({ render: () => h('div', 'Plain') });
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(Hk3SideWorkspace, {
+			mode: 'full', pageActive: true, timelineActive: false, mobile: state.mobile, controls: state.controls, title: 'Earthquake', expandLabel: 'Expand', restoreLabel: 'Restore', closeLabel: 'Close',
+		}, { page: () => h(KeepAlive, () => h(state.page === 'header' ? Header : Plain)), timeline: () => null }) });
+		app.mount(target);
+		cleanups.push(() => { app.unmount(); target.remove(); });
+		const bar = () => target.querySelector('h1')?.parentElement;
+		return { state, target, barShown: () => bar() != null && bar()!.style.display !== 'none', header: () => target.querySelector<HTMLElement>('[data-page-header]') };
+	}
+
+	it('leaves the title to the page while it shows its own header, and takes it back for pages without one', async () => {
+		const view = mountWithHeader();
+		await nextTick();
+		expect(view.barShown()).toBe(true);
+		view.state.page = 'header';
+		await nextTick(); await nextTick();
+		expect(view.barShown()).toBe(false);
+		expect(view.header()?.dataset.omitTitle).toBe('false');
+		view.state.headerShown = false;
+		await nextTick(); await nextTick();
+		expect(view.barShown()).toBe(true);
+		view.state.headerShown = true;
+		await nextTick(); await nextTick();
+		expect(view.barShown()).toBe(false);
+		// KeepAlive で裏に回ったページの見出しは数えない
+		view.state.page = 'plain';
+		await nextTick(); await nextTick();
+		expect(view.barShown()).toBe(true);
+		view.state.page = 'header';
+		await nextTick(); await nextTick();
+		expect(view.barShown()).toBe(false);
+		// PC は分割・全面の切り替えをバーが持つので、今までどおり
+		view.state.mobile = false;
+		await nextTick(); await nextTick();
+		expect(view.barShown()).toBe(true);
+		expect(view.header()?.dataset.omitTitle).toBe('true');
+	});
+
+	it('moves the mascot restore button into the page header, or keeps the bar when the header has no slot', async () => {
+		const owner = Symbol();
+		cleanups.push(() => setMobileMascotRestore(owner, null));
+		setMobileMascotRestore(owner, { imageUrl: '/cat.png', label: 'Show mascot', restore: vi.fn() });
+		const withSlot = mountWithHeader();
+		withSlot.state.page = 'header';
+		await nextTick(); await nextTick();
+		expect(withSlot.barShown()).toBe(false);
+		expect(withSlot.header()?.dataset.mascotSlot).toBe('true');
+		const withoutSlot = mountWithHeader(false);
+		withoutSlot.state.page = 'header';
+		await nextTick(); await nextTick();
+		expect(withoutSlot.barShown()).toBe(true);
+		expect(withoutSlot.header()?.dataset.omitTitle).toBe('true');
+		expect(withoutSlot.header()?.dataset.mascotSlot).toBe('false');
+	});
 });

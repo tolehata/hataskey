@@ -6,10 +6,12 @@ SPDX-License-Identifier: AGPL-3.0-only
   - 同じ地震(第○報)は安定キーで自動集約し、最終報に近い情報を新しい順に表示する。
   - 左=日本地図 / 右=一覧 / 左上=津波 / 右上=付近の地震 / 上=直近地震の電光掲示板。
   - お住いの都道府県・取得間隔は端末ローカルのみ(サーバー非送信)。
+旗鯖fork(2026-12-24 利用者の指摘): Hataskey UI C でタイトルバーが二重になっていたので、外枠を PageWithHeader にした。
+  UI C は根の側に題のバーを持ち、PageWithHeader だけが見出しをそのバーへ移す。MkPageHeader を直接置くと移らず 2 本になる。
+  HataGoes の殻の中（embedded）では、これまでどおり見出しを出さない（hideHeader）。
 -->
 <template>
-<MkStickyContainer :class="$style.bulletin">
-	<template v-if="!embedded" #header><MkPageHeader :actions="headerActions" :title="'地震・津波情報'" :icon="'ti ti-activity'"/></template>
+<PageWithHeader :class="$style.bulletin" :actions="headerActions" :title="'地震・津波情報'" :icon="'ti ti-activity'" :hideHeader="embedded">
 	<MkSpacer :contentMax="1100">
 		<div :class="$style.dashCt">
 		<div :class="$style.dash">
@@ -135,7 +137,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		</div>
 	</MkSpacer>
-</MkStickyContainer>
+</PageWithHeader>
 </template>
 
 <script lang="ts" setup>
@@ -506,6 +508,8 @@ definePage(() => ({ title: '地震・津波情報', icon: 'ti ti-activity' }));
 }
 /* The standalone page and HataGoes share the same readable bulletin design. */
 .bulletin {
+	/* 旗鯖fork(2026-12-24): PageWithHeader の根（._pageScrollable）の地は --MI-page-canvas を先に見る。外の UI が透明にしていても白い地のままにする */
+	--MI-page-canvas: #fff;
 	--MI_THEME-bg: #fff;
 	--MI_THEME-panel: #fff;
 	--MI_THEME-fg: #111;

@@ -68,3 +68,62 @@ describe('UI3 HataGoes desktop layout', () => {
 		scope.stop();
 	});
 });
+
+// 殻（Hatask・Hatady・HataFeed）は自前の見出しと × を描く。UI S の見出し（Hk3SideWorkspace の controls）を重ねると 2 段になる
+describe('UI3 HataGoes page header', () => {
+	type TemplateRoot = NonNullable<NonNullable<typeof descriptor.template>['ast']>;
+	type TemplateElement = Extract<TemplateRoot['children'][number], { type: 1 }>;
+
+	function workspaces(): TemplateElement[] {
+		const found: TemplateElement[] = [];
+		const walk = (parent: TemplateRoot | TemplateElement) => {
+			for (const child of parent.children) {
+				if (child.type !== 1) continue;
+				if (child.tag === 'Hk3SideWorkspace') found.push(child);
+				walk(child);
+			}
+		};
+		walk(descriptor.template!.ast!);
+		return found;
+	}
+
+	/** 値なしの属性なら ''、:name なら式、無ければ undefined */
+	function attr(node: TemplateElement, name: string): string | undefined {
+		for (const item of node.props) {
+			if (item.type === 6 && item.name === name) return item.value?.content ?? '';
+			if (item.type === 7 && item.name === 'bind' && item.arg?.type === 4 && item.arg.content === name) return item.exp?.type === 4 ? item.exp.content : undefined;
+		}
+		return undefined;
+	}
+
+	it('hides the UI S side-page controls on the HataGoes shell for both desktop and mobile', () => {
+		// sidePageSession は sidePage.session の別名なので、文は取り出さず値を渡す
+		const controlNames = ['path', 'isHataGoesPage', 'sidePageControls'];
+		const controlStatements = setup.statements.filter(statement => ts.isVariableStatement(statement)
+			&& statement.declarationList.declarations.some(declaration => ts.isIdentifier(declaration.name) && controlNames.includes(declaration.name.text)));
+		const controlCode = ts.transpileModule(`${controlStatements.map(statement => statement.getText(setup)).join('\n')}\nreturn { sidePageControls };`, {
+			compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+		}).outputText;
+		const route = ref({ path: '/my/notifications' });
+		const sidePageSession = ref(true);
+		const bindings = { computed, mainRouter: { currentRoute: route }, sidePageSession };
+		const scope = effectScope();
+		const state = scope.run(() => new Function(...Object.keys(bindings), controlCode)(...Object.values(bindings))) as { sidePageControls: { value: boolean } };
+		// 殻でないページでは、今までどおり横ページの間だけ見出しと × を出す
+		expect(state.sidePageControls.value).toBe(true);
+		// 横ページの途中（session が立ったまま）で殻へ移っても、UI S の見出しは出さない
+		route.value = { path: '/hatagoes' };
+		expect(state.sidePageControls.value).toBe(false);
+		route.value = { path: '/my/notifications' };
+		expect(state.sidePageControls.value).toBe(true);
+		sidePageSession.value = false;
+		expect(state.sidePageControls.value).toBe(false);
+		scope.stop();
+
+		// PC とスマホの 2 つとも同じ式を受け取る。スマホだけ sidePageSession をそのまま渡していたのが二重の原因
+		const nodes = workspaces();
+		expect(nodes).toHaveLength(2);
+		expect(nodes.filter(node => attr(node, 'mobile') !== undefined)).toHaveLength(1);
+		for (const node of nodes) expect(attr(node, 'controls')).toBe('sidePageControls');
+	});
+});

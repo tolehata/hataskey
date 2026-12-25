@@ -6,29 +6,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="show" ref="el" :data-chat-back="embeddedScrollRoot && hasBackButton ? true : undefined" :class="[$style.root, embeddedScrollRoot && $style.embedded, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: showEl }]">
 	<div :class="[$style.upper, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
-		<div v-if="hasBackButton" :class="$style.buttonsLeft">
+		<div v-if="showBackButton" :class="$style.buttonsLeft">
 			<button type="button" class="_button" :aria-label="i18n.ts.goBack" :class="[$style.button, $style.goBack]" @click.stop="goBack" @touchstart.passive="preventDrag"><i class="ti ti-chevron-left"></i></button>
 		</div>
 		<div v-if="!thin_ && (narrow || deviceKind === 'smartphone') && props.displayMyAvatar && $i && !notification" class="_button" :class="$style.buttonsLeft" @click="openAccountMenu">
 			<MkAvatar :class="$style.avatar" :user="$i"/>
 		</div>
-		<div v-else-if="!thin_ && narrow && !hideTitle && canBack" :class="$style.buttonsLeft"/>
+		<div v-else-if="!thin_ && narrow && !hideTitle && isRootPage" :class="$style.buttonsLeft"/>
 		<div v-if="leftSpacing" :class="leftSpacing.class ? $style.buttonsLeft : undefined" :style="leftSpacing.style">
 			<div v-for="(width, index) in leftSpacing.children" :key="index" :style="width"/>
 		</div>
 
 		<template v-if="props.title || props.icon">
-			<div v-if="!hideTitle" :class="[$style.titleContainer, { [$style.titleContainer_canBack]: !canBack, [$style.titleCentered]: shouldCenterTitle }]" @click="top">
+			<div v-if="!hideTitle" :class="[$style.titleContainer, { [$style.titleContainer_canBack]: !isRootPage, [$style.titleCentered]: shouldCenterTitle }]" @click="top">
 				<i v-if="props.icon" :class="[$style.titleIcon, props.icon]"></i>
 
 				<div :class="$style.title">
 					<div v-if="props.title">{{ props.title }}</div>
 				</div>
 			</div>
-			<XTabs v-if="!narrow || hideTitle || embeddedScrollRoot" :class="[$style.tabs, { [$style.tabs_canBack]: !canBack }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+			<!-- 旗鯖fork: UI C（embedded）ではタブがあるときだけ描く。空の入れ物が題名と幅を半分ずつ分け合い、空きがあるのに題名が省略されるため -->
+			<XTabs v-if="embeddedScrollRoot ? hasTabs : (!narrow || hideTitle)" :class="[$style.tabs, { [$style.tabs_canBack]: !isRootPage }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
 		<template v-else-if="pageMetadata">
-			<div v-if="!hideTitle" :class="[$style.titleContainer, { [$style.titleContainer_canBack]: !canBack, [$style.titleCentered]: shouldCenterTitle }]" @click="(ev) => topWithMenu(ev)">
+			<div v-if="!hideTitle" :class="[$style.titleContainer, { [$style.titleContainer_canBack]: !isRootPage, [$style.titleCentered]: shouldCenterTitle }]" @click="(ev) => topWithMenu(ev)">
 				<div v-if="pageMetadata.avatar" :class="$style.titleAvatarContainer">
 					<MkAvatar :class="$style.titleAvatar" :user="pageMetadata.avatar" indicator/>
 				</div>
@@ -42,15 +43,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 			</div>
-			<XTabs v-if="!narrow || hideTitle || embeddedScrollRoot" :class="[$style.tabs, { [$style.tabs_canBack]: !canBack }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+			<!-- 旗鯖fork: UI C（embedded）ではタブがあるときだけ描く。空の入れ物が題名と幅を半分ずつ分け合い、空きがあるのに題名が省略されるため -->
+			<XTabs v-if="embeddedScrollRoot ? hasTabs : (!narrow || hideTitle)" :class="[$style.tabs, { [$style.tabs_canBack]: !isRootPage }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
+		<!-- 旗鯖fork: スマホの UI S は、ページが見出しを出している間、自分のタイトルバーを出さない。バーにあったマスコットを戻すボタンをここに置く -->
+		<MkMascotRestoreButton v-if="hasMascotSlot"/>
 		<div v-if="!thin_ && !narrow && (actions && actions.length > 0) && hideTitle && ['index'].includes(<string>router.currentRoute.value.name)" :class="$style.buttonsRight"/>
 		<div v-if="(!thin_ && narrow && !hideTitle) || (actions && actions.length > 0)" :class="$style.buttonsRight">
 			<template v-for="action in actions">
 				<button :id="action.id" v-tooltip.noDelay="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" :aria-label="action.text" :aria-controls="action.controls" :aria-expanded="action.expanded" @click.stop="action.handler" @touchstart.passive="preventDrag"><i :class="action.icon" aria-hidden="true"></i></button>
 			</template>
 		</div>
-		<div v-else-if="hasBackButton && !(actions && actions.length > 0)" :class="$style.buttonsRight"/>
+		<div v-else-if="showBackButton && !(actions && actions.length > 0)" :class="$style.buttonsRight"/>
 		<div v-if="pageMetadata && pageMetadata.avatar && ($i && $i.id !== pageMetadata.userName?.id) && router.currentRoute.value.name === 'user' && !disableFollowButton && !notification" :class="$style.followButton">
 			<MkFollowButton :user="pageMetadata.avatar" :transparent="false" :full="!narrow"/>
 		</div>
@@ -102,6 +106,8 @@ import { miLocalStorage } from '@/local-storage.js';
 import { scrollToVisibility } from '@/utility/scroll-to-visibility.js';
 import MkFollowButton from '@/components/MkFollowButton.vue';
 import { haptic } from '@/utility/haptic.js';
+import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
+import { usePageHeaderHost } from '@/utility/page-header-host.js';
 import { getVisibleBottomNav } from '@/utility/hatasaba-navigation.js';
 import { isExactHataAppTitle } from '@/page.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
@@ -153,7 +159,7 @@ const hasTabs = computed(() => props.tabs.length > 0);
 // 旗鯖fork: 戻るボタンがあり、かつ上段(.upper)にタブが無いときはタイトルを中央寄せにする(PC/モバイル問わず)。
 //   上段にタブがある場合は競合するため中央化しない(タブはモバイルでは下段に移るのでその場合は中央化される)。
 const tabsInUpper = computed(() => hasTabs.value && (!narrow.value || hideTitle.value));
-const shouldCenterTitle = computed(() => !canBack.value && !hideTitle.value && !tabsInUpper.value);
+const shouldCenterTitle = computed(() => !isRootPage.value && !hideTitle.value && !tabsInUpper.value);
 const hasActions = computed(() => props.actions && props.actions.length > 0);
 const hasBackButton = computed(() => !thin_ && !canBack.value && !props.notification && !unref(omitHeaderBack));
 const hasAccountButton = computed(() => !thin_ && (narrow.value || deviceKind === 'smartphone') && props.displayMyAvatar && !!$i && !props.notification);
@@ -161,6 +167,12 @@ const hasFollowButton = computed(() => !!pageMetadata.value?.avatar && !!$i && $
 const show = computed(() => {
 	return !hideTitle.value || hasTabs.value || hasActions.value || hasBackButton.value || hasAccountButton.value || hasFollowButton.value;
 });
+
+// 旗鯖fork: 外側の枠（スマホの UI S）に、このページが見出しを出していることを知らせる（タイトルバーを 2 段にしない）
+const { mascot: hasMascotSlot, back: replacesHostClose } = usePageHeaderHost(show, { mascot: true });
+// 枠の × が無くなる分、根の画面でも戻るボタンを出す。hasBackButton に混ぜると show と循環するので、描くときだけ見る
+const showBackButton = computed(() => hasBackButton.value || (replacesHostClose.value && !thin_ && !props.notification));
+const isRootPage = computed(() => canBack.value && !showBackButton.value);
 
 const leftSpacing = computed(() => {
 	if (props.embeddedScrollRoot || thin_ || props.notification) return null;

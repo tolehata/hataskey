@@ -35,7 +35,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 		</template>
 		<template v-else>
 			<main data-hk3-stage :class="$style.main" :style="{ '--hk3-composer-left-inset': `${sideNavExpanded && isHome ? navWidth - 64 : 0}px`, '--hk3-rail-edge-inset': railEdgeInset }">
-				<Hk3SideWorkspace :class="$style.workspace" :mode="isHataGoesPage ? 'full' : workspaceMode" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible && !isHataGoesPage" :controls="isHataGoesPage ? false : sidePageSession" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="$style.page" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @toggle="toggleSidePage" @close="closeSidePage">
+				<Hk3SideWorkspace :class="$style.workspace" :mode="isHataGoesPage ? 'full' : workspaceMode" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible && !isHataGoesPage" :controls="sidePageControls" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="$style.page" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @toggle="toggleSidePage" @close="closeSidePage">
 					<template #page><RouterView v-if="!isHome"/></template>
 					<template #timeline>
 						<Hk3Timeline v-if="isHome || sidePageSession" ref="timelineRef" :active="timelineVisible" :narrow="sidePageSplit" :confirmationActive="confirmationActive" :connectionActive="timelineNoticeActive" @punchBusy="punchBusy = $event">
@@ -60,7 +60,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 			</div>
 		</div>
 
-		<Hk3SideWorkspace :class="$style.mobileWorkspace" :mode="isHome ? 'home' : 'full'" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible" :controls="sidePageSession" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :inert="confirmationActive || drawerOpen || mobileDockExpanded || mobilePane != null" mobile :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="`${$style.page} ${$style.mobilePage}`" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @close="closeSidePage">
+		<Hk3SideWorkspace :class="$style.mobileWorkspace" :mode="isHome ? 'home' : 'full'" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible" :controls="sidePageControls" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :inert="confirmationActive || drawerOpen || mobileDockExpanded || mobilePane != null" mobile :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="`${$style.page} ${$style.mobilePage}`" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @close="closeSidePage">
 			<template #page><RouterView v-if="!isHome"/></template>
 			<template #timeline>
 				<Hk3Timeline v-if="isHome || sidePageSession" ref="timelineRef" compact :active="timelineVisible" :narrow="false" :confirmationActive="confirmationActive" :connectionActive="timelineNoticeActive" :mobileComposerTarget="mobileDockRef?.composerTarget ?? null" :mobileComposerOpen="mobileDockRef?.composerOpened ?? false" :mobileDockHeight="mobileDockRef?.dockHeight ?? 0" :mobileMenuOpen="mobileDockExpanded || drawerOpen || mobilePane != null" @punchBusy="punchBusy = $event" @mobileCollection="mobileDockRef?.openCollection($event)" @revealComposer="mobileDockRef?.openComposer()">
@@ -190,6 +190,8 @@ const sidePageSession = sidePage.session;
 const sidePageSplit = sidePage.split;
 const timelineVisible = sidePage.timelineVisible;
 const workspaceMode = sidePage.mode;
+// 殻（Hatask・Hatady・HataFeed）は自前の見出しと × を描く。PC でもスマホでも、UI S の見出しは重ねない
+const sidePageControls = computed(() => !isHataGoesPage.value && sidePageSession.value);
 provide(concrntPagePostContextKey, () => !isHome.value && !deckActive.value);
 let sidePageOpener: HTMLElement | null = null;
 

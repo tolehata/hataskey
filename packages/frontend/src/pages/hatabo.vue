@@ -115,6 +115,7 @@ import { definePage } from '@/page.js';
 import * as os from '@/os.js';
 import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
+import { usePageHeaderHost } from '@/utility/page-header-host.js';
 import { useChatHeader } from '@/ui/chat/route-header.js';
 import { useFloatingComposer } from '@/ui/chat/use-floating-composer.js';
 import { chatSessionKey } from '@/ui/chat/keys.js';
@@ -191,6 +192,8 @@ const scroll = useTemplateRef('scroll');
 const away = ref(false);
 const host = useTemplateRef('host');
 const header = useChatHeader(host);
+// 自前の見出し（× と HATabo）を出している間、スマホの UI S のタイトルバーを重ねない
+usePageHeaderHost(() => !header.value, { mascot: true });
 useFloatingComposer(host, useTemplateRef('dock'), () => !away.value, bottom);
 const older = ref(false);
 const session = inject(chatSessionKey, null);

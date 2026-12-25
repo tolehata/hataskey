@@ -4,10 +4,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork: マスコット専用ページ(P3 段階3-1)。サイドメニューから開く。
   立ち絵+名前+文言を大きく表示し、一定時間ごとに文言(と紐づく表情)が切り替わる。
   画像は mascot-store の IndexedDB キャッシュ経由(ObjectURL)で表示。
+旗鯖fork(2026-12-24): Hataskey UI C でタイトルバーが二重になるため、外枠を PageWithHeader にした（地震・津波情報と同じ原因）。
+  MkPageHeader を直接置くと、UI C の根のバーへ移らず 2 本になる。HataGoes の殻の中では、これまでどおり見出しを出す。
 -->
 <template>
-<MkStickyContainer>
-	<template #header><MkPageHeader :actions="headerActions" :title="copy.title" :icon="'ti ti-mood-smile'"/></template>
+<PageWithHeader :actions="headerActions" :title="copy.title" :icon="'ti ti-mood-smile'">
 	<MkSpacer :contentMax="700">
 		<div v-if="!mascotLoaded" :class="$style.center">{{ copy.loading }}</div>
 
@@ -50,7 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</MkSpacer>
-</MkStickyContainer>
+</PageWithHeader>
 </template>
 
 <script lang="ts" setup>

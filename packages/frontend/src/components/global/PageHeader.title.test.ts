@@ -5,6 +5,7 @@ import type { Component, Ref } from 'vue';
 import MkPageHeader from './MkPageHeader.vue';
 import CPPageHeader from './CPPageHeader.vue';
 import { mainRouter } from '@/router.js';
+import { createPageHeaderHost, pageHeaderHostKey } from '@/utility/page-header-host.js';
 
 vi.mock('@@/js/scroll.js', () => ({ getScrollPosition: () => 0, scrollToTop: vi.fn() }));
 vi.mock('@/utility/device-kind.js', () => ({ deviceKind: 'desktop' }));
@@ -30,6 +31,7 @@ vi.mock('@/router.js', async () => {
 	const router = { currentRoute: ref({ path: '/', name: 'index' }), push: vi.fn(), pushByPath: vi.fn() };
 	return { mainRouter: router, useRouter: () => router };
 });
+vi.mock('@/components/MkMascotRestoreButton.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkFollowButton.vue', async () => {
 	const { h } = await import('vue');
 	return { default: { render: () => h('button', { 'data-test-follow': '' }, 'Follow') } };
@@ -40,7 +42,7 @@ vi.mock('./MkPageHeader.tabs.vue', async () => {
 		props: ['tabs'],
 		emits: ['update:tab', 'tabClick'],
 		setup(props, { emit }) {
-			return () => h('div', props.tabs.map((tab: { key: string; title: string }) => h('button', { onClick: () => emit('update:tab', tab.key) }, tab.title)));
+			return () => h('div', { 'data-test-tabs': '' }, props.tabs.map((tab: { key: string; title: string }) => h('button', { onClick: () => emit('update:tab', tab.key) }, tab.title)));
 		},
 	}) };
 });
@@ -163,6 +165,22 @@ describe.each([{ name: 'MkPageHeader', Header: MkPageHeader }, { name: 'CPPageHe
 		expect(changeTab).toHaveBeenCalledWith('notes');
 	});
 
+	it.each([true, false])('shows a back button on root pages only while it replaces the close button of UI S (%s)', async (closable) => {
+		mainRouter.currentRoute.value = { ...mainRouter.currentRoute.value, name: 'explore' };
+		const host = window.document.createElement('div');
+		window.document.body.append(host);
+		const app = createApp({ setup() {
+			provide(pageHeaderHostKey, createPageHeaderHost(true, closable).host);
+			return () => h(Header, { overridePageMetadata: { title: 'Explore' }, backPath: '/' });
+		} });
+		app.directive('tooltip', {});
+		app.component('MkAvatar', { render: () => null });
+		app.mount(host);
+		cleanups.push(() => { app.unmount(); host.remove(); });
+		await nextTick();
+		expect(host.querySelector('i.ti-chevron-left') != null).toBe(closable);
+	});
+
 	it('keeps a follow-only header even when thin hides its back button', async () => {
 		mainRouter.currentRoute.value = { ...mainRouter.currentRoute.value, name: 'user' };
 		const host = mount(Header, true, {
@@ -172,5 +190,49 @@ describe.each([{ name: 'MkPageHeader', Header: MkPageHeader }, { name: 'CPPageHe
 		await nextTick();
 		expect(host.querySelector('[data-test-follow]')).not.toBeNull();
 		expect(host.textContent).not.toContain('Other user');
+	});
+});
+
+// UI C（embedded）の見出し。embeddedScrollRoot を受けるのは MkPageHeader だけ
+describe('MkPageHeader embedded tabs', () => {
+	beforeEach(() => {
+		// 根の画面ではないルート（戻るボタンが出て、題名が残り幅を取る）
+		mainRouter.currentRoute.value = { ...mainRouter.currentRoute.value, name: 'details' };
+	});
+
+	// 題名の出どころで XTabs の行が 2 つに分かれているので、両方を確かめる
+	it.each([
+		{ branch: 'page metadata', extra: {}, heading: 'Page heading' },
+		{ branch: 'title prop', extra: { title: 'Prop heading' }, heading: 'Prop heading' },
+	])('does not render an empty tab container next to the title ($branch)', async ({ extra, heading }) => {
+		const host = mount(MkPageHeader, false, { embeddedScrollRoot: window.document.createElement('div'), ...extra });
+		// マウント後に narrow が決まるので、描き直しを待ってから見る
+		await nextTick();
+		expect(host.querySelector('[data-test-tabs]')).toBeNull();
+		expect(host.textContent).toContain(heading);
+		expect(host.querySelector('i.ti-chevron-left')?.closest('button')).not.toBeNull();
+	});
+
+	it('still renders tabs beside the title when there are tabs', async () => {
+		const changeTab = vi.fn();
+		const host = mount(MkPageHeader, false, {
+			embeddedScrollRoot: window.document.createElement('div'),
+			tabs: [{ key: 'notes', title: 'Notes' }],
+			'onUpdate:tab': changeTab,
+		});
+		await nextTick();
+		const tabs = host.querySelector('[data-test-tabs]');
+		expect(tabs).not.toBeNull();
+		expect(host.textContent).toContain('Page heading');
+		tabs?.querySelector('button')?.click();
+		expect(changeTab).toHaveBeenCalledWith('notes');
+	});
+
+	it('keeps the tab container of other UIs even without tabs', async () => {
+		// 題名を省くと narrow に関係なく上段に描かれる（embedded でないときの条件は変えていない）
+		const host = mount(MkPageHeader, true);
+		await nextTick();
+		expect(host.querySelector('i.ti-chevron-left')).not.toBeNull();
+		expect(host.querySelector('[data-test-tabs]')).not.toBeNull();
 	});
 });
