@@ -6,6 +6,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { In, IsNull, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { EmojisRepository, NoteReactionsRepository, UsersRepository, NotesRepository, MiMeta } from '@/models/_.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
@@ -31,6 +32,7 @@ import { RoleService } from '@/core/RoleService.js';
 import { FeaturedService } from '@/core/FeaturedService.js';
 // 旗鯖fork: トレンドタイムライン用 (リアクションスコアの加減算)
 import { TrendingService, SCORE_REACTION } from '@/core/TrendingService.js';
+import { LoggerService } from '@/core/LoggerService.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
@@ -107,6 +109,7 @@ export class ReactionService {
 		private apDeliverManagerService: ApDeliverManagerService,
 		private notificationService: NotificationService,
 		private perUserReactionsChart: PerUserReactionsChart,
+		private loggerService: LoggerService,
 	) {
 	}
 
@@ -349,9 +352,14 @@ export class ReactionService {
 			const dm = this.apDeliverManagerService.createDeliverManager(user, content);
 			if (note.userHost !== null) {
 				const reactee = await this.usersRepository.findOneBy({ id: note.userId });
-				dm.addDirectRecipe(reactee as MiRemoteUser);
+				// 旗鯖fork: 作者が見つからないときも、ほかの宛先には送る（null を渡すと、だれにも送らずに失敗する）
+				if (reactee != null) dm.addDirectRecipe(reactee as MiRemoteUser);
 			}
-			dm.addFollowersRecipe();
+			// 旗鯖fork: ダイレクト投稿では、付けたときと同じ相手（visibleUserIds と作者）だけに送る。
+			// それ以外（知らない公開範囲も）は、これまでどおりフォロワーに送る。
+			const visibleUsers = note.visibility === 'specified' ? await this.getVisibleRemoteUsers(note) : null;
+			if (visibleUsers == null) dm.addFollowersRecipe();
+			else for (const u of visibleUsers) dm.addDirectRecipe(u);
 			trackPromise(dm.execute());
 		}
 		//#endregion
@@ -360,6 +368,26 @@ export class ReactionService {
 		// リアクションが削除されたら、対応する +1 点をキャンセル
 		if (this.trendingService.isEligibleForTrending(note)) {
 			trackPromise(this.trendingService.addToRanking(note.id, -SCORE_REACTION));
+		}
+	}
+
+	/** 旗鯖fork: ダイレクト投稿の宛先のうち、リモートの人。読めなかったときは null（取り消しが残らないよう、広く送る） */
+	@bindThis
+	private async getVisibleRemoteUsers(note: MiNote): Promise<MiRemoteUser[] | null> {
+		if (note.visibleUserIds.length === 0) return [];
+		try {
+			return await this.usersRepository.find({
+				where: { id: In(note.visibleUserIds), host: Not(IsNull()) },
+				select: { id: true, inbox: true, sharedInbox: true },
+			}) as MiRemoteUser[];
+		} catch (error) {
+			this.loggerService.getLogger('reaction').error({
+				eventName: 'reaction-delete.recipients.fetch-failed',
+				message: 'Failed to list direct recipients of a reaction removal',
+				attributes: { noteId: note.id },
+				error,
+			});
+			return null;
 		}
 	}
 

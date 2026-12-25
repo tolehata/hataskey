@@ -9,6 +9,7 @@ import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import * as Bull from 'bullmq';
 import * as Redis from 'ioredis';
 import { AutoRenoteService } from '@/core/AutoRenoteService.js';
+import { PollService } from '@/core/PollService.js'; // 旗鯖fork: 票数の更新をまとめて送るため
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import type Logger from '@/logger.js';
@@ -57,7 +58,7 @@ import { RefreshHataskRecapProcessorService } from './processors/RefreshHataskRe
 import { SendNotificationEmailDigestProcessorService } from './processors/SendNotificationEmailDigestProcessorService.js';
 import { CheckExpiredMutingsProcessorService } from './processors/CheckExpiredMutingsProcessorService.js';
 import { ArchiveAnnouncementProcessorService } from './processors/ArchiveAnnouncementProcessorService.js';
-import type { ArchiveAnnouncementJobData } from './types.js';
+import type { ArchiveAnnouncementJobData, QuestionUpdateJobData } from './types.js';
 import { BakeBufferedReactionsProcessorService } from './processors/BakeBufferedReactionsProcessorService.js';
 import { CleanProcessorService } from './processors/CleanProcessorService.js';
 import { AggregateRetentionProcessorService } from './processors/AggregateRetentionProcessorService.js';
@@ -171,6 +172,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		private scheduledNoteDeleteProcessorService: ScheduledNoteDeleteProcessorService,
 		// 旗鯖fork: トレンドタイムライン初期化
 		private rebuildTrendingProcessorService: RebuildTrendingProcessorService,
+		private pollService: PollService, // 旗鯖fork: 票数の更新をまとめて送るため
 	) {
 		this.logger = this.queueLoggerService.logger;
 
@@ -302,7 +304,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 
 		//#region db
 		{
-			const processer = (job: Bull.Job) => {
+			const processer = (job: Bull.Job, token?: string) => {
 				switch (job.name) {
 					case 'deleteDriveFiles': return this.deleteDriveFilesProcessorService.process(job);
 					case 'exportCustomEmojis': return this.exportCustomEmojisProcessorService.process(job);
@@ -323,7 +325,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 					case 'importCustomEmojis': return this.importCustomEmojisProcessorService.process(job);
 					case 'importAntennas': return this.importAntennasProcessorService.process(job);
 					case 'deleteAccount': return this.deleteAccountProcessorService.process(job);
-					case 'truncateAccount': return this.truncateAccountProcessorService.process(job);
+					case 'truncateAccount': return this.truncateAccountProcessorService.process(job, token); // 旗鯖fork: 続きを後の時刻へ回すのに token が要る
 					case 'reportAbuse': return this.reportAbuseProcessorService.process(job);
 					default: throw new Error(`unrecognized job type ${job.name} for db`);
 				}
@@ -331,11 +333,11 @@ export class QueueProcessorService implements OnApplicationShutdown {
 
 			const logger = this.logger.createSubLogger('db');
 
-			this.dbQueueWorker = new Bull.Worker(QUEUE.DB, (job) => {
+			this.dbQueueWorker = new Bull.Worker(QUEUE.DB, (job, token) => {
 				return runQueueJob(
 					this.telemetryService,
 					'Queue: DB: ' + job.name,
-					() => processer(job),
+					() => processer(job, token),
 					err => {
 						logger.error(`failed(${err.name}: ${err.message}) id=${job.id}`, { job: renderJob(job), e: renderError(err) });
 						this.telemetryService.captureMessage(`Queue: DB: ${job.name}: ${err.name}: ${err.message}`, {
@@ -562,6 +564,8 @@ export class QueueProcessorService implements OnApplicationShutdown {
 					case 'deleteFile': return this.deleteFileProcessorService.process(job);
 					case 'cleanRemoteFiles': return this.cleanRemoteFilesProcessorService.process(job);
 					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process(job);
+					// 旗鯖fork: 名前は objectStorage だが、長い処理に塞がれにくいのでここで動かす（QueueService.createQuestionUpdateJob）
+					case 'deliverQuestionUpdate': return this.pollService.processQuestionUpdateJob((job as Bull.Job<QuestionUpdateJobData>).data.noteId);
 					default: throw new Error(`unrecognized job type ${job.name} for objectStorage`);
 				}
 			};

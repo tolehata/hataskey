@@ -174,8 +174,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				this.queueService.deliver(me, this.apRendererService.addContext(await this.apRendererService.renderVote(me, vote, note, poll, pollOwner)), pollOwner.inbox, false);
 			}
 
-			// リモートフォロワーにUpdate配信
-			this.pollService.deliverQuestionUpdate(note.id);
+			// リモートフォロワーにUpdate配信（旗鯖fork: 続けて入った票は 30 秒ごとにまとめる）
+			this.pollService.deliverQuestionUpdate(note);
 		});
 	}
 }

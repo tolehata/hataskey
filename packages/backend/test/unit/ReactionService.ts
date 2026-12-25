@@ -152,11 +152,7 @@ describe('ReactionService', () => {
 						}),
 					}),
 				} as never,
-				{
-					insert: vi.fn(async (record: { reaction: string }) => {
-						inserted.push(record);
-					}),
-				} as never,
+				{} as never,
 				{ findOne: vi.fn() } as never,
 				{ toPunyNullable: (host: string | null) => host, isMediaSilencedHost: () => false } as never,
 				{
@@ -177,7 +173,13 @@ describe('ReactionService', () => {
 				{ create: vi.fn(), delete: vi.fn() } as never,
 				{ gen: vi.fn(() => 'reaction-id'), parse: vi.fn(() => ({ date: new Date() })) } as never,
 				{ updateInChannelNotesRanking: vi.fn(), updateGlobalNotesRanking: vi.fn(), updatePerUserNotesRanking: vi.fn() } as never,
+				{ isEligibleForTrending: () => false } as never,
 				{ publishNoteStream: vi.fn() } as never,
+				{
+					saveReaction: vi.fn(async (_note: unknown, _user: unknown, record: { reaction: string }) => {
+						inserted.push(record);
+					}),
+				} as never,
 				{
 					addContext: (content: unknown) => content,
 					renderLike: vi.fn().mockResolvedValue({}),
@@ -191,6 +193,7 @@ describe('ReactionService', () => {
 				} as never,
 				{ createNotification: vi.fn() } as never,
 				{ update: vi.fn() } as never,
+				{ getLogger: vi.fn() } as never,
 			);
 
 			await service.create(

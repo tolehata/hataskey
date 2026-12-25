@@ -37,11 +37,12 @@ async function exercise(path: string, props: Partial<MiNote>) {
 		userEntityService: entities, notesRepository: { findOneBy: async () => note }, usersRepository: users,
 		searchService: { indexNote: vi.fn(), unindexNote: vi.fn() },
 		apRendererService: renderer, apDeliverManagerService: manager, relayService: relay,
+		redisClient: { status: 'ready', set: async () => 'OK' },
 	};
 	const log = vi.spyOn(console, 'log');
 	try {
 		if (path === 'edit') await Object.setPrototypeOf(services, NoteUpdateService.prototype).postNoteUpdated(note, author, false);
-		if (path === 'poll') await Object.setPrototypeOf(services, PollService.prototype).deliverQuestionUpdate(note.id);
+		if (path === 'poll') await Object.setPrototypeOf(services, PollService.prototype).deliverQuestionUpdate(note);
 		if (path === 'create') await deliverNoteActivity(note, author, { users, entities, manager, relay, renderer } as never, { type: 'Create', actor: 'https://local.example/author', object: 'https://local.example/n', ...audience });
 		expect(log).not.toHaveBeenCalled();
 	} finally { log.mockRestore(); }

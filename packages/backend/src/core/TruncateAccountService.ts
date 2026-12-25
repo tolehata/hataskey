@@ -26,7 +26,8 @@ export class TruncateAccountService {
 	}): Promise<void> {
 		const _user = await this.usersRepository.findOneByOrFail({ id: user.id });
 
-		this.queueService.createTruncateAccountJob(user);
+		// 旗鯖fork: 積めなかったときは、受け付けたように見せずエラーにする
+		await this.queueService.createTruncateAccountJob(user);
 	}
 }
 

@@ -87,6 +87,8 @@ export type DbUserDeleteJobData = {
 
 export type DbUserTruncateJobData = {
 	user: ThinUser;
+	/** 旗鯖fork: 依頼した時刻。これより後の投稿とファイルは消さない。古い形のジョブには無い */
+	requestedAt?: number;
 };
 
 export type DbUserImportJobData = {
@@ -112,6 +114,11 @@ export type ObjectStorageJobData = ObjectStorageFileJobData | Record<string, unk
 
 export type ObjectStorageFileJobData = {
 	key: string;
+};
+
+// 旗鯖fork: アンケートの票数の更新を、30 秒ごとにまとめて送るジョブ
+export type QuestionUpdateJobData = {
+	noteId: MiNote['id'];
 };
 
 export type EndedPollNotificationJobData = {

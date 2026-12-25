@@ -58,6 +58,26 @@ export class IdService {
 		}
 	}
 
+	/**
+	 * 旗鯖fork: その時刻に作る ID に共通の、時刻だけの先頭部分。
+	 * `id < 先頭部分` は、その時刻より前に作った ID だけになる（gen() の値は後ろが乱数や連番なので、同じ時刻の ID との前後が決まらない）。
+	 * objectid は秒の単位なので、同じ秒の ID はすべて外れる
+	 */
+	@bindThis
+	public genTimePrefix(time: number): string {
+		const id = this.gen(time);
+
+		switch (this.method) {
+			case 'aid':
+			case 'aidx':
+			case 'objectid': return id.slice(0, 8);
+			case 'ulid': return id.slice(0, 10);
+			case 'meid':
+			case 'meidg': return id.slice(0, 12);
+			default: throw new Error('unrecognized id generation method');
+		}
+	}
+
 	@bindThis
 	public parse(id: string): { date: Date; } {
 		switch (this.method) {

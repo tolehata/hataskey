@@ -24,7 +24,8 @@ type Services = {
 	users: UsersRepository;
 	entities: UserEntityService;
 	manager: ApDeliverManagerService;
-	relay: RelayService;
+	// 旗鯖fork: 使うのはこれだけ（票の更新では、失敗を記録だけにする物を渡す）
+	relay: Pick<RelayService, 'deliverToRelays'>;
 	renderer: ApRendererService;
 };
 

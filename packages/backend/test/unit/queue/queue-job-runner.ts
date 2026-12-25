@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { DelayedError } from 'bullmq';
 import { describe, expect, test, vi } from 'vitest';
 import { runQueueJob } from '@/queue/queue-job-runner.js';
 import { TelemetryService } from '@/core/telemetry/TelemetryService.js';
@@ -52,5 +53,25 @@ describe('runQueueJob', () => {
 
 		expect(onError).toHaveBeenCalledOnce();
 		expect(spanActive).toBe(false);
+	});
+
+	// 旗鯖fork: ジョブを後の時刻へ回すのは失敗ではない
+	test('passes DelayedError to the queue without treating it as a failure', async () => {
+		const spanFailed = vi.fn();
+		const telemetryService = {
+			startSpan: <T>(_name: string, fn: () => T): T => (fn() as Promise<unknown>).catch(error => {
+				spanFailed(error);
+				throw error;
+			}) as T,
+		} as unknown as TelemetryService;
+		const onError = vi.fn();
+		const delayed = new DelayedError();
+
+		await expect(runQueueJob(telemetryService, 'Queue: test', async () => {
+			throw delayed;
+		}, onError)).rejects.toBe(delayed);
+
+		expect(onError).not.toHaveBeenCalled();
+		expect(spanFailed).not.toHaveBeenCalled();
 	});
 });

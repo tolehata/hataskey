@@ -3967,7 +3967,7 @@ _searchSite:
   queryDescription: "Input query scheme for search engine. For example, if https://www.google.com/search?q=test, input 'q'."
 _accountTruncate:
   accountTruncate: "Truncate account"
-  mayTakeTime: "As account truncation is a resource-heavy process, it may take some time to complete depending on how much content you have created and how many files you have uploaded."
+  mayTakeTime: "To limit the load on other servers, federated notes are deleted one per second. If you have many notes, this may take several hours or longer. Notes posted and files uploaded after your request will not be deleted."
   sendEmail: "Once account truncation has been completed, an email will be sent to the email address registered to this account."
   requestAccountDelete: "Request account truncation"
   started: "Truncation has been started."

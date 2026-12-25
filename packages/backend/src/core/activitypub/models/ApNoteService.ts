@@ -327,8 +327,8 @@ export class ApNoteService {
 					this.logger.info(`vote from AP: actor=${actor.username}@${actor.host}, note=${note.id}, choice=${name}`);
 					await this.pollService.vote(actor, reply, index);
 
-					// リモートフォロワーにUpdate配信
-					this.pollService.deliverQuestionUpdate(reply.id);
+					// リモートフォロワーにUpdate配信（旗鯖fork: 続けて入った票は 30 秒ごとにまとめる）
+					this.pollService.deliverQuestionUpdate(reply);
 				}
 				return null;
 			};

@@ -4,11 +4,13 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { MetricsTime, type JobType } from 'bullmq';
 import { parse as parseRedisInfo } from 'redis-info';
 import type { IActivity } from '@/core/activitypub/type.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
+import type { MiUser } from '@/models/User.js';
 import type { MiAbuseUserReport } from '@/models/AbuseUserReport.js';
 import type { MiAnnouncement } from '@/models/Announcement.js';
 import type { MiWebhook, WebhookEventTypes } from '@/models/Webhook.js';
@@ -23,8 +25,10 @@ import type { Packed } from '@/misc/json-schema.js';
 import { type UserWebhookPayload } from './UserWebhookService.js';
 import type {
 	DbJobData,
+	DbUserTruncateJobData,
 	ArchiveAnnouncementJobData,
 	DeliverJobData,
+	QuestionUpdateJobData,
 	RelationshipJobData,
 	SystemWebhookDeliverJobData,
 	ThinUser,
@@ -48,6 +52,7 @@ import type {
 } from './QueueModule.js';
 import type httpSignature from '@peertube/http-signature';
 import type * as Bull from 'bullmq';
+import type * as Redis from 'ioredis';
 
 export const QUEUE_TYPES = [
 	'system',
@@ -149,6 +154,7 @@ export class QueueService implements OnModuleInit {
 		@Inject('queue:systemWebhookDeliver') public systemWebhookDeliverQueue: SystemWebhookDeliverQueue,
 		@Inject('queue:scheduledNoteDelete') public scheduledNoteDeleteQueue: ScheduledNoteDeleteQueue,
 		@Inject('queue:systemDaily') public systemDailyQueue: SystemDailyQueue, // 旗鯖fork: 長くかかる日次処理
+		@Inject(DI.redisForJobQueue) private redisForJobQueue: Redis.Redis, // 旗鯖fork: 全削除を終えた記録を読む
 	) { }
 
 	async onModuleInit() {
@@ -678,14 +684,57 @@ export class QueueService implements OnModuleInit {
 		});
 	}
 
+	// 旗鯖fork: 投稿の全削除は 1 人に 1 つだけ動かす
 	@bindThis
-	public createTruncateAccountJob(user: ThinUser) {
-		return this.dbQueue.add('truncateAccount', {
-			user: { id: user.id },
-		}, {
+	public getTruncateAccountJobId(userId: MiUser['id']): string {
+		return `truncateAccount-${userId}`;
+	}
+
+	// 旗鯖fork: 何時間もかかることがあるので、続けて依頼されても同じ人の処理は 1 つにする。
+	// 動いている間の依頼は、消す範囲（依頼の時刻まで）だけを広げる。終わるとジョブごと消えるので、また依頼できる
+	@bindThis
+	public async createTruncateAccountJob(user: ThinUser, requestedAt = Date.now()): Promise<void> {
+		const jobId = this.getTruncateAccountJobId(user.id);
+		const data: DbUserTruncateJobData = { user: { id: user.id }, requestedAt };
+
+		const job: Bull.Job<DbUserTruncateJobData> | undefined = await this.dbQueue.getJob(jobId);
+		if (job != null) {
+			if ((job.data.requestedAt ?? job.timestamp) >= requestedAt) return;
+			try {
+				await job.updateData(data);
+				// 最後の回の読み直しより後に届いた分は、そのままジョブごと消える。今の回が終わるのを見届け、消えていたら新しく積む
+				if (await this.isTruncateAccountRequestAccepted(jobId, requestedAt)) return;
+			} catch {
+				// 読んだあとに終わって消えていた。新しく積む
+			}
+		}
+
+		await this.dbQueue.add('truncateAccount', data, {
+			jobId,
+			// DB や Redis が一時的に使えなくても続きから進める。先へ進むたびに数え直す（TruncateAccountProcessorService）
+			attempts: 10,
+			backoff: { type: 'exponential', delay: 10 * 1000 },
 			removeOnComplete: true,
 			removeOnFail: true,
 		});
+	}
+
+	/** 旗鯖fork: 全削除を、どの時刻の依頼の分まで終えたか。終わったジョブは消えるので、別に短い間だけ残す */
+	@bindThis
+	public getTruncateAccountDoneKey(jobId: string): string {
+		return `${this.dbQueue.toKey(jobId)}:done`;
+	}
+
+	// 1 回の処理は約 2 秒。それより長くかかる回（大きなファイルの削除など）は最後の回ではないので、待つのをやめてよい
+	private async isTruncateAccountRequestAccepted(jobId: string, requestedAt: number): Promise<boolean> {
+		for (let i = 0; i < 25; i++) {
+			const state = await this.dbQueue.getJobState(jobId);
+			// 待っている間に、この依頼の分まで終わっていることもある
+			if (state === 'unknown') return Number(await this.redisForJobQueue.get(this.getTruncateAccountDoneKey(jobId))) >= requestedAt;
+			if (state !== 'active') return true;
+			await sleep(200);
+		}
+		return true;
 	}
 
 	@bindThis
@@ -771,6 +820,29 @@ export class QueueService implements OnModuleInit {
 	@bindThis
 	public createCleanRemoteFilesJob() {
 		return this.objectStorageQueue.add('cleanRemoteFiles', {}, {
+			removeOnComplete: {
+				age: 3600 * 24 * 7, // keep up to 7 days
+				count: 30,
+			},
+			removeOnFail: {
+				age: 3600 * 24 * 7, // keep up to 7 days
+				count: 100,
+			},
+		});
+	}
+
+	/**
+	 * 旗鯖fork: アンケートの票数の更新を、あとでまとめて送る。
+	 * 長い処理に塞がれないよう、同時に 16 個動き、速さの上限が無い objectStorage に載せる。
+	 * 同じ jobId の追加は、実行中や完了の記録が残る間は黙って捨てられるので、jobId は決めない（重なりは PollService が防ぐ）。
+	 */
+	@bindThis
+	public createQuestionUpdateJob(noteId: string, delay: number) {
+		const data: QuestionUpdateJobData = { noteId };
+		return this.objectStorageQueue.add('deliverQuestionUpdate', data, {
+			delay,
+			attempts: 5,
+			backoff: { type: 'exponential', delay: 1000 * 10 },
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,

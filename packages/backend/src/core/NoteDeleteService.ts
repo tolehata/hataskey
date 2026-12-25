@@ -6,7 +6,8 @@
  */
 
 import { Brackets, In, IsNull, Not } from 'typeorm';
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, type OnModuleInit } from '@nestjs/common';
+import * as Redis from 'ioredis';
 import type { MiUser, MiLocalUser, MiRemoteUser } from '@/models/User.js';
 import type { MiNote, IMentionedRemoteUsers } from '@/models/Note.js';
 import type { InstancesRepository, MiMeta, NotesRepository, UsersRepository } from '@/models/_.js';
@@ -25,14 +26,19 @@ import { bindThis } from '@/decorators.js';
 import { SearchService } from '@/core/SearchService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
+import { IdService } from '@/core/IdService.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 // 旗鯖fork: トレンドタイムライン (削除時のスコアクリア)
 import { TrendingService, SCORE_RENOTE, SCORE_QUOTE_RENOTE } from '@/core/TrendingService.js';
 // 旗鯖fork: コンカレの写しの対応に、ノートが消えた印を付ける
 import { HataConcrntCopyService } from '@/core/HataConcrntCopyService.js';
 
+// 旗鯖fork: hata-14.2（2026-12-22）より前は、ダイレクト投稿でも編集とアンケートの票の Update を、本文ごと全フォロワーのサーバーとリレーへ送っていた。
+// 各サーバーがいつ更新したかは分からないので、この処理が入った版で初めて起動した時刻（ミリ秒）を Redis に覚えて区切る。
+const NARROWED_AT_KEY = 'noteDelete:specifiedUpdatesNarrowedAt';
+
 @Injectable()
-export class NoteDeleteService {
+export class NoteDeleteService implements OnModuleInit {
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
@@ -65,7 +71,16 @@ export class NoteDeleteService {
 		// 旗鯖fork: コンカレの写しの対応に、ノートが消えた印を付ける
 		private hataConcrntCopyService: HataConcrntCopyService,
 		private loggerService: LoggerService,
+		private idService: IdService,
+		@Inject(DI.redis)
+		private redisClient: Redis.Redis,
 	) {}
+
+	// 旗鯖fork: 起動は待たせない。覚えられなくても、消すときに広く送る側に倒れるだけ
+	@bindThis
+	public onModuleInit(): void {
+		this.redisClient.set(NARROWED_AT_KEY, Date.now(), 'NX').catch(() => { /* 消すときにもう一度覚える */ });
+	}
 
 	/**
 	 * 投稿を削除します。
@@ -185,6 +200,24 @@ export class NoteDeleteService {
 		}) as MiRemoteUser[];
 	}
 
+	/**
+	 * 旗鯖fork: ダイレクト投稿が、作成か編集のときに届いた相手。
+	 * 今の規則（visibleUserIds だけ）と、a0b5d4c791 より前の規則（メンション・返信先・引用元）の両方を含める。
+	 * 配送先を選んだ投稿でも、以前はホストを問わず送っていたので、ここでは絞らない。
+	 */
+	@bindThis
+	private async getSpecifiedRemoteUsers(note: MiNote) {
+		const ids = new Set([...note.visibleUserIds, ...note.mentions]);
+		if (note.replyUserId) ids.add(note.replyUserId);
+		if (note.renoteUserId) ids.add(note.renoteUserId);
+		if (ids.size === 0) return [];
+
+		return await this.usersRepository.find({
+			where: { id: In([...ids]), host: Not(IsNull()) },
+			select: { id: true, inbox: true, sharedInbox: true },
+		}) as MiRemoteUser[];
+	}
+
 	@bindThis
 	private async getRenotedOrRepliedRemoteUsers(note: MiNote) {
 		const query = this.notesRepository.createQueryBuilder('note')
@@ -203,9 +236,15 @@ export class NoteDeleteService {
 
 	@bindThis
 	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
+		// 旗鯖fork: ダイレクト投稿は関係者だけに送る
+		if (note.visibility === 'specified') {
+			await this.deliverToSpecified(user, note, content);
+			return;
+		}
+
 		// 旗鯖fork: 投稿のときと同じく 1 つの DeliverManager で配り、同じサーバーの sharedInbox と個人の inbox に同じ Delete を重ねて送らない。
-		// 指名と配送先を選んだ投稿は、sharedInbox に送るサーバーの人にも個人の inbox だけで届けていることがあるので、これまでどおり両方に送る。
-		const isDeliveredWithFollowers = note.visibility !== 'specified' && note.deliveryTargets == null;
+		// 配送先を選んだ投稿は、sharedInbox に送るサーバーの人にも個人の inbox だけで届けていることがあるので、これまでどおり両方に送る。
+		const isDeliveredWithFollowers = note.deliveryTargets == null;
 
 		if (!isDeliveredWithFollowers) this.apDeliverManagerService.deliverToFollowers(user, content);
 		this.relayService.deliverToRelays(user, content);
@@ -237,6 +276,53 @@ export class NoteDeleteService {
 			// キューへの書き込みの失敗では、積めていた分と重なりうるので送らない。
 			if (!manager.enqueueStarted) await this.apDeliverManagerService.deliverToUsers(user, content, concerned);
 		}
+	}
+
+	/** 旗鯖fork: ダイレクト投稿の削除を、届いた相手と、返信・リノートした人だけに送る。フォロワーとリレーには送らない。 */
+	@bindThis
+	private async deliverToSpecified(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
+		// 1 つが読めなくても、ほかで分かった人には送れるように分けて読む。
+		// どの読み出しもこの場で始める（このあとノートの行が消えると、返信とリノートの行も一緒に消える）
+		const results = await Promise.allSettled([
+			this.getSpecifiedRemoteUsers(note),
+			this.getMentionedRemoteUsers(note),
+			this.getRenotedOrRepliedRemoteUsers(note),
+		]);
+
+		const recipients: MiRemoteUser[] = [];
+		let failed = false;
+		for (const result of results) {
+			if (result.status === 'fulfilled') {
+				recipients.push(...result.value);
+			} else {
+				failed = true;
+				this.logDeliveryFailure('note-delete.recipients.fetch-failed', 'Failed to list direct recipients of a note deletion', note, result.reason);
+			}
+		}
+
+		const deliveries = [this.apDeliverManagerService.deliverToUsers(user, content, recipients)];
+		// 宛先を読めなかったときは、消し残すより広く送るほうを選ぶ（Delete に本文は含まれない）
+		if (failed || await this.mayHaveReachedFollowers(note)) {
+			deliveries.push(
+				this.apDeliverManagerService.deliverToFollowers(user, content),
+				this.relayService.deliverToRelays(user, content),
+			);
+		}
+		for (const result of await Promise.allSettled(deliveries)) {
+			if (result.status === 'rejected') this.logDeliveryFailure('note-delete.deliver.failed', 'Failed to deliver a note deletion', note, result.reason);
+		}
+	}
+
+	/** 旗鯖fork: 以前の版の編集・票の Update で、ダイレクト投稿がフォロワーのサーバーとリレーにも届いていたかもしれないか */
+	private async mayHaveReachedFollowers(note: MiNote): Promise<boolean> {
+		if (!note.hasPoll && note.updatedAt == null) return false;
+		try {
+			const narrowedAt = await this.redisClient.get(NARROWED_AT_KEY);
+			if (narrowedAt != null) return this.idService.parse(note.id).date.getTime() < Number(narrowedAt);
+			// Redis の記録が消えていたら、今までの投稿はどれも届いていたかもしれないとみなす
+			await this.redisClient.set(NARROWED_AT_KEY, Date.now(), 'NX');
+		} catch { /* 分からないときは、消し残すより広く送る */ }
+		return true;
 	}
 
 	private logDeliveryFailure(eventName: string, message: string, note: MiNote, error: unknown) {
