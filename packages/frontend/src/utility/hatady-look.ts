@@ -219,6 +219,15 @@ export function hatadyLookGrass(stats: { daily?: GrassDay[]; heatmap?: GrassDay[
 	return { weeks: result, recordedDays, label: lookCopyX().grassLabel({ columns, recordedDays }) };
 }
 
+/** コレクションの作品の種類（ボードの CL_KINDS） */
+export const HATADY_LOOK_COLLECTION_KINDS: readonly { id: string; label: string; icon: HatadyIconName }[] = [
+	{ id: 'all', get label() { return i18n.ts._hata._hatady._collectionNav.all; }, icon: 'grid' },
+	{ id: 'book', get label() { return i18n.ts._hata._hatady._collectionNav.books; }, icon: 'book' },
+	{ id: 'movie', get label() { return i18n.ts._hata._hatady._collectionNav.movies; }, icon: 'movie' },
+	{ id: 'game', get label() { return i18n.ts._hata._hatady._collectionNav.games; }, icon: 'game' },
+	{ id: 'work', get label() { return i18n.ts._hata._hatady._collectionNav.work; }, icon: 'briefcase' },
+];
+
 /** コレクションの状態（ボードの CL_STATUS。名前は今の Hatady と同じ） */
 export const HATADY_LOOK_COLLECTION_STATUS: Record<string, readonly { value: string; label: string }[]> = {
 	book: [{ value: 'want', get label() { return lookCopy().wantRead; } }, { value: 'reading', get label() { return lookCopy().reading; } }, { value: 'finished', get label() { return lookCopy().finished; } }, { value: 'tsundoku', get label() { return lookCopy().backlog; } }],

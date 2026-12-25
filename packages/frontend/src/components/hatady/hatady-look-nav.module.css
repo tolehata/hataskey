@@ -50,6 +50,9 @@
 	.pop, .ctx { animation: none; }
 }
 
+/* 状態・絞り込みの中身（PC とスマホで共用する部品）。並びと間隔は、入れ物の板に任せる */
+.panel { display: contents; }
+
 /* コレクションの状態・並び順のチップ（ボードの chip：選んでいないときは輪郭だけ） */
 .chipQuiet { padding: 0 13px; background: transparent; color: var(--hl-sub); }
 .statusGroup { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hl-line); }

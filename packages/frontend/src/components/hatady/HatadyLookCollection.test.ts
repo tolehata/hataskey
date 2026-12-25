@@ -116,14 +116,15 @@ describe('Hatady の PC のコレクション（キャンバス HatadyPC）', ()
 
 // 旗鯖fork(2026-11-27 段階8g): スマホのコレクション（キャンバス HatadyMobile の isCollection）。種類と＋、種類を選ぶと状態（件数つき）、件数の文、表紙の3列
 describe('Hatady のスマホのコレクション', () => {
+	const CONTROLS = { scope: 'mine', scopeOptions: [{ value: 'mine', label: '自分の記録' }, { value: 'recent', label: 'みんな' }, { value: 'following', label: 'フォロー中' }], favorites: false, recommended: false, sort: 'updatedAt', asc: false, query: '', filters: { origin: '' } as Record<string, unknown>, sessionKinds: [] };
 	const KINDS = [{ value: 'all', label: 'すべて' }, { value: 'book', label: '本' }, { value: 'movie', label: '映画' }, { value: 'game', label: 'ゲーム' }, { value: 'work', label: '作業' }];
 
 	test('上の段：種類（5つ）と＋。種類を選ぶと状態のチップ（すべて＋状態、件数つき）。押すと知らせる', async () => {
 		const target = window.document.createElement('div');
 		window.document.body.append(target);
 		const events: [string, unknown[]][] = [];
-		const props = reactive({ kinds: KINDS, kind: 'all', status: '', statuses: [] as { value: string; label: string; n: number }[], allCount: 0, addLabel: '作品を登録' });
-		const app = createApp({ render: () => h(HatadyLookCollectionMobileBar, { ...props, ...listen(['update:kind', 'pickStatus', 'add'], events) }) });
+		const props = reactive({ kinds: KINDS, kind: 'all', status: '', statuses: [] as { value: string; label: string; n: number }[], allCount: 0, addLabel: '作品を登録', ...CONTROLS });
+		const app = createApp({ render: () => h(HatadyLookCollectionMobileBar as never, { ...props, ...listen(['update:kind', 'pickStatus', 'add'], events) }) });
 		app.mount(target);
 		cleanup = () => { app.unmount(); target.remove(); };
 		await settle();
@@ -146,9 +147,56 @@ describe('Hatady のスマホのコレクション', () => {
 		expect(chips.getAttribute('aria-label')).toBe('本の状態');
 		expect(Array.from(chips.querySelectorAll('[role="radio"]'), item => [item.getAttribute('aria-label'), item.textContent?.trim(), item.getAttribute('aria-checked')])).toEqual([['すべて（11件）', 'すべて11', 'false'], ['読書中（2件）', '読書中2', 'true'], ['読了（9件）', '読了9', 'false']]);
 		chips.querySelector<HTMLButtonElement>('[role="radio"]')!.click();
-		expect(events.at(-1)).toEqual(['pickStatus', ['']]);
+		expect(events.at(-1)).toEqual(['pickStatus', ['book', '']]);
 		chips.querySelector<HTMLButtonElement>('[role="radio"]:last-child')!.click();
-		expect(events.at(-1)).toEqual(['pickStatus', ['finished']]);
+		expect(events.at(-1)).toEqual(['pickStatus', ['book', 'finished']]);
+	});
+
+	test('範囲・状態・検索と絞り込み・並び順を、スマホでも操作できる', async () => {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const events: [string, unknown[]][] = [];
+		const props = reactive({ kinds: KINDS, kind: 'all', status: '', statuses: [], allCount: 0, addLabel: '作品を登録', ...CONTROLS });
+		const app = createApp({ render: () => h(HatadyLookCollectionMobileBar as never, { ...props, ...listen(['update:kind', 'pickStatus', 'update:scope', 'update:favorites', 'update:recommended', 'update:sort', 'update:asc', 'update:query', 'update:filters', 'applyFilters', 'resetFilters'], events) }) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await settle();
+		const button = (label: string) => target.querySelector<HTMLButtonElement>(`[data-cl-row] button[aria-label="${label}"]`)!;
+		const press = (text: string) => [...target.querySelectorAll<HTMLButtonElement>('section button')].find(item => item.textContent === text)!.click();
+		expect(Array.from(target.querySelectorAll('[data-cl-row] button'), item => item.getAttribute('aria-label'))).toEqual(['自分の記録', 'みんな', 'フォロー中', '状態', '絞り込みと並び順']);
+		expect(button('自分の記録').getAttribute('aria-checked')).toBe('true');
+		button('フォロー中').click();
+		// すべてのときの状態は、種類ごとに並ぶ。選ぶと種類と状態を知らせて閉じる
+		button('状態').click();
+		await settle();
+		expect(button('状態').getAttribute('aria-expanded')).toBe('true');
+		expect(Array.from(target.querySelectorAll('section [role="radiogroup"]'), group => group.getAttribute('aria-label'))).toEqual(['本の状態', '映画の状態', 'ゲームの状態', '作業の状態']);
+		press('完全達成');
+		await settle();
+		expect(target.querySelector('section')).toBeNull();
+		// 検索・お気に入り・並び順・向き
+		button('絞り込みと並び順').click();
+		await settle();
+		const search = target.querySelector<HTMLInputElement>('section input[type="search"]')!;
+		search.value = '統計';
+		search.dispatchEvent(new Event('input'));
+		target.querySelector<HTMLButtonElement>('section [role="switch"]')!.click();
+		press('タイトル');
+		press('昇順');
+		expect(events).toEqual([['update:scope', ['following']], ['pickStatus', ['game', 'mastered']], ['update:query', ['統計']], ['update:favorites', [true]], ['update:sort', ['title']], ['update:asc', [true]]]);
+		// 映画は詳細な絞り込みも出る。適用で閉じる。状態は下のチップで選べるので、ボタンは出さない
+		props.kind = 'movie';
+		await settle();
+		expect(button('状態')).toBeNull();
+		press('条件を適用');
+		await settle();
+		expect(events.at(-1)).toEqual(['applyFilters', []]);
+		expect(target.querySelector('section')).toBeNull();
+		// 検索・絞り込み中は、閉じていても色で分かる
+		expect(button('絞り込みと並び順').getAttribute('data-on')).toBe('false');
+		props.query = '統計';
+		await settle();
+		expect(button('絞り込みと並び順').getAttribute('data-on')).toBe('true');
 	});
 
 	test('本文（layout="mobile"）：表紙の3列。種類を選んでいるときは種類の札を出さない。作者とジャンルは出さず、状態だけ', async () => {

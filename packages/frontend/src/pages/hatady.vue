@@ -122,11 +122,13 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					</div>
 				</section>
 			</div>
-			<!-- 旗鯖fork(2026-11-27 段階8g): スマホのコレクション（キャンバス HatadyMobile の isCollection）。種類と＋、種類を選ぶと状態（件数つき）、件数の文、表紙の3列 -->
+			<!-- 旗鯖fork(2026-11-27 段階8g): スマホのコレクション（キャンバス HatadyMobile の isCollection）。種類と＋、範囲・状態・絞り込みと並び順、種類を選ぶと状態（件数つき）、件数の文、表紙の3列 -->
 			<div v-else-if="activeTab === 'collection' && lookNarrow" class="hatafeed-look-scope" :class="$style.lookMobileStack">
 				<HatadyLookCollectionMobileBar
 					:kinds="collectionKinds" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :statuses="lookMobileStatuses" :allCount="collectionWorks.length" :addLabel="headerCreateLabel"
-					@update:kind="setCollectionKind" @pickStatus="pickCollectionStatus(collectionKind, $event)" @add="addCollectionWork($event)"
+					:scope="collectionScope" :scopeOptions="scopeOptions" :favorites="favoritesOnly" :recommended="recommendedOnly" :sort="collectionSort" :asc="sortAsc" :query="collectionQuery" :filters="mediaFiltersDraft" :sessionKinds="lookSessionKinds"
+					@update:kind="setCollectionKind" @pickStatus="pickCollectionStatus" @add="addCollectionWork($event)"
+					@update:scope="setCollectionScope" @update:favorites="favoritesOnly = $event" @update:recommended="recommendedOnly = $event" @update:sort="collectionSort = $event" @update:asc="sortAsc = $event" @update:query="collectionQuery = $event" @update:filters="mediaFiltersDraft = $event" @applyFilters="applyMediaFilters" @resetFilters="resetMediaFilters"
 				/>
 				<HatadyLookCollection
 					layout="mobile" :works="filteredWorks" :loading="collectionLoading" :error="collectionError" :scope="collectionScope" :scopeLabel="scopeOptions.find(option => option.value === collectionScope)?.label ?? ''" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :favorites="favoritesOnly" :recommended="recommendedOnly" :filtered="!!collectionQuery.trim()" :dark="pageOnDark"
