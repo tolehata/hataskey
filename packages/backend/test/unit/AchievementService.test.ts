@@ -271,8 +271,38 @@ describe('宴の回数実績', () => {
 		expect(achievementService.reconcileHataAchievements).not.toHaveBeenCalled();
 
 		await endpoint.exec({}, { id: 'usera' } as never, null, null);
-		expect(achievementService.reconcileUtageAchievements).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(achievementService.reconcileUtageAchievements).toHaveBeenCalledOnce());
 		expect(achievementService.reconcileHataAchievements).toHaveBeenCalledOnce();
 		expect(userEntityService.pack).toHaveBeenCalledTimes(2);
+	});
+
+	test('/iは照合の終わりを待たずに応答し、片方の失敗も記録だけして続ける', async () => {
+		const now = new Date();
+		const today = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
+		const profile = { userId: 'usera', user: { id: 'usera' }, loggedInDates: [today] };
+		const repository = { findOne: vi.fn().mockResolvedValue(profile), update: vi.fn() };
+		const userEntityService = { pack: vi.fn().mockResolvedValue({ id: 'usera' }) };
+		let failHata!: (err: Error) => void;
+		const achievementService = {
+			reconcileHataAchievements: vi.fn(() => new Promise<void>((_, reject) => { failHata = reject; })),
+			reconcileUtageAchievements: vi.fn().mockRejectedValue(new Error('utage')),
+			create: vi.fn(),
+		};
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const endpoint = new IEndpoint(repository as never, userEntityService as never, achievementService as never);
+
+		// 照合が終わらないままでも応答が返る
+		await expect(endpoint.exec({}, { id: 'usera' } as never, null, null)).resolves.toEqual({ id: 'usera' });
+		expect(achievementService.reconcileHataAchievements).toHaveBeenCalledExactlyOnceWith('usera');
+		expect(achievementService.reconcileUtageAchievements).not.toHaveBeenCalled();
+		expect(log).not.toHaveBeenCalled();
+
+		failHata(new Error('hata'));
+		await vi.waitFor(() => expect(log).toHaveBeenCalledTimes(2));
+		expect(achievementService.reconcileUtageAchievements).toHaveBeenCalledExactlyOnceWith('usera');
+		expect(log.mock.calls.map(call => call[0])).toEqual([
+			'[hata] login achievement reconciliation failed:',
+			'[utage] login achievement reconciliation failed:',
+		]);
 	});
 });

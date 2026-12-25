@@ -146,6 +146,8 @@ export class MiHataskFlowerRequest {
 }
 
 @Entity('hatask_flower_notice')
+// 毎分、未送信の行だけを探す
+@Index('IDX_hatask_flower_notice_pending', ['userId'], { where: '"sentAt" IS NULL' })
 export class MiHataskFlowerNotice {
 	@PrimaryColumn('varchar', { length: 32 })
 	public userId: string;

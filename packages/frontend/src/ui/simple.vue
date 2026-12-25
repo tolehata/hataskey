@@ -1573,7 +1573,7 @@ async function loadStudioLargePreview(menuId: string, force = false): Promise<vo
 					setStudioLargePreview(menuId, { lines: [copy.noFollowedChannels], targetPath: '/channels' });
 				}
 			} else if (menuId === 'hatask') {
-				const data = studioRecord(await api('i/registry/get-all', { scope: ['client', 'hatask'] }));
+				const data = studioRecord(await api('i/registry/get-all', { scope: ['client', 'hatask'], keys: ['events', 'todos', 'meals', 'moods'] }));
 				const events = studioRecords(data.events);
 				const todos = studioRecords(data.todos);
 				const meals = studioRecords(data.meals);

@@ -23,6 +23,8 @@ import type { MiDriveFile } from './DriveFile.js';
 // Not appending `{ concurrent: true }` to `@Index` will not cause any problem in production,
 
 @Index(['userId', 'id']) // Note: this index is ("userId", "id" DESC) in production, but not in test.
+// 旗鯖fork: チャンネルのタイムライン用。本番の列は ("channelId", "id" DESC)
+@Index('IDX_hata_note_channelId_id', ['channelId', 'id'], { where: '"channelId" IS NOT NULL' })
 @Entity('note')
 export class MiNote {
 	@PrimaryColumn(id())

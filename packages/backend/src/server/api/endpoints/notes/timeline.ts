@@ -16,6 +16,7 @@ import { CacheService } from '@/core/CacheService.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { MiLocalUser } from '@/models/User.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
+import { meOrFolloweesCondition } from '@/misc/home-timeline-authors.js';
 
 export const meta = {
 	tags: ['notes'],
@@ -160,23 +161,24 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		if (followees.length > 0 && followingChannels.length > 0) {
 			// ユーザー・チャンネルともにフォローあり
-			const meOrFolloweeIds = [me.id, ...followees.map(f => f.followeeId)];
+			// 旗鯖fork: フォローが多いときは副問い合わせにして、SQL の計画の時間を減らす
+			const meOrFollowees = meOrFolloweesCondition(query, me.id, followees.map(f => f.followeeId));
 			const followingChannelIds = followingChannels.map(x => x.followeeId);
 			query.andWhere(new Brackets(qb => {
 				qb
 					.where(new Brackets(qb2 => {
 						qb2
-							.where('note.userId IN (:...meOrFolloweeIds)', { meOrFolloweeIds: meOrFolloweeIds })
+							.where(meOrFollowees)
 							.andWhere('note.channelId IS NULL');
 					}))
 					.orWhere('note.channelId IN (:...followingChannelIds)', { followingChannelIds });
 			}));
 		} else if (followees.length > 0) {
 			// ユーザーフォローのみ（チャンネルフォローなし）
-			const meOrFolloweeIds = [me.id, ...followees.map(f => f.followeeId)];
+			// 旗鯖fork: フォローが多いときは副問い合わせにして、SQL の計画の時間を減らす
 			query
 				.andWhere('note.channelId IS NULL')
-				.andWhere('note.userId IN (:...meOrFolloweeIds)', { meOrFolloweeIds: meOrFolloweeIds });
+				.andWhere(meOrFolloweesCondition(query, me.id, followees.map(f => f.followeeId)));
 		} else if (followingChannels.length > 0) {
 			// チャンネルフォローのみ（ユーザーフォローなし）
 			const followingChannelIds = followingChannels.map(x => x.followeeId);

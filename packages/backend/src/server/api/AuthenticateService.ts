@@ -15,6 +15,9 @@ import { isNativeUserToken } from '@/misc/token.js';
 import { bindThis } from '@/decorators.js';
 import type { FlashToken } from '@/misc/flash-token.js';
 
+// 旗鯖fork: アプリのトークンの lastUsedAt を書く間隔。表示にだけ使う値なので、要求のたびには書かない
+const LAST_USED_AT_INTERVAL = 1000 * 60 * 5;
+
 export class AuthenticationError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -80,9 +83,13 @@ export class AuthenticateService implements OnApplicationShutdown {
 				}
 			}
 
-			this.accessTokensRepository.update(accessToken.id, {
-				lastUsedAt: new Date(),
-			});
+			// 旗鯖fork: 上の SELECT は毎回行い（失効・権限の変更をすぐ効かせる）、UPDATE だけを間引く。時計のずれで未来の値が入っていたら書き直す
+			const now = new Date();
+			if (accessToken.lastUsedAt == null || Math.abs(now.getTime() - accessToken.lastUsedAt.getTime()) >= LAST_USED_AT_INTERVAL) {
+				this.accessTokensRepository.update(accessToken.id, {
+					lastUsedAt: now,
+				});
+			}
 
 			const user = await this.cacheService.localUserByIdCache.fetch(accessToken.userId,
 				() => this.usersRepository.findOneBy({

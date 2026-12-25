@@ -1660,7 +1660,7 @@ async function ensureReminderTimeZone(){
 	const next={...settings.value,moodRemindTimeZone};
 	try{await registrySet('settings',next);settings.value={...settings.value,moodRemindTimeZone}}catch(error){console.warn('Hatask reminder time zone was not saved:',error)}
 }
-const currentTime=ref('');const currentDate=ref('');const eyePhrase=ref(getDefaultPhrase());const editingEvent=ref<any>(null);let eyeTimer:ReturnType<typeof setInterval>|null=null;
+const currentTime=ref('');const currentDate=ref('');const eyePhrase=ref(getDefaultPhrase());const editingEvent=ref<any>(null);let eyeTimer:number|null=null;
 // 旗鯖fork(v2): テーマ別の時計まわり日付パーツ(季=1月9日/金曜日, 刷=2026.01.09/FRIDAY)。
 const clockMD=ref('');const clockDow=ref('');const clockDot=ref('');const clockEn=ref('');
 // 旗鯖fork: マスコット機能の利用可否(ロールポリシー)。App一覧のアクセス制御に使う。
@@ -1986,7 +1986,7 @@ async function closeViewedEventRsvp(): Promise<void> {
 	try { await closeRsvp(detail.id); } finally { eventViewBusy.value = false; }
 }
 
-let clockInterval:ReturnType<typeof setInterval>|null=null;
+let clockInterval:number|null=null;
 // 旗鯖fork: Hatask が見えていない間（KeepAlive の中・ほかのアプリのペインの裏）は、時計とひとことを書き換えない。
 // 書き換えるたびに、見えていない Hatask 全体が描き直されるため。戻ったら時計はすぐ今の時刻に、ひとことは次の回に任せる
 let hataskTimersIdle = false;

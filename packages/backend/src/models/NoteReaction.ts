@@ -10,11 +10,12 @@ import { MiNote } from './Note.js';
 
 @Entity('note_reaction')
 @Index(['userId', 'noteId'], { unique: true })
+// 旗鯖fork: 利用者のリアクション一覧用。本番の列は ("userId", "id" DESC)。先頭の列が同じ userId 単独の索引を置き換えた
+@Index('IDX_hata_note_reaction_userId_id', ['userId', 'id'])
 export class MiNoteReaction {
 	@PrimaryColumn(id())
 	public id: string;
 
-	@Index()
 	@Column(id())
 	public userId: MiUser['id'];
 

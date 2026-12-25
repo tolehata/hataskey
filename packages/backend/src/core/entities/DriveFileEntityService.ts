@@ -273,9 +273,11 @@ export class DriveFileEntityService {
 		files: MiDriveFile[],
 		options?: PackOptions,
 	): Promise<Packed<'DriveFile'>[]> {
-		const _user = files.map(({ user, userId }) => user ?? userId).filter(x => x != null);
-		const _userMap = await this.userEntityService.packMany(_user)
-			.then(users => new Map(users.map(user => [user.id, user])));
+		// 旗鯖fork: 持ち主は withUser のときしか返さないので、要るときだけ組み立てる
+		const _user = options?.withUser ? files.map(({ user, userId }) => user ?? userId).filter(x => x != null) : [];
+		const _userMap = _user.length > 0
+			? await this.userEntityService.packMany(_user).then(users => new Map(users.map(user => [user.id, user])))
+			: new Map<MiUser['id'], Packed<'UserLite'>>();
 		const items = await Promise.all(files.map(f => this.packNullable(f, options, f.userId ? { packedUser: _userMap.get(f.userId) } : {})));
 		return items.filter(x => x != null);
 	}

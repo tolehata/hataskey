@@ -53480,6 +53480,7 @@ export interface operations {
                     /** @default [] */
                     scope: string[];
                     domain?: string | null;
+                    keys?: string[];
                 };
             };
         };

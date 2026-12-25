@@ -44,7 +44,7 @@ export class MiHatadyMediaReaction {
 
 	@Column('varchar', { length: 260 })
 	public reaction: string;
-	@Index()
+	@Index('IDX_hatady_media_reaction_session', { where: '"sessionId" IS NOT NULL' })
 	@Column({ ...id(), nullable: true })
 	public sessionId: MiHatadyMediaSession['id'] | null;
 

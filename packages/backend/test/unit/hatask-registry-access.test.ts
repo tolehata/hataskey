@@ -30,6 +30,7 @@ describe('Hatask native Registry access', () => {
 		const scope = ['client', 'hatask'];
 		const calls = [
 			new RegistryGetAllEndpoint(service as never).exec({ scope }, user, null, flashToken),
+			new RegistryGetAllEndpoint(service as never).exec({ scope, keys: ['todos'] }, user, null, flashToken),
 			new RegistryGetDetailEndpoint(service as never).exec({ key: 'todos', scope }, user, null, flashToken),
 			new RegistryGetEndpoint(service as never).exec({ key: 'todos', scope }, user, null, flashToken),
 			new RegistryKeysWithTypeEndpoint(service as never).exec({ scope }, user, null, flashToken),
@@ -69,5 +70,23 @@ describe('Hatask native Registry access', () => {
 
 		await expect(endpoint.exec({ key: 'value', scope: ['another', 'client'] }, user, null, flashToken)).resolves.toEqual([]);
 		expect(service.getItem).toHaveBeenCalledOnce();
+	});
+
+	test('get-all passes the requested keys on, and omitting them keeps the upstream behavior', async () => {
+		const service = registryService();
+		service.getAllItemsOfScope.mockResolvedValue([{ key: 'meals', value: [1] }, { key: 'moods', value: null }]);
+		const endpoint = new RegistryGetAllEndpoint(service as never);
+		const user = { id: 'usera' } as never;
+		const scope = ['client', 'hatask'];
+
+		// A missing key stays absent instead of becoming null.
+		await expect(endpoint.exec({ scope, keys: ['meals', 'moods', 'flower'] }, user, null, null)).resolves.toEqual({ meals: [1], moods: null });
+		expect(service.getAllItemsOfScope).toHaveBeenLastCalledWith('usera', null, scope, ['meals', 'moods', 'flower']);
+		await endpoint.exec({ scope }, user, null, null);
+		expect(service.getAllItemsOfScope).toHaveBeenLastCalledWith('usera', null, scope, undefined);
+		// An app token still reads only its own domain.
+		await endpoint.exec({ scope, keys: ['meals'] }, user, { id: 'app' } as never, null);
+		expect(service.getAllItemsOfScope).toHaveBeenLastCalledWith('usera', 'app', scope, ['meals']);
+		await expect(endpoint.exec({ scope, keys: Array.from({ length: 33 }, (_, i) => `k${i}`) }, user, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
 	});
 });

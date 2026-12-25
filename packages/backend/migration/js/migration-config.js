@@ -8,7 +8,9 @@ import * as yaml from 'js-yaml';
 import fs from "node:fs";
 
 export function isConcurrentIndexMigrationEnabled() {
-	return process.env.CHERRYPICK_MIGRATION_CREATE_INDEX_CONCURRENTLY === '1';
+	// 旗鯖fork: 本家（CHANGELOG と 1780059833698）の名前でも効くよう、どちらかが 1 なら有効にする
+	return process.env.CHERRYPICK_MIGRATION_CREATE_INDEX_CONCURRENTLY === '1' ||
+		process.env.MISSKEY_MIGRATION_CREATE_INDEX_CONCURRENTLY === '1';
 }
 
 let loadedConfigCache = undefined;

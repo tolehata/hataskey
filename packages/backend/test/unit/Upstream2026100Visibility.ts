@@ -22,7 +22,7 @@ function fixture(policy = 'all') {
 		meta: { ugcVisibilityForVisitor: policy, enableReactionsBuffering: false },
 		roleService: { isAdministrator: vi.fn(async ({ id }) => id === 'admin'), isModerator: vi.fn(async () => false) },
 		idService: { parse: () => ({ date: new Date('2020-01-01') }) },
-		usersRepository: { findOneBy: vi.fn(async () => ({ host: null })), findOneByOrFail: vi.fn(async () => ({ host: null })) },
+		usersRepository: { find: vi.fn(async () => []), findOneBy: vi.fn(async () => ({ host: null })), findOneByOrFail: vi.fn(async () => ({ host: null })) },
 		channelsRepository: { findBy: vi.fn(async () => [{ id: 'private', isPrivate: true, userId: 'owner', moderatorUserIds: [] }]) },
 		channelMembersRepository: { findBy: vi.fn(async ({ userId }) => userId === 'member' ? [{ channelId: 'private' }] : []) },
 		followingsRepository: { exists: vi.fn(async () => false), count: vi.fn(async () => 0) },

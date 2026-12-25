@@ -316,7 +316,8 @@ async function loadPlanner() {
 }
 
 async function loadJournal() {
-	const data = record(await misskeyApi('i/registry/get-all', { scope: [...HATASK_PLANNER_SCOPE] }));
+	// 5 分ごとに読み直すので、使う key だけを頼む（予定の控えなど、大きい値を送らせない）
+	const data = record(await misskeyApi('i/registry/get-all', { scope: [...HATASK_PLANNER_SCOPE], keys: ['meals', 'moods', 'flower'] }));
 	meals.value = (Array.isArray(data.meals) ? data.meals : []).filter((row): row is HataskJournalEntry => isJournalEntry(row, 'meal'));
 	moods.value = (Array.isArray(data.moods) ? data.moods : []).filter((row): row is HataskJournalEntry => isJournalEntry(row, 'mood'));
 	flower.value = advanceHataskFlowerGrowth(data.flower);

@@ -56,6 +56,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
+import { IdService } from '@/core/IdService.js';
 import type { NotesRepository } from '@/models/_.js';
 
 // 1日 = 86400 秒
@@ -83,6 +84,8 @@ export class TrendingService {
 
 		@Inject(DI.notesRepository)
 		private notesRepository: NotesRepository,
+
+		private idService: IdService,
 	) {
 	}
 
@@ -208,84 +211,105 @@ export class TrendingService {
 	 *
 	 * リリース直後の「過疎タイムライン」状態を回避するため、RebuildTrendingProcessor から呼ばれる。
 	 *
+	 * - note と note_reaction に作成日時の列は無いので、id の範囲で期間を絞る
+	 * - 1 日ごとに集計し (statement_timeout 対策)、その日のバケットを作り直す。普段の加点と同じ置き方なので、
+	 *   稼働中に実行しても二重に数えない
+	 * - 全部の日の集計が終わってから書き込むので、途中で失敗したら Redis は元のまま
+	 *
 	 * @param logger オプションのロガー (進捗報告用)
 	 */
 	@bindThis
 	public async rebuildFromHistory(logger?: { info: (msg: string) => void }): Promise<void> {
 		logger?.info('TrendingService: Starting rebuild from past 7 days history...');
 
-		const since = new Date();
-		since.setUTCDate(since.getUTCDate() - AGGREGATE_DAYS);
+		// 今日 (UTC) の 0 時から AGGREGATE_DAYS 日分の区切り。getRecentKeys と同じ日付になる (古い順)
+		const now = new Date();
+		const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+		const days = Array.from({ length: AGGREGATE_DAYS }, (_, i) => {
+			const daysAgo = AGGREGATE_DAYS - 1 - i;
+			const start = today - daysAgo * ONE_DAY_SEC * 1000;
+			return { daysAgo, key: this.getKeyForDate(new Date(start)), sinceId: this.idService.gen(start) };
+		});
 
-		// === 1. 過去 7 日間のリアクションを集計 ===
-		// 注: noteReaction には createdAt が記録されているが、対応する note を join して
-		// visibility === 'public' && replyId IS NULL のみを対象にする
-		const reactionRows = await this.notesRepository.manager.query(`
-			SELECT nr."noteId" AS note_id, COUNT(*) AS cnt
-			FROM note_reaction nr
-			INNER JOIN note n ON n.id = nr."noteId"
-			LEFT JOIN "user" u ON u.id = n."userId"
-			WHERE nr."createdAt" > $1
-			  AND n.visibility = 'public'
-			  AND n."replyId" IS NULL
-			  AND u."isSuspended" = false
-			GROUP BY nr."noteId"
-		`, [since]);
-
-		logger?.info(`  Reactions: ${reactionRows.length} notes`);
-
-		// === 2. 過去 7 日間のリノート/引用リノートを集計 ===
-		// リノート (renoteId IS NOT NULL AND text IS NULL) → 元ノートに +2
-		// 引用リノート (renoteId IS NOT NULL AND text IS NOT NULL) → 元ノートに +3
-		// 元ノートが公開かつリプライでないこと
-		const renoteRows = await this.notesRepository.manager.query(`
-			SELECT
-				r."renoteId" AS original_id,
-				SUM(CASE WHEN r.text IS NULL THEN ${SCORE_RENOTE} ELSE ${SCORE_QUOTE_RENOTE} END) AS score
-			FROM note r
-			INNER JOIN note original ON original.id = r."renoteId"
-			LEFT JOIN "user" original_user ON original_user.id = original."userId"
-			WHERE r."createdAt" > $1
-			  AND r."renoteId" IS NOT NULL
-			  AND original.visibility = 'public'
-			  AND original."replyId" IS NULL
-			  AND original_user."isSuspended" = false
-			GROUP BY r."renoteId"
-		`, [since]);
-
-		logger?.info(`  Renotes/quotes: ${renoteRows.length} original notes`);
-
-		// === 3. 集計したスコアをマージして Redis に反映 ===
-		// 注: 初期化時のバケットは「今日のキー」に一括投入する (過去日付に散らすことも可能だが、
-		//      シンプルさ優先。バッチ後 7 日経過すれば自動的に消える)
-		const todayKey = this.getKeyForDate(new Date());
-
-		const scoreMap = new Map<string, number>();
-		for (const row of reactionRows) {
-			scoreMap.set(row.note_id, Number(row.cnt) * SCORE_REACTION);
-		}
-		for (const row of renoteRows) {
-			const cur = scoreMap.get(row.original_id) ?? 0;
-			scoreMap.set(row.original_id, cur + Number(row.score));
+		const buckets: { key: string; ttl: number; scores: Map<string, number> }[] = [];
+		for (const [i, { daysAgo, key, sinceId }] of days.entries()) {
+			// 次の日の始まりを終わりに使う (隙間も重なりも作らない)。今日は終わりを決めない
+			const scores = await this.aggregateScores(sinceId, days[i + 1]?.sinceId ?? null);
+			logger?.info(`  ${key}: ${scores.size} notes`);
+			buckets.push({ key, ttl: KEY_TTL_SEC - daysAgo * ONE_DAY_SEC, scores });
 		}
 
-		if (scoreMap.size === 0) {
+		const total = buckets.reduce((sum, { scores }) => sum + scores.size, 0);
+		if (total === 0) {
 			logger?.info('TrendingService: No data to rebuild (no eligible notes in past 7 days)');
 			return;
 		}
 
-		// ZADD で一括投入 (パイプライン)
 		const tx = this.redisClient.multi();
-		const args: (string | number)[] = [];
-		for (const [noteId, score] of scoreMap.entries()) {
-			args.push(score, noteId);
+		for (const { key, ttl, scores } of buckets) {
+			tx.del(key);
+			if (scores.size === 0) continue;
+			// ZADD の引数は (score1, member1, score2, member2, ...)。多すぎると関数の引数の上限に当たるので分ける
+			const entries = [...scores];
+			for (let offset = 0; offset < entries.length; offset += 1000) {
+				tx.zadd(key, ...entries.slice(offset, offset + 1000).flatMap(([noteId, score]) => [score, noteId]));
+			}
+			tx.expire(key, ttl);
 		}
-		// ZADD は引数を (score1, member1, score2, member2, ...) の順で渡す
-		// ioredis の zadd 関数で可変長引数として渡せる
-		tx.zadd(todayKey, ...(args as [number | string, ...(number | string)[]]));
-		tx.expire(todayKey, KEY_TTL_SEC, 'NX');
 		await tx.exec();
 
-		logger?.info(`TrendingService: Rebuild complete (${scoreMap.size} notes scored)`);
+		logger?.info(`TrendingService: Rebuild complete (${total} note scores in ${AGGREGATE_DAYS} days)`);
+	}
+
+	/**
+	 * id の範囲に入るリアクション/リノート/引用リノートから、元ノートごとの点数を求める。
+	 *
+	 * 対象と重みは普段の加点 (ReactionService / NoteCreateService) に合わせる:
+	 * - 元ノートが公開かつリプライでないこと (凍結ユーザーのノートは表示されないので除く)
+	 * - 自分のノートのリノートと、bot のリノートは数えない
+	 * - 引用の判定は NoteCreateService.isQuote と同じ (本文のほか、CW・返信・アンケート・ファイル)
+	 */
+	@bindThis
+	private async aggregateScores(sinceId: string, untilId: string | null): Promise<Map<string, number>> {
+		const params = untilId === null ? [sinceId] : [sinceId, untilId];
+		const inRange = (column: string) => `${column} >= $1${untilId === null ? '' : ` AND ${column} < $2`}`;
+
+		const reactionRows: { note_id: string; score: string }[] = await this.notesRepository.manager.query(`
+			SELECT nr."noteId" AS note_id, COUNT(*) * ${SCORE_REACTION} AS score
+			FROM note_reaction nr
+			INNER JOIN note n ON n.id = nr."noteId"
+			INNER JOIN "user" u ON u.id = n."userId"
+			WHERE ${inRange('nr.id')}
+			  AND n.visibility = 'public'
+			  AND n."replyId" IS NULL
+			  AND u."isSuspended" = false
+			GROUP BY nr."noteId"
+		`, params);
+
+		const renoteRows: { note_id: string; score: string }[] = await this.notesRepository.manager.query(`
+			SELECT
+				r."renoteId" AS note_id,
+				SUM(CASE
+					WHEN r.text IS NOT NULL OR r.cw IS NOT NULL OR r."replyId" IS NOT NULL OR r."hasPoll" OR r."fileIds" <> '{}'
+					THEN ${SCORE_QUOTE_RENOTE} ELSE ${SCORE_RENOTE}
+				END) AS score
+			FROM note r
+			INNER JOIN "user" renoter ON renoter.id = r."userId"
+			INNER JOIN note original ON original.id = r."renoteId"
+			INNER JOIN "user" original_user ON original_user.id = original."userId"
+			WHERE ${inRange('r.id')}
+			  AND r."userId" <> original."userId"
+			  AND renoter."isBot" = false
+			  AND original.visibility = 'public'
+			  AND original."replyId" IS NULL
+			  AND original_user."isSuspended" = false
+			GROUP BY r."renoteId"
+		`, params);
+
+		const scores = new Map<string, number>();
+		for (const row of [...reactionRows, ...renoteRows]) {
+			scores.set(row.note_id, (scores.get(row.note_id) ?? 0) + Number(row.score));
+		}
+		return scores;
 	}
 }

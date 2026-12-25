@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { MiUser } from '@/models/User.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
@@ -51,6 +53,7 @@ import { ReactionService } from '@/core/ReactionService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
 import { ChatService } from '@/core/ChatService.js';
+import { HttpRequestService } from '@/core/HttpRequestService.js';
 
 process.env.NODE_ENV = 'test';
 
@@ -174,6 +177,8 @@ describe('UserEntityService', () => {
 				ReactionsBufferingService,
 				NotificationService,
 				ChatService,
+				// 旗鯖fork: ApPersonService が名前で引くので要る
+				HttpRequestService,
 			];
 
 			app = await Test.createTestingModule({
@@ -246,6 +251,99 @@ describe('UserEntityService', () => {
 			expect(actual.birthday).toBe('2000-01-01');
 			// is detail and me
 			expect(actual.achievements).toEqual(achievements);
+		});
+
+		// 旗鯖fork: 相手の ID で絞っても、1 人ずつ引いた結果（getRelation）と同じになることを確かめる。
+		describe('getRelations', () => {
+			const relationMakers: [string, (me: MiUser, who: MiUser) => Promise<void>][] = [
+				['following', (me, who) => follow(me, who)],
+				['followed', (me, who) => follow(who, me)],
+				['request from you', (me, who) => requestFollow(me, who)],
+				['request to you', (me, who) => requestFollow(who, me)],
+				['blocking', (me, who) => block(me, who)],
+				['blocked', (me, who) => block(who, me)],
+				['muted', (me, who) => mute(me, who)],
+				['muted by them', (me, who) => mute(who, me)],
+				['renote muted', (me, who) => muteRenote(me, who)],
+				['renote muted by them', (me, who) => muteRenote(who, me)],
+			];
+
+			async function recordQueries<T>(fn: () => Promise<T>) {
+				const spy = vi.spyOn(PostgresQueryRunner.prototype, 'query');
+				try {
+					const result = await fn();
+					const rows = await Promise.all(spy.mock.results.map(it => it.value));
+					return { result, sqls: spy.mock.calls.map(it => it[0]), rowCounts: rows.map(it => (it.records ?? it).length) };
+				} finally {
+					spy.mockRestore();
+				}
+			}
+
+			test('matches getRelation for every relation and both directions', async () => {
+				const me = await createUser();
+				const targets: MiUser[] = [await createUser()];
+				for (const [, make] of relationMakers) {
+					const who = await createUser();
+					await make(me, who);
+					targets.push(who);
+				}
+				const all = await createUser();
+				for (const [, make] of relationMakers) await make(me, all);
+				targets.push(all);
+
+				// 対象の外の関係と、自分と関わりのない人どうしの関係は混ざらない
+				const outsider = await createUser();
+				for (const [, make] of relationMakers) {
+					await make(me, outsider);
+					await make(outsider, targets[0]);
+				}
+
+				const ids = targets.map(it => it.id).reverse();
+				const { result, sqls, rowCounts } = await recordQueries(() => service.getRelations(me.id, ids));
+				expect([...result.keys()]).toEqual(ids);
+				for (const id of ids) expect(result.get(id)).toEqual(await service.getRelation(me.id, id));
+				expect(result.get(all.id)).toMatchObject({
+					isFollowing: true, isFollowed: true,
+					hasPendingFollowRequestFromYou: true, hasPendingFollowRequestToYou: true,
+					isBlocking: true, isBlocked: true, isMuted: true, isRenoteMuted: true,
+				});
+
+				// どの問い合わせも、対象の人の行（1 種類だけの人と all の 2 行）しか読まない
+				expect(sqls).toHaveLength(8);
+				expect(rowCounts).toEqual(Array(8).fill(2));
+			});
+
+			test('keeps the first position of duplicated targets and includes unknown ids', async () => {
+				const me = await createUser();
+				const a = await createUser();
+				const b = await createUser();
+				await follow(me, a);
+				await follow(b, me);
+				const result = await service.getRelations(me.id, [b.id, 'unknown', a.id, b.id, me.id]);
+				expect([...result.keys()]).toEqual([b.id, 'unknown', a.id, me.id]);
+				expect(result.get(b.id)).toMatchObject({ id: b.id, following: null, isFollowing: false, isFollowed: true });
+				expect(result.get(a.id)).toMatchObject({ isFollowing: true, isFollowed: false, following: { followeeId: a.id } });
+				expect(result.get('unknown')).toMatchObject({ id: 'unknown', following: null, isFollowed: false });
+			});
+
+			test('sends no query for empty targets', async () => {
+				const me = await createUser();
+				await follow(me, await createUser());
+				const { result, sqls } = await recordQueries(() => service.getRelations(me.id, []));
+				expect(result).toEqual(new Map());
+				expect(sqls).toEqual([]);
+			});
+
+			// users/relation は件数の上限なしに ID を受け取るので、束縛変数の上限（65,535）に当たってはならない
+			test('accepts more targets than the bind parameter limit', async () => {
+				const me = await createUser();
+				const a = await createUser();
+				await follow(me, a);
+				const ids = [...Array(70_000).keys()].map(i => `x${i}`);
+				const result = await service.getRelations(me.id, [...ids, a.id]);
+				expect(result.size).toBe(70_001);
+				expect(result.get(a.id)?.isFollowing).toBe(true);
+			});
 		});
 
 		describe('packManyによるpreloadがある時、preloadが無い時とpackの結果が同じになるか見たい', () => {

@@ -341,7 +341,7 @@ export const HATASK_THEME_NOTICE_KEY = 'bambuThemeNotice';
 export async function loadHataLookMigrating(): Promise<boolean> {
 	const [goes, hatask] = await Promise.all([
 		misskeyApi('i/registry/get-all', { scope }),
-		misskeyApi('i/registry/get-all', { scope: ['client', 'hatask'] }),
+		misskeyApi('i/registry/get-all', { scope: ['client', 'hatask'], keys: ['settings'] }),
 	]);
 	// 旧版・Bambu のテーマ案内の印は、移行判定に数えない
 	const goesKeys = Object.keys(object(goes)).filter(name => name !== 'theme' && name !== key && name !== 'kyuNotice' && name !== HATASK_THEME_NOTICE_KEY);

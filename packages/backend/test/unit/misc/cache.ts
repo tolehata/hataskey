@@ -198,6 +198,223 @@ describe('misc:MemoryKVCache', () => {
 	});
 });
 
+// 旗鯖fork: set の全件走査をやめても、期限・上限・追い出す順が変わらないことを固定する。
+describe('misc:MemoryKVCache with a limit', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: 1_000_000 });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const keysOf = (cache: { entries: Iterable<[string, unknown]> }) => [...cache.entries].map(([key]) => key);
+
+	test('never exceeds the limit and evicts in least recently used order', () => {
+		const cache = new MemoryKVCache<number>(1000, 3);
+		for (const [i, key] of ['a', 'b', 'c'].entries()) cache.set(key, i);
+		cache.get('a');
+		cache.set('d', 3);
+		expect(keysOf(cache)).toEqual(['c', 'a', 'd']);
+		cache.set('e', 4);
+		expect(keysOf(cache)).toEqual(['a', 'd', 'e']);
+		cache.dispose();
+	});
+
+	test('overwriting a key at the limit evicts nothing and makes it the most recent', () => {
+		const cache = new MemoryKVCache<number>(1000, 2);
+		cache.set('a', 1);
+		cache.set('b', 2);
+		cache.set('a', 3);
+		expect(keysOf(cache)).toEqual(['b', 'a']);
+		expect(cache.get('a')).toBe(3);
+		cache.dispose();
+	});
+
+	test('drops an expired entry before evicting a live one, even if the expired one was used last', () => {
+		const cache = new MemoryKVCache<number>(1000, 2);
+		cache.set('old', 1);
+		vi.advanceTimersByTime(500);
+		cache.set('live', 2);
+		cache.get('old');
+		vi.advanceTimersByTime(500);
+		cache.set('new', 3);
+		expect(keysOf(cache)).toEqual(['live', 'new']);
+		cache.dispose();
+	});
+
+	test('reading does not extend the lifetime, writing does', () => {
+		const cache = new MemoryKVCache<number>(1000, 10);
+		cache.set('read', 1);
+		cache.set('written', 2);
+		vi.advanceTimersByTime(600);
+		cache.get('read');
+		cache.set('written', 3);
+		vi.advanceTimersByTime(600);
+		cache.set('other', 4);
+		expect(keysOf(cache)).toEqual(['written', 'other']);
+		cache.dispose();
+	});
+
+	test('an entry exactly at its lifetime is readable until the next set removes it', () => {
+		const cache = new MemoryKVCache<number>(1000, 10);
+		cache.set('a', 1);
+		vi.advanceTimersByTime(1000);
+		expect(cache.get('a')).toBe(1);
+		cache.set('b', 2);
+		expect(cache.get('a')).toBeUndefined();
+		cache.dispose();
+	});
+
+	test('a key set again after delete, expiry or eviction is not removed by its old date', () => {
+		const cache = new MemoryKVCache<number>(1000, 2);
+		cache.set('deleted', 1);
+		cache.delete('deleted');
+		cache.set('evicted', 1);
+		cache.set('x', 1);
+		cache.set('y', 1);
+		vi.advanceTimersByTime(900);
+		cache.set('deleted', 2);
+		cache.set('evicted', 2);
+		vi.advanceTimersByTime(900);
+		cache.set('evicted', 3);
+		expect(cache.get('deleted')).toBe(2);
+		expect(cache.get('evicted')).toBe(3);
+		vi.advanceTimersByTime(1001);
+		expect(cache.get('evicted')).toBeUndefined();
+		cache.set('evicted', 4);
+		cache.set('z', 1);
+		expect(cache.get('evicted')).toBe(4);
+		cache.dispose();
+	});
+
+	test('the periodic gc still removes expired entries', () => {
+		const cache = new MemoryKVCache<number>(1000, 10);
+		cache.set('a', 1);
+		vi.advanceTimersByTime(1000 * 60 * 3);
+		expect(keysOf(cache)).toEqual([]);
+		cache.dispose();
+	});
+
+	test('without a limit, set neither removes expired entries nor reorders keys', () => {
+		const cache = new MemoryKVCache<number>(1000);
+		cache.set('a', 1);
+		cache.set('b', 2);
+		vi.advanceTimersByTime(2000);
+		cache.set('a', 3);
+		expect(keysOf(cache)).toEqual(['a', 'b']);
+		cache.dispose();
+	});
+
+	test('rejects a limit that is not positive', () => {
+		const cache = new MemoryKVCache<number>(1000, 0);
+		expect(() => cache.set('a', 1)).toThrow('Limit must be greater than 0');
+		cache.dispose();
+	});
+
+	// 直す前の実装の写し。set のたびに全件の期限を見る。
+	class ReferenceCache {
+		private readonly cache = new Map<string, { date: number; value: number }>();
+		constructor(private readonly lifetime: number, private readonly limit: number) {}
+
+		public set(key: string, value: number) {
+			if (this.limit !== Infinity) {
+				this.gc();
+				this.cache.delete(key);
+				while (this.cache.size >= this.limit) this.cache.delete(this.cache.keys().next().value!);
+			}
+			this.cache.set(key, { date: Date.now(), value });
+		}
+
+		public get(key: string) {
+			const cached = this.cache.get(key);
+			if (cached == null) return undefined;
+			if ((Date.now() - cached.date) > this.lifetime) {
+				this.cache.delete(key);
+				return undefined;
+			}
+			if (this.limit !== Infinity) {
+				this.cache.delete(key);
+				this.cache.set(key, cached);
+			}
+			return cached.value;
+		}
+
+		public delete(key: string) {
+			this.cache.delete(key);
+		}
+
+		public gc() {
+			for (const [key, { date }] of this.cache.entries()) {
+				if (Date.now() - date >= this.lifetime) this.cache.delete(key);
+			}
+		}
+
+		public get entries() {
+			return this.cache.entries();
+		}
+	}
+
+	test.each([
+		[50, 1], [50, 5], [50, 20], [7, 8], [0, 3], [Infinity, 6], [50, Infinity],
+	])('matches the full-scan implementation for random operations (lifetime %s, limit %s)', async (lifetime, limit) => {
+		// 失敗を再現できるよう、種を固定した乱数（mulberry32）を使う
+		let seed = 20261225;
+		const random = (max: number) => {
+			seed = (seed + 0x6D2B79F5) | 0;
+			let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+			return ((t ^ (t >>> 14)) >>> 0) % max;
+		};
+		const actual = new MemoryKVCache<number>(lifetime, limit);
+		const expected = new ReferenceCache(lifetime, limit);
+		for (let i = 0; i < 5000; i++) {
+			const key = `k${random(16)}`;
+			const op = random(20);
+			if (op < 7) {
+				actual.set(key, i);
+				expected.set(key, i);
+			} else if (op < 13) {
+				expect(actual.get(key)).toBe(expected.get(key));
+			} else if (op < 14) {
+				actual.delete(key);
+				expected.delete(key);
+			} else if (op < 15) {
+				actual.gc();
+				expected.gc();
+			} else if (op < 17) {
+				const cached = expected.get(key);
+				if (cached === undefined) expected.set(key, i);
+				expect(await actual.fetch(key, async () => i)).toBe(cached ?? i);
+			} else {
+				vi.setSystemTime(Date.now() + random(12));
+			}
+			expect([...actual.entries]).toEqual([...expected.entries]);
+		}
+		actual.dispose();
+	});
+
+	test('set does not walk all entries', () => {
+		const cache = new MemoryKVCache<number>(1000, 20_000);
+		for (let i = 0; i < 5000; i++) cache.set(`k${i}`, i);
+
+		const iterator = Object.getPrototypeOf(new Map().entries()) as { next: () => unknown };
+		const next = iterator.next;
+		let steps = 0;
+		iterator.next = function (this: unknown) {
+			steps++;
+			return next.call(this);
+		};
+		try {
+			for (let i = 0; i < 10; i++) cache.set(`new${i}`, i);
+		} finally {
+			iterator.next = next;
+		}
+		expect(steps).toBeLessThanOrEqual(20);
+		cache.dispose();
+	});
+});
+
 describe('misc:MemorySingleCache', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();

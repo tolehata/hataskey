@@ -10,6 +10,7 @@
  */
 
 import * as nestedProperty from 'nested-property';
+import promiseLimit from 'promise-limit';
 import { EntitySchema, LessThan, Between } from 'typeorm';
 import { dateUTC, isTimeSame, isTimeBefore, subtractTime, addTime } from '@/misc/prelude/time.js';
 import { sqlStringEscape } from '@/misc/sql-string-escape.js';
@@ -21,6 +22,9 @@ import type { DataSource, Repository } from 'typeorm';
 const COLUMN_PREFIX = '___' as const;
 const UNIQUE_TEMP_COLUMN_PREFIX = 'unique_temp___' as const;
 const COLUMN_DELIMITER = '_' as const;
+
+// 旗鯖fork: save() で同時に書くグループの数。1 グループが 2 本ずつ問い合わせるので、接続プール（既定 10）を使い切らない数にする
+const SAVE_CONCURRENCY = 4;
 
 type ValueRange = 'big' | 'medium' | 'small';
 
@@ -249,15 +253,18 @@ export default abstract class Chart<T extends Schema> {
 		hour: EntitySchema,
 		day: EntitySchema,
 	} {
+		// 旗鯖fork: 索引の名前にも使うので、表の名前を外に出す
+		const getTableName = (span: 'hour' | 'day'): string =>
+			span === 'hour' ? `__chart__${camelToSnake(name)}` :
+			span === 'day' ? `__chart_day__${camelToSnake(name)}` :
+			new Error('not happen') as never;
+
 		const createEntity = (span: 'hour' | 'day'): EntitySchema => new EntitySchema({
 			name:
 				span === 'hour' ? `ChartX${name}` :
 				span === 'day' ? `ChartDayX${name}` :
 				new Error('not happen') as never,
-			tableName:
-				span === 'hour' ? `__chart__${camelToSnake(name)}` :
-				span === 'day' ? `__chart_day__${camelToSnake(name)}` :
-				new Error('not happen') as never,
+			tableName: getTableName(span),
 			columns: {
 				id: {
 					type: 'integer',
@@ -278,7 +285,14 @@ export default abstract class Chart<T extends Schema> {
 			indices: [{
 				columns: grouped ? ['date', 'group'] : ['date'],
 				unique: true,
-			}],
+			},
+			// 旗鯖fork: グループの最新の行（getLatestLog）とグループ別の期間を、表を端まで読まずに引く索引。
+			// TypeORM の既定の名前は列の並びを区別せず、上の (date, group) と同じになるので、名前を付ける。
+			// 本番ではマイグレーションで (group, date DESC) として作る。グループ付きの表を足したら、その表の分もマイグレーションに書く
+			...(grouped ? [{
+				name: `IDX_${getTableName(span)}_group_date`,
+				columns: ['group', 'date'],
+			}] : [])],
 			uniques: [{
 				columns: grouped ? ['date', 'group'] : ['date'],
 			}],
@@ -362,8 +376,8 @@ export default abstract class Chart<T extends Schema> {
 	 * 現在(=今のHour or Day)のログをデータベースから探して、あればそれを返し、なければ作成して返します。
 	 */
 	@bindThis
-	private async claimCurrentLog(group: string | null, span: 'hour' | 'day'): Promise<RawRecord<T>> {
-		const [y, m, d, h] = Chart.getCurrentDate();
+	private async claimCurrentLog(group: string | null, span: 'hour' | 'day', now = Chart.getCurrentDate()): Promise<RawRecord<T>> {
+		const [y, m, d, h] = now; // 旗鯖fork: save() が全グループで同じ時刻を使えるよう、引数で受け取る
 
 		const current = dateUTC(
 			span === 'hour' ? [y, m, d, h] :
@@ -474,10 +488,34 @@ export default abstract class Chart<T extends Schema> {
 		// そのログは本来は 01:00~ のログとしてDBに保存されて欲しいのに、02:00~ のログ扱いになってしまう。
 		// これを回避するための実装は複雑になりそうなため、一旦保留。
 
+		// 旗鯖fork: グループごとに buffer 全体を絞り込むと「グループ数 × 差分の数」になるので、先に 1 回だけ走査して分けておく
+		const commonDiffs: { index: number; diff: Commit<T>; }[] = [];
+		const groupedDiffs = new Map<string | null | undefined, { index: number; diff: Commit<T>; }[]>();
+		for (const [index, { diff, group }] of buffer.entries()) {
+			if (group == null) {
+				commonDiffs.push({ index, diff });
+				continue;
+			}
+			const diffs = groupedDiffs.get(group);
+			if (diffs) {
+				diffs.push({ index, diff });
+			} else {
+				groupedDiffs.set(group, [{ index, diff }]);
+			}
+		}
+
+		// group が null の差分は全グループに入る。届いた順は保つ
+		const getDiffs = (group: string | null | undefined): { diff: Commit<T>; }[] => {
+			const own = groupedDiffs.get(group) ?? [];
+			if (commonDiffs.length === 0) return own;
+			if (own.length === 0) return commonDiffs;
+			return [...commonDiffs, ...own].sort((a, b) => a.index - b.index);
+		};
+
 		const update = async (logHour: RawRecord<T>, logDay: RawRecord<T>): Promise<void> => {
 			const finalDiffs = {} as Record<string, number | string[]>;
 
-			for (const diff of buffer.filter(q => q.group == null || (q.group === logHour.group)).map(q => q.diff)) {
+			for (const { diff } of getDiffs(logHour.group)) {
 				for (const [k, v] of Object.entries(diff)) {
 					if (finalDiffs[k] == null) {
 						finalDiffs[k] = v;
@@ -570,13 +608,21 @@ export default abstract class Chart<T extends Schema> {
 
 		const groups = removeDuplicates(buffer.map(log => log.group));
 
-		await Promise.all(
-			groups.map(group =>
+		// 旗鯖fork: 全グループを同時に書くと接続プールを塞ぐので、同時の数を抑える。
+		// 後に回ったグループが次の時間の集計にならないよう、時刻は始めに 1 回だけ取る。
+		// 1 つ失敗しても残りのグループは書き、全部終わってから失敗を伝える（書けなかった分を捨てるのは今までどおり）
+		const now = Chart.getCurrentDate();
+		const limit = promiseLimit<void>(SAVE_CONCURRENCY);
+		const results = await Promise.allSettled(
+			groups.map(group => limit(() =>
 				Promise.all([
-					this.claimCurrentLog(group, 'hour'),
-					this.claimCurrentLog(group, 'day'),
+					this.claimCurrentLog(group, 'hour', now),
+					this.claimCurrentLog(group, 'day', now),
 				]).then(([logHour, logDay]) =>
-					update(logHour, logDay))));
+					update(logHour, logDay)))));
+
+		const failure = results.find(result => result.status === 'rejected');
+		if (failure) throw failure.reason;
 	}
 
 	@bindThis

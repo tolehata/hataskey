@@ -67,6 +67,15 @@ type ChannelVisibilityContext = {
 	channels?: Map<MiChannel['id'], MiChannel>;
 };
 
+/**
+ * 旗鯖fork: 閲覧者のフォローを、その場で DB からまとめて引いた結果。
+ * checkedIds に無い人は「フォローしていない」ではなく「調べていない」なので、判定する側が 1 件ずつ調べる。
+ */
+export type FollowingHint = {
+	checkedIds: ReadonlySet<MiUser['id']>;
+	followingIds: ReadonlySet<MiUser['id']>;
+};
+
 // is-renote.tsとよしなにリンク
 function isPureRenote(note: MiNote): note is MiNote & { renoteId: MiNote['id']; renote: MiNote } {
 	return (
@@ -285,6 +294,31 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		return (await this.filterChannelVisibleNotes([note], meId)).length > 0;
 	}
 
+	/**
+	 * 旗鯖fork: フォローの有無で見え方が決まりうるノートか。まとめて引く相手を選ぶためだけに使う。
+	 * ここから漏れたノートは判定する側が 1 件ずつ調べるので、可視判定そのものは変わらない。
+	 */
+	private mayDependOnFollowing(
+		note: Pick<MiNote, 'id' | 'userId' | 'visibility' | 'mentions' | 'replyUserId'>,
+		author: { makeNotesFollowersOnlyBefore?: number | null } | undefined,
+		meId: MiUser['id'],
+	): boolean {
+		if (note.userId === meId || note.replyUserId === meId || (note.mentions && note.mentions.includes(meId))) return false;
+		if (note.visibility === 'followers') return true;
+		return (note.visibility === 'public' || note.visibility === 'home')
+			&& shouldHideNoteByTime(author?.makeNotesFollowersOnlyBefore, this.idService.parse(note.id).date);
+	}
+
+	/** 旗鯖fork: 古い値を返しうるキャッシュは使わず、必ず DB の今の値を引く。 */
+	private async fetchFollowingHint(followeeIds: ReadonlySet<MiUser['id']>, meId: MiUser['id']): Promise<FollowingHint | undefined> {
+		if (followeeIds.size === 0) return undefined;
+		const followings = await this.followingsRepository.find({
+			where: { followerId: meId, followeeId: In([...followeeIds]) },
+			select: { followeeId: true },
+		});
+		return { checkedIds: followeeIds, followingIds: new Set(followings.map(following => following.followeeId)) };
+	}
+
 	@bindThis
 	private treatVisibility(packedNote: Packed<'Note'>, meIsAdmin = false): Packed<'Note'>['visibility'] {
 		// 旗鯖fork: サーバー管理者はモデレーション上の理由で
@@ -313,6 +347,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			channelMap?: Map<MiChannel['id'], MiChannel>;
 			iAmModerator?: boolean;
 			channelVisibilityChecked?: boolean;
+			following?: FollowingHint;
 		},
 	): Promise<boolean> {
 		if (!_hint_?.channelVisibilityChecked && !await this.isChannelVisibleForMe(packedNote, meId)) return true;
@@ -375,13 +410,15 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 					hide = false;
 				} else {
 					// フォロワーかどうか
-					// TODO: 当関数呼び出しごとにクエリが走るのは重そうだからなんとかする
-					const isFollowing = await this.followingsRepository.exists({
-						where: {
-							followeeId: packedNote.userId,
-							followerId: meId,
-						},
-					});
+					// 旗鯖fork: packMany がまとめて調べた人なら、その結果を使う
+					const isFollowing = _hint_?.following?.checkedIds.has(packedNote.userId)
+						? _hint_.following.followingIds.has(packedNote.userId)
+						: await this.followingsRepository.exists({
+							where: {
+								followeeId: packedNote.userId,
+								followerId: meId,
+							},
+						});
 
 					hide = !isFollowing;
 				}
@@ -502,8 +539,13 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 	}
 
 	@bindThis
-	public async isVisibleForMe(note: NoteVisibilityInput, meId: MiUser['id'] | null): Promise<boolean> {
-		if (!await this.isChannelVisibleForMe(note, meId)) return false;
+	public async isVisibleForMe(note: NoteVisibilityInput, meId: MiUser['id'] | null, _hint_?: {
+		// 旗鯖fork: fetchDiffs がまとめて引いた材料。渡さなければ 1 件ずつ調べる。
+		channelVisibilityChecked?: boolean;
+		following?: FollowingHint;
+		viewer?: Pick<MiUser, 'host'>;
+	}): Promise<boolean> {
+		if (!_hint_?.channelVisibilityChecked && !await this.isChannelVisibleForMe(note, meId)) return false;
 		// This code must always be synchronized with the checks in generateVisibilityQuery.
 		if (meId == null && (this.meta.ugcVisibilityForVisitor === 'none'
 			|| (this.meta.ugcVisibilityForVisitor === 'local' && note.userHost != null))) return false;
@@ -545,14 +587,16 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			} else {
 				// フォロワーかどうか
 				const [following, user] = await Promise.all([
-					this.followingsRepository.count({
-						where: {
-							followeeId: note.userId,
-							followerId: meId,
-						},
-						take: 1,
-					}),
-					this.usersRepository.findOneByOrFail({ id: meId }),
+					_hint_?.following?.checkedIds.has(note.userId)
+						? (_hint_.following.followingIds.has(note.userId) ? 1 : 0)
+						: this.followingsRepository.count({
+							where: {
+								followeeId: note.userId,
+								followerId: meId,
+							},
+							take: 1,
+						}),
+					_hint_?.viewer ?? this.usersRepository.findOneByOrFail({ id: meId }),
 				]);
 
 				/* If we know the following, everyhting is fine.
@@ -607,6 +651,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 				// 旗鯖fork: packMany で集約したチャンネル本体・閲覧時メンバーシップ・モデレーター判定。
 				channelMap?: Map<MiChannel['id'], MiChannel>;
 				iAmModerator?: boolean;
+				// 旗鯖fork: packMany で集約した、閲覧者のフォロー。
+				following?: FollowingHint;
 			};
 		},
 	): Promise<Packed<'Note'>> {
@@ -826,10 +872,12 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		const fileIds = notes.map(n => [n.fileIds, n.renote?.fileIds, n.reply?.fileIds]).flat(2).filter(x => x != null);
 		const packedFiles = fileIds.length > 0 ? await this.driveFileEntityService.packManyByIdsMap(fileIds) : new Map();
 		const users = new Map<MiUser['id'], MiUser['id'] | MiUser>();
+		// 旗鯖fork: 返信先・リノート元の投稿者も、JOIN 済みならその実体を使い、引き直さない。
+		// 同じ人が重なったら今までどおり投稿者本人の側（後ろ）を優先する。
 		for (const user of [
+			...notes.map(({ reply, replyUserId }) => reply?.user ?? replyUserId).filter(x => x != null),
+			...notes.map(({ renote, renoteUserId }) => renote?.user ?? renoteUserId).filter(x => x != null),
 			...notes.map(({ user, userId }) => user ?? userId),
-			...notes.map(({ replyUserId }) => replyUserId).filter(x => x != null),
-			...notes.map(({ renoteUserId }) => renoteUserId).filter(x => x != null),
 		]) {
 			const userId = typeof user === 'string' ? user : user.id;
 			if (typeof user !== 'string' || !users.has(userId)) {
@@ -889,6 +937,19 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		const iAmModerator = visibilityContext.iAmModerator ?? (me ? await this.roleService.isModerator(me as MiUser) : false);
 		visibilityContext.iAmModerator = iAmModerator;
 
+		// 旗鯖fork: フォローの有無で見え方が決まるノートの投稿者を、参照先の分も含めて 1 回で調べる。
+		// 管理者は shouldHideNote がフォローを見る前に通すので、調べない。
+		let following: FollowingHint | undefined;
+		if (meId != null && !options?.skipHide) {
+			const followeeIds = new Set<MiUser['id']>();
+			for (const n of notes.flatMap(n => options?.detail === false ? [n] : [n, n.reply, n.renote])) {
+				if (n && this.mayDependOnFollowing(n, packedUsers.get(n.userId), meId)) followeeIds.add(n.userId);
+			}
+			if (followeeIds.size > 0 && !(visibilityContext.iAmAdministrator ??= await this.roleService.isAdministrator({ id: meId }))) {
+				following = await this.fetchFollowingHint(followeeIds, meId);
+			}
+		}
+
 		const packedNotes = await Promise.all(notes.map(async n => {
 			try {
 				return await this.pack(n, me, {
@@ -904,6 +965,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 						utageViewer,
 						channelMap,
 						iAmModerator,
+						following,
 					},
 				});
 			} catch (err) {
@@ -975,14 +1037,34 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 				visibleUserIds: true,
 				mentions: true,
 				replyUserId: true,
+				// 旗鯖fork: 無いとチャンネルの判定が「未取得」とみなして引き直す
+				replyId: true,
+				renoteId: true,
 				reactions: true,
 				reactionAndUserPairCache: true,
 			},
 		});
 
+		// 旗鯖fork: 可視判定の材料（チャンネル・投稿者・フォロー）をまとめて引く。判定の式は isVisibleForMe のまま。
+		const channelVisibleNotes = await this.filterChannelVisibleNotes(fetched, meId);
+		// 管理者は投稿者の設定を見ずに判定するので、フォロワー限定の分だけ引く。
+		const iAmAdministrator = meId != null && await this.roleService.isAdministrator({ id: meId });
+		const authorIds = new Set(channelVisibleNotes
+			.filter(note => note.userId !== meId && (!iAmAdministrator || note.visibility === 'followers'))
+			.map(note => note.userId));
+		const users = authorIds.size === 0 ? new Map<MiUser['id'], MiUser>() : new Map((await this.usersRepository.find({
+			where: { id: In(meId == null ? [...authorIds] : [...authorIds, meId]) },
+			select: { id: true, host: true, requireSigninToViewContents: true, makeNotesHiddenBefore: true, makeNotesFollowersOnlyBefore: true },
+		})).map(user => [user.id, user]));
+		const following = meId == null ? undefined : await this.fetchFollowingHint(new Set(channelVisibleNotes
+			.filter(note => this.mayDependOnFollowing(note, users.get(note.userId), meId))
+			.map(note => note.userId)), meId);
+		const viewer = meId == null ? undefined : users.get(meId);
+
 		const notes: MiNote[] = [];
-		for (const note of fetched) {
-			if (await this.isVisibleForMe(note, meId)) {
+		for (const note of channelVisibleNotes) {
+			// 列を絞った投稿者は、判定に渡すだけにしてノートには付けない。
+			if (await this.isVisibleForMe({ ...note, user: users.get(note.userId) }, meId, { channelVisibilityChecked: true, following, viewer })) {
 				notes.push(note);
 			}
 		}

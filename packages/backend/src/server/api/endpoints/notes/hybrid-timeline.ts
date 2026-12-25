@@ -18,6 +18,7 @@ import { QueryService } from '@/core/QueryService.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { MiLocalUser } from '@/models/User.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
+import { meOrFolloweesCondition } from '@/misc/home-timeline-authors.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -207,11 +208,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			},
 		});
 
-		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId)
+		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId);
+		query
 			.andWhere(new Brackets(qb => {
 				if (followees.length > 0) {
-					const meOrFolloweeIds = [me.id, ...followees.map(f => f.followeeId)];
-					qb.where('note.userId IN (:...meOrFolloweeIds)', { meOrFolloweeIds: meOrFolloweeIds });
+					// 旗鯖fork: フォローが多いときは副問い合わせにして、SQL の計画の時間を減らす
+					qb.where(meOrFolloweesCondition(query, me.id, followees.map(f => f.followeeId)));
 					qb.orWhere('(note.visibility = \'public\') AND (note.userHost IS NULL)');
 				} else {
 					qb.where('note.userId = :meId', { meId: me.id });

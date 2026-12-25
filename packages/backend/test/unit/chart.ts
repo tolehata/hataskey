@@ -470,6 +470,38 @@ describe('Chart', () => {
 				},
 			});
 		});
+
+		// 旗鯖fork: 同時の数を抑えた保存と、(group, date) の索引
+		test('グループが多くても、それぞれの値と引き継ぎを正しく保存する', async () => {
+			const groups = Array.from({ length: 40 }, (_, i) => `user${i}`);
+			for (const [i, group] of groups.entries()) {
+				for (let n = 0; n <= i % 3; n++) await testGroupedChart.increment(group);
+			}
+			await testGroupedChart.save();
+
+			clock.tick('01:00:00');
+
+			for (const group of groups) await testGroupedChart.increment(group);
+			await testGroupedChart.save();
+
+			for (const [i, group] of groups.entries()) {
+				const first = i % 3 + 1;
+				assert.deepStrictEqual(await testGroupedChart.getChart('hour', 3, null, group), {
+					foo: { dec: [0, 0, 0], inc: [1, first, 0], total: [first + 1, first, 0] },
+				});
+				assert.deepStrictEqual(await testGroupedChart.getChart('day', 1, null, group), {
+					foo: { dec: [0], inc: [first + 1], total: [first + 1] },
+				});
+			}
+		});
+
+		test('(group, date) の索引があり、(date, group) の一意も残っている', async () => {
+			for (const table of ['__chart__test_grouped', '__chart_day__test_grouped']) {
+				const rows: { name: string; def: string }[] = await db!.query('SELECT indexname AS name, indexdef AS def FROM pg_indexes WHERE tablename = $1', [table]);
+				assert.ok(rows.some(row => row.name === `IDX_${table}_group_date` && row.def.endsWith('("group", date)')));
+				assert.strictEqual(rows.filter(row => row.def.startsWith('CREATE UNIQUE INDEX') && row.def.endsWith('(date, "group")')).length, 2);
+			}
+		});
 	});
 
 	describe('Unique increment', () => {

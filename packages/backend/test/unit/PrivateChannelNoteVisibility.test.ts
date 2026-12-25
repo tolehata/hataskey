@@ -60,7 +60,7 @@ function fixture() {
 			return result;
 		}) },
 		usersRepository: { findOneBy: async () => ({ host: null }), findOneByOrFail: async () => ({ host: null }) },
-		followingsRepository: { exists: async () => false, count: async () => 0 },
+		followingsRepository: { find: async () => [], exists: async () => false, count: async () => 0 },
 		noteReactionsRepository: { find: async () => [], findOneBy: async () => null },
 		idService: { parse: () => ({ date: new Date('2020-01-01') }) },
 		reactionService: { convertLegacyReactions: (value: unknown) => value, decodeReaction: () => ({ name: null, host: null }) },

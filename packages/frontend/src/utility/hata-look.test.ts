@@ -283,10 +283,10 @@ describe('loadHataLookMigrating', () => {
 		api.mockImplementation(async (_endpoint: string, params: { scope: string[] }) => params.scope[1] === 'hatagoes' ? goes : hatask);
 	}
 
-	test('reads both scopes', async () => {
+	test('reads both scopes, asking Hatask only for the key it looks at', async () => {
 		registry({}, {});
 		await loadHataLookMigrating();
-		expect(api.mock.calls.map(call => call[1])).toEqual([{ scope: ['client', 'hatagoes'] }, { scope: ['client', 'hatask'] }]);
+		expect(api.mock.calls.map(call => call[1])).toEqual([{ scope: ['client', 'hatagoes'] }, { scope: ['client', 'hatask'], keys: ['settings'] }]);
 	});
 
 	test('someone with nothing saved, or only the theme the old home writes for everyone, is new', async () => {

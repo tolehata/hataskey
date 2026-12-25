@@ -24,6 +24,10 @@ export const paramDef = {
 			type: 'string', pattern: /^[a-zA-Z0-9_]+$/.toString().slice(1, -1),
 		} },
 		domain: { type: 'string', nullable: true },
+		// 旗鯖fork: 指定した key だけを返す。無い key は応答に入れない。省けば今までどおり scope の全部を返す
+		keys: { type: 'array', maxItems: 32, items: {
+			type: 'string',
+		} },
 	},
 	required: ['scope'],
 } as const;
@@ -35,7 +39,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me, accessToken, flashToken) => {
 			assertHataskNativeRegistryAccess(ps.scope, flashToken);
-			const items = await this.registryApiService.getAllItemsOfScope(me.id, accessToken != null ? accessToken.id : (ps.domain ?? null), ps.scope);
+			const items = await this.registryApiService.getAllItemsOfScope(me.id, accessToken != null ? accessToken.id : (ps.domain ?? null), ps.scope, ps.keys);
 
 			const res = {} as Record<string, any>;
 

@@ -56,6 +56,7 @@ export class MiHatadyNotification {
 	})
 	public type: string;
 
+	@Index('IDX_hatady_notification_logId', { where: '"logId" IS NOT NULL' })
 	@Column({
 		...id(),
 		nullable: true,
@@ -69,6 +70,7 @@ export class MiHatadyNotification {
 	@JoinColumn()
 	public log: MiHatadyLog | null;
 
+	@Index('IDX_hatady_notification_commentId', { where: '"commentId" IS NOT NULL' })
 	@Column({
 		...id(),
 		nullable: true,
@@ -124,7 +126,7 @@ export class MiHatadyNotification {
 		default: false,
 	})
 	public isRead: boolean;
-	@Index()
+	@Index('IDX_hatady_notification_media_session', { where: '"mediaSessionId" IS NOT NULL' })
 	@Column({ ...id(), nullable: true })
 	public mediaSessionId: MiHatadyMediaSession['id'] | null;
 

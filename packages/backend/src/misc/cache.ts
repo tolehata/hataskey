@@ -206,6 +206,9 @@ export class RedisSingleCache<T> {
 
 export class MemoryKVCache<T> {
 	private readonly cache = new Map<string, { date: number; value: T; }>();
+	// 旗鯖fork: 入れた時刻の古い順に並べた鍵。cache は使った順に並ぶので、期限切れを全件を見ずに見つけるために別に持つ。
+	// 上限のあるときだけ使う。
+	private readonly setOrder = new Map<string, number>();
 	private readonly gcIntervalHandle = setInterval(() => this.gc(), 1000 * 60 * 3); // 3m
 
 	constructor(
@@ -223,8 +226,15 @@ export class MemoryKVCache<T> {
 			throw new Error('Limit must be greater than 0');
 		}
 
+		const now = Date.now();
+
 		if (this.limit !== Infinity) {
-			this.gc();
+			// 旗鯖fork: 期限切れを先に除き、有効な物が上限で追い出されないようにする。毎回 gc() で全件を見ると、
+			// 件数の多いキャッシュでイベントループが止まるので、古い順に見て期限内の物に当たったら終える。
+			for (const [oldKey, date] of this.setOrder) {
+				if (now - date < this.lifetime) break;
+				this.delete(oldKey);
+			}
 
 			// 挿入順を更新して LRU を保つため、同一キーは一度削除する
 			this.cache.delete(key);
@@ -234,12 +244,15 @@ export class MemoryKVCache<T> {
 				if (oldestKey == null) {
 					throw new Error('Cache is empty but size exceeds the limit');
 				}
-				this.cache.delete(oldestKey);
+				this.delete(oldestKey);
 			}
+
+			this.setOrder.delete(key);
+			this.setOrder.set(key, now);
 		}
 
 		this.cache.set(key, {
-			date: Date.now(),
+			date: now,
 			value,
 		});
 	}
@@ -249,7 +262,7 @@ export class MemoryKVCache<T> {
 		const cached = this.cache.get(key);
 		if (cached == null) return undefined;
 		if ((Date.now() - cached.date) > this.lifetime) {
-			this.cache.delete(key);
+			this.delete(key);
 			return undefined;
 		}
 		if (this.limit !== Infinity) {
@@ -263,6 +276,7 @@ export class MemoryKVCache<T> {
 	@bindThis
 	public delete(key: string): void {
 		this.cache.delete(key);
+		this.setOrder.delete(key);
 	}
 
 	/**
@@ -323,7 +337,7 @@ export class MemoryKVCache<T> {
 
 		for (const [key, { date }] of this.cache.entries()) {
 			const age = now - date;
-			if (age >= this.lifetime) this.cache.delete(key);
+			if (age >= this.lifetime) this.delete(key);
 		}
 	}
 

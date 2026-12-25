@@ -8,6 +8,7 @@ import { createApp, h, nextTick, ref } from 'vue';
 import type { Locale } from '../../../../../locales/index.js';
 import Hk3RightPane from './Hk3RightPane.vue';
 import { i18n } from '@/i18n.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 
 vi.mock('@/i18n.js', async () => {
 	const { readFileSync } = await import('node:fs');
@@ -83,5 +84,16 @@ describe('右ペインの開閉', () => {
 		await mount({ collapsible: true, mobile: true });
 		expect(toggle()).toBeNull();
 		expect(root.querySelector('[inert] [role=tablist], [aria-hidden=true] section')).toBeNull();
+	});
+});
+
+describe('食事・気分・花の読み込み', () => {
+	it('使う key だけを頼む', async () => {
+		vi.mocked(misskeyApi).mockClear();
+		await mount({});
+		await vi.waitFor(() => expect(misskeyApi).toHaveBeenCalled());
+		expect(vi.mocked(misskeyApi).mock.calls).toEqual([
+			['i/registry/get-all', { scope: ['client', 'hatask'], keys: ['meals', 'moods', 'flower'] }],
+		]);
 	});
 });

@@ -20,7 +20,7 @@ export const meta = {
 			totalUsers: { type: 'number' },
 		},
 	},
-	// 旗鯖fork(セキュリティ): 全プロファイルを集計する COUNT クエリ2発で重い。1分30回に抑制。
+	// 旗鯖fork(セキュリティ): ローカルの全プロファイルを集計する COUNT で重い。1分30回に抑制。
 	limit: { duration: ms('1min'), max: 30 },
 } as const;
 
@@ -38,26 +38,25 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			// 自分のログイン日数を取得
-			const myProfile = await this.userProfilesRepository.findOneBy({ userId: me.id });
+			const myProfile = await this.userProfilesRepository.findOne({
+				select: { userId: true, loggedInDates: true },
+				where: { userId: me.id },
+			});
 			const myDays = myProfile?.loggedInDates?.length ?? 0;
 
-			// 自分より多いユーザー数をカウント
-			const result = await this.userProfilesRepository
+			// 自分より多いユーザー数と総ユーザー数を、1 回の走査で数える。
+			// loggedInDates を書くのはローカルの利用者が /api/i を呼んだときだけなので、リモートの行は読まない
+			const counts = await this.userProfilesRepository
 				.createQueryBuilder('profile')
-				.select('COUNT(*)', 'count')
-				.where('array_length(profile."loggedInDates", 1) > :myDays', { myDays })
-				.getRawOne();
+				.select('COUNT(*)', 'total')
+				.addSelect('COUNT(*) FILTER (WHERE array_length(profile."loggedInDates", 1) > :myDays)', 'above')
+				.where('profile."userHost" IS NULL')
+				.andWhere('array_length(profile."loggedInDates", 1) > 0')
+				.setParameter('myDays', myDays)
+				.getRawOne<{ total: string; above: string }>();
 
-			const rank = (parseInt(result?.count ?? '0', 10)) + 1;
-
-			// 総ユーザー数
-			const totalResult = await this.userProfilesRepository
-				.createQueryBuilder('profile')
-				.select('COUNT(*)', 'count')
-				.where('array_length(profile."loggedInDates", 1) > 0')
-				.getRawOne();
-
-			const totalUsers = parseInt(totalResult?.count ?? '0', 10);
+			const rank = parseInt(counts?.above ?? '0', 10) + 1;
+			const totalUsers = parseInt(counts?.total ?? '0', 10);
 
 			return {
 				rank,

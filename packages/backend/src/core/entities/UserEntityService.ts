@@ -4,7 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In, Not } from 'typeorm';
+import { Any, In, Not } from 'typeorm';
 import * as Redis from 'ioredis';
 import _Ajv from 'ajv';
 import { ModuleRef } from '@nestjs/core';
@@ -259,6 +259,10 @@ export class UserEntityService implements OnModuleInit {
 
 	@bindThis
 	public async getRelations(me: MiUser['id'], targets: MiUser['id'][]): Promise<Map<MiUser['id'], UserRelation>> {
+		// 旗鯖fork: 自分の全フォロー・全フォロワーなどを読まないよう、8 つの問い合わせすべてを相手の ID で絞る。
+		// users/relation は件数の上限なしに ID を受け取るので、束縛変数が増える IN ではなく配列 1 つの ANY で渡す。
+		if (targets.length === 0) return new Map();
+
 		const [
 			followers,
 			followees,
@@ -269,43 +273,50 @@ export class UserEntityService implements OnModuleInit {
 			muters,
 			renoteMuters,
 		] = await Promise.all([
-			this.followingsRepository.findBy({ followerId: me })
+			this.followingsRepository.findBy({ followerId: me, followeeId: Any(targets) })
 				.then(f => new Map(f.map(it => [it.followeeId, it]))),
 			this.followingsRepository.createQueryBuilder('f')
 				.select('f.followerId')
 				.where('f.followeeId = :me', { me })
+				.andWhere('f.followerId = ANY(:targets)', { targets })
 				.getRawMany<{ f_followerId: string }>()
-				.then(it => it.map(it => it.f_followerId)),
+				.then(it => new Set(it.map(it => it.f_followerId))),
 			this.followRequestsRepository.createQueryBuilder('f')
 				.select('f.followeeId')
 				.where('f.followerId = :me', { me })
+				.andWhere('f.followeeId = ANY(:targets)', { targets })
 				.getRawMany<{ f_followeeId: string }>()
-				.then(it => it.map(it => it.f_followeeId)),
+				.then(it => new Set(it.map(it => it.f_followeeId))),
 			this.followRequestsRepository.createQueryBuilder('f')
 				.select('f.followerId')
 				.where('f.followeeId = :me', { me })
+				.andWhere('f.followerId = ANY(:targets)', { targets })
 				.getRawMany<{ f_followerId: string }>()
-				.then(it => it.map(it => it.f_followerId)),
+				.then(it => new Set(it.map(it => it.f_followerId))),
 			this.blockingsRepository.createQueryBuilder('b')
 				.select('b.blockeeId')
 				.where('b.blockerId = :me', { me })
+				.andWhere('b.blockeeId = ANY(:targets)', { targets })
 				.getRawMany<{ b_blockeeId: string }>()
-				.then(it => it.map(it => it.b_blockeeId)),
+				.then(it => new Set(it.map(it => it.b_blockeeId))),
 			this.blockingsRepository.createQueryBuilder('b')
 				.select('b.blockerId')
 				.where('b.blockeeId = :me', { me })
+				.andWhere('b.blockerId = ANY(:targets)', { targets })
 				.getRawMany<{ b_blockerId: string }>()
-				.then(it => it.map(it => it.b_blockerId)),
+				.then(it => new Set(it.map(it => it.b_blockerId))),
 			this.mutingsRepository.createQueryBuilder('m')
 				.select('m.muteeId')
 				.where('m.muterId = :me', { me })
+				.andWhere('m.muteeId = ANY(:targets)', { targets })
 				.getRawMany<{ m_muteeId: string }>()
-				.then(it => it.map(it => it.m_muteeId)),
+				.then(it => new Set(it.map(it => it.m_muteeId))),
 			this.renoteMutingsRepository.createQueryBuilder('m')
 				.select('m.muteeId')
 				.where('m.muterId = :me', { me })
+				.andWhere('m.muteeId = ANY(:targets)', { targets })
 				.getRawMany<{ m_muteeId: string }>()
-				.then(it => it.map(it => it.m_muteeId)),
+				.then(it => new Set(it.map(it => it.m_muteeId))),
 		]);
 
 		return new Map(
@@ -318,13 +329,13 @@ export class UserEntityService implements OnModuleInit {
 						id: target,
 						following: following,
 						isFollowing: following != null,
-						isFollowed: followees.includes(target),
-						hasPendingFollowRequestFromYou: followersRequests.includes(target),
-						hasPendingFollowRequestToYou: followeesRequests.includes(target),
-						isBlocking: blockers.includes(target),
-						isBlocked: blockees.includes(target),
-						isMuted: muters.includes(target),
-						isRenoteMuted: renoteMuters.includes(target),
+						isFollowed: followees.has(target),
+						hasPendingFollowRequestFromYou: followersRequests.has(target),
+						hasPendingFollowRequestToYou: followeesRequests.has(target),
+						isBlocking: blockers.has(target),
+						isBlocked: blockees.has(target),
+						isMuted: muters.has(target),
+						isRenoteMuted: renoteMuters.has(target),
 					},
 				];
 			}),

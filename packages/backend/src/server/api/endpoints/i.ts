@@ -4,7 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import type { UserProfilesRepository } from '@/models/_.js';
+import type { MiUser, UserProfilesRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { AchievementService } from '@/core/AchievementService.js';
@@ -55,12 +55,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			// 公式クライアントから自分の情報を取得した時点で未解除実績を補完する。
 			// read:account だけの外部アプリから永続更新や通知を起こさせない。
 			if (isSecure) {
-				await this.achievementService.reconcileHataAchievements(user.id).catch(err => {
-					console.error('[hata] login achievement reconciliation failed:', err);
-				});
-				await this.achievementService.reconcileUtageAchievements(user.id).catch(err => {
-					console.error('[utage] login achievement reconciliation failed:', err);
-				});
+				// 応答は待たせない。付いた実績は通知ですぐ届き、応答の achievements には次の取得から入る。
+				// 付与はプロフィール行のロックの中で読み直して追記するので、下のログインの実績と並んでも失われない。
+				void this.reconcileAchievements(user.id);
 			}
 
 			const now = new Date();
@@ -116,6 +113,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				includeSecrets: isSecure,
 				userProfile,
 			});
+		});
+	}
+
+	/** 旗鯖fork: 後ろで走らせるので、失敗は記録だけして投げない。 */
+	private async reconcileAchievements(userId: MiUser['id']): Promise<void> {
+		await this.achievementService.reconcileHataAchievements(userId).catch(err => {
+			console.error('[hata] login achievement reconciliation failed:', err);
+		});
+		await this.achievementService.reconcileUtageAchievements(userId).catch(err => {
+			console.error('[utage] login achievement reconciliation failed:', err);
 		});
 	}
 }

@@ -347,11 +347,13 @@ export class RegistryApiService {
 	}
 
 	@bindThis
-	public async getAllItemsOfScope(userId: MiUser['id'], domain: string | null, scope: string[]): Promise<MiRegistryItem[]> {
+	public async getAllItemsOfScope(userId: MiUser['id'], domain: string | null, scope: string[], keys?: string[]): Promise<MiRegistryItem[]> {
 		const query = this.registryItemsRepository.createQueryBuilder('item');
 		query.where(domain == null ? 'item.domain IS NULL' : 'item.domain = :domain', { domain: domain });
 		query.andWhere('item.userId = :userId', { userId: userId });
 		query.andWhere('item.scope = :scope', { scope: scope });
+		// 旗鯖fork: 使う key だけを読む（Hatask の控えなどの大きい値を読まない）。空の配列なら 0 件
+		if (keys != null) query.andWhere('item.key = ANY(:keys)', { keys });
 
 		const items = await query.getMany();
 

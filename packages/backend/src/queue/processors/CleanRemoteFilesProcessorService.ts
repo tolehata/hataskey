@@ -61,9 +61,10 @@ export class CleanRemoteFilesProcessorService {
 
 			await Promise.all(files.map(file => this.driveService.deleteFileSync(file, true, true)));
 
-			deletedCount += 8;
+			// 旗鯖fork: 進み具合（%）の割り算が逆だったのを直す。途中でファイルが増えても 100 を超えないようにする
+			deletedCount += files.length;
 
-			job.updateProgress(deletedCount * total / 100);
+			job.updateProgress(Math.min(deletedCount / total * 100, 100));
 		}
 
 		this.logger.succ('All cached remote files has been deleted.');
