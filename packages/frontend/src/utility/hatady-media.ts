@@ -17,7 +17,6 @@ export const HATADY_STAT_FIELDS = ['kills', 'deaths', 'specials', 'rescues', 'as
 export type HatadyStatField = (typeof HATADY_STAT_FIELDS)[number];
 export type HatadyWeaponStatRow = { weapon: string } & Partial<Record<HatadyStatField, number>>;
 export type HatadyMediaVisibility = 'private' | 'followers' | 'public';
-export type HatadyMediaSort = 'updatedAt' | 'title' | 'releaseDate' | 'recommendationRating' | 'status';
 export type HatadyMovieOrigin = 'domestic' | 'foreign' | 'co_production' | 'other';
 export type HatadyMovieViewingMode = 'original' | 'subtitled' | 'dubbed';
 
@@ -143,10 +142,6 @@ export function mediaSessionTypes(kind: HatadyMediaKind): HatadyMediaSessionKind
 export function mediaStatusCopyKey(kind: HatadyMediaKind, status: HatadyMediaStatus): string {
 	if (status === 'in_progress' || status === 'completed') return `${kind}_${status}`;
 	return status;
-}
-
-export function normalizeMediaSortForKind(kind: HatadyMediaKind, sort: HatadyMediaSort): HatadyMediaSort {
-	return kind !== 'movie' && sort === 'recommendationRating' ? 'updatedAt' : sort;
 }
 
 export type HatadyMediaAdvancedFilters = {
@@ -284,39 +279,6 @@ export function formatMediaMinutes(minutes: number | null | undefined): string {
 		: copyx.durationMinutes({ minutes: rest.toString() });
 }
 
-export function mediaWorkSpecificPayload(
-	kind: HatadyMediaKind,
-	values: {
-		genres?: string[];
-		origin?: HatadyMovieOrigin | null;
-		viewingMode?: HatadyMovieViewingMode | null;
-		primaryLanguage?: string | null;
-		runtimeMinutes?: number | null;
-		highlights?: string[];
-		highlightsSpoiler?: boolean;
-		platforms?: string[];
-		developer?: string | null;
-		publisher?: string | null;
-	},
-): Record<string, unknown> {
-	if (kind === 'work') return {};
-	return kind === 'movie'
-		? {
-			genres: values.genres ?? [],
-			origin: values.origin ?? null,
-			viewingMode: values.viewingMode ?? null,
-			primaryLanguage: values.primaryLanguage ?? null,
-			runtimeMinutes: values.runtimeMinutes ?? null,
-			highlights: values.highlights ?? [],
-			highlightsSpoiler: values.highlightsSpoiler ?? false,
-		}
-		: {
-			platforms: values.platforms ?? [],
-			developer: values.developer ?? null,
-			publisher: values.publisher ?? null,
-		};
-}
-
 /** 種別ごとに保存される details のキー。フォームの項目落ちを検知する回帰テストからも参照する。 */
 export const MEDIA_SESSION_DETAIL_KEYS: Record<HatadyMediaSessionKind, readonly string[]> = {
 	movie_viewing: ['theaterName', 'screeningFormat', 'companions', 'rewatch', 'viewingMode'],
@@ -423,13 +385,6 @@ export function mediaSessionDetailsPayload(
 }
 
 export type HatadyMediaSessionDisplayFact = { key: string; value: unknown };
-
-/** 記録ごとに選ばれた指標。未指定(旧記録)は全指標を対象とみなす。 */
-export function mediaStatFields(details: Record<string, unknown> | null | undefined): HatadyStatField[] {
-	const raw = Array.isArray(details?.statFields) ? (details!.statFields as unknown[]).map(String) : [];
-	const chosen = HATADY_STAT_FIELDS.filter((field) => raw.includes(field));
-	return chosen.length > 0 ? chosen : [...HATADY_STAT_FIELDS];
-}
 
 /** 武器ごとの成績行。壊れた行(武器名なし等)は数えず落とす。 */
 export function mediaWeaponStatRows(details: Record<string, unknown> | null | undefined): HatadyWeaponStatRow[] {

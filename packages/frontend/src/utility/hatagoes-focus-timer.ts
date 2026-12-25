@@ -21,7 +21,6 @@ export type HatagoesFocusTimerState = {
 export const HATAGOES_FOCUS_MIN_MINUTES = 1;
 export const HATAGOES_FOCUS_MAX_MINUTES = 1440;
 const DEFAULT_MINUTES: Readonly<HatagoesFocusDurations> = Object.freeze({ focus: 25, break: 5 });
-export const HATAGOES_FOCUS_DURATION_MS = Object.freeze({ focus: 25 * 60_000, break: 5 * 60_000 });
 
 function validMinutes(value: unknown): value is number {
 	return typeof value === 'number' && Number.isInteger(value) && value >= HATAGOES_FOCUS_MIN_MINUTES && value <= HATAGOES_FOCUS_MAX_MINUTES;

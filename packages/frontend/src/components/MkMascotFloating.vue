@@ -565,9 +565,6 @@ watch(visible, (v) => { mascotVisible.value = v; });
 .qpToggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .qpToggleOn { background: var(--MI_THEME-accent); }
 .qpToggleOn::after { transform: translateX(16px); }
-.qpSeg { display: inline-flex; border: 1px solid var(--MI_THEME-divider); border-radius: 6px; overflow: hidden; }
-.qpSegBtn { border: none; background: transparent; color: var(--MI_THEME-fg); padding: 3px 8px; cursor: pointer; font-size: .75rem; }
-.qpSegOn { background: var(--MI_THEME-accent); color: #fff; }
 
 /* 最小化時の小ボタン */
 .miniBtn {

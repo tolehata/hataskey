@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { LtlPunchState } from '@/misc/ltl-punch.js';
 import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import * as Reversi from 'misskey-reversi';
@@ -223,11 +222,6 @@ export interface ChatEventTypes {
 	};
 }
 
-export interface HataigoEventTypes {
-	matched: { gameId: string };
-	invited: { gameId: string };
-}
-
 export interface HataigoGameEventTypes {
 	chatMessage: { messageId: string };
 	chatDeleted: { messageId: string };
@@ -363,7 +357,6 @@ export type EventTypesToEventPayload<T> = EventUnionFromDictionary<UndefinedAsNu
 
 // name/messages(spec) pairs dictionary
 export type GlobalEvents = {
-	ltlPunch: { name: 'ltlPunchStream'; payload: { type: 'state'; body: LtlPunchState | null }; };
 	hatadyTimeline: { name: 'hatadyTimelineStream'; payload: EventTypesToEventPayload<HatadyTimelineEventTypes>; };
 	internal: {
 		name: 'internal';
@@ -420,10 +413,6 @@ export type GlobalEvents = {
 	chatRoom: {
 		name: `chatRoomStream:${MiChatRoom['id']}`;
 		payload: EventTypesToEventPayload<ChatEventTypes>;
-	};
-	hataigo: {
-		name: `hataigoStream:${string}`;
-		payload: EventTypesToEventPayload<HataigoEventTypes>;
 	};
 	hataigoGame: {
 		name: `hataigoGameStream:${string}`;
@@ -560,11 +549,6 @@ export class GlobalEventService {
 	}
 
 	@bindThis
-	public publishHataigoStream<K extends keyof HataigoEventTypes>(userId: string, type: K, value: HataigoEventTypes[K]): void {
-		this.publish(`hataigoStream:${userId}`, type, value);
-	}
-
-	@bindThis
 	public publishHataigoGameStream<K extends keyof HataigoGameEventTypes>(gameId: string, type: K, value: HataigoGameEventTypes[K]): void {
 		this.publish(`hataigoGameStream:${gameId}`, type, value);
 	}
@@ -572,10 +556,6 @@ export class GlobalEventService {
 	@bindThis
 	public publishReversiStream<K extends keyof ReversiEventTypes>(userId: MiUser['id'], type: K, value?: ReversiEventTypes[K]): void {
 		this.publish(`reversiStream:${userId}`, type, typeof value === 'undefined' ? null : value);
-	}
-
-	public publishLtlPunchStream(state: LtlPunchState | null): Promise<number> {
-		return this.publish('ltlPunchStream', 'state', state);
 	}
 
 	public publishHatadyActivityStream(source: HatadyTimelineSource, id: string): void {

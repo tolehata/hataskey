@@ -26,6 +26,7 @@ type PushNotificationDataSourceMap = {
 	readNotification: { id: string };
 	notificationChanged: { ids: string[] };
 	newChatMessage: Misskey.entities.ChatMessage;
+	// 旗鯖fork: 今は送っていない。端末に残った古い通知を押したときの処理（sw.ts）のために、次の版まで残す
 	hatadyNotification: {
 		id: string;
 		notificationType: string;

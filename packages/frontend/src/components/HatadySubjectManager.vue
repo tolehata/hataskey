@@ -29,7 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</span>
 						</div>
 					</div>
-					<button :class="[$style.iconBtn, false && $style.iconBtnOn]" :title="i18n.ts._hata._hatady._subjects.edit" @click="openEditor(s)">
+					<button :class="$style.iconBtn" :title="i18n.ts._hata._hatady._subjects.edit" @click="openEditor(s)">
 						<i class="ti ti-pencil"></i>
 					</button>
 					<button
@@ -150,61 +150,6 @@ onMounted(async () => {
 	flex-direction: column;
 	gap: 14px;
 }
-.intro {
-	display: flex;
-	gap: 8px;
-	font-size: 12px;
-	line-height: 1.6;
-	color: var(--hy-muted);
-	background: var(--hy-surface);
-	border: 1px solid var(--hy-border);
-	border-radius: 10px;
-	padding: 10px 12px;
-}
-.intro > i {
-	flex-shrink: 0;
-	color: var(--hy-accent);
-	margin-top: 1px;
-}
-
-.addRow {
-	display: flex;
-	gap: 8px;
-}
-.addInput {
-	flex: 1;
-	min-width: 0;
-	background: var(--hy-surface);
-	border: 1px solid var(--hy-border);
-	border-radius: 10px;
-	padding: 10px 13px;
-	font-size: 14px;
-	color: var(--hy-ink);
-	font-family: inherit;
-	outline: none;
-}
-.addInput:focus {
-	border-color: var(--hy-accent);
-}
-.addBtn {
-	flex: 0 0 auto;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	background: var(--hy-accent);
-	color: #fff;
-	border: none;
-	border-radius: 999px;
-	padding: 9px 18px;
-	font-size: 13px;
-	font-weight: 700;
-	cursor: pointer;
-	font-family: var(--hy-heading);
-}
-.addBtn:disabled {
-	opacity: 0.45;
-	cursor: not-allowed;
-}
 
 .loading,
 .empty {
@@ -292,101 +237,14 @@ onMounted(async () => {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
-.iconBtnOn {
-	border-color: var(--hy-accent);
-	color: var(--hy-accent);
-	background: var(--hy-chip-bg);
-}
 .danger:hover:not(:disabled) {
 	border-color: #c0563a;
 	color: #c0563a;
 }
 
-/* 色エディタ */
-.editor {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding-top: 2px;
-	border-top: 1px dashed var(--hy-border);
-}
-.swatchRow {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 7px;
-	padding-top: 8px;
-}
-.presetSwatch {
-	width: 26px;
-	height: 26px;
-	border-radius: 999px;
-	cursor: pointer;
-	padding: 0;
-	border: 2px solid var(--hy-surface);
-	box-shadow: 0 0 0 1px var(--hy-border);
-}
-.presetOn {
-	box-shadow: 0 0 0 2px var(--hy-ink);
-}
-.editorRow {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex-wrap: wrap;
-}
-.colorInput {
-	flex: 1 1 160px;
-	min-width: 140px;
-}
-.editorSpacer {
-	flex: 1;
-}
-.textBtn {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	background: var(--hy-bg);
-	border: 1px solid var(--hy-border);
-	border-radius: 999px;
-	padding: 7px 14px;
-	font-size: 12px;
-	font-weight: 700;
-	color: var(--hy-body);
-	cursor: pointer;
-	font-family: var(--hy-heading);
-}
-.textBtn:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-.saveBtn {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	background: var(--hy-accent);
-	color: #fff;
-	border: none;
-	border-radius: 999px;
-	padding: 7px 16px;
-	font-size: 12px;
-	font-weight: 700;
-	cursor: pointer;
-	font-family: var(--hy-heading);
-}
-.saveBtn:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-
 @media (max-width: 500px) {
 	.body {
 		padding: 14px 14px 18px;
-	}
-	.colorInput {
-		flex-basis: 100%;
-	}
-	.editorSpacer {
-		display: none;
 	}
 }
 .body {

@@ -108,7 +108,7 @@ describe('Hatady additive record compatibility', () => {
 		const sessionRepo = { findOne: vi.fn().mockResolvedValue(session) };
 		const manager = { query: vi.fn(), getRepository: vi.fn((entity: { name: string }) => entity.name === 'MiHatadyMediaSession' ? sessionRepo : reactionRepo) };
 		const service = Object.create(HatadyMediaService.prototype) as HatadyMediaService;
-		Object.assign(service, { db: { transaction: async (callback: (manager: unknown) => unknown) => callback(manager) }, idService: { gen: () => 'new' }, hatadyService: { canModerate: vi.fn().mockResolvedValue(true), isBlockedEitherDirection: vi.fn().mockResolvedValue(false), pushHatadyNotification: vi.fn() }, hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) } });
+		Object.assign(service, { db: { transaction: async (callback: (manager: unknown) => unknown) => callback(manager) }, idService: { gen: () => 'new' }, hatadyService: { canModerate: vi.fn().mockResolvedValue(true), isBlockedEitherDirection: vi.fn().mockResolvedValue(false) }, hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) } });
 		await expect(service.createReaction('moderator', 'session', 'session', '👍')).rejects.toThrow(HatadyMediaService.ERR_NOT_FOUND);
 		await expect(service.createComment('moderator', null, null, 'reply', false, 'session')).rejects.toThrow(HatadyMediaService.ERR_NOT_FOUND);
 		expect(insert).not.toHaveBeenCalled();

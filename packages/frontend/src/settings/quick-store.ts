@@ -46,13 +46,3 @@ export function removeQuick(key: string): void {
 	if (quickKeys().length <= 1 || !quickKeys().includes(key)) return;
 	write(saved().filter(k => k !== key));
 }
-
-/** 見えている並びの from 番目を to 番目へ。見えない鍵は保存の中の位置のまま */
-export function moveQuick(from: number, to: number): void {
-	const visible = quickKeys();
-	if (from === to || visible[from] == null || visible[to] == null) return;
-	const next = [...visible];
-	next.splice(to, 0, ...next.splice(from, 1));
-	let i = 0;
-	write(saved().map(key => visible.includes(key) ? next[i++] : key));
-}

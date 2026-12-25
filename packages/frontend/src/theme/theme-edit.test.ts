@@ -14,7 +14,7 @@ vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 const { hataBuiltinTheme } = await import('./hata-builtin-themes.js');
 const { hataExtraColors } = await import('./hata-misskey.js');
 const { toMovedTheme } = await import('./theme-admit.js');
-const { buildEditedTheme, createEditHistory, editedTokens, fixReadability, isEditDirty, isLightColor, paint, readabilityChecks, resetToAuto, startEdit } = await import('./theme-edit.js');
+const { buildEditedTheme, createEditHistory, editedTokens, fixReadability, isLightColor, paint, readabilityChecks, resetToAuto, startEdit } = await import('./theme-edit.js');
 
 const col = (v: string): Rgba => parseColor(v) ?? [0, 0, 0, 1];
 const sakura = hataBuiltinTheme('sakura');
@@ -129,19 +129,6 @@ describe('theme edit', () => {
 		expect(readabilityChecks(editedTokens(e).tokens).some(c => c.ratio < 4.5)).toBe(true);
 		const fixed = fixReadability(e);
 		for (const c of readabilityChecks(editedTokens(fixed).tokens)) expect(c.ratio, c.key).toBeGreaterThanOrEqual(4.5);
-	});
-
-	test('dirty counts names, descriptions and pending code; going back is clean', () => {
-		const e0 = startEdit(sakura, { own: false, fix: true, customName: '' });
-		expect(isEditDirty(e0, e0)).toBe(false);
-		expect(isEditDirty(e0, { ...e0, name: 'x' })).toBe(true);
-		expect(isEditDirty(e0, { ...e0, desc: 'x' })).toBe(true);
-		expect(isEditDirty(e0, { ...e0, codeDraft: '{}' })).toBe(true);
-		const changed = paint(e0, 'line', '#ff0000');
-		expect(isEditDirty(e0, changed)).toBe(true);
-		expect(isEditDirty(e0, resetToAuto(changed, 'line'))).toBe(false);
-		const accent = sakura.hataLook.tokens.accent;
-		expect(isEditDirty(e0, paint(paint(e0, 'accent', '#000000'), 'accent', accent))).toBe(false);
 	});
 
 	test('editing a Misskey theme starts from the converted one', () => {

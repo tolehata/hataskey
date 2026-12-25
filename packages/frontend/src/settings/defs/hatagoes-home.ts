@@ -17,7 +17,6 @@ export { loadHatagoesHome };
 
 const page = 'apps/hatask';
 const goes = i18n.ts._hata._hatask._goesSettings;
-const copy = i18n.ts._hata._settingsHub._apps._home;
 
 export const hatagoesHomeCardDefs: SettingDef[] = HATASK_HOME_CARDS.map(card => setting<boolean>({
 	key: `hgHome.${card.id}`, page, label: card.label, kind: 'switch', origin: 'hataskey',
@@ -48,5 +47,3 @@ export async function openHatagoesHomeEditor(router?: { pushByPath(path: string)
 	requestHatagoesHomeEdit();
 	(router ?? (await import('@/router.js')).mainRouter).pushByPath('/hatagoes');
 }
-
-export const hatagoesHomeCopy = copy;

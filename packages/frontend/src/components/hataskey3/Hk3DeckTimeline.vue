@@ -289,16 +289,6 @@ defineExpose({ reload });
 	color: var(--hk3-text);
 }
 
-.vote {
-	position: sticky;
-	top: 0;
-	z-index: 4;
-	border-bottom: 1px solid var(--hk3-divider);
-	background: var(--hk3-surface);
-
-	:global(*) { border-radius: 0 !important; }
-}
-
 .queue {
 	position: sticky;
 	top: 0;

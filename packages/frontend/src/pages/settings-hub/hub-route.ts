@@ -43,20 +43,6 @@ export function isPreviousSettingsPath(fullPath: string): boolean {
 	return categoryId == null ? focus != null : !settingCategories.some(c => c.id === categoryId);
 }
 
-/**
- * 新しい画面の道筋か（カテゴリーか、新しい項目の鍵を指す）。通常の設定リンクは新しい画面で開く。
- * HATabo・アプリの歯車・通知のリンクを、選んだ画面ごとに出し分けずに済むように
- */
-export function isNewSettingsPath(fullPath: string): boolean {
-	const parts = segments(fullPath);
-	const [root, categoryId] = parts;
-	if (root !== 'settings' || isPreviousSettingsPath(fullPath)) return false;
-	// 以前の道筋と同じ名前のカテゴリーだけの道筋（/settings/privacy・/settings/timeline・/settings/apps）は、以前の画面の道筋。
-	// 新しい画面は、このカテゴリーには先頭のページを付けて開く（hubPath）
-	if (parts.length === 2 && LEGACY_SETTINGS_PATHS.includes(categoryId!) && queryOf(fullPath).get('focusSetting') == null) return false;
-	return categoryId != null || queryOf(fullPath).get('focusSetting') != null;
-}
-
 /** 知らないカテゴリーはホーム、知らないページはカテゴリーの先頭。focusSetting があれば、その項目のあるページ */
 export function parseHubPath(fullPath: string): HubPlace {
 	// /settings/apps は以前から連携アプリの道筋。「Hataskeyアプリ」のカテゴリーと同じ名前なので、連携アプリの一覧に読み替える

@@ -195,11 +195,10 @@ function fixture(options: { mobile?: boolean; native?: boolean } = {}) {
 				navbarPullPillEl: Vue.ref<HTMLElement | null>(null), navbarPullFrameStyle: Vue.ref({}),
 				newNotesMotionEnabled: Vue.computed(() => prefer.r.animation.value && !reduced.value),
 				pullRefresh: { active: Vue.ref(false), style: Vue.ref({}), state: Vue.ref({ phase: 'idle', height: 0 }) },
-				emojiVoteInNavbar: Vue.ref(false), emojiVoteNavbarState: Vue.ref({ celebrating: false, leaving: false }),
-				emojiVoteNavbarStackStyle: Vue.ref({}), navbarNewNotes: Vue.ref(null), navbarNewNotesShown: Vue.ref(false),
+				navbarNewNotes: Vue.ref(null), navbarNewNotesShown: Vue.ref(false),
 				topBarHidden: Vue.ref(false), connectionBarLingering: Vue.ref(false), connectionStripOpen: Vue.ref(false),
 				mobileNotificationOnly: Vue.computed(() => !isDesktop.value && !nativeNavbarVisible.value),
-				punchVisible: Vue.ref(false), navbarSearchOpen: Vue.ref(false), navbarLoadingShown: Vue.ref(false),
+				navbarSearchOpen: Vue.ref(false), navbarLoadingShown: Vue.ref(false),
 				footerIsDark: Vue.ref(false),
 			};
 			const state = new Function(...Object.keys(bindings), stateCode)(...Object.values(bindings));

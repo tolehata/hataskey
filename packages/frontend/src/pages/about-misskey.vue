@@ -712,11 +712,6 @@ definePage(() => ({
 				z-index: 1;
 			}
 
-			> .plainIcon {
-				height: 80px;
-				cursor: pointer;
-			}
-
 			/* 旗鯖fork: ログインページと同じ Hataskey ブランドロゴ表示 */
 			> .brandLogo {
 				display: flex;

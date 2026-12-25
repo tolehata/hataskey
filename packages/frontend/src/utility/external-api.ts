@@ -190,42 +190,6 @@ export async function callExternalApi<T = any>(
 	return (text ? JSON.parse(text) : null) as T;
 }
 
-/**
- * 外部サーバーAPIを呼び出す（GET, 認証不要）
- */
-export async function callExternalApiGet<T = any>(
-	endpoint: string,
-	host?: string,
-): Promise<T> {
-	const h = host ?? getExternalAccount()?.host;
-	if (!h) {
-		throw new Error('External host not available');
-	}
-	if (!isValidExternalEndpoint(endpoint)) {
-		throw new Error('Invalid external endpoint');
-	}
-	if (!isAllowedExternalHost(h)) {
-		throw new Error('Invalid external host');
-	}
-
-	const res = await fetch(`https://${h}/api/${endpoint}`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-		},
-		body: JSON.stringify({}),
-		credentials: 'omit',
-		referrerPolicy: 'no-referrer',
-	});
-
-	if (!res.ok) {
-		const errorText = await res.text();
-		throw new Error(`External API (GET) error: ${res.status} - ${sanitizeErrorPayload(errorText)}`);
-	}
-
-	return res.json();
-}
-
 // ===== カスタム絵文字キャッシュ（インメモリ + localStorage 永続化） =====
 let emojiCache: { host: string; emojis: ExternalCustomEmoji[]; fetchedAt: number } | null = null;
 let emojiUrlMapCache: { host: string; map: Record<string, string> } | null = null;
@@ -532,68 +496,6 @@ export async function uploadDriveFilesToExternal(
 
 	return uploadedFileIds;
 }
-
-/**
- * 外部サーバーにノートを投稿
- */
-export async function postToExternal(params: {
-	text?: string | null;
-	cw?: string | null;
-	visibility?: string;
-	localOnly?: boolean;
-	replyId?: string;
-	renoteId?: string;
-	fileIds?: string[];
-	poll?: any;
-}): Promise<{ createdNote: any }> {
-	return callExternalApi('notes/create', {
-		text: params.text,
-		cw: params.cw,
-		visibility: params.visibility ?? 'public',
-		localOnly: params.localOnly ?? false,
-		replyId: params.replyId,
-		renoteId: params.renoteId,
-		fileIds: params.fileIds,
-		poll: params.poll,
-	});
-}
-
-/**
- * 外部サーバーにリアクションを追加
- */
-export async function addExternalReaction(noteId: string, reaction: string): Promise<void> {
-	await callExternalApi('notes/reactions/create', {
-		noteId,
-		reaction,
-	});
-}
-
-/**
- * 外部サーバーのリアクションを削除
- */
-export async function removeExternalReaction(noteId: string): Promise<void> {
-	await callExternalApi('notes/reactions/delete', {
-		noteId,
-	});
-}
-
-/**
- * 外部サーバーでリノート
- */
-export async function renoteToExternal(noteId: string): Promise<{ createdNote: any }> {
-	return callExternalApi('notes/create', {
-		renoteId: noteId,
-	});
-}
-
-// ===== グローバル状態: 外部TL閲覧中フラグ =====
-import { ref } from 'vue';
-
-/**
- * 現在外部TL（OHTL/OLTL）を閲覧中かどうか。
- * timeline.vue で set され、os.post() をラップする箇所で参照される。
- */
-export const isViewingExternalTL = ref(false);
 
 // ===== 外部TL用 お気に入り絵文字 =====
 const EXT_FAV_EMOJIS_KEY = 'externalFavoriteEmojis';

@@ -10,7 +10,7 @@ const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 vi.mock('@/utility/hatask-flower-v2.js', () => ({ getHataskFlowerState: vi.fn() }));
 
-import { buildHatagoesPlannerHome, loadHatagoesPlanner, loadHatagoesJournal, loadHatagoesIssues, loadHatagoesCommunity, loadHatagoesRoadmap, loadHatagoesFlower } from './hatagoes-home.js';
+import { buildHatagoesPlannerHome, loadHatagoesPlanner, loadHatagoesIssues, loadHatagoesFlower } from './hatagoes-home.js';
 
 beforeEach(() => { api.mockReset(); });
 
@@ -39,14 +39,11 @@ describe('HataGoes home reads', () => {
 		expect(api.mock.calls.map(call => call[0])).toEqual(['hatask/planner/get', 'i/registry/get', 'i/registry/get']);
 	});
 
-	test('keeps meal records neutral and displays the server-selected recent issue', async () => {
+	test('displays the server-selected recent issue', async () => {
 		api.mockImplementation(async (endpoint: string) => {
-			if (endpoint === 'i/registry/get') return [{ id: 'meal', date: '2026-10-02', time: '12:00', slot: 'lunch', level: 'none' }];
 			if (endpoint === 'hata/hatagoes/home/issues') return { source: 'recent', issues: [{ id: 'issue', title: '確認事項' }] };
 			throw new Error(endpoint);
 		});
-		const meal = await loadHatagoesJournal('meal');
-		expect(meal.rows[0].title).toContain('食事の記録');
 		const issues = await loadHatagoesIssues();
 		expect(issues).toMatchObject({ summary: '新しいイシュー', rows: [{ path: '/hatafeed/issue' }] });
 	});
@@ -70,56 +67,13 @@ describe('HataGoes home reads', () => {
 		expect(result.todo.rows[0].detail).toBe('今日まで');
 	});
 
-	test('uses only today’s meal slots for the today tile', async () => {
-		api.mockResolvedValueOnce([
-			{ id: 'old', date: '2026-10-01', time: '08:00', slot: 'breakfast', level: 'ate' },
-			{ id: 'breakfast', date: '2026-10-02', time: '08:00', slot: 'breakfast', level: 'ate' },
-			{ id: 'lunch', date: '2026-10-02', time: '12:00', slot: 'lunch', level: 'none' },
-			{ id: 'snack', date: '2026-10-02', time: '15:00', slot: 'snack', level: 'ate' },
-		]);
-		const result = await loadHatagoesJournal('meal', new Date(2026, 9, 2, 16, 0));
-		expect(result.journal).toMatchObject({ todayCount: 3, mealSlots: 1 });
-		expect(result.journal?.latestToday?.id).toBe('snack');
-	});
-
-	test('uses the existing scoped community and roadmap reads, with complete rows only', async () => {
-		api.mockImplementation(async (endpoint: string, params: Record<string, unknown>) => {
-			if (endpoint === 'hata/hatady/activities') {
-				expect(params).toMatchObject({ scope: 'recent', limit: 4 });
-				return { items: [{ id: 'activity', occurredAt: '2026-10-02T12:00:00Z', study: { id: 'log', title: '共有した記録' }, user: { name: '花子' } }], hasMore: false, nextCursor: null };
-			}
-			if (endpoint === 'hata/feedback/projects') {
-				expect(params).toEqual({ limit: 1 });
-				return [{ id: 'replacement' }];
-			}
-			expect(params).toMatchObject({ projectId: 'replacement', category: 'improvement', includeClosed: false });
-			return [{ id: 'plan', title: '改善予定', status: 'planned', number: 43 }];
-		});
-		const community = await loadHatagoesCommunity();
-		const roadmap = await loadHatagoesRoadmap();
-		expect(community.rows[0].path).toBe('/hatady?tab=records&hgKind=log&hgId=log');
-		expect(roadmap.rows[0].detail).toContain('対応予定');
-		expect(api.mock.calls.map(call => call[0])).toEqual(['hata/hatady/activities', 'hata/feedback/projects', 'hata/feedback/issues']);
-	});
-
-	test('keeps partial community and roadmap responses as errors, while treating denied roadmap access as unavailable', async () => {
-		api.mockResolvedValueOnce({ items: [{ id: 'broken', occurredAt: '2026-10-02T12:00:00Z' }], hasMore: false, nextCursor: null })
-			.mockResolvedValueOnce([{ id: 'project' }])
-			.mockResolvedValueOnce([{ id: 'broken' }])
-			.mockRejectedValueOnce({ code: 'HATAFEED_ACCESS_DENIED' });
-		await expect(loadHatagoesCommunity()).rejects.toThrow('コミュニティ');
-		await expect(loadHatagoesRoadmap()).rejects.toThrow('イシュー');
-		expect(await loadHatagoesRoadmap()).toMatchObject({ rows: [], unavailable: true });
-	});
-
 	test.each([
 		['nextFixConfirmed', '次回修正確定'],
 		['nextFixPlanned', '次回修正予定'],
 		['monitoring', '修正監視中'],
-	])('labels the repair status on issue and roadmap rows: %s', async (status, label) => {
+	])('labels the repair status on issue rows: %s', async (status, label) => {
 		const issue = { id: 'issue', title: '修正', number: 43, status };
-		api.mockResolvedValueOnce({ source: 'mine', issues: [issue] }).mockResolvedValueOnce([{ id: 'project' }]).mockResolvedValueOnce([issue]);
+		api.mockResolvedValueOnce({ source: 'mine', issues: [issue] });
 		expect((await loadHatagoesIssues()).rows[0]).toMatchObject({ status, detail: `#43 · ${label}` });
-		expect((await loadHatagoesRoadmap()).rows[0]).toMatchObject({ status, detail: `#43 · ${label}` });
 	});
 });

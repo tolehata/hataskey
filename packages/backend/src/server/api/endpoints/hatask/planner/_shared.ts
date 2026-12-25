@@ -19,16 +19,6 @@ export const HATASK_PLANNER_VALUE_MAX_BYTES = 8 * 1024 * 1024;
 export const HATASK_PLANNER_BACKUP_VERSION = 1;
 export const HATASK_PLANNER_BACKUP_LIMIT = 5;
 
-export type HataskPlannerCollectionState = {
-	exists: boolean;
-	updatedAt: string | null;
-	value: Record<string, unknown>[];
-	hash: string;
-	rowCount: number;
-	backupCount: number;
-	latestBackupAt: string | null;
-};
-
 export type PlannerRawRegistryRow = {
 	id: string;
 	updatedAt: string;

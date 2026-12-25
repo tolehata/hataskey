@@ -2,7 +2,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { In, IsNull } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { DriveFilesRepository, FeedbackEmojiChangeRequestsRepository, FeedbackEmojiRequestsRepository, MiUser } from '@/models/_.js';
+import type { DriveFilesRepository, FeedbackEmojiRequestsRepository, MiUser } from '@/models/_.js';
 import { MiFeedbackEmojiRequest } from '@/models/FeedbackEmojiRequest.js';
 import { MiFeedbackEmojiChangeRequest } from '@/models/FeedbackEmojiChangeRequest.js';
 import type { EmojiChangeKind, EmojiChangeSnapshot, EmojiChangeStatus } from '@/models/FeedbackEmojiChangeRequest.js';
@@ -32,7 +32,6 @@ export function matchesEmojiSnapshot(emoji: MiEmoji, snapshot: EmojiChangeSnapsh
 export class FeedbackEmojiService {
 	private logger: Logger;
 	constructor(
-		@Inject(DI.feedbackEmojiChangeRequestsRepository) private changes: FeedbackEmojiChangeRequestsRepository,
 		@Inject(DI.feedbackEmojiRequestsRepository) private requests: FeedbackEmojiRequestsRepository,
 		@Inject(DI.driveFilesRepository) private files: DriveFilesRepository,
 		private feedback: FeedbackService,

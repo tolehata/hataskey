@@ -486,25 +486,9 @@ definePage(() => ({
 	color: #d28a3f;
 }
 
-.sectionTitle {
-	flex: 1;
-}
-
-.sectionTitleMaintenance {
-	flex: 1;
-	color: var(--MI_THEME-error);
-	font-weight: 700;
-}
-
 .sectionTitleLatest {
 	flex: 1;
 	color: var(--MI_THEME-accent);
-}
-
-.sectionTitlePinned {
-	flex: 1;
-	color: #d28a3f;
-	font-weight: 700;
 }
 
 .sectionCount {

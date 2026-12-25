@@ -10,7 +10,6 @@ export interface FavoriteFolderLayoutItem {
 	position: number;
 }
 
-export type FavoriteFolderSelection = 'all' | 'unfiled' | string;
 export type FavoriteFolderDropPlacement = 'before' | 'after' | 'inside' | 'root';
 export type FavoriteFolderDropError = 'folderUnavailable' | 'dropInvalid' | 'maxDepth' | 'nestedUnavailable' | 'duplicateName';
 

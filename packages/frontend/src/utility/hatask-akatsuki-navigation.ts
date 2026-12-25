@@ -13,10 +13,6 @@ export function normalizeHataskAkatsukiShortcut(value: unknown): HataskAkatsukiS
 	return HATASK_AKATSUKI_SHORTCUTS.includes(value as HataskAkatsukiShortcut) ? value as HataskAkatsukiShortcut : 'todo';
 }
 
-export function isHataskAkatsukiRequiredTab(id: HataskAkatsukiTab): boolean {
-	return id === 'home' || id === 'hataskapps';
-}
-
 /** Display-only fallback: never mutate or persist the supplied settings. */
 export function normalizeHataskAkatsukiMobileTabs(value: unknown, shortcut: unknown = 'todo'): HataskAkatsukiTab[] {
 	if (Array.isArray(value) && value.length === 4 && new Set(value).size === 4 && value.includes('home') && value.every(tab => tab === 'eye' || tabs.includes(tab))) {
@@ -33,22 +29,4 @@ export function normalizeHataskAkatsukiMobileTabs(value: unknown, shortcut: unkn
 		return next;
 	}
 	return ['home', normalizeHataskAkatsukiShortcut(shortcut), 'hataskapps', 'apps'];
-}
-
-/** Required destinations cannot be replaced, and existing destinations never duplicate or swap. */
-export function replaceHataskAkatsukiMobileTab(value: readonly HataskAkatsukiTab[], index: number, replacement: HataskAkatsukiTab): HataskAkatsukiTab[] {
-	const next = normalizeHataskAkatsukiMobileTabs(value);
-	if (!Number.isInteger(index) || index < 0 || index >= next.length || !tabs.includes(replacement)) return next;
-	if (isHataskAkatsukiRequiredTab(next[index]) || next.includes(replacement)) return next;
-	next[index] = replacement;
-	return next;
-}
-
-/** Move one destination to an absolute slot, preserving the order of every other destination. */
-export function moveHataskAkatsukiMobileTab(value: readonly HataskAkatsukiTab[], index: number, target: number): HataskAkatsukiTab[] {
-	const next = normalizeHataskAkatsukiMobileTabs(value);
-	if (!Number.isInteger(index) || !Number.isInteger(target) || index < 0 || index >= next.length || target < 0 || target >= next.length || index === target) return next;
-	const [tab] = next.splice(index, 1);
-	next.splice(target, 0, tab);
-	return next;
 }

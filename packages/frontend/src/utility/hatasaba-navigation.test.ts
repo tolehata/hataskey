@@ -5,9 +5,7 @@
 
 import { describe, expect, test } from 'vitest';
 import {
-	getFirstListTimelinePath,
 	getPreferredTimelinePath,
-	getTimelineCollectionId,
 	getVisibleBottomNav,
 	HATASABA_BOTTOM_NAV_MAX,
 	isAntennaTimelinePath,
@@ -83,10 +81,7 @@ describe('Hataskey UI navigation helpers', () => {
 		expect(getPreferredTimelinePath([], 'remembered', 'antenna')).toBeNull();
 	});
 
-	test('リスト・アンテナのタイムラインパスから選択IDを取り出す', () => {
-		expect(getTimelineCollectionId('/timeline/list/list-id', 'list')).toBe('list-id');
-		expect(getTimelineCollectionId('/timeline/antenna/antenna-id/', 'antenna')).toBe('antenna-id');
-		expect(getTimelineCollectionId('/my/lists', 'list')).toBeNull();
+	test('アンテナのタイムラインパスを見分ける', () => {
 		expect(isAntennaTimelinePath('/timeline/antenna/antenna-id')).toBe(true);
 		expect(isAntennaTimelinePath('/my/antennas')).toBe(false);
 	});
@@ -98,9 +93,7 @@ describe('Hataskey UI navigation helpers', () => {
 		expect(getVisibleBottomNav([{ id: 'hatask' }, { id: 'hatady' }, { id: 'hatafeed' }, { id: 'home' }]).map(item => item.id)).toEqual(['hatagoes', 'home']);
 	});
 
-	test('リスト本体ボタンは一覧先頭へ直接遷移し、空なら遷移先を返さない', () => {
-		expect(getFirstListTimelinePath([{ id: 'first' }, { id: 'second' }])).toBe('/timeline/list/first');
-		expect(getFirstListTimelinePath([])).toBeNull();
+	test('リストのタイムラインパスを見分ける', () => {
 		expect(isListTimelinePath('/timeline/list/first')).toBe(true);
 		expect(isListTimelinePath('/my/lists')).toBe(false);
 	});

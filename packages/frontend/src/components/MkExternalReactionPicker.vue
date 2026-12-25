@@ -708,22 +708,6 @@ onMounted(async () => {
 	padding-left: 6px;
 }
 
-// 検索時のフラット表示用 (現在は未使用だが念の為残す)
-.categoryLabel {
-	font-size: 0.72em;
-	font-weight: bold;
-	opacity: 0.4;
-	padding: 3px 4px 4px;
-}
-
-.rootDark .categoryLabel {
-	background: rgba(30, 30, 30, .9);
-}
-
-.rootLight .categoryLabel {
-	background: rgba(245, 245, 245, .9);
-}
-
 .emojiGrid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));

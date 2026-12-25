@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
-import { addHataskFlowerGrowth, advanceHataskFlowerGrowth, createHataskGrowingFlower, HATASK_FLOWER_MINUTES_MAX, HATASK_FLOWER_MINUTES_MIN, HATASK_FLOWER_TOTAL_MINUTES, normalizeHataskGrowingFlower, randomHataskFlowerTargetMinutes, sameFlower } from './hatask-flower-growth.js';
+import { addHataskFlowerGrowth, advanceHataskFlowerGrowth, createHataskGrowingFlower, HATASK_FLOWER_MINUTES_MAX, HATASK_FLOWER_MINUTES_MIN, HATASK_FLOWER_TOTAL_MINUTES, normalizeHataskGrowingFlower, randomHataskFlowerTargetMinutes } from './hatask-flower-growth.js';
 import { getReadyHataskFlower } from '../../../backend/src/misc/hatask-flower-ready.js';
 
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
@@ -82,7 +82,6 @@ describe('Hatask flower growth', () => {
 		const flower = { emoji: '🌷', name: '花', startedAt: 1_000, totalMinutes: 240, targetMinutes: 480, lastGrowthAt: 1_000 };
 		expect(normalizeHataskGrowingFlower(flower)).toMatchObject({ progress: 50, targetMinutes: 480 });
 		expect(advanceHataskFlowerGrowth(flower, 1_000 + 120 * 60_000)).toMatchObject({ totalMinutes: 360, targetMinutes: 480, progress: 75 });
-		expect(sameFlower(normalizeHataskGrowingFlower(flower)!, normalizeHataskGrowingFlower({ ...flower, targetMinutes: 1920 })!)).toBe(false);
 	});
 
 	test('成長処理はHataskページではなくメインUI起動時に開始する', () => {

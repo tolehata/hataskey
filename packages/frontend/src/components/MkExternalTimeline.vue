@@ -129,9 +129,6 @@ const isActive = ref(true); // KeepAlive対応: コンポーネントがアク�
 const error = ref(false);
 const canFetchOlder = ref(true);
 
-// スクロール位置が最上部かどうか（リアルタイムTL更新用）
-const isAtTop = ref(true);
-
 const queuedCount = computed(() => queuedNotes.value.length);
 const displayedNotes = computed(() => notes.value);
 const queuedAuthor = computed(() => {
@@ -587,8 +584,8 @@ function connectStream() {
 							return;
 						}
 
-						// スクロール最上部にいる場合はリアルタイムでTLに追加
-						if (isAtTop.value && !navbarPull?.active.value) {
+						// ナビバーを引いている間でなければ、リアルタイムでTLに追加
+						if (!navbarPull?.active.value) {
 							notes.value = [note, ...notes.value];
 							captureTimelineNote(note);
 						} else {

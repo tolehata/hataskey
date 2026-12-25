@@ -102,7 +102,6 @@ globalThis.addEventListener('push', ev => {
 			case 'notification':
 			case 'unreadAntennaNote':
 			case 'newChatMessage':
-			case 'hatadyNotification':
 				// 1日以上経過している場合は無視
 				if (Date.now() - data.dateTime > 1000 * 60 * 60 * 24) break;
 
@@ -223,6 +222,7 @@ globalThis.addEventListener('notificationclick', (ev: ServiceWorkerGlobalScopeEv
 			case 'newChatMessage':
 				client = await swos.openChat(data.body, loginId);
 				break;
+			// 旗鯖fork: 今は送っていない。端末に残った古い通知を押したときのために、次の版まで残す
 			case 'hatadyNotification':
 				client = await swos.openClient('push', '/hatady', loginId);
 				break;

@@ -984,64 +984,6 @@ definePage({ title: copy.title, icon: 'ti ti-flag' });
     &:hover { background:var(--MI_THEME-accentedBg); }
 }
 .catTabOn { background:var(--MI_THEME-accentedBg); color:var(--MI_THEME-accent); border-color:var(--MI_THEME-accent); font-weight:600; }
-.reorderList { display:flex; flex-direction:column; gap:4px; }
-.reorderHead { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
-.resetBtn {
-	flex-shrink: 0;
-	padding: 4px 12px;
-	border-radius: 6px;
-	border: 1px solid var(--MI_THEME-divider);
-	background: var(--MI_THEME-panel);
-	color: var(--MI_THEME-fg);
-	font-size: .8rem;
-	cursor: pointer;
-	transition: background .15s, color .15s;
-}
-.resetBtn:hover { background: var(--MI_THEME-buttonHoverBg); }
-.requiredLabel {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 28px;
-	height: 28px;
-	opacity: .35;
-	font-size: .9em;
-	flex-shrink: 0;
-}
-.reorderGroupLabel { font-size:.78rem; font-weight:700; opacity:.6; margin:10px 4px 2px; }
-.reorderItem { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--MI_THEME-panel); border-radius:10px; border:1px solid var(--MI_THEME-divider); }
-.reorderItemHidden { opacity: .45; }
-.reorderIcon { font-size:1rem; opacity:.6; width:20px; text-align:center; }
-.reorderLabel { flex:1; font-size:.88rem; font-weight:500; }
-.reorderBtns { display:flex; gap:2px; }
-.reorderBtn {
-    width:28px; height:28px; border-radius:6px; border:1px solid var(--MI_THEME-divider);
-    background:transparent; color:var(--MI_THEME-fg); font-size:.65rem; cursor:pointer;
-    display:flex; align-items:center; justify-content:center; transition:all .15s; font-family:inherit;
-    &:hover:not(:disabled) { background:var(--MI_THEME-accentedBg); }
-    &:disabled { opacity:.2; cursor:default; }
-}
-/* 旗鯖fork(Hataskey UI 2): 透過率スライダー行 */
-.opacityRow {
-    display: flex; align-items: center; gap: 12px; padding: 4px 2px;
-}
-.opacityRange {
-    flex: 1; min-width: 0; accent-color: var(--MI_THEME-accent);
-    &:disabled { opacity: .4; cursor: not-allowed; }
-}
-.opacityValue {
-    min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums;
-    font-size: .95em; font-weight: 600; color: var(--MI_THEME-fg);
-}
-.opacityResetBtn {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 32px; height: 32px; border-radius: 999px;
-    border: 1px solid var(--MI_THEME-divider); background: var(--MI_THEME-panel);
-    color: var(--MI_THEME-fg); cursor: pointer; flex-shrink: 0;
-    transition: background .15s, border-color .15s, opacity .15s;
-    &:hover:not(:disabled) { background: var(--MI_THEME-accentedBg); border-color: var(--MI_THEME-accent); }
-    &:disabled { opacity: .35; cursor: not-allowed; }
-}
 
 .spacingOptions { display:flex; gap:8px; flex-wrap:wrap; }
 .spacingCard {

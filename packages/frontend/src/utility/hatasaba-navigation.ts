@@ -98,11 +98,6 @@ export function isAntennaTimelinePath(path: string): boolean {
 
 export type TimelineCollectionKind = 'list' | 'antenna';
 
-export function getTimelineCollectionId(path: string, kind: TimelineCollectionKind): string | null {
-	const match = path.match(new RegExp(`^/timeline/${kind}/([^/]+)/?$`));
-	return match?.[1] ? decodeURIComponent(match[1]) : null;
-}
-
 /**
  * 端末に記憶した選択がまだ存在すればそれを、無ければ先頭を返す。
  * 削除済みIDをいつまでも開こうとしないため、必ず現在の一覧と突き合わせる。
@@ -111,8 +106,4 @@ export function getPreferredTimelinePath(items: { id: string }[], rememberedId: 
 	const selected = rememberedId != null ? items.find(item => item.id === rememberedId) : undefined;
 	const id = selected?.id ?? items[0]?.id;
 	return id ? `/timeline/${kind}/${id}` : null;
-}
-
-export function getFirstListTimelinePath(lists: { id: string }[]): string | null {
-	return getPreferredTimelinePath(lists, null, 'list');
 }

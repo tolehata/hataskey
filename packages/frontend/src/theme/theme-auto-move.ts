@@ -52,17 +52,6 @@ export function getStartupThemeFlowPromise(): Promise<void> | null {
 	return startupPromise;
 }
 
-/** テスト用：内部状態を初期化する */
-export function resetAutoThemeMoveStateForTest(): void {
-	failedCloud = null;
-	startupPromise = null;
-	lastOptions = null;
-	themeMoveWizardOpen.value = false;
-	themeAutoMoveFailed.value = false;
-	themeAutoMovePending.value = false;
-	themeMoveInFlight.value = false;
-}
-
 /**
  * その端末の lightTheme / darkTheme だけを自動統合する。
  * prefer.s.themes は一切触らない。失敗したら lightTheme / darkTheme を元に戻し、印は書かない。

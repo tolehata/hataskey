@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.emptyText">{{ notificationCopy.empty }}</div>
 		</div>
 		<div v-else :class="$style.list">
-			<div v-for="{ notification: n, preview } in rows" :key="n.id" :class="$style.item" @click="onItemClick(n)">
+			<div v-for="{ notification: n, preview } in rows" :key="n.id" :class="$style.item">
 				<!-- 旗鯖fork: アバター画像 + リアクション絵文字のオーバーレイ -->
 				<div :class="$style.itemIconWrap">
 					<img v-if="n.user?.avatarUrl" :src="n.user.avatarUrl" :class="$style.itemAvatar" :alt="n.user?.username ?? ''"/>
@@ -194,11 +194,6 @@ function formatTime(ts: string): string {
 	return notificationDateFormatter.format(new Date(ts));
 }
 
-function onItemClick(n: any) {
-	// クリック動作はノート関連の通知のみ意味があるが、現状は何もしない
-	// (外部鯖のノート遷移は MkExternalNote パネル経由の方が筋がいいため、別途検討)
-}
-
 onMounted(async () => {
 	// 未連携ならリダイレクト
 	if (!checkConnected()) {
@@ -265,7 +260,6 @@ definePage(() => ({
 	border: 1px solid var(--MI_THEME-divider);
 	border-left: 3px solid color-mix(in srgb, var(--MI_THEME-accent) 70%, #4a9eff);
 	border-radius: 10px;
-	cursor: pointer;
 	transition: background .15s;
 }
 .item:hover {

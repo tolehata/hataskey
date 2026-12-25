@@ -51,6 +51,6 @@ describe('Hatady の窓・面の配色', () => {
 		expect(direct).toEqual([]);
 		// 陽性対照：差し替えた窓は新しい決め方を使っている
 		const using = files.filter(name => readFileSync(resolve(dir, name), 'utf8').includes('useHatadySurfaceTheme()'));
-		expect(using).toEqual(expect.arrayContaining(['HyDialog.vue', 'HatadyBookDetail.vue', 'HatadyMediaWorkDetail.vue', 'HatadyGoals.vue', 'HatadySearch.vue', 'HatadyNotifications.vue', 'HatadyProfile.vue', 'HatadyUserList.vue', 'HatadySubjectManager.vue', 'HatadyReactionDetails.vue']));
+		expect(using).toEqual(expect.arrayContaining(['HyDialog.vue', 'HatadyBookDetail.vue', 'HatadyMediaWorkDetail.vue', 'HatadySearch.vue', 'HatadyNotifications.vue', 'HatadyProfile.vue', 'HatadyUserList.vue', 'HatadySubjectManager.vue', 'HatadyReactionDetails.vue']));
 	});
 });

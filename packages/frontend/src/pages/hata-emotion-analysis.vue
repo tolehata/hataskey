@@ -822,10 +822,8 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 
 <style lang="scss" module>
 .root { max-width: 1180px; margin: 0 auto; padding: 20px clamp(16px, 4vw, 40px) 60px; color: var(--MI_THEME-fg); }
-.hero { display: flex; align-items: center; gap: 16px; padding: 16px 0 24px; }
-.heroIcon, .introIcon { display: grid; place-items: center; width: 54px; height: 54px; flex: 0 0 auto; border-radius: 18px; color: var(--MI_THEME-fgOnAccent); background: linear-gradient(145deg, var(--MI_THEME-accent), color-mix(in srgb, var(--MI_THEME-accent) 65%, #a46bff)); font-size: 28px; }
-.hero h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); }
-.hero p, .resultHeader p, .historyHeader p { margin: 5px 0 0; color: var(--MI_THEME-fgTransparent); }
+.introIcon { display: grid; place-items: center; width: 54px; height: 54px; flex: 0 0 auto; border-radius: 18px; color: var(--MI_THEME-fgOnAccent); background: linear-gradient(145deg, var(--MI_THEME-accent), color-mix(in srgb, var(--MI_THEME-accent) 65%, #a46bff)); font-size: 28px; }
+.resultHeader p, .historyHeader p { margin: 5px 0 0; color: var(--MI_THEME-fgTransparent); }
 .user { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--MI_THEME-fgTransparent); font-size: .8rem; }
 .avatar { width: 34px; height: 34px; border-radius: 50%; }
 .notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--MI_THEME-warn) 12%, transparent); font-size: .88rem; line-height: 1.6; }
@@ -847,8 +845,6 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 .secondaryButton { border-color: color-mix(in srgb, var(--MI_THEME-fg) 16%, transparent); background: color-mix(in srgb, var(--MI_THEME-panel) 92%, var(--MI_THEME-accent) 8%); color: var(--MI_THEME-fg); box-shadow: 0 2px 8px color-mix(in srgb, #000 8%, transparent); }
 .secondaryButton:hover:not(:disabled) { border-color: color-mix(in srgb, var(--MI_THEME-accent) 48%, transparent); background: color-mix(in srgb, var(--MI_THEME-accent) 10%, var(--MI_THEME-panel)); }
 .iconButton { width: 40px; min-width: 40px; padding: 0; border-radius: 50%; border-color: color-mix(in srgb, var(--MI_THEME-fg) 15%, transparent); background: color-mix(in srgb, var(--MI_THEME-panel) 92%, transparent); color: var(--MI_THEME-fg); }
-.dangerButton { color: var(--MI_THEME-error); }
-.dangerButton:hover:not(:disabled) { border-color: color-mix(in srgb, var(--MI_THEME-error) 48%, transparent); background: color-mix(in srgb, var(--MI_THEME-error) 10%, var(--MI_THEME-panel)); }
 .card, .introCard { padding: clamp(18px, 4vw, 30px); border: 1px solid color-mix(in srgb, var(--MI_THEME-fg) 12%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--MI_THEME-panel) 90%, transparent); box-shadow: 0 12px 36px color-mix(in srgb, #000 8%, transparent); }
 .introCard { min-height: 560px; display: grid; place-items: center; background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--MI_THEME-accent) 16%, transparent), transparent 44%), var(--MI_THEME-bg); }
 .introBody { width: min(680px, 100%); text-align: center; }
@@ -868,8 +864,6 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 .form h2, .result h2, .historyHeader h2 { margin: 0; font-size: 1.2rem; }
 .field { display: grid; gap: 7px; font-weight: 600; }
 .field select { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid color-mix(in srgb, var(--MI_THEME-fg) 18%, transparent); border-radius: 10px; background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); }
-.check { display: flex; align-items: center; gap: 10px; }
-.check input { accent-color: var(--MI_THEME-accent); }
 .reason { padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--MI_THEME-accent) 8%, transparent); font-size: .88rem; line-height: 1.6; }
 .reason h3 { margin: 0 0 4px; font-size: .92rem; }
 .reason h3 i { margin-right: 6px; color: var(--MI_THEME-accent); }
@@ -1512,12 +1506,6 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 	gap: 10px;
 }
 
-.fieldGrid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 14px;
-}
-
 .field {
 	font-size: 11.5px;
 }
@@ -1530,12 +1518,6 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 	background: color-mix(in srgb, var(--MI_THEME-bg) 86%, var(--MI_THEME-panel));
 	font: inherit;
 	cursor: pointer;
-}
-
-.choiceGrid {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 10px;
 }
 
 .choiceCard {
@@ -1775,12 +1757,10 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 		flex: 1 0 auto;
 	}
 
-	.choiceGrid,
 	.choiceFieldset,
 	.historyChoiceFieldset,
 	.optionToggleGrid,
-	.reviewSummary,
-	.fieldGrid {
+	.reviewSummary {
 		grid-template-columns: 1fr;
 	}
 

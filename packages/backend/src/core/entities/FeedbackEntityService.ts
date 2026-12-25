@@ -412,10 +412,4 @@ export class FeedbackEntityService {
 			commentId: src.commentId,
 		}));
 	}
-
-	@bindThis
-	public async packNotification(src: MiFeedbackNotification): Promise<Record<string, unknown>> {
-		const [packed] = await this.packNotifications([src]);
-		return packed;
-	}
 }

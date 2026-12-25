@@ -27467,8 +27467,6 @@ export interface operations {
                     isSensitive?: boolean;
                     /** @default false */
                     force?: boolean;
-                    /** @enum {string} */
-                    source?: 'hatadint';
                     /**
                      * Format: binary
                      * @description The file contents.
@@ -33411,11 +33409,8 @@ export interface operations {
         requestBody: {
             content: {
                 'application/json': {
-                    /**
-                     * @default drawing
-                     * @enum {string}
-                     */
-                    type?: 'drawing' | 'noteCharm' | 'hatabo';
+                    /** @enum {string} */
+                    type: 'noteCharm' | 'hatabo';
                 };
             };
         };
@@ -33486,7 +33481,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    type: 'externalTl' | 'customFont' | 'mascot' | 'noteCharm' | 'drawing' | 'hatabo';
+                    type: 'externalTl' | 'customFont' | 'mascot' | 'noteCharm' | 'hatabo';
                     version?: string;
                     agree: boolean;
                 };

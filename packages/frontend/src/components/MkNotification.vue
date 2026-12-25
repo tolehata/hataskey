@@ -565,13 +565,6 @@ async function rejectPrivateChannelInvitation(invitationId: string) {
 .brandTag[data-brand='hataFeed'] { color: #8fc0ff; }
 .brandTag[data-brand='hatask'] { color: #f4c874; }
 :global(html[data-color-scheme=light]) .brandTag[data-brand='hataFeed'] { color: #2e62a8; }
-.icon_hatady {
-	display: grid;
-	place-items: center;
-	background: #a9d8bd;
-	color: #17302a;
-	border-radius: 50%;
-}
 .brandCorner {
 	position: absolute;
 	right: -5px;
@@ -716,8 +709,7 @@ async function rejectPrivateChannelInvitation(invitationId: string) {
 .icon_noteGroup,
 .icon_hataskFlower,
 .icon_hataskCalendar,
-.icon_hataskHeart,
-.icon_hatafeed {
+.icon_hataskHeart {
 	display: grid;
 	align-items: center;
 	justify-items: center;
@@ -790,15 +782,6 @@ async function rejectPrivateChannelInvitation(invitationId: string) {
 
 .icon_hataskHeart {
 	background: var(--eventReactionHeart);
-	width: 100%;
-	height: 100%;
-	font-size: 22px;
-	line-height: 1;
-}
-
-/* 旗鯖fork: HataFeed 通知の文字アイコン。 */
-.icon_hatafeed {
-	background: var(--MI_THEME-accent);
 	width: 100%;
 	height: 100%;
 	font-size: 22px;

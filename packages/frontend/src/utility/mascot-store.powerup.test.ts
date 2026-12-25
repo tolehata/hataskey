@@ -2,8 +2,7 @@
 // 旗鯖fork(マスコットのパワーアップ): ストアが新しい項目を運び、無ければ今と同じ動きになること。
 
 import { afterEach, expect, test, vi } from 'vitest';
-import { activeBubbleStyle, activePostFormDeco, announceMessage, currentExpression, currentPhrase, defaultDisplaySettings, mascotData } from './mascot-store.js';
-import { DEFAULT_BUBBLE_STYLE } from './mascot-options.js';
+import { activePostFormDeco, announceMessage, currentExpression, currentPhrase, defaultDisplaySettings, mascotData } from './mascot-store.js';
 import type { MascotCharacter } from './mascot-store.js';
 
 vi.mock('@/utility/idb-proxy.js', () => ({ get: vi.fn(), set: vi.fn(), del: vi.fn() }));
@@ -41,9 +40,8 @@ test('the display settings add the new options with values that change nothing',
 	});
 });
 
-test('a character saved before the power-up gets the default bubble and no decoration', () => {
+test('a character saved before the power-up gets no decoration', () => {
 	use(legacy);
-	expect(activeBubbleStyle.value).toEqual(DEFAULT_BUBBLE_STYLE);
 	expect(activePostFormDeco.value).toBeNull();
 	expect(currentExpression.value?.bubbleShape).toBeUndefined();
 	expect(currentExpression.value?.eye).toBeUndefined();
@@ -57,8 +55,7 @@ test('the bubble shape of a special expression reaches the floating mascot', () 
 	expect(currentExpression.value?.bubbleShape).toBe('burst');
 });
 
-test('the bubble style and decoration are read through the normalizer', () => {
-	use({ ...legacy, bubbleStyle: { borderWidth: 9, enter: 'pop' } as never, postFormDeco: { url: '/d.png', pc: { size: 999 } } as never });
-	expect(activeBubbleStyle.value).toMatchObject({ borderWidth: 4, enter: 'pop', exit: 'none' });
+test('the decoration is read through the normalizer', () => {
+	use({ ...legacy, postFormDeco: { url: '/d.png', pc: { size: 999 } } as never });
 	expect(activePostFormDeco.value).toMatchObject({ url: '/d.png', enter: 'peek', pc: { size: 160 }, sp: { size: 56 } });
 });

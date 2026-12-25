@@ -299,7 +299,7 @@
 		</HatagoesDialog>
 		<HatagoesDialog :open="shellActive && location.view === 'screens'" responsiveSheet @close="closeScreens">
 			<div :class="[$style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
-				<HatagoesScreenPicker :title="directoryApp ? shellCopyX.allAppsOf({ p: appNames[directoryApp] }) : shellCopy.allApps" :screens="directoryScreens" :pins="directoryApp === 'hatask' ? activeHataskPins : visiblePins" :appPins="visibleAppPins" :pinLimit="directoryApp === 'hatask' ? narrowShell ? 5 : 6 : undefined" :fixedPinIds="directoryApp === 'hatask' ? ['hatask.today'] : undefined" :pinnableIds="directoryApp === 'hatask' ? HATAGOES_HATASK_PIN_CANDIDATES : undefined" :pinLabel="directoryApp === 'hatask' ? shellCopy.appsShownHataskNavigation : shellCopy.appsShownNavigation" :inlineReorder="directoryApp === 'hatask'" :showNavigationPins="directoryApp === 'hatask'" :monochrome="brandOnDark" :ready="prefs.ready.value" :saving="prefs.saving.value" @open="openPickerScreen" @close="closeScreens" @savePins="saveSetting(directoryApp === 'hatask' ? narrowShell ? 'hataskPins' : 'hataskPinsDesktop' : 'pins', $event)" @saveAppPins="saveSetting('appPins', $event)" @editPins="openPinSettings"/>
+				<HatagoesScreenPicker :title="shellCopy.allApps" :screens="screens" :pins="visiblePins" :appPins="visibleAppPins" :pinLabel="shellCopy.appsShownNavigation" :inlineReorder="false" :showNavigationPins="false" :monochrome="brandOnDark" :ready="prefs.ready.value" :saving="prefs.saving.value" @open="openPickerScreen" @close="closeScreens" @savePins="saveSetting('pins', $event)" @saveAppPins="saveSetting('appPins', $event)" @editPins="openPinSettings"/>
 			</div>
 		</HatagoesDialog>
 		<HatagoesDialog :open="appPinsOpen" responsiveSheet @close="appPinsEditor?.requestClose()">
@@ -352,7 +352,7 @@ import { useHatagoesPreferences } from '@/utility/hatagoes-preferences.js';
 import { takeHatagoesHomeEdit } from '@/utility/hatagoes-home-edit.js';
 import { canAccessHatagoesFeed, hatagoesScreensFor } from '@/utility/hatagoes-screens.js';
 import type { HatagoesPreferenceKey } from '@/utility/hatagoes-preferences.js';
-import { HATAGOES_HATASK_PIN_CANDIDATES, isHatagoesHataskPinCandidate } from '@/utility/hatagoes-hatask-pins.js';
+import { isHatagoesHataskPinCandidate } from '@/utility/hatagoes-hatask-pins.js';
 import { HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 import { createHataGoesPopupSession } from '@/utility/hatagoes-popup.js';
 import HatagoesPane from '@/components/hatagoes/HatagoesPane.vue';
@@ -657,7 +657,6 @@ const visibleAppPins = computed(() => prefs.appPins.value.filter(id => { const s
 const appPinned = computed(() => visibleAppPins.value.map(getHatagoesScreen).filter((screen): screen is HatagoesCatalogEntry => !!screen && screens.value.some(s => s.id === screen.id)));
 const appPinsOpen = ref(false);
 const appPinsEditor = ref<InstanceType<typeof HatagoesAppPins> | null>(null);
-const directoryApp = ref<HatagoesApp | null>(null);
 const staffScreens = computed(() => screens.value.filter(screen => screen.access === 'admin' || screen.access === 'moderator' || screen.access === 'hatafeedStaff'));
 const activeStaffScreens = computed(() => {
 	const currentLocation = location.value;
@@ -671,7 +670,6 @@ const appCapsuleScreens = computed(() => {
 	const current = screens.value.find(screen => isHatagoesHataskPinCandidate(screen) && isCurrent(screen) && screen.id !== 'hatask.support');
 	return current && !hataskPinnedScreens.value.some(screen => screen.id === current.id) ? [...hataskPinnedScreens.value, current] : hataskPinnedScreens.value;
 });
-const directoryScreens = computed(() => directoryApp.value ? screens.value.filter(screen => screen.app === directoryApp.value && (!staffScreens.value.includes(screen) || screen.id === 'hatask.review')) : screens.value);
 const isDetail = computed(() => {
 	if (location.value.view !== 'app') return false;
 	const url = new URL(location.value.path, 'https://hatagoes.invalid');
@@ -1593,7 +1591,7 @@ function leaveHome(run: () => void): void {
 	});
 }
 
-const appearanceApp = computed<HatagoesApp | null>(() => location.value.view === 'app' ? location.value.app : location.value.view === 'screens' ? directoryApp.value : null);
+const appearanceApp = computed<HatagoesApp | null>(() => location.value.view === 'app' ? location.value.app : null);
 // 旗鯖fork: 段階6.5。HataGoes の画面と Hatask のシェル（見出し・下のナビ・ポップアップの地）は新デザインのテーマの色。
 // 段階⑦：旧 HataGoes ホームのテーマ（prefs.theme・クリスマス）は撤去した。Hatady・HataFeed はそれぞれのテーマ。
 // 旗鯖fork(2026-11-24): HataFeed は新しいテーマ。HataFeed 専用のテーマは廃止（キャンバス hatafeedMemo）
@@ -1790,7 +1788,7 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 .shell[data-hatask-theme='halloween'][data-hatask-mode='dark'][data-narrow='false'] { background-image: radial-gradient(circle at 24% 34px, #ffe9b8 0 16px, #ffcf7a44 17px, transparent 90px), radial-gradient(ellipse at 100% 100%, #6b3fa066, transparent 55%), linear-gradient(180deg, #1e1530, #120c1a); }
 .shell[data-hatask-theme='halloween'][data-hatask-mode='light'][data-narrow='false'] { background-image: radial-gradient(circle at 24% 34px, #fff4c7 0 15px, #96632c 15px 16px, #e7b45a55 17px, transparent 90px), radial-gradient(circle at 92% 0%, #ffd58a80, transparent 22%), radial-gradient(#6b3fa014 1.2px, transparent 1.5px); }
 .header { position: relative; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 16px 28px 8px; flex-shrink: 0; }
-.brandGroup > button, .apps > button, .actions > button, .mobileNav > button, .screenNav > button, .screenCapsule > button, .screenGrid > button { border: 0; border-radius: var(--hg-button); background: transparent; cursor: pointer; min-height: 44px; padding: 8px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.brandGroup > button, .apps > button, .actions > button, .mobileNav > button, .screenNav > button, .screenCapsule > button { border: 0; border-radius: var(--hg-button); background: transparent; cursor: pointer; min-height: 44px; padding: 8px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .brandGroup > button, .apps > button, .actions > button, .mobileNav > button, .screenNav > button, .screenCapsule > button { transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
 .brandGroup { display: flex; align-items: center; justify-self: start; min-width: 0; gap: 5px; }
 .brandGroup .iconButton { min-width: 36px; width: 36px; padding: 6px; color: var(--fg, var(--MI_THEME-fg)); }
@@ -1900,9 +1898,6 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 .mobileNav { display: none; }
 .mobileDock, .mobileCreate { display: none; }
 .message { padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--rule); }
-.allScreens { padding: 24px; }
-.screenGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-.screenGrid button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px; border: 1px solid var(--rule); background: var(--surface); border-radius: var(--hg-radius); }
 .createMenu { width: min(480px, calc(100vw - 32px)); max-height: 80dvh; overflow: auto; padding: 20px; box-sizing: border-box; border-radius: 20px; background: var(--MI_THEME-panel); color: var(--MI_THEME-fg); }
 /* 旗鯖fork(2026-11-24): HataFeed の PC の＋メニュー（キャンバス HataFeedPC。幅 440px） */
 .createMenu[data-feed='true'] { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 130px); padding: 16px 20px 14px; border: 1px solid var(--hl-line2); border-radius: 20px; background: var(--hl-panel); color: var(--hl-text); box-shadow: 0 18px 44px rgb(0 0 0 / 30%); }

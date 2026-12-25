@@ -15,10 +15,6 @@
 		"count": 4,
 		"reason": "上流（Misskey）の Storybook 用の見本。画面には出ない"
 	},
-	"components/MkDrawingTool.vue": {
-		"count": 1,
-		"reason": "開発協力者の名前（クレジット）"
-	},
 	"components/MkEarthquakeColumn.vue": {
 		"count": 18,
 		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
@@ -291,10 +287,6 @@
 		"count": 5,
 		"reason": "フォールバック（本物の画面は翻訳を渡す）。画質の名前（label）は VMenu の qualityName が言語ファイル（_hata._uiV.menu.tier*）から引く。残りは調べる板（開発のときだけ。本番の束に入らない）に出す字"
 	},
-	"ui/virtual/logic/relative-time.js": {
-		"count": 6,
-		"reason": "本番から import されない（試しだけが読む）。画面の「〜前」は VCapsuleFull が本物の i18n._ago から引く"
-	},
 	"ui/virtual/logic/seasonal-dress.js": {
 		"count": 5,
 		"reason": "移したモックの行事の名前。景色は dressFor の id だけ使い、名前は画面に出さない（メニューの「季節に合わせる」は言語ファイル）"
@@ -376,7 +368,7 @@
 		"reason": "画面に出ない内部の例外メッセージ"
 	},
 	"utility/hatagoes-home.ts": {
-		"count": 8,
+		"count": 5,
 		"reason": "画面に出ない内部の例外メッセージ"
 	},
 	"utility/hatagoes-settings-search.ts": {
@@ -404,8 +396,8 @@
 		"reason": "保存された花の名前から画像を探すための対応表"
 	},
 	"utility/hatask-flower-widget.ts": {
-		"count": 3,
-		"reason": "保存される花の既定の名前（わかば・名前のない花）"
+		"count": 1,
+		"reason": "保存される花の既定の名前（わかば）"
 	},
 	"utility/hatask-home-layout.ts": {
 		"count": 1,

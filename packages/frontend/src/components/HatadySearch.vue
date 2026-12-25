@@ -613,34 +613,6 @@ onMounted(async () => {
 		border-color 0.15s,
 		box-shadow 0.15s;
 }
-.target {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 6px 10px;
-	background: transparent;
-	border: none;
-	border-radius: 999px;
-	font-size: 12.5px;
-	color: var(--hy-ink);
-	cursor: pointer;
-	white-space: nowrap;
-	font-family: var(--hy-heading);
-	font-weight: 700;
-}
-.target:hover {
-	background: rgba(0, 0, 0, 0.05);
-}
-.target > i:first-child {
-	color: var(--hy-accent);
-}
-.targetLabel {
-	font-weight: 700;
-}
-.targetChevron {
-	font-size: 0.72em;
-	opacity: 0.6;
-}
 .queryInput {
 	flex: 1;
 	min-width: 0;

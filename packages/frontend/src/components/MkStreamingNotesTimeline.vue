@@ -1228,10 +1228,6 @@ defineExpose({
 	backdrop-filter: var(--MI-notes-backdrop-filter, none);
 }
 
-.emojiVoteRow {
-	margin-inline: 12px;
-}
-
 /*
 .note:not(:empty) {
 	border-bottom: solid 0.5px var(--MI_THEME-divider);

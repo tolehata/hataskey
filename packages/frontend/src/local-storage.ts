@@ -27,8 +27,6 @@ export type Keys = (
 	'noteCharmDisplay' |
 	'ui_temp' |
 	'ui_setup_completed' |
-	'settingsHub' | // 旗鯖fork: 以前の設定画面の切り替え用。現在は使わない。
-	'settingsPrevious' | // 旗鯖fork: 以前の設定画面の切り替え用。現在は使わない。
 	'bootloaderLocales' |
 	'theme' |
 	'themeId' |
@@ -69,7 +67,6 @@ export type Keys = (
 	'hataHideMutedReactions' | // 旗鯖fork(#31): ミュートユーザーのリアクションをチップから隠す端末ローカル設定
 	'hataGlassUi' | // 旗鯖fork(ベータ): Hataskey UI 2(グラスモーフィズム刷新)を有効化する端末ローカル設定
 	'hataGlassUiBubble' | // 旗鯖fork(ベータ): Hataskey UI 2 でノートの吹き出しデザイン(枠+＜口)を表示する端末ローカル設定
-	'hatafeedTheme' | // HataFeed の旧テーマ（2026-11-25 に廃止。読みも書きもしない）。端末ローカル。
 	'hatadyTheme' | // 旗鯖fork(Hatady): 表示テーマ(paper/espresso/hataskey)。端末ローカル(端末ごとに好みのテーマを持てる)
 	'hatadyLang' | // 旗鯖fork(Hatady): 表示言語(ja/en/auto)。端末ローカル
 	'hataEarthquakePref' | // 旗鯖fork(#34): 地震情報のお住いの都道府県(端末ローカルのみ・サーバー非送信)

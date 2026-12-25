@@ -143,10 +143,6 @@ export function defaultHatagoesSupportColumn(): HatagoesSupportColumn {
 	return { visible: false, community: [], showStatus: true, benefitsButton: true };
 }
 
-export function defaultHatagoesCarousel(): HatagoesCarouselConfig {
-	return { settings: defaultHatagoesCarouselSettings(), greeting: defaultHatagoesCarouselGreeting(), slides: [], apps: [], support: defaultHatagoesSupportColumn() };
-}
-
 /**
  * 行き先・画像として許すのは、アプリ内のパス（`/` 始まり、`//` と `\` は不可）と http(s) の URL だけ。
  * 空文字は「なし」として許す。

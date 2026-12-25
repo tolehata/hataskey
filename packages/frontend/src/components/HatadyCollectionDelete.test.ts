@@ -59,7 +59,6 @@ vi.mock('@/components/HatadyActivityCard.vue', async () => {
 vi.mock('@/components/HatadyConversation.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/HyBookCover.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/HyMediaCover.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/components/HySubjectBadge.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkLink.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkReactionIcon.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkMediaList.vue', () => ({ default: { render: () => null } }));

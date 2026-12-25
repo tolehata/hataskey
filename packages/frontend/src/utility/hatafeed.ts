@@ -129,9 +129,6 @@ export const hataBetaFeatures: HataBetaFeature[] = [];
 //   (2026-11-20) 投稿前カウントダウンは正式機能になったので外した。
 export const hataBetaToggleFeatures: { id: string; title: string }[] = [];
 
-// 旗鯖fork: 現在試せるベータ機能の総数(カード＋トグル)。ベータボタンのバッジに使う。
-export const hataBetaTotal = hataBetaFeatures.length + hataBetaToggleFeatures.length;
-
 // カテゴリ(7種)。
 export const categoryLabel: Record<string, string> = {
 	bug: copy.categoryBug,
@@ -350,24 +347,4 @@ export function groupHataFeedNotifications(notifications: HataFeedNotif[]): Hata
 	}
 
 	return groups;
-}
-
-// 通知タイプ → アイコン。
-export function notifIcon(type: string): string {
-	switch (type) {
-		case 'emojiApproved': return 'ti-check';
-		case 'emojiRejected': return 'ti-x';
-		case 'newComment': return 'ti-message-circle';
-		case 'commentReaction': return 'ti-mood-plus';
-		case 'issueClosed': return 'ti-lock';
-		case 'issueReopened': return 'ti-lock-open';
-		case 'issueStatusChanged': return 'ti-refresh';
-		case 'newEmojiRequest': return 'ti-mood-smile';
-		case 'newIssue': return 'ti-pencil-plus';
-		case 'moderatorGranted': return 'ti-shield-check';
-		case 'commentQuestion': return 'ti-help-circle';
-		case 'commentMention': return 'ti-at';
-		case 'issueAgreed': return 'ti-heart';
-		default: return 'ti-bell';
-	}
 }

@@ -126,17 +126,3 @@ async function persistHatadyDisplay(theme: HatadyTheme): Promise<void> {
 	if (isLang(value.lang)) legacyHatadyLang.value = value.lang;
 	writeCache();
 }
-
-// 旗鯖fork(1j): 初回チュートリアルの完了フラグ(アカウントごと・レジストリ保存)。
-const REG_TUTORIAL_KEY = 'tutorialDone';
-export async function loadTutorialDone(): Promise<boolean> {
-	try {
-		const v = await misskeyApi('i/registry/get', { scope: REG_SCOPE, key: REG_TUTORIAL_KEY }) as unknown;
-		return v === true;
-	} catch {
-		return false; // 未設定(NO_SUCH_KEY)= 未完了。
-	}
-}
-export async function setTutorialDone(done = true): Promise<void> {
-	await misskeyApi('i/registry/set', { scope: REG_SCOPE, key: REG_TUTORIAL_KEY, value: done }).catch(() => {});
-}

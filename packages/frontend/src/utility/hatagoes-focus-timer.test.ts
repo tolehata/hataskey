@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-	configureHatagoesFocusTimer, createHatagoesFocusTimer, HATAGOES_FOCUS_DURATION_MS, hatagoesFocusTimerKey,
+	configureHatagoesFocusTimer, createHatagoesFocusTimer, hatagoesFocusTimerKey,
 	normalizeHatagoesFocusTimer, pauseHatagoesFocusTimer, readHatagoesFocusTimer,
 	resetHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer,
 } from './hatagoes-focus-timer.js';
@@ -25,7 +25,6 @@ describe('HataGoes focus timer clock', () => {
 	test('starts with twenty-five minutes of focus or five minutes of break', () => {
 		expect(createHatagoesFocusTimer()).toMatchObject({ mode: 'focus', status: 'idle', endsAt: null, remainingMs: 25 * minute });
 		expect(createHatagoesFocusTimer('break')).toMatchObject({ mode: 'break', status: 'idle', endsAt: null, remainingMs: 5 * minute });
-		expect(HATAGOES_FOCUS_DURATION_MS).toEqual({ focus: 25 * minute, break: 5 * minute });
 	});
 
 	test('uses elapsed wall-clock time despite missing ticks, without modifying its input', () => {
@@ -164,7 +163,7 @@ describe('HataGoes configurable focus and break durations', () => {
 		for (const mode of ['focus', 'break'] as const) {
 			const legacy = { mode, status: 'running', endsAt: now + 2 * minute, remainingMs: 999 };
 			saved.set('hatagoes:state:alice:focus-timer', JSON.stringify(legacy));
-			expect(readHatagoesFocusTimer('alice', now)).toMatchObject({ ...legacy, remainingMs: 2 * minute, durationsMinutes: { focus: 25, break: 5 }, sessionDurationMs: HATAGOES_FOCUS_DURATION_MS[mode] });
+			expect(readHatagoesFocusTimer('alice', now)).toMatchObject({ ...legacy, remainingMs: 2 * minute, durationsMinutes: { focus: 25, break: 5 }, sessionDurationMs: (mode === 'focus' ? 25 : 5) * minute });
 			saved.set('hatagoes:state:alice:focus-timer', JSON.stringify({ ...legacy, status: 'paused', endsAt: null, remainingMs: minute }));
 			expect(readHatagoesFocusTimer('alice', now + 60 * minute)).toMatchObject({ status: 'paused', remainingMs: minute, durationsMinutes: { focus: 25, break: 5 } });
 		}

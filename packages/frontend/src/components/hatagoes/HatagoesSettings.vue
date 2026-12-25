@@ -193,7 +193,7 @@ function matches(...terms: string[]) {
 .settingRow, .navRow { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 52px; padding: 9px 2px; border: 0; border-top: 1px solid var(--s-rule); background: transparent; text-align: left; }
 .settingRow > span:first-child, .navRow > span { flex: 1; min-width: 0; }
 .settingRow b { font-size: 13px; }
-.settingRow small, .navRow small, .addRow small { display: block; margin-top: 3px; color: var(--s-muted); font-size: 11px; font-weight: 400; }
+.settingRow small, .navRow small { display: block; margin-top: 3px; color: var(--s-muted); font-size: 11px; font-weight: 400; }
 .switchInput { position: absolute; width: 44px; height: 26px; margin-left: auto; opacity: 0; }
 .switchInput:focus-visible + .switch { outline: 2px solid var(--s-accent); outline-offset: 2px; }
 .switch { flex: none; width: 44px; height: 26px; border-radius: 99px; background: var(--s-rule); position: relative; }
@@ -210,9 +210,6 @@ function matches(...terms: string[]) {
 .searchBox input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: var(--s-fg); }
 .settings .searchBox input:focus-visible { outline: none; }
 .sections { display: flex; flex-direction: column; gap: 12px; }
-.addRow { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-top: 12px; }
-.addRow > span { font-weight: 600; }
-.addRow select { min-width: 0; max-width: 60%; min-height: 38px; padding: 0 10px; border: 1px solid var(--s-rule); border-radius: 10px; background: var(--s-surface); color: var(--s-fg); }
 .footerNote, .status { color: var(--s-muted); font-size: 12px; line-height: 1.6; }
 .footerNote { margin: 4px 0 0; text-align: center; }
 .error { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #c23b3b 10%, var(--s-surface)); color: #c23b3b; }
@@ -220,5 +217,5 @@ function matches(...terms: string[]) {
 :global(.hg-setting-move), :global(.hg-setting-enter-active), :global(.hg-setting-leave-active) { transition: opacity 180ms ease, transform 180ms ease; }
 :global(.hg-setting-enter-from), :global(.hg-setting-leave-to) { opacity: 0; transform: translateY(6px); }
 @media (max-width: 380px) { .settings { padding-inline: 10px; } .panel { padding: 14px; } }
-@container (max-width: 380px) { .panel { padding: 14px; } .addRow { align-items: stretch; flex-direction: column; } .addRow select { max-width: 100%; } }
+@container (max-width: 380px) { .panel { padding: 14px; } }
 </style>

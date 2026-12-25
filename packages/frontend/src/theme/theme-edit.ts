@@ -239,14 +239,6 @@ export function createEditHistory(limit = 60): EditHistory {
 	};
 }
 
-const content = (e: ThemeEdit) => JSON.stringify([e.name, e.desc, e.pattern, editedTokens(e)]);
-
-/** 保存していない変更があるか。名前・説明・まだ反映していないテーマコードも数える。最初と同じ中身に戻したら false */
-export function isEditDirty(initial: ThemeEdit, e: ThemeEdit): boolean {
-	if (e.codeDraft != null) return true;
-	return content(initial) !== content(e);
-}
-
 /** 保存するテーマにする。元のテーマの props の鍵とコードの色分けは残す */
 export function buildEditedTheme(e: ThemeEdit, meta: { id: string; author: string }): HataTheme {
 	const { tokens, extra } = editedTokens(e);

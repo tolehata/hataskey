@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 // 旗鯖fork: Hataskey 14.0 のリリースフィルム。2D canvas に UI を描く道具。
 // ⚠️フォントもアイコンも「無くても止まらない」。読めないときは予備のフォント・小さな丸で描く。
-import { mixRgb, rgbCss } from './palette.js';
-import type { Rgb, Sky } from './palette.js';
 import type { Rect } from './layout.js';
 
 export const FILM_FONTS = { brand: 'HfRighteous', gothic: 'HfZenKaku', maru: 'HfZenMaru' } as const;
@@ -159,52 +157,6 @@ export function themeGradient(ctx: CanvasRenderingContext2D, x0: number, x1: num
 	const g = ctx.createLinearGradient(x0, y, x1, y);
 	for (const [o, c] of stops) g.addColorStop(o, c);
 	return g;
-}
-
-const LIGHT_GLASS: Rgb = [1, 1, 1];
-const DARK_GLASS: Rgb = [0.07, 0.1, 0.2];
-
-export type GlassOptions = { tint?: Rgb; alpha?: number; lift?: number; /** 面の不透明度（既定はすりガラスの 0.74 前後） */ opacity?: number };
-
-/** すりガラスのカード。昼は白く、sky.uiDark に応じて濃紺のガラスへ移る。 */
-export function glassCard(ctx: CanvasRenderingContext2D, r: Rect, radius: Radius, sky: Sky, o: GlassOptions = {}): void {
-	const alpha = o.alpha ?? 1;
-	if (alpha <= 0 || r.w <= 0 || r.h <= 0) return;
-	const dark = sky.uiDark;
-	const base = o.tint ? mixRgb(mixRgb(LIGHT_GLASS, DARK_GLASS, dark), o.tint, 0.16) : mixRgb(LIGHT_GLASS, DARK_GLASS, dark);
-	const lift = o.lift ?? 1;
-	ctx.save();
-	ctx.globalAlpha *= alpha;
-	ctx.shadowColor = `rgba(${dark > 0.5 ? '0,0,0' : '24,40,90'},${0.16 + 0.2 * dark})`;
-	ctx.shadowBlur = 48 * lift;
-	ctx.shadowOffsetY = 20 * lift;
-	roundRect(ctx, r, radius);
-	ctx.fillStyle = rgbCss(base, o.opacity ?? 0.74 - 0.12 * dark);
-	ctx.fill();
-	ctx.shadowColor = 'transparent';
-	const sheen = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
-	sheen.addColorStop(0, `rgba(255,255,255,${0.42 - 0.34 * dark})`);
-	sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
-	ctx.fillStyle = sheen;
-	ctx.fill();
-	ctx.lineWidth = 2;
-	ctx.strokeStyle = dark > 0.5 ? `rgba(170,200,255,${0.1 + 0.12 * dark})` : `rgba(255,255,255,${0.75 - 0.4 * dark})`;
-	ctx.stroke();
-	ctx.restore();
-}
-
-export type Ink = { strong: string; sub: string; muted: string; line: string; soft: string };
-
-/** 文字の色。昼は濃い墨、夜は白に近い色。 */
-export function uiInk(sky: Sky): Ink {
-	const d = sky.uiDark;
-	return {
-		strong: rgbCss(mixRgb([0.11, 0.12, 0.16], [0.95, 0.96, 1], d)),
-		sub: rgbCss(mixRgb([0.25, 0.27, 0.33], [0.8, 0.84, 0.92], d)),
-		muted: rgbCss(mixRgb([0.42, 0.45, 0.52], [0.6, 0.66, 0.78], d)),
-		line: rgbCss(mixRgb([0.11, 0.12, 0.2], [0.75, 0.82, 1], d), 0.1 + 0.04 * d),
-		soft: rgbCss(mixRgb([0.11, 0.2, 0.45], [0.6, 0.75, 1], d), 0.06 + 0.04 * d),
-	};
 }
 
 export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;

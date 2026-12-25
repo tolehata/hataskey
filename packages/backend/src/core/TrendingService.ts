@@ -56,7 +56,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
-import type { MiNote } from '@/models/Note.js';
 import type { NotesRepository } from '@/models/_.js';
 
 // 1日 = 86400 秒
@@ -188,71 +187,6 @@ export class TrendingService {
 				// 削除失敗しても TTL で消えるので無視
 			}
 		}
-	}
-
-	/**
-	 * Top N のノート ID リストを取得し、DB から実体ノートを取得して返す。
-	 *
-	 * セキュリティ対策:
-	 * - visibility === 'public' を再チェック (二重防御)
-	 * - 削除済みノートは自然に除外 (findBy がヒットしない)
-	 * - 凍結ユーザー (isSuspended) のノートは除外
-	 *
-	 * 外部影響なし:
-	 * - notesRepository.findBy のみ使用、ActivityPub fetch は発生しない
-	 *
-	 * @param limit 取得する最大件数 (デフォルト 100)
-	 * @returns ノートの配列 (Redis のスコア降順、ただし表示時に呼び出し側でシャッフル想定)
-	 */
-	@bindThis
-	public async getTopNotes(limit = TRENDING_TOP_LIMIT): Promise<MiNote[]> {
-		const ids = await this.getTopNoteIds(limit);
-		if (ids.length === 0) return [];
-
-		// DB から実体取得 (公開ノートのみ、リプライ除外、凍結ユーザー除外)
-		const notes = await this.notesRepository.createQueryBuilder('note')
-			.leftJoin('note.user', 'user')
-			.where('note.id IN (:...ids)', { ids })
-			.andWhere('note.visibility = :visibility', { visibility: 'public' })
-			.andWhere('note.replyId IS NULL')
-			.andWhere('user.isSuspended = false')
-			.getMany();
-
-		// Redis のスコア順序を保持する形で返す
-		// (findBy/createQueryBuilder の結果順は不定なため、ID 順を再構築)
-		const noteMap = new Map(notes.map(n => [n.id, n]));
-		const ordered: MiNote[] = [];
-		for (const id of ids) {
-			const n = noteMap.get(id);
-			if (n) ordered.push(n);
-		}
-
-		// 削除済み (DB にヒットしなかった) ノート ID を Redis からクリーンアップ
-		// 次回以降の表示時に無駄な lookup を減らす
-		const foundIds = new Set(noteMap.keys());
-		const missingIds = ids.filter(id => !foundIds.has(id));
-		if (missingIds.length > 0) {
-			// 非同期で実行、表示には影響させない
-			this.cleanupDeletedNotes(missingIds).catch(() => { /* ignore */ });
-		}
-
-		return ordered;
-	}
-
-	/**
-	 * 削除済み (DB に存在しない) ノート ID を Redis から削除する。
-	 * getTopNotes 内部から非同期に呼ばれる。
-	 */
-	@bindThis
-	private async cleanupDeletedNotes(noteIds: string[]): Promise<void> {
-		const keys = this.getRecentKeys();
-		const tx = this.redisClient.multi();
-		for (const key of keys) {
-			for (const id of noteIds) {
-				tx.zrem(key, id);
-			}
-		}
-		await tx.exec();
 	}
 
 	/**

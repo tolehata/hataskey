@@ -567,11 +567,6 @@ async function revealFocusedSetting(): Promise<void> {
 /* 文言中の改行(\n)を段落の区切りとして表示する。 */
 .lines { white-space:pre-line; }
 .sel { background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:8px; padding:6px 10px; font-family:inherit; }
-.bgPicker { display:flex; gap:14px; flex-wrap:wrap; }
-.bgOpt { width:48px; height:48px; border-radius:12px; cursor:pointer; border:2px solid transparent; transition:border-color .15s, transform .15s; }
-.bgOpt:hover { transform:translateY(-2px); }
-.bgOptOn { border-color: var(--MI_THEME-accent); }
-.bgLabel { font-size:.72rem; opacity:.7; margin-top:4px; }
 /* トグルスイッチ。見た目は24px、操作領域は44pxを確保する。 */
 .sw { width:48px; height:44px; padding:0; background:transparent; border:0; border-radius:22px; cursor:pointer; position:relative; flex-shrink:0; }
 .scorePreview { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 1px dashed var(--MI_THEME-divider); border-radius: 8px; font-size: .8rem; }

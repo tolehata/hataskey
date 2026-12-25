@@ -315,49 +315,6 @@ onBeforeUnmount(() => observer?.disconnect());
 	background: var(--hy-bg);
 	min-width: 0;
 }
-.cover {
-	height: 70px;
-	background: color-mix(in srgb, var(--profile-accent) 20%, var(--hy-surface));
-}
-.identity {
-	padding: 0 20px 20px;
-}
-.identity p {
-	font-size: 13px;
-	white-space: pre-wrap;
-}
-.avatar {
-	width: 70px;
-	height: 70px;
-	margin-top: -20px;
-	border: 4px solid var(--hy-surface);
-	border-radius: 50%;
-}
-.previewGrid {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: var(--profile-gap);
-	padding: var(--profile-gap);
-}
-.previewGrid[data-layout='journal'] {
-	grid-template-columns: 1fr;
-}
-.previewGrid section {
-	padding: 16px;
-	background: var(--hy-surface);
-	border-radius: var(--profile-radius);
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-.previewGrid h3 {
-	font-size: 13px;
-	display: flex;
-	gap: 8px;
-}
-.previewGrid strong {
-	font-size: 28px;
-	color: var(--profile-accent);
-}
 .workspace[data-large='true'] {
 	grid-template-columns: minmax(280px, 0.9fr) minmax(340px, 1.1fr);
 }

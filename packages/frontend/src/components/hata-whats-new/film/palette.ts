@@ -11,7 +11,6 @@ export const LIME: Rgb = hex('#B5E853');
 export const BLUE: Rgb = hex('#3A86FF');
 /** 18テーマのアクセント（utility/hata-look.ts）から8色。光の粒と差し色に使う。 */
 export const CONCERTO: readonly Rgb[] = ['#F28C9E', '#E8C25C', '#86D4E8', '#8FD19E', '#E58BD0', '#5CF2D0', '#D9A06B', '#8A4FC4'].map(hex);
-export const APP_COLORS = { hatask: hex('#f6cf4a'), feed: hex('#b9d7f2'), dady: hex('#9fdcc4') } as const;
 
 export function mixRgb(a: Rgb, b: Rgb, p: number): Rgb {
 	return [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p, a[2] + (b[2] - a[2]) * p];

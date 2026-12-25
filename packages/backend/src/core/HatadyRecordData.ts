@@ -3,7 +3,6 @@
 export const HATADY_MAX_DURATION_SECONDS = 2_147_483_647 * 60;
 export const HATADY_STARTED_AT_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\\.[0-9]{1,3})?)?$';
 export const HATADY_TAGS = ['strength', 'weak', 'interest', 'effort', 'recommend', 'progress', 'doneDay', 'doneAll', 'blocked', 'smooth', 'review', 'movie', 'game'] as const;
-export const HATADY_VISIBILITIES = ['public', 'followers', 'private'] as const;
 
 export function normalizeHatadyStartedAt(value: unknown): string | null {
 	if (value == null || value === '') return null;

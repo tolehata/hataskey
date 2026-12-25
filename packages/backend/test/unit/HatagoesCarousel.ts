@@ -5,7 +5,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import {
-	defaultHatagoesCarousel, hatagoesCarouselNeedsSupporter, hatagoesCarouselProblem, HATAGOES_CAROUSEL_MAX_SLIDES, normalizeHatagoesCarousel,
+	defaultHatagoesCarouselGreeting, defaultHatagoesCarouselSettings, defaultHatagoesSupportColumn, hatagoesCarouselNeedsSupporter, hatagoesCarouselProblem, HATAGOES_CAROUSEL_MAX_SLIDES, normalizeHatagoesCarousel,
 	safeHatagoesCarouselUrl, visibleHatagoesCarousel,
 } from '@/core/hatagoes-carousel.js';
 import PublicShow, { meta as publicMeta } from '@/server/api/endpoints/hata/hatagoes/carousel/show.js';
@@ -28,6 +28,8 @@ const usersRepository = (supporters: string[] = []) => {
 	const findOne = vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, hataskSupporter: supporters.includes(where.id) }));
 	return { findOne } as unknown as UsersRepository & { findOne: typeof findOne };
 };
+/** 何も保存していないときの設定 */
+const defaultHatagoesCarousel = (): HatagoesCarouselConfig => ({ settings: defaultHatagoesCarouselSettings(), greeting: defaultHatagoesCarouselGreeting(), slides: [], apps: [], support: defaultHatagoesSupportColumn() });
 const config = (slides: HatagoesCarouselSlide[] = [slide()]): HatagoesCarouselConfig => ({ ...defaultHatagoesCarousel(), slides });
 
 function metaService(stored: unknown) {

@@ -16,7 +16,7 @@
 //   替えられたダイアログは未読のまま列に残り、あとでまた開く。
 // - 丸いチェック（confirm）：未読なら useAnnouncements.markRead。できたら「既読にしました」（既読の確認が要るもの）か「お知らせを閉じました」を出して true。
 //   失敗したら「既読にできませんでした」を出して false（ダイアログは閉じず、未読に残る）。既読のもの（一覧から開いた）は API を呼ばない。
-//   既読は本物のサーバーの既読（$i.unreadAnnouncements と i/read-announcement）で持つので、モックの端末の覚え（logic/ann-read.js）は使わない。
+//   既読は本物のサーバーの既読（$i.unreadAnnouncements と i/read-announcement）で持つので、モックのように端末には覚えない。
 // - blocking：最初のダイアログを待つ間と、ダイアログが開いている間（降りる〜開いた。チェックで閉じ始めるまで）は true。
 //   なぞりの案内の門（virtual.vue）が見る。焚き火の案内の門と火の選び板（Task 24）も、これで止める・閉じる（モック main.js 1861・1863 行）。
 // - 作っている間は、共通のお知らせダイアログを止める札（suppressCommonAnnouncements）を持つ（起動時の分は main-boot が uiStyle で止める）。

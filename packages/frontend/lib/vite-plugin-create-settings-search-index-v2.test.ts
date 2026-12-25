@@ -825,7 +825,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 301, pizzax: 107, local: 119 });
+		expect(audit.counts).toEqual({ preference: 301, pizzax: 107, local: 116 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -905,7 +905,8 @@ describe('settings control search index V2', () => {
 		// 2026-12-20: 以前の設定画面を選んだ端末の印（settingsPrevious）の分 522 → 523・local:internal 21 → 22
 		// 旗鯖fork: アカウント別のテーマ下書き 2 件を追加。
 		// 2026-12-25: 設定から変えられるサイドバーの質感（simpleUi.glassTheme）と、起動時に先に取る TL の要求（bootTimelineRequest）の分 525 → 527
-		expect(audit.items).toHaveLength(527);
+		// 2026-12-25: 廃止済みの端末の鍵（settingsHub・settingsPrevious・hatafeedTheme）を外して 527 → 524・local:internal 22 → 20・local:deprecated 7 → 6
+		expect(audit.items).toHaveLength(524);
 		for (const key of ['themeMakeDraft:', 'themeMoveDraft:']) {
 			expect(audit.items.find(item => item.kind === 'local' && item.key === key + '$' + '{string}'))
 				.toMatchObject({ disposition: 'cache', descriptorStableIds: [] });
@@ -927,7 +928,7 @@ describe('settings control search index V2', () => {
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 11,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
 			'local:catalog-control': 17, 'local:runtime': 16, 'local:migration': 23,
-			'local:cache': 34, 'local:deprecated': 7, 'local:internal': 22,
+			'local:cache': 34, 'local:deprecated': 6, 'local:internal': 20,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
 			.map(item => item.key).sort()).toEqual([
@@ -982,7 +983,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 301, pizzax: 107, local: 119 });
+		expect(audit.counts).toEqual({ preference: 301, pizzax: 107, local: 116 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',

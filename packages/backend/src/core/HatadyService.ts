@@ -27,7 +27,6 @@ import { RoleService } from '@/core/RoleService.js';
 import { CacheService } from '@/core/CacheService.js';
 import { HatadyStreamService } from '@/core/HatadyStreamService.js';
 import { UserBlockingService } from '@/core/UserBlockingService.js';
-import { PushNotificationService, type HatadyPushNotificationBody } from '@/core/PushNotificationService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import type { MiNotification } from '@/models/Notification.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
@@ -72,7 +71,6 @@ export class HatadyService {
 		private roleService: RoleService,
 		private cacheService: CacheService,
 		private userBlockingService: UserBlockingService,
-		private pushNotificationService: PushNotificationService,
 		private hatadyAttachmentService: HatadyAttachmentService,
 		private hatadyStreamService: HatadyStreamService,
 		private notificationService: NotificationService,
@@ -271,39 +269,12 @@ export class HatadyService {
 			.limit(100).getMany();
 	}
 
-	// 複数の本のしおりを一括取得(本棚のしおり演出用)。bookId → しおり配列。
-	@bindThis
-	public async getBookmarksForBooks(bookIds: string[]): Promise<Map<string, MiHatadyBookmark[]>> {
-		const out = new Map<string, MiHatadyBookmark[]>();
-		if (bookIds.length === 0) return out;
-		const rows = await this.hatadyBookmarksRepository.createQueryBuilder('bm')
-			.where('bm.bookId IN (:...ids)', { ids: bookIds })
-			.orderBy('bm.page', 'ASC').getMany();
-		for (const r of rows) {
-			const arr = out.get(r.bookId) ?? [];
-			arr.push(r);
-			out.set(r.bookId, arr);
-		}
-		return out;
-	}
-
 	// ===== ユーザー個別設定(バナー色) =====
 
 	@bindThis
 	public async getBannerColor(userId: MiUser['id']): Promise<string | null> {
 		const p = await this.hatadyUserProfilesRepository.findOneBy({ userId });
 		return p?.bannerColor ?? null;
-	}
-
-	@bindThis
-	public async setBannerColor(user: MiUser, color: string | null): Promise<void> {
-		const now = new Date();
-		const existing = await this.hatadyUserProfilesRepository.findOneBy({ userId: user.id });
-		if (existing) {
-			await this.hatadyUserProfilesRepository.update({ userId: user.id }, { bannerColor: color, updatedAt: now });
-		} else {
-			await this.hatadyUserProfilesRepository.insert({ userId: user.id, bannerColor: color, updatedAt: now });
-		}
 	}
 
 	public async canModerate(viewerId: string): Promise<boolean> {
@@ -598,12 +569,6 @@ export class HatadyService {
 		await this.hatadyBooksRepository.delete(book.id);
 	}
 
-	// モデレーター/管理者による強制削除(所有者を問わない。呼び出し側で権限チェック済みであること)。
-	@bindThis
-	public async forceDeleteBook(bookId: MiHatadyBook['id']): Promise<void> {
-		await this.hatadyBooksRepository.delete(bookId);
-	}
-
 	// プロフィール用: 対象ユーザーのログを新しい順に取得。
 	//   自分=全ログ / フォロワー(=viewerがtargetをフォロー)=公開+フォロワー限定 / それ以外=公開のみ。
 	@bindThis
@@ -780,11 +745,6 @@ export class HatadyService {
 		} catch (cause) {
 			throw new Error(`hatady standard notification mirror failed: ${record.sourceNotificationId}`, { cause });
 		}
-	}
-
-	@bindThis
-	public async pushHatadyNotification(userId: MiUser['id'], body: HatadyPushNotificationBody): Promise<void> {
-		await this.pushNotificationService.pushNotification(userId, 'hatadyNotification', body).catch(() => {});
 	}
 
 	// ===== 通知の取得/既読 =====

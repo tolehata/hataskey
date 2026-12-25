@@ -79,17 +79,6 @@ export function hySubjectPalette(subject: string | null | undefined): HyPalette 
 
 // タグ。key はサーバー保存値、表示名は hyTagLabel() で現在の locale から解決する。
 // movie/game は作品種別そのものではなく、学習ログから関連する媒体へ目印を付けるためのタグ。
-export type HyTag = 'strength' | 'weak' | 'interest' | 'movie' | 'game';
-export const HY_TAGS: { key: HyTag; icon: string; bg: string; fg: string }[] = [
-	{ key: 'strength', icon: 'ti-star-filled', bg: '#dcecd5', fg: '#4e7d4a' },
-	{ key: 'weak', icon: 'ti-flame', bg: '#f1ddd5', fg: '#b5644a' },
-	{ key: 'interest', icon: 'ti-bulb', bg: '#f7e7c6', fg: '#a97e2e' },
-	{ key: 'movie', icon: 'ti-movie', bg: '#e3ebf3', fg: '#45688f' },
-	{ key: 'game', icon: 'ti-device-gamepad-2', bg: '#ece0ec', fg: '#7a4f91' },
-];
-export function hyTag(key: string | null | undefined): typeof HY_TAGS[number] | null {
-	return HY_TAGS.find(t => t.key === key) ?? null;
-}
 export function hyTagLabel(key: string | null | undefined): string {
 	switch (key) {
 		case 'strength': return i18n.ts._hata._hatady._tags.strength;
@@ -112,7 +101,6 @@ export const HY_COVER_SETS: [string, string][] = [
 	['#4f7f7c', '#356561'], // teal
 	['#8f5a5a', '#6b3a3a'], // rust
 ];
-// タイトルハッシュで安定選択。colorIndex が指定されていればそれを優先する(表紙の色を手動で選べる)。
 // しおりの色プリセット。key を保存し、hyBookmarkColor(key) で実色に解決する。
 export const HY_BOOKMARK_COLORS: { key: string; color: string }[] = [
 	{ key: 'red', color: '#d9534f' },
@@ -137,15 +125,3 @@ export const HY_BANNER_PRESETS: { key: string; from: string; to: string }[] = [
 	{ key: 'teal', from: '#5fb0aa', to: '#357a74' },
 	{ key: 'graphite', from: '#6d6459', to: '#463f37' },
 ];
-export function hyBannerGradient(key: string | null | undefined): string {
-	const p = HY_BANNER_PRESETS.find(x => x.key === key) ?? HY_BANNER_PRESETS[0];
-	return `linear-gradient(120deg, ${p.from}, ${p.to})`;
-}
-
-export function hyCoverGradient(title: string | null | undefined, colorIndex?: number | null): string {
-	const idx = (colorIndex != null && colorIndex >= 0)
-		? colorIndex % HY_COVER_SETS.length
-		: hashString(title ?? '') % HY_COVER_SETS.length;
-	const set = HY_COVER_SETS[idx];
-	return `linear-gradient(135deg, ${set[0]}, ${set[1]})`;
-}

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 // 旗鯖fork: Hataskey 14.0 のリリースフィルム。時刻の土台は継ぎ目なくループし、光らせない。
 import { describe, expect, test } from 'vitest';
-import { FILM_DURATION, filmState, sceneAt, wrapTime } from './timeline.js';
+import { FILM_DURATION, filmState, wrapTime } from './timeline.js';
 import { skyAt } from './palette.js';
 import type { FilmState } from './timeline.js';
 import type { Rgb, Sky } from './palette.js';
@@ -35,15 +35,7 @@ describe('film timeline', () => {
 		}
 	});
 
-	test('scenes run in the agreed order', () => {
-		expect(sceneAt(0)).toBe('hatask');
-		expect(sceneAt(6.1)).toBe('feed');
-		expect(sceneAt(11.1)).toBe('dady');
-		expect(sceneAt(16.1)).toBe('compose');
-		expect(sceneAt(20.6)).toBe('logout');
-		expect(sceneAt(24.1)).toBe('login');
-		expect(sceneAt(28.1)).toBe('back');
-		expect(sceneAt(31)).toBe('hatask');
+	test('negative time wraps to the end of the loop', () => {
 		expect(wrapTime(-1)).toBeCloseTo(29);
 	});
 

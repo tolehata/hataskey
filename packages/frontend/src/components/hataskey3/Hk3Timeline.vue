@@ -2144,13 +2144,12 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 			pointer-events: none;
 		}
 
-		.nav, .banner, .voteNavbar, .mobileNavbar {
+		.nav, .banner, .mobileNavbar {
 			background: transparent;
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
 		}
-		.voteNavbar { --MI_THEME-panel: transparent; --MI_THEME-bg: transparent; }
-		.banner::before, .voteNavbar::before, .mobileNavbar::before, .flash, .flash2 { display: none; }
+		.banner::before, .mobileNavbar::before, .flash, .flash2 { display: none; }
 		.navbarContents { height: var(--pull-content-height); overflow: hidden; }
 	}
 }
@@ -2662,15 +2661,6 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 .composer[data-motion='false']::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .composer, .composer::before { transition: none; } }
 
-// 投票結果の紙吹雪・絵文字の雨は、スクロールに流されないようタイムラインの表示領域に重ねる。
-.voteEffects {
-	position: absolute;
-	inset: 0;
-	z-index: 6;
-	overflow: hidden;
-	pointer-events: none;
-}
-
 .bannerStack {
 	position: sticky;
 	top: 0;
@@ -2687,24 +2677,6 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 		left: 0;
 		z-index: 1;
 	}
-}
-
-.voteNavbar {
-	// Fade only the wrapper surface; keep shared card content and controls intact.
-	--MI_THEME-panel: transparent;
-	--MI_THEME-bg: color-mix(in srgb, var(--hk3-bg) var(--hk3-nav-alpha), transparent);
-	--MI_THEME-fg: var(--hk3-text);
-	position: relative;
-	isolation: isolate;
-	max-height: min(50dvh, 420px);
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	border-bottom: 1px solid transparent;
-	background: transparent;
-	border-radius: var(--hk3-banner-radius, 16px);
-	color: var(--hk3-text);
-
-	&::before { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-banner-alpha), transparent); border-bottom: 1px solid var(--hk3-divider); box-sizing: border-box; }
 }
 
 .scroll {
@@ -2843,7 +2815,7 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 	.root[data-compact] & { height: 44px; padding: 0 calc(var(--hk3-banner-edge) + 4px); gap: calc(8px * var(--hk3-ui-scale, 1)); font-size: calc(14px * var(--hk3-ui-scale, 1)); }
 }
 
-.banner::before, .voteNavbar::before {
+.banner::before {
 	content: '';
 	position: absolute;
 	inset: 0;

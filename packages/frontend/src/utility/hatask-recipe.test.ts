@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { formatCookingDuration, formatRecipeTimer, normalizeRecipeReferenceUrl, parseRecipeTimer, scaleRecipeAmount } from './hatask-recipe.js';
+import { formatRecipeTimer, normalizeRecipeReferenceUrl, parseRecipeTimer, scaleRecipeAmount } from './hatask-recipe.js';
 import { i18n } from '@/i18n.js';
 
 vi.mock('@/i18n.js', async () => ({ i18n: (await import('./hatask-test-i18n.js')).createTestHataskI18n() }));
@@ -86,11 +86,5 @@ describe('recipe timers', () => {
 		expect(parseRecipeTimer('')).toBeNull();
 		expect(parseRecipeTimer('abc')).toBeNull();
 		expect(parseRecipeTimer('0')).toBeNull();
-	});
-
-	test('formats measured cooking time', () => {
-		expect(formatCookingDuration(28 * 60)).toBe('28分');
-		expect(formatCookingDuration(75 * 60)).toBe('1時間15分');
-		expect(formatCookingDuration(null)).toBe('');
 	});
 });

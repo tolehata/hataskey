@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { addHataskFlowerGrowth, advanceHataskFlowerGrowth, createHataskGrowingFlower, normalizeHataskGrowingFlower, sameFlower } from './hatask-flower-growth.js';
-import { normalizeFlowerGallery, normalizeGrowingFlower } from './hatask-flower-widget.js';
+import { addHataskFlowerGrowth, advanceHataskFlowerGrowth, createHataskGrowingFlower, normalizeHataskGrowingFlower } from './hatask-flower-growth.js';
+import { normalizeGrowingFlower } from './hatask-flower-widget.js';
 import { getReadyHataskFlower } from '../../../backend/src/misc/hatask-flower-ready.js';
 
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
@@ -72,16 +72,12 @@ describe('Hatask rare flower growth', () => {
 		}
 	});
 
-	test('品種とレア属性を成長・ウィジェット・ギャラリー正規化で保ち、同じ花判定にも含める', () => {
+	test('品種とレア属性を成長・ウィジェットの正規化で保つ', () => {
 		const flower = createHataskGrowingFlower({ emoji: '🔮', name: '好きな名前', speciesId: 'crystal-grass', rare: true, now: STARTED_AT, rng: () => 0.5 });
 		const advanced = advanceHataskFlowerGrowth(flower, STARTED_AT + 60 * MINUTE_MS)!;
-		for (const value of [advanced, normalizeGrowingFlower(advanced), normalizeFlowerGallery([{ ...advanced, id: 'collected' }], 1)[0]]) {
+		for (const value of [advanced, normalizeGrowingFlower(advanced)]) {
 			expect(value).toMatchObject({ speciesId: 'crystal-grass', rare: true });
 		}
-		expect(sameFlower(flower, { ...flower })).toBe(true);
-		expect(sameFlower(flower, { ...flower, speciesId: 'another-species' })).toBe(false);
-		expect(sameFlower(flower, { ...flower, rare: false })).toBe(false);
-		expect(sameFlower(flower, { ...flower, rare: undefined })).toBe(false);
 	});
 
 	test('レア花・短い保存目標・旧形式の満開境界が画面、ウィジェット、サーバー通知で一致する', () => {

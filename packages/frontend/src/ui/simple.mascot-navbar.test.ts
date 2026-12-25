@@ -56,9 +56,9 @@ afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
 
 function mount() {
 	const state = Vue.reactive({
-		nativeNavbarVisible: true, mobileToastVisible: false, punchVisible: false,
+		nativeNavbarVisible: true, mobileToastVisible: false,
 		navbarSearchOpen: false, navbarLoadingShown: false, showTopBar: false,
-		navbarNewNotes: null, connectionBarLingering: false, emojiVoteInNavbar: false, navbarNotificationShowing: false, navbarNotificationShrinking: false,
+		navbarNewNotes: null, connectionBarLingering: false, navbarNotificationShowing: false, navbarNotificationShrinking: false,
 		mobileNotificationOnly: false, footerIsDark: true, isDesktop: false,
 		isPageView: false, showPageHeader: true, isCollectionTimelinePage: false, isSettingsPage: false, isHataGoesIntroPage: false,
 	});

@@ -8,8 +8,7 @@ import { HataigoWithdrawalService } from '@/core/HataigoWithdrawalService.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
 import { MiUser } from '@/models/User.js';
-import { announcementVote, emptyAnnouncementState, visibilityVote, defaultSettings } from '@/misc/hataigo/types.js';
-import { createClock } from '@/misc/hataigo/clock.js';
+import { announcementVote, emptyAnnouncementState, visibilityVote } from '@/misc/hataigo/types.js';
 import type { EntityManager } from 'typeorm';
 
 vi.mock('@/core/GlobalEventService.js', () => ({ GlobalEventService: class {} }));
@@ -21,8 +20,8 @@ const carol = { ...alice, id: 'carol' };
 afterEach(() => { vi.restoreAllMocks(); });
 
 function game(id: string, patch: Partial<MiHataigoGame> = {}): MiHataigoGame {
-	const settings = defaultSettings(9);
-	return { id, createdAt: new Date(0), startedAt: new Date(0), endedAt: null, user1Id: alice.id, user2Id: bob.id, black: 1, phase: 'playing', settings, user1Ready: true, user2Ready: true, isInvitation: false, invitationAccepted: true, result: null, actions: [], clockState: createClock(settings.clock, 'black', NOW), deadlineAt: new Date(NOW + 10000), visibility: { user1: visibilityVote({ allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true }), user2: visibilityVote({ allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true }) }, announcements: { user1: announcementVote({ enabled: true, allowName: true }), user2: announcementVote({ enabled: true, allowName: true }) }, announcementState: { user1: { ...emptyAnnouncementState(), status: 'pending', text: 'Bob versus Alice', noteId: 'ownnote' }, user2: { ...emptyAnnouncementState(), status: 'sent', text: 'Alice versus Bob', noteId: 'opponentnote' } }, allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true, revision: 1, ...patch };
+	const settings: MiHataigoGame['settings'] = { size: 9, handicap: 0, komi: 6.5, rules: 'japanese', clock: { kind: 'byoyomi', mainSec: 1200, periodSec: 30, periods: 5 } };
+	return { id, createdAt: new Date(0), startedAt: new Date(0), endedAt: null, user1Id: alice.id, user2Id: bob.id, black: 1, phase: 'playing', settings, user1Ready: true, user2Ready: true, isInvitation: false, invitationAccepted: true, result: null, actions: [], clockState: { black: { mainRemainingMs: 1200000, periodsRemaining: 5 }, white: { mainRemainingMs: 1200000, periodsRemaining: 5 }, runningColor: 'black', turnStartedAtMs: NOW }, deadlineAt: new Date(NOW + 10000), visibility: { user1: visibilityVote({ allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true }), user2: visibilityVote({ allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true }) }, announcements: { user1: announcementVote({ enabled: true, allowName: true }), user2: announcementVote({ enabled: true, allowName: true }) }, announcementState: { user1: { ...emptyAnnouncementState(), status: 'pending', text: 'Bob versus Alice', noteId: 'ownnote' }, user2: { ...emptyAnnouncementState(), status: 'sent', text: 'Alice versus Bob', noteId: 'opponentnote' } }, allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true, revision: 1, ...patch };
 }
 
 function matches(row: object, where: object): boolean {

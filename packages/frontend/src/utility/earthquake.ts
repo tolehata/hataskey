@@ -240,17 +240,6 @@ export function quakeAffectsPref(q: any, pref: string): boolean {
 	return false;
 }
 
-/** 電光掲示板用: 各地の震度を「震度の大きい順」に並べたフラットな配列。 */
-export function tickerPoints(q: any): { scale: number; addr: string }[] {
-	const out: { scale: number; addr: string }[] = [];
-	for (const p of (q?.points ?? [])) {
-		if (typeof p.scale !== 'number' || p.scale < 10) continue;
-		out.push({ scale: p.scale, addr: p.addr || p.pref || '' });
-	}
-	out.sort((a, b) => b.scale - a.scale);
-	return out.filter(x => x.addr);
-}
-
 /** その都道府県での観測最大震度(scale)。なければ -1。 */
 export function maxScaleInPref(q: any, pref: string): number {
 	let max = -1;

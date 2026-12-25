@@ -945,9 +945,6 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'廃止ポータルの保存メニュー移行をアカウント・プロファイルごとに記録する完了印', ['src/utility/retired-portal-migration.ts']);
 	add('local', ['hata_external_notifications_sidebar_migrated:' + dynamicKey], 'migration',
 		'外部通知を保存サイドバー項目へ移行したことをアカウント・プロファイルごとに記録する完了印', ['src/utility/external-notifications-sidebar-migration.ts']);
-	// 旗鯖fork(2026-11-25): HataFeed 専用のテーマは廃止（Hatask のテーマで表示する）
-	add('local', ['hatafeedTheme'], 'deprecated',
-		'HataFeed専用テーマの旧端末保存値。読みも書きもしない', ['src/local-storage.ts']);
 	// 旗鯖fork(2026-11-27): Hatady の設定はテーマを選ばなくなった（Hatask のテーマで表示する）。保存値は書き換えずに残す
 	add('local', ['hatadyTheme'], 'cache',
 		'Hatady専用テーマの端末キャッシュ（正本はclient/hatady:display）。設定画面では選ばない。シェルの外の旧画面とチュートリアルが読み書きする', ['src/utility/hatady-prefs.ts']);
@@ -983,9 +980,6 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'設定のホームのテーマの統合の案内を小さくしたかを保持する端末ローカルの表示状態', ['src/pages/settings-hub/HubHome.vue']);
 	add('local', ['hataMascotPosition:' + dynamicKey], 'runtime',
 		'ドラッグしたマスコットの位置を端末・アカウントごとに保持する表示状態', ['src/utility/hatasaba-device-prefs.ts']);
-	// 旗鯖fork: 端末の印では設定画面を切り替えない。
-	add('local', ['settingsHub', 'settingsPrevious'], 'internal',
-		'以前の画面切り替えの目印。現在は参照しない', ['src/local-storage.ts']);
 	add('local', ['hataskAkatsukiUsage:' + dynamicKey], 'cache',
 		'暁ホームの優先表示に使う端末・アカウント別のツール利用履歴で、設定項目ではない', ['src/utility/hatask-akatsuki-usage.ts']);
 	add('local', ["hatagoes:${'state' | 'create' | 'scroll'}:" + dynamicKey], 'cache',

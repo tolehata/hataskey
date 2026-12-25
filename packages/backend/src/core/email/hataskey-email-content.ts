@@ -48,8 +48,6 @@ export type HataskeyEmailInput =
 	| { kind: 'unread-digest'; since: number; slot: number; sections: UnreadDigestSection[] }
 	| { kind: 'follow' | 'follow-request'; displayName: string; account: string; profileUrl: string };
 
-export type HataskeyEmailKind = HataskeyEmailInput['kind'];
-
 /** Caller chooses locale explicitly; Japanese is the preview default, English is the fallback. */
 export function createHataskeyEmail(input: HataskeyEmailInput, brand: EmailBrand, lang: 'ja' | 'en' = 'ja'): EmailDocument {
 	const t = (ja: string, en: string) => lang === 'ja' ? ja : en;

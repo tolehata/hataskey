@@ -284,7 +284,7 @@ describe('Hatady category list entrances', () => {
 		for (const item of recorded) expect(item.animation.cancel).toHaveBeenCalledOnce();
 	});
 
-	test('does not target decorative paper copies, hidden or inert content or unknown kinds', () => {
+	test('does not target hidden or inert content or unknown kinds', () => {
 		const { container, motion } = mount();
 		for (const attribute of ['inert', 'hidden', 'aria-hidden']) {
 			const wrapper = window.document.createElement('section');
@@ -292,10 +292,6 @@ describe('Hatady category list entrances', () => {
 			container.append(wrapper);
 			append(wrapper, 'book');
 		}
-		const paper = window.document.createElement('div');
-		paper.className = 'hy-page-leaf';
-		container.append(paper);
-		append(paper, 'book');
 		append(container, 'unknown');
 		const live = append(container, 'book');
 		motion.play();

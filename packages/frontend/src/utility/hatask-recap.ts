@@ -11,7 +11,6 @@ export type HataskRecapStatus = Misskey.entities.HataHataskRecapStatusResponse;
 // show と create は同じ形
 export type HataskRecapResult = Misskey.entities.HataHataskRecapShowResponse;
 export type HataskRecapPersonal = HataskRecapResult['personal'];
-export type HataskRecapGlobal = HataskRecapResult['global'];
 export type HataskRecapTitleId = HataskRecapPersonal['title']['id'];
 export type HataskRecapFeatureKey = HataskRecapPersonal['features'][number]['key'];
 

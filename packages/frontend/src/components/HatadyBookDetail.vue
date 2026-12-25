@@ -990,27 +990,6 @@ onMounted(reload);
 	border-color: transparent;
 }
 
-.editForm {
-	background: var(--hy-surface);
-	border: 1px solid var(--hy-border);
-	border-radius: 12px;
-	padding: 16px;
-	margin-bottom: 14px;
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-.field {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-.fLabel {
-	font-family: var(--hy-heading);
-	font-size: 12px;
-	font-weight: 700;
-	color: var(--hy-ink);
-}
 .input {
 	background: var(--hy-bg);
 	border: 1px solid var(--hy-border);
@@ -1023,28 +1002,6 @@ onMounted(reload);
 }
 .input:focus {
 	border-color: var(--hy-accent);
-}
-.swatches {
-	display: flex;
-	gap: 6px;
-	flex-wrap: wrap;
-}
-.swatch {
-	width: 22px;
-	height: 22px;
-	border-radius: 5px;
-	border: 2px solid var(--hy-surface);
-	box-shadow: 0 0 0 1px var(--hy-border);
-	cursor: pointer;
-	padding: 0;
-}
-.swatchOn {
-	box-shadow: 0 0 0 2px var(--hy-accent);
-}
-.editActions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
 }
 
 /* しおり */
@@ -1464,31 +1421,6 @@ onMounted(reload);
 	border-color: var(--hy-accent);
 }
 
-.btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	border-radius: 999px;
-	padding: 8px 18px;
-	font-weight: 700;
-	font-family: var(--hy-heading);
-	font-size: 13px;
-	cursor: pointer;
-	border: 1.5px solid transparent;
-}
-.btn:disabled {
-	opacity: 0.5;
-}
-.btnGhost {
-	background: transparent;
-	color: var(--hy-body);
-}
-.btnPrimary {
-	background: linear-gradient(90deg, #e0955a, #d9824a);
-	color: #fff;
-	box-shadow: 0 2px 8px rgba(217, 130, 74, 0.35);
-}
-
 .logsHead {
 	font-family: var(--hy-heading);
 	font-weight: 700;
@@ -1507,61 +1439,6 @@ onMounted(reload);
 	display: flex;
 	flex-direction: column;
 	gap: 9px;
-}
-.logCard {
-	width: 100%;
-	text-align: left;
-	cursor: pointer;
-	background: var(--hy-surface);
-	border: 1px solid var(--hy-border);
-	border-left: 4px solid;
-	border-radius: 10px;
-	padding: 11px 13px;
-	transition: border-color 0.12s;
-}
-.logCard:hover {
-	border-color: var(--hy-accent);
-}
-.logTop {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin-bottom: 6px;
-}
-.logTime {
-	margin-left: auto;
-	font-size: 11px;
-	color: var(--hy-muted);
-}
-.logTitle {
-	font-size: 13.5px;
-	font-weight: 700;
-	color: var(--hy-ink);
-	line-height: 1.4;
-}
-
-/* 旗鯖fork: 下にさらに内容があることを示すボトムフェード。
-   .body の最下部に sticky で貼り付き、負マージンでレイアウト高さを増やさずに
-   直前の内容へ重ねる。最下部到達/溢れ無しのときは JS で opacity 0 にして隠す。 */
-.scrollFade {
-	position: sticky;
-	bottom: 0;
-	left: 0;
-	height: 52px;
-	margin: -52px -22px 0;
-	pointer-events: none;
-	background: linear-gradient(
-		to top,
-		var(--hy-bg) 22%,
-		color-mix(in srgb, var(--hy-bg) 40%, transparent) 60%,
-		transparent
-	);
-	opacity: 1;
-	transition: opacity 0.2s ease;
-	z-index: 3;
-}
-.scrollFadeHidden {
-	opacity: 0;
 }
 
 .body {

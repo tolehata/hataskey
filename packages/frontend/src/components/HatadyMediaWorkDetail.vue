@@ -1729,47 +1729,6 @@ onMounted(() => {
 	gap: 8px;
 	margin-top: 12px;
 }
-.sessionCard {
-	padding: 11px 12px;
-	border: 1px solid var(--hy-border);
-	border-radius: 10px;
-	background: var(--hy-bg);
-}
-.sessionTop {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-}
-.sessionTop time {
-	margin-left: auto;
-	color: var(--hy-muted);
-	font-size: 10.5px;
-}
-.sessionType {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	color: var(--hy-ink);
-	font-family: var(--hy-heading);
-	font-size: 11.5px;
-	font-weight: 700;
-}
-.iconBtn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 26px;
-	height: 26px;
-	padding: 0;
-	border: 0;
-	border-radius: 50%;
-	background: transparent;
-	color: var(--hy-muted);
-	cursor: pointer;
-}
-.iconBtn:hover {
-	background: var(--hy-chip-bg);
-}
 .sessionFacts {
 	display: flex;
 	flex-wrap: wrap;
@@ -1986,14 +1945,6 @@ onMounted(() => {
 	.primaryActions > * {
 		flex: 1 1 auto;
 		justify-content: center;
-	}
-	.sessionTop {
-		flex-wrap: wrap;
-	}
-	.sessionTop time {
-		order: 3;
-		flex: 1 1 100%;
-		margin-left: 0;
 	}
 	.commentComposer {
 		grid-template-columns: 1fr;

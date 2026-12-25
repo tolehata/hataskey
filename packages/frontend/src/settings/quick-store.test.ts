@@ -17,7 +17,7 @@ vi.mock('./catalog.js', () => {
 	};
 });
 
-const { quickKeys, addQuick, removeQuick, moveQuick } = await import('./quick-store.js');
+const { quickKeys, addQuick, removeQuick } = await import('./quick-store.js');
 const { QUICK_DEFAULT } = await import('./quick.js');
 
 beforeEach(() => {
@@ -49,16 +49,8 @@ describe('簡易トグルの並び', () => {
 		addQuick('blur');
 		expect(quickKeys()).toHaveLength(8);
 		expect(saved.settingsQuickToggles.value).toContain('push');
-		moveQuick(0, 1);
 		hidden.delete('push');
 		expect(quickKeys().indexOf('push')).toBe(2);
 		expect(quickKeys()).toHaveLength(8);
-	});
-
-	test('moves keep the saved order', () => {
-		moveQuick(0, 2);
-		expect(quickKeys().slice(0, 3)).toEqual(['soundOn', 'push', 'darkMode']);
-		moveQuick(2, 0);
-		expect(quickKeys()).toEqual([...QUICK_DEFAULT]);
 	});
 });

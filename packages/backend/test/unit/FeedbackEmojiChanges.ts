@@ -29,7 +29,7 @@ function setup() {
 	// Unit double: transactions are recorded, not a substitute for PostgreSQL lock tests.
 	const terms = { url: null as string | null };
 	const metaService = { fetch: vi.fn(async () => ({ emojiRequestTermsUrl: terms.url })) };
-	const service = new FeedbackEmojiService({} as never, { manager: { transaction: async (action: (manager: unknown) => Promise<unknown>) => action(manager) } } as never, { findOneBy: async (where: { id: string; userId: string }) => state.file?.id === where.id && state.file.userId === where.userId ? state.file : null } as never, feedback as never, customEmoji as never, { gen: () => 'newchange' } as never, { getLogger: () => ({ error: vi.fn() }) } as never, metaService as never);
+	const service = new FeedbackEmojiService({ manager: { transaction: async (action: (manager: unknown) => Promise<unknown>) => action(manager) } } as never, { findOneBy: async (where: { id: string; userId: string }) => state.file?.id === where.id && state.file.userId === where.userId ? state.file : null } as never, feedback as never, customEmoji as never, { gen: () => 'newchange' } as never, { getLogger: () => ({ error: vi.fn() }) } as never, metaService as never);
 	return { service, state, requestRepo, changeRepo, emojiRepo, feedback, customEmoji, manager, terms, metaService };
 }
 

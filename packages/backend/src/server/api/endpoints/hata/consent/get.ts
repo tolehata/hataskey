@@ -27,9 +27,10 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
-		type: { type: 'string', enum: ['drawing', 'noteCharm', 'hatabo'], default: 'drawing' },
+		// 廃止した drawing が既定だった。省略した呼び出しに別の同意を返さないよう、既定を持たせず必須にする
+		type: { type: 'string', enum: ['noteCharm', 'hatabo'] },
 	},
-	required: [],
+	required: ['type'],
 } as const;
 
 @Injectable()
@@ -47,17 +48,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					version: profile.hataConsentHataboVersion,
 				};
 			}
-			if (ps.type === 'noteCharm') {
-				return {
-					agreed: profile.hataConsentNoteCharm === true,
-					agreedAt: profile.hataConsentNoteCharmDate?.toISOString() ?? null,
-					version: null,
-				};
-			}
 			return {
-				agreed: profile.hataConsentDrawing,
-				agreedAt: profile.hataConsentDrawingDate?.toISOString() ?? null,
-				version: profile.hataConsentDrawingVersion,
+				agreed: profile.hataConsentNoteCharm === true,
+				agreedAt: profile.hataConsentNoteCharmDate?.toISOString() ?? null,
+				version: null,
 			};
 		});
 	}

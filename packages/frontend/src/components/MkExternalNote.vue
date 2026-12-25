@@ -978,10 +978,6 @@ function showNoteMenu(ev: MouseEvent) {
 	position: relative;
 }
 
-.bubbleArrow {
-	display: none;
-}
-
 .bubbleBody {
 	display: flex;
 	align-items: flex-start;

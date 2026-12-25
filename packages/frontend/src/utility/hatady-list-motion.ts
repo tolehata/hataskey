@@ -57,7 +57,7 @@ export function createHatadyListEntrance(container: HTMLElement, isActive: () =>
 		if (canceled || !container.isConnected || !isActive()) return;
 		const items = Array.from(container.querySelectorAll<HTMLElement>('[data-hy-entrance]')).filter(node => {
 			// Page-turn snapshots copy markup but must never animate their duplicate cards.
-			if (seen.has(node) || !entranceKind(node) || node.closest('.hy-page-leaf, [inert], [hidden], [aria-hidden="true"]')) return false;
+			if (seen.has(node) || !entranceKind(node) || node.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
 			seen.add(node);
 			return true;
 		});

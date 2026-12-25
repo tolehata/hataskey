@@ -141,10 +141,6 @@ defineExpose({ reload: load, openSettings });
 <style lang="scss" module>
 .col { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .tickerWrap { flex-shrink: 0; margin: 8px 8px 0; }
-.toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--MI_THEME-divider); flex-shrink: 0; }
-.title { font-weight: 800; font-size: .9em; flex: 1; display: flex; align-items: center; gap: 5px; }
-.tbBtn { width: 28px; height: 28px; border-radius: 7px; border: none; background: transparent; color: var(--MI_THEME-fg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.tbBtn:hover { background: var(--MI_THEME-buttonHoverBg); }
 .body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 14px; }
 
 .sec { display: flex; flex-direction: column; gap: 6px; }

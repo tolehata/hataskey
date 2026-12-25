@@ -796,7 +796,6 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 .hak-focus-count { min-width: 1.4em; font-size: 11px; font-weight: 800; text-align: center; }
 .hak-home-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .hak-home-panes[data-two-panes='true'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.hak-favorites-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .hak-favorites-editor { margin-bottom: 12px; padding: 16px; border: var(--card-border); border-radius: var(--card-radius); background: var(--masthead); }
 .hak-favorites-editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .hak-favorites-editor legend { padding: 0; font-size: 16px; font-weight: 700; }
@@ -877,8 +876,6 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 .hak-stat-value > span { color: var(--fg-2); font-size: 12px; font-weight: 700; }
 .htk-akatsuki-layout .hak-rich-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--rule); }
 .hak-rich-row > .ti { min-width: 22px; font-size: 18px; color: var(--accent-ink); }
-.hak-rich-slot { color: var(--fg-2); font-size: 12px; font-weight: 800; }
-.hak-rich-copy { flex: 1; min-width: 0; }
 .hak-rich-status { color: var(--fg-2); font-size: 11px; font-weight: 800; white-space: nowrap; }
 .hak-rich-status[data-pending='true'] { color: var(--accent-ink); }
 .hak-tab-content { min-width: 0; }

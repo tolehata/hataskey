@@ -141,7 +141,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true, load
 		contentEl: Vue.ref<HTMLElement | null>(null), topNavStackEl: Vue.ref<HTMLElement | null>(null),
 		newNotesMotionEnabled: Vue.ref(false), isHataskeyTimelineAllowed: allowed, normalizeTopNavIcons, positionExtraTabs,
 		createTimelineTabGestures, resolveHighlightSource, resolveHighlightTab, tabSwipeEnabled: Vue.ref(true), navbarSearchOpen: Vue.ref(false),
-		punchBusy: Vue.ref(false), simpleDrawerShowing: Vue.ref(false), showOHTL: Vue.ref(false), showOLTL: Vue.ref(false), showCTL: Vue.ref(false),
+		simpleDrawerShowing: Vue.ref(false), showOHTL: Vue.ref(false), showOLTL: Vue.ref(false), showCTL: Vue.ref(false),
 		prefer: { r: {
 			'simpleUi.topNav': Vue.ref([{ id: 'local', icon: 'ti ti-planet', label: 'Local', visible: true }, { id: 'following', icon: 'ti ti-home', label: 'Home', visible: true }]),
 			'simpleUi.showTrendingTab': Vue.ref(true), 'simpleUi.showHatadyTab': Vue.ref(true),
@@ -179,8 +179,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true, load
 				simpleMenuDisplayLabel: (_id: string, label: string) => label, playSimpleNavMotion: vi.fn(), playNavbarIconMotion: vi.fn(),
 				topTabReveal: createHataTopTabRevealHooks({ motion: () => false }),
 				showFixedPostForm: true, isExternalTab: false, isHatadyTab: Vue.computed(() => tab.value === 'hatady'), isConcrntTab: false, concrntMounted: false,
-				timelineGlassCards: false, timelineCovered: false, normalLtlVoteActive: false, nativeNavbarVisible: false,
-				ltlEmojiVoteEffects: null, ltlEmojiVoteNavbarTarget: null, emojiVoteNavbarState: {},
+				timelineGlassCards: false, timelineCovered: false, nativeNavbarVisible: false,
 				externalHost: null, externalToken: null,
 			};
 		}, render,

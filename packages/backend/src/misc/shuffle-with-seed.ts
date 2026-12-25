@@ -44,11 +44,3 @@ function mulberry32(seed: number): () => number {
 		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 	};
 }
-
-/**
- * 32 ビット整数の乱数 seed を生成する。
- * Math.random() を使用 (暗号学的乱数は不要)。
- */
-export function generateSeed(): number {
-	return Math.floor(Math.random() * 0x7FFFFFFF);
-}

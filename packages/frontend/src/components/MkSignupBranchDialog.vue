@@ -320,17 +320,5 @@ function onApplicationComplete(email?: string, concrnt = false) {
 	opacity: 0.8;
 }
 
-.transition_x_enterActive,
-.transition_x_leaveActive {
-	transition: opacity 260ms cubic-bezier(0,0,.35,1), transform 260ms cubic-bezier(0,0,.35,1);
-}
-.transition_x_enterFrom {
-	opacity: 0;
-	transform: translateX(50px);
-}
-.transition_x_leaveTo {
-	opacity: 0;
-	transform: translateX(-50px);
-}
-@media (prefers-reduced-motion: reduce) { .stages > div { animation: none; } .transition_x_enterActive, .transition_x_leaveActive, .branchOption { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .stages > div { animation: none; } .branchOption { transition: none; } }
 </style>

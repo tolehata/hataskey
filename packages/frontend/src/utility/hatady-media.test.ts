@@ -14,9 +14,7 @@ import {
 	mediaSessionDetailsPayload,
 	mediaSessionDisplayFacts,
 	mediaStatusOptions,
-	mediaWorkSpecificPayload,
 	normalizeMediaList,
-	normalizeMediaSortForKind,
 } from './hatady-media.js';
 
 vi.mock('@/i18n.js', async () => {
@@ -25,43 +23,9 @@ vi.mock('@/i18n.js', async () => {
 	return { i18n };
 });
 describe('Hatady media API payload helpers', () => {
-	test('movie payload excludes every game-only field', () => {
-		const payload = mediaWorkSpecificPayload('movie', {
-			genres: ['Drama'],
-			origin: 'foreign',
-			viewingMode: 'subtitled',
-			primaryLanguage: 'en',
-			runtimeMinutes: 120,
-			highlights: ['Opening'],
-			highlightsSpoiler: true,
-			platforms: ['PC'],
-			developer: 'dev',
-			publisher: 'pub',
-		});
-		expect(payload).toMatchObject({ genres: ['Drama'], origin: 'foreign', highlights: ['Opening'] });
-		expect(payload).not.toHaveProperty('platforms');
-		expect(payload).not.toHaveProperty('developer');
-		expect(payload).not.toHaveProperty('publisher');
-	});
-
-	test('game payload excludes every movie-only field and alone exposes mastered', () => {
-		const payload = mediaWorkSpecificPayload('game', {
-			platforms: ['PC'],
-			developer: 'dev',
-			publisher: 'pub',
-			genres: ['Drama'],
-			origin: 'domestic',
-			viewingMode: 'original',
-			primaryLanguage: 'ja',
-			runtimeMinutes: 90,
-			highlights: ['Spoiler'],
-			highlightsSpoiler: true,
-		});
-		expect(payload).toEqual({ platforms: ['PC'], developer: 'dev', publisher: 'pub' });
+	test('only games expose the mastered status', () => {
 		expect(mediaStatusOptions('game')).toContain('mastered');
 		expect(mediaStatusOptions('movie')).not.toContain('mastered');
-		expect(normalizeMediaSortForKind('game', 'recommendationRating')).toBe('updatedAt');
-		expect(normalizeMediaSortForKind('movie', 'recommendationRating')).toBe('recommendationRating');
 	});
 
 	test('advanced filters never cross movie and game contracts', () => {

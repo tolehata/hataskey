@@ -11,12 +11,12 @@
  */
 
 import { ref, computed } from 'vue';
-import { get as idbGet, set as idbSet, del as idbDel } from '@/utility/idb-proxy.js';
+import { get as idbGet, set as idbSet } from '@/utility/idb-proxy.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { getMascotDevicePosition, normalizeMascotDevicePosition, setMascotDevicePosition } from '@/utility/hatasaba-device-prefs.js';
-import { eyePupils, normalizeBubbleStyle, normalizeEye, normalizePostFormDeco } from '@/utility/mascot-options.js';
+import { eyePupils, normalizeEye, normalizePostFormDeco } from '@/utility/mascot-options.js';
 import type { MascotBubbleShape, MascotBubbleTail } from '@/utility/mascot-bubble.js';
 import type { MascotBubbleStyle, MascotEye, MascotLegacyEye, MascotPostFormDeco, MascotPupil } from '@/utility/mascot-options.js';
 
@@ -193,12 +193,6 @@ async function resolveImagesFor(data: MascotData): Promise<void> {
 	await Promise.allSettled(tasks);
 }
 
-export async function clearMascotCache(): Promise<void> {
-	revokeAll();
-	try { await idbDel(DATA_CACHE_KEY); } catch { /* noop */ }
-	// 個別画像キャッシュは updatedAt 変更時に上書きされるため、ここでは data キャッシュのみ消す
-}
-
 // アクティブキャラ
 export const activeCharacter = computed<MascotCharacter | null>(() => {
 	const d = mascotData.value;
@@ -206,8 +200,7 @@ export const activeCharacter = computed<MascotCharacter | null>(() => {
 	return d.characters.find(c => c.id === d.activeCharacterId) ?? d.characters[0] ?? null;
 });
 
-// 旗鯖fork(マスコットのパワーアップ): アクティブキャラの吹き出しの見た目と投稿フォーム用の装飾(正規化済み)。
-export const activeBubbleStyle = computed<MascotBubbleStyle>(() => normalizeBubbleStyle(activeCharacter.value?.bubbleStyle));
+// 旗鯖fork(マスコットのパワーアップ): アクティブキャラの投稿フォーム用の装飾(正規化済み)。
 export const activePostFormDeco = computed<MascotPostFormDeco | null>(() => normalizePostFormDeco(activeCharacter.value?.postFormDeco));
 
 // 旗鯖fork(タスク8): Hatask のホーム画面でマスコットカードを表示している間 true。

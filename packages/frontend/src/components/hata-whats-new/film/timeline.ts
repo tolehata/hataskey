@@ -4,20 +4,9 @@
 
 export const FILM_DURATION = 30;
 export const FILM_POSTER_TIME = 26.5;
-export const FILM_CUES = { hatask: 0, feed: 6, dady: 11, compose: 16, logout: 20.5, login: 24, back: 28 } as const;
-export type FilmScene = keyof typeof FILM_CUES;
-
-const sceneOrder = Object.entries(FILM_CUES) as [FilmScene, number][];
 
 export function wrapTime(t: number): number {
 	return ((t % FILM_DURATION) + FILM_DURATION) % FILM_DURATION;
-}
-
-export function sceneAt(t: number): FilmScene {
-	const time = wrapTime(t);
-	let scene: FilmScene = 'hatask';
-	for (const [name, start] of sceneOrder) if (time >= start) scene = name;
-	return scene;
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));

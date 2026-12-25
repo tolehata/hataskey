@@ -4473,7 +4473,7 @@ if(!streamConnected.value)startEqPoll();
 claimAchievement('welcomeToHatask');
 window.localStorage.setItem('hatask_initialized', '1');
 updateClock();
-clockInterval = setInterval(() => { if (!hataskTimersIdle) updateClock(); }, 30000);
+clockInterval = window.setInterval(() => { if (!hataskTimersIdle) updateClock(); }, 30000);
 mediaQuery = window.matchMedia('(prefers-color-scheme:dark)');
 mediaQuery.addEventListener('change', onMediaChange);
 startHtkThemeWatch();
@@ -4657,7 +4657,7 @@ void ensureReminderTimeZone();
 fetchLoginRanking();
 // Eye phrase
 updateEyePhrase();
-eyeTimer = setInterval(() => { if (!hataskTimersIdle) updateEyePhrase(); }, 10000);
+eyeTimer = window.setInterval(() => { if (!hataskTimersIdle) updateEyePhrase(); }, 10000);
 	if (props.embedded && !props.paneActive) cleanupHataskState(true);
 });
 
@@ -5128,9 +5128,6 @@ onUnmounted(() => unregisterHataGoes?.());
 .htk-akatsuki-notification[data-unread=true]{color:var(--fg);font-weight:700}
 .htk-akatsuki-notification .ti{color:var(--accent-ink)}
 .htk-akatsuki-extra small{color:var(--fg-2)}
-.htk-akatsuki-mascot{display:flex;align-items:center;gap:16px;width:100%;border:0;background:none;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
-.htk-akatsuki-mascot img{object-fit:contain;flex:none}
-.htk-akatsuki-mascot>span{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
 .htk-app{max-width:1280px;margin:0 auto;padding:20px;position:relative;z-index:1;overflow-x:clip}
 .htk-tabpage{container-type:inline-size}
 .htk-root[data-theme] .htk-lg { border: var(--card-border); }
@@ -5147,17 +5144,12 @@ onUnmounted(() => unregisterHataGoes?.());
 /* 旗鯖fork(v2): 上部ナビ一本化。フラット・テーマ配色・横溢れ時は横スクロール(§11)。 */
 .htk-nav{display:flex;gap:4px;padding:5px;position:relative;z-index:10;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity}
 .htk-nav::-webkit-scrollbar{display:none}
-.htk-ico{display:block;font-size:1.15rem;margin-bottom:2px;text-shadow:none}
 /* ヘッダーはカード面をやめてフラットに(設計の mast は面なし) */
 
 /* ---- ナビ共通: 面バーをやめてフラット・折り返し ---- */
 /* 季: 明朝テキストタブ＋アクセント下線(面なし・罫線区切り) */
 /* 刷: 太罫の上下線に挟まれた極太ゴシックタブ(選択=青ベタ反転) */
 .htk-sec-title{font-size:.92rem;font-weight:700;margin-bottom:12px}
-.htk-empty{text-align:center;color:var(--text-3);padding:24px 16px;font-size:.85rem}
-.htk-pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0;font-size:.82rem;color:var(--text-2)}
-.htk-pager-t{min-width:60px;text-align:center;font-weight:600}
-.htk-empI{font-size:1.6rem;margin-bottom:4px;text-shadow:none;opacity:.6}
 /* 旗鯖fork(タスク2): マスコットカード(ミニ版)。
    フローティング(MkMascotFloating)の .stage / .img / .bubble と同じ比率・座標系にして bubbleX/Y を一致させる。
    枠は4:3、画像は max-width:55% で中央配置。motionクラス(htkFloatMotion*)はグローバル定義済みのものを流用する。 */
@@ -5166,7 +5158,6 @@ onUnmounted(() => unregisterHataGoes?.());
 .htk-primary{background:rgba(232,168,124,.2);border-color:rgba(232,168,124,.35)}.htk-primary:hover{background:rgba(232,168,124,.35)}
 .htk-danger{background:rgba(224,85,112,.15);border-color:rgba(224,85,112,.25);color:#c03050}.htk-danger:hover{background:rgba(224,85,112,.28)}
 .htk-sm{padding:6px 14px;font-size:.78rem;border-radius:12px}.htk-xs{padding:4px 10px;font-size:.72rem;border-radius:10px}
-.htk-sb-on{background:var(--active-bg) !important}
 .htk-inp{background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-1,rgba(255,255,255,.95));text-shadow:var(--text-shadow,none);padding:10px 16px;border-radius:14px;font-family:inherit;font-size:.86rem;width:100%;outline:none;transition:all .25s;isolation:isolate;-webkit-appearance:none;-moz-appearance:none;appearance:none;box-sizing:border-box}
 .htk-inp:focus{border-color:var(--input-focus);box-shadow:0 0 0 3px rgba(232,168,124,.12)}
 .htk-inp::placeholder{color:var(--text-3);text-shadow:none}
@@ -5187,7 +5178,6 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 .htk-record-archive-list dt{min-width:5em;opacity:.75}
 .htk-record-archive-list time{margin-left:auto;font-size:.82em;opacity:.75}
 @media(max-width:900px){.htk-panels{grid-template-columns:1fr}}
-.htk-rsvp-b{padding:5px 10px;border-radius:8px;font-size:.7rem;font-weight:600;border:1px solid var(--fill-3);background:var(--fill);color:var(--text-2);cursor:pointer;transition:all .2s;font-family:inherit}
 .htk-rsvp-summary{margin-top:12px;padding:14px;background:var(--fill);border-radius:14px;border:1px solid var(--hair)}
 .htk-rsvp-sum-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .htk-rsvp-sum-title{font-size:.82rem;font-weight:700;color:var(--text-1)}
@@ -5223,33 +5213,7 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 /* (rsvp badges moved to dashboard) */
 .htk-fl-ring{position:relative;width:120px;height:120px;margin:0 auto 8px}
 .htk-fl-ring svg{width:100%;height:100%}
-.htk-fl-track{fill:none;stroke:rgba(128,128,128,.2);stroke-width:4}
-.htk-fl-bar{fill:none;stroke:var(--primary);stroke-width:4;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;stroke-dasharray:377}
-.htk-fl-emo{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:2.6rem;text-shadow:none;animation:htkFlBr 4s ease-in-out infinite}
-@keyframes htkFlBr{0%, 100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.06)}}
-.htk-cal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
-.htk-cal-ttl{font-size:1.08rem;font-weight:600}
-.htk-cal-nav{display:flex;gap:5px}
-.htk-cal-nb{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--text-1);cursor:pointer;font-size:.85rem;transition:all .2s;backdrop-filter:blur(6px)}
-.htk-cal-nb:hover{background:var(--btn-hover);transform:scale(1.05)}
-.htk-cal-wk{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:2px}
-.htk-cal-wk-d{text-align:center;font-size:.7rem;font-weight:600;color:var(--text-3);padding:5px 0}
-.htk-cal-wk-d.sun{color:#c03050}.htk-cal-wk-d.sat{color:#2060a0}
-.htk-cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.htk-cal-d{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:var(--radius-xs);cursor:pointer;transition:all .2s;font-size:.86rem;position:relative;gap:1px}
-.htk-cal-dots{display:flex;gap:2px;height:5px;align-items:center}.htk-cal-dot{width:4px;height:4px;border-radius:50%;flex-shrink:0}
-.htk-dayev-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--hair);cursor:pointer;transition:background .2s}
-.htk-dayev-row:hover{background:var(--fill);border-radius:8px;margin:0 -6px;padding:10px 6px}
-.htk-dayev-row.active{background:var(--fill);border-radius:8px 8px 0 0;margin:0 -6px;padding:10px 6px;border-bottom-color:transparent}
-.htk-dayev-row:last-child{border-bottom:none}
-.htk-dayev-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
-.htk-dayev-body{flex:1;min-width:0}
-.htk-dayev-title{font-size:.86rem;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.htk-dayev-time{font-size:.72rem;color:var(--fg-3);margin-top:2px}
 /* Event detail panel */
-.htk-cal-d:hover{background:var(--hover-bg);transform:scale(1.05)}
-.htk-cal-d.om{color:var(--text-3);opacity:.3}.htk-cal-d.td{background:var(--active-bg);font-weight:700}.htk-cal-d.sel{background:var(--active-bg);box-shadow:inset 0 0 0 2px var(--primary)}
-.htk-cal-seg{display:inline-flex;width:max-content}
 /* --- 季 --- */
 /* --- 刷 --- */
 /* --- 季 --- */
@@ -5260,9 +5224,6 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 /* きもち分析カード */
 
 /* ---------- ごはん: スロット/レベル ---------- */
-
-/* ---------- お庭: 成長リング/ギャラリー ---------- */
-.htk-root[data-theme] .htk-fl-track{stroke:color-mix(in srgb,var(--fg) 12%,transparent)}
 
 .htk-sr-only{position:absolute !important;width:1px !important;height:1px !important;padding:0 !important;margin:-1px !important;overflow:hidden !important;clip:rect(0,0,0,0) !important;white-space:nowrap !important;border:0 !important}
 .htk-editor-fieldset{min-width:0;margin:0;padding:0;border:0}
@@ -5323,10 +5284,7 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 .htk-folder-clr-o{width:44px;height:44px;border-radius:50%;cursor:pointer;border:8px solid var(--surface);outline:2px solid transparent;transition:transform .2s,outline-color .2s;flex-shrink:0;box-shadow:0 0 0 1px var(--rule)}
 .htk-folder-clr-o:hover{transform:scale(1.15)}
 .htk-folder-clr-o.on{border-color:var(--text-1);box-shadow:0 0 0 2px var(--card-bg,rgba(0,0,0,.2)),0 0 6px rgba(0,0,0,.2)}
-.htk-gal-e{font-size:2.2rem;display:block;margin-bottom:5px;text-shadow:none}
-/* レア品種は両ギャラリーに同じ光の枠を表示。動きを止めても枠とラベルは残す。 */
-.htk-flower-rare-label{display:flex;align-items:center;justify-content:center;gap:4px;margin:4px 0;font-size:.72rem;font-weight:700;color:var(--fg);line-height:1.5}
-.htk-flower-rare-label i{color:var(--accent)}.htk-pager-t{min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}.htk-gal-state{display:flex;align-items:center;justify-content:center;gap:7px;min-height:74px;color:var(--text-3);font-size:.8rem;text-align:center}.htk-gal-state i{font-size:1.1rem}.htk-gal-error{flex-wrap:wrap;color:var(--danger, var(--text-2))}
+.htk-gal-state{display:flex;align-items:center;justify-content:center;gap:7px;min-height:74px;color:var(--text-3);font-size:.8rem;text-align:center}.htk-gal-state i{font-size:1.1rem}.htk-gal-error{flex-wrap:wrap;color:var(--danger, var(--text-2))}
 .htk-sch-note{font-size:.68rem;color:var(--text-3);padding:8px 12px;background:rgba(128,128,128,.06);border:1px solid rgba(128,128,128,.1);border-radius:var(--radius-sm);margin-top:12px;line-height:1.4}
 .htk-sch-note{border-radius:14px}
 .htk-modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.3);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;z-index:3200000}
@@ -5357,11 +5315,8 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 }
 /* ========== LOGIN DAYS CARD ========== */
 /* ========== APPS GRID ========== */
-.htk-root [data-app-wordmark='hatadint']{font-family:'Righteous',system-ui,sans-serif;font-weight:400;font-synthesis:none;letter-spacing:.01em}
 /* Dark mode overrides */
 .htk-root[data-mode="dark"] .htk-danger{color:#ffa0b0}
-.htk-root[data-mode="dark"] .htk-cal-wk-d.sun{color:#ffa0b0}
-.htk-root[data-mode="dark"] .htk-cal-wk-d.sat{color:#90c8ff}
 
 /* ========== TUTORIAL ========== */
 /* ========== SPOTLIGHT TUTORIAL ========== */
@@ -5399,7 +5354,6 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 .tpick-go{--accent:#b02e56;--on-accent:#fff;display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:14px;border:none;border-radius:14px;background:var(--accent);color:var(--on-accent);font-family:inherit;font-weight:700;font-size:.92rem;cursor:pointer}
 .tpick-go[data-theme="akatsuki"][data-mode="dark"]{--accent:#ff7fa3;--on-accent:#26101c}
 .tpick-note{text-align:center;font-size:.7rem;opacity:.5;margin-top:10px}
-.tpick-skip{display:block;margin:8px auto 0;background:none;border:none;color:inherit;opacity:.45;font-size:.72rem;cursor:pointer;font-family:inherit}
 
 /* ============================================================
    旗鯖fork(v2): ホーム 季/刷 のダークモード可読性
@@ -5552,16 +5506,6 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 .htk-flower-icon-button[aria-pressed='true'] { color: var(--on-accent); background: var(--accent-ink, var(--accent)); }
 .htk-flower-icon-button:disabled { opacity: .45; cursor: default; }
 .htk-flower-icon-button:focus-visible, .htk-flower-visibility > summary:focus-visible, .htk-flower-visibility select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.htk-growing-content { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 22px; }
-.htk-growing-ring { grid-column: 1; grid-row: 1 / span 2; width: 110px; height: 110px; margin: 0; }
-.htk-growing-copy { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
-.htk-growing-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; }
-.htk-growing-name > strong { font-family: var(--htk-font-head); font-size: 1.3rem; line-height: 1.4; }
-.htk-growing-name .htk-flower-rare-label { margin: 0; }
-.htk-growing-meaning, .htk-growing-note { margin: 4px 0 0; color: var(--fg-2); font-size: .75rem; line-height: 1.5; }
-.htk-growing-remaining { margin: 8px 0 0; color: var(--fg); font-size: .88rem; font-weight: 700; line-height: 1.5; }
-.htk-growing-progress { margin: 2px 0 0; color: var(--fg-2); font-size: .75rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.htk-growing-harvest { grid-column: 2; justify-self: start; min-height: 44px; max-width: 100%; white-space: normal; }
 .htk-flower-visibility select { box-sizing: border-box; min-height: 44px; max-width: 100%; padding: 6px 8px; border: 1px solid var(--rule); border-radius: var(--radius-xs); font: inherit; font-size: .75rem; color: var(--fg); background: var(--surface); }
 .htk-flower-visibility option { background: var(--masthead, var(--surface)); color: var(--fg); }
 .htk-flower-visibility { flex: 0 0 44px; }
@@ -5585,12 +5529,6 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 @container hatask-flower-page (max-width: 519px) {
   .htk-garden-page .htk-gc { padding: 10px 10px 12px; }
   .htk-garden-collections { gap: 12px; }
-  .htk-growing-content { grid-template-columns: 82px minmax(0, 1fr); gap: 6px 13px; }
-  .htk-growing-ring { width: 82px; height: 82px; }
-  .htk-growing-ring .htk-fl-emo { font-size: 2.3rem; }
-  .htk-growing-name > strong { font-size: 1.1rem; }
-  .htk-growing-remaining { font-size: .82rem; margin-top: 5px; }
-  .htk-growing-harvest { grid-column: 1 / -1; justify-self: stretch; }
   .htk-flower-heading .htk-sec-title { font-size: .9rem; }
 }
 
@@ -5622,7 +5560,6 @@ body[data-hatask-active="1"] [swipable][popup="false"] { display: none !importan
 
 /* 旗鯖fork(v2): 旧背景オーブ/波は撤去済み。reduced-motion では装飾アニメも停止。 */
 @media (prefers-reduced-motion: reduce){
-  .htk-fl-emo{animation:none !important}
   .htk-tut-particles{display:none !important}
 }
 

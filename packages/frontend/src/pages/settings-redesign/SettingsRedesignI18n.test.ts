@@ -76,7 +76,9 @@ describe('settings redesign translations', () => {
 		// ⚠️検索欄の例文（search.placeholder「お困りでしょうか？」）を足したので219へ。
 		// ⚠️削除済みのモバイル一覧だけが使っていた frequentlyUsedSettings / sessionAndLogin と
 		//   mobile の6件を外したので211へ。mobile.featureDescription はカテゴリ面が使うので残す。
-		expect(ja.size).toBe(211);
+		// ⚠️どこからも使われていない filters・values の節と、一部だけ使う節（nav・ui2.preview など）の未使用の鍵、
+		//   合わせて38件を外したので173へ。
+		expect(ja.size).toBe(173);
 		assertSameLocaleShape(ja, en);
 		assertSameLocaleShape(ja, zh);
 		expect(ja.get('search.relatedHeading')).toBe('こちらをお探しですか？');

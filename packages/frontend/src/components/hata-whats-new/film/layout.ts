@@ -36,12 +36,3 @@ const PORTRAIT: FilmLayout = {
 export function filmLayout(orientation: Orientation): FilmLayout {
 	return orientation === 'landscape' ? LANDSCAPE : PORTRAIT;
 }
-
-/** アプリの番号（filmState の app：0=Hatask・1=HataFeed・2=Hatady）を、タブやナビの並び順の位置へ。 */
-export function appSlot(app: number): number {
-	// 並びは Hatask・Hatady・HataFeed。HataFeed（1）は右端、Hatady（2）は真ん中。
-	const slots = [0, 2, 1];
-	const i = Math.floor(Math.min(2, Math.max(0, app)));
-	const f = Math.min(2, Math.max(0, app)) - i;
-	return i >= 2 ? slots[2] : slots[i] + (slots[i + 1] - slots[i]) * f;
-}

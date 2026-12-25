@@ -131,18 +131,6 @@ export function advanceHataskFlowerGrowth(value: unknown, now = Date.now()): Hat
 	return elapsedMinutes > 0 ? addHataskFlowerGrowth(flower, elapsedMinutes, now) : flower;
 }
 
-export function sameFlower(a: HataskGrowingFlower, b: HataskGrowingFlower): boolean {
-	return a.emoji === b.emoji &&
-		a.name === b.name &&
-		a.speciesId === b.speciesId &&
-		a.rare === b.rare &&
-		a.progress === b.progress &&
-		a.startedAt === b.startedAt &&
-		a.totalMinutes === b.totalMinutes &&
-		a.targetMinutes === b.targetMinutes &&
-		a.lastGrowthAt === b.lastGrowthAt;
-}
-
 function publishGrowth(flower: HataskGrowingFlower): void {
 	window.dispatchEvent(new CustomEvent<HataskGrowingFlower>(HATASK_FLOWER_GROWTH_EVENT, { detail: flower }));
 }

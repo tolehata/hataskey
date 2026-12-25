@@ -43,7 +43,6 @@ function service(overrides: Record<string, unknown> = {}): HatadyMediaService {
 			canModerate: vi.fn().mockResolvedValue(false),
 			getTimelineExcludedUserIds: vi.fn().mockResolvedValue(new Set()),
 			canAppearInTimeline: vi.fn().mockResolvedValue(true),
-			pushHatadyNotification: vi.fn().mockResolvedValue(undefined),
 			mirrorHatadyNotification: vi.fn().mockResolvedValue(undefined),
 			refreshHatadyNotificationRows: vi.fn().mockResolvedValue(undefined),
 		},

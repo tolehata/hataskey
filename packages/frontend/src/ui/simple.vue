@@ -205,9 +205,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</nav>
 			<!-- Top pill navbar (timeline tabs) - scroll reactive -->
 			<div
-				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible || connectionBarLingering" ref="topBarEl" data-hata-collapse-group
+				v-show="nativeNavbarVisible || mobileToastVisible || connectionBarLingering" ref="topBarEl" data-hata-collapse-group
 				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="topBarHidden"
-				:data-notification-only="mobileNotificationOnly && !punchVisible"
+				:data-notification-only="mobileNotificationOnly"
 				:class="[$style.topBar, footerIsDark ? $style.topBarDark : $style.topBarLight]"
 			>
 				<div ref="topNavStackEl" :class="$style.topNavStack" :data-navbar-notice="navbarNotificationKind" :data-notification-sizing="navbarNotificationSizing" :data-pull-active="pullRefresh.active.value" :data-pull-phase="pullRefresh.state.value.phase" :data-pull-motion="newNotesMotionEnabled" :style="[navbarNotificationWidthStyle, pullRefresh.style.value, navbarPullFrameStyle]">
@@ -220,7 +220,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div ref="navbarPullPillEl" :class="$style.topPill" :data-connection="connectionStripOpen" :data-notification="navbarNotificationShowing" :data-new-notes="navbarNewNotesShown">
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
-								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav" :data-concrnt-row="concrntRowShown">
+								<div v-show="!mobileNotificationOnly" :class="$style.topPillNav" :data-concrnt-row="concrntRowShown">
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
@@ -338,7 +338,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 							<KeepAlive>
 								<MkStreamingNotesTimeline v-if="tab === 'mixed'" key="mixed" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:mixed" src="global" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="punchBusy || highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
 								<MkStreamingNotesTimeline v-else-if="tab === 'social'" key="social" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:social" src="social" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
 								<MkStreamingNotesTimeline v-else-if="tab === 'following'" key="following" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:following" src="home" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
 								<!-- 旗鯖fork: トレンドタイムライン (TTL) -->
@@ -1216,8 +1216,6 @@ watch(() => isHataskeyTimelineAllowed(tab.value), allowed => {
 	if (!allowed) tab.value = 'following';
 }, { flush: 'sync' });
 
-const punchBusy = ref(false);
-const punchVisible = ref(false);
 const nativeTimeline = ref<InstanceType<typeof MkStreamingNotesTimeline> | null>(null);
 const highlightsOpen = ref(false);
 // 旗鯖fork: 2 段目が隠れたら、開いていた板も閉じる（concrntRowShown は highlightsOpen を読むので、その宣言のあとで見張る）。
@@ -1241,9 +1239,6 @@ watch(tab, selected => {
 let highlightRevision = 0;
 let highlightMapScroll = 0;
 let highlightTimelineScroll = 0;
-watch(punchBusy, busy => {
-	if (busy) timelineCollapseEffect.cancel();
-});
 // ===== prefer連動: 上部タブ =====
 // 旗鯖fork: トレンドタブ (TTL) は専用トグル simpleUi.showTrendingTab で制御し、
 // 有効時はユーザー設定の標準TLの後ろに表示する。
@@ -1915,7 +1910,7 @@ async function openAccountMenu(ev: MouseEvent) {
 
 // ===== スワイプ =====
 const timelineTabGestures = createTimelineTabGestures({
-	enabled: () => !navbarSearchOpen.value && tabSwipeEnabled.value && !isPageView.value && !deckActive.value && !punchBusy.value && !highlightLoading.value && highlightViewTarget.value == null && highlightTravel.value !== 'moving',
+	enabled: () => !navbarSearchOpen.value && tabSwipeEnabled.value && !isPageView.value && !deckActive.value && !highlightLoading.value && highlightViewTarget.value == null && highlightTravel.value !== 'moving',
 	root: () => contentEl.value,
 	canMove: (direction, source) => {
 		const index = highlightTabIndex.value;
@@ -1941,7 +1936,7 @@ const onTouchStart = timelineTabGestures.touchStart;
 const onTouchMove = timelineTabGestures.touchMove;
 const onTouchEnd = timelineTabGestures.touchEnd;
 const onTouchCancel = timelineTabGestures.touchCancel;
-watch([navbarSearchOpen, tabSwipeEnabled, isPageView, deckActive, punchBusy], () => timelineTabGestures.reset());
+watch([navbarSearchOpen, tabSwipeEnabled, isPageView, deckActive], () => timelineTabGestures.reset());
 onUnmounted(timelineTabGestures.destroy);
 
 // ===== ナビゲーション =====
@@ -2189,7 +2184,7 @@ const navbarNewNotes = timelineNewNotes.notice;
 const newNotesMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const newNotesReducedMotion = ref(newNotesMotionQuery.matches);
 const newNotesMotionEnabled = computed(() => prefer.r.animation.value && !newNotesReducedMotion.value);
-const navbarPullEnabled = computed(() => prefer.r.enablePullToRefresh.value && nativeNavbarVisible.value && !navbarSearchOpen.value && !punchBusy.value && !timelinePickerKind.value);
+const navbarPullEnabled = computed(() => prefer.r.enablePullToRefresh.value && nativeNavbarVisible.value && !navbarSearchOpen.value && !timelinePickerKind.value);
 const pullRefresh = createNavbarPullRefresh(navbarPullEnabled, newNotesMotionEnabled);
 provide(navbarPullRefreshKey, pullRefresh);
 provide(notificationNavbarPullKey, {
@@ -2392,7 +2387,7 @@ onUnmounted(() => {
 });
 provide(hataskeyNotificationToastsKey, notificationToasts);
 // 旗鯖fork: 上のバーを隠すかを真偽値 1 つにまとめる。テンプレートで 1 つずつ読むと、結果が同じでも画面の枠全体が描き直される
-const topBarHidden = computed(() => !mobileMascotRestore.value && !pullRefresh.active.value && !navbarLoadingShown.value && !punchVisible.value && !showTopBar.value && !mobileToastVisible.value && navbarNewNotes.value == null && !navbarNotificationShowing.value && !navbarNotificationShrinking.value && !connectionBarLingering.value);
+const topBarHidden = computed(() => !mobileMascotRestore.value && !pullRefresh.active.value && !navbarLoadingShown.value && !showTopBar.value && !mobileToastVisible.value && navbarNewNotes.value == null && !navbarNotificationShowing.value && !navbarNotificationShrinking.value && !connectionBarLingering.value);
 
 function closeTimelinePickerOnOutsidePointer(ev: PointerEvent) {
 	if (timelinePickerKind.value == null) return;
@@ -2947,7 +2942,6 @@ let streamRetryTimer: number | null = null;
 let streamUnmounted = false;
 
 function onHataTimelineCollapse() {
-	if (punchBusy.value) return;
 	timelineCollapseEffect.play();
 }
 
@@ -3287,7 +3281,6 @@ onUnmounted(() => {
     transition:width .2s ease;
 }
 .sidebarDeckFolded .sbLabel,
-.sidebarDeckFolded .sbGroupLabel,
 .sidebarDeckFolded .sbBadge,
 .sidebarDeckFolded .sbUsername,
 .sidebarDeckFolded .sbLogoWrap,
@@ -3560,18 +3553,6 @@ onUnmounted(() => {
     border-radius:50%;
     background:var(--MI_THEME-indicator, #f44);
     box-shadow:0 0 0 2px var(--MI_THEME-panel, #fff);
-}
-.sbGroupLabel {
-    font-size:11px;
-    font-weight:600;
-    opacity:0.5;
-    padding:4px 12px 2px;
-    margin-top:8px;
-    letter-spacing:0.04em;
-    user-select:none;
-}
-.sbGroupLabel:first-child {
-    margin-top:0;
 }
 /* HataSideStudio: 拡大時の自由配置。グループ内のウィジェットは必ず全幅を占有し、
    回転したボタンは上下の予約領域内で描画して隣の項目へ重ならない。 */
@@ -3953,9 +3934,6 @@ onUnmounted(() => {
     background:var(--MI_THEME-divider);
     margin:10px 8px;
 }
-.sbSpacer {
-    flex:1;
-}
 .sbBottom {
     display:flex;
     flex-direction:column;
@@ -4004,23 +3982,6 @@ onUnmounted(() => {
     display:flex;
     align-items:center;
     gap:6px;
-}
-.sbBottomIcon {
-    width:36px;
-    height:36px;
-    border-radius:8px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    background:transparent;
-    border:none;
-    color:var(--MI_THEME-navFg);
-    opacity:.5;
-    cursor:pointer;
-    font-size:1.05rem;
-    transition:all .2s;
-    flex-shrink:0;
-    &:hover { opacity:1; background:color-mix(in srgb, var(--MI_THEME-navFg) 8%, transparent); }
 }
 /* 旗鯖fork: デッキモード切替トグル */
 /* 旗鯖fork(タスク6): 縮小表示時にサーバーアイコン下に出す拡大ボタン[＞] */
@@ -4436,7 +4397,7 @@ onUnmounted(() => {
     filter:blur(14px); opacity:.55;
 }
 // Like HyNav, keep the native glow alive after the shared card has left.
-.topPillFrame > svg[data-integrated='true']:not([data-emoji-vote-outline]) { display:none; }
+.topPillFrame > svg[data-integrated='true'] { display:none; }
 .notificationBloom {
     position:absolute; inset:0; border-radius:inherit; z-index:-1; pointer-events:none;
     opacity:1; transition:opacity .55s cubic-bezier(.4,0,.2,1);
@@ -4449,24 +4410,6 @@ onUnmounted(() => {
 .notificationBloom[data-leaving='true'] > svg { filter:blur(20px); }
 .topNavStack[data-notification-sizing='true'] .topPillFrame,
 .topNavStack[data-notification-sizing='true'] .topPill { width:100%; }
-// Reuse the notification's blurred outer SVG path; keep it mounted while the
-// vote and its width collapse so the light fades along the changing outline.
-.topPillFrame > svg[data-emoji-vote-outline='true'] {
-    opacity:0; transition:opacity .48s cubic-bezier(.22,1,.36,1);
-}
-.topPillFrame[data-emoji-celebrating='true'][data-emoji-leaving='false'] > svg[data-emoji-vote-outline='true'] { opacity:.55; }
-.topBar[data-emoji-vote='true'] .topNavStack { transition:width .48s cubic-bezier(.22,1,.36,1); }
-.topBar[data-emoji-vote='true'] .topPillFrame { width:100%; }
-.punchNavbarTarget {
-    width:100%; min-width:0;
-}
-.emojiVoteNavbarViewport {
-    order:2; width:100%; min-width:0; max-height:0; overflow:hidden;
-}
-.emojiVoteNavbarViewport[data-active='true'] {
-    max-height:min(420px,max(96px,calc(var(--MI-viewport-height, 100dvh) - var(--simple-announcements-height,0px) - env(safe-area-inset-top,0px) - 160px)));
-    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
-}
 .topPill {
     position:relative; display:flex; flex-direction:column; align-items:center;
     border-radius:24px; width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
@@ -4597,15 +4540,7 @@ onUnmounted(() => {
     background:rgba(245,245,245,.78); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
     box-shadow:0 4px 24px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.06) inset;
 }
-.topPill[data-emoji-vote='true'] {
-    width:100%;
-}
-.topBar[data-toast-motion='false'] .topNavStack,
-.topBar[data-toast-motion='false'] .topPillFrame > svg[data-emoji-vote-outline='true'] { transition:none; }
-@media (prefers-reduced-motion:reduce) {
-    .topBar[data-emoji-vote='true'] .topNavStack,
-    .topPillFrame > svg[data-emoji-vote-outline='true'] { transition:none !important; }
-}
+.topBar[data-toast-motion='false'] .topNavStack { transition:none; }
 .topBar[data-notification-only='true'] .topNavStack { width:min(360px,100%); max-width:100%; }
 .topBar[data-notification-only='true'] .topPillFrame { width:100%; }
 .topBar[data-notification-only='true'] .topPill {
@@ -4705,13 +4640,6 @@ onUnmounted(() => {
 
 // ===== コンテンツ =====
 .content { flex:1; overflow-y:auto; position:relative; min-height:0; }
-.ltlEmojiVoteEffects {
-    position:absolute;
-    overflow:hidden;
-    isolation:isolate;
-    pointer-events:none;
-    z-index:50;
-}
 // 滑る TL が列の外（PC の左右の余白）を横切らないように、TL の列と同じ幅の枠で隠す。overflow:clip なので、中の sticky は効いたまま
 .timelineStage { position:relative; width:100%; max-width:800px; height:100%; margin:0 auto; }
 .content[data-timeline-switching='true'] .timelineStage { overflow-x:clip; }
@@ -4932,11 +4860,6 @@ onUnmounted(() => {
 .badgeCount {
     position:absolute; top:2px; right:0; min-width:16px; height:16px; padding:0 4px; border-radius:8px;
     background:var(--MI_THEME-indicator, #f44); color:#fff; font-size:.6em; font-weight:700;
-    display:flex; align-items:center; justify-content:center; line-height:1;
-}
-.extBadge {
-    position:absolute; top:2px; right:0; min-width:16px; height:16px; padding:0 4px; border-radius:8px;
-    background:#e74040; color:#fff; font-size:.6em; font-weight:700;
     display:flex; align-items:center; justify-content:center; line-height:1;
 }
 

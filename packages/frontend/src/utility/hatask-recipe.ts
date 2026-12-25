@@ -115,10 +115,3 @@ export function parseRecipeTimer(text: string): number | null {
 	const seconds = h * 3600 + m * 60 + s;
 	return seconds > 0 && seconds <= 86400 ? seconds : null;
 }
-
-export function formatCookingDuration(seconds: number | null): string {
-	if (seconds == null) return '';
-	const minutes = Math.round(seconds / 60);
-	if (minutes < 60) return i18n.tsx._hata._hatask._recipe.minutes({ minutes: String(minutes) });
-	return minutes % 60 ? i18n.tsx._hata._hatask._recipe.hoursMinutes({ hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60) }) : i18n.tsx._hata._hatask._recipe.hours({ hours: String(Math.floor(minutes / 60)) });
-}

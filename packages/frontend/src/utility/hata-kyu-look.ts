@@ -95,11 +95,6 @@ export function provideHataKyuLook(theme: () => HataLookInput | null, options: H
 	return look;
 }
 
-/** 囲んでいるシェルのテーマがハタキュか。シェルの外では常に null。 */
-export function useHataKyuLook(): ComputedRef<HataKyuLook | null> {
-	return inject(HATA_KYU, NO_KYU).look;
-}
-
 /** ハタキュの絵を出すか。テーマがハタキュで、かつ設定のハタキュ表示がオンのときだけ。 */
 export function useHataKyuArt(): ComputedRef<HataKyuLook | null> {
 	return inject(HATA_KYU, NO_KYU).art;

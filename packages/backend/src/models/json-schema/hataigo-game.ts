@@ -75,4 +75,3 @@ export const packedHataigoGameDetailedSchema = {
 		myColor: { type: 'string', optional: false, nullable: true, enum: ['black', 'white'] }, isParticipant: flag,
 	},
 } as const;
-export const packedHataigoGameLiteSchema = packedHataigoGameDetailedSchema;

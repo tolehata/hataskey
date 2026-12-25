@@ -2344,7 +2344,6 @@ defineProps<{ embedded?: boolean }>();
 	}
 }
 .inp { width:100%; box-sizing:border-box; background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:8px; padding:8px 12px; font-family:inherit; font-size:.9rem; }
-.footer { display:flex; justify-content:flex-end; gap:8px; padding-top:4px; }
 
 /* ===== プレビュー ===== */
 .preview { display:flex; flex-direction:column; gap:14px; background:linear-gradient(135deg, var(--MI_THEME-panel), var(--MI_THEME-bg)); border:1px solid var(--MI_THEME-divider); border-radius:16px; padding:16px; }
@@ -2397,7 +2396,7 @@ defineProps<{ embedded?: boolean }>();
 .bubbleRange { flex:1; min-width:0; accent-color: var(--MI_THEME-accent); }
 .tailToggle { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
 .tailBtn { padding:4px 14px; border-radius:8px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); cursor:pointer; font-size:.8rem; }
-.tailBtnOn, .tailBtn[data-active="true"] { background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); border-color: var(--MI_THEME-accent); }
+.tailBtn[data-active="true"] { background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); border-color: var(--MI_THEME-accent); }
 .previewBubbleDragging { outline:2px solid var(--MI_THEME-accent); opacity:.9; }
 /* ？小吹き出し */
 .qBubble { position:absolute; transform:translate(-50%,-50%); min-width:1.6em; height:1.6em; display:flex; align-items:center; justify-content:center; background: var(--MI_THEME-panel); border:1px solid var(--MI_THEME-divider); border-radius:50%; font-weight:700; color: var(--MI_THEME-accent); cursor:grab; box-shadow:0 2px 8px rgba(0,0,0,.2); touch-action:none; }
@@ -2493,7 +2492,6 @@ defineProps<{ embedded?: boolean }>();
 .previewEyeGuide { position:absolute; z-index:3; overflow:visible; pointer-events:none; }
 .eyeGuideRing { fill: rgba(43,123,214,.18); stroke:#2b7bd6; stroke-width:1.2; stroke-dasharray:3 2; }
 .eyeGuideCross { stroke:#2b7bd6; stroke-width:1.6; fill:none; }
-.eyeGuideHandle { fill:transparent; pointer-events:auto; cursor:move; touch-action:none; }
 /* 旗鯖fork(マスコットの瞳の編集を落ち着かせる): 瞳をつかむ透明の四角と、プレビューの再生/一時停止 */
 .eyeGuideHit { fill:transparent; stroke:none; pointer-events:all; cursor:move; touch-action:none; }
 .previewPauseBtn { position:absolute; top:8px; right:8px; z-index:5; display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; border:1px solid var(--MI_THEME-divider); background: color-mix(in srgb, var(--MI_THEME-panel) 88%, transparent); color: var(--MI_THEME-fg); font:inherit; font-size:.75rem; font-weight:700; cursor:pointer; white-space:nowrap; }
