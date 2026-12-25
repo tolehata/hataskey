@@ -60,8 +60,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		-->
 		<button v-if="historyViewing && paginator.canFetchNewer.value" class="_button" :class="$style.more" :disabled="paginator.fetchingNewer.value" @click="fetchHistoricalNewer">{{ i18n.ts._hata._highlights.loadNewer }}</button>
-		<component
-			:is="prefer.s.animation ? TransitionGroup : 'div'"
+		<!-- 旗鯖fork: TransitionGroup は一覧を描くたびに全部の投稿を描き直すので使わない。新着の動きは timeline-enter-motion.ts が付ける -->
+		<div
 			:class="[$style.notes, { [$style.noGap]: noGap, '_gaps': !noGap }]"
 			data-streaming-notes
 			:data-deck-ui="isDeckUi ? 'on' : undefined"
@@ -71,13 +71,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-glass-bg="props.glassBg ? 'on' : undefined"
 			:data-spacing="noteSpacingValue"
 			:data-classic-spacing="classicSpacingEnabled ? 'on' : undefined"
-			:data-anim-dir="animDirValue"
-			:enterActiveClass="$style.transition_x_enterActive"
-			:leaveActiveClass="$style.transition_x_leaveActive"
-			:enterFromClass="'hata-tl-enterFrom'"
-			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="$style.transition_x_move"
-			tag="div"
 		>
 			<template v-if="props.src === 'media'">
 				<div :class="$style.mediaGrid">
@@ -102,8 +95,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id" :data-note-removal-id="note.id"/>
 			</template>
-		</component>
-		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
+		</div>
+		<button v-show="paginator.canFetchOlder.value" key="_more_" ref="moreEl" v-appear:[moreAppearArg]="prefer.s.enableInfiniteScroll ? onMoreAppear : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
 			<div v-if="!paginator.fetchingOlder.value">{{ i18n.ts.loadMore }}</div>
 			<MkLoading v-else :inline="true"/>
 		</button>
@@ -112,7 +105,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, watch, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, ref, markRaw, nextTick } from 'vue';
+import { computed, getCurrentInstance, inject, watch, onBeforeUnmount, onUnmounted, provide, useTemplateRef, onMounted, ref, markRaw, nextTick } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { useInterval } from '@@/js/use-interval.js';
 import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
@@ -138,6 +131,8 @@ import { i18n } from '@/i18n.js';
 import { globalEvents, useGlobalEvent } from '@/events.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@/utility/timeline-date-separate.js';
 import { Paginator } from '@/utility/paginator.js';
+import { forgetNoteInFirstPages, rememberFirstBootRequest } from '@/utility/timeline-first-page.js';
+import { emitRefreshedNotes } from '@/composables/use-note-capture.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { scrollToVisibility } from '@/utility/scroll-to-visibility.js';
 import MkNoteMediaGrid from '@/components/MkNoteMediaGrid.vue';
@@ -153,6 +148,8 @@ import { checkWordMute } from '@/utility/check-word-mute.js';
 import { isMutedUser, mutedUsersRevision } from '@/utility/muted-users.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
 import { useNoteRemoval } from '@/composables/use-note-removal.js';
+import { recheckAppear } from '@/directives/appear.js';
+import { createTimelineEnterMotion } from '@/utility/timeline-enter-motion.js';
 
 const timelineCopy = i18n.ts._hata._timelineCustom;
 
@@ -221,6 +218,8 @@ const props = withDefaults(defineProps<{
 	visitorMode?: boolean;
 	newNotesNavbarKey?: string;
 	updatesPaused?: boolean;
+	/** 旗鯖fork: ページやデッキの裏に隠れている間 true。届いた新着は待たせ、戻ったとき先頭にいればその場で出す */
+	coveredByPage?: boolean;
 }>(), {
 	withRenotes: true,
 	withReplies: false,
@@ -231,6 +230,7 @@ const props = withDefaults(defineProps<{
 	customSound: null,
 	glassBg: false,
 	visitorMode: false,
+	coveredByPage: false,
 });
 
 const emit = defineEmits<{
@@ -243,7 +243,9 @@ let revealRevision = 0;
 let revealTargetId: string | null = null;
 let revealTargetDeleted = false;
 let revealAbort: AbortController | null = null;
-const updatesPaused = computed(() => props.updatesPaused || historyViewing.value || navbarPull?.active.value);
+// 旗鯖fork: 裏から戻った直後は、親がスクロールの位置を戻し終わるまで隠れている扱いを続ける（下の watch で外す）
+const covered = ref(props.coveredByPage);
+const updatesPaused = computed(() => props.updatesPaused || covered.value || historyViewing.value || navbarPull?.active.value);
 watch(historyViewing, active => emit('historyChange', active), { flush: 'sync' });
 
 provide('inTimeline', true);
@@ -299,6 +301,20 @@ provide('noteBubbleEnabled', bubbleEnabled);
 // カードを透明にしても背景が透けない上、CSS の visible 上書きでは Firefox の再描画が追いつかず
 // 一部ノートが従来表示のまま残るため、そもそも付けないのが確実。
 provide('noteTimelineGlassBg', computed(() => props.glassBg));
+// 旗鯖fork: 画面の外の投稿の描画を省く（content-visibility）のは、見た目が変わらないと分かっている所だけにする。
+// - 吹き出し表示の Hataskey UI と、Hataskey UI デッキの列。ページの中の TL は後ろに不透明な面がありうるので、デッキのときは列だけ
+// - 日付・広告の入れ物の中の投稿は、下の CSS で外す（重なりの文脈ができて、隠れていたホバーの色が見えるため）
+// - 見どころなどから過去へ移っている間は、仮の高さで行き先がずれないよう省かない
+const inDeckColumn = ref(false);
+const instanceProxy = getCurrentInstance()?.proxy;
+onMounted(() => {
+	// デッキの列は、スクロールする入れ物のすぐ下に TL を置いている。投稿を描く前（paginator.init より先）に決める
+	const el: unknown = instanceProxy?.$el;
+	if (!(el instanceof HTMLElement)) return;
+	const column = el.parentElement;
+	inDeckColumn.value = column != null && column.closest('[data-deck-frame]') != null && getScrollContainer(el) === column;
+});
+provide('noteSkipRenderSafe', computed(() => !noGap && !historyViewing.value && (isHatasabaDeck.value ? inDeckColumn.value : isHatasabaNormal.value && bubbleEnabled.value)));
 
 // 旗鯖独自: クラシック投稿間隔
 // 旗鯖fork(#7): Hataskey UI(通常表示・デッキ表示の両方=ui:simple)では、従来Misskey風の投稿間隔
@@ -356,7 +372,7 @@ const dateOnLeft = computed(() => !isDeckUi && !isHatasabaDeck.value && !isNarro
 // 旗鯖fork(#15): 通常表示の狭幅/スマホで、トグルOFFのときは日付を非表示にする(従来の挙動)。
 const dateHidden = computed(() => !isDeckUi && !isHatasabaDeck.value && isNarrowForDate.value && !showDateOnMobile.value);
 
-// 旗鯖独自: アニメーション方向（リアクティブ — data-anim-dir属性で制御）
+// 旗鯖独自: アニメーション方向（リアクティブ）
 const animDir = computed(() => prefer.r.timelineAnimationDirection?.value ?? 'left');
 const randomDirRef = ref<'top' | 'left' | 'right'>('left');
 const animDirValue = computed(() => {
@@ -369,6 +385,18 @@ function updateRandomDir() {
 	randomDirRef.value = dirs[Math.floor(Math.random() * 3)];
 }
 
+// 旗鯖fork: 直前に開いていたタイムラインは控えをすぐ出し、裏で最新に合わせる。
+// タブを切り替えるたびに、空の画面から取り直して待たせないため（timeline-first-page.ts）。
+let openedFromBootRequest = false;
+const firstPage = {
+	isReading: () => !isTop() || isPausingUpdate || updatesPaused.value === true,
+	onRefreshed: emitRefreshedNotes,
+	onRequested: (endpoint: string, data: Record<string, unknown>, fromBoot: boolean) => {
+		openedFromBootRequest = fromBoot;
+		if ($i != null) rememberFirstBootRequest({ userId: $i.id, path: window.location.pathname, endpoint, data });
+	},
+};
+
 let paginator: IPaginator<Misskey.entities.Note>;
 
 if (props.src === 'antenna') {
@@ -377,6 +405,7 @@ if (props.src === 'antenna') {
 			antennaId: props.antenna!,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'home') {
 	paginator = markRaw(new Paginator('notes/timeline', {
@@ -386,6 +415,7 @@ if (props.src === 'antenna') {
 			withCats: props.onlyCats,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'local') {
 	paginator = markRaw(new Paginator('notes/local-timeline', {
@@ -396,6 +426,7 @@ if (props.src === 'antenna') {
 			withCats: props.onlyCats,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'social') {
 	paginator = markRaw(new Paginator('notes/hybrid-timeline', {
@@ -406,6 +437,7 @@ if (props.src === 'antenna') {
 			withCats: props.onlyCats,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'global') {
 	paginator = markRaw(new Paginator('notes/global-timeline', {
@@ -415,6 +447,7 @@ if (props.src === 'antenna') {
 			withCats: props.onlyCats,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'media') {
 	paginator = markRaw(new Paginator('notes/hybrid-timeline', {
@@ -425,6 +458,7 @@ if (props.src === 'antenna') {
 			withCats: props.onlyCats,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'bubble') {
 	paginator = markRaw(new Paginator('notes/bubble-timeline', {
@@ -434,6 +468,7 @@ if (props.src === 'antenna') {
 			withCats: props.onlyCats,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'mentions') {
 	paginator = markRaw(new Paginator('notes/mentions', {
@@ -455,6 +490,7 @@ if (props.src === 'antenna') {
 			listId: props.list!,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'channel') {
 	paginator = markRaw(new Paginator('channels/timeline', {
@@ -462,6 +498,7 @@ if (props.src === 'antenna') {
 			channelId: props.channel!,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else if (props.src === 'role') {
 	paginator = markRaw(new Paginator('roles/notes', {
@@ -469,6 +506,7 @@ if (props.src === 'antenna') {
 			roleId: props.role!,
 		})),
 		useShallowRef: true,
+		firstPage,
 	}));
 } else {
 	throw new Error('Unrecognized timeline type: ' + props.src);
@@ -580,13 +618,32 @@ onUnmounted(() => {
 });
 
 onMounted(() => {
-	paginator.init();
+	// 旗鯖fork: 先取りした分は、ストリームにつながる前の時点の内容。つながるまでの間の投稿を抜かさないよう、つながったら続きを取る
+	void paginator.init().then(() => {
+		if (!openedFromBootRequest || stream == null || unmounted) return;
+		if (stream.state === 'connected') catchUpAfterBoot();
+		else stream.on('_connected_', catchUpAfterBoot);
+	});
 
 	if (paginator.computedParams) {
 		watch(paginator.computedParams, () => {
 			reloadTimeline();
 		}, { immediate: false, deep: true });
 	}
+});
+
+let unmounted = false;
+
+function catchUpAfterBoot() {
+	stream?.off('_connected_', catchUpAfterBoot);
+	if (unmounted || historyViewing.value || paginator.items.value.length === 0) return;
+	void paginator.fetchMissed?.({ toQueue: !isTop() || isPausingUpdate || updatesPaused.value });
+}
+
+onUnmounted(() => {
+	unmounted = true;
+	stream?.off('_connected_', catchUpAfterBoot);
+	if (!historyViewing.value) paginator.keepFirstPage?.();
 });
 
 function isTop() {
@@ -600,13 +657,38 @@ function isTop() {
 let scrollContainer: HTMLElement | null = null;
 
 function onScrollContainerScroll() {
+	if (!isTop()) {
+		aheadFetches = 0;
+		if (aheadWaiting) {
+			aheadWaiting = false;
+			if (moreEl.value) recheckAppear(moreEl.value);
+		}
+	}
 	if (isTop() && !updatesPaused.value && !isPausingUpdate) {
 		paginator.releaseQueue();
 	}
 }
 
 const rootEl = useTemplateRef('rootEl');
-const removal = useNoteRemoval(() => rootEl.value?.querySelector<HTMLElement>('[data-streaming-notes]') ?? null);
+const notesEl = () => rootEl.value?.querySelector<HTMLElement>('[data-streaming-notes]') ?? null;
+const removal = useNoteRemoval(notesEl);
+
+// 旗鯖fork: 先頭に新着が入ったときだけ動かす。位置は、描き直す直前（flush: 'pre'）と直後（flush: 'post'）に測る
+const enterMotion = createTimelineEnterMotion({
+	list: notesEl,
+	viewport: () => scrollContainer,
+	enabled: () => prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+	direction: () => animDirValue.value,
+});
+paginator.beforePrepend = () => {
+	if (!historyViewing.value) enterMotion.arm();
+};
+watch(visibleItems, () => enterMotion.capture(), { flush: 'pre' });
+watch(visibleItems, () => enterMotion.play(), { flush: 'post' });
+onBeforeUnmount(() => {
+	paginator.beforePrepend = null;
+	enterMotion.cancel();
+});
 watch(rootEl, (el) => {
 	if (el && scrollContainer == null) {
 		scrollContainer = getScrollContainer(el);
@@ -634,6 +716,57 @@ watch(visibility, () => {
 			releaseQueue();
 		}
 	}
+});
+
+// 旗鯖fork: 裏から戻ったとき、先頭にいれば待たせた新着を出す。途中を読んでいたなら、今までどおり新着の案内に任せる。
+// 親は戻った直後にスクロールの位置を戻すので、それを待ってから先頭かどうかを見る。一覧を先頭へ送ることも、触覚の合図もしない
+watch(() => props.coveredByPage, async isCovered => {
+	if (isCovered) {
+		covered.value = true;
+		return;
+	}
+	await nextTick();
+	await new Promise(resolve => window.requestAnimationFrame(resolve));
+	if (unmounted || props.coveredByPage) return;
+	covered.value = false;
+	if (!updatesPaused.value && !isPausingUpdate && isTop()) paginator.releaseQueue();
+}, { flush: 'sync' });
+
+// 旗鯖fork: 続きは 1 画面ぶん手前で取りに行く。通信量を抑える設定のときは、今までどおり「もっと見る」が見えてから
+const moreEl = useTemplateRef('moreEl');
+const moreAppearArg = Object.values(prefer.s.dataSaver).some(Boolean) || (window.navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true ? undefined : 'ahead';
+/** 取っても一覧が伸びないまま、続けて取りに行ってよい回数。非表示の投稿ばかりの一覧で、最後までさかのぼり続けないようにする */
+const AHEAD_FETCH_LIMIT = 3;
+let aheadFetches = 0;
+let moreTopBefore = 0;
+/** 取りに行くのを見送ったので、次に読み進めたときに見直す */
+let aheadWaiting = false;
+
+function isMoreVisible(): boolean {
+	const more = moreEl.value?.getBoundingClientRect();
+	if (more == null) return false;
+	return more.top < Math.min(window.innerHeight, scrollContainer?.getBoundingClientRect().bottom ?? window.innerHeight);
+}
+
+function onMoreAppear() {
+	// 先頭で新着を眺めている間は手前から取らない（新着で 30 件に切り詰めるたびに取り直してしまう）
+	if (moreAppearArg === 'ahead' && (aheadFetches >= AHEAD_FETCH_LIMIT || (isTop() && !isMoreVisible()))) {
+		aheadWaiting = true;
+		return;
+	}
+	aheadFetches++;
+	moreTopBefore = moreEl.value?.offsetTop ?? 0;
+	return paginator.fetchOlder();
+}
+
+watch(paginator.fetchingOlder, async fetching => {
+	// 失敗したときは繰り返さず、「もっと見る」を押す形に任せる
+	if (fetching || paginator.fetchOlderFailed.value) return;
+	await nextTick();
+	if (moreEl.value == null) return;
+	// いちばん下ではこれ以上スクロールが起きないので、伸びていれば数え直して続ける
+	if (moreEl.value.offsetTop > moreTopBefore) aheadFetches = 0;
+	recheckAppear(moreEl.value);
 });
 
 let adInsertionCounter = 0;
@@ -667,13 +800,15 @@ if (!store.s.realtimeMode) {
 
 useGlobalEvent('noteDeleted', (noteId) => {
 	if (noteId === revealTargetId) revealTargetDeleted = true;
+	forgetNoteInFirstPages(noteId);
 	removal.remove(noteId, () => paginator.removeItem(noteId));
 });
 
 // 旗鯖fork: 本家 2026.6.0 から取り込み: アンテナのタイムラインから個別のノートを削除できるように
 useGlobalEvent('noteRemovedFromAntenna', (antennaId, noteId) => {
 	if (props.src === 'antenna' && props.antenna === antennaId) {
-		paginator.removeItem(noteId);
+		// 旗鯖fork: 投稿の削除と同じ動きで詰める
+		removal.remove(noteId, () => paginator.removeItem(noteId));
 	}
 });
 
@@ -869,6 +1004,7 @@ onUnmounted(() => {
 function reloadTimeline(): Promise<void> {
 	cancelReveal();
 	removal.cancelAll();
+	enterMotion.cancel();
 	adInsertionCounter = 0;
 	historyViewing.value = false;
 	paginator.initialId = null;
@@ -934,6 +1070,7 @@ async function revealNote(note: Misskey.entities.Note): Promise<boolean> {
 	if (alreadyLoaded) {
 		if (!paginator.replaceItems) return false;
 		removal.cancelAll();
+		enterMotion.cancel();
 		paginator.replaceItems(paginator.items.value.map(item => item.id === verifiedNote.id ? verifiedNote : item), {
 			canFetchOlder: paginator.canFetchOlder.value,
 			canFetchNewer: paginator.canFetchNewer.value,
@@ -953,6 +1090,7 @@ async function revealNote(note: Misskey.entities.Note): Promise<boolean> {
 	await prepared.fetchNewer();
 	if (revision !== revealRevision || revealTargetDeleted || !canRevealNote(verifiedNote) || !paginator.replaceItems) return false;
 	removal.cancelAll();
+	enterMotion.cancel();
 	paginator.replaceItems(prepared.items.value, {
 		canFetchOlder: prepared.canFetchOlder.value,
 		canFetchNewer: prepared.canFetchNewer.value,
@@ -984,56 +1122,14 @@ defineExpose({
 	transform: translateY(-64px);
 }
 
-.transition_x_move {
-	transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1);
+/* 旗鯖fork: 入ったばかりの新着は、描画を省く設定でも測る前に描く（timeline-enter-motion.ts）。省くと仮の高さで測られ、動きが飛ぶ */
+.note:global([data-tl-entering]) {
+	content-visibility: visible !important;
 }
 
-.transition_x_enterActive {
-	transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.7s cubic-bezier(0.23, 1, 0.32, 1);
-
-	&.note,
-	.note {
-		/* Skip Note Rendering有効時、TransitionGroupでnoteを追加するときに一瞬がくっとなる問題を抑制する */
-		content-visibility: visible !important;
-	}
-}
-
-.transition_x_leaveActive {
-	transition: height 0.2s cubic-bezier(0,.5,.5,1), opacity 0.2s cubic-bezier(0,.5,.5,1);
-	&:global([data-note-removal-collapsed]) {
-		// 空間はすでに詰め終わっているため、Vueのleave待機中に元のサイズへ戻さない。
-		transition: none !important;
-		display: none !important;
-	}
-}
-
-/* 上からスライド（デフォルト） */
-.transition_x_enterFrom_top {
-	opacity: 0;
-	transform: translateY(max(-64px, -100%));
-}
-
-/* 左からスライド */
-.transition_x_enterFrom_left {
-	opacity: 0;
-	transform: translateX(-100%);
-}
-
-/* 右からスライド */
-.transition_x_enterFrom_right {
-	opacity: 0;
-	transform: translateX(100%);
-}
-
-@supports (interpolate-size: allow-keywords) {
-	.transition_x_leaveTo {
-		interpolate-size: allow-keywords; // heightのtransitionを動作させるために必要
-		height: 0;
-	}
-}
-
-.transition_x_leaveTo {
-	opacity: 0;
+/* 旗鯖fork: 日付・広告の入れ物の中の投稿は、描画を省く対象にしない */
+.notes > div > .note {
+	content-visibility: visible !important;
 }
 
 /* 旗鯖fork(#7): デッキUIのタイムライン最上部メッセージ「最新のノートです」
@@ -1787,24 +1883,6 @@ html.hataGlassUi [data-bubble="on"][data-spacing="moderate"] article,
 }
 [data-deck-ui="on"] > div:last-child {
 	border-bottom: none !important;
-}
-
-/* ===== ノートアニメーション方向（グローバルクラス） ===== */
-[data-anim-dir="top"] .hata-tl-enterFrom {
-	opacity: 0;
-	transform: translateY(max(-64px, -100%));
-}
-[data-anim-dir="left"] .hata-tl-enterFrom {
-	opacity: 0;
-	transform: translateX(max(-64px, -100%));
-}
-[data-anim-dir="right"] .hata-tl-enterFrom {
-	opacity: 0;
-	transform: translateX(min(64px, 100%));
-}
-.hata-tl-enterFrom {
-	opacity: 0;
-	transform: translateX(max(-64px, -100%));
 }
 
 /* 旗鯖fork(glass): 背景ぼかし透過中の hover ハイライトは、透けたカード上で .root::after の

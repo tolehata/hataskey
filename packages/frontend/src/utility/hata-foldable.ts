@@ -49,6 +49,9 @@ export function useFoldableWide(desktopThreshold: number) {
 	});
 }
 
+/** この間スクロールが来なければ、止まったとみなす(ms)。 */
+const SCROLL_SETTLE_MS = 120;
+
 /**
  * 折りたたむ/開くでレイアウトが切り替わっても、いま読んでいた位置を保つ。
  *
@@ -58,7 +61,8 @@ export function useFoldableWide(desktopThreshold: number) {
  *
  * ⚠️目印は resize より前に取っておく必要がある。resize が飛んでくる時点では
  *   ブラウザは既に折り返し直したあとで、そこから元の位置は復元できない。
- *   そのためスクロール中に(1フレームに1回だけ)目印を更新しておく。
+ *   そのためスクロールが止まるたびに目印を更新しておく。
+ *   スクロール中の毎フレームに測ると、そのたびに配置の計算をやり直させて重い(スクロール中の処理の半分ほどを占めていた)。
  * ⚠️elementFromPoint を使うのは、スクローラの直下が単なるラッパー1枚のことがあり、
  *   直下の子を見るだけでは位置の目印にならないため。座標から最も深い要素を直接拾う。
  *
@@ -69,7 +73,7 @@ export function useFoldableScrollAnchor(isWide: Ref<boolean>, getScroller: () =>
 	// 目印の要素と、スクローラ上端からの距離(px)。
 	let anchorEl: Element | null = null;
 	let anchorOffset = 0;
-	let rafId = 0;
+	let settleTimer = 0;
 
 	function capture(): void {
 		const sc = getScroller();
@@ -84,11 +88,8 @@ export function useFoldableScrollAnchor(isWide: Ref<boolean>, getScroller: () =>
 	}
 
 	function onScroll(): void {
-		if (rafId !== 0) return;
-		rafId = window.requestAnimationFrame(() => {
-			rafId = 0;
-			capture();
-		});
+		window.clearTimeout(settleTimer);
+		settleTimer = window.setTimeout(capture, SCROLL_SETTLE_MS);
 	}
 
 	function restore(): void {
@@ -114,6 +115,6 @@ export function useFoldableScrollAnchor(isWide: Ref<boolean>, getScroller: () =>
 	onMounted(() => window.document.addEventListener('scroll', onScroll, { capture: true, passive: true }));
 	onUnmounted(() => {
 		window.document.removeEventListener('scroll', onScroll, { capture: true });
-		if (rafId !== 0) window.cancelAnimationFrame(rafId);
+		window.clearTimeout(settleTimer);
 	});
 }

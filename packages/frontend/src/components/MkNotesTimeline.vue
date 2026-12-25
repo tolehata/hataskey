@@ -122,6 +122,12 @@ defineExpose({
 	.note {
 		-webkit-backdrop-filter: var(--MI-notes-backdrop-filter, none);
 		backdrop-filter: var(--MI-notes-backdrop-filter, none);
+
+		/* 旗鯖fork: ガラスUIのノート（MkNote.vue の article）のすぐ後ろは単色のパネルで、ぼかしても絵は変わらない。
+		   1 件ごとのぼかしの計算だけを省き、彩度と影はそのまま残す。チャームと宴の演出は後ろに回り込むので除く。 */
+		&:not([data-note-charm-host], [data-utage-state]) {
+			--hata-note-article-blur: blur(0);
+		}
 	}
 }
 

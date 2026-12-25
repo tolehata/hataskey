@@ -49,10 +49,16 @@ import { acceptNotificationUnreadState } from '@/utility/notification-unread-sta
 import { migrateWelcomeBackToast } from '@/utility/welcome-back-toast-migration.js';
 import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
 import { welcomeBackMessage } from '@/utility/welcome-back-message.js';
+import { startExternalNotificationStream } from '@/utility/external-notification-stream.js'; // 旗鯖fork: 起動の途中で 1 本だけ取りに行くのをやめ、はじめから一緒に読む（始める順番は変えない）
+import { initializeConcrnt } from '@/utility/concrnt/runtime.js'; // 旗鯖fork: accounts.ts から静的に読まれ、どの UI の起動にも入っているので、待たずに使う
 import { startAutoRenoteActivityTracker } from '@/utility/auto-renote-activity.js';
+import { clearFirstPages, startBootRequest } from '@/utility/timeline-first-page.js'; // 旗鯖fork: 前回と同じタイムラインを、画面の部品を待つ間に取っておく
+import { globalEvents } from '@/events.js'; // 旗鯖fork
 import { onThemeRegistryUpdated } from '@/theme/theme-moved.js'; // 旗鯖fork(2026-12-19)
 
 export async function mainBoot() {
+	startBootRequest({ userId: $i?.id ?? null, path: window.location.pathname }, (endpoint, data) => misskeyApi(endpoint as 'notes/timeline', data));
+	globalEvents.on('userBlockingChanged', clearFirstPages); // 旗鯖fork: ブロックが変わる前の TL の控えは出さない（ミュートは muted-users.ts）
 	// Hataskey fork(2026-11-30): 起動の間は案内の待ち行列を止める（新しい版ならキャッシュを消す前に何も開かないように）。
 	// 起動が途中で転んでも案内が永久に出なくならないよう、しばらくしたら止めるのをやめる（版の適用を始めたら取り消す）
 	holdHataDialogs();
@@ -154,12 +160,8 @@ export async function mainBoot() {
 	if ($i) startAutoRenoteActivityTracker(() => misskeyApi('notes/auto-renote/activity'));
 
 	// 廃止した接続先の認証情報を common() 内で消してから、許可された外部通知ストリームだけを起動する。
-	const { startExternalNotificationStream } = await import('@/utility/external-notification-stream.js');
 	startExternalNotificationStream();
-	if ($i) {
-		const { initializeConcrnt } = await import('@/utility/concrnt/runtime.js');
-		void initializeConcrnt();
-	}
+	if ($i) void initializeConcrnt();
 
 	reactionPicker.init();
 	emojiPicker.init();

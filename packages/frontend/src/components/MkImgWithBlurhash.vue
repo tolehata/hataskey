@@ -4,8 +4,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="root" :class="['chromatic-ignore', $style.root, { [$style.cover]: cover }]" :title="title ?? ''">
+<div ref="root" :class="['chromatic-ignore', $style.root, { [$style.cover]: cover }]" :style="light && hide ? { backgroundColor: avgColor } : undefined" :title="title ?? ''">
+	<!-- 旗鯖fork: 平均色だけでよいとき（アイコン）は img 1 枚で出す。読み込むまでの色は root の背景で塗る -->
+	<img
+		v-if="light"
+		v-show="!hide"
+		ref="img"
+		:class="$style.img"
+		:src="src ?? undefined"
+		:title="title ?? undefined"
+		:alt="alt ?? undefined"
+		:data-marker="marker ?? undefined"
+		loading="eager"
+		decoding="async"
+		draggable="false"
+		tabindex="-1"
+		style="-webkit-user-drag: none;"
+	/>
 	<TransitionGroup
+		v-else
 		:duration="prefer.s.animation && props.transition?.duration || undefined"
 		:enterActiveClass="prefer.s.animation && props.transition?.enterActiveClass || undefined"
 		:leaveActiveClass="prefer.s.animation && (props.transition?.leaveActiveClass ?? $style.transition_leaveActive) || undefined"
@@ -44,8 +61,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 </template>
 
+<script lang="ts">
+// 旗鯖fork: 幅は共有の ResizeObserver 1 つで測る。1 個ずつ clientWidth を読むと、直前の部品が属性を書いた直後の
+// 読み取りになって個数ぶんの強制レイアウトが起き、画面外で描画を省いているノートの中身まで計算されていた。
+const measuring = new Map<Element, (width: number) => void>();
+let widthObserver: ResizeObserver | undefined;
+
+function measureWidth(el: Element, callback: (width: number) => void): () => void {
+	widthObserver ??= new ResizeObserver(observed => {
+		for (const { target, contentRect } of observed) {
+			measuring.get(target)?.(Math.round(contentRect.width));
+			stopMeasuring(target);
+		}
+	});
+	measuring.set(el, callback);
+	widthObserver.observe(el);
+	return () => stopMeasuring(el);
+}
+
+function stopMeasuring(el: Element): void {
+	if (measuring.delete(el)) widthObserver?.unobserve(el);
+}
+</script>
+
 <script lang="ts" setup>
-import { computed, nextTick, useTemplateRef, watch, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch, ref } from 'vue';
+import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurhash.js';
 import { prefer } from '@/preferences.js';
 import MkBlurhash from '@/components/MkBlurhash.vue';
 
@@ -87,6 +128,9 @@ const loaded = ref(false);
 const imgWidth = ref(props.width);
 const imgHeight = ref(props.height);
 const hide = computed(() => !loaded.value || props.forceBlurhash);
+// 旗鯖fork: アイコンは一覧に大量に並ぶので、canvas・TransitionGroup・幅の測定を省く
+const light = computed(() => props.onlyAvgColor && props.transition == null && !props.forceBlurhash);
+const avgColor = computed(() => (props.hash != null && extractAvgColorFromBlurhash(props.hash)) || '#888');
 
 function waitForDecode() {
 	if (props.src != null && props.src !== '') {
@@ -102,14 +146,24 @@ function waitForDecode() {
 	}
 }
 
-watch([() => props.width, () => props.height, root], () => {
+// 旗鯖fork: 測れるまでは、これまでの最初の値と同じ 300 を使う
+const rootWidth = ref(300);
+watch([() => props.width, () => props.height, rootWidth], () => {
 	const ratio = props.width / props.height;
-	const clientWidth = root.value?.clientWidth ?? 300;
-	imgWidth.value = clientWidth;
-	imgHeight.value = Math.round(clientWidth / ratio);
+	imgWidth.value = rootWidth.value;
+	imgHeight.value = Math.round(rootWidth.value / ratio);
 }, {
 	immediate: true,
 });
+
+let cancelMeasure: (() => void) | undefined;
+onMounted(() => {
+	watch(light, isLight => {
+		cancelMeasure?.();
+		cancelMeasure = !isLight && root.value ? measureWidth(root.value, width => { rootWidth.value = width; }) : undefined;
+	}, { immediate: true });
+});
+onBeforeUnmount(() => cancelMeasure?.());
 
 watch(() => props.src, () => {
 	waitForDecode();

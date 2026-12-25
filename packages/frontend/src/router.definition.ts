@@ -8,15 +8,29 @@ import type { AsyncComponentLoader } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
 import { $i, iAmAdmin, iAmModerator } from '@/i.js';
 import { activeUi } from '@/utility/active-ui.js';
+import { registerPageLoader, registerPageRoutes } from '@/utility/page-preload.js';
 import MkLoading from '@/pages/_loading_.vue';
 import MkError from '@/pages/_error_.vue';
 import PageTimeline from '@/pages/timeline.vue';
 
-export const page = (loader: AsyncComponentLoader) => defineAsyncComponent({
-	loader: loader,
-	loadingComponent: MkLoading,
-	errorComponent: MkError,
-});
+export const page = (loader: AsyncComponentLoader) => {
+	// 旗鯖fork: 先読み（utility/page-preload.ts）と表示で同じ読み込みを使う。失敗したら捨て、開いたときに読み直す
+	let loading: ReturnType<AsyncComponentLoader> | null = null;
+	const load: AsyncComponentLoader = () => {
+		loading ??= loader().catch((error: unknown) => {
+			loading = null;
+			throw error;
+		});
+		return loading;
+	};
+	const component = defineAsyncComponent({
+		loader: load,
+		loadingComponent: MkLoading,
+		errorComponent: MkError,
+	});
+	registerPageLoader(component, load);
+	return component;
+};
 
 function chatPage(...args: Parameters<typeof page>) {
 	return $i?.policies.chatAvailability !== 'unavailable' ? page(...args) : page(() => import('@/pages/not-found.vue'));
@@ -835,3 +849,6 @@ export const ROUTE_DEF = [{
 		: child),
 	component: page(() => import('@/pages/settings-redesign/gateway.vue')),
 }, ...routes] as const satisfies RouteDef[];
+
+// 旗鯖fork: 道筋から部品を引けるように、先読みに表を渡す
+registerPageRoutes(ROUTE_DEF);

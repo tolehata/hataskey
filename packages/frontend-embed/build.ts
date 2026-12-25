@@ -35,6 +35,9 @@ async function buildAllLocale() {
 
 	inliner.collectsModifications();
 
+	// 旗鯖fork: 起動のときに全部の訳を読まないことを確かめ、要らなくなった読み込みを一覧から外す
+	await inliner.updateManifest('src/boot.ts');
+
 	await inliner.saveAllLocales(locales);
 
 	if (logger.errorCount > 0) {

@@ -19,6 +19,7 @@ import { getCustomEmojiImagePath, isCustomEmojiImagePath, normalizeCustomEmojiNa
 import type * as Misskey from 'cherrypick-js';
 import { acct, userName } from '@/filters/user.js';
 import { i18n } from '@/i18n.js';
+import { notificationCopyI18n } from '@/utility/notification-copy-i18n.js';
 import { getNoteSummary } from '@/utility/get-note-summary.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
 import { hataFeedNotificationDisplayBody } from '@/utility/hatafeed-bell-group.js';
@@ -100,7 +101,7 @@ function customText(n: CustomNotification): VNotifyText {
 		if (known) header = i18n.ts._hata._privateChannels[known[2]];
 		body = privateChannelNotificationDisplayBody(rawBody);
 	} else if (n.type === 'app') {
-		({ body, header } = concrntMovedNotificationCopy(n, i18n) ?? { body, header });
+		({ body, header } = concrntMovedNotificationCopy(n, notificationCopyI18n) ?? { body, header });
 	}
 	return { title: header || body || i18n.ts._hata._customNotifications.newNotice, body: header ? body : '' };
 }
@@ -129,7 +130,6 @@ export function notifyText(n: Notification): VNotifyText {
 		case 'reaction': return { title: tx.youGotReact({ name: nameOf(n.user) }), body: summaryOf(n.note) };
 		case 'receiveFollowRequest': return { title: t.youReceivedFollowRequest, body: whoOf(n.user) };
 		case 'followRequestAccepted': return { title: t.yourFollowRequestAccepted, body: whoOf(n.user) };
-		case 'groupInvited': return { title: tx.youWereInvitedToGroup({ userName: nameOf(n.user) }), body: n.invitation.group.name };
 		case 'chatRoomInvitationReceived': return { title: t.chatRoomInvitationReceived, body: `${n.invitation.room.name}\n${whoOf(n.invitation.user)}` };
 		case 'achievementEarned': return { title: t.achievementEarned, body: i18n.ts._achievements._types[`_${n.achievement}`].title };
 		case 'login': return { title: t.login, body: tx.loginDescription({ ip: n.ip, text: i18n.ts.regenerateLoginToken }) };
@@ -148,7 +148,7 @@ export function notifyText(n: Notification): VNotifyText {
 			return { title: tx.exportOfXCompleted({ x: entityName[n.exportedEntity] }), body: '' };
 		}
 		case 'pollEnded': return { title: t.pollEnded, body: summaryOf(n.note) };
-		case 'autoRenoteStopped': return { title: t.autoRenoteStopped, body: autoRenoteStoppedBody(n, i18n) };
+		case 'autoRenoteStopped': return { title: t.autoRenoteStopped, body: autoRenoteStoppedBody(n, notificationCopyI18n) };
 		case 'app':
 		case 'hataFeed':
 		case 'hataskFlowerReady':

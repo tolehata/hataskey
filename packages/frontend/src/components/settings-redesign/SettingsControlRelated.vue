@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, inject, useAttrs } from 'vue';
 import type { SettingsRelatedLink } from '@/pages/settings-redesign/SettingsRelatedLinks.vue';
 import SettingsRelatedLinks from '@/pages/settings-redesign/SettingsRelatedLinks.vue';
-import { getRelatedSettingsV2 } from '@/utility/settings-search-v2.js';
+import { getRelatedSettingsV2 } from '@/utility/settings-search-v2-related.js';
 import { settingsSearchV2ContextKey } from '@/utility/settings-search-v2-context.js';
 
 defineOptions({

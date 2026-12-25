@@ -18,6 +18,9 @@ export class LocaleInliner {
 	scriptsDir: string;
 	i18nFile: string;
 	i18nFileName: string;
+	/** 旗鯖fork: i18n の入口のファイルと、実体の入った塊（vite 8 では別のファイルに分かれる） */
+	i18nFileNames: string[];
+	manifest: ViteManifest;
 	logger: Logger;
 	chunks: ScriptChunk[];
 
@@ -42,6 +45,10 @@ export class LocaleInliner {
 		this.scriptsDir = options.scriptsDir;
 		this.i18nFile = options.i18nFile;
 		this.i18nFileName = this.stripScriptDir(options.manifest[this.i18nFile].file);
+		const i18nChunk = options.manifest[this.i18nFile];
+		this.i18nFileNames = [i18nChunk, ...(i18nChunk.imports ?? []).map(key => options.manifest[key]).filter(chunk => chunk.name === i18nChunk.name)]
+			.map(chunk => this.stripScriptDir(chunk.file));
+		this.manifest = options.manifest;
 		this.logger = options.logger;
 		this.chunks = Object.values(options.manifest).filter(chunk => this.isScriptFile(chunk.file)).map(chunk => ({
 			fileName: this.stripScriptDir(chunk.file),
@@ -64,6 +71,32 @@ export class LocaleInliner {
 			const fileLogger = this.logger.prefixed(`${chunk.fileName} (${chunk.chunkName}): `);
 			chunk.modifications = collectModifications(chunk.sourceCode, chunk.fileName, fileLogger, this);
 		}
+	}
+
+	/**
+	 * 旗鯖fork: 訳を埋めたあと、i18n の実体（全部の訳が入る）をまだ読む塊だけに import を残した manifest に直す。
+	 * サーバーはこの一覧を見て、起動に要る JS を先に頼む。入口から実体に届くなら、毎回の起動に全部の訳が入ってしまうので誤りにする。
+	 */
+	async updateManifest(entry: string) {
+		const i18nKeys = new Set(Object.keys(this.manifest).filter(key => this.i18nFileNames.some(name => this.manifest[key].file === `${this.scriptsDir}/${name}`)));
+		const sources = new Map(this.chunks.map(chunk => [`${this.scriptsDir}/${chunk.fileName}`, chunk.sourceCode ?? '']));
+		for (const [key, chunk] of Object.entries(this.manifest)) {
+			if (chunk.imports == null || i18nKeys.has(key)) continue;
+			const source = sources.get(chunk.file) ?? '';
+			chunk.imports = chunk.imports.filter(id => !i18nKeys.has(id) || source.includes(`"./${this.stripScriptDir(this.manifest[id].file)}"`));
+		}
+
+		const from = new Map<string, string | null>([[entry, null]]);
+		for (const key of from.keys()) {
+			if (i18nKeys.has(key)) {
+				const route: string[] = [];
+				for (let at: string | null = key; at != null; at = from.get(at) ?? null) route.unshift(`${this.manifest[at].file} (${this.manifest[at].name})`);
+				this.logger.error(`The whole locale is loaded at startup: ${route.join(' -> ')}`);
+				break;
+			}
+			for (const id of this.manifest[key].imports ?? []) if (!from.has(id)) from.set(id, key);
+		}
+		await fs.writeFile(path.join(this.outputDir, 'manifest.json'), JSON.stringify(this.manifest, null, 2));
 	}
 
 	async saveAllLocales(locales: Record<string, Locale>) {
@@ -132,12 +165,16 @@ export type TextModification = {
 	begin: number;
 	end: number;
 	localizationKey: string[];
+	/** 旗鯖fork: 鍵を 1 つずつ足した所までの終わりの位置 */
+	keyEnds?: number[];
 	localizedOnly: true;
 } | {
 	type: 'parameterized-function';
 	begin: number;
 	end: number;
 	localizationKey: string[];
+	/** 旗鯖fork: 鍵を 1 つずつ足した所までの終わりの位置 */
+	keyEnds?: number[];
 	localizedOnly: true;
 } | {
 	type: 'locale-name';

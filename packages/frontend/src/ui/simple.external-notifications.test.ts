@@ -138,7 +138,7 @@ async function mountCollapsed(mode: Mode, shape: Button['shape'] = 'circle', leg
 			isDesktop: true, topNavActive: false, glassEffect: false, desktopGlassBg: false, announcementsHeight: 0, isFoldableWide: false,
 			sbFadeTop: false, sbFadeBottom: false, hasUnreadNotif: false, showUnreadNotifCount: false, unreadNotifCount: 0,
 			hasUnreadAnnouncements: false, hasUnreadChat: false, extNotifHasUnread: unread, hataAppForMenuIcon, footerIsDark: false,
-			onSbScroll: () => {}, studioButtonLabel: (item: Button) => item.label, sidebarItemActive: () => false, studioItemClick: () => {},
+			onSbScroll: () => {}, preloadMenuPage: () => {}, studioButtonLabel: (item: Button) => item.label, sidebarItemActive: () => false, studioItemClick: () => {},
 		}),
 	}));
 	app.config.globalProperties.$style = classes;

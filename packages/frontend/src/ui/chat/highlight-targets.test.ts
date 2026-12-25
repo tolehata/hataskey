@@ -164,6 +164,12 @@ describe('UI C の機能ハイライト', () => {
 		expect(resolveHighlight({ target: 'off', text: 'お知らせ' }, vi.fn())).toBeUndefined();
 		expect(featureOption('unknown' as never)).toBeUndefined();
 	});
+	it('ナビから消したグループは、保存済みの案内が指していても出さず、開きもしない', () => {
+		const go = vi.fn();
+		expect(featureOption('groups')).toBeUndefined();
+		expect(resolveHighlight({ target: 'groups', text: 'グループを作ろう' }, go)).toBeUndefined();
+		expect(go).not.toHaveBeenCalled();
+	});
 	it('Recap は対象者だけに表示し、空欄時は従来の翻訳を使う', () => {
 		const recap = resolveHighlight({ target: 'hatask.recap', text: '' }, vi.fn())!;
 		expect(recap.text).toBe('ふり返り');

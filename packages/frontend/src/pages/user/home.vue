@@ -1233,7 +1233,9 @@ html:is(.hataGlassUi, [data-hk3-ui]) .ftskorzw > .main > .profile > .main > :is(
 html[data-hk3-ui] .ftskorzw {
 	--MI-notes-canvas: transparent;
 	--MI-notes-surface: var(--hk3-glass-note, color-mix(in srgb, var(--MI_THEME-panel) 70%, transparent));
-	--MI-notes-backdrop-filter: var(--MI-blur, blur(20px)) saturate(1.3);
+	/* 旗鯖fork: 後ろ（Hk3Backdrop）はすでに 28px でぼかしてあるので、ノート 1 件ごとのぼかしは省いて彩度だけ残す。
+	   blur(0) は、ぼかしを切った設定（--MI-blur: none）でこれまでどおり全体が none になるように残す。 */
+	--MI-notes-backdrop-filter: var(--MI-blur, blur(0)) saturate(1.3);
 }
 html[data-hk3-ui] .ftskorzw > .main > .contents > ._gaps > .note {
 	background: var(--MI-notes-surface);

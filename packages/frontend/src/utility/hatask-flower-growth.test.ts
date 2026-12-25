@@ -93,7 +93,8 @@ describe('Hatask flower growth', () => {
 		const studioWidget = read('components/HataSideStudioFlowers.vue');
 		expect(boot).toContain('if ($i) startHataskFlowerGrowthTracker();');
 		expect(page).toContain('seedHataskFlowerGrowth(flower.value);');
-		expect(page).toContain("if (loadResults[3].status === 'fulfilled')");
+		// 読めなかったときも既定の花は映す。待つ間に届いた花だけは戻さない（動きは hatask-parallel-load.test.ts）
+		expect(page).toContain("markRegistryRead('flower', flowerRead);\n\tif (flower.value === flowerBeforeLoad) {");
 		expect(page).toContain('HATASK_FLOWER_GROWTH_EVENT');
 		expect(page).not.toContain('growthInterval = setInterval');
 		expect(page).not.toContain('onGrowthVisibility');
@@ -135,6 +136,34 @@ describe('Hatask flower growth', () => {
 		expect(page).toContain('renameFlower(');
 		expect(page).toContain(':value="flowerVisibility"');
 		expect(page).toContain('@change="changeFlowerVisibility"');
+	});
+
+	test('見えていない間は毎分の取得を休み、戻ったらすぐ取りに行く', async () => {
+		vi.resetModules();
+		const api = vi.mocked((await import('@/utility/misskey-api.js')).misskeyApi);
+		const { startHataskFlowerGrowthTracker } = await import('./hatask-flower-growth.js');
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let hidden = false;
+		Object.defineProperty(window.document, 'hidden', { configurable: true, get: () => hidden });
+		try {
+			api.mockReset();
+			api.mockRejectedValue(new Error('offline'));
+			startHataskFlowerGrowthTracker();
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(api).toHaveBeenCalledTimes(2);
+			hidden = true;
+			await vi.advanceTimersByTimeAsync(180_000);
+			expect(api).toHaveBeenCalledTimes(2);
+			hidden = false;
+			window.document.dispatchEvent(new Event('visibilitychange'));
+			await vi.advanceTimersByTimeAsync(0);
+			expect(api).toHaveBeenCalledTimes(3);
+		} finally {
+			Reflect.deleteProperty(window.document, 'hidden');
+			warn.mockRestore();
+			vi.useRealTimers();
+		}
 	});
 
 	test('ハタキュ専用の写真列を共通の花ストリームへ置き換える', () => {

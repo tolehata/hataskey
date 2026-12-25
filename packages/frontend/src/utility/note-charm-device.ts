@@ -39,8 +39,11 @@ function updateMobileDisplay(): void {
 
 /** All notes and settings share one listener; the last consumer removes it. */
 export function useNoteCharmMobileDisplay() {
-	updateMobileDisplay();
-	if (subscribers++ === 0) window.addEventListener('resize', updateMobileDisplay, { passive: true });
+	// 判定は最初の利用者のときだけ行う。そのあとは共有の resize が値を保つので、ノートごとに測り直さない
+	if (subscribers++ === 0) {
+		updateMobileDisplay();
+		window.addEventListener('resize', updateMobileDisplay, { passive: true });
+	}
 	onScopeDispose(() => {
 		if (--subscribers === 0) window.removeEventListener('resize', updateMobileDisplay);
 	});

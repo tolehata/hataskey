@@ -180,6 +180,9 @@ export function startHataskFlowerGrowthTracker(): void {
 	window.document.addEventListener('visibilitychange', syncAfterResume);
 	window.addEventListener('pageshow', syncAfterResume);
 	window.addEventListener('online', syncAfterResume);
-	window.setInterval(() => void flushGrowth(), SYNC_INTERVAL_MS);
+	// 成長はサーバーが実時間で計算しているので、見えていない間は取りに行かない。戻ったときに syncAfterResume が追いつく。
+	window.setInterval(() => {
+		if (!window.document.hidden) void flushGrowth();
+	}, SYNC_INTERVAL_MS);
 	void flushGrowth();
 }

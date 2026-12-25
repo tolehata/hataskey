@@ -12,7 +12,10 @@ const abortControllers = new WeakMap<HTMLElement, AbortController>();
 export const hotkeyDirective = {
 	mounted(el, binding) {
 		const isGlobal = (binding.modifiers.global === true);
-		const keyHandler = makeHotkey(binding.value);
+		// 旗鯖fork: 投稿ごとに付くので、キーの表は最初に押されたときに作る
+		const keymap = binding.value;
+		let hotkey: ReturnType<typeof makeHotkey> | null = null;
+		const keyHandler = (ev: KeyboardEvent) => (hotkey ??= makeHotkey(keymap))(ev);
 		const abortController = new AbortController();
 
 		if (isGlobal) {

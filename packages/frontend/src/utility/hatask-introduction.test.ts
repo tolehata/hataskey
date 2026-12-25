@@ -67,15 +67,20 @@ function statementMatching(statements: ts.NodeArray<ts.Statement>, pattern: RegE
 const mountBody = lifecycle('onMounted');
 const mountSettingsStatements = [
 	declaration('defaultSettings', mountBody.statements),
-	declaration('loadResults', mountBody.statements),
-	statementMatching(mountBody.statements, /^if \(loadResults\[5\]/u).getText(page),
+	declaration('settingsBeforeLoad', mountBody.statements),
+	declaration('earlyReads', mountBody.statements),
+	statementMatching(mountBody.statements, /^const \[moodsRead, /u).getText(page),
+	declaration('settingsRead', mountBody.statements),
+	statementMatching(mountBody.statements, /^while \(settings\.value !== settingsBeforeLoad/u).getText(page),
+	statementMatching(mountBody.statements, /^markRegistryRead\('settings', settingsRead\);$/u).getText(page),
+	statementMatching(mountBody.statements, /^acceptLoadedHataskSettings\(settingsRead\.value\);$/u).getText(page),
 	statementMatching(mountBody.statements, /^settings\.value = \{ \.\.\.defaultSettings,/u).getText(page),
 	statementMatching(mountBody.statements, /^hataskIntroductionReady = true;/u).getText(page),
 	statementMatching(mountBody.statements, /^showHataskIntroduction\(\);$/u).getText(page),
 ];
 
 function sourceFunctions(removeReadGuard = false): string {
-	return ['registryGet', 'registrySet', 'saveSettings', 'acceptLoadedHataskSettings', 'showHataskIntroduction', 'openHataskGuide', 'openPendingGuideReplay', 'startTutFromTheme', 'skipTutorial', 'reopenTutorial', 'cleanupHataskState'].map(name => {
+	return ['readRegistryValue', 'markRegistryRead', 'registrySet', 'saveSettings', 'acceptLoadedHataskSettings', 'showHataskIntroduction', 'openHataskGuide', 'openPendingGuideReplay', 'startTutFromTheme', 'skipTutorial', 'reopenTutorial', 'cleanupHataskState'].map(name => {
 		const node = functionNode(name);
 		if (!removeReadGuard || name !== 'showHataskIntroduction') return node.getText(page);
 		const guard = node.body.statements[0];
@@ -134,7 +139,7 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 	const showHataskTutorial = vi.fn(async (_options: GuideOptions): Promise<(() => void) | undefined> => guideStop);
 	const lookChosenRef = ref(options.lookChosen ?? true);
 	const nextTick = vi.fn((callback: () => unknown) => Promise.resolve(callback()));
-	const variables = ['SCOPE', 'loadedKeys', 'settings', 'hataskPageActive', 'hataskIntroductionReady', 'showTutorial', 'showTutTheme', 'tutStep', 'tutThemes', 'hataskGuideOpen', 'stopHataskGuide', 'pendingGuideReplay'].map(name => declaration(name)).join('\n');
+	const variables = ['SCOPE', 'loadedKeys', 'leftWhileLoading', 'settings', 'hataskPageActive', 'hataskIntroductionReady', 'showTutorial', 'showTutTheme', 'tutStep', 'tutThemes', 'hataskGuideOpen', 'stopHataskGuide', 'pendingGuideReplay'].map(name => declaration(name)).join('\n');
 	// Execute the actual relevant mount/activation statements, leaving unrelated clocks, flowers and network subscriptions outside this fixture.
 	const activation = [/^hataskPageActive = !props\.embedded \|\| props\.paneActive;/u, /^showHataskIntroduction\(\);$/u].map(pattern => statementMatching(lifecycle('onActivated').statements, pattern).getText(page)).join('\n');
 	const paneActivation = paneActiveWatcher().getText(page);
@@ -357,7 +362,7 @@ describe('Hataskの初回導入と設定読込', () => {
 		expect(writeSettings).not.toHaveBeenCalled();
 	});
 
-	test.each([null, []].map(settings => ({ settings })))('読込成功印がない値を拒否し、実registryGetから$settingsを受けても導入を出さない', async ({ settings }) => {
+	test.each([null, []].map(settings => ({ settings })))('読込成功印がない値を拒否し、実際の読み取りから$settingsを受けても導入を出さない', async ({ settings }) => {
 		const current = fixture({ settings });
 		expect(current.state.acceptLoadedHataskSettings({ theme: 'suri' })).toBe(false);
 		await current.state.loadFromMount();

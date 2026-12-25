@@ -54,12 +54,12 @@ function binding(node: ElementNode, name: string): string {
 	return prop.exp.content;
 }
 
-const backgroundCode = ts.transpileModule(['glassSky', 'timelineGlassBg', 'glassEffect', 'desktopGlassBg'].map(name => {
+const backgroundCode = ts.transpileModule(['glassSky', 'timelineGlassBg', 'timelineGlassCards', 'glassEffect', 'desktopGlassBg'].map(name => {
 	const declaration = setup.statements.find(statement => ts.isVariableStatement(statement)
 		&& statement.declarationList.declarations.some(item => ts.isIdentifier(item.name) && item.name.text === name));
 	if (!declaration) throw new Error(`Missing ${name} production binding`);
 	return declaration.getText(setup);
-}).join('\n') + '\nreturn { glassSky, timelineGlassBg, glassEffect, desktopGlassBg };', {
+}).join('\n') + '\nreturn { glassSky, timelineGlassBg, timelineGlassCards, glassEffect, desktopGlassBg };', {
 	compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 }).outputText;
 
@@ -253,6 +253,21 @@ test('Bambu shares one sky without needing a profile banner and restores the ban
 		await Vue.nextTick();
 		expect(host.querySelector('[data-bambu-sky]')).toBeNull();
 		expect(host.querySelector(`.${classes.desktopBanner} img`)).not.toBeNull();
+	}
+});
+
+test('タイムラインのカードの透け方は、ページやデッキを開いても変わらず、見えている間は背景と同じになる', async () => {
+	const { state, bindings } = mountBackground();
+	for (const [theme, bannerUrl, glass] of [['off', '/banner.webp', true], ['off', null, true], ['night', null, true], ['night', null, false], ['off', '/banner.webp', false]] as const) {
+		Object.assign(state, { theme, bannerUrl, glass, page: false, deck: false, app: '' });
+		await Vue.nextTick();
+		const shown = bindings.timelineGlassCards.value;
+		expect(shown).toBe(bindings.timelineGlassBg.value);
+		for (const covered of [{ page: true, app: '' }, { page: true, app: 'settings' }, { page: false, app: '', deck: true }]) {
+			Object.assign(state, covered);
+			await Vue.nextTick();
+			expect(bindings.timelineGlassCards.value).toBe(shown);
+		}
 	}
 });
 

@@ -15,7 +15,8 @@
 		/>
 	</TransitionGroup>
 </Teleport>
-<MkNotificationToastRing v-if="integrated && active" :target="context.surface.value?.outline.value ?? context.outline.value" :elapsed="active.elapsed" :duration="getToastDuration(active)" integrated :motion="motion"/>
+<!-- 旗鯖fork: UI が自分の輪を描いているとき（nativeRing）は作らない。ページが置き場を貸している間は、これまでどおりその枠に描く -->
+<MkNotificationToastRing v-if="integrated && active && (!context.nativeRing || context.surface.value)" :target="context.surface.value?.outline.value ?? context.outline.value" :elapsed="active.elapsed" :duration="getToastDuration(active)" integrated :motion="motion"/>
 </template>
 
 <script setup lang="ts">

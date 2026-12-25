@@ -152,6 +152,9 @@ export function replaceCurrentAccountData(accountData: Misskey.entities.MeDetail
 
 export function updateCurrentAccount(accountData: Partial<Misskey.entities.MeDetailed>) {
 	if (!$i) return;
+	// 旗鯖fork: 値が同じなら書かない。定期の未読確認のたびに、アカウント全体を JSON にして保存し直していた
+	const current = $i;
+	if (Object.entries(accountData).every(([key, value]) => Object.hasOwn(current, key) && Object.is(current[key], value))) return;
 	for (const [key, value] of Object.entries(accountData)) {
 		$i[key] = value;
 	}

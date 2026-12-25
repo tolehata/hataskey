@@ -19,6 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { inject, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef } from 'vue';
+import type { Component } from 'vue';
 import type { Router } from '@/router.js';
 import { prefer } from '@/preferences.js';
 import MkLoadingPage from '@/pages/_loading_.vue';
@@ -26,9 +27,17 @@ import { DI } from '@/di.js';
 import { randomId } from '@/utility/random-id.js';
 import { deepEqual } from '@/utility/deep-equal.js';
 
+type PageRoute = { name?: string; component: Component };
+
 const props = defineProps<{
 	router?: Router;
+	/** 旗鯖fork: UI が自分で描いているページ（無印の TL など）の代わりに置く部品。null なら route の部品を出す */
+	substitute?: (route: PageRoute) => Component | null;
 }>();
+
+function componentOf(route: PageRoute): Component {
+	return props.substitute?.(route) ?? route.component;
+}
 
 const _router = props.router ?? inject(DI.router);
 
@@ -78,7 +87,7 @@ if (prefer.s.animation && prefer.s.smoothTransitionAnimations) {
 }
 
 const current = router.current;
-const currentPageComponent = shallowRef('component' in current.route ? current.route.component : MkLoadingPage);
+const currentPageComponent = shallowRef('component' in current.route ? componentOf(current.route) : MkLoadingPage);
 const currentPageProps = ref(current.props);
 let currentRoutePath = current.route.path;
 const key = ref(router.getCurrentFullPath());
@@ -86,7 +95,7 @@ const key = ref(router.getCurrentFullPath());
 router.useListener('change', ({ resolved }) => {
 	if (resolved == null || 'redirect' in resolved.route) return;
 	if (resolved.route.path === currentRoutePath && deepEqual(resolved.props, currentPageProps.value)) return;
-	const component = resolved.route.component;
+	const component = componentOf(resolved.route);
 
 	function _() {
 		currentPageComponent.value = component;

@@ -110,6 +110,8 @@ const filesPaginator = markRaw(new Paginator('users/notes', {
 :global(html[data-hk3-ui]) .root {
 	--MI-notes-canvas: transparent;
 	--MI-notes-surface: var(--hk3-glass-note, color-mix(in srgb, var(--MI_THEME-panel) 70%, transparent));
-	--MI-notes-backdrop-filter: var(--MI-blur, blur(20px)) saturate(1.3);
+	/* 旗鯖fork: 後ろ（Hk3Backdrop）はすでに 28px でぼかしてあるので、ノート 1 件ごとのぼかしは省いて彩度だけ残す。
+	   blur(0) は、ぼかしを切った設定（--MI-blur: none）でこれまでどおり全体が none になるように残す。 */
+	--MI-notes-backdrop-filter: var(--MI-blur, blur(0)) saturate(1.3);
 }
 </style>

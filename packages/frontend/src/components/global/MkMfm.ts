@@ -6,7 +6,6 @@
 import { h } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'cherrypick-js';
-import temml from 'temml/dist/temml.mjs';
 import { host } from '@@/js/config.js';
 import type { VNode, SetupContext } from 'vue';
 import type { MkABehavior } from '@/components/global/MkA.vue';
@@ -23,6 +22,7 @@ import MkSparkle from '@/components/MkSparkle.vue';
 import MkA from '@/components/global/MkA.vue';
 import { prefer } from '@/preferences.js';
 import { notificationTextChildren } from '@/components/MkNotificationText.js';
+import { renderMath } from '@/utility/render-math.js';
 
 function safeParseFloat(str: unknown): number | null {
 	if (typeof str !== 'string' || str === '') return null;
@@ -455,15 +455,14 @@ export default function (props: MfmProps, { emit }: { emit: SetupContext<MfmEven
 			}
 
 			case 'mathInline': {
-				const ret = window.document.createElement('span');
-				temml.render(token.props.formula, ret, {});
-				return [h('span', { innerHTML: ret.innerHTML })];
+				// 旗鯖fork: 数式の描画（temml）は、数式を含むノートを初めて出すときに読む。それまでは式をそのまま出す
+				const math = renderMath(token.props.formula, false);
+				return [math == null ? h('span', token.props.formula) : h('span', { innerHTML: math })];
 			}
 
 			case 'mathBlock': {
-				const ret = window.document.createElement('div');
-				temml.render(token.props.formula, ret, { displayMode: true });
-				return [h('div', { innerHTML: ret.innerHTML })];
+				const math = renderMath(token.props.formula, true);
+				return [math == null ? h('div', token.props.formula) : h('div', { innerHTML: math })];
 			}
 
 			case 'search': {

@@ -1675,6 +1675,28 @@ describe('HataGoes common create', () => {
 			vi.unstubAllGlobals();
 		}
 	});
+	// 旗鯖fork: お知らせの間、進み具合は毎フレーム変わる。線だけが追い、外枠（とペイン）は描き直さない
+	test('the notice glow follows the elapsed time without re-rendering the shell', async () => {
+		const target = await mount('/hatagoes');
+		const outline = target.querySelector<HTMLElement>('[data-shell-case] > div')!;
+		Object.defineProperty(outline, 'offsetWidth', { configurable: true, value: 358 });
+		Object.defineProperty(outline, 'offsetHeight', { configurable: true, value: 50 });
+		const context = getNotificationPageContext()!;
+		context.enqueueStatus('保存しました');
+		window.dispatchEvent(new Event('resize'));
+		await settle();
+		const bloom = outline.querySelector<HTMLElement>('[class*=noticeBloom]')!;
+		expect(bloom.parentElement).toBe(outline);
+		expect(bloom.getAttribute('aria-hidden')).toBe('true');
+		expect(bloom.dataset.leaving).toBe('false');
+		const offset = () => String(bloom.querySelector('path')!.style.strokeDashoffset);
+		expect(offset()).toBe('100');
+		context.items.value[0].elapsed = 2500;
+		await settle();
+		expect(offset()).toBe('50');
+		const shell = readFileSync(resolve(process.cwd(), 'src/pages/hatagoes.vue'), 'utf8');
+		expect(shell.slice(0, shell.indexOf('<script'))).not.toContain('noticeProgress');
+	});
 	test('pauses a mobile notice only while a mouse is over its actual notification surface', async () => {
 		const target = await mount(hatagoesUrl('/hatady?tab=home'));
 		const context = getNotificationPageContext()!;
@@ -1963,6 +1985,22 @@ describe('HataGoes common create', () => {
 		header.querySelector<HTMLButtonElement>('[class*=lookRight] > button[title="作成"]')!.click();
 		await settle();
 		expect(window.document.body.querySelector('[role="dialog"][aria-label="作成"]')?.getAttribute('data-window')).toBe('true');
+	});
+
+	// 旗鯖fork: PC では見せない HatagoesNewHome を作らない（隠れたままタイムラインを読み続けるため）。スマホ幅になったら作り、広げても外さない
+	test('creates the mobile home only once the shell has been narrow', async () => {
+		const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280);
+		try {
+			const target = await mount('/hatagoes');
+			expect(target.querySelector('[data-hatagoes-home-scroll]')).not.toBeNull();
+			expect(target.querySelector('[data-new-home]')).toBeNull();
+			await resizeShell(target, 400);
+			expect(target.querySelector('[data-new-home]')?.getAttribute('data-new-home')).toBe('mobile');
+			await resizeShell(target, 1280);
+			expect(target.querySelector('[data-new-home]')).not.toBeNull();
+		} finally {
+			width.mockRestore();
+		}
 	});
 
 	// 段階①b：PC のホームは Hatask の小窓の「きょう」。スマホのホーム（HatagoesNewHome）は隠して読み込まない。

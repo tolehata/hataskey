@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- 旗鯖fork: メニュー群はこのスクロール領域に閉じ込め、下部の投稿/アカウントは
                  固定する。メニューが増えてもノート/アカウントがスクロールで隠れない。 -->
 			<div :class="[$style.sbScrollWrap, { [$style.fadeTop]: sbFadeTop, [$style.fadeBottom]: sbFadeBottom }]">
-				<div ref="sbScrollEl" data-hata-collapse-group :class="$style.sbScroll" @scroll="onSbScroll">
+				<div ref="sbScrollEl" data-hata-collapse-group :class="$style.sbScroll" @scroll="onSbScroll" @pointerdown="preloadMenuPage">
 					<!-- ナビ項目（prefer同期の並び順） -->
 					<div :class="[$style.sbNav, $style.hssRoot]" :data-hss-mode="sidebarFolded ? 'collapsed' : 'expanded'" :style="{ '--hss-normal-columns': String(studioProfile.expanded.columns) }">
 						<!-- HataSideStudio: 縮小表示は専用順序のボタンだけを必ず縦一列で描画する。
@@ -114,7 +114,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button v-tooltip.right="sidebarFolded ? copy.more : null" :class="$style.sbItem" @click="openMore($event)">
 							<i class="ti ti-dots" :class="$style.sbIcon"></i><span :class="$style.sbLabel">{{ copy.more }}</span>
 						</button>
-						<button v-tooltip.right="sidebarFolded ? copy.settings : null" :class="$style.sbItem" @click="goToSettings">
+						<button v-tooltip.right="sidebarFolded ? copy.settings : null" :class="$style.sbItem" data-preload-page="/settings" @click="goToSettings">
 							<i class="ti ti-settings" :class="$style.sbIcon"></i><span :class="$style.sbLabel">{{ copy.settings }}</span>
 						</button>
 						<button v-tooltip.right="sidebarFolded ? copy.realtime : null" :class="[$style.sbItem, { [$style.sbActive]: isRealtimeMode }]" @click="toggleRealtimeMode">
@@ -128,7 +128,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template v-if="$i && ($i.isAdmin || $i.isModerator)">
 						<div :class="$style.sbDivider"></div>
 						<div :class="$style.sbNav">
-							<button v-tooltip.right="sidebarFolded ? copy.controlPanel : null" :class="[$style.sbItem, { [$style.sbActive]: isAdminPage }]" @click="goToAdmin">
+							<button v-tooltip.right="sidebarFolded ? copy.controlPanel : null" :class="[$style.sbItem, { [$style.sbActive]: isAdminPage }]" data-preload-page="/admin" @click="goToAdmin">
 								<i class="ti ti-dashboard" :class="$style.sbIcon"></i><span :class="$style.sbLabel">{{ copy.controlPanel }}</span>
 							</button>
 						</div>
@@ -150,7 +150,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button v-tooltip="copy.standardView" :class="[$style.sbModeBtn, { [$style.sbModeActive]: !deckMode }]" @click="setDeckMode(false)">
 						<i class="ti ti-device-mobile"></i>
 					</button>
-					<button v-tooltip="copy.deckView" :class="[$style.sbModeBtn, { [$style.sbModeActive]: deckMode }]" @click="setDeckMode(true)">
+					<button v-tooltip="copy.deckView" :class="[$style.sbModeBtn, { [$style.sbModeActive]: deckMode }]" @pointerenter="preloadDeck" @pointerdown="preloadDeck" @click="setDeckMode(true)">
 						<i class="ti ti-layout-columns"></i>
 					</button>
 				</div>
@@ -174,7 +174,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<XAnnouncements/>
 			</div>
 			<!-- 旗鯖fork: 上部メニューモードのナビバー(横並びピル型/常時固定)。デッキ併用時はこの下にデッキツールバーが来る。 -->
-			<nav v-if="topNavActive" data-htk-weather-footer data-hata-collapse-group :class="[$style.topNav, { [$style.topNavSolid]: !glassEffect }]">
+			<nav v-if="topNavActive" data-htk-weather-footer data-hata-collapse-group :class="[$style.topNav, { [$style.topNavSolid]: !glassEffect }]" @pointerdown="preloadMenuPage">
 				<button v-tooltip="instance.name ?? copy.instance" :class="$style.topNavLogo" @click="playSimpleNavMotion($event, 'layout'); openInstanceMenuMobile($event)">
 					<img v-if="instance.iconUrl" :src="instance.iconUrl" :class="$style.topNavLogoImg"/>
 					<i v-else class="ti ti-server"></i>
@@ -185,7 +185,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :class="$style.topNavDivider"></div>
 				<div :class="$style.topNavScroll" @wheel.prevent="onTopNavWheel">
 					<template v-for="grp in sidebarGroups" :key="grp.key">
-						<button v-for="item in grp.items" :key="item.id" v-tooltip="simpleMenuDisplayLabel(item.id, item.label)" :class="[$style.topNavItem, { [$style.topNavItemActive]: sidebarItemActive(item.id) }]" @click="sidebarItemClick(item.id, $event)">
+						<button v-for="item in grp.items" :key="item.id" v-tooltip="simpleMenuDisplayLabel(item.id, item.label)" :class="[$style.topNavItem, { [$style.topNavItemActive]: sidebarItemActive(item.id) }]" :data-preload-menu="item.id" @click="sidebarItemClick(item.id, $event)">
 							<HataAppNavIcon v-if="hataAppForMenuIcon(item.id, item.icon)" :app="hataAppForMenuIcon(item.id, item.icon)!" :size="20" :monochrome="footerIsDark"/><i v-else :class="item.icon"></i><HataAppWordmark v-if="hataAppForMenuLabel(item.id, simpleMenuDisplayLabel(item.id, item.label), item.icon)" :app="hataAppForMenuLabel(item.id, simpleMenuDisplayLabel(item.id, item.label), item.icon)!" :onDark="footerIsDark" :inheritColor="sidebarItemActive(item.id)"/><span v-else>{{ simpleMenuDisplayLabel(item.id, item.label) }}</span>
 							<span v-if="item.id==='notifications' && hasUnreadNotif" :class="$style.topNavDot"></span>
 							<span v-if="item.id==='announcements' && hasUnreadAnnouncements" :class="$style.topNavDot"></span>
@@ -195,36 +195,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 					<!-- 旗鯖fork: かつて「もっと」の右にリロードボタンをハードコード表示していたが、
                      sidebar 項目化したため上の v-for に統合済み(reload を非表示にしてれば出ない)。 -->
-					<button v-if="$i && ($i.isAdmin || $i.isModerator)" v-tooltip="copy.controlPanel" :class="[$style.topNavItem, { [$style.topNavItemActive]: isAdminPage }]" @click="playSimpleNavMotion($event, 'admin'); goToAdmin()"><i class="ti ti-dashboard"></i><span>{{ copy.adminShort }}</span></button>
+					<button v-if="$i && ($i.isAdmin || $i.isModerator)" v-tooltip="copy.controlPanel" :class="[$style.topNavItem, { [$style.topNavItemActive]: isAdminPage }]" data-preload-page="/admin" @click="playSimpleNavMotion($event, 'admin'); goToAdmin()"><i class="ti ti-dashboard"></i><span>{{ copy.adminShort }}</span></button>
 				</div>
 				<div :class="$style.topNavDivider"></div>
 				<button v-if="deckActive" v-tooltip="copy.deckSettings" :class="$style.topNavItem" @click="playSimpleNavMotion($event, 'deck'); globalEvents.emit('toggleDeckToolbar')"><i class="ti ti-layout-board"></i><span>{{ copy.deckShort }}</span></button>
-				<button v-tooltip="copy.settings" :class="$style.topNavItem" @click="playSimpleNavMotion($event, 'settings'); goToSettings()"><i class="ti ti-settings"></i><span>{{ copy.settings }}</span></button>
+				<button v-tooltip="copy.settings" :class="$style.topNavItem" data-preload-page="/settings" @click="playSimpleNavMotion($event, 'settings'); goToSettings()"><i class="ti ti-settings"></i><span>{{ copy.settings }}</span></button>
 				<button v-tooltip="composeLabel" :aria-label="composeLabel" :class="$style.topNavPost" data-cy-open-post-form @click="playSimpleNavMotion($event, 'post'); onPostClick()"><i :class="composeIcon"></i><span>{{ composeLabel }}</span></button>
 				<button :class="$style.topNavAvatar" @click="openAccountMenu"><MkAvatar v-if="$i" :user="$i" :class="$style.topNavAvatarImg"/></button>
 			</nav>
 			<!-- Top pill navbar (timeline tabs) - scroll reactive -->
 			<div
 				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible || connectionBarLingering" ref="topBarEl" data-hata-collapse-group
-				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !navbarNotificationShowing && !navbarNotificationShrinking && !connectionBarLingering"
+				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="topBarHidden"
 				:data-notification-only="mobileNotificationOnly && !punchVisible"
 				:class="[$style.topBar, footerIsDark ? $style.topBarDark : $style.topBarLight]"
 			>
 				<div ref="topNavStackEl" :class="$style.topNavStack" :data-navbar-notice="navbarNotificationKind" :data-notification-sizing="navbarNotificationSizing" :data-pull-active="pullRefresh.active.value" :data-pull-phase="pullRefresh.state.value.phase" :data-pull-motion="newNotesMotionEnabled" :style="[navbarNotificationWidthStyle, pullRefresh.style.value, navbarPullFrameStyle]">
-					<div ref="notificationOutlineEl" :class="$style.topPillFrame" :aria-busy="nativeNavbarVisible && apiBusy">
+					<div ref="notificationOutlineEl" :class="$style.topPillFrame">
 						<div v-if="navbarNotificationShowing" ref="notificationBloomEl" :class="$style.notificationBloom" :data-leaving="navbarNotificationLeaving" aria-hidden="true">
 							<HataNavbarNotificationRing :target="notificationBloomEl" :source="navbarNotificationRingSource" :motion="newNotesMotionEnabled"/>
 						</div>
 						<MkConnectionOutline v-if="connectionNavbarOwned" :target="notificationOutlineEl" :radius="24" :suspended="navbarNotificationShowing"/>
-						<MkNavbarLoadingRing v-if="nativeNavbarVisible" :target="notificationOutlineEl" :active="apiBusy" :motion="newNotesMotionEnabled" @visibleChange="navbarLoadingVisible = $event"/>
-						<div ref="navbarPullPillEl" :class="$style.topPill" :data-connection="connectionStripOpen" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent">
+						<HataNavbarBusyRing v-if="nativeNavbarVisible" :target="notificationOutlineEl" :motion="newNotesMotionEnabled" @visibleChange="navbarLoadingVisible = $event"/>
+						<div ref="navbarPullPillEl" :class="$style.topPill" :data-connection="connectionStripOpen" :data-notification="navbarNotificationShowing" :data-new-notes="navbarNewNotesShown">
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
 								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav" :data-concrnt-row="concrntRowShown">
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
-											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" data-top-tab="highlights" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playNavbarIconMotion($event, 'highlights', highlightsOpen); toggleHighlights()">
+											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" data-top-tab="highlights" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @pointerdown="prepareHighlights()" @click="playNavbarIconMotion($event, 'highlights', highlightsOpen); toggleHighlights()">
 												<i :class="item.icon" aria-hidden="true"></i>
 												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="highlightsOpen" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ item.label }}</span></span></Transition>
 											</button>
@@ -286,15 +286,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
 								<MkConnectionStrip v-if="connectionNavbarOwned" ref="connectionStripEl" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
-								<div :class="$style.newNotesViewport" :data-active="!!navbarNewNotes" :aria-hidden="!navbarNewNotes" :inert="!navbarNewNotes">
-									<div :class="$style.newNotesContent">
-										<button class="_button" :class="$style.newNotesButton" type="button" :disabled="!navbarNewNotes" :aria-label="navbarNewNotesLabel" @click="showNavbarNewNotes">
-											<span ref="newNotesFlashEl" :class="$style.newNotesFlash" aria-hidden="true"></span>
-											<span ref="newNotesContentEl" :class="$style.newNotesVisual"><MkTimelineNewNotesContent :avatars="navbarNewNotesContent?.avatars ?? []" :count="navbarNewNotesContent?.count" :text="navbarNewNotesContent?.text" :author="navbarNewNotesContent?.author" :emojiUrls="navbarNewNotesContent?.emojiUrls" :icon="navbarNewNotesContent?.icon" :motion="newNotesMotionEnabled" :compact="!isDesktop"/></span>
-											<span :class="$style.newNotesStatus" role="status" aria-atomic="true">{{ navbarNewNotes ? navbarNewNotesLabel : '' }}</span>
-										</button>
-									</div>
-								</div>
+								<HataNavbarNewNotes ref="navbarNewNotesEl" :source="navbarNewNotesSource" :motion="newNotesMotionEnabled" :compact="!isDesktop" @show="showNavbarNewNotes"/>
 							</div>
 							<div :class="$style.navbarPullPrompt" role="status" aria-atomic="true">
 								<i class="ti ti-refresh" :class="$style.navbarPullSymbol" aria-hidden="true"></i>
@@ -337,7 +329,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<!-- 旗鯖fork: タブを替えたら、前の TL と次の TL を並べて一緒に横へ滑らせる（hata-timeline-switch-motion.ts）。列からはみ出た分は、この枠が隠す -->
 					<div :class="$style.timelineStage">
 					<Transition :css="false" @beforeLeave="prepareTimelineLeave" @leave="timelineSwitchMotion.onLeave" @enter="timelineSwitchMotion.onEnter">
-						<div :key="tab + String(withRenotes) + String(withSensitive) + String(onlyFiles)" data-hata-collapse-items :data-hatady-bar="hatadyBarShown ? 'on' : undefined" :class="[$style.timelineContainer, { [$style.timelineContainerWithFixedForm]: showFixedPostForm && !isExternalTab && !isHatadyTab && !highlightsOpen, [$style.timelineContainerConcrntHidden]: isConcrntTab }]" :style="{ '--timeline-slide-direction': timelineSlideDirection }" :data-timeline-motion="newNotesMotionEnabled" :data-glass-bg="timelineGlassBg ? 'on' : undefined" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+						<div :key="tab + String(withRenotes) + String(withSensitive) + String(onlyFiles)" data-hata-collapse-items :data-hatady-bar="hatadyBarShown ? 'on' : undefined" :class="[$style.timelineContainer, { [$style.timelineContainerWithFixedForm]: showFixedPostForm && !isExternalTab && !isHatadyTab && !highlightsOpen, [$style.timelineContainerConcrntHidden]: isConcrntTab }]" :style="{ '--timeline-slide-direction': timelineSlideDirection }" :data-timeline-motion="newNotesMotionEnabled" :data-glass-bg="timelineGlassCards ? 'on' : undefined" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 							<div v-show="!highlightsOpen" ref="highlightNativeView" :inert="highlightViewTarget != null" data-highlight-native-view>
 								<div v-if="highlightHistory || highlightLoading || highlightError" ref="highlightNavigationBar" tabindex="-1" data-highlight-navigation-controls :class="$style.highlightNavigation" :data-motion="newNotesMotionEnabled">
 									<span role="status" aria-live="polite">{{ highlightError || (highlightLoading || highlightTravel === 'moving' ? i18n.ts._hata._highlights.travelling : '') }}</span>
@@ -345,20 +337,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<button type="button" class="_button" @click="returnToLatest"><i class="ti ti-arrow-up" aria-hidden="true"></i> {{ i18n.ts._hata._highlights.latest }}</button>
 								</div>
 							<KeepAlive>
-								<MkStreamingNotesTimeline v-if="tab === 'mixed'" key="mixed" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:mixed" src="global" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="punchBusy || highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'social'" key="social" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:social" src="social" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'following'" key="following" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:following" src="home" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-if="tab === 'mixed'" key="mixed" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:mixed" src="global" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="punchBusy || highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'social'" key="social" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:social" src="social" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'following'" key="following" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:following" src="home" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
 								<!-- 旗鯖fork: トレンドタイムライン (TTL) -->
-								<MkTrendingTimeline v-else-if="tab === 'trending'" key="trending" newNotesNavbarKey="main:trending" :glassBg="timelineGlassBg"/>
+								<MkTrendingTimeline v-else-if="tab === 'trending'" key="trending" newNotesNavbarKey="main:trending" :glassBg="timelineGlassCards"/>
 								<MkHatadyTimeline v-else-if="tab === 'hatady'" ref="hatadyTimeline" key="hatady" variant="ui" :filter="hatadyFilter" :active="!isPageView && !deckActive && isHatadyTab" newNotesNavbarKey="main:hatady"/>
-								<MkExternalTimeline v-else-if="tab === 'ohtl' && externalHost && externalToken" key="ohtl" newNotesNavbarKey="main:ohtl" src="ohtl" :host="externalHost" :token="externalToken" :sound="true" :simpleUi="true" :hataskeyUi="true" :glassBg="timelineGlassBg"/>
-								<MkExternalTimeline v-else-if="tab === 'oltl' && externalHost && externalToken" key="oltl" newNotesNavbarKey="main:oltl" src="oltl" :host="externalHost" :token="externalToken" :sound="true" :simpleUi="true" :hataskeyUi="true" :glassBg="timelineGlassBg"/>
+								<MkExternalTimeline v-else-if="tab === 'ohtl' && externalHost && externalToken" key="ohtl" newNotesNavbarKey="main:ohtl" src="ohtl" :host="externalHost" :token="externalToken" :sound="true" :simpleUi="true" :hataskeyUi="true" :glassBg="timelineGlassCards"/>
+								<MkExternalTimeline v-else-if="tab === 'oltl' && externalHost && externalToken" key="oltl" newNotesNavbarKey="main:oltl" src="oltl" :host="externalHost" :token="externalToken" :sound="true" :simpleUi="true" :hataskeyUi="true" :glassBg="timelineGlassCards"/>
 							</KeepAlive>
 							</div>
 							<div v-if="highlightsMounted && highlightSource" v-show="highlightsOpen" ref="highlightsView" tabindex="-1" :inert="highlightViewTarget != null" :aria-busy="highlightLoading" @vue:mounted="onHighlightsMounted">
 								<div v-if="highlightError || highlightLoading" :class="$style.highlightError" role="status">{{ highlightError || i18n.ts._hata._highlights.travelling }}</div>
-								<MkTimelineHighlights :src="highlightSource" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" :scrollInset="getHighlightScrollInset" :scrollInsetTarget="topNavStackEl" :active="highlightsOpen && !isPageView && !deckActive" @navigate="navigateHighlight" @invalidate="invalidateHighlightRequest"/>
+								<MkTimelineHighlights :src="highlightSource" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :scrollInset="getHighlightScrollInset" :scrollInsetTarget="topNavStackEl" :active="highlightsOpen && !isPageView && !deckActive" @navigate="navigateHighlight" @invalidate="invalidateHighlightRequest"/>
 							</div>
 						</div>
 					</Transition>
@@ -369,7 +361,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<Transition :css="false" @leave="timelineSwitchMotion.onLeave" @enter="timelineSwitchMotion.onEnter">
 					<div v-if="concrntMounted" v-show="isConcrntTab" :class="[$style.timelineContainer, { [$style.timelineContainerConcrntRow]: concrntRowShown }]" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 						<ConcrntExplore v-if="concrntRowShown && concrntPanel === 'explore'" :key="concrntExploreKey" :initialTarget="concrntExploreOpening?.target" :initialFilters="concrntExploreOpening?.filters" :filterLabels="concrntExploreOpening?.labels" @close="concrntPanel = null" @openCommunity="openConcrntCommunity" @editLists="openConcrntListEditor"/>
-						<ConcrntTimeline v-show="concrntPanel !== 'explore'" ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive && concrntPanel !== 'explore'" :communityUri="concrntCommunity?.uri" :communityHit="concrntCommunity?.hit" @communitySearch="searchInConcrntCommunity" @editLists="openConcrntListEditor"/>
+						<ConcrntTimeline v-show="concrntPanel !== 'explore'" ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassCards" :active="isConcrntTab && !isPageView && !deckActive && concrntPanel !== 'explore'" :communityUri="concrntCommunity?.uri" :communityHit="concrntCommunity?.hit" @communitySearch="searchInConcrntCommunity" @editLists="openConcrntListEditor"/>
 					</div>
 					</Transition>
 					</div>
@@ -381,35 +373,35 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<HatasabaDeck :class="$style.deckAreaInner"/>
 				</div>
-				<div v-show="isPageView" data-hata-collapse-part :class="[$style.pageContainer, { [$style.collectionPageContainer]: isCollectionTimelinePage }]"><RouterView/></div>
+				<div v-show="isPageView" data-hata-collapse-part :class="[$style.pageContainer, { [$style.collectionPageContainer]: isCollectionTimelinePage }]"><RouterView :substitute="homeRouteSubstitute"/></div>
 			</div>
 
 			<div v-if="navbarSearchOpen" :class="$style.navbarSearchScrim" data-navbar-search-scrim @pointerdown.stop.prevent @click.stop.prevent="closeNavbarSearch()" @touchmove.prevent @wheel.prevent></div>
 			<!-- 通常TL: ナビバー（モバイルのみ） -->
-			<div v-show="!isDesktop && !isHataskPage && !isHataGoesPage && !isExternalTab && !isChannelDetailPage && (!isPageView || bottomNavHasPage)" data-htk-weather-footer data-hata-collapse-group :data-search-open="navbarSearchOpen" :data-search-motion="newNotesMotionEnabled" :style="{ '--navbar-search-keyboard-inset': `${navbarSearchOpen ? navbarSearchKeyboardInset : 0}px` }" :class="[$style.bottomBar, $style.bottomSearchBar, footerIsDark ? $style.bottomBarDark : $style.bottomBarLight, { [$style.bottomBarHidden]: !navbarSearchOpen && (!showBottomBar || widgetsShowing) }]">
+			<div v-show="!isDesktop && !isHataskPage && !isHataGoesPage && !isExternalTab && !isChannelDetailPage && (!isPageView || bottomNavHasPage)" data-htk-weather-footer data-hata-collapse-group :data-search-open="navbarSearchOpen" :data-search-motion="newNotesMotionEnabled" :style="{ '--navbar-search-keyboard-inset': `${navbarSearchOpen ? navbarSearchKeyboardInset : 0}px` }" :class="[$style.bottomBar, $style.bottomSearchBar, footerIsDark ? $style.bottomBarDark : $style.bottomBarLight, { [$style.bottomBarHidden]: bottomBarHidden }]">
 				<!-- ナビの部屋（≡・仕切り・設定で選ぶボタン）。投稿の丸がある間は、右端を丸に合わせてえぐる。影は祖先の filter にせず、兄弟の SVG で描く（すりガラスのぼかしを止めないため） -->
 				<div :class="$style.navDock" :data-dock-bite="navbarDockBite">
 					<svg v-if="navbarDockPath" :class="$style.navDockShadow" aria-hidden="true"><path :d="navbarDockPath"/></svg>
 					<div ref="navbarSearchShell" :class="[$style.navPill, $style.searchPill]" :style="navbarDockPath ? { clipPath: `path('${navbarDockPath}')` } : undefined" :data-search-open="navbarSearchOpen" :role="navbarSearchOpen ? 'dialog' : undefined" :aria-modal="navbarSearchOpen ? true : undefined" :aria-label="navbarSearchOpen ? i18n.ts.search : undefined" @keydown="onNavbarSearchKeydown">
 						<svg v-if="navbarDockPath" :class="$style.navDockEdge" aria-hidden="true"><path :d="navbarDockPath"/></svg>
 						<div :class="$style.navbarSearchBody" :style="{ height: `${navbarSearchOpen ? Math.min(navbarSearchHeight, navbarSearchMaxHeight) : 0}px` }" :inert="!navbarSearchOpen" :aria-hidden="!navbarSearchOpen">
-							<MkMobileNavbarSearch ref="navbarSearchContent" :active="navbarSearchOpen" :maxHeight="navbarSearchMaxHeight" :motion="newNotesMotionEnabled" @height="updateNavbarSearchHeight" @close="closeNavbarSearch()"/>
+							<MkMobileNavbarSearch v-if="navbarSearchMounted" ref="navbarSearchContent" :active="navbarSearchOpen" :maxHeight="navbarSearchMaxHeight" :motion="newNotesMotionEnabled" @height="updateNavbarSearchHeight" @close="closeNavbarSearch()"/>
 						</div>
 						<div :class="$style.bottomNavRow">
 							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :inert="navbarSearchOpen" :aria-label="i18n.ts.menu" @click="playNavbarIconMotion($event, 'layout', null); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
 							<span v-if="visibleBottomNav.length > 0" :class="$style.navDivider" aria-hidden="true"></span>
 							<template v-for="item in visibleBottomNav" :key="item.id">
-								<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" data-bottom-nav="search" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
+								<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" data-bottom-nav="search" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @pointerdown="prepareNavbarSearch()" @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
 								<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" data-bottom-nav="home" :aria-label="i18n.ts.home" @click="playNavbarIconMotion($event, 'home', isHomeTL); goHome()"><i class="ti ti-home"></i></button>
-								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" data-bottom-nav="notifications" :aria-label="i18n.ts.notifications" @click="playNavbarIconMotion($event, 'notifications', isNotifPage); goToNotifications()">
+								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" data-bottom-nav="notifications" :aria-label="i18n.ts.notifications" @pointerdown="preloadPage('/my/notifications')" @click="playNavbarIconMotion($event, 'notifications', isNotifPage); goToNotifications()">
 									<i class="ti ti-bell"></i>
 									<template v-if="hasUnreadNotif">
 										<span v-if="showUnreadNotifCount && unreadNotifCount > 0" :class="$style.badgeCount">{{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}</span>
 										<span v-else :class="$style.badge"></span>
 									</template>
 								</button>
-								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" data-bottom-nav="hatagoes" @click="playNavbarIconMotion($event, 'hatagoes', isHataGoesPage && !isHataFeedPage); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
-								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" data-bottom-nav="hatafeed" @click="playNavbarIconMotion($event, 'hatafeed', isHataFeedPage); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
+								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" data-bottom-nav="hatagoes" @pointerdown="preloadPage('/hatagoes')" @click="playNavbarIconMotion($event, 'hatagoes', isHataGoesPage && !isHataFeedPage); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
+								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" data-bottom-nav="hatafeed" @pointerdown="preloadPage('/hatafeed')" @click="playNavbarIconMotion($event, 'hatafeed', isHataFeedPage); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
 								<button v-else-if="item.id==='widgets'" :disabled="navbarSearchOpen" :class="$style.navBtn" @click="playNavbarIconMotion($event, 'widgets', null); widgetsShowing = true"><i class="ti ti-apps"></i></button>
 							</template>
 							<!-- 旗鯖fork: 選んだボタンの下の丸は 1 つだけにし、ボタンを替えたら前のボタンから滑らせる（use-hata-nav-indicator.ts） -->
@@ -421,7 +413,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<!-- 外部TL: 投稿 & 通知ボタン（モバイルのみ） -->
-			<div v-show="!isDesktop && isExternalTab && !isPageView" data-htk-weather-footer data-hata-collapse-group :class="[$style.bottomBar, footerIsDark ? $style.bottomBarDark : $style.bottomBarLight, { [$style.bottomBarHidden]: !showBottomBar }]">
+			<div v-show="!isDesktop && isExternalTab && !isPageView" data-htk-weather-footer data-hata-collapse-group :class="[$style.bottomBar, footerIsDark ? $style.bottomBarDark : $style.bottomBarLight, { [$style.bottomBarHidden]: externalBarHidden }]">
 				<!-- 通常 TL と同じ形：≡・仕切り・外部通知のナビの部屋に、ノートを書く丸をかみ合わせる -->
 				<div :class="$style.navDock" data-dock-bite="true">
 					<svg v-if="externalDockPath" :class="$style.navDockShadow" aria-hidden="true"><path :d="externalDockPath"/></svg>
@@ -431,7 +423,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :aria-label="i18n.ts.menu" @click="playNavbarIconMotion($event, 'layout', null); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
 							<span v-if="isExternalLinked" :class="$style.navDivider" aria-hidden="true"></span>
 							<!-- 旗鯖fork: 外部通知ボタン (連携ON時のみ)。新着がある場合は青ドット表示。押下で専用ページへ遷移しバッジ強制解除。 -->
-							<button v-if="isExternalLinked" :class="$style.navBtn" :aria-label="i18n.ts.notifications" @click="playNavbarIconMotion($event, 'externalNotifications', false); goToExternalNotifications()">
+							<button v-if="isExternalLinked" :class="$style.navBtn" :aria-label="i18n.ts.notifications" @pointerdown="preloadPage('/my/external-notifications')" @click="playNavbarIconMotion($event, 'externalNotifications', false); goToExternalNotifications()">
 								<i class="ti ti-bell"></i>
 								<span v-if="extNotifHasUnread" :class="$style.extDot"></span>
 							</button>
@@ -466,7 +458,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button :class="$style.sbLogoAction" @click="openTlOptions"><i class="ti ti-adjustments"></i></button>
 					</div>
 					<!-- 旗鯖fork: メニュー群をスクロール領域に、下部の投稿/アカウントを固定 -->
-					<div :class="$style.sbScroll">
+					<div :class="$style.sbScroll" @pointerdown="preloadMenuPage">
 						<!-- モバイルもHataSideStudioの拡大プロファイルを正本として描画する。 -->
 						<div :class="[$style.sbNav, $style.hssRoot, $style.hssMobileRoot]" data-hss-mode="expanded" :style="{ '--hss-normal-columns': String(studioProfile.expanded.columns) }">
 							<template v-for="node in studioExpandedNodes" :key="node.id">
@@ -494,7 +486,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<button data-hatasaba-mobile-more type="button" :class="$style.sbItem" @click="openMore($event, true)">
 								<i class="ti ti-dots" :class="$style.sbIcon"></i><span :class="$style.sbLabel">{{ copy.more }}</span>
 							</button>
-							<button :class="$style.sbItem" @click="goToSettings(); simpleDrawerShowing = false">
+							<button :class="$style.sbItem" data-preload-page="/settings" @click="goToSettings(); simpleDrawerShowing = false">
 								<i class="ti ti-settings" :class="$style.sbIcon"></i><span :class="$style.sbLabel">{{ copy.settings }}</span>
 							</button>
 							<button :class="[$style.sbItem, { [$style.sbActive]: isRealtimeMode }]" @click="toggleRealtimeMode">
@@ -506,7 +498,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template v-if="$i && ($i.isAdmin || $i.isModerator)">
 							<div :class="$style.sbDivider"></div>
 							<div :class="$style.sbNav">
-								<button :class="[$style.sbItem, { [$style.sbActive]: isAdminPage }]" @click="goToAdmin(); simpleDrawerShowing = false">
+								<button :class="[$style.sbItem, { [$style.sbActive]: isAdminPage }]" data-preload-page="/admin" @click="goToAdmin(); simpleDrawerShowing = false">
 									<i class="ti ti-dashboard" :class="$style.sbIcon"></i><span :class="$style.sbLabel">{{ copy.controlPanel }}</span>
 								</button>
 							</div>
@@ -553,16 +545,17 @@ import { noteCharmDeckActiveKey, useNoteCharmAvailability } from '@/composables/
 import { CHARM_RAIL_WIDTH } from '@/utility/note-charm-physics.js';
 import { isNoteCharmLanePath } from '@/utility/note-charm-lane-routes.js';
 import { instanceName, isSafeMode } from '@@/js/config.js';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import HataBambuSky from '@/components/HataBambuSky.vue';
 import { activeBambuSky } from '@/theme/bambu-theme.js';
+import HomeRouteStub from './_common_/home-route-stub.vue'; // 旗鯖fork
 import XCommon from './_common_/common.vue';
-import MkTimelineNewNotesContent from '@/components/MkTimelineNewNotesContent.vue';
-import MkNavbarLoadingRing from '@/components/MkNavbarLoadingRing.vue';
+import HataNavbarNewNotes from '@/components/HataNavbarNewNotes.vue';
+import HataNavbarBusyRing from '@/components/HataNavbarBusyRing.vue';
 import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
 import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
 import MkConnectionCard from '@/components/MkConnectionCard.vue';
 import { connectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost, useConnectionInset, useConnectionMotion } from '@/utility/connection-status.js';
-import { pendingApiRequestsCount } from '@/utility/misskey-api.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
 import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast.js';
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
@@ -578,7 +571,7 @@ import type { ConcrntCtlPanel } from '@/utility/concrnt/types.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { useHataskeyNavbarNotices } from '@/composables/use-hataskey-navbar-notices.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
-import MkMobileNavbarSearch from '@/components/MkMobileNavbarSearch.vue';
+import type MkMobileNavbarSearchComponent from '@/components/MkMobileNavbarSearch.vue';
 import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
 import { mobileMascotRestore } from '@/utility/mascot-restore.js';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
@@ -588,7 +581,6 @@ import type { TimelineCollectionKind } from '@/utility/hatasaba-navigation.js';
 import type { HataSideButton, HataSideGroup, HataSideWidget, HataSideWidgetKind } from '@/utility/hata-side-studio.js';
 import { globalEvents } from '@/events.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
-import MkTimelineHighlights from '@/components/MkTimelineHighlights.vue';
 import { resolveHighlightSource, resolveHighlightTab } from '@/utility/timeline-highlight-tabs.js';
 import { createTimelineHighlightTabMotion } from '@/utility/timeline-highlight-tab-motion.js';
 import { createTimelineHighlightNavigation } from '@/utility/timeline-highlight-navigation.js';
@@ -601,15 +593,11 @@ import HataAppNavIcon from '@/components/HataAppNavIcon.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { hataAppForMenuIcon, hataAppForMenuLabel } from '@/utility/hata-app-brand.js';
 import { navbarItemDef } from '@/navbar.js';
-import MkExternalTimeline from '@/components/MkExternalTimeline.vue';
-import HataSideStudioEarthquake from '@/components/HataSideStudioEarthquake.vue';
-import HataSideStudioFlowers from '@/components/HataSideStudioFlowers.vue';
 import { getHataSideWidgetDisplayLabel, HATA_SIDE_WIDGET_REGISTRY } from '@/utility/hata-side-studio-widgets.js';
 import { useFoldableScrollAnchor, useFoldableWide } from '@/utility/hata-foldable.js';
 // 旗鯖fork: トレンドタイムライン (TTL)
 import MkTrendingTimeline from '@/components/MkTrendingTimeline.vue';
-import MkHatadyTimeline from '@/components/MkHatadyTimeline.vue';
-import HatadyTimelineFilterBar from '@/components/hatady/HatadyTimelineFilterBar.vue';
+import type MkHatadyTimelineComponent from '@/components/MkHatadyTimeline.vue';
 import { createHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
 import { openHatadyRecord } from '@/utility/hatady-record-launcher.js';
 import { acceptNotificationUnreadState } from '@/utility/notification-unread-state.js';
@@ -636,6 +624,9 @@ import { playHataNavbarIconMotion } from '@/utility/hata-navbar-icon-motion.js';
 import { useHataNavIndicator } from '@/composables/use-hata-nav-indicator.js';
 import { createHataTimelineSwitchMotion } from '@/utility/hata-timeline-switch-motion.js';
 import { createHataTimelineCollapseEffect } from '@/utility/hata-timeline-collapse-effect.js';
+import { createTimelineReadingPlace } from '@/utility/timeline-reading-place.js';
+import { preloadPage, schedulePagePreload } from '@/utility/page-preload.js';
+import { runWhenIdle } from '@/utility/run-when-idle.js';
 import { getAccountMenu, updateCurrentAccount } from '@/accounts.js';
 import { instance } from '@/instance.js';
 import { store } from '@/store.js';
@@ -653,7 +644,23 @@ import {
 
 const XWidgets = defineAsyncComponent(() => import('./_common_/widgets.vue'));
 const XAnnouncements = defineAsyncComponent(() => import('./_common_/announcements.vue'));
-const HatasabaDeck = defineAsyncComponent(() => import('./_common_/hatasaba-deck.vue'));
+const loadDeck = () => import('./_common_/hatasaba-deck.vue');
+const HatasabaDeck = defineAsyncComponent(loadDeck);
+// 旗鯖fork: 起動してすぐには使わない部品は、分けて読む。読む関数を先に呼んでおけば、使うときには待たない（warmUp）
+const loadNavbarSearch = () => import('@/components/MkMobileNavbarSearch.vue');
+const MkMobileNavbarSearch = defineAsyncComponent(loadNavbarSearch);
+const loadTimelineHighlights = () => import('@/components/MkTimelineHighlights.vue');
+const MkTimelineHighlights = defineAsyncComponent(loadTimelineHighlights);
+const loadExternalTimeline = () => import('@/components/MkExternalTimeline.vue');
+const MkExternalTimeline = defineAsyncComponent(loadExternalTimeline);
+const loadHatadyTimeline = () => import('@/components/MkHatadyTimeline.vue');
+const MkHatadyTimeline = defineAsyncComponent(loadHatadyTimeline);
+const loadHatadyFilterBar = () => import('@/components/hatady/HatadyTimelineFilterBar.vue');
+const HatadyTimelineFilterBar = defineAsyncComponent(loadHatadyFilterBar);
+const loadStudioFlowers = () => import('@/components/HataSideStudioFlowers.vue');
+const HataSideStudioFlowers = defineAsyncComponent(loadStudioFlowers);
+const loadStudioEarthquake = () => import('@/components/HataSideStudioEarthquake.vue');
+const HataSideStudioEarthquake = defineAsyncComponent(loadStudioEarthquake);
 // 旗鯖fork: 「タイムライン上部に投稿フォームを表示する」設定で使用
 const MkPostForm = defineAsyncComponent(() => import('@/components/MkPostForm.vue'));
 const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
@@ -663,6 +670,16 @@ const ConcrntListEditor = defineAsyncComponent(() => import('@/components/concrn
 const ConcrntEmojiPackPanel = defineAsyncComponent(() => import('@/components/concrnt/ConcrntEmojiPackPanel.vue'));
 // 旗鯖fork: 2 段目の「探す」（設計書 6.10）
 const ConcrntExplore = defineAsyncComponent(() => import('@/components/concrnt/ConcrntExplore.vue'));
+
+// 旗鯖fork: 先に読むだけなので、失敗しても何もしない（本当に使うときに、もう一度読む）
+function warmUp(...loaders: (() => Promise<unknown>)[]) {
+	for (const load of loaders) void load().catch(() => {});
+}
+
+function preloadDeck() {
+	warmUp(loadDeck);
+}
+
 const copy = i18n.ts._hata._hatasabaUi._simple;
 const copyx = i18n.tsx._hata._hatasabaUi._simple;
 const simpleNumberFormatter = new Intl.NumberFormat(versatileLang);
@@ -733,12 +750,16 @@ provideReactiveMetadata(pageMetadata);
 const navbarSearchOpen = ref(false);
 const navbarSearchShell = ref<HTMLElement | null>(null);
 const navbarSearchTrigger = ref<HTMLButtonElement | null>(null);
-const navbarSearchContent = ref<InstanceType<typeof MkMobileNavbarSearch> | null>(null);
+const navbarSearchContent = ref<InstanceType<typeof MkMobileNavbarSearchComponent> | null>(null);
+// 旗鯖fork: 検索の中身は手すきに 1 度だけ作り、あとは隠して残す。作ってあれば、押したその場でフォーカスできる（iPhone のキーボードはその場でないと出ない）
+const navbarSearchMounted = ref(false);
 const navbarSearchHeight = ref(59);
 const navbarSearchViewportHeight = ref(window.visualViewport?.height ?? window.innerHeight);
 const navbarSearchKeyboardInset = ref(0);
 const navbarSearchMaxHeight = computed(() => Math.max(0, navbarSearchViewportHeight.value - 150));
 let navbarSearchFocusVersion = 0;
+/** 開いたときに中身がまだ届いていなければ、届いてから呼ぶ */
+let focusNavbarSearchOnArrival: (() => void) | null = null;
 const simpleDrawerShowing = ref(false);
 const widgetsShowing = ref(false);
 
@@ -778,6 +799,12 @@ const glassSky = computed(() => {
 });
 const timelineGlassBg = computed(() => !isPageView.value && !deckActive.value && glassUiLocal.value &&
 	(glassSky.value != null ? glassEffect.value : !normalNoBannerBg.value && !!$i?.bannerUrl));
+// 旗鯖fork: TL のカードの透け方。ページやデッキを開いても変えない（背景だけを外す）。変えると、裏に隠れた TL のノートが
+// 開くたび・戻るたびに全部描き直される。TL が見えている間は、いつも timelineGlassBg と同じ値になる
+const timelineGlassCards = computed(() => glassUiLocal.value &&
+	(!isSafeMode && activeBambuSky(prefer.r['simpleUi.glassTheme'].value) != null ? glassEffect.value : !normalNoBannerBg.value && !!$i?.bannerUrl));
+// 旗鯖fork: TL がページやデッキの裏に隠れているか。隠れている間に届いた新着は、TL の部品が待ち行列に入れる
+const timelineCovered = computed(() => isPageView.value || deckActive.value);
 
 function setDeckMode(v: boolean) {
 	prefer.commit('simpleUi.deckMode', v);
@@ -957,6 +984,10 @@ function onContentScroll() {
 	scrollTimer = window.setTimeout(() => { showBottomBar.value = true; showTopBar.value = true; }, 400);
 }
 
+// 旗鯖fork: 下のバーを隠すかは真偽値にまとめ、バーを出さない PC では、スクロールの向きが変わっても画面の枠を描き直さない
+const bottomBarHidden = computed(() => !isDesktop.value && !navbarSearchOpen.value && (!showBottomBar.value || widgetsShowing.value));
+const externalBarHidden = computed(() => !isDesktop.value && isExternalTab.value && !showBottomBar.value);
+
 // ===== 外部アカウント =====
 const isExternalLinked = computed(() => prefer.r['external.enabled'].value && prefer.r['external.token'].value != null);
 const externalHost = computed(() => prefer.s['external.host'] || '');
@@ -995,6 +1026,8 @@ function onExtNotifRealtime() {
 
 // ===== ページ判定 =====
 const HOME_ROUTES = new Set(['index', 'timeline']);
+// 旗鯖fork: TL はこの UI が描く。隠れた RouterView の中で、もう 1 枚の TL を動かさない
+const homeRouteSubstitute = (route: { name?: string }) => route.name != null && HOME_ROUTES.has(route.name) ? HomeRouteStub : null;
 const isPageView = ref(false);
 const isSearchPage = computed(() => { const r = mainRouter.currentRoute.value; return r.name === 'search' || r.path === '/search'; });
 const isNotifPage = computed(() => mainRouter.currentRoute.value.path === '/my/notifications');
@@ -1296,7 +1329,7 @@ const studioProfile = computed(() => getActiveHataSideProfile(hataSideStudioStor
 const studioPostButtonIcon = computed(() => studioProfile.value.postButton.icon === 'paw' ? 'ti ti-paw' : 'ti ti-pencil');
 const composeLabel = computed(() => !isPageView.value && !deckActive.value ? isConcrntTab.value ? i18n.ts._hata._concrnt._timeline.post : isHatadyTab.value ? copy.record : copy.note : copy.note);
 const composeIcon = computed(() => !isPageView.value && !deckActive.value ? isConcrntTab.value ? 'concrnt-icon' : isHatadyTab.value ? 'ti ti-book-2' : studioPostButtonIcon.value : studioPostButtonIcon.value);
-const hatadyTimeline = ref<InstanceType<typeof MkHatadyTimeline> | null>(null);
+const hatadyTimeline = ref<InstanceType<typeof MkHatadyTimelineComponent> | null>(null);
 // 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUI*): Hatady のタブの絞り込み（範囲・種類・期間）。タブのピルの下の2段目と一覧が同じものを見る
 const hatadyFilter = createHatadyTimelineFilter();
 const hatadyBarShown = computed(() => isHatadyTab.value && !isPageView.value && !deckActive.value && !mobileNotificationOnly.value);
@@ -1305,6 +1338,16 @@ const studioPostButtonStyle = computed(() => ({
 	color: studioProfile.value.postButton.foreground,
 }));
 const studioExpandedNodes = computed(() => studioProfile.value.expanded.nodes);
+
+// 旗鯖fork: 左メニューに置いてある部品だけを読む
+function warmUpStudioWidgets() {
+	const kinds = new Set(studioExpandedNodes.value.flatMap(node => node.type === 'widget' ? [node.kind] : node.type === 'group' ? node.children.flatMap(child => child.type === 'widget' ? [child.kind] : []) : []));
+	if (kinds.has('hataskFlowers') || kinds.has('flowers')) warmUp(loadStudioFlowers);
+	if (kinds.has('earthquake')) warmUp(loadStudioEarthquake);
+}
+
+// PC では左メニューがすぐ見えるので、描く前に読み始める。スマホでは手すきに読む（warmUpParts）
+if (isDesktop.value) warmUpStudioWidgets();
 const studioCollapsedButtons = computed(() => studioProfile.value.collapsed.buttons);
 const studioLargeMenuKey = computed(() => {
 	const ids = new Set<string>();
@@ -1349,6 +1392,13 @@ function studioMenuItemAvailable(menuId: string): boolean {
 	return definition?.show !== false;
 }
 
+// 旗鯖fork: 遅れて読む部品が自分で持つ最小の高さ（部品の CSS と同じ）。届く前から枠に同じ高さを取り、下の項目をずらさない
+function lazyWidgetMinHeight(item: HataSideWidget): number {
+	if (item.kind === 'hataskFlowers' || item.kind === 'flowers') return 72;
+	if (item.kind === 'earthquake') return item.size === 'small' ? 58 : 68;
+	return 0;
+}
+
 function studioItemStyle(item: HataSideButton | HataSideWidget) {
 	const rotation = 'rotation' in item ? item.rotation : 0;
 	const borderVisible = item.type !== 'button' || item.borderVisible !== false;
@@ -1356,7 +1406,7 @@ function studioItemStyle(item: HataSideButton | HataSideWidget) {
 	const registryWidgetMinHeight = item.type === 'widget' ? HATA_SIDE_WIDGET_REGISTRY[item.kind].sizes[item.size].minHeight : 0;
 	const widgetMinHeight = item.type === 'widget' && item.kind === 'aichan'
 		? Math.max(savedWidgetMinHeight, registryWidgetMinHeight)
-		: savedWidgetMinHeight;
+		: Math.max(savedWidgetMinHeight, item.type === 'widget' ? lazyWidgetMinHeight(item) : 0);
 	return {
 		'--hss-bg': gradientCss(item),
 		'--hss-border': item.border,
@@ -1699,16 +1749,39 @@ function studioWidgetComponent(widget: HataSideWidget): string | null {
 	return name == null ? null : `widget-${name}`;
 }
 
-function studioWidgetModel(widget: HataSideWidget) {
+type StudioWidgetView = { model: { id: string; name: string; data: Record<string, unknown> }; renderKey: string };
+
+function createStudioWidgetView(widget: HataSideWidget): StudioWidgetView {
+	const data = studioWidgetData(widget);
 	return {
-		id: widget.id,
-		name: studioWidgetNativeName(widget) ?? widget.kind,
-		data: studioWidgetData(widget),
+		model: { id: widget.id, name: studioWidgetNativeName(widget) ?? widget.kind, data },
+		renderKey: `${widget.id}:${widget.size}:${JSON.stringify(data)}`,
 	};
 }
 
+// 旗鯖fork: ウィジェットに渡す値と key を、設定が変わったときだけ作る。描画のたびに作ると、スクロールでバーが
+// 出入りするだけでも、左メニューのウィジェットが全部描き直され、設定の比べ直し（widgets/widget.ts の deep watch）も走る
+const studioWidgetViews = computed(() => {
+	const views = new Map<HataSideWidget, StudioWidgetView>();
+	for (const node of studioExpandedNodes.value) {
+		if (node.type === 'widget') views.set(node, createStudioWidgetView(node));
+		else if (node.type === 'group') {
+			for (const child of node.children) if (child.type === 'widget') views.set(child, createStudioWidgetView(child));
+		}
+	}
+	return views;
+});
+
+function studioWidgetView(widget: HataSideWidget): StudioWidgetView {
+	return studioWidgetViews.value.get(widget) ?? createStudioWidgetView(widget);
+}
+
+function studioWidgetModel(widget: HataSideWidget) {
+	return studioWidgetView(widget).model;
+}
+
 function studioWidgetRenderKey(widget: HataSideWidget): string {
-	return `${widget.id}:${widget.size}:${JSON.stringify(studioWidgetData(widget))}`;
+	return studioWidgetView(widget).renderKey;
 }
 
 function updateStudioWidgetProps(widgetId: string, data: Record<string, unknown>): void {
@@ -1827,6 +1900,7 @@ const switchTab = (t:TabType) => {
 	if ((highlightsOpen.value || highlightViewTarget.value === true) && tab.value === t) { void closeHighlights(); return; }
 	cancelHighlightViewSwitch();
 	pullRefresh.reset();
+	timelineReadingPlace.discard(); // 旗鯖fork: タブを押したときは、これまでどおり先頭を出す
 	if (isCollectionTimelinePage.value) mainRouter.push('/');
 	timelinePickerKind.value = null;
 	if (tab.value === t) { if (contentEl.value) contentEl.value.scrollTo({ top: 0, behavior: newNotesMotionEnabled.value ? 'smooth' : 'auto' }); } else { tab.value = t; }
@@ -1941,14 +2015,39 @@ function toggleNavbarSearch() {
 	showTopBar.value = true;
 	navbarSearchOpen.value = true;
 	updateNavbarSearchViewport();
-	void nextTick(() => {
+	// 読み込めなかったら閉じて知らせる。次に押したときに読み直す
+	if (!navbarSearchMounted.value) void loadNavbarSearch().then(() => { navbarSearchMounted.value = true; }).catch(() => {
+		if (!navbarSearchOpen.value) return;
+		closeNavbarSearch();
+		void os.alert({ type: 'error', text: i18n.ts.cannotLoad });
+	});
+	const focusSearch = () => {
 		const active = window.document.activeElement;
 		if (navbarSearchOpen.value && !navbarSearchShell.value?.closest('[inert]') && (active === focusOrigin || active === window.document.body || active instanceof Node && navbarSearchShell.value?.contains(active))) navbarSearchContent.value?.focus();
+	};
+	const version = navbarSearchFocusVersion;
+	void nextTick(() => {
+		if (navbarSearchContent.value) focusSearch();
+		else if (version === navbarSearchFocusVersion) focusNavbarSearchOnArrival = focusSearch;
 	});
+}
+
+watch(navbarSearchContent, content => {
+	if (!content) return;
+	const focusSearch = focusNavbarSearchOnArrival;
+	focusNavbarSearchOnArrival = null;
+	focusSearch?.();
+}, { flush: 'post' });
+
+// 旗鯖fork: 読み終えてから作る（PC では使わない）。押したときと手すきの両方から呼ぶが、作るのは 1 度だけ
+function prepareNavbarSearch() {
+	if (navbarSearchMounted.value || isDesktop.value || !visibleBottomNav.value.some(item => item.id === 'search')) return;
+	void loadNavbarSearch().then(() => { navbarSearchMounted.value = true; }).catch(() => {});
 }
 
 function closeNavbarSearch(restoreFocus = true) {
 	const version = ++navbarSearchFocusVersion;
+	focusNavbarSearchOnArrival = null;
 	if (!navbarSearchOpen.value) return;
 	navbarSearchOpen.value = false;
 	if (restoreFocus) void nextTick(() => {
@@ -2110,48 +2209,10 @@ const navbarPullPrompt = computed(() => {
 	return pullRefresh.state.value.phase === 'ready' ? i18n.ts.releaseToRefresh : i18n.ts.pullDownToRefresh;
 });
 const navbarNewNotesContent = useRetainedHataskeyTimelineNewNotes(navbarNewNotes, newNotesMotionEnabled);
-const navbarNewNotesLabel = computed(() => {
-	const notice = navbarNewNotesContent.value;
-	return notice?.count == null ? notice?.text : i18n.tsx.newNoteRecivedCount({ n: notice.count });
-});
-const newNotesFlashEl = ref<HTMLElement | null>(null);
-const newNotesContentEl = ref<HTMLElement | null>(null);
-const newNotesAnimations = new Set<Animation>();
-let newNotesAnimationRevision = 0;
-
-function stopNewNotesAnimations() {
-	newNotesAnimationRevision++;
-	for (const animation of newNotesAnimations) animation.cancel();
-	newNotesAnimations.clear();
-}
-
-function animateNewNotes(el: HTMLElement | null, frames: Keyframe[], options: KeyframeAnimationOptions) {
-	if (!el?.animate) return;
-	const animation = el.animate(frames, options);
-	newNotesAnimations.add(animation);
-	void animation.finished.catch(() => {}).then(() => {
-		const fill = animation.effect?.getTiming().fill;
-		if (animation.playState === 'finished' && (fill === 'forwards' || fill === 'both')) return;
-		animation.cancel();
-		newNotesAnimations.delete(animation);
-	});
-}
-
-watch([() => navbarNewNotes.value != null, newNotesMotionEnabled], async ([active, animate]) => {
-	stopNewNotesAnimations();
-	if (!animate) return;
-	const revision = newNotesAnimationRevision;
-	await nextTick();
-	if (revision !== newNotesAnimationRevision) return;
-	if (active) {
-		animateNewNotes(newNotesContentEl.value, [{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)' });
-		animateNewNotes(newNotesFlashEl.value, [{ clipPath: 'inset(0 50% 0 50%)', opacity: .55 }, { clipPath: 'inset(0 0% 0 0%)', opacity: .3, offset: .55 }, { clipPath: 'inset(0 0% 0 0%)', opacity: 0 }], { duration: 720, easing: 'cubic-bezier(.22,1,.36,1)' });
-	} else {
-		animateNewNotes(newNotesContentEl.value, [{ transform: 'translateY(0) scale(1)', opacity: 1, filter: 'blur(0)' }, { transform: 'translateY(-40%) scale(.92)', opacity: 0, filter: 'blur(2px)' }], { duration: 300, easing: 'cubic-bezier(.55,0,.8,.2)', fill: 'forwards' });
-	}
-});
-watch(navbarNewNotesContent, content => { if (content == null) stopNewNotesAnimations(); });
-onUnmounted(stopNewNotesAnimations);
+// 旗鯖fork: 件数や文言は帯の部品（HataNavbarNewNotes）だけで読む。ここでは出ているかどうかだけを見る
+const navbarNewNotesSource = { notice: navbarNewNotes, content: navbarNewNotesContent };
+const navbarNewNotesShown = computed(() => navbarNewNotesContent.value != null);
+const navbarNewNotesEl = ref<InstanceType<typeof HataNavbarNewNotes> | null>(null);
 
 function onNewNotesMotionChange(event: MediaQueryListEvent) { newNotesReducedMotion.value = event.matches; }
 
@@ -2169,6 +2230,7 @@ const notificationToasts = createHataskeyNotificationToasts(
 	computed(() => !isDesktop.value),
 	computed(() => nativeNavbarVisible.value && (pullRefresh.active.value || showTopBar.value || navbarNewNotes.value != null || navbarLoadingShown.value)),
 	nativeNavbarVisible,
+	{ nativeRing: true }, // 旗鯖fork: 輪は notificationBloomEl に描く
 );
 const notificationTargetEl = notificationToasts.target;
 const notificationOutlineEl = notificationToasts.outline;
@@ -2194,7 +2256,7 @@ const stopNavbarPullWatch = watch(pullRefresh.active, active => {
 	};
 	const candidates = [
 		notificationToasts.integrated.value && !notificationToasts.surface.value ? notificationTargetEl.value?.querySelector<HTMLElement>('[data-integrated="true"][data-toast-id]') : null,
-		navbarNewNotes.value ? newNotesContentEl.value?.parentElement : null,
+		navbarNewNotes.value ? navbarNewNotesEl.value?.surface() : null,
 	];
 	for (const candidate of candidates) {
 		if (!candidate || candidate.offsetHeight === 0) continue;
@@ -2227,8 +2289,6 @@ const navbarNotificationDuration = ref(NOTIFICATION_TOAST_DURATION);
 // Hataskey fork(2026-11-30 軽量化): 通知の輪の経過時間は毎フレーム変わるので、このテンプレートでは読まずに Ref のまま輪へ渡す
 // （ここで読むと simple.vue 全体が毎フレーム描き直される）。ふつうのオブジェクトに入れるとテンプレートで自動で開かれない
 const navbarNotificationRingSource = { elapsed: navbarNotificationElapsed, duration: navbarNotificationDuration };
-// API の待ちは「あるか無いか」だけを見る（件数が 1→2→1 と変わるたびに全体を描き直さない）
-const apiBusy = computed(() => pendingApiRequestsCount.value > 0);
 const navbarNotificationKind = ref<HataskeyNavbarNotice['kind']>();
 const navbarNotificationHeldWidth = ref(0);
 const navbarNotificationWidthStyle = computed(() => navbarNotificationHeldWidth.value > 0 ? { width: `${navbarNotificationHeldWidth.value}px` } : {});
@@ -2331,6 +2391,8 @@ onUnmounted(() => {
 	window.removeEventListener('resize', cancelNavbarNotificationWidth);
 });
 provide(hataskeyNotificationToastsKey, notificationToasts);
+// 旗鯖fork: 上のバーを隠すかを真偽値 1 つにまとめる。テンプレートで 1 つずつ読むと、結果が同じでも画面の枠全体が描き直される
+const topBarHidden = computed(() => !mobileMascotRestore.value && !pullRefresh.active.value && !navbarLoadingShown.value && !punchVisible.value && !showTopBar.value && !mobileToastVisible.value && navbarNewNotes.value == null && !navbarNotificationShowing.value && !navbarNotificationShrinking.value && !connectionBarLingering.value);
 
 function closeTimelinePickerOnOutsidePointer(ev: PointerEvent) {
 	if (timelinePickerKind.value == null) return;
@@ -2432,6 +2494,26 @@ function sidebarItemClick(id: string, ev?: MouseEvent) {
 		return;
 	}
 	fallback.action?.(ev);
+}
+
+// 旗鯖fork: メニューのボタンを押した時点で、行き先のページを読み始める（指を離すまでの間に進める）。
+// ページを開かない項目と外部リンクは、何もしない
+const MENU_PAGE_PATHS: Record<string, string | undefined> = {
+	notifications: '/my/notifications', search: '/search', chat: '/chat', hatagoes: '/hatagoes', hatask: '/hatask',
+	lists: '/my/lists', channels: '/channels', drive: '/my/drive', announcements: '/announcements',
+	favorites: '/my/favorites', explore: '/explore', followRequests: '/my/follow-requests',
+	hatafeed: '/hatafeed', hatady: '/hatady', earthquake: '/earthquake', externalNotifications: '/my/external-notifications',
+	// ホームへ戻る・一覧を開くだけで、ページは開かない
+	timeline: undefined, antennas: undefined,
+};
+
+function preloadMenuPage(ev: PointerEvent) {
+	const button = ev.target instanceof Element ? ev.target.closest<HTMLElement>('[data-preload-page], [data-preload-menu], [data-menu-id]') : null;
+	if (!button) return;
+	const id = button.dataset.preloadMenu ?? button.dataset.menuId;
+	if (id != null && sidebarOrder.value.some(item => item.id === id && item.external)) return;
+	const path = button.dataset.preloadPage ?? (id == null ? undefined : id in MENU_PAGE_PATHS ? MENU_PAGE_PATHS[id] : (navbarItemDef as unknown as Record<string, { to?: string } | undefined>)[id]?.to);
+	if (path != null) preloadPage(path);
 }
 
 function playSimpleNavMotion(ev: Event, id: string): void {
@@ -2605,11 +2687,16 @@ function onHighlightsMounted() {
 
 function cancelHighlightViewSwitch() {
 	highlightViewRevision++;
+	highlightsAwaited = false;
 	highlightViewMotion.cancel();
 	highlightViewTarget.value = null;
 }
 
 function toggleHighlights() {
+	if (highlightsAwaited) {
+		cancelHighlightViewSwitch();
+		return;
+	}
 	const open = !(highlightViewTarget.value ?? highlightsOpen.value);
 	if (!open && highlightReturnTab.value && tabOrder.value.includes(highlightReturnTab.value)) {
 		switchTab(highlightReturnTab.value);
@@ -2622,6 +2709,22 @@ function closeHighlights() {
 	return setHighlightView(false);
 }
 
+// 旗鯖fork: ハイライトは、読み終えてから出す（空の画面へ切り替えない）
+let highlightsReady = false;
+/** 読み終えるのを待っている間だけ true。もう一度押したら、開くのをやめる */
+let highlightsAwaited = false;
+
+async function prepareHighlights(): Promise<boolean> {
+	if (highlightsReady) return true;
+	try {
+		await loadTimelineHighlights();
+		highlightsReady = true;
+	} catch {
+		// 開いたときに、もう一度読む
+	}
+	return highlightsReady;
+}
+
 async function setHighlightView(open: boolean) {
 	const sourceTab = highlightSourceTab.value;
 	if (isPageView.value || deckActive.value || (open && !sourceTab)) return;
@@ -2630,6 +2733,16 @@ async function setHighlightView(open: boolean) {
 	if (open === highlightsOpen.value) return;
 	const revision = highlightViewRevision;
 	const current = () => revision === highlightViewRevision && !isPageView.value && !deckActive.value;
+	if (open && !highlightsReady) {
+		highlightsAwaited = true;
+		const loaded = await prepareHighlights();
+		if (!current()) return;
+		highlightsAwaited = false;
+		if (!loaded) {
+			highlightError.value = i18n.ts._hata._highlights.loadFailed;
+			return;
+		}
+	}
 	const direction = open ? highlightTabDirection(tab.value, 'highlights') : highlightTabDirection('highlights', tab.value);
 	if (open && sourceTab && sourceTab !== tab.value) {
 		// Trend and external feeds cannot reveal these notes. Mount the corresponding
@@ -2750,6 +2863,27 @@ onUnmounted(() => {
 	stopHighlightRequest();
 });
 
+// 旗鯖fork: ページやデッキを開いて戻ったとき、TL を離れたときの位置から読めるようにする（ハイライトを開いていたら、上の復元に任せる）。
+// 戻すのは描き終えた直後。TL の部品が「先頭にいるか」を見て待ち行列を出す前に、元の位置へ戻しておく。
+// flush: 'post' では v-show が TL を出すより先に走り、位置が 0 に切り詰められるので、nextTick で全部終わるのを待つ
+const timelineReadingPlace = createTimelineReadingPlace({
+	container: () => contentEl.value,
+	onScroll: scrollTop => { lastScrollY = scrollTop; },
+});
+watch(timelineCovered, covered => {
+	if (!covered) return;
+	if (highlightsOpen.value) timelineReadingPlace.discard();
+	else timelineReadingPlace.save();
+});
+watch(timelineCovered, covered => {
+	if (covered) return;
+	void nextTick(() => {
+		if (!timelineCovered.value && !highlightsOpen.value) timelineReadingPlace.restore();
+	});
+});
+watch([tab, withRenotes, withSensitive, onlyFiles], () => timelineReadingPlace.discard(), { flush: 'sync' });
+onUnmounted(() => timelineReadingPlace.discard());
+
 function saveTlFilter(key: string, newValue: boolean) {
 	const out = deepMerge({ filter: { [key]: newValue } }, store.s.tl);
 	store.set('tl', out);
@@ -2808,7 +2942,7 @@ const hasUnreadChat = computed(() => $i != null && $i.hasUnreadChatMessages === 
 const showUnreadNotifCount = computed(() => prefer.s.showUnreadNotificationsCount === true);
 let mainCh:any = null;
 let broadcastStream: ReturnType<typeof useStream> | null = null;
-let unreadPollTimer: number | null = null;
+let stopUnreadPollTimer: (() => void) | null = null;
 let streamRetryTimer: number | null = null;
 let streamUnmounted = false;
 
@@ -2897,11 +3031,13 @@ function scheduleStreamRetry() {
 
 // サーバーの未読件数を定期的に再取得（ストリーム不調時の保険）
 const startUnreadPoll = () => {
-	if (unreadPollTimer) return;
-	unreadPollTimer = window.setInterval(checkUnread, 60000);
+	if (stopUnreadPollTimer) return;
+	// 旗鯖fork: 画面を見ていない間は取りに行かず、戻ったときに間が空いていれば 1 度だけ取る
+	stopUnreadPollTimer = createVisibilityAwareInterval(checkUnread, 60000);
 };
 const stopUnreadPoll = () => {
-	if (unreadPollTimer) { window.clearInterval(unreadPollTimer); unreadPollTimer = null; }
+	stopUnreadPollTimer?.();
+	stopUnreadPollTimer = null;
 };
 
 // 旗鯖fork: デッキ初表示時にチュートリアルを出す監視(全変数定義後に登録)
@@ -2912,6 +3048,27 @@ watch([isDesktop, deckActive, simpleDrawerShowing, widgetsShowing, timelinePicke
 	if (desktop || deck || drawer || widgets || picker) closeNavbarSearch(false);
 });
 watch(visibleBottomNav, items => { if (!items.some(item => item.id === 'search')) closeNavbarSearch(false); });
+
+// 旗鯖fork: 分けた部品のうち、この画面で押されうるものを手すきに読んでおく
+function warmUpParts() {
+	prepareNavbarSearch();
+	if (highlightSource.value) void prepareHighlights();
+	if (tabOrder.value.includes('hatady')) warmUp(loadHatadyTimeline, loadHatadyFilterBar);
+	if (showOHTL.value || showOLTL.value) warmUp(loadExternalTimeline);
+	warmUpStudioWidgets();
+}
+
+let cancelPagePreload: (() => void) | undefined;
+let cancelWarmUp: (() => void) | undefined;
+onMounted(() => {
+	cancelPagePreload = schedulePagePreload();
+	cancelWarmUp = runWhenIdle(warmUpParts);
+});
+onUnmounted(() => {
+	cancelPagePreload?.();
+	cancelWarmUp?.();
+});
+watch(isDesktop, desktop => { if (!desktop) prepareNavbarSearch(); });
 
 let stopViewportRecovery: (() => void) | undefined;
 onMounted(() => {
@@ -4288,7 +4445,6 @@ onUnmounted(() => {
     overflow:visible; stroke-width:40; stroke-linecap:round;
     filter:blur(14px); opacity:.55; transition:filter .55s ease;
 }
-.notificationBloom path { transition:stroke-dashoffset .1s linear; }
 .notificationBloom[data-leaving='true'] { opacity:0; }
 .notificationBloom[data-leaving='true'] > svg { filter:blur(20px); }
 .topNavStack[data-notification-sizing='true'] .topPillFrame,
@@ -4389,42 +4545,15 @@ onUnmounted(() => {
     transition:height .35s ease;
 }
 .notificationViewport[data-mobile='true'] { order:0; }
-.newNotesViewport {
-    order:2; display:grid; grid-template-rows:0fr; width:100%; min-width:0; opacity:0;
-    transition:grid-template-rows .35s cubic-bezier(.22,1,.36,1),opacity .2s ease;
-}
-.newNotesViewport[data-active='true'] { grid-template-rows:1fr; opacity:1; }
 // 旗鯖fork(2026-12-09): 切断の帯。PC は タブ（1）→ 帯（1・DOM の後）→ 新しいノート（2）→ 通知（3）、スマホは 通知（0）→ 帯（0・DOM の後）→ タブ（1）
 .connectionStrip { order:1; }
 .connectionStrip[data-mobile='true'] { order:0; }
-.newNotesContent { min-height:0; overflow:hidden; }
-.newNotesButton {
-    --hata-new-notes-accent:var(--MI_THEME-accent);
-    --hata-new-notes-fg:var(--MI_THEME-fgOnAccent);
-    position:relative; display:flex; align-items:center; justify-content:center;
-    width:100%; height:48px; box-sizing:border-box; padding:0 20px;
-    background:var(--hata-new-notes-accent); color:var(--hata-new-notes-fg);
-    font:inherit; font-size:15px; font-weight:800; line-height:1.5;
-    overflow:hidden; transition:background .15s ease;
-    &:hover:not(:disabled) { background:color-mix(in srgb,var(--MI_THEME-accent) 90%,var(--MI_THEME-fg)); }
-    &:active:not(:disabled) { background:color-mix(in srgb,var(--MI_THEME-accent) 80%,var(--MI_THEME-fg)); }
-    &:focus-visible { outline:2px solid var(--MI_THEME-fgOnAccent); outline-offset:-3px; border-radius:0; }
-}
-.newNotesVisual { position:relative; display:inline-flex; min-width:0; max-width:100%; }
-.newNotesFlash { position:absolute; inset:0; background:var(--MI_THEME-fgOnAccent); opacity:0; pointer-events:none; }
-.newNotesStatus { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-@media(max-width:1099px) {
-    .newNotesButton { height:44px; padding:0 16px; font-size:14px; }
-}
 
 .topBar[data-toast-motion='false'] .notificationViewport,
 .topBar[data-toast-motion='false'] .notificationBloom,
-.topBar[data-toast-motion='false'] .notificationBloom > svg,
-.topBar[data-toast-motion='false'] .notificationBloom path,
-.topBar[data-toast-motion='false'] .newNotesViewport,
-.topBar[data-toast-motion='false'] .newNotesButton { transition:none; }
+.topBar[data-toast-motion='false'] .notificationBloom > svg { transition:none; }
 @media (prefers-reduced-motion:reduce) {
-    .notificationViewport, .notificationBloom, .notificationBloom > svg, .notificationBloom path, .newNotesViewport, .newNotesButton { transition:none; }
+    .notificationViewport, .notificationBloom, .notificationBloom > svg { transition:none; }
 }
 
 .timelinePicker {

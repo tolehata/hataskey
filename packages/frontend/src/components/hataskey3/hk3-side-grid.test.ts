@@ -19,7 +19,7 @@ let preview: Awaited<ReturnType<typeof componentStyle>>;
 beforeAll(async () => {
 	[live, preview] = await Promise.all([
 		componentStyle('components/hataskey3/Hk3SideNav.vue'),
-		componentStyle('pages/hata-side-studio.vue'),
+		componentStyle('components/hata-side-studio/StudioPreview.vue'),
 	]);
 });
 

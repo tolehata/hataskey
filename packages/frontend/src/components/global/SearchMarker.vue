@@ -43,7 +43,7 @@ import type { SettingsSearchV2Context } from '@/utility/settings-search-v2-conte
 import { DI } from '@/di.js';
 import { prefer } from '@/preferences.js';
 import { useRouter } from '@/router.js';
-import { getRelatedSettingsV2 } from '@/utility/settings-search-v2.js';
+import { getRelatedSettingsV2 } from '@/utility/settings-search-v2-related.js'; // 旗鯖fork: 検索の本体を起動の JS に入れない
 import { settingsSearchV2ContextKey } from '@/utility/settings-search-v2-context.js';
 import SettingsRelatedLinks from '@/pages/settings-redesign/SettingsRelatedLinks.vue';
 

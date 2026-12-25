@@ -40,12 +40,13 @@ const scriptNames = [
 	'simpleDrawerShowing', 'widgetsShowing', 'showBottomBar', 'showTopBar', 'lastScrollY', 'scrollTimer',
 	'setNavbarSearchTrigger', 'updateNavbarSearchHeight', 'updateNavbarSearchViewport', 'toggleNavbarSearch',
 	'closeNavbarSearch', 'searchFocusTargets', 'onNavbarSearchKeydown', 'onContentScroll', 'openSearch', 'navbarDockBite',
+	'navbarSearchMounted', 'focusNavbarSearchOnArrival', 'prepareNavbarSearch', 'bottomBarHidden',
 ];
 const statements = setup.statements.filter(statement => {
 	if (ts.isFunctionDeclaration(statement)) return statement.name != null && scriptNames.includes(statement.name.text);
 	if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.some(item => ts.isIdentifier(item.name) && scriptNames.includes(item.name.text));
 	return ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
-		&& statement.expression.expression.getText(setup) === 'watch' && statement.getText(setup).includes('closeNavbarSearch(false)');
+		&& statement.expression.expression.getText(setup) === 'watch' && /closeNavbarSearch\(false\)|prepareNavbarSearch\(\)|focusNavbarSearchOnArrival/.test(statement.getText(setup));
 });
 const code = ts.transpileModule(`${statements.map(statement => statement.getText(setup)).join('\n')}\nreturn { ${scriptNames.join(', ')} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
 const compiled = compileTemplate({ source: `<div><div ref="contentEl" data-background :inert="${prop(content, 'inert')}" @scroll="onContentScroll"></div>${scrim.loc.source}${bottom.loc.source}</div>`, filename, id: 'navbar-search-test', compilerOptions: { mode: 'function', prefixIdentifiers: true, cacheHandlers: false } });
@@ -72,9 +73,11 @@ type SearchState = {
 	updateNavbarSearchViewport: () => void;
 	openSearch: () => void;
 	navbarDockBite: Vue.ComputedRef<boolean>;
+	navbarSearchMounted: Vue.Ref<boolean>;
 };
 
-function mount() {
+// 普段は手すきに作り終えてから押される。ready: false は、まだ読み終えていないうちに押したとき
+function mount({ ready = true, isDesktop = false } = {}) {
 	let mounts = 0;
 	const Search = Vue.defineComponent({
 		props: ['active', 'maxHeight', 'motion'], emits: ['height', 'close'],
@@ -89,18 +92,24 @@ function mount() {
 			]);
 		},
 	});
+	let arrive!: (component: typeof Search) => void;
+	const arrival = new Promise<typeof Search>(resolveArrival => { arrive = resolveArrival; });
+	const os = { alert: vi.fn() };
+	const loadNavbarSearch = vi.fn(() => arrival);
 	const bindings = {
+		loadNavbarSearch, preloadPage: vi.fn(), os, i18n: { ts: { cannotLoad: 'Cannot load' } },
 		ref: Vue.ref, computed: Vue.computed, nextTick: Vue.nextTick, watch: Vue.watch,
 		mainRouter: { currentRef: Vue.ref({ path: '/' }), push: vi.fn() },
-		tab: Vue.ref('local'), isDesktop: Vue.ref(false), deckActive: Vue.ref(false),
+		tab: Vue.ref('local'), isDesktop: Vue.ref(isDesktop), deckActive: Vue.ref(false),
 		timelinePickerKind: Vue.ref<string | null>(null),
 		visibleBottomNav: Vue.ref([{ id: 'notifications' }, { id: 'search' }, { id: 'home' }]),
 		contentEl: Vue.ref<HTMLElement | null>(null), pullRefresh: { reset: vi.fn() },
 		bottomNavHasPost: Vue.ref(true),
 	};
 	let state!: SearchState;
-	const app = Vue.createApp({ components: { MkMobileNavbarSearch: Search }, setup() {
+	const app = Vue.createApp({ components: { MkMobileNavbarSearch: ready ? Search : Vue.defineAsyncComponent(loadNavbarSearch) }, setup() {
 		state = new Function(...Object.keys(bindings), code)(...Object.values(bindings)) as SearchState;
+		state.navbarSearchMounted.value = ready;
 		// 形を測る composable の代わり。えぐりたい間だけパスを返す
 		const navbarDockPath = Vue.computed(() => state.navbarDockBite.value ? 'M28,0 Z' : '');
 		return {
@@ -115,7 +124,7 @@ function mount() {
 	app.config.globalProperties.$style = classes;
 	const target = window.document.createElement('div'); window.document.body.append(target); app.mount(target);
 	cleanups.push(() => { app.unmount(); target.remove(); });
-	return { target, state, bindings, mounts: () => mounts, trigger: () => target.querySelector<HTMLButtonElement>('[data-navbar-search-toggle]')!, input: () => target.querySelector<HTMLInputElement>('input')!, body: () => target.querySelector<HTMLElement>('.navbarSearchBody')! };
+	return { target, state, bindings, loadNavbarSearch, arrive: async () => { arrive(Search); for (let i = 0; i < 6; i++) await Vue.nextTick(); }, mounts: () => mounts, trigger: () => target.querySelector<HTMLButtonElement>('[data-navbar-search-toggle]')!, input: () => target.querySelector<HTMLInputElement>('input')!, body: () => target.querySelector<HTMLElement>('.navbarSearchBody')! };
 }
 
 async function flush() { await Vue.nextTick(); await Vue.nextTick(); }
@@ -144,6 +153,71 @@ describe('Hataskey mobile navbar search integration', () => {
 		expect([...view.target.querySelectorAll('.bottomNavRow > button')]).toEqual(order);
 		expect(view.body().style.height).toBe('300px');
 		view.state.openSearch(); expect(view.bindings.mainRouter.push).toHaveBeenCalledWith('/search');
+	});
+
+	it('まだ読み終えていないうちに押しても開き、届いたところで入力欄にフォーカスする', async () => {
+		const view = mount({ ready: false });
+		view.trigger().focus();
+		await click(view.trigger());
+		expect(view.state.navbarSearchOpen.value).toBe(true);
+		expect(view.target.querySelector('[data-search-stub]')).toBeNull();
+		await view.arrive();
+		expect(view.mounts()).toBe(1);
+		expect(window.document.activeElement).toBe(view.input());
+		await click(view.trigger()); await click(view.trigger());
+		expect(view.mounts()).toBe(1);
+		expect(window.document.activeElement).toBe(view.input());
+	});
+
+	it('届く前に閉じたら、あとから届いてもフォーカスを動かさない', async () => {
+		const view = mount({ ready: false });
+		view.trigger().focus();
+		await click(view.trigger());
+		await click(view.trigger());
+		await view.arrive();
+		expect(view.state.navbarSearchOpen.value).toBe(false);
+		expect(window.document.activeElement).toBe(view.trigger());
+	});
+
+	it('ボタンに触れた時点で読み始め、読み終えたら閉じたまま 1 度だけ作っておく', async () => {
+		const view = mount({ ready: false });
+		view.trigger().dispatchEvent(new Event('pointerdown', { bubbles: true })); await flush();
+		expect(view.loadNavbarSearch).toHaveBeenCalled();
+		expect(view.state.navbarSearchMounted.value).toBe(false);
+		await view.arrive();
+		expect(view.state.navbarSearchOpen.value).toBe(false);
+		expect(view.mounts()).toBe(1);
+		view.trigger().dispatchEvent(new Event('pointerdown', { bubbles: true })); await flush();
+		await click(view.trigger());
+		expect(view.mounts()).toBe(1);
+		expect(window.document.activeElement).toBe(view.input());
+	});
+
+	it('読み込めなかったら閉じて知らせ、次に押したときに読み直す', async () => {
+		const view = mount({ ready: false });
+		view.loadNavbarSearch.mockRejectedValueOnce(new Error('offline'));
+		await click(view.trigger()); await flush();
+		expect(view.state.navbarSearchOpen.value).toBe(false);
+		expect(view.state.navbarSearchMounted.value).toBe(false);
+		expect(view.bindings.os.alert).toHaveBeenCalledOnce();
+		await click(view.trigger()); await view.arrive();
+		expect(view.state.navbarSearchOpen.value).toBe(true);
+		expect(view.mounts()).toBe(1);
+	});
+
+	it('PC では読まず、幅を狭めてバーが出たら用意する', async () => {
+		const view = mount({ ready: false, isDesktop: true });
+		view.trigger().dispatchEvent(new Event('pointerdown', { bubbles: true })); await flush();
+		expect(view.loadNavbarSearch).not.toHaveBeenCalled();
+		view.bindings.isDesktop.value = false; await view.arrive();
+		expect(view.state.navbarSearchMounted.value).toBe(true);
+	});
+
+	it('通知などのボタンに触れた時点で、行き先のページを読み始める', async () => {
+		const view = mount();
+		view.target.querySelector('[data-bottom-nav="notifications"]')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		expect(view.bindings.preloadPage).toHaveBeenCalledExactlyOnceWith('/my/notifications');
+		expect(view.target.querySelector('[data-bottom-nav="notifications"] i')).not.toBeNull();
 	});
 
 	it('keeps the navbar visible while searching and clamps height without moving query focus', async () => {

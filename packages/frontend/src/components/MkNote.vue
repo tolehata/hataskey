@@ -12,10 +12,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:data-note-charm-host="noteCharm ? 'on' : null"
 	:data-note-charm-compact="compactCharm ? 'true' : null"
 	:style="noteCharm ? { '--note-charm-size': `${noteCharm.size}px` } : undefined"
-	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender && utageState === 'none' && !noteGlassActive && !noteCharm, [$style.utageActive]: utageState !== 'none' && utageOutsideFrame }]"
+	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender && utageState === 'none' && (noteSkipRenderSafe || !noteGlassActive) && !noteCharm, [$style.utageActive]: utageState !== 'none' && utageOutsideFrame }]"
 	:data-utage-state="utageState !== 'none' ? utageState : null"
 	:data-utage-motion="prefer.s.animation ? null : 'reduced'"
 	tabindex="0"
+	@click.capture="handOffLink"
 >
 	<MkNoteCharm v-if="noteCharm && !renoteCollapsed && !replyCollapsed && (!isRenote || note.renote != null)" :charm="noteCharm" :wind="noteCharmDisplay.wind" :motion="!mock && noteCharmDisplay.motion" :interactive="!mock" :compact="compactCharm"/>
 	<div v-if="pinned" :class="$style.tip"><i class="ti ti-pin"></i> {{ i18n.ts.pinnedNote }}</div>
@@ -93,7 +94,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		     かけて対応する (下の .colorBar CSS 参照)。 -->
 		<div :style="[prefer.s.showGapBodyOfTheNote ? {} : { paddingBottom: '10px' }, appearNote.channel ? { paddingLeft: '7px' } : {}]" style="display: flex;">
 			<div v-if="appearNote.channel" :class="$style.colorBar" :style="{ borderLeftColor: appearNote.channel.color }"></div>
-			<MkAvatar v-if="!prefer.s.hideAvatarsInNote" :class="[$style.avatar, prefer.s.useStickyIcons ? $style.useSticky : null, { [$style.avatarReplyTo]: appearNote.reply, [$style.showEl]: !appearNote.reply && (showEl && ['hideHeaderOnly', 'hideHeaderFloatBtn', 'hide'].includes(<string>prefer.s.displayHeaderNavBarWhenScroll)) && mainRouter.currentRoute.value.name === 'index', [$style.showElTab]: !appearNote.reply && (showEl && ['hideHeaderOnly', 'hideHeaderFloatBtn', 'hide'].includes(<string>prefer.s.displayHeaderNavBarWhenScroll)) && mainRouter.currentRoute.value.name !== 'index' }]" :user="appearNote.user" :link="!mock" :preview="!mock" noteClick/>
+			<MkAvatar v-if="!prefer.s.hideAvatarsInNote" :class="[$style.avatar, prefer.s.useStickyIcons ? $style.useSticky : null, { [$style.avatarReplyTo]: appearNote.reply }]" :user="appearNote.user" :link="!mock" :preview="!mock" noteClick/>
 			<div :class="$style.main">
 				<MkNoteHeader :note="appearNote" :mini="true"/>
 				<div v-if="prefer.s.showGapBodyOfTheNote" data-note-content :class="$style.noteContent" :style="prefer.s.showGapBodyOfTheNote ? 'margin-top: 4px;' : null" style="container-type: inline-size;">
@@ -417,6 +418,7 @@ import { showMovedDialog } from '@/utility/show-moved-dialog.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { focusPrev, focusNext } from '@/utility/focus.js';
 import { getAppearNote } from '@/utility/get-appear-note.js';
+import { handOffOpenedNote, openedLinkPath } from '@/utility/note-open-handoff.js';
 import { prefer } from '@/preferences.js';
 import { glassUiLocal } from '@/utility/hatasaba-device-prefs.js';
 import { filterHiddenReactions, hiddenReactionsVersion } from '@/utility/hidden-reactions.js';
@@ -428,7 +430,7 @@ import { mainRouter, useRouter } from '@/router.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { haptic, hapticConfirm } from '@/utility/haptic.js';
 import { store } from '@/store.js';
-import { scrollToVisibility } from '@/utility/scroll-to-visibility.js';
+import { trackNoteAvatarScroll } from '@/utility/scroll-to-visibility.js';
 import MkInfo from '@/components/MkInfo.vue';
 import MkNoteCharm from '@/components/MkNoteCharm.vue';
 import { useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
@@ -439,7 +441,8 @@ import '@/note-charm.scss';
 import Hk3VisibilityRail from '@/components/hataskey3/Hk3VisibilityRail.vue';
 
 const utageCopy = i18n.ts._hata._utage;
-const { showEl } = scrollToVisibility();
+// 旗鯖fork: スクロール中のアイコンの位置は html の data 属性と CSS で決める（向きが変わるたびに全ノートを描き直さないため）
+trackNoteAvatarScroll(mainRouter.currentRoute);
 
 function deliveryTargetsTooltip(targets: Misskey.entities.Note['deliveryTargets']): string {
 	if (!targets) return '';
@@ -484,6 +487,8 @@ const utageOutsideFrame = computed(() => noteBubbleEnabled?.value ?? false);
 // glass = 背景ぼかし(noteTimelineGlassBg) または グラスUIベータ(glassUiLocal)。
 const noteTimelineGlassBg = inject<Ref<boolean> | null>('noteTimelineGlassBg', null);
 const noteGlassActive = computed(() => (noteTimelineGlassBg?.value ?? false) || glassUiLocal.value);
+// 旗鯖fork: 描画を省いても見た目が変わらないと分かっているタイムラインだけが true を渡す（MkStreamingNotesTimeline）。
+const noteSkipRenderSafe = inject<Ref<boolean> | null>('noteSkipRenderSafe', null);
 const currentClip = inject<Ref<Misskey.entities.Clip> | null>('currentClip', null);
 // 旗鯖fork: 本家 2026.6.0 から取り込み: アンテナのタイムラインから個別のノートを削除できるように
 const currentAntenna = inject<Ref<Misskey.entities.Antenna | null> | null>('currentAntenna', null);
@@ -848,14 +853,31 @@ const displayedReactions = computed(() => {
 	return filterHiddenReactions(appearNote.id, $appearNote.reactions);
 });
 
+// 旗鯖fork: 詳細を開く直前に、画面に出ている中身を渡す（詳細は取り直しを待たずに出せる）。
+// プラグインが書き換えた中身を渡すと詳細でもう一度書き換わるので、そのときは渡さない
+function handOff(path: string | null) {
+	if (path == null || props.mock || noteViewInterruptors.length > 0) return;
+	handOffOpenedNote(path, { note, appearNote, current: $appearNote });
+}
+
+function handOffLink(ev: MouseEvent) {
+	handOff(openedLinkPath(ev));
+}
+
+function openNote() {
+	const path = notePage(appearNote);
+	handOff(path);
+	router.pushByPath(path);
+}
+
 function noteClick(ev: MouseEvent) {
 	if (!expandOnNoteClick || window.getSelection()?.toString() !== '' || prefer.s.expandOnNoteClickBehavior === 'doubleClick') ev.stopPropagation();
-	else router.pushByPath(notePage(appearNote));
+	else openNote();
 }
 
 function noteDblClick(ev: MouseEvent) {
 	if (!expandOnNoteClick || window.getSelection()?.toString() !== '' || prefer.s.expandOnNoteClickBehavior === 'click') ev.stopPropagation();
-	else router.pushByPath(notePage(appearNote));
+	else openNote();
 }
 
 async function renote() {
@@ -1294,7 +1316,8 @@ function emitUpdReaction(emoji: string, delta: number) {
 	// TODO: これが有効だとTransitionGroupでnoteを追加するときに一瞬がくっとなってしまうのをどうにかしたい
 	// Transitionが完了するのを待ってからskipRenderを付与すれば解決しそうだけどパフォーマンス的な影響が不明
 	content-visibility: auto;
-	contain-intrinsic-size: 0 150px;
+	// 旗鯖fork: 一度描いた投稿は、その高さを覚えて使う。毎回 150px に戻すと、読み戻すときに位置がずれる
+	contain-intrinsic-size: auto 0 auto 150px;
 }
 
 .tip {
@@ -1756,14 +1779,14 @@ function emitUpdReaction(emoji: string, delta: number) {
 		padding: 10px 10px 6px;
 	}
 
-	.avatar {
-		&.showEl {
-			top: 14px;
-		}
+	/* 旗鯖fork: 印は utility/scroll-to-visibility.ts が html に付ける。
+	   :where() で詳細度をクラス 2 つに保ち、下の 450px 以下の .avatar.useSticky がこれまでどおり勝つようにする。 */
+	:global(:where(html[data-note-avatar-scroll='index'])) .avatar:not(.avatarReplyTo) {
+		top: 14px;
+	}
 
-		&.showElTab {
-			top: 54px;
-		}
+	:global(:where(html[data-note-avatar-scroll='tab'])) .avatar:not(.avatarReplyTo) {
+		top: 54px;
 	}
 
 	.footer {
@@ -1931,8 +1954,9 @@ html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes
 	box-shadow:
 		0 2px 10px color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent),
 		0 14px 36px color-mix(in srgb, var(--MI_THEME-fg) 8%, transparent);
-	-webkit-backdrop-filter: var(--MI-blur, blur(22px)) saturate(1.6);
-	backdrop-filter: var(--MI-blur, blur(22px)) saturate(1.6);
+	/* 後ろが単色と分かっている一覧（MkNotesTimeline）は、--hata-note-article-blur でぼかしだけを省く。 */
+	-webkit-backdrop-filter: var(--MI-blur, var(--hata-note-article-blur, blur(22px))) saturate(1.6);
+	backdrop-filter: var(--MI-blur, var(--hata-note-article-blur, blur(22px))) saturate(1.6);
 }
 html[data-color-scheme=light].hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *, [data-hatabo-log] *)) {
 	background: color-mix(in srgb,

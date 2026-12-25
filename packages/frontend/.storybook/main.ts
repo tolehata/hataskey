@@ -43,6 +43,9 @@ const config = {
 		//pluginsからcreateSearchIndexを削除、複数あるかもしれないので全て削除
 		config.plugins = config.plugins?.filter((plugin: Plugin) => plugin && plugin.name !== 'createSearchIndex') ?? [];
 
+		// 旗鯖fork: 訳の印は build.ts が最後に埋める。Storybook では埋める人がいないので、印を付けない
+		config.plugins = config.plugins.filter((plugin: Plugin) => plugin.name !== 'mark-i18n');
+
 		return mergeConfig(config, {
 			plugins: [
 				{

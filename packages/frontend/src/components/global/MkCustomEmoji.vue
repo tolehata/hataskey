@@ -52,6 +52,7 @@ import { DI } from '@/di.js';
 import { makeEmojiMuteKey, mute as muteEmoji, unmute as unmuteEmoji, checkMuted as checkEmojiMuted } from '@/utility/emoji-mute.js';
 // 旗鯖fork: 本家 2026.6.0 から取り込み: 絵文字メニューから直接パレット追加
 import { addToEmojiPalette } from '@/utility/emoji-palette.js';
+import { trackAnimatedImageActivity } from '@/utility/animated-image-activity.js';
 
 const props = withDefaults(defineProps<{
 	name: string;
@@ -91,7 +92,6 @@ const rawUrl = computed(() => {
 
 const playAnimation = ref(true);
 if (prefer.s.showingAnimatedImages === 'interaction') playAnimation.value = false;
-let playAnimationTimer: number | undefined;
 const url = computed(() => {
 	const proxied =
 		(isCustomEmojiImagePath(rawUrl.value) || (props.useOriginalSize && isLocal.value))
@@ -308,29 +308,15 @@ function unmute(targetEmojiCode: string, titleEmojiName: string) {
 	});
 }
 
-function resetTimer() {
-	playAnimation.value = true;
-	window.clearTimeout(playAnimationTimer);
-	playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
-}
-
 watch(() => props.inViewport, (visible, _, onCleanup) => {
 	if (!visible) return;
 	resumeRetry();
 	window.addEventListener('online', resetImage);
 	if (prefer.s.showingAnimatedImages === 'inactive' && !prefer.s.disableShowingAnimatedImages) {
-		resetTimer();
-		window.addEventListener('mousemove', resetTimer);
-		window.addEventListener('touchstart', resetTimer, { passive: true });
-		window.addEventListener('touchend', resetTimer);
+		// 旗鯖fork: リスナーとタイマーは絵文字ごとに持たず、全画像で 1 組を共有する
+		onCleanup(trackAnimatedImageActivity(playAnimation));
 	}
-	onCleanup(() => {
-		window.clearTimeout(playAnimationTimer);
-		window.removeEventListener('online', resetImage);
-		window.removeEventListener('mousemove', resetTimer);
-		window.removeEventListener('touchstart', resetTimer);
-		window.removeEventListener('touchend', resetTimer);
-	});
+	onCleanup(() => window.removeEventListener('online', resetImage));
 }, { immediate: true });
 
 onUnmounted(() => window.clearTimeout(retryTimer));

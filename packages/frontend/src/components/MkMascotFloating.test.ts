@@ -108,6 +108,8 @@ async function mount(component: Component) {
 	app.component('MkStickyContainer', container);
 	app.component('MkSpacer', container);
 	app.component('MkPageHeader', container);
+	// 旗鯖fork(2026-12-24): 専用ページ（pages/mascot.vue）の外枠を PageWithHeader にした（UI C でタイトルバーが二重になるため）
+	app.component('PageWithHeader', container);
 	app.mount(element);
 	mounted.push({ app, element });
 	await settle();

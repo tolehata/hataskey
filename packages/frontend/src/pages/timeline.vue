@@ -74,7 +74,6 @@ import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
-import MkExternalTimeline from '@/components/MkExternalTimeline.vue';
 // 旗鯖fork: トレンドタイムライン (TTL)
 import MkTrendingTimeline from '@/components/MkTrendingTimeline.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
@@ -97,6 +96,8 @@ import { concrntState } from '@/utility/concrnt/runtime.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { mainRouter, useRouter } from '@/router.js';
 
+// 旗鯖fork: 外部連携を使うときだけ要るので、分けて読む
+const MkExternalTimeline = defineAsyncComponent(() => import('@/components/MkExternalTimeline.vue'));
 const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
 const concrntTlComponent = useTemplateRef('concrntTlComponent');
 const showCTL = computed(() => concrntState.connection != null && concrntState.settings.enabled);

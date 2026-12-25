@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, createApp as createVueApp, defineComponent, h, nextTick, provide, ref } from 'vue';
 import * as Vue from 'vue';
-import { compileTemplate, parse } from '@vue/compiler-sfc';
 import type { App } from 'vue';
 import type { entities } from 'cherrypick-js';
 import { createHataskeyNotificationToasts, hataskeyNotificationToastsKey, hataskeyToastMotionEnabled, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
@@ -14,9 +13,8 @@ import { popups } from '@/os.js';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import MkToast from '@/components/MkToast.vue';
 import { welcomeBackState } from '@/utility/welcome-back-display.js';
-import MkTimelineNewNotesContent from '@/components/MkTimelineNewNotesContent.vue';
+import HataNavbarNewNotes from '@/components/HataNavbarNewNotes.vue';
 import { createHataskeyTimelineNewNotes, useRetainedHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
-import { i18n } from '@/i18n.js';
 import { focusTrap } from '@/utility/focus-trap.js';
 import simpleSource from '@/ui/simple.vue?raw';
 
@@ -99,13 +97,13 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-function mount(mobile = false, navbar = true, withNewNotes = false, preloaded = false, nativeAvailable = true) {
+function mount(mobile = false, navbar = true, withNewNotes = false, preloaded = false, nativeAvailable = true, nativeRing = false) {
 	const visible = ref(navbar);
 	const newNotes = createHataskeyTimelineNewNotes(() => 'home');
 	const owner = Symbol('home');
 	const showNewNotes = vi.fn(() => newNotes.update(owner, undefined, null));
 	const updateNewNotes = (count: number) => newNotes.update(owner, 'home', { text: `${count}個の新しいノートがあります`, icon: 'ti ti-arrow-up', show: showNewNotes });
-	const context = createHataskeyNotificationToasts(computed(() => mobile), computed(() => visible.value || newNotes.notice.value != null), computed(() => nativeAvailable));
+	const context = createHataskeyNotificationToasts(computed(() => mobile), computed(() => visible.value || newNotes.notice.value != null), computed(() => nativeAvailable), { nativeRing });
 	if (preloaded) context.enqueue(note('preloaded'), 'local', 0);
 	const bar = window.document.createElement('nav');
 	const target = window.document.createElement('div');
@@ -115,50 +113,21 @@ function mount(mobile = false, navbar = true, withNewNotes = false, preloaded = 
 	context.outline.value = bar;
 	const root = window.document.createElement('div');
 	window.document.body.append(root);
-	// Compile the actual navbar row and click handler, alongside the real toast host.
-	const parsed = parse(simpleSource).descriptor.template!.ast!;
-	type Node = typeof parsed.children[number];
-
-	function findRow(nodes: Node[]): string | undefined {
-		for (const node of nodes) {
-			if (node.type !== 1) continue;
-			if (node.props.some(prop => prop.type === 7 && prop.name === 'bind' && prop.exp?.type === 4 && prop.exp.content === '$style.newNotesViewport')) return node.loc.source;
-			const found = findRow(node.children);
-			if (found) return found;
-		}
-		return undefined;
-	}
-
-	const row = findRow(parsed.children);
-	if (!row) throw new Error('Missing native navbar new-notes row');
-	const compiled = compileTemplate({ source: row, filename: 'simple.vue', id: 'new-notes-row', compilerOptions: { mode: 'function' } });
-	if (compiled.errors.length > 0) throw new Error(String(compiled.errors));
+	// Mount the actual navbar row with the production click handler, alongside the real toast host.
 	const handler = simpleSource.match(/function showNavbarNewNotes\(\) \{[^}]+\}/)?.[0];
 	if (!handler) throw new Error('Missing native navbar new-notes handler');
 	const NewNotesRow = defineComponent({
-		components: { MkTimelineNewNotesContent },
 		setup: () => {
-			const newNotesMotionEnabled = computed(() => prefer.r.animation.value);
-			const navbarNewNotesContent = useRetainedHataskeyTimelineNewNotes(newNotes.notice, newNotesMotionEnabled);
-			const navbarNewNotesLabel = computed(() => navbarNewNotesContent.value?.count == null
-				? navbarNewNotesContent.value?.text
-				: i18n.tsx.newNoteRecivedCount({ n: navbarNewNotesContent.value.count }));
-			return {
-				navbarNewNotes: newNotes.notice,
-				navbarNewNotesContent,
-				navbarNewNotesLabel,
-				newNotesMotionEnabled,
-				showNavbarNewNotes: new Function('showTopBar', 'navbarNewNotes', `${handler}; return showNavbarNewNotes;`)(visible, newNotes.notice),
-				isDesktop: !mobile, newNotesButtonEl: ref(null), newNotesContentEl: ref(null), newNotesFlashEl: ref(null),
-			};
+			const motion = computed(() => prefer.r.animation.value);
+			const source = { notice: newNotes.notice, content: useRetainedHataskeyTimelineNewNotes(newNotes.notice, motion) };
+			const onShow = new Function('showTopBar', 'navbarNewNotes', `${handler}; return showNavbarNewNotes;`)(visible, newNotes.notice);
+			return () => h(HataNavbarNewNotes, { source, motion: motion.value, compact: mobile, onShow });
 		},
-		render: new Function('Vue', compiled.code)(Vue),
 	});
 	app = createApp(defineComponent({ setup: () => () => [
 		h(MkHataskeyNotificationToasts, { context }),
 		withNewNotes ? h(Vue.Teleport, { to: bar }, h(NewNotesRow)) : null,
 	] }));
-	app.config.globalProperties.$style = { newNotesViewport: 'new-notes-viewport', newNotesContent: 'new-notes-content', newNotesButton: 'new-notes-button' };
 	app.mount(root);
 	return { context, bar, target, visible, newNotes, updateNewNotes, showNewNotes };
 }
@@ -826,7 +795,7 @@ describe('Hataskey notification host', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		expect(bar.querySelector('article')).toBeNull();
 		expect(bar.querySelector('svg')).toBeNull();
-		expect(bar.querySelector('.new-notes-button')?.textContent).toContain('2個');
+		expect(bar.querySelector('[data-navbar-new-notes] button')?.textContent).toContain('2個');
 	});
 
 	it.each([true, false])('removes animated notifications on timeout and close (navbar=%s)', async (navbar) => {
@@ -859,15 +828,15 @@ describe('Hataskey notification host', () => {
 		context.enqueue(note('simultaneous'), 'local', 0);
 		await nextTick();
 		expect(target.querySelector('article')).not.toBeNull();
-		expect(bar.querySelector('.new-notes-button')?.textContent).toContain('3個');
+		expect(bar.querySelector('[data-navbar-new-notes] button')?.textContent).toContain('3個');
 		frameCallback?.(2000);
 		updateNewNotes(9);
 		await nextTick();
 		frameCallback?.(5000);
 		await nextTick();
 		expect(target.querySelector('article')).toBeNull();
-		expect(bar.querySelector('.new-notes-button')?.textContent).toContain('9個');
-		expect(bar.querySelector('.new-notes-viewport')?.getAttribute('data-active')).toBe('true');
+		expect(bar.querySelector('[data-navbar-new-notes] button')?.textContent).toContain('9個');
+		expect(bar.querySelector('[data-navbar-new-notes]')?.getAttribute('data-active')).toBe('true');
 	});
 
 	it('keeps a simultaneous toast in the navbar when the new-notes action clears the queue', async () => {
@@ -878,14 +847,33 @@ describe('Hataskey notification host', () => {
 		const card = target.querySelector('article');
 		expect(card).not.toBeNull();
 		frameCallback?.(1000);
-		bar.querySelector<HTMLButtonElement>('.new-notes-button')?.click();
+		bar.querySelector<HTMLButtonElement>('[data-navbar-new-notes] button')?.click();
 		await nextTick();
 		expect(showNewNotes).toHaveBeenCalledOnce();
 		expect(visible.value).toBe(true);
-		expect(bar.querySelector('.new-notes-viewport')?.getAttribute('data-active')).toBe('false');
+		expect(bar.querySelector('[data-navbar-new-notes]')?.getAttribute('data-active')).toBe('false');
 		expect(target.querySelector('article')).toBe(card);
 		frameCallback?.(3000);
 		expect(context.items.value[0].elapsed).toBe(3000);
+	});
+
+	it('draws no ring of its own while the UI draws one on the navbar, but still draws on a borrowed page surface', async () => {
+		const { context, bar } = mount(false, true, false, false, true, true);
+		context.enqueue(note('native'), 'local', 0);
+		await nextTick();
+		expect(bar.querySelector('article')).not.toBeNull();
+		expect(bar.querySelectorAll('svg path')).toHaveLength(0);
+		const page = window.document.createElement('section');
+		const host = window.document.createElement('div');
+		page.append(host);
+		window.document.body.append(page);
+		const release = context.registerSurface({ active: ref(true), target: ref(host), outline: ref(page), animations: ref(true) });
+		await nextTick();
+		await nextTick();
+		expect(page.querySelectorAll('svg path')).toHaveLength(2);
+		release();
+		await nextTick();
+		expect(bar.querySelectorAll('svg path')).toHaveLength(0);
 	});
 
 	it('teleports the same card between the navbar and desktop corner without restarting it', async () => {

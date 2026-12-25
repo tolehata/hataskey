@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); vi.unstubAllGlobals(); delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
 function mount() {
-	const state = ref<{ avatars: HataskeyTimelineNewNotesAvatar[]; count: number; motion: boolean }>({ avatars: [{ id: 'a', url: 'a.png' }], count: 1, motion: true });
+	const state = ref<{ avatars: HataskeyTimelineNewNotesAvatar[]; count: number; motion: boolean; active?: boolean }>({ avatars: [{ id: 'a', url: 'a.png' }], count: 1, motion: true });
 	const target = document.createElement('div');
 	document.body.append(target);
 	const app = createApp({ render: () => h(MkTimelineNewNotesContent, state.value) });
@@ -57,6 +57,19 @@ describe('new notes content', () => {
 		expect(latest.frames[0].transform).toBe('translate(5px, 0px) scale(1)');
 		expect(latest.duration).toBe(520);
 		expect(effects.some(effect => effect.duration === 380)).toBe(true);
+	});
+	it('stops only the looping arrow while hidden, and keeps it on unless told otherwise', async () => {
+		const view = mount();
+		const root = view.target.firstElementChild!;
+		const shown = root.className;
+		view.state.value = { ...view.state.value, active: false };
+		await settle();
+		expect(root.className).not.toBe(shown);
+		expect(shown.split(' ').filter(name => !root.classList.contains(name))).toHaveLength(1);
+		expect(view.face('a')).not.toBeNull();
+		view.state.value = { ...view.state.value, active: true };
+		await settle();
+		expect(root.className).toBe(shown);
 	});
 	it('caps faces at three and clears departing ghosts and effects when motion turns off', async () => {
 		const view = mount();

@@ -88,4 +88,34 @@ describe('paginator new notes preview snapshot', () => {
 		paginator.releaseQueue();
 		expect(paginator.items.value.map(item => [item.id, item.type === 'app' ? item.body : null])).toEqual([['first', 'new']]);
 	});
+
+	it('announces only new notes joined to the top, right before the list changes', async () => {
+		const paginator = new Paginator('notes/local-timeline', {});
+		const announced: string[][] = [];
+		paginator.beforePrepend = () => { announced.push(paginator.items.value.map(item => item.id)); };
+
+		api.mockResolvedValueOnce([note('5')]);
+		await paginator.init();
+		api.mockResolvedValueOnce([note('4')]);
+		await paginator.fetchOlder();
+		paginator.enqueue(note('6'));
+		api.mockResolvedValueOnce([note('7')]);
+		await paginator.fetchNewer({ toQueue: true });
+		expect(announced).toEqual([]);
+
+		paginator.releaseQueue();
+		expect(announced).toEqual([['5', '4']]);
+		paginator.releaseQueue();
+		paginator.prepend(note('8'));
+		paginator.prepend(note('8'));
+		expect(announced).toHaveLength(2);
+		api.mockResolvedValueOnce([note('9')]);
+		await paginator.fetchNewer();
+		expect(announced).toHaveLength(3);
+		api.mockResolvedValueOnce([]);
+		await paginator.fetchNewer();
+		paginator.removeItem('9');
+		paginator.replaceItems([note('1')], { canFetchOlder: false, canFetchNewer: true });
+		expect(announced).toHaveLength(3);
+	});
 });

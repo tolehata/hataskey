@@ -87,6 +87,8 @@ type HighlightState = {
 	highlightsView: Vue.Ref<HTMLElement | null>;
 	highlightNativeView: Vue.Ref<HTMLElement | null>;
 	highlightViewTarget: Vue.Ref<boolean | null>;
+	prepareHighlights: () => Promise<boolean>;
+	highlightError: Vue.Ref<string>;
 	toggleHighlights: () => Promise<void>;
 	closeHighlights: () => Promise<void>;
 	switchTab: (tab: string) => void;
@@ -107,7 +109,8 @@ async function settle() {
 	for (let index = 0; index < 8; index++) await Vue.nextTick();
 }
 
-async function mount(manualMotion = false, allowed = (_id: string) => true) {
+// 普段は手すきに読み終えてから押される。load を渡すと、まだ読んでいない状態から始める
+async function mount(manualMotion = false, allowed = (_id: string) => true, load?: () => Promise<unknown>) {
 	let state!: HighlightState;
 	let mounts = 0;
 	let settleMotion: ((completed: boolean) => void) | null = null;
@@ -127,7 +130,9 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 		finish: vi.fn(() => { settleMotion?.(true); settleMotion = null; }),
 	};
 	const tab = Vue.ref('local');
+	const timelineReadingPlace = { save: vi.fn(), restore: vi.fn(), discard: vi.fn() };
 	const bindings = {
+		loadTimelineHighlights: load ?? (async () => ({})), timelineReadingPlace,
 		ref: Vue.ref, computed: Vue.computed, nextTick: Vue.nextTick, watch: Vue.watch, onUnmounted: Vue.onUnmounted,
 		createTimelineHighlightTabMotion: () => motion,
 		createTimelineHighlightNavigation: () => ({ cancel: vi.fn(), start: vi.fn(), pause: vi.fn(), resume: vi.fn() }),
@@ -144,7 +149,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 		timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => false, direction: () => 1, scroller: () => null }),
 		pullRefresh: { reset: vi.fn() }, mainRouter: { push: vi.fn() }, timelinePickerKind: Vue.ref(null),
 		miLocalStorage: { setItem: vi.fn() },
-		i18n: { ts: { _hata: { _hataskeyUi3: { tabTrending: 'Trending', tabHatady: 'Hatady' }, _highlights: { title: 'Highlights', travelling: 'Travelling', unavailable: 'Unavailable', jumpFailed: 'Failed', latest: 'Latest' } } } },
+		i18n: { ts: { _hata: { _hataskeyUi3: { tabTrending: 'Trending', tabHatady: 'Hatady' }, _highlights: { title: 'Highlights', travelling: 'Travelling', unavailable: 'Unavailable', jumpFailed: 'Failed', loadFailed: 'Load failed', latest: 'Latest' } } } },
 	};
 	const Timeline = Vue.defineComponent({
 		props: ['src', 'updatesPaused'],
@@ -174,7 +179,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 				simpleMenuDisplayLabel: (_id: string, label: string) => label, playSimpleNavMotion: vi.fn(), playNavbarIconMotion: vi.fn(),
 				topTabReveal: createHataTopTabRevealHooks({ motion: () => false }),
 				showFixedPostForm: true, isExternalTab: false, isHatadyTab: Vue.computed(() => tab.value === 'hatady'), isConcrntTab: false, concrntMounted: false,
-				timelineGlassBg: false, normalLtlVoteActive: false, nativeNavbarVisible: false,
+				timelineGlassCards: false, timelineCovered: false, normalLtlVoteActive: false, nativeNavbarVisible: false,
 				ltlEmojiVoteEffects: null, ltlEmojiVoteNavbarTarget: null, emojiVoteNavbarState: {},
 				externalHost: null, externalToken: null,
 			};
@@ -189,6 +194,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 	window.document.body.append(host);
 	app.mount(host);
 	cleanups.push(() => { app.unmount(); host.remove(); });
+	if (!load) await state.prepareHighlights();
 	await settle();
 	expect(errors).toEqual([]);
 	return {
@@ -237,6 +243,45 @@ describe('normal UI highlight view switching', () => {
 		await swipe(content(), 'right');
 		expectActive(tabWithIcon('flame'));
 		expect(view.errors).toEqual([]);
+	});
+
+	it('まだ読んでいなければ、読み終えるまで今のタイムラインを見せたまま待つ', async () => {
+		let arrive!: () => void;
+		const view = await mount(false, undefined, () => new Promise<void>(done => { arrive = done; }));
+		view.trigger().click(); await settle();
+		expect(view.state.highlightsMounted.value).toBe(false);
+		expect(view.calls).toHaveLength(0);
+		expect(view.native().style.display).not.toBe('none');
+		arrive(); await settle(); await settle();
+		expect(view.state.highlightsOpen.value).toBe(true);
+		expect(view.host.querySelector('[data-highlight-content]')).not.toBeNull();
+		expect(view.errors).toEqual([]);
+	});
+
+	it.each(['もう一度押す', 'タブを替える', 'ページを開く'])('読み終える前に%sと、あとから届いても開かない', async action => {
+		let arrive!: () => void;
+		const view = await mount(false, undefined, () => new Promise<void>(done => { arrive = done; }));
+		view.trigger().click(); await settle();
+		if (action === 'もう一度押す') view.trigger().click();
+		else if (action === 'タブを替える') view.state.switchTab('following');
+		else view.bindings.isPageView.value = true;
+		await settle();
+		arrive(); await settle(); await settle();
+		expect(view.state.highlightsOpen.value).toBe(false);
+		expect(view.state.highlightsMounted.value).toBe(false);
+		expect(view.errors).toEqual([]);
+	});
+
+	it('読めなかったときは今のタイムラインのまま知らせ、次に押したらもう一度読む', async () => {
+		const load = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
+		const view = await mount(false, undefined, load);
+		view.trigger().click(); await settle();
+		expect(view.state.highlightsOpen.value).toBe(false);
+		expect(view.state.highlightError.value).toBe('Load failed');
+		load.mockClear();
+		view.trigger().click(); await settle(); await settle();
+		expect(load).toHaveBeenCalled();
+		expect(view.state.highlightsOpen.value).toBe(true);
 	});
 
 	it('skips Highlights in the rendered and swiped order if no visible source is allowed', async () => {

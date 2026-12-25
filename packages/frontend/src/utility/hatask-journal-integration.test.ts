@@ -33,9 +33,10 @@ describe('Hatask journal integration', () => {
 	});
 	test('既存Registryキーを維持し、取得失敗・非配列データへの上書きを防止する', () => {
 		expect(page).toContain('dataLoaded.value && loadedKeys.has(key) && journalValidKeys.value.includes(key)');
-		expect(page).toContain('loadedKeys.has(\'moods\') && Array.isArray(loadResults[2].value)');
-		expect(page).toContain('loadedKeys.has(\'meals\') && Array.isArray(loadResults[7].value)');
-		expect(page).toContain('loadedKeys.has(HATASK_MEAL_TEMPLATE_KEY) && Array.isArray(loadResults[8].value)');
+		expect(page).toContain('if (markRegistryRead(\'moods\', moodsRead) && Array.isArray(moodsRead.value)) {');
+		expect(page).toContain('if (markRegistryRead(\'meals\', mealsRead) && Array.isArray(mealsRead.value)) {');
+		expect(page).toContain('if (markRegistryRead(HATASK_MEAL_TEMPLATE_KEY, mealTemplatesRead) && Array.isArray(mealTemplatesRead.value)) {');
+		expect(page).toContain('if (read.readable) loadedKeys.add(key);\n\treturn read.readable;');
 		expect(page).toContain('target.value = await persistJournalChange(target.value, change, next => registrySet(key, next))');
 		expect(page).toContain(':entries="moodJournalRows"');
 		expect(page).toContain(':entries="mealJournalRows"');

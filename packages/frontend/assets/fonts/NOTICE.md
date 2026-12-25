@@ -12,7 +12,7 @@ LINE Seed JP 以外は [Google Fonts](https://fonts.google.com/) 由来。Archiv
 | `zkga-*` | Zen Kaku Gothic Antique | 刷テーマ 見出し/本文 | Copyright the Zen Kaku Gothic Antique Project Authors |
 | `bebas-neue-*` | Bebas Neue | ラテンのラベル/装飾のみ | Copyright the Bebas Neue Project Authors |
 | `archivo-*-wght.woff2` | Archivo | 暁テーマの数字・時刻・件数 | Copyright 2020 The Archivo Project Authors（`Archivo-OFL.txt`） |
-| `lineseedjp-*` | LINE Seed JP | 既定UIフォント | © LY Corporation（`LINE-Seed-JP-OFL.txt`） |
+| `lineseedjp/*` | LINE Seed JP | 既定UIフォント | © LY Corporation（`LINE-Seed-JP-OFL.txt`） |
 
 ロゴ用の `Righteous`（`../Righteous-Regular.woff2`）も SIL OFL 1.1（`Righteous-OFL.txt`）。
 
@@ -38,14 +38,16 @@ LINE Seed JP 以外は [Google Fonts](https://fonts.google.com/) 由来。Archiv
 - 権利表記: © LY Corporation
 - ライセンス: SIL Open Font License 1.1。原本全文を [LINE-Seed-JP-OFL.txt](./LINE-Seed-JP-OFL.txt) に同梱（SHA-256: `2e877cb9d5c82b6f0e0c5da509eb905ae8e299467da73c32f7b80bb9ce51ab62`）
 - 上流: [line/seed の v20260828 リリース](https://github.com/line/seed/releases/tag/v20260828)（コミット [`0564884c67ebdb3b31e90e2106c2d061f953b6a0`](https://github.com/line/seed/commit/0564884c67ebdb3b31e90e2106c2d061f953b6a0)）。取得日: 2026-09-24
-- 配布元: [seed-v20260828.zip](https://github.com/line/seed/releases/download/v20260828/seed-v20260828.zip)（SHA-256: `58dee0e2b140c3b3d4769b34059fa7150aee7d3c8326358bd87c0879ef98a5b7`）内の `LINESeedJP/fonts/webfonts/` と `OFL.txt`。WOFF2 は変換・再サブセット化せず同梱
+- 配布元: [seed-v20260828.zip](https://github.com/line/seed/releases/download/v20260828/seed-v20260828.zip)（SHA-256: `58dee0e2b140c3b3d4769b34059fa7150aee7d3c8326358bd87c0879ef98a5b7`）内の `LINESeedJP/fonts/webfonts/` と `OFL.txt`。この WOFF2 を原本とする
+- **加工している**：表示に使う字だけを読めるよう、原本の WOFF2 を文字の範囲ごとに 76 個へ分けた（`lineseedjp/<ウェイト>-<番号>.woff2`。2026-12-25、fonttools の `pyftsubset` 相当。`layout_features=*`・`name_IDs=*`・ヒントあり）。字形は変えていない。原本の 8,341 字は、3 ウェイトともどれか 1 つの塊に必ず入る
+- 分け方は Google Fonts の LINE Seed JP の `unicode-range` を元に、よく使う 60 塊はそのまま、残りは 260 字以上ずつにまとめた。範囲は `packages/frontend/src/line-seed-jp.scss` にある。OFL に Reserved Font Name の指定は無い
 - 同リリースの4ウェイトはすべてバージョン1.016。このリリースで `halt` / `palt` / `vhal` / `vpal` による意図しない漢字字形の置換が修正された
 
-| 同梱ファイル | ZIP内の原本 | ウェイト | SHA-256 |
+| 分割後のファイル | ZIP内の原本 | ウェイト | 原本の SHA-256 |
 |---|---|---:|---|
-| `lineseedjp-400.woff2` | `LINESeedJP-Regular.woff2` | 400 | `f091a95d2bdbc7a3a9bab67b70f9ba0582b864b05d29756f8e26fa5b5b4aab55` |
-| `lineseedjp-700.woff2` | `LINESeedJP-Bold.woff2` | 700 | `d9e9a3c01a7f818e398e9ec8bb57f8525c4be8e18b51ec2e341b4a733adeae20` |
-| `lineseedjp-800.woff2` | `LINESeedJP-ExtraBold.woff2` | 800 | `380046de03fc13dae84b9b79e3b48e27e13e4ed3dee73d1cc1f290fe35953c48` |
+| `lineseedjp/400-00.woff2`〜`400-75.woff2` | `LINESeedJP-Regular.woff2` | 400 | `f091a95d2bdbc7a3a9bab67b70f9ba0582b864b05d29756f8e26fa5b5b4aab55` |
+| `lineseedjp/700-00.woff2`〜`700-75.woff2` | `LINESeedJP-Bold.woff2` | 700 | `d9e9a3c01a7f818e398e9ec8bb57f8525c4be8e18b51ec2e341b4a733adeae20` |
+| `lineseedjp/800-00.woff2`〜`800-75.woff2` | `LINESeedJP-ExtraBold.woff2` | 800 | `380046de03fc13dae84b9b79e3b48e27e13e4ed3dee73d1cc1f290fe35953c48` |
 
 ## Zen Kaku Gothic New
 

@@ -33,13 +33,26 @@ import { getAccountFromId } from '@/utility/get-account-from-id.js';
 import { deckStore } from '@/ui/deck/deck-store.js';
 import { analytics, initAnalytics } from '@/analytics.js';
 import { miLocalStorage } from '@/local-storage.js';
-import { fetchCustomEmojis } from '@/custom-emojis.js';
+import { fetchCustomEmojisOnBoot } from '@/custom-emojis.js'; // 旗鯖fork: 控えがあれば通信を待たない
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
 import { popup } from '@/os.js';
 import { initTelemetry } from '@/telemetry.js';
 import { initViewportInset } from '@/utility/viewport-inset.js';
+// 旗鯖fork: 起動のたびに 1 本ずつ順に取りに行っていた小さな移行モジュールを、はじめから一緒に読む（呼ぶ順番と待ち方は変えない）
+import { migrateHataskeyDefaultSounds } from '@/utility/hataskey-sound-migration.js';
+import { migrateRetiredPortalMenu } from '@/utility/retired-portal-migration.js';
+import { migrateHatagoesBottomNav } from '@/utility/hatagoes-bottom-nav-migration.js';
+import { migrateExternalNotificationsSidebar } from '@/utility/external-notifications-sidebar-migration.js';
+import { migrateHatagoesSidebar } from '@/utility/hatagoes-sidebar-migration.js';
+import { migrateRetiredExternalAccount } from '@/utility/external-account-migration.js';
+import { applyGlassCardOpacity } from '@/utility/glass-card-opacity.js';
+// 旗鯖fork: 起動の JS に入っている物を関数の中で import() し直すと、中継のファイルを 1 本ずつ順に待つ。ここで静的に読む
+import { PREF_DEF } from '@/preferences/def.js';
+import { setHideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { loadFallbackFonts } from '@/utility/fallback-fonts.js'; // 旗鯖fork
 
 export async function common(createVue: () => Promise<App<Element>>) {
 	initViewportInset();
@@ -112,15 +125,13 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖: classicNoteSpacingを一度だけ強制ON
 	// 旗鯖: showGapBodyOfTheNoteを一度だけ強制ON
 	if (!miLocalStorage.getItem('hata_gap_body_migrated')) {
-		const { prefer: preferGap } = await import('@/preferences.js');
-		if (!preferGap.s.showGapBodyOfTheNote) {
-			preferGap.commit('showGapBodyOfTheNote', true);
+		if (!prefer.s.showGapBodyOfTheNote) {
+			prefer.commit('showGapBodyOfTheNote', true);
 		}
 		miLocalStorage.setItem('hata_gap_body_migrated', '1');
 	}
 
 	if (!miLocalStorage.getItem('hata_classic_spacing_migrated')) {
-		const { prefer } = await import('@/preferences.js');
 		if (!prefer.s['simpleUi.classicNoteSpacing']) {
 			prefer.commit('simpleUi.classicNoteSpacing', true);
 		}
@@ -130,7 +141,6 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖fork: Misskey(デフォルト)UI では ノートの間隔の既定を「広め」にする。
 	//   旧既定(moderate)のままのユーザーを一度だけ wide に引き上げる(一度きり・以後の変更は尊重)。
 	if (!miLocalStorage.getItem('hata_misskeyui_wide_spacing_migrated')) {
-		const { prefer } = await import('@/preferences.js');
 		if (miLocalStorage.getItem('ui') === 'default' && prefer.s['simpleUi.noteSpacing'] === 'moderate') {
 			prefer.commit('simpleUi.noteSpacing', 'wide');
 		}
@@ -141,9 +151,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 光過敏症(光感受性てんかん)配慮を最優先して既存ユーザーも一度リセットする。
 	// 一度きり(フラグで保護)なので、その後ユーザーが設定で再度ONにすれば尊重される。
 	if (!miLocalStorage.getItem('hata_weather_default_off_migrated')) {
-		const { prefer: preferWeather } = await import('@/preferences.js');
-		if (preferWeather.s['weatherEffect.enabled']) {
-			preferWeather.commit('weatherEffect.enabled', false);
+		if (prefer.s['weatherEffect.enabled']) {
+			prefer.commit('weatherEffect.enabled', false);
 		}
 		miLocalStorage.setItem('hata_weather_default_off_migrated', '1');
 	}
@@ -151,11 +160,9 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖(#31): 旧「ミュートユーザーのリアクション非表示」(prefer同期)を有効にしていた人は、
 	//   端末ローカルのトグルを自動でONにする(端末ごと)。
 	{
-		const { prefer: preferMr } = await import('@/preferences.js');
-		const hadEnabled = preferMr.s['hideMutedUserReactions'] === true;
+		const hadEnabled = prefer.s['hideMutedUserReactions'] === true;
 		// 端末ローカルのトグルを有効化(この端末で1回だけ)。
 		if (hadEnabled && !miLocalStorage.getItem('hata_muted_reactions_local_migrated')) {
-			const { setHideMutedReactionsLocal } = await import('@/utility/hatasaba-device-prefs.js');
 			setHideMutedReactionsLocal(true);
 		}
 		if (!miLocalStorage.getItem('hata_muted_reactions_local_migrated')) {
@@ -165,8 +172,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	// 旗鯖: サイドバーに「お知らせ」「UI切り替え」を自動追加（既存ユーザー向け）
 	if (!miLocalStorage.getItem('hata_sidebar_v2_migrated')) {
-		const { prefer: preferSidebar } = await import('@/preferences.js');
-		const current = [...(preferSidebar.s['simpleUi.sidebar'] ?? [])];
+		const current = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		const has = (id: string) => current.some(i => i && i.id === id);
 		let changed = false;
 		// 「もっと」の直前に挿入（無ければ末尾に追加）
@@ -184,7 +190,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 			changed = true;
 		}
 		if (changed) {
-			preferSidebar.commit('simpleUi.sidebar', current);
+			prefer.commit('simpleUi.sidebar', current);
 		}
 		miLocalStorage.setItem('hata_sidebar_v2_migrated', '1');
 	}
@@ -211,24 +217,21 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	//     表示/非表示や順序は保持すること。
 	//   - グループ構成の大きな変更が必要な場合のみ、ユーザー周知 + 同意ダイアログを挟むこと。
 	if (!miLocalStorage.getItem('hata_sidebar_v3_migrated')) {
-		const { prefer: preferSidebarV3 } = await import('@/preferences.js');
-		const currentSidebar = preferSidebarV3.s['simpleUi.sidebar'] ?? [];
+		const currentSidebar = prefer.s['simpleUi.sidebar'] ?? [];
 		const isAlreadyNewFormat = Array.isArray(currentSidebar)
 			&& currentSidebar.length > 0
 			&& currentSidebar.some(i => i && typeof i.group === 'string');
 		if (!isAlreadyNewFormat) {
-			const { PREF_DEF } = await import('@/preferences/def.js');
 			// def.ts のデフォルト定義をそのまま採用 (二重管理を避ける)
 			const newDefault = PREF_DEF['simpleUi.sidebar'].default;
-			preferSidebarV3.commit('simpleUi.sidebar', JSON.parse(JSON.stringify(newDefault)));
+			prefer.commit('simpleUi.sidebar', JSON.parse(JSON.stringify(newDefault)));
 		}
 		miLocalStorage.setItem('hata_sidebar_v3_migrated', '1');
 	}
 
 	// 旗鯖: HataFeed・地震/津波情報をサイドバーの「旗鯖独自」グループに自動追加（既存ユーザー向け・既定で表示）
 	if (!miLocalStorage.getItem('hata_sidebar_v4_migrated')) {
-		const { prefer: preferSb4 } = await import('@/preferences.js');
-		const current = [...(preferSb4.s['simpleUi.sidebar'] ?? [])];
+		const current = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		const has = (id: string) => current.some(i => i && i.id === id);
 		let changed = false;
 		const insertAfter = (afterId: string, item: any) => {
@@ -244,7 +247,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		};
 		insertAfter('hatask', { id: 'hatafeed', icon: 'ti ti-message-report', label: 'HataFeed', group: 'hata' });
 		insertAfter('hatafeed', { id: 'earthquake', icon: 'ti ti-activity', label: '地震・津波情報', group: 'hata' });
-		if (changed) preferSb4.commit('simpleUi.sidebar', current);
+		if (changed) prefer.commit('simpleUi.sidebar', current);
 		miLocalStorage.setItem('hata_sidebar_v4_migrated', '1');
 	}
 
@@ -254,8 +257,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 通常の prefer 保存項目として扱う。設計指針通り insertAfter 方式 (既存にない id だけ追加) で
 	// ユーザーの ON/OFF / 並び替え状態を保持。
 	if (!miLocalStorage.getItem('hata_sidebar_v5_migrated')) {
-		const { prefer: preferSb5 } = await import('@/preferences.js');
-		const current = [...(preferSb5.s['simpleUi.sidebar'] ?? [])];
+		const current = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		const has = (id: string) => current.some(i => i && i.id === id);
 		let changed = false;
 		// chat を notifications の直後 (なければ basic 末尾) に追加
@@ -272,20 +274,19 @@ export async function common(createVue: () => Promise<App<Element>>) {
 			current.splice(insertAt, 0, { id: 'reload', icon: 'ti ti-refresh', label: 'リロード', group: 'more' });
 			changed = true;
 		}
-		if (changed) preferSb5.commit('simpleUi.sidebar', current);
+		if (changed) prefer.commit('simpleUi.sidebar', current);
 		miLocalStorage.setItem('hata_sidebar_v5_migrated', '1');
 	}
 
 	// 旗鯖fork(v6): Hatady(学習・読書記録)を hatafeed の直後 (なければ hata グループ末尾/全体末尾) に追加。
 	//   設計指針通り insertAfter 方式 (既存にない id だけ追加)。ユーザーが非表示にしていれば復活させない。
 	if (!miLocalStorage.getItem('hata_sidebar_v6_migrated')) {
-		const { prefer: preferSb6 } = await import('@/preferences.js');
-		const current = [...(preferSb6.s['simpleUi.sidebar'] ?? [])];
+		const current = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		if (!current.some(i => i && i.id === 'hatady')) {
 			const afterIdx = current.findIndex(i => i && i.id === 'hatafeed');
 			const insertAt = afterIdx >= 0 ? afterIdx + 1 : current.length;
 			current.splice(insertAt, 0, { id: 'hatady', icon: 'ti ti-book-2', label: 'Hatady', group: 'hata' });
-			preferSb6.commit('simpleUi.sidebar', current);
+			prefer.commit('simpleUi.sidebar', current);
 		}
 		miLocalStorage.setItem('hata_sidebar_v6_migrated', '1');
 	}
@@ -296,8 +297,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	if (!miLocalStorage.getItem('hata_hask_tiles_v1_migrated')) {
 		try {
 			const HATASK_SCOPE = ['client', 'hatask'];
-			const { misskeyApi: api } = await import('@/utility/misskey-api.js');
-			const cur: any = await api('i/registry/get', { key: 'settings', scope: HATASK_SCOPE }).catch(() => null);
+			const cur: any = await misskeyApi('i/registry/get', { key: 'settings', scope: HATASK_SCOPE }).catch(() => null);
 			if (cur) {
 				let changed = false;
 				if (Array.isArray(cur.sectionOrder)) {
@@ -306,7 +306,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 				}
 				if (cur.showFeedbackNotif === undefined) { cur.showFeedbackNotif = true; changed = true; }
 				if (cur.showEarthquake === undefined) { cur.showEarthquake = true; changed = true; }
-				if (changed) await api('i/registry/set', { key: 'settings', value: cur, scope: HATASK_SCOPE });
+				if (changed) await misskeyApi('i/registry/set', { key: 'settings', value: cur, scope: HATASK_SCOPE });
 			}
 		} catch { /* registry未初期化のユーザーは hatask 初回起動時に defaultSectionOrder で補完される */ }
 		miLocalStorage.setItem('hata_hask_tiles_v1_migrated', '1');
@@ -315,14 +315,13 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖fork(v7): 「キャッシュをクリア」を reload の直後へ追加。
 	// 既存の並び順・表示状態を維持し、まだ存在しない場合だけ追加する。
 	if (!miLocalStorage.getItem('hata_sidebar_v7_migrated')) {
-		const { prefer: preferSb7 } = await import('@/preferences.js');
-		const current = [...(preferSb7.s['simpleUi.sidebar'] ?? [])];
+		const current = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		if (!current.some(i => i && i.id === 'cacheClear')) {
 			const reloadIdx = current.findIndex(i => i && i.id === 'reload');
 			const moreIdx = current.findIndex(i => i && i.id === 'more');
 			const insertAt = reloadIdx >= 0 ? reloadIdx + 1 : moreIdx >= 0 ? moreIdx + 1 : current.length;
 			current.splice(insertAt, 0, { id: 'cacheClear', icon: 'ti ti-trash', label: 'キャッシュをクリア', group: 'more' });
-			preferSb7.commit('simpleUi.sidebar', current);
+			prefer.commit('simpleUi.sidebar', current);
 		}
 		miLocalStorage.setItem('hata_sidebar_v7_migrated', '1');
 	}
@@ -331,20 +330,18 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// hataDocs は navbar 定義から削除済みだが、過去にサイドバーや「もっと!」候補に
 	// 残っているケースがあるため、保存済みのユーザー設定からも除去する
 	if (!miLocalStorage.getItem('hata_docs_cleanup_migrated')) {
-		const { prefer: preferDocsCleanup } = await import('@/preferences.js');
-
 		// 1. navbar メニュー (prefer.s.menu) から 'hataDocs' を削除
-		const currentMenu = [...(preferDocsCleanup.s.menu ?? [])];
+		const currentMenu = [...(prefer.s.menu ?? [])];
 		const filteredMenu = currentMenu.filter(item => item !== 'hataDocs');
 		if (filteredMenu.length !== currentMenu.length) {
-			preferDocsCleanup.commit('menu', filteredMenu);
+			prefer.commit('menu', filteredMenu);
 		}
 
 		// 2. SimpleUI サイドバー (prefer.s['simpleUi.sidebar']) からも念のため削除
-		const currentSidebar = [...(preferDocsCleanup.s['simpleUi.sidebar'] ?? [])];
+		const currentSidebar = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		const filteredSidebar = currentSidebar.filter(i => !(i && i.id === 'hataDocs'));
 		if (filteredSidebar.length !== currentSidebar.length) {
-			preferDocsCleanup.commit('simpleUi.sidebar', filteredSidebar);
+			prefer.commit('simpleUi.sidebar', filteredSidebar);
 		}
 
 		miLocalStorage.setItem('hata_docs_cleanup_migrated', '1');
@@ -354,37 +351,30 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// 旗鯖fork では支援関連の導線はサーバーアイコン → サーバー情報(about-misskey)に集約しているため、
 	// サイドバー / 「もっと」メニュー / SimpleUI サイドバーの全所から 'support' を除去する。
 	if (!miLocalStorage.getItem('hata_support_cleanup_migrated')) {
-		const { prefer: preferSupportCleanup } = await import('@/preferences.js');
-
 		// 1. navbar メニュー (prefer.s.menu) から 'support' を削除
-		const currentMenu = [...(preferSupportCleanup.s.menu ?? [])];
+		const currentMenu = [...(prefer.s.menu ?? [])];
 		const filteredMenu = currentMenu.filter(item => item !== 'support');
 		if (filteredMenu.length !== currentMenu.length) {
-			preferSupportCleanup.commit('menu', filteredMenu);
+			prefer.commit('menu', filteredMenu);
 		}
 
 		// 2. SimpleUI サイドバー (prefer.s['simpleUi.sidebar']) からも削除
-		const currentSidebar = [...(preferSupportCleanup.s['simpleUi.sidebar'] ?? [])];
+		const currentSidebar = [...(prefer.s['simpleUi.sidebar'] ?? [])];
 		const filteredSidebar = currentSidebar.filter(i => !(i && i.id === 'support'));
 		if (filteredSidebar.length !== currentSidebar.length) {
-			preferSupportCleanup.commit('simpleUi.sidebar', filteredSidebar);
+			prefer.commit('simpleUi.sidebar', filteredSidebar);
 		}
 
 		miLocalStorage.setItem('hata_support_cleanup_migrated', '1');
 	}
 
 	// 初期同期を待つ清掃は起動を止めずに行う。取得・保存失敗時には完了印を付けない。
-	const { migrateHataskeyDefaultSounds } = await import('@/utility/hataskey-sound-migration.js');
 	void migrateHataskeyDefaultSounds(prefer, miLocalStorage).catch(() => {
 		console.warn('[hataskey-sound-migration] 設定の取得・保存に失敗したため、次回起動時に再試行します');
 	});
-	const { migrateRetiredPortalMenu } = await import('@/utility/retired-portal-migration.js');
-	const { migrateHatagoesBottomNav } = await import('@/utility/hatagoes-bottom-nav-migration.js');
 	void migrateHatagoesBottomNav(prefer).catch(() => {
 		console.warn('[hatagoes-bottom-nav-migration] 設定の取得・保存に失敗したため、次回起動時に再試行します');
 	});
-	const { migrateExternalNotificationsSidebar } = await import('@/utility/external-notifications-sidebar-migration.js');
-	const { migrateHatagoesSidebar } = await import('@/utility/hatagoes-sidebar-migration.js');
 	const repairExternalNotificationsSidebar = async () => {
 		try {
 			await migrateExternalNotificationsSidebar(prefer, miLocalStorage, $i?.id ?? 'guest');
@@ -441,10 +431,10 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	// 旗鯖fork(hata-12.0): 外部アカウント連携から撤去した旗池3丁目・シュリンピアについて、
 	// 設定同期の読込後にログイン情報と端末内キャッシュを削除する。
+	// 同期の返事は最後まで待つ。先に画面を出すと、古い端末の値で commit した物がクラウドの新しい値を上書きしてしまう。
 	// 廃止ホストは external-api 側でも拒否するため、移行途中に通信が再開することはない。
 	// 旗鯖fork(2026-12-20): 保存済みバックアップに残る外部アカウントの認証情報（5 鍵）もアカウントごとに 1 回取り除く。
-	await import('@/utility/external-account-migration.js')
-		.then(({ migrateRetiredExternalAccount }) => migrateRetiredExternalAccount(true))
+	await migrateRetiredExternalAccount(true)
 		.catch(err => console.error('[external-account-migration] Failed to migrate external accounts:', err));
 
 	//#region Detect language & fetch translations
@@ -662,7 +652,6 @@ export async function common(createVue: () => Promise<App<Element>>) {
 			window.document.documentElement.classList.toggle('hataProfileNoBannerBg', v);
 		};
 		applyProfileNoBannerBg(prefer.r['simpleUi.profileNoBannerBg']?.value ?? false);
-		const { watch } = await import('vue');
 		watch(prefer.r['simpleUi.profileNoBannerBg'], v => applyProfileNoBannerBg(!!v), { immediate: false });
 	}
 
@@ -671,10 +660,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	// MkStreamingNotesTimeline のノートカード面が `color-mix` の中でこの変数を消費する。
 	// 竹林の上で使う下限つきの濃さ（--htk-bambu-card-opacity）も一緒に書く。
 	{
-		const { applyGlassCardOpacity: applyOpacity } = await import('@/utility/glass-card-opacity.js');
-		applyOpacity(prefer.r['simpleUi.glassUiCardOpacity']?.value ?? 55);
-		const { watch } = await import('vue');
-		watch(prefer.r['simpleUi.glassUiCardOpacity'], v => applyOpacity(v), { immediate: false });
+		applyGlassCardOpacity(prefer.r['simpleUi.glassUiCardOpacity']?.value ?? 55);
+		watch(prefer.r['simpleUi.glassUiCardOpacity'], v => applyGlassCardOpacity(v), { immediate: false });
 	}
 
 	//#region Fetch user
@@ -687,8 +674,10 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	}
 	//#endregion
 
+	// 旗鯖fork: 絵文字の控え（IndexedDB）があるときは、一覧の通信を待たずに画面を出す（裏で更新する）。
+	// 待つのは控えが空の初回だけ。プラグインに渡る CUSTOM_EMOJIS は、起動した時点の一覧になる。
 	try {
-		await fetchCustomEmojis();
+		await fetchCustomEmojisOnBoot();
 	} catch (err) { /* empty */ }
 
 	// analytics
@@ -747,6 +736,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	window.onunhandledrejection = null;
 
 	removeSplash();
+	loadFallbackFonts(); // 旗鯖fork: 外の CDN の書体は、画面を出したあとに読む
 
 	//#region Self-XSS 対策メッセージ
 	if (!_DEV_) {
@@ -796,8 +786,9 @@ function removeSplash() {
 		}
 
 		// transitionendイベントが発火しない場合があるため
+		// 旗鯖fork: 消える動きは最長 0.5 秒（style.css）。終わったらすぐ外し、画面全体に重なる層を残さない
 		window.setTimeout(() => {
 			splash.remove();
-		}, 1000);
+		}, 550);
 	}
 }

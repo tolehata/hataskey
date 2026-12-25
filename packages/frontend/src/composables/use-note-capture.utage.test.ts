@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { EventEmitter } from 'eventemitter3';
-import { noteEvents, useNoteCapture } from './use-note-capture.js';
+import { emitRefreshedNotes, noteEvents, useNoteCapture } from './use-note-capture.js';
 import type { entities } from 'cherrypick-js';
 import { useStream } from '@/stream.js';
 
@@ -16,7 +16,7 @@ vi.mock('@/i.js', () => ({ $i: { id: 'viewer' } }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { pollingInterval: 3 } } }));
 vi.mock('@/store.js', () => ({ store: { s: { realtimeMode: false } } }));
 vi.mock('@/events.js', () => ({ globalEvents: { emit: vi.fn() } }));
-vi.mock('@/utility/muted-reactions.js', () => ({ notifyMutedReactionSourceChanged: vi.fn(), reactionCountsChanged: vi.fn(), shouldRevalidateMutedReactionActors: vi.fn() }));
+vi.mock('@/utility/muted-reactions.js', () => ({ notifyMutedReactionSourceChanged: vi.fn(), reactionCountsChanged: () => true, shouldRevalidateMutedReactionActors: vi.fn() }));
 const cleanups: (() => void)[] = [];
 beforeEach(() => { mocks.intervals.length = 0; mocks.api.mockReset(); vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false); });
 afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); });
@@ -93,5 +93,63 @@ describe('宴の再取得と購読の寿命', () => {
 		first.unmount(); resolve({ utageStatus: 'failed', utageRevision: 4 }); await settle();
 		expect(first.live.utageStatus).toBe('reviving'); expect(second.live.utageStatus).toBe('failed');
 		expect(mocks.intervals.every(interval => interval.stop.mock.calls.length === 1)).toBe(true);
+	});
+});
+
+describe('控えのノートへの、取り直した値の反映', () => {
+	const fresh = (id: string, over: Partial<entities.Note>) => ({ id, reactions: {}, reactionCount: 0, reactionEmojis: {}, myReaction: null, ...over }) as entities.Note;
+
+	test('要求を送ったあとに付けたリアクションは、遅れて届いた結果で消さない', () => {
+		const { live } = mount('late', 'succeeded');
+		const requestedAt = Date.now() - 100;
+		noteEvents.emit('reacted:late', { userId: 'viewer', reaction: '👍' });
+		emitRefreshedNotes([fresh('late', {})], requestedAt);
+		expect(live.myReaction).toBe('👍');
+		expect(live.reactionCount).toBe(1);
+	});
+
+	test('自分のリアクションを含む結果のあとに同じ知らせが届いても、二重に数えない', () => {
+		const { live } = mount('own', 'succeeded');
+		emitRefreshedNotes([fresh('own', { reactions: { '👍': 1 }, reactionCount: 1, myReaction: '👍' })], Date.now() + 1);
+		noteEvents.emit('reacted:own', { userId: 'viewer', reaction: '👍' });
+		expect(live.reactionCount).toBe(1);
+		noteEvents.emit('reacted:own', { userId: 'someone', reaction: '👍' });
+		expect(live.reactionCount).toBe(2);
+	});
+
+	test('要求のあとにほかの人のリアクションが届いても、控えの古い件数と自分のリアクションを残さない', () => {
+		const { live } = mount('stale', 'succeeded');
+		const requestedAt = Date.now() - 100;
+		noteEvents.emit('reacted:stale', { userId: 'someone', reaction: '👍' });
+		emitRefreshedNotes([fresh('stale', { reactions: { '👍': 11 }, reactionCount: 11, myReaction: '👍' })], requestedAt);
+		expect(live.reactionCount).toBe(11);
+		expect(live.myReaction).toBe('👍');
+	});
+
+	test('要求のあとの取り消しと付け替えを、届いた結果に重ねる', () => {
+		const requestedAt = Date.now() - 100;
+		const before = { reactions: { '👍': 3 }, reactionCount: 3, myReaction: '👍' };
+		const removed = mount('removed', 'succeeded').live;
+		noteEvents.emit('unreacted:removed', { userId: 'viewer', reaction: '👍' });
+		emitRefreshedNotes([fresh('removed', before)], requestedAt);
+		expect(removed).toMatchObject({ reactions: { '👍': 2 }, reactionCount: 2, myReaction: null });
+
+		const changed = mount('changed', 'succeeded').live;
+		noteEvents.emit('unreacted:changed', { userId: 'viewer', reaction: '👍' });
+		noteEvents.emit('reacted:changed', { userId: 'viewer', reaction: '🎉' });
+		emitRefreshedNotes([fresh('changed', before)], requestedAt);
+		expect(changed).toMatchObject({ reactions: { '👍': 2, '🎉': 1 }, reactionCount: 3, myReaction: '🎉' });
+	});
+
+	test('要求のあとの自分の投票は、入っていないときだけ重ねる', () => {
+		const requestedAt = Date.now() - 100;
+		const poll = (votes: number, isVoted: boolean) => ({ poll: { multiple: false, expiresAt: null, choices: [{ text: 'a', votes, isVoted }] } }) as never;
+		for (const [id, votes, isVoted] of [['before-vote', 4, false], ['after-vote', 5, true]] as const) {
+			const { live } = mount(id, 'succeeded');
+			live.pollChoices = [{ text: 'a', votes: 0, isVoted: false }];
+			noteEvents.emit(`pollVoted:${id}`, { userId: 'viewer', choice: '0' });
+			emitRefreshedNotes([fresh(id, poll(votes, isVoted))], requestedAt);
+			expect(live.pollChoices[0]).toMatchObject({ votes: 5, isVoted: true });
+		}
 	});
 });

@@ -55,6 +55,30 @@
 	}
 	//#endregion
 
+	//#region 旗鯖fork: 起動に要るファイルの先読み
+	/**
+	 * JS は読んでみるまで次に要る JS が分からず、1 段ごとに通信の往復を待つ。配信側が調べておいた一覧をはじめにまとめて頼む。
+	 * 取りに行かせるだけで、実行の順番は変えない。UI の決め方は boot/main-boot.ts に合わせるが、外れても余分に読むだけで動きは変わらない。
+	 */
+	function preloadApp(preload, search, savedUi, signedIn) {
+		const hint = (rel, href, as) => {
+			const link = document.createElement('link');
+			link.rel = rel;
+			if (as) link.as = as;
+			link.href = href;
+			document.head.appendChild(link);
+		};
+		const ui = new URLSearchParams(search).get('ui') ?? (signedIn ? savedUi ?? 'simple' : 'visitor');
+		const root = Object.prototype.hasOwnProperty.call(preload.ui, ui) ? preload.ui[ui] : null;
+		for (const file of [...preload.js, ...(root?.js ?? [])]) hint('modulepreload', `/vite/${lang}/${file}`);
+		for (const file of root?.css ?? []) hint('preload', `/vite/${file}`, 'style');
+	}
+
+	if (CLIENT_ENTRY && typeof CLIENT_PRELOAD !== 'undefined' && CLIENT_PRELOAD) {
+		preloadApp(CLIENT_PRELOAD, window.location.search, localStorage.getItem('ui'), !!localStorage.getItem('account'));
+	}
+	//#endregion
+
 	//#region Script
 	async function importAppScript() {
 		await import(CLIENT_ENTRY ? `/vite/${CLIENT_ENTRY.replace('scripts', lang)}` : '/vite/src/_boot_.ts')

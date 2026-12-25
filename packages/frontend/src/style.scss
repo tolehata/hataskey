@@ -6,9 +6,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-@import url("https://cdn.jsdelivr.net/npm/jetbrains-mono@1.0.6/css/jetbrains-mono.min.css");
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-jp.min.css");
+// 旗鯖fork: Pretendard と JetBrains Mono は、画面を出したあとに utility/fallback-fonts.ts が足す（@import だと最初の描画が止まる）
 @import "./line-seed-jp.scss";
 
 // 各アプリを開く前にも、メニューやページ見出しでロゴを表示する。

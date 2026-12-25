@@ -4,10 +4,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<a v-if="noteClick" ref="el" :href="destination" :class="active ? activeClass : null" @click.prevent.stop="nav" @contextmenu.prevent.stop="onContextmenu">
+<a v-if="noteClick" ref="el" :href="destination" :class="active ? activeClass : null" @pointerdown="onPointerdown" @click.prevent.stop="nav" @contextmenu.prevent.stop="onContextmenu">
 	<slot></slot>
 </a>
-<a v-else ref="el" :href="destination" :class="active ? activeClass : null" @click.prevent="nav" @contextmenu.prevent.stop="onContextmenu">
+<a v-else ref="el" :href="destination" :class="active ? activeClass : null" @pointerdown="onPointerdown" @click.prevent="nav" @contextmenu.prevent.stop="onContextmenu">
 	<slot></slot>
 </a>
 </template>
@@ -24,6 +24,7 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { i18n } from '@/i18n.js';
 import { useRouter } from '@/router.js';
 import { haptic } from '@/utility/haptic.js';
+import { preloadPage } from '@/utility/page-preload.js';
 
 const props = withDefaults(defineProps<{
 	to: string;
@@ -57,6 +58,16 @@ const active = computed(() => {
 	if (router.currentRoute.value.name == null) return false;
 	return resolved.route.name === router.currentRoute.value.name;
 });
+
+// 旗鯖fork: 押した時点（click の前）で、行き先のページの部品を読み始める。遷移・選択・長押しのメニューには触らない
+function onPointerdown(ev: PointerEvent) {
+	if (ev.button !== 0 || !ev.isPrimary || !['mouse', 'touch'].includes(ev.pointerType)) return;
+	if (ev.metaKey || ev.altKey || ev.ctrlKey || ev.shiftKey || behavior.value != null) return;
+	const link = el.value;
+	if (link == null || link.hasAttribute('disabled') || link.getAttribute('aria-disabled') === 'true' || link.hasAttribute('download') || !['_self', null].includes(link.getAttribute('target'))) return;
+	if (!destination.value.startsWith('/') || destination.value.startsWith('//')) return;
+	preloadPage(destination.value);
+}
 
 function onContextmenu(ev) {
 	const selection = window.getSelection();

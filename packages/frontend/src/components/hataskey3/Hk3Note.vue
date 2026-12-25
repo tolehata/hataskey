@@ -973,6 +973,11 @@ onBeforeUnmount(() => {
 	.root[data-size="sm"] & { padding: calc(12px * var(--hk3-ui-scale, 1)) calc(14px * var(--hk3-ui-scale, 1)); }
 }
 
+// 返信先と引用の面の後ろは、単色かぼかし済みの背景なので、1 件ごとのぼかしを省いても絵は変わらない。
+// 画像の色が後ろにのぞくノート（.imageTint）と、地の透け方が違うデッキの列では、これまでどおりぼかす。
+.article:not(:has(> .imageTint)) { --hk3-inline-backdrop: none; }
+:global([data-hk3-deck-timeline]) .article { --hk3-inline-backdrop: blur(12px); }
+
 .channelRail {
 	position: absolute;
 	top: 10px;
@@ -1243,8 +1248,8 @@ onBeforeUnmount(() => {
 	border: 1px solid color-mix(in srgb, var(--hk3-divider) 40%, transparent);
 	border-radius: 18px;
 	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-surface) 88%, var(--hk3-accent-100)) 62%, transparent);
-	-webkit-backdrop-filter: blur(12px);
-	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
+	backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
 	box-shadow: 0 4px 16px color-mix(in srgb, var(--hk3-text) 7%, transparent), inset 0 1px color-mix(in srgb, var(--hk3-bg) 42%, transparent);
 	font-size: calc(12px * var(--hk3-ui-scale, 1));
 	color: var(--hk3-text);
@@ -1341,8 +1346,8 @@ onBeforeUnmount(() => {
 	border: 1px solid color-mix(in srgb, var(--hk3-divider) 40%, transparent);
 	border-radius: 18px;
 	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-surface) 88%, var(--hk3-accent-100)) 62%, transparent);
-	-webkit-backdrop-filter: blur(12px);
-	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
+	backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
 	box-shadow: 0 4px 16px color-mix(in srgb, var(--hk3-text) 7%, transparent), inset 0 1px color-mix(in srgb, var(--hk3-bg) 42%, transparent);
 	color: var(--hk3-text);
 

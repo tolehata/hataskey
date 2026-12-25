@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <component :is="link ? MkA : 'span'" v-user-preview="preview ? user.id : undefined" v-bind="bound" class="_noSelect" :class="[$style.root, { [$style.animation]: animation && (!isToastAvatar && !isFloatingBtn), [$style.cat]: user.isCat && (!isToastAvatar && !isFloatingBtn), [$style.square]: squareAvatars && !isFloatingBtn, [$style.isFloatingBtn]: isFloatingBtn }]" :style="{ color }" :title="acct(user)" @click="onClick">
 	<MkImgWithBlurhash
 		v-if="prefer.s.enableHighQualityImagePlaceholders"
-		:class="[$style.inner, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: showEl && !forceOpacity, [$style.isFloatingBtn]: isFloatingBtn }]"
+		:class="[$style.inner, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: !forceOpacity && showEl, [$style.isFloatingBtn]: isFloatingBtn }]"
 		:src="url"
 		:hash="user.avatarBlurhash"
 		:cover="true"
@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	/>
 	<img
 		v-else
-		:class="[$style.inner, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: showEl && !forceOpacity, [$style.isFloatingBtn]: isFloatingBtn }]"
+		:class="[$style.inner, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: !forceOpacity && showEl, [$style.isFloatingBtn]: isFloatingBtn }]"
 		:src="url"
 		alt=""
 		decoding="async"
@@ -66,9 +66,11 @@ import { acct, userPage } from '@/filters/user.js';
 import MkUserOnlineIndicator from '@/components/MkUserOnlineIndicator.vue';
 import { prefer } from '@/preferences.js';
 import { scrollToVisibility } from '@/utility/scroll-to-visibility.js';
+import { trackAnimatedImageActivity } from '@/utility/animated-image-activity.js';
 import { useAvatarDecorationClock } from '@/composables/use-avatar-decoration-clock.js';
 import { isDecorationWithinPeriod } from '@/utility/avatar-decoration-availability.js';
 
+// 旗鯖fork: テンプレートでは forceOpacity を先に見る。showEl を先に読むと、スクロールの向きが変わるたびに全アイコンが描き直される
 const { showEl } = scrollToVisibility();
 
 const animation = ref(prefer.s.animation);
@@ -112,8 +114,13 @@ const bound = computed(() => props.link
 	: {});
 
 const playAnimation = ref(true);
-if (prefer.s.showingAnimatedImages === 'interaction') playAnimation.value = false;
-let playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
+// 旗鯖fork: 5 秒のタイマーは 'interaction' だけが持つ。'inactive' は全画像で 1 組のタイマーとリスナーを共有する
+let playAnimationTimer: number | undefined;
+if (prefer.s.showingAnimatedImages === 'interaction') {
+	playAnimation.value = false;
+	playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
+}
+let stopAnimationTracking: (() => void) | undefined;
 const url = computed(() => {
 	if (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar || (['interaction', 'inactive'].includes(<string>prefer.s.showingAnimatedImages) && !playAnimation.value)) return getStaticImageUrl(props.user.avatarUrl);
 	return props.user.avatarUrl;
@@ -156,12 +163,6 @@ function getDecorationOpacity(decoration: Omit<Misskey.entities.UserDetailed['av
 	return opacity === 1 ? undefined : opacity;
 }
 
-function resetTimer() {
-	playAnimation.value = true;
-	window.clearTimeout(playAnimationTimer);
-	playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
-}
-
 const color = ref<string | undefined>();
 
 watch(() => props.user.avatarBlurhash, () => {
@@ -172,19 +173,12 @@ watch(() => props.user.avatarBlurhash, () => {
 });
 
 onMounted(() => {
-	if (prefer.s.showingAnimatedImages === 'inactive') {
-		window.addEventListener('mousemove', resetTimer);
-		window.addEventListener('touchstart', resetTimer, { passive: true });
-		window.addEventListener('touchend', resetTimer);
-	}
+	if (prefer.s.showingAnimatedImages === 'inactive') stopAnimationTracking = trackAnimatedImageActivity(playAnimation);
 });
 
 onUnmounted(() => {
-	if (prefer.s.showingAnimatedImages === 'inactive') {
-		window.removeEventListener('mousemove', resetTimer);
-		window.removeEventListener('touchstart', resetTimer);
-		window.removeEventListener('touchend', resetTimer);
-	}
+	stopAnimationTracking?.();
+	window.clearTimeout(playAnimationTimer);
 });
 </script>
 

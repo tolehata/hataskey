@@ -50,7 +50,7 @@ describe('external timeline Hataskey UI contract', () => {
 			const externalTimeline = simpleUiSource.match(new RegExp(`<MkExternalTimeline[^>]+src="${src}"[^>]+/>`, 'u'))?.[0] ?? '';
 			expect(externalTimeline).not.toBe('');
 			expect(externalTimeline).toContain(':hataskeyUi="true"');
-			expect(externalTimeline).toContain(':glassBg="timelineGlassBg"');
+			expect(externalTimeline).toContain(':glassBg="timelineGlassCards"');
 		}
 		expect(hataskeyDeckSource).toMatch(/tab\.type === 'ohtl' \|\| tab\.type === 'oltl'[^\n]+hataskeyUi:\s*true/u);
 	});

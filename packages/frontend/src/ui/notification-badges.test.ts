@@ -5,6 +5,7 @@ import { compileTemplate, parse } from '@vue/compiler-sfc';
 import * as ts from 'typescript';
 import * as Vue from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import { refreshNotificationUnreadState } from '@/utility/notification-unread-sync.js';
 import { acceptNotificationUnreadState, forgetNotificationUnreadState } from '@/utility/notification-unread-state.js';
 import { normalizeUiSBottomNav, resolveUiSBottomNav } from '@/utility/hatasaba-navigation.js';
@@ -63,7 +64,7 @@ function codeFor(file: ts.SourceFile, names: string[], includeWatch = false) {
 	return ts.transpileModule(`${statements.map(statement => statement.getText(file)).join('\n')}\nreturn { ${names.join(', ')} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
 }
 
-const simpleCode = codeFor(simple.script, ['hasUnreadNotif', 'unreadNotifCount', 'showUnreadNotifCount', 'mainCh', 'broadcastStream', 'unreadPollTimer', 'streamUnmounted', 'syncUnreadFromI', 'checkUnread', 'initStream', 'startUnreadPoll', 'stopUnreadPoll'], true);
+const simpleCode = codeFor(simple.script, ['hasUnreadNotif', 'unreadNotifCount', 'showUnreadNotifCount', 'mainCh', 'broadcastStream', 'stopUnreadPollTimer', 'streamUnmounted', 'syncUnreadFromI', 'checkUnread', 'initStream', 'startUnreadPoll', 'stopUnreadPoll'], true);
 const modernCode = codeFor(modern.script, ['mobileNav']);
 const cleanups: (() => void)[] = [];
 
@@ -86,7 +87,7 @@ function mountSimple(showCount = true) {
 		acceptNotificationUnreadState, refreshNotificationUnreadState,
 		updateCurrentAccount: (partial: object) => Object.assign(fixture.account, partial),
 		useStream: () => ({ useChannel: () => ({ on: (event: string, fn: (state: { unreadNotificationsCount: number; revision: string }) => void) => listeners.set(event, fn) }), on: vi.fn() }),
-		onHataTimelineCollapse: vi.fn(), scheduleStreamRetry: vi.fn(),
+		onHataTimelineCollapse: vi.fn(), scheduleStreamRetry: vi.fn(), createVisibilityAwareInterval,
 	};
 	type SimpleState = { checkUnread: () => Promise<void>; initStream: () => void; startUnreadPoll: () => void; stopUnreadPoll: () => void };
 	const mounted = { state: null as SimpleState | null };
@@ -138,6 +139,30 @@ test('the lower badge does not return at the next poll after a read event withou
 	expect(view.target.querySelector('.badgeCount')).toBeNull();
 	expect(view.target.querySelector('.badge')).toBeNull();
 	expect(fixture.account.unreadNotificationsCount).toBe(0);
+});
+
+test('未読の定期の確認は、画面を見ていない間は止め、戻ったら 1 度だけ取り直す', async () => {
+	let visibility: DocumentVisibilityState = 'visible';
+	const spy = vi.spyOn(window.document, 'visibilityState', 'get').mockImplementation(() => visibility);
+	const change = (next: DocumentVisibilityState) => { visibility = next; window.document.dispatchEvent(new Event('visibilitychange')); };
+	try {
+		const view = mountSimple();
+		view.state.startUnreadPoll();
+		view.state.startUnreadPoll();
+		await vi.advanceTimersByTimeAsync(60000);
+		expect(fixture.api).toHaveBeenCalledTimes(1);
+		change('hidden');
+		await vi.advanceTimersByTimeAsync(180000);
+		expect(fixture.api).toHaveBeenCalledTimes(1);
+		change('visible');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fixture.api).toHaveBeenCalledTimes(2);
+		view.state.stopUnreadPoll();
+		await vi.advanceTimersByTimeAsync(120000);
+		expect(fixture.api).toHaveBeenCalledTimes(2);
+	} finally {
+		spy.mockRestore();
+	}
 });
 
 test.each([true, false])('a server refresh clears a stale lower badge with count display %s', async showCount => {

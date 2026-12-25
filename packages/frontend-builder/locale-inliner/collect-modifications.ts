@@ -5,7 +5,7 @@
 
 import { parseAst } from 'rollup/parseAst';
 import * as estreeWalker from 'estree-walker';
-import { assertNever, assertType } from '../utils.js';
+import { I18N_MARKER, assertNever, assertType, staticPropertyName } from '../utils.js';
 import type { AstNode, ProgramNode } from 'rollup';
 import type * as estree from 'estree';
 import type { LocaleInliner, TextModification } from '../locale-inliner.js';
@@ -52,13 +52,15 @@ export function collectModifications(sourceCode: string, fileName: string, fileL
 						localizedOnly: true,
 					});
 				}
-				if (node.raw.substring(1, node.raw.length - 1) === `${inliner.scriptsDir}/${inliner.i18nFileName}`) {
+				// 旗鯖fork: 中継のファイルに加えて、i18n の実体の入った塊も外す
+				const i18nFileName = inliner.i18nFileNames.find(name => node.raw!.slice(1, -1) === `${inliner.scriptsDir}/${name}`);
+				if (i18nFileName != null) {
 					// we find `scripts/i18n.ts` literal.
 					// This is tipically in depmap and replace with this file name to avoid unnecessary loading i18n script
-					fileLogger.debug(`${lineCol(sourceCode, node)}: found ${inliner.i18nFileName} path literal ${node.raw}`);
+					fileLogger.debug(`${lineCol(sourceCode, node)}: found ${i18nFileName} path literal ${node.raw}`);
 					modifications.push({
 						type: 'replace',
-						begin: node.end - 1 - inliner.i18nFileName.length,
+						begin: node.end - 1 - i18nFileName.length,
 						end: node.end - 1,
 						text: fileName,
 						localizedOnly: true,
@@ -89,6 +91,8 @@ export function collectModifications(sourceCode: string, fileName: string, fileL
 			}
 		},
 	});
+
+	modifications.push(...collectMarked(programNode, sourceCode, fileLogger));
 
 	const importSpecifierResult = findImportSpecifier(programNode, inliner.i18nFileName, 'i18n');
 
@@ -245,6 +249,47 @@ export function collectModifications(sourceCode: string, fileName: string, fileL
 		return [...parentAccess, id];
 	}
 
+	return modifications;
+}
+
+/** 旗鯖fork: 圧縮の前に付けた印（I18N_MARKER）から始まる参照を集める。この名前はほかに使われないので、変数の重なりは考えなくてよい */
+function collectMarked(programNode: ProgramNode, sourceCode: string, fileLogger: Logger): TextModification[] {
+	if (!sourceCode.includes(I18N_MARKER)) return [];
+	const modifications: TextModification[] = [];
+
+	function chain(node: estree.Node): { keys: string[]; ends: number[] } | null {
+		if (node.type === 'Identifier') return node.name === I18N_MARKER ? { keys: [], ends: [] } : null;
+		if (node.type !== 'MemberExpression' || node.optional) return null;
+		const key = staticPropertyName(node);
+		const parent = key == null ? null : chain(node.object);
+		if (key == null || parent == null) return null;
+		assertType<AstNode>(node);
+		return { keys: [...parent.keys, key], ends: [...parent.ends, node.end] };
+	}
+
+	estreeWalker.walk(programNode, {
+		enter(this: WalkerContext, node, parent, property) {
+			if (node.type === 'Identifier' && node.name === I18N_MARKER) {
+				fileLogger.error(`${lineCol(sourceCode, node)}: Marked i18n access could not be inlined.`);
+				return;
+			}
+			if (node.type !== 'MemberExpression') return;
+			const found = chain(node);
+			if (found == null || found.keys.length < 2) return;
+			// `i18n.ts.foo.replace()` の replace は訳の鍵ではない。1 つ内側の `i18n.ts.foo` を見る
+			if (found.keys[0] !== 'tsx' && found.keys.length > 2 && parent?.type === 'CallExpression' && property === 'callee') return;
+			assertType<AstNode>(node);
+			modifications.push({
+				type: found.keys[0] === 'tsx' ? 'parameterized-function' : 'localized',
+				begin: node.start,
+				end: node.end,
+				localizationKey: found.keys.slice(1),
+				keyEnds: found.ends.slice(1),
+				localizedOnly: true,
+			});
+			this.skip();
+		},
+	});
 	return modifications;
 }
 

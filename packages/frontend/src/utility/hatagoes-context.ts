@@ -54,7 +54,7 @@ export type HataGoesHost = {
 	/** 旗鯖fork: 新デザインのテーマの名前。HataGoes の中では必ず渡る。渡されない（null）ときだけ各アプリは旧ホームのまま。 */
 	newLook?: Readonly<Ref<HataLookInput | null>>; // 旗鯖fork(2026-12-19): 描く配色（組み込みの id か、当てているテーマの配色）
 	/**
-	 * 旗鯖fork(2026-11-28): 新デザインのテーマ（look）を選び終えたか。false のあいだは最初のテーマ選択（HataLookWelcome）が全面に出ている（出る）ので、
+	 * 旗鯖fork(2026-11-28): 新デザインのテーマ（look）を選び終えたか。false のあいだは最初のテーマ選択（HataLookWelcome）の窓が出ている（出る）ので、
 	 * アプリの案内（Hatask のチュートリアル）はその上に重ねず、選び終えるまで待つ。渡されないときは待たない。
 	 */
 	lookChosen?: Readonly<Ref<boolean>>;

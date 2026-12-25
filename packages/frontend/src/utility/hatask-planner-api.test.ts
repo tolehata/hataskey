@@ -111,4 +111,18 @@ describe('Hatask planner API storage adapter', () => {
 		expect(JSON.stringify(call?.[1]).length).toBeLessThan(1000);
 		expect(api).not.toHaveBeenCalledWith('i/registry/set', expect.anything());
 	});
+
+	test('取り直しと並べて始めた読み取りは、前の控えではなく同じ新しい返事を使う', async () => {
+		let revision = 0;
+		const api = vi.fn(async (_endpoint: string, _params: Record<string, unknown>) => {
+			const base = snapshot();
+			base.collections.todos.revision = `todo-revision-${++revision}`;
+			return base;
+		});
+		const port = createHataskPlannerApiStoragePort(api);
+		await port.read({ scope, key: 'todos' });
+		const [, todos] = await Promise.all([port.refresh(), port.read({ scope, key: 'todos' })]);
+		expect(todos.revision).toBe('todo-revision-2');
+		expect(api).toHaveBeenCalledTimes(2);
+	});
 });

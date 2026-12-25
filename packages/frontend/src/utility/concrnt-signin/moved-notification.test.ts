@@ -46,7 +46,7 @@ describe('連携が解除されたことの通知', () => {
 
 	test('通知の画面は、この通知だけに絵を出す', () => {
 		const condition = notificationVue.match(/<div v-else-if="([^"]+)"[^>]*><i class="ti ti-unlink" aria-hidden="true"><\/i><\/div>/u)![1];
-		const shown = new Function('concrntMovedNotificationCopy', 'i18n', 'notification', `return (${condition});`);
+		const shown = new Function('concrntMovedNotificationCopy', 'notificationCopyI18n', 'notification', `return (${condition});`);
 		const i18n = new I18n(locales['ja-JP']);
 		expect(Boolean(shown(concrntMovedNotificationCopy, i18n, stored))).toBe(true);
 		expect(Boolean(shown(concrntMovedNotificationCopy, i18n, { ...stored, link: '/admin/registration-applications' }))).toBe(false);

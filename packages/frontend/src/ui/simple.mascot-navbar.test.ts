@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { compileTemplate, parse } from '@vue/compiler-sfc';
+import * as ts from 'typescript';
 import * as Vue from 'vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
@@ -45,6 +46,11 @@ const template = compileTemplate({
 });
 if (template.errors.length) throw new Error(String(template.errors[0]));
 const render = new Function('Vue', template.code)(Vue);
+// 隠すかどうかの条件も、本物の computed を取り出して使う
+const setup = ts.createSourceFile('simple.ts', descriptor.scriptSetup!.content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+const hiddenStatement = setup.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(item => ts.isIdentifier(item.name) && item.name.text === 'topBarHidden'));
+if (!hiddenStatement) throw new Error('Missing production topBarHidden');
+const hiddenCode = `${ts.transpileModule(hiddenStatement.getText(setup), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText}\nreturn topBarHidden;`;
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
 
@@ -52,17 +58,20 @@ function mount() {
 	const state = Vue.reactive({
 		nativeNavbarVisible: true, mobileToastVisible: false, punchVisible: false,
 		navbarSearchOpen: false, navbarLoadingShown: false, showTopBar: false,
-		navbarNewNotes: false, emojiVoteInNavbar: false, navbarNotificationShowing: false, navbarNotificationShrinking: false,
+		navbarNewNotes: null, connectionBarLingering: false, emojiVoteInNavbar: false, navbarNotificationShowing: false, navbarNotificationShrinking: false,
 		mobileNotificationOnly: false, footerIsDark: true, isDesktop: false,
 		isPageView: false, showPageHeader: true, isCollectionTimelinePage: false, isSettingsPage: false, isHataGoesIntroPage: false,
 	});
 	const owner = Symbol();
 	const restore = vi.fn(() => setMobileMascotRestore(owner, null));
 	const goBack = vi.fn();
-	const app = Vue.createApp({ components: { MkMascotRestoreButton }, setup: () => ({
-		...Vue.toRefs(state), mobileMascotRestore, goBack, pageMetadata: { title: 'Notifications' },
-		prefer: { r: { animation: { value: true } } }, pullRefresh: { active: { value: false } },
-	}), render });
+	const app = Vue.createApp({ components: { MkMascotRestoreButton }, setup: () => {
+		const bindings = { ...Vue.toRefs(state), computed: Vue.computed, mobileMascotRestore, pullRefresh: { active: { value: false } } };
+		return {
+			...bindings, topBarHidden: new Function(...Object.keys(bindings), hiddenCode)(...Object.values(bindings)), goBack, pageMetadata: { title: 'Notifications' },
+			prefer: { r: { animation: { value: true } } },
+		};
+	}, render });
 	app.config.globalProperties.$style = new Proxy({}, { get: (_, key) => key });
 	const target = window.document.createElement('div'); window.document.body.append(target); app.mount(target);
 	cleanups.push(() => { app.unmount(); target.remove(); setMobileMascotRestore(owner, null); });

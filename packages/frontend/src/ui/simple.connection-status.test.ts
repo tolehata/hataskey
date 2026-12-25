@@ -87,7 +87,8 @@ describe('Hataskey UI connection strip in the navbar pill', () => {
 	it('keeps the top bar shown while the strip is open or closing', () => {
 		const [topBar] = findAll(node => (attr(node, 'class') ?? '').includes('$style.topBar,') || (attr(node, 'class') ?? '').includes('$style.topBar]'));
 		expect(squash(attr(topBar, 'v-show'))).toContain('||connectionBarLingering');
-		expect(squash(attr(topBar, 'data-hidden'))).toContain('&&!connectionBarLingering');
+		expect(attr(topBar, 'data-hidden')).toBe('topBarHidden');
+		expect(squash(initializer('topBarHidden'))).toContain('&&!connectionBarLingering.value');
 		expect(squash(initializer('connectionBarLingering'))).toBe(squash('useConnectionClosing(connectionStripOpen)'));
 	});
 

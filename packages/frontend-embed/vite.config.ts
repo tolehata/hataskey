@@ -9,6 +9,7 @@ import meta from '../../package.json';
 import packageInfo from './package.json' with { type: 'json' };
 import pluginJson5 from './vite.json5.js';
 import { pluginRemoveUnrefI18n } from '../frontend-builder/rollup-plugin-remove-unref-i18n';
+import { pluginMarkI18n } from '../frontend-builder/rollup-plugin-mark-i18n';
 import { Features } from 'lightningcss';
 
 const url = process.env.NODE_ENV === 'development' ? loadYaml(await fsp.readFile('../../.config/default.yml', 'utf-8')).url : null;
@@ -99,6 +100,8 @@ export function getConfig(): UserConfig {
 		plugins: [
 			pluginVue(),
 			pluginRemoveUnrefI18n(),
+			// 旗鯖fork: 圧縮の後でも訳を埋められるように、訳を引いている所に印を付ける
+			pluginMarkI18n({ i18nModule: __dirname + '/src/i18n.ts' }),
 			pluginJson5(),
 		],
 
@@ -137,6 +140,8 @@ export function getConfig(): UserConfig {
 		define: {
 			_VERSION_: JSON.stringify(meta.version),
 			_BASEDMISSKEYVERSION_: JSON.stringify(meta.basedMisskeyVersion),
+			// 旗鯖fork: frontend-shared の config.ts が読む。無いと読み込んだ所で落ち、埋め込みが 1 つも出ない（埋め込みでは表示しないので値は固定）
+			_GIT_HASH_: JSON.stringify('unknown'),
 			_LANGS_: JSON.stringify(Object.entries(locales).map(([k, v]) => [k, v._lang_])),
 			_ENV_: JSON.stringify(process.env.NODE_ENV),
 			_DEV_: process.env.NODE_ENV !== 'production',

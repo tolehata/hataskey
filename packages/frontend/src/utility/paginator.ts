@@ -8,11 +8,14 @@ import * as Misskey from 'cherrypick-js';
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
 import type { TimelineAdMarker } from '@/utility/timeline-ad.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { firstPageEpoch, firstPageKey, mergeFirstPage, readFirstPage, saveFirstPage, takeBootRequest } from '@/utility/timeline-first-page.js';
 import { markTimelineAdPage } from '@/utility/timeline-ad.js';
 
 const MAX_ITEMS = 30;
 const MAX_QUEUE_ITEMS = 100;
 const FIRST_FETCH_LIMIT = 15;
+/** 旗鯖fork: 控えを出しているとき、取り直しに失敗したら送り直すまでの待ち */
+const FIRST_PAGE_RETRY_DELAYS_MS = [2000, 5000];
 const SECOND_FETCH_LIMIT = 30;
 
 export type MisskeyEntity = TimelineAdMarker & {
@@ -75,6 +78,12 @@ export interface IPaginator<T = unknown, _T = T & MisskeyEntity> {
 	insertItemAt(item: _T, index: number, queue?: boolean): void;
 	/** Commit a fully prepared page and retire requests belonging to the previous page. */
 	replaceItems?(items: _T[], state: PaginatorReplacementState): void;
+	/** 旗鯖fork: 次に開くときすぐ出せるよう、先頭のページを控える */
+	keepFirstPage?(): void;
+	/** 旗鯖fork: 1 ページ目を受け取ってからストリームにつながるまでに投稿された分を取る */
+	fetchMissed?(options?: { toQueue?: boolean }): Promise<void>;
+	/** 旗鯖fork: 一覧の先頭に新着をつなぐ直前に呼ぶ。最初の読み込み・続き・控えとの合流・入れ替えでは呼ばない */
+	beforePrepend?: (() => void) | null;
 }
 
 export class Paginator<
@@ -118,6 +127,14 @@ export class Paginator<
 	private aheadQueue: T[] = [];
 	private requestGeneration = 0;
 	private useShallowRef: SRef;
+	private firstPage: { isReading?(): boolean; onRefreshed?(fresh: readonly T[], requestedAt: number): void; onRequested?(endpoint: string, data: Record<string, unknown>, fromBoot: boolean): void } | null;
+	public beforePrepend: (() => void) | null = null;
+	private firstPageUsed = false;
+	/** 旗鯖fork: 待たせている分と一覧の間が抜けているので、出すときは一覧ごと入れ替える */
+	private queueReplacesItems = false;
+	private firstPageKey: string | null = null;
+	/** サーバーから 1 ページ目を受け取れたときの、控えの世代と、その中でいちばん新しい ID */
+	private firstPageReceived: { epoch: number; newestId: string | null } | null = null;
 
 	// 配列内の要素をどのような順序で並べるか
 	// newest: 新しいものが先頭 (default)
@@ -151,6 +168,16 @@ export class Paginator<
 
 		canSearch?: boolean;
 		searchParamName?: keyof E['req'];
+
+		/** 旗鯖fork: 直前に開いていた 1 ページ目をすぐ出し、裏で最新に合わせる（timeline-first-page.ts） */
+		firstPage?: {
+			/** 一覧の途中を読んでいるか。読んでいる間は、最新が届いても一覧を動かさず、新しい分を待たせる */
+			isReading?(): boolean;
+			/** 控えを出したあとに最新が届いたとき。表示中のノートへ新しい値を渡すために使う。requestedAt は要求を送った時刻 */
+			onRefreshed?(fresh: readonly T[], requestedAt: number): void;
+			/** 1 ページ目を普通に取ったとき。要求の形を渡す */
+			onRequested?(endpoint: string, data: Record<string, unknown>, fromBoot: boolean): void;
+		};
 	}) {
 		this.endpoint = endpoint;
 		this.useShallowRef = (props.useShallowRef ?? false) as SRef;
@@ -172,6 +199,7 @@ export class Paginator<
 		this.offsetMode = props.offsetMode ?? false;
 		this.canSearch = props.canSearch ?? false;
 		this.searchParamName = props.searchParamName ?? 'search';
+		this.firstPage = props.firstPage ?? null;
 
 		this.getNewestId = this.getNewestId.bind(this);
 		this.getOldestId = this.getOldestId.bind(this);
@@ -206,9 +234,8 @@ export class Paginator<
 	public async init(): Promise<void> {
 		const generation = ++this.requestGeneration;
 		this.items.value = [];
-		this.aheadQueue = [];
-		this.queuedAheadItems.value = [];
-		this.queuedAheadItemsCount.value = 0;
+		this.setAheadQueue([]);
+		this.queueReplacesItems = false;
 		this.fetching.value = true;
 		this.fetchingOlder.value = false;
 		this.fetchingNewer.value = false;
@@ -231,15 +258,48 @@ export class Paginator<
 			} : {}),
 		};
 
-		const apiRes = (await misskeyApi<E['res'], Endpoint, E['req']>(this.endpoint, data).catch(err => {
-			if (generation === this.requestGeneration) {
-				this.error.value = true;
-				this.fetching.value = false;
-			}
-			return null;
-		})) as T[] | null;
+		// 旗鯖fork: 控えがあれば先に出す。手で更新したとき（2 回目以降の init）は、今までどおり取り直してから出す
+		const latest = this.firstPage != null && this.initialId == null && this.initialDate == null && this.initialDirection === 'older' && !this.searchQuery.value;
+		this.firstPageKey = latest ? firstPageKey(this.endpoint, data) : null;
+		const saved = this.firstPageKey != null && !this.firstPageUsed ? readFirstPage<T>(this.firstPageKey) : null;
+		const booted = this.firstPageKey != null && !this.firstPageUsed ? takeBootRequest(this.endpoint, data) as Promise<E['res']> | null : null;
+		this.firstPageUsed = true;
+		this.firstPageReceived = null;
+		let epoch = firstPageEpoch();
+		let requestedAt = Date.now();
+		if (saved != null) {
+			this.pushItems(saved);
+			this.canFetchOlder.value = true;
+			this.error.value = false;
+			this.fetching.value = false;
+		}
+		if (latest) this.firstPage?.onRequested?.(this.endpoint, data, booted != null);
 
-		if (apiRes == null || generation !== this.requestGeneration) {
+		const request = () => misskeyApi<E['res'], Endpoint, E['req']>(this.endpoint, data);
+		// 先取りが失敗していたら、普通に取り直す
+		let apiRes = (await (booted?.catch(request) ?? request()).catch(() => null)) as T[] | null;
+		// 控えを出しているときは、見せたまま少し待って送り直す。控えとの間が抜けたまま新しいノートが積まれないようにする
+		for (const delay of saved != null ? FIRST_PAGE_RETRY_DELAYS_MS : []) {
+			if (apiRes != null || generation !== this.requestGeneration) break;
+			await new Promise(resolve => window.setTimeout(resolve, delay));
+			if (generation !== this.requestGeneration) return;
+			epoch = firstPageEpoch();
+			requestedAt = Date.now();
+			apiRes = (await request().catch(() => null)) as T[] | null;
+		}
+
+		if (generation !== this.requestGeneration) return;
+		if (apiRes == null) {
+			this.items.value = [];
+			this.error.value = true;
+			this.fetching.value = false;
+			return;
+		}
+		this.firstPageReceived = { epoch, newestId: apiRes.map(x => x.id).sort().at(-1) ?? null };
+
+		if (saved != null) {
+			this.refreshFirstPage(markTimelineAdPage(apiRes, 'initial'), saved);
+			this.firstPage?.onRefreshed?.(apiRes, requestedAt);
 			return;
 		}
 
@@ -268,15 +328,93 @@ export class Paginator<
 		this.fetching.value = false;
 	}
 
+	/** 旗鯖fork: 控え saved を出している一覧に、取り直した 1 ページ目 fresh を合わせる */
+	private refreshFirstPage(fresh: T[], saved: readonly T[]): void {
+		const current = this.items.value as T[];
+		const savedIds = new Set(saved.map(x => x.id));
+
+		if (fresh.length > 0 && this.firstPage?.isReading?.()) {
+			// 読んでいるノートを動かさない。消えたノートだけを外し、新しい分は「新しいノート」として待たせる
+			const freshIds = new Set(fresh.map(x => x.id));
+			const oldestFresh = fresh.map(x => x.id).sort()[0];
+			const connected = current.some(x => freshIds.has(x.id));
+			const next = current.filter(x => freshIds.has(x.id) || x.id < oldestFresh || !savedIds.has(x.id));
+			if (next.length !== current.length) this.items.value = next;
+			this.queueReplacesItems = !connected;
+			this.insertInOrder(fresh, true);
+			return;
+		}
+
+		// 控えの続きを取りに行っている途中なら、その結果は捨てて取り直す（最新の後ろにつなぐと、間が抜ける）
+		const oldestSaved = saved.map(x => x.id).sort()[0];
+		const olderRequested = this.fetchingOlder.value || current.some(x => !savedIds.has(x.id) && x.id < oldestSaved);
+		++this.requestGeneration;
+		this.fetchingOlder.value = false;
+		this.fetchingNewer.value = false;
+		this.items.value = mergeFirstPage(current, fresh, saved);
+		this.canFetchOlder.value = fresh.length > 0;
+		if (olderRequested) void this.fetchOlder();
+	}
+
+	/** 旗鯖fork: まだ持っていないノートを ID の順の位置に入れる。toQueue なら、一覧のどれよりも新しい分は待たせる */
+	private insertInOrder(candidates: readonly T[], toQueue: boolean): void {
+		const items = this.items.value as T[];
+		const known = new Set([...items, ...this.aheadQueue].map(x => x.id));
+		const missed = candidates.filter(x => !known.has(x.id)).sort((a, b) => a.id < b.id ? 1 : -1);
+		if (missed.length === 0) return;
+		const insert = (list: T[], item: T) => {
+			const index = list.findIndex(x => x.id < item.id);
+			list.splice(index === -1 ? list.length : index, 0, item);
+		};
+		const shownNewest = items.map(x => x.id).sort().at(-1) ?? '';
+		const next = items.slice();
+		const queue = this.aheadQueue.slice();
+		for (const item of missed) insert(toQueue && item.id > shownNewest ? queue : next, item);
+		if (next.length !== items.length) this.items.value = next;
+		if (queue.length !== this.aheadQueue.length) this.setAheadQueue(queue.slice(0, MAX_QUEUE_ITEMS));
+	}
+
+	private setAheadQueue(queue: T[]): void {
+		this.aheadQueue = queue;
+		this.queuedAheadItems.value = queue.slice();
+		this.queuedAheadItemsCount.value = queue.length;
+	}
+
+	/** 旗鯖fork: 閉じるときに、いま先頭にある分を次に開くときの控えにする */
+	public keepFirstPage(): void {
+		if (this.firstPageKey == null || this.initialId != null || this.initialDate != null || this.fetching.value || this.error.value) return;
+		// 取り直せていない控えの期限を延ばさない。ミュート・ブロックが変わる前に取った一覧も控えない
+		if (this.firstPageReceived?.epoch !== firstPageEpoch()) return;
+		saveFirstPage(this.firstPageKey, this.queueReplacesItems ? this.aheadQueue : this.items.value);
+	}
+
+	/**
+	 * 旗鯖fork: 1 ページ目を受け取ってからストリームにつながるまでに投稿された分を取り、ID の順の位置に入れる。
+	 * 先に流れてきたノートがあっても、その前後が入れ替わったり抜けたりしない（fetchNewer は先頭に足すだけなので使わない）
+	 */
+	public async fetchMissed(options: { toQueue?: boolean } = {}): Promise<void> {
+		const sinceId = this.firstPageReceived?.newestId;
+		if (sinceId == null) return;
+		const generation = this.requestGeneration;
+		const apiRes = (await misskeyApi<E['res'], Endpoint, E['req']>(this.endpoint, {
+			...(typeof this.params === 'function' ? this.params() : this.params),
+			...(this.computedParams ? this.computedParams.value : {}),
+			limit: SECOND_FETCH_LIMIT,
+			sinceId,
+		}).catch(() => null)) as T[] | null;
+		if (apiRes == null || generation !== this.requestGeneration) return;
+
+		this.insertInOrder(apiRes, options.toQueue ?? false);
+	}
+
 	public reload(): Promise<void> {
 		return this.init();
 	}
 
 	public replaceItems(items: T[], state: PaginatorReplacementState): void {
 		++this.requestGeneration;
-		this.aheadQueue = [];
-		this.queuedAheadItems.value = [];
-		this.queuedAheadItemsCount.value = 0;
+		this.setAheadQueue([]);
+		this.queueReplacesItems = false;
 		this.initialId = state.initialId ?? null;
 		this.initialDate = state.initialDate ?? null;
 		this.initialDirection = state.initialDirection ?? 'older';
@@ -387,6 +525,7 @@ export class Paginator<
 			if (this.order.value === 'oldest') {
 				this.pushItems(apiRes);
 			} else {
+				this.beforePrepend?.();
 				this.unshiftItems(apiRes.toReversed(), false);
 			}
 		}
@@ -423,6 +562,7 @@ export class Paginator<
 
 	public prepend(item: T): void {
 		if (this.items.value.some(x => x.id === item.id)) return;
+		this.beforePrepend?.();
 		this.items.value.unshift(item);
 		this.trim(false);
 		if (this.useShallowRef) triggerRef(this.items);
@@ -439,10 +579,19 @@ export class Paginator<
 
 	public releaseQueue(): void {
 		if (this.aheadQueue.length === 0) return; // これやらないと余計なre-renderが走る
-		this.unshiftItems(this.aheadQueue);
-		this.aheadQueue = [];
-		this.queuedAheadItems.value = [];
-		this.queuedAheadItemsCount.value = 0;
+		if (this.queueReplacesItems) {
+			// 旗鯖fork: 前の控えとは間が抜けているので、つながずに入れ替える。途中だった古い分の読み込みも捨てる
+			++this.requestGeneration;
+			this.fetchingOlder.value = false;
+			this.fetchingNewer.value = false;
+			this.queueReplacesItems = false;
+			this.items.value = this.aheadQueue.slice(0, MAX_ITEMS);
+			this.canFetchOlder.value = true;
+		} else {
+			this.beforePrepend?.();
+			this.unshiftItems(this.aheadQueue);
+		}
+		this.setAheadQueue([]);
 	}
 
 	public removeItem(id: string): void {

@@ -89,7 +89,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <div id="iosBlurFix"></div>
 
-<div v-if="pendingApiRequestsCount > 0 && !props.loadingIntegrated" id="wait">
+<div v-if="waitIndicatorShowing" id="wait">
 	<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
 		<circle cx="25" cy="25" r="20" fill="none" stroke-width="6px" style="fill: none; stroke-width: 6px;"></circle>
 	</svg>
@@ -113,11 +113,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, inject, ref, TransitionGroup, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, onMounted, ref, TransitionGroup, watch } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { isSafeMode } from '@@/js/config.js';
 import { swInject } from './sw-inject.js';
-import XNotification from './notification.vue';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import { getNotificationPageContext, hataskeyNotificationToastsKey } from '@/utility/hataskey-notification-toast.js';
 import { popups } from '@/os.js';
@@ -136,6 +135,9 @@ import { haptic } from '@/utility/haptic.js';
 import { announceNotification, shouldSuppressStandardToast, loadMascot, loadDisplaySettings } from '@/utility/mascot-store.js';
 import { notificationToastsSuppressed, shouldSuppressNotificationToasts } from '@/utility/notification-toast-suppression.js';
 
+// 旗鯖fork: Hataskey UI は自前のトーストを使い、この札を描かないので、起動の JS から外す（使う UI では mount の直後に読む）
+const loadNotificationCard = () => import('./notification.vue');
+const XNotification = defineAsyncComponent(loadNotificationCard);
 const XStreamIndicator = defineAsyncComponent(() => import('./stream-indicator.vue'));
 const XWidgets = defineAsyncComponent(() => import('./widgets.vue'));
 // 旗鯖fork: 外部通知トーストコンテナ (右下表示)
@@ -148,10 +150,18 @@ const props = withDefaults(defineProps<{ loadingIntegrated?: boolean }>(), { loa
 const drawerMenuShowing = defineModel<boolean>('drawerMenuShowing');
 const widgetsShowing = defineModel<boolean>('widgetsShowing');
 
+// 旗鯖fork: 通信の本数が変わるたびではなく、出す・出さないが変わったときだけ描き直す。ナビバーに任せる間は本数を見ない
+const waitIndicatorShowing = computed(() => !props.loadingIntegrated && pendingApiRequestsCount.value > 0);
+
 const dev = _DEV_;
 
 const hataskeyToasts = inject(hataskeyNotificationToastsKey, null);
 const notifications = ref<Misskey.entities.Notification[]>([]);
+
+// 旗鯖fork: 起動の直後に届いた通知を出しそこなわないよう、最初の通知を待たずに読み始める
+onMounted(() => {
+	if ($i && !hataskeyToasts) void loadNotificationCard().catch(() => {});
+});
 
 // Hataskey UI 3 のタイムライン表示に切り替えた時点で既に出ている通知も残さない。
 // 解除後は新しく届いた通知だけが従来どおり表示される。

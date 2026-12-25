@@ -84,6 +84,7 @@ import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import MkRippleEffect from '@/components/MkRippleEffect.vue';
 import { getFileMenu } from '@/utility/get-file-menu.js';
+import { trackAnimatedImageActivity } from '@/utility/animated-image-activity.js';
 
 const props = withDefaults(defineProps<{
 	image: Misskey.entities.DriveFile;
@@ -107,8 +108,13 @@ const emit = defineEmits<{
 const hide = ref(true);
 
 const playAnimation = ref(true);
-if (prefer.s.showingAnimatedImages === 'interaction') playAnimation.value = false;
-let playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
+// 旗鯖fork: 5 秒のタイマーは 'interaction' だけが持つ。'inactive' は全画像で 1 組のタイマーとリスナーを共有する
+let playAnimationTimer: number | undefined;
+if (prefer.s.showingAnimatedImages === 'interaction') {
+	playAnimation.value = false;
+	playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
+}
+let stopAnimationTracking: (() => void) | undefined;
 const url = computed(() => (props.raw || prefer.s.loadRawImages)
 	? props.image.url
 	: (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.media) || (['interaction', 'inactive'].includes(<string>prefer.s.showingAnimatedImages) && !playAnimation.value)
@@ -156,12 +162,6 @@ function onDblClick() {
 	if (hide.value && prefer.s.nsfwOpenBehavior === 'doubleClick') hide.value = false;
 }
 
-function resetTimer() {
-	playAnimation.value = true;
-	window.clearTimeout(playAnimationTimer);
-	playAnimationTimer = window.setTimeout(() => playAnimation.value = false, 5000);
-}
-
 // Plugin:register_note_view_interruptor を使って書き換えられる可能性があるためwatchする
 watch(() => props.image, () => {
 	hide.value = (prefer.s.nsfw === 'force' || prefer.s.dataSaver.media) ? true : (props.image.isSensitive && prefer.s.nsfw !== 'ignore');
@@ -184,19 +184,12 @@ function onContextmenu(ev: MouseEvent) {
 }
 
 onMounted(() => {
-	if (prefer.s.showingAnimatedImages === 'inactive') {
-		window.addEventListener('mousemove', resetTimer);
-		window.addEventListener('touchstart', resetTimer, { passive: true });
-		window.addEventListener('touchend', resetTimer);
-	}
+	if (prefer.s.showingAnimatedImages === 'inactive') stopAnimationTracking = trackAnimatedImageActivity(playAnimation);
 });
 
 onUnmounted(() => {
-	if (prefer.s.showingAnimatedImages === 'inactive') {
-		window.removeEventListener('mousemove', resetTimer);
-		window.removeEventListener('touchstart', resetTimer);
-		window.removeEventListener('touchend', resetTimer);
-	}
+	stopAnimationTracking?.();
+	window.clearTimeout(playAnimationTimer);
 });
 
 defineExpose<MediaComponentExposes>({

@@ -6,6 +6,8 @@
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { collectIconCss, collectVitePreload } from './misc/collect-vite-preload.js';
+import type { FrontendPreload } from './misc/collect-vite-preload.js';
 import * as yaml from 'js-yaml';
 import { type FastifyServerOptions } from 'fastify';
 import { validateJobConcurrency } from './misc/validate-job-concurrency.js';
@@ -218,6 +220,8 @@ export type Config = {
 	frontendEmbedManifestExists: boolean;
 	// 旗鯖fork(G13): vite 8 で CSS が分割チャンク側へ散るため、entry の静的 import 連鎖から収集した css 一覧
 	frontendViteCss: string[];
+	/** 旗鯖fork: 起動に要るファイルの先読みの一覧（boot.js が言語と UI を決めてから使う） */
+	frontendPreload: FrontendPreload;
 	frontendEmbedViteCss: string[];
 	mediaProxy: string;
 	externalMediaProxyEnabled: boolean;
@@ -352,7 +356,9 @@ export function loadConfig(): Config {
 		frontendManifestExists: frontendManifestExists,
 		frontendEmbedEntry: frontendEmbedManifest['src/boot.ts'],
 		frontendEmbedManifestExists: frontendEmbedManifestExists,
-		frontendViteCss: collectViteCss(frontendManifest, 'src/_boot_.ts'),
+		// 旗鯖fork: アイコンの CSS は、今までと同じくほかの CSS のあとに置く
+		frontendViteCss: Array.from(new Set([...collectViteCss(frontendManifest, 'src/_boot_.ts'), ...collectIconCss(frontendManifest)])),
+		frontendPreload: collectVitePreload(frontendManifest),
 		frontendEmbedViteCss: collectViteCss(frontendEmbedManifest, 'src/boot.ts'),
 		perChannelMaxNoteCacheCount: config.perChannelMaxNoteCacheCount ?? 1000,
 		perUserNotificationsMaxCount: config.perUserNotificationsMaxCount ?? 500,

@@ -19,6 +19,7 @@ import pluginCreateSettingsSearchIndexV2, { type SettingsSearchIndexV2Options } 
 import pluginWatchLocales from './lib/vite-plugin-watch-locales.js';
 import { postcssBackdropFilterOrder } from './lib/postcss-plugin-backdrop-filter-order.js';
 import { pluginRemoveUnrefI18n } from '../frontend-builder/rollup-plugin-remove-unref-i18n.js';
+import { pluginMarkI18n } from '../frontend-builder/rollup-plugin-mark-i18n.js';
 import { Features } from 'lightningcss';
 
 const url = process.env.NODE_ENV === 'development' ? yaml.load(await fsp.readFile('../../.config/default.yml', 'utf-8')).url : null;
@@ -315,6 +316,8 @@ export function getConfig(): UserConfig {
 			pluginCreateSettingsSearchIndexV2(settingsControlSearchIndexV2),
 			pluginVue(),
 			pluginRemoveUnrefI18n(),
+			// 旗鯖fork: 圧縮の後でも訳を埋められるように、訳を引いている所に印を付ける
+			pluginMarkI18n({ i18nModule: __dirname + '/src/i18n.ts' }),
 			pluginUnwindCssModuleClassName(),
 			pluginJson5(),
 			pluginGlsl({ minify: true }),
@@ -403,12 +406,14 @@ export function getConfig(): UserConfig {
 					codeSplitting: {
 						groups: [{
 							name: 'vue',
-							test: /node_modules[\\/]vue/,
+							// 旗鯖fork: vue そのものだけ。vuedraggable などの名前にも当たると、並べ替えの部品と Vue のコンパイラまで起動時に読まれる
+							test: /node_modules[\\/]vue[\\/]dist[\\/]vue\.runtime\.esm-bundler/,
 						}, {
 							// split i18n related module to distinct module
 							name: 'i18n',
 							includeDependenciesRecursively: false,
-							test: /i18n\.ts|locale\.ts/,
+							// 旗鯖fork: この名前のファイルだけ。hatask-phrases-i18n.ts などの大きな訳まで起動時に読まない
+							test: /[\\/](?:i18n|locale)\.ts/,
 						}],
 					},
 					entryFileNames: `scripts/${localesHash}-[hash:8].js`,

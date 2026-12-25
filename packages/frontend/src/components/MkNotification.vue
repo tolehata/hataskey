@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else-if="notification.type === 'app' && notification.id === NOTIFICATION_FILTER_POLICY_NOTICE_ID" :class="[$style.icon, $style.icon_filterPolicy]"><i class="ti ti-filter-cog"></i></div>
 		<div v-else-if="notification.type === 'app' && notification.link === '/admin/registration-applications' && notification.icon == null" :class="[$style.icon, $style.icon_registrationApplication]"><i class="ti ti-user-plus" aria-hidden="true"></i></div>
 		<!-- 旗鯖fork: コンカレントでのログインの連携が、連携先の変更で解除されたことの知らせ。 -->
-		<div v-else-if="concrntMovedNotificationCopy(notification, i18n)" :class="[$style.icon, $style.icon_registrationApplication]"><i class="ti ti-unlink" aria-hidden="true"></i></div>
+		<div v-else-if="concrntMovedNotificationCopy(notification, notificationCopyI18n)" :class="[$style.icon, $style.icon_registrationApplication]"><i class="ti ti-unlink" aria-hidden="true"></i></div>
 		<!-- 旗鯖fork: Hatask 通知は言語非依存の link subtype で判別。旧通知向けに日本語 header 判定も残す。 -->
 		<div v-else-if="notification.type === 'app' && !notification.icon && (notification.link?.includes('notice=todo') ?? false)" :class="[$style.icon, $style.icon_hataskCalendar]"><i class="ti ti-checkbox"></i></div>
 		<div v-else-if="notification.type === 'app' && !notification.icon && ((notification.link?.includes('notice=calendar') ?? false) || (notification.header != null && /カレンダー|イベント|スケジュール|予定/.test(notification.header)))" :class="[$style.icon, $style.icon_hataskCalendar]"><i class="ti ti-calendar-event"></i></div>
@@ -159,7 +159,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
 			<MkA v-else-if="notification.type === 'autoRenoteStopped'" :class="$style.text" to="/my/auto-renote" data-notification-body>
-				<MkNotificationText :text="autoRenoteStoppedBody(notification, i18n)" :wrap="true"/>
+				<MkNotificationText :text="autoRenoteStoppedBody(notification, notificationCopyI18n)" :wrap="true"/>
 			</MkA>
 			<div v-else-if="notification.type === 'roleAssigned'" :class="$style.text">
 				{{ notification.role.name }}
@@ -294,6 +294,7 @@ import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
 import { concrntMovedNotificationCopy } from '@@/js/concrnt-signin-notification.js';
 import { userPage } from '@/filters/user.js';
 import { i18n } from '@/i18n.js';
+import { notificationCopyI18n } from '@/utility/notification-copy-i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { ensureSignin } from '@/i.js';
 import { prefer } from '@/preferences.js';
@@ -456,7 +457,7 @@ function customNotificationHeader(notification: Misskey.entities.Notification): 
 	if (notification.type === 'hataskFestivalBloomed') return i18n.ts._notification._types.hataskFestivalBloomed;
 	if (!isCustomBodyNotification(notification)) return '';
 	// 旗鯖fork: 届いた字はプロフィールの言語なので、表示の言語で出し直す（本文も同じ）
-	const concrntMoved = concrntMovedNotificationCopy(notification, i18n);
+	const concrntMoved = concrntMovedNotificationCopy(notification, notificationCopyI18n);
 	if (concrntMoved != null) return concrntMoved.header;
 	if (japaneseCustomNotification || notification.type === 'app' || notification.type === 'hataskDecorationUnlocked' || notification.type === 'earthquake') return notification.header ?? '';
 	if (notification.type === 'hataFeed') return 'HataFeed';
@@ -474,7 +475,7 @@ function customNotificationBody(notification: Misskey.entities.Notification): st
 	if (notification.type === 'hataskZukanUpdated') return i18n.ts._hata._customNotifications.zukanUpdated;
 	if (notification.type === 'hataskFestivalBloomed') return i18n.ts._hata._customNotifications.festivalBloomed;
 	if (!isCustomBodyNotification(notification)) return '';
-	const concrntMoved = concrntMovedNotificationCopy(notification, i18n);
+	const concrntMoved = concrntMovedNotificationCopy(notification, notificationCopyI18n);
 	if (concrntMoved != null) return concrntMoved.body;
 	if (notification.type === 'hataFeed' || (notification.type === 'app' && notification.header === 'HataFeed')) {
 		return hataFeedNotificationDisplayBody(notification.body);

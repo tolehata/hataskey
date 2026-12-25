@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'vue';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import MkNotificationToastRing from '@/components/MkNotificationToastRing.vue';
+import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { createHataskeyNotificationToasts, getToastDuration, NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
 import { prefer } from '@/preferences.js';
@@ -181,10 +182,10 @@ function fixture(options: { mobile?: boolean; native?: boolean } = {}) {
 	const isDesktop = Vue.ref(!options.mobile);
 	const nativeNavbarVisible = Vue.ref(options.native ?? true);
 	const showTopBar = Vue.ref(true);
-	const context = createHataskeyNotificationToasts(Vue.computed(() => !isDesktop.value), Vue.computed(() => nativeNavbarVisible.value && showTopBar.value), Vue.computed(() => nativeNavbarVisible.value));
+	const context = createHataskeyNotificationToasts(Vue.computed(() => !isDesktop.value), Vue.computed(() => nativeNavbarVisible.value && showTopBar.value), Vue.computed(() => nativeNavbarVisible.value), { nativeRing: true });
 	const topNavStackEl = Vue.ref<HTMLElement | null>(null);
 	const root = Vue.defineComponent({
-		components: { MkHataskeyNotificationToasts, MkNotificationToastRing },
+		components: { MkHataskeyNotificationToasts, MkNotificationToastRing, HataNavbarNotificationRing },
 		setup() {
 			const bindings = {
 				ref: Vue.ref, shallowRef: Vue.shallowRef, computed: Vue.computed, watch: Vue.watch, nextTick: Vue.nextTick,
@@ -195,10 +196,11 @@ function fixture(options: { mobile?: boolean; native?: boolean } = {}) {
 				newNotesMotionEnabled: Vue.computed(() => prefer.r.animation.value && !reduced.value),
 				pullRefresh: { active: Vue.ref(false), style: Vue.ref({}), state: Vue.ref({ phase: 'idle', height: 0 }) },
 				emojiVoteInNavbar: Vue.ref(false), emojiVoteNavbarState: Vue.ref({ celebrating: false, leaving: false }),
-				emojiVoteNavbarStackStyle: Vue.ref({}), navbarNewNotes: Vue.ref(null), navbarNewNotesContent: Vue.ref(null),
+				emojiVoteNavbarStackStyle: Vue.ref({}), navbarNewNotes: Vue.ref(null), navbarNewNotesShown: Vue.ref(false),
+				topBarHidden: Vue.ref(false), connectionBarLingering: Vue.ref(false), connectionStripOpen: Vue.ref(false),
 				mobileNotificationOnly: Vue.computed(() => !isDesktop.value && !nativeNavbarVisible.value),
 				punchVisible: Vue.ref(false), navbarSearchOpen: Vue.ref(false), navbarLoadingShown: Vue.ref(false),
-				pendingApiRequestsCount: Vue.ref(0), footerIsDark: Vue.ref(false),
+				footerIsDark: Vue.ref(false),
 			};
 			const state = new Function(...Object.keys(bindings), stateCode)(...Object.values(bindings));
 			return { ...bindings, ...state };

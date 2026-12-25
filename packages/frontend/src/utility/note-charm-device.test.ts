@@ -98,4 +98,23 @@ describe('note charm mobile layout availability', () => {
 			first.stop(); second.stop(); add.mockRestore(); remove.mockRestore();
 		}
 	});
+
+	test('measures only for the first consumer and again after every consumer has left', () => {
+		shell.ui = 'simple';
+		const readUserAgent = vi.fn(() => 'desktop');
+		vi.stubGlobal('navigator', { get userAgent() { return readUserAgent(); }, maxTouchPoints: 0 });
+		vi.stubGlobal('innerWidth', 1400);
+		const scopes = [effectScope(), effectScope(), effectScope()];
+		try {
+			expect(scopes[0].run(useNoteCharmMobileDisplay)!.value).toBe(false);
+			const reads = readUserAgent.mock.calls.length;
+			expect(scopes[1].run(useNoteCharmMobileDisplay)!.value).toBe(false);
+			expect(readUserAgent).toHaveBeenCalledTimes(reads);
+			scopes[0].stop(); scopes[1].stop();
+			vi.stubGlobal('innerWidth', 390);
+			expect(scopes[2].run(useNoteCharmMobileDisplay)!.value).toBe(true);
+		} finally {
+			scopes.forEach(scope => scope.stop());
+		}
+	});
 });

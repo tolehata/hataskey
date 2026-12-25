@@ -51,6 +51,8 @@ vi.mock('@/components/MkReactionIcon.vue', () => ({ default: { render: () => h('
 import Reaction from './MkReactionsViewer.reaction.vue';
 import Details from './MkReactionsViewer.details.vue';
 import { hideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
+import { customEmojisMap } from '@/custom-emojis.js';
+import { prefer } from '@/preferences.js';
 
 const cleanups: Array<() => void> = [];
 
@@ -392,5 +394,31 @@ describe('shared reaction custom rendering', () => {
 		]);
 		expect(fixture.noteEvent).toHaveBeenCalledExactlyOnceWith('reacted:details-note', expect.objectContaining({ userId: 'me', reaction: ':test@.:' }));
 		expect(activate).not.toHaveBeenCalled();
+	});
+
+	test.each([true, false])('リモートの絵文字は、同じ名前がこのサーバーにあり設定が有効なときだけ、その絵文字で返せる（%s）', async enabled => {
+		const settings = prefer.s as { reactableRemoteReactionEnabled?: boolean };
+		const local = customEmojisMap.get('test')!;
+		settings.reactableRemoteReactionEnabled = enabled;
+		customEmojisMap.delete('test');
+		customEmojisMap.set('party', { ...local, name: 'party' });
+		try {
+			fixture.api.mockResolvedValue({ reaction: ':party@.:' });
+			const { button } = await mountReaction({ custom: undefined, isInitial: true, reaction: ':party@remote.example:' });
+			button.click();
+			await settle();
+			const created = fixture.api.mock.calls.filter(([endpoint]) => endpoint === 'notes/reactions/create');
+			expect(created).toEqual(enabled ? [['notes/reactions/create', { noteId: 'details-note', reaction: ':party:' }]] : []);
+			// 名前が無い絵文字では返せない
+			fixture.api.mockClear();
+			const other = await mountReaction({ custom: undefined, isInitial: true, reaction: ':unknown@remote.example:' });
+			other.button.click();
+			await settle();
+			expect(fixture.api).not.toHaveBeenCalledWith('notes/reactions/create', expect.anything());
+		} finally {
+			delete settings.reactableRemoteReactionEnabled;
+			customEmojisMap.delete('party');
+			customEmojisMap.set('test', local);
+		}
 	});
 });

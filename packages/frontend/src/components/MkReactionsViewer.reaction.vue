@@ -101,7 +101,7 @@ const reactionName = computed(() => {
 	return r.slice(0, r.indexOf('@'));
 });
 
-const alternative: ComputedRef<string | null> = computed(() => prefer.s.reactableRemoteReactionEnabled ? (customEmojis.value.find(it => it.name === reactionName.value)?.name ?? null) : null);
+const alternative: ComputedRef<string | null> = computed(() => prefer.s.reactableRemoteReactionEnabled && customEmojisMap.has(reactionName.value) ? reactionName.value : null); // 旗鯖fork: リアクションごとに全部の絵文字をなめず、名前の表で引く
 
 const canSteal = computed(() => props.note.user.host && $i && ($i.isAdmin || $i.policies.canManageCustomEmojis));
 

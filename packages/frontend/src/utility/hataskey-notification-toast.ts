@@ -39,7 +39,9 @@ export function getToastDuration(item: HataskeyToast): number {
 }
 
 /** One queue for both accounts; changing presentation never restarts a timer. */
-export function createHataskeyNotificationToasts(nativeMobile: ComputedRef<boolean>, navbarVisible: ComputedRef<boolean>, navbarAvailable: ComputedRef<boolean> = navbarVisible) {
+export function createHataskeyNotificationToasts(nativeMobile: ComputedRef<boolean>, navbarVisible: ComputedRef<boolean>, navbarAvailable: ComputedRef<boolean> = navbarVisible, options: { nativeRing?: boolean } = {}) {
+	// 旗鯖fork: ナビバー側が自分の輪を描く UI では true。同じ所に重なって見えない、もう 1 本の輪を作らない
+	const nativeRing = options.nativeRing === true;
 	const items = shallowRef<HataskeyToast[]>([]);
 	const target = shallowRef<HTMLElement | null>(null);
 	const outline = shallowRef<HTMLElement | null>(null);
@@ -106,7 +108,7 @@ export function createHataskeyNotificationToasts(nativeMobile: ComputedRef<boole
 		items.value = [];
 	}
 
-	return { mobile, integrated, canIntegrateStatus, navbarNotice, items, target, outline, height, paused, surface, registerSurface, enqueue, enqueueConcrnt, enqueueStatus, enqueueNavbarNotice, dismissNavbarNotice, dismiss, tick, clear };
+	return { nativeRing, mobile, integrated, canIntegrateStatus, navbarNotice, items, target, outline, height, paused, surface, registerSurface, enqueue, enqueueConcrnt, enqueueStatus, enqueueNavbarNotice, dismissNavbarNotice, dismiss, tick, clear };
 }
 
 export type HataskeyNotificationToasts = ReturnType<typeof createHataskeyNotificationToasts>;

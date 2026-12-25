@@ -238,7 +238,7 @@ describe('settings leave guard with Nirax and cached page lifecycles', () => {
 		router.pushByPath('/hata-side-studio');
 		await settle();
 		const copy = i18n.ts._hata._hataSideStudio._main;
-		clickText(container, copy.createGroup);
+		container.querySelector<HTMLElement>('[data-kind="group"]')!.click();
 		await settle();
 		const activeUnload = new Event('beforeunload', { cancelable: true });
 		window.dispatchEvent(activeUnload);

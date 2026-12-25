@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div class="_margin _gaps_s">
 						<MkRemoteCaution v-if="note.user.host != null" :href="note.url ?? note.uri"/>
-						<MkNoteDetailed :key="note.id" v-model:note="note" :initialTab="initialTab" :class="$style.note"/>
+						<MkNoteDetailed :key="`${note.id}:${rebuilds}`" v-model:note="note" :initialTab="initialTab" :class="$style.note"/>
 					</div>
 					<div v-if="clips && clips.length > 0" class="_margin">
 						<div style="font-weight: bold; padding: 12px;">{{ i18n.ts.clip }}</div>
@@ -69,6 +69,9 @@ import { $i } from '@/i.js';
 import { Paginator } from '@/utility/paginator.js';
 import { incomingThreadKey } from '@/ui/chat/keys.js';
 import { isAvailableBasicTimeline } from '@/timelines.js';
+import { emitRefreshedNotes } from '@/composables/use-note-capture.js';
+import { getPluginHandlers } from '@/plugin.js';
+import { needsRebuild, takeHandedOffNote } from '@/utility/note-handoff.js';
 
 // contextは非ログイン状態の情報しかないためログイン時は利用できない
 const CTX_NOTE = !$i && assertServerContext(serverContext, 'note') ? serverContext.note : null;
@@ -79,10 +82,15 @@ const props = defineProps<{
 }>();
 
 const note = ref<null | Misskey.entities.Note>(CTX_NOTE);
+// 旗鯖fork: 一覧から渡された控えを出していて、まだサーバーの返事で確かめていない間 true
+let unconfirmed = false;
+// 旗鯖fork: 控えと返事の差が大きく、投稿の部品を作り直した回数
+const rebuilds = ref(0);
+let latestFetch = 0;
 const incomingThread = inject(incomingThreadKey, null);
 if (incomingThread) {
 	watch(note, value => {
-		if (value && !props.initialTab) incomingThread.note(value);
+		if (value && !unconfirmed && !props.initialTab) incomingThread.note(value);
 	});
 }
 const clips = ref<Misskey.entities.Clip[]>();
@@ -172,19 +180,43 @@ const nextLocalPaginator = markRaw(new Paginator('notes/local-timeline', {
 	}) : undefined),
 }));
 
+/** 旗鯖fork: 返信を自動で多く読むかは、投稿の部品を作るときの返信数で決まる。控えの数が古くて外れていたら作り直す */
+function needsMoreReplies(held: Misskey.entities.Note, res: Misskey.entities.Note): boolean {
+	const count = (value: Misskey.entities.Note) => (getAppearNote(value) ?? value).repliesCount;
+	return prefer.s.autoLoadMoreReplies && count(held) <= 3 && count(res) > 3;
+}
+
 function fetchNote() {
 	showPrev.value = false;
 	showNext.value = false;
 	note.value = null;
+	unconfirmed = false;
+	const fetchId = ++latestFetch;
 
 	if (CTX_NOTE && CTX_NOTE.id === props.noteId) {
 		note.value = CTX_NOTE;
 		return;
 	}
 
+	// 旗鯖fork: 一覧で押した投稿なら、その内容を先に出し、返事が届いたら合わせる。
+	// 表示を書き換えるプラグインがあるときは、二重に書き換わるので使わない
+	const held = getPluginHandlers('note_view_interruptor').length === 0 ? takeHandedOffNote(props.noteId) : null;
+	if (held != null) {
+		unconfirmed = true;
+		note.value = held;
+	}
+	const requestedAt = Date.now();
+
 	misskeyApi('notes/show', {
 		noteId: props.noteId,
 	}).then(res => {
+		if (fetchId !== latestFetch) return; // 旗鯖fork: 待つ間に別の投稿へ移った
+		unconfirmed = false;
+		if (held != null) {
+			// 旗鯖fork: 作り直すと開いた返信やタブが閉じるので、公開範囲などが変わったときだけにする
+			if (needsRebuild(held, res) || needsMoreReplies(held, res)) rebuilds.value++;
+			else emitRefreshedNotes([res], requestedAt);
+		}
 		note.value = res;
 		const appearNote = getAppearNote(res) ?? res;
 		// 古いノートは被クリップ数をカウントしていないので、2023-10-01以前のものは強制的にnotes/clipsを叩く
@@ -196,6 +228,10 @@ function fetchNote() {
 			});
 		}
 	}).catch(err => {
+		if (fetchId !== latestFetch) return;
+		// 旗鯖fork: 削除・非公開などで読めなかった投稿は、控えも見せ続けない
+		if (unconfirmed) note.value = null;
+		unconfirmed = false;
 		if (['fbcc002d-37d9-4944-a6b0-d9e29f2d33ab', '145f88d2-b03d-4087-8143-a78928883c4b'].includes(err.id)) {
 			pleaseLogin({
 				path: '/',

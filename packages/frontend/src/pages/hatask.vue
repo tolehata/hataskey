@@ -1006,6 +1006,8 @@ const weekdayShortFormatter = new Intl.DateTimeFormat(versatileLang, { weekday: 
 
 const dataLoaded = ref(false);
 const loadedKeys = new Set<string>();
+// 旗鯖fork: 最初の読み込みが終わる前に画面を離れた。設定画面で変えた値は知らせが届かないので、設定を読み直す
+let leftWhileLoading = false;
 const plannerRevisions: Record<HataskPlannerCollectionKey, HataskPlannerRevision> = { todos: null, folders: null, events: null };
 const plannerStoragePort = createHataskPlannerApiStoragePort((endpoint, params) => misskeyApi(endpoint as never, params as never), rewards => {
 	for (const reward of Object.values(rewards)) enqueuePageStatusToast(copyx.todoCompletedRewardToast({ reward: hataskDropRewardMessage(reward, flowerState.value?.rules) }), reward.granted ? 'ti ti-droplet-filled' : 'ti ti-droplet-off');
@@ -1040,23 +1042,41 @@ const settingsRefresher = hataskSettingsRefresher({
 	canRefresh: () => dataLoaded.value && loadedKeys.has('settings'),
 });
 
-async function registryGet<T>(key:string,fb:T):Promise<T>{
+// 旗鯖fork: 値と「読めたか（未作成も含む）」。読めた印（loadedKeys）は markRegistryRead で付ける
+type RegistryRead = { value: unknown; readable: boolean };
+
+/** 予定表以外の 1 つを読む。読めた印は付けない（値を画面に入れる前に付けると、既定値のまま保存できてしまう）。失敗しても投げない */
+async function readRegistryValue(key: string, fb: unknown): Promise<RegistryRead> {
 	try {
-		if (isPlannerCollectionKey(key)) {
-			const result = await plannerStoragePort.read({ key, scope: HATASK_PLANNER_SCOPE });
-			plannerRevisions[key] = result.revision ?? null;
-			loadedKeys.add(key);
-			return (result.value != null ? result.value : fb) as T;
-		}
-		const v=await misskeyApi('i/registry/get',{key,scope:SCOPE});
-		loadedKeys.add(key);
+		const v: unknown = await misskeyApi('i/registry/get', { key, scope: SCOPE });
 		// Keep a malformed settings value visible to its read guard; only NO_SUCH_KEY
 		// may supply defaults that the introduction is allowed to save later.
-		if (key === 'settings') return v as T;
-		return(v!=null?v:fb)as T;
+		return { value: key === 'settings' ? v : v ?? fb, readable: true };
 	} catch (error) {
 		// A missing key is a valid empty state. Network/auth/server failures are not:
 		// keep the key locked so a later interaction cannot overwrite unseen data.
+		return { value: fb, readable: (error as { code?: string } | null)?.code === 'NO_SUCH_KEY' };
+	}
+}
+
+/** 読めた印を付ける。値を画面に入れる直前に呼ぶ */
+function markRegistryRead(key: string, read: RegistryRead): boolean {
+	if (read.readable) loadedKeys.add(key);
+	return read.readable;
+}
+
+async function registryGet<T>(key: string, fb: T): Promise<T> {
+	if (!isPlannerCollectionKey(key)) {
+		const read = await readRegistryValue(key, fb);
+		markRegistryRead(key, read);
+		return read.value as T;
+	}
+	try {
+		const result = await plannerStoragePort.read({ key, scope: HATASK_PLANNER_SCOPE });
+		plannerRevisions[key] = result.revision ?? null;
+		loadedKeys.add(key);
+		return (result.value != null ? result.value : fb) as T;
+	} catch (error) {
 		if ((error as { code?: string } | null)?.code === 'NO_SUCH_KEY') loadedKeys.add(key);
 		return fb;
 	}
@@ -1147,8 +1167,10 @@ async function preparePlannerStorage(): Promise<boolean> {
 	plannerStorageState.value = 'loading';
 	plannerStorageDetail.value = '';
 	// 競合後の再試行では、前回キャッシュではなくサーバーの最新revisionを基準にする。
-	await plannerStoragePort.refresh();
-	const result = await migrateHataskPlannerStorage(plannerStoragePort);
+	// 旗鯖fork: refresh() は呼んだ時点で前の控えを捨てるので、並べて始めた移行の読み取りも、同じ新しい返事を使う。
+	// refresh() が失敗したら移行の読み取りも失敗し、移行は何も書かない。
+	const refreshed = plannerStoragePort.refresh();
+	const [, result] = await Promise.all([refreshed, migrateHataskPlannerStorage(plannerStoragePort)]);
 	if (result.status === 'noop' || result.status === 'migrated') {
 		plannerMigrationReady = true;
 		plannerStorageState.value = 'ready';
@@ -1965,6 +1987,15 @@ async function closeViewedEventRsvp(): Promise<void> {
 }
 
 let clockInterval:ReturnType<typeof setInterval>|null=null;
+// 旗鯖fork: Hatask が見えていない間（KeepAlive の中・ほかのアプリのペインの裏）は、時計とひとことを書き換えない。
+// 書き換えるたびに、見えていない Hatask 全体が描き直されるため。戻ったら時計はすぐ今の時刻に、ひとことは次の回に任せる
+let hataskTimersIdle = false;
+
+function setHataskTimersIdle(idle: boolean): void {
+	const resumed = hataskTimersIdle && !idle;
+	hataskTimersIdle = idle;
+	if (resumed) updateClock();
+}
 
 // ========== LOGIN DAYS ==========
 const loginDays=computed(()=>$i?.loggedInDays??0);
@@ -2709,7 +2740,9 @@ watch(shellLook, look => {
 	let element = window.document.getElementById(HATASK_LOOK_STYLE_ID) as HTMLStyleElement | null;
 	if (!element) { element = window.document.createElement('style'); element.id = HATASK_LOOK_STYLE_ID; window.document.head.append(element); }
 	const tokens = Object.entries(hataLookVars(look)).map(([name, value]) => `${name}: ${String(value)}`).join('; ');
-	element.textContent = `:is(.htk-root, .htk-modal-ov, .htk-event-details-theme, .htk-theme-preview, .htk-theme-action, [data-hatask-support], [data-hatask-ranking])[data-theme='look'], [data-hatask-theme='look'] { ${tokens}; }`;
+	const css = `:is(.htk-root, .htk-modal-ov, .htk-event-details-theme, .htk-theme-preview, .htk-theme-action, [data-hatask-support], [data-hatask-ranking])[data-theme='look'], [data-hatask-theme='look'] { ${tokens}; }`;
+	// 同じ中身を書き直すだけでも文書全体のスタイルが計算し直されるので、変わったときだけ書く
+	if (element.textContent !== css) element.textContent = css;
 }, { immediate: true });
 const plannerReadOnly=computed(()=>plannerStorageState.value!=='ready'&&plannerStorageState.value!=='saved');
 const plannerCalendarView=ref<HataskCalendarView>('month');
@@ -4440,7 +4473,7 @@ if(!streamConnected.value)startEqPoll();
 claimAchievement('welcomeToHatask');
 window.localStorage.setItem('hatask_initialized', '1');
 updateClock();
-clockInterval = setInterval(updateClock, 30000);
+clockInterval = setInterval(() => { if (!hataskTimersIdle) updateClock(); }, 30000);
 mediaQuery = window.matchMedia('(prefers-color-scheme:dark)');
 mediaQuery.addEventListener('change', onMediaChange);
 startHtkThemeWatch();
@@ -4513,6 +4546,22 @@ nextTick(() => {
     }
   } catch {}
 });
+const initFlower = pickRandomFlora();
+	const defaultFlower = createHataskGrowingFlower({ emoji: initFlower.emoji, name: generateFlowerName(initFlower), speciesId: initFlower.speciesId, rare: initFlower.rare });
+const defaultSettings = { darkMode: false, autoTheme: true, weekStart: 'mon', showClock: true, showEvents: true, showFlower: true, showMoodSummary: true, showMealSection: true, showFeedbackNotif: true, showEarthquake: true, moodRemind: false, moodRemindTimes: ['昼 12:00', '寝る前 23:00'], showMealSummary: true, mealDisclaimerShown: false, eyeDisclaimerShown: false, recipeConsentShown: false, theme: 'akatsuki', animations: true, todoSortModes: {}, todoMobileTabOrder: ['today', 'upcoming', 'all', 'completed', 'more'] };
+
+// 旗鯖fork: 予定表の準備（移行の確認）に関わらない 6 つは、その返事を待たずに読み始める（移行が書くのは予定表と、その控えだけ）。
+// 読めた印は、下で値を画面に入れる直前に付ける。
+const flowerBeforeLoad = flower.value;
+let settingsBeforeLoad = settings.value;
+const earlyReads = Promise.all([
+	readRegistryValue('moods', []),
+	readRegistryValue('flower', defaultFlower),
+	readRegistryValue('gallery', []),
+	readRegistryValue('settings', defaultSettings),
+	readRegistryValue('meals', []),
+	readRegistryValue(HATASK_MEAL_TEMPLATE_KEY, []),
+]);
 try {
 	await preparePlannerStorage();
 } catch (error) {
@@ -4521,50 +4570,65 @@ try {
 	plannerStorageDetail.value = (error as Error)?.message || plannerCopy.readFailure;
 }
 
-const initFlower = pickRandomFlora();
-	const defaultFlower = createHataskGrowingFlower({ emoji: initFlower.emoji, name: generateFlowerName(initFlower), speciesId: initFlower.speciesId, rare: initFlower.rare });
-const defaultSettings = { darkMode: false, autoTheme: true, weekStart: 'mon', showClock: true, showEvents: true, showFlower: true, showMoodSummary: true, showMealSection: true, showFeedbackNotif: true, showEarthquake: true, moodRemind: false, moodRemindTimes: ['昼 12:00', '寝る前 23:00'], showMealSummary: true, mealDisclaimerShown: false, eyeDisclaimerShown: false, recipeConsentShown: false, theme: 'akatsuki', animations: true, todoSortModes: {}, todoMobileTabOrder: ['today', 'upcoming', 'all', 'completed', 'more'] };
-
-// 各データを個別に取得（1つの失敗が他に影響しないようにする）
-const loadResults = await Promise.allSettled([
+// 予定表の 3 つは移行のあとに読む（準備で読んだ控えを使うので、ふだんは通信しない）
+const [todosRead, foldersRead, eventsRead] = await Promise.allSettled([
   registryGet('todos', []),
   registryGet('folders', []),
-  registryGet('moods', []),
-  registryGet('flower', defaultFlower),
-  registryGet('gallery', []),
-  registryGet('settings', defaultSettings),
   registryGet('events', []),
-  registryGet('meals', []),
-  registryGet(HATASK_MEAL_TEMPLATE_KEY, []),
 ]);
+const [moodsRead, flowerRead, galleryRead, earlySettingsRead, mealsRead, mealTemplatesRead] = await earlyReads;
 // 取得成功したデータのみ代入（失敗したキーは初期値のまま → registrySetガードで保護）
 // 移行検証に失敗した配列はサーバー上へそのまま保全し、型の崩れた値を
 // UIへ流して二次障害を起こさない。再試行に成功するまで空の読取専用表示にする。
-if (plannerMigrationReady && loadResults[0].status === 'fulfilled' && loadedKeys.has('todos')) todos.value = loadResults[0].value as HataskPlannerTodo[];
-if (plannerMigrationReady && loadResults[1].status === 'fulfilled' && loadedKeys.has('folders')) folders.value = loadResults[1].value as HataskPlannerFolder[];
-if (loadResults[2].status === 'fulfilled' && loadedKeys.has('moods') && Array.isArray(loadResults[2].value)) {
-	moodJournalRows.value = loadResults[2].value;
+if (plannerMigrationReady && todosRead.status === 'fulfilled' && loadedKeys.has('todos')) todos.value = todosRead.value as HataskPlannerTodo[];
+if (plannerMigrationReady && foldersRead.status === 'fulfilled' && loadedKeys.has('folders')) folders.value = foldersRead.value as HataskPlannerFolder[];
+if (plannerMigrationReady && eventsRead.status === 'fulfilled' && loadedKeys.has('events')) events.value = eventsRead.value as HataskPlannerEvent[];
+if (markRegistryRead('moods', moodsRead) && Array.isArray(moodsRead.value)) {
+	moodJournalRows.value = moodsRead.value;
 	journalValidKeys.value.push('moods');
 }
-	// 花が未作成でもregistryGetが返した既定値は画面へ反映する。
+	// 花が未作成でもreadRegistryValueが返した既定値は画面へ反映する。
 	// 永続化は成長トラッカーがNO_SUCH_KEYを再確認してから行うため、通信失敗時に既存値を上書きしない。
-	if (loadResults[3].status === 'fulfilled') {
-		const normalizedFlower = normalizeHataskGrowingFlower(loadResults[3].value);
+	// 旗鯖fork: 待つ間に花の知らせ（成長・状態）が届いていたら、先に読んだ古い花で戻さない。
+	markRegistryRead('flower', flowerRead);
+	if (flower.value === flowerBeforeLoad) {
+		const normalizedFlower = normalizeHataskGrowingFlower(flowerRead.value);
 		if (normalizedFlower) flower.value = normalizedFlower;
 	}
-if (loadResults[4].status === 'fulfilled' && loadedKeys.has('gallery')) {
-	const normalizedGallery = normalizeLocalFlowerGallery(loadResults[4].value);
-	gallery.value = normalizedGallery.items;
-	if (normalizedGallery.changed) await registrySet('gallery', gallery.value);
+if (markRegistryRead('gallery', galleryRead)) {
+	const showGallery = (items: any[]) => {
+		// 旗鯖fork: 待つ間に届いた花の状態の分（v2）は残す（applyFlowerState と同じ合わせ方）
+		const entries = gallery.value.filter(item => item.v2);
+		gallery.value = [...entries, ...items.filter(item => !entries.some(entry => entry.id === item.id))];
+	};
+	const normalizedGallery = normalizeLocalFlowerGallery(galleryRead.value);
+	showGallery(normalizedGallery.items);
+	if (normalizedGallery.changed) {
+		// 旗鯖fork: 早く読んだ値で書き戻すと、その間の変更を消しうるので、書く直前に読み直す
+		const latest = await readRegistryValue('gallery', []);
+		const latestGallery = normalizeLocalFlowerGallery(latest.value);
+		if (latest.readable) {
+			showGallery(latestGallery.items);
+			// 整えた値を書けなくても、表示は続ける（次に開いたときにまた整える）
+			if (latestGallery.changed) await registrySet('gallery', latestGallery.items).catch(error => { console.warn('Failed to normalize the Hatask gallery:', error); });
+		}
+	}
 }
-if (loadResults[5].status === 'fulfilled') acceptLoadedHataskSettings(loadResults[5].value);
-if (plannerMigrationReady && loadResults[6].status === 'fulfilled' && loadedKeys.has('events')) events.value = loadResults[6].value as HataskPlannerEvent[];
-if (loadResults[7].status === 'fulfilled' && loadedKeys.has('meals') && Array.isArray(loadResults[7].value)) {
-	mealJournalRows.value = loadResults[7].value;
+// 旗鯖fork: 待つ間に設定が変わった（設定の窓・シェルから届いた）か、画面を離れていたら、先に読んだ値は古いかもしれないので読み直す
+let settingsRead = earlySettingsRead;
+while (settings.value !== settingsBeforeLoad || leftWhileLoading) {
+	settingsBeforeLoad = settings.value;
+	leftWhileLoading = false;
+	settingsRead = await readRegistryValue('settings', defaultSettings);
+}
+markRegistryRead('settings', settingsRead);
+acceptLoadedHataskSettings(settingsRead.value);
+if (markRegistryRead('meals', mealsRead) && Array.isArray(mealsRead.value)) {
+	mealJournalRows.value = mealsRead.value;
 	journalValidKeys.value.push('meals');
 }
-if (loadResults[8].status === 'fulfilled' && loadedKeys.has(HATASK_MEAL_TEMPLATE_KEY) && Array.isArray(loadResults[8].value)) {
-	mealTemplates.value = loadResults[8].value;
+if (markRegistryRead(HATASK_MEAL_TEMPLATE_KEY, mealTemplatesRead) && Array.isArray(mealTemplatesRead.value)) {
+	mealTemplates.value = mealTemplatesRead.value;
 	journalValidKeys.value.push(HATASK_MEAL_TEMPLATE_KEY);
 }
 if (plannerMigrationReady) {
@@ -4593,7 +4657,7 @@ void ensureReminderTimeZone();
 fetchLoginRanking();
 // Eye phrase
 updateEyePhrase();
-eyeTimer = setInterval(updateEyePhrase, 10000);
+eyeTimer = setInterval(() => { if (!hataskTimersIdle) updateEyePhrase(); }, 10000);
 	if (props.embedded && !props.paneActive) cleanupHataskState(true);
 });
 
@@ -4763,6 +4827,11 @@ watch(() => props.paneActive, active => {
 		}
 	}
 });
+// 旗鯖fork: 時計とひとことの休み（setHataskTimersIdle）
+onDeactivated(() => setHataskTimersIdle(true));
+onDeactivated(() => { if (!dataLoaded.value) leftWhileLoading = true; });
+onActivated(() => setHataskTimersIdle(props.embedded && !props.paneActive));
+watch(() => props.paneActive, active => { if (props.embedded) setHataskTimersIdle(!active); }, { immediate: true });
 let goesOwnerDisposed = false;
 const goesReadyWaiters = new Set<() => void>();
 

@@ -100,3 +100,44 @@ describe('UI S mobile search parent integration', () => {
 		expect(template).toContain(':data-dock-suspended="mobileDockSuspended');
 	});
 });
+
+// 公開範囲の色の縁（設定「公開範囲で色分け」）。スマホでは投稿欄の中（四角）ではなく、ドックの縁に沿って描く
+describe('UI S mobile visibility ring wiring', () => {
+	type TemplateRoot = NonNullable<NonNullable<typeof descriptor.template>['ast']>;
+	type TemplateElement = Extract<TemplateRoot['children'][number], { type: 1 }>;
+
+	function elements(tag: string): TemplateElement[] {
+		const found: TemplateElement[] = [];
+		const walk = (parent: TemplateRoot | TemplateElement) => {
+			for (const child of parent.children) {
+				if (child.type !== 1) continue;
+				if (child.tag === tag) found.push(child);
+				walk(child);
+			}
+		};
+		walk(descriptor.template!.ast!);
+		return found;
+	}
+
+	/** 値なしの属性なら ''、:name なら式、無ければ undefined */
+	function attr(node: TemplateElement, name: string): string | undefined {
+		for (const item of node.props) {
+			if (item.type === 6 && item.name === name) return item.value?.content ?? '';
+			if (item.type === 7 && item.name === 'bind' && item.arg?.type === 4 && item.arg.content === name) return item.exp?.type === 4 ? item.exp.content : undefined;
+		}
+		return undefined;
+	}
+
+	it('lets the dock draw the ring: only the docked composer gets caseRing, and the dock receives its ring', () => {
+		const composers = elements('Hk3Composer');
+		expect(composers).toHaveLength(3);
+		// ドックに入るのは compact の投稿欄だけ。PC の標準表示とデッキの投稿窓は、今までどおり自分の中に描く
+		const docked = composers.filter(node => attr(node, 'compact') !== undefined);
+		expect(docked).toHaveLength(1);
+		expect(attr(docked[0], 'caseRing')).toBe('');
+		for (const node of composers.filter(node => node !== docked[0])) expect(attr(node, 'caseRing')).toBeUndefined();
+		const docks = elements('Hk3MobileDock');
+		expect(docks).toHaveLength(1);
+		expect(attr(docks[0], 'ring')).toBe('composerRef?.ring ?? null');
+	});
+});

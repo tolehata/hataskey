@@ -162,7 +162,8 @@ function workerOnMessage(event: MessageEvent) {
 }
 
 canvasPromise.then(work => {
-	if (work instanceof WorkerMultiDispatch) {
+	// 旗鯖fork: 平均色だけなら worker の結果を使わないので、聞き手を増やさない
+	if (work instanceof WorkerMultiDispatch && !props.onlyAvgColor) {
 		work.addListener(workerOnMessage);
 	}
 

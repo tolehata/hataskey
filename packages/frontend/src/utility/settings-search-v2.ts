@@ -1478,11 +1478,5 @@ export function searchSettingsV2(catalog: SettingsCatalogV2, query: string, opti
 	return { results, totalResults: matches.length, suggestions, normalizedQuery };
 }
 
-export function getRelatedSettingsV2(catalog: SettingsCatalogV2, stableId: string, limit = Number.MAX_SAFE_INTEGER): SettingsCatalogDescriptorV2[] {
-	const descriptor = catalog.byStableId.get(stableId);
-	if (descriptor == null || limit <= 0) return [];
-	return descriptor.relatedIds
-		.map(id => catalog.byStableId.get(id))
-		.filter((item): item is SettingsCatalogDescriptorV2 => item != null && (item.searchable || item.source === 'destination') && !item.destructive)
-		.slice(0, limit);
-}
+// 起動の JS に入る部品（SearchMarker など）が検索の本体まで読まないよう、別のファイルに置く
+export { getRelatedSettingsV2 } from '@/utility/settings-search-v2-related.js';

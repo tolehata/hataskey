@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: Tolehata
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
-<span ref="root" :class="[$style.root, { [$style.motion]: enabled, [$style.compact]: compact }]" aria-hidden="true">
+<span ref="root" :class="[$style.root, { [$style.motion]: enabled && active, [$style.compact]: compact }]" aria-hidden="true">
 	<span data-new-notes-part="arrow" :class="$style.arrow"><i :class="[icon, $style.rise]"/></span>
 	<span v-if="visibleAvatars.length" :class="$style.faces">
 		<span v-for="avatar in visibleAvatars" :key="avatar.id" :data-new-notes-face="avatar.id" :class="$style.face">
@@ -29,7 +29,9 @@ const props = withDefaults(defineProps<{
 	icon?: string;
 	motion: boolean;
 	compact?: boolean;
-}>(), { avatars: () => [], text: '', author: null, emojiUrls: () => ({}), icon: 'ti ti-arrow-up', compact: false });
+	/** 新着を出している間だけ true。隠れている間は、矢印の動きだけを止める */
+	active?: boolean;
+}>(), { avatars: () => [], text: '', author: null, emojiUrls: () => ({}), icon: 'ti ti-arrow-up', compact: false, active: true });
 const root = ref<HTMLElement>();
 const countValue = ref<HTMLElement>();
 const reduced = ref(false);

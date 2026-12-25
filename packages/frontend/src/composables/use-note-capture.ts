@@ -26,7 +26,26 @@ export const noteEvents = new EventEmitter<{
 	[ev: `pollVoted:${string}`]: (ctx: { userId: Misskey.entities.User['id']; choice: string; }) => void;
 	// 旗鯖fork: 宴(うたげ)の判定確定をノート単位で受け取る
 	[ev: `utageStatusUpdated:${string}`]: (ctx: UtageEvent) => void;
+	// 旗鯖fork: 控えのノートを先に出したあと、取り直した値をその場で反映する
+	[ev: `refreshed:${string}`]: (fresh: Misskey.entities.Note, requestedAt: number) => void;
 }>();
+
+/** 旗鯖fork: 取り直したノートを、表示中の同じノートへ渡す（リノートは元のノートにも渡す）。requestedAt は要求を送った時刻 */
+export function emitRefreshedNotes(notes: readonly Misskey.entities.Note[], requestedAt: number): void {
+	for (const note of notes) {
+		noteEvents.emit(`refreshed:${note.id}`, note, requestedAt);
+		if (note.renote != null) noteEvents.emit(`refreshed:${note.renote.id}`, note.renote, requestedAt);
+	}
+}
+
+// Normalize reactions
+function normalizeReactions(reactions: Misskey.entities.Note['reactions']): Misskey.entities.Note['reactions'] {
+	return Object.entries(reactions).reduce((acc, [name, count]) => {
+		const normalizedName = name.replace(/^:(\w+):$/, ':$1@.:');
+		acc[normalizedName] = (acc[normalizedName] ?? 0) + count;
+		return acc;
+	}, {} as Misskey.entities.Note['reactions']);
+}
 
 const fetchEvent = new EventEmitter<{
 	[id: string]: Pick<Misskey.entities.Note, 'reactions' | 'reactionEmojis'>;
@@ -256,16 +275,7 @@ export function useNoteCapture(props: {
 	const forceRealtimeCapture = inject<MaybeRef<boolean>>('forceNoteRealtimeCapture', false);
 
 	const $note = reactive<ReactiveNoteData>({
-		reactions: Object.entries(note.reactions).reduce((acc, [name, count]) => {
-			// Normalize reactions
-			const normalizedName = name.replace(/^:(\w+):$/, ':$1@.:');
-			if (acc[normalizedName] == null) {
-				acc[normalizedName] = count;
-			} else {
-				acc[normalizedName] += count;
-			}
-			return acc;
-		}, {} as Misskey.entities.Note['reactions']),
+		reactions: normalizeReactions(note.reactions),
 		reactionCount: note.reactionCount,
 		reactionEmojis: note.reactionEmojis,
 		myReaction: note.myReaction,
@@ -307,16 +317,21 @@ export function useNoteCapture(props: {
 	noteEvents.on(`unreacted:${note.id}`, onUnreacted);
 	noteEvents.on(`pollVoted:${note.id}`, onPollVoted);
 	noteEvents.on(`utageStatusUpdated:${note.id}`, onUtageStatusUpdated);
+	noteEvents.on(`refreshed:${note.id}`, onRefreshed);
 
 	// 操作がダブっていないかどうかを簡易的に記録するためのMap
 	const reactionUserMap = new Map<Misskey.entities.User['id'], string | typeof noReaction>();
 	let latestPollVotedKey: string | null = null;
+	// 旗鯖fork: 自分が最後にしたリアクション（取り消しは null）と投票。取り直しの要求より後のものは、届いた結果に重ねる
+	let ownReaction: { at: number; name: string | null; ctx: Parameters<typeof onReacted>[0] } | null = null;
+	let ownVotes: { at: number; choice: string }[] = [];
 
 	function onReacted(ctx: { userId: Misskey.entities.User['id']; reaction: string; emoji?: { name: string; url: string; }; }): void {
 		let normalizedName = ctx.reaction.replace(/^:(\w+):$/, ':$1@.:');
 		normalizedName = normalizedName.match('\u200d') ? normalizedName : normalizedName.replace(/\ufe0f/g, '');
 		if (reactionUserMap.has(ctx.userId) && reactionUserMap.get(ctx.userId) === normalizedName) return;
 		reactionUserMap.set(ctx.userId, normalizedName);
+		if (ctx.userId === $i?.id) ownReaction = { at: Date.now(), name: normalizedName, ctx };
 
 		if (ctx.emoji && !(ctx.emoji.name in $note.reactionEmojis)) {
 			$note.reactionEmojis[ctx.emoji.name] = ctx.emoji.url;
@@ -342,6 +357,7 @@ export function useNoteCapture(props: {
 		const latestReaction = reactionUserMap.get(ctx.userId);
 		if (latestReaction != null && latestReaction !== normalizedName) return;
 		reactionUserMap.set(ctx.userId, noReaction);
+		if (ctx.userId === $i?.id) ownReaction = { at: Date.now(), name: null, ctx };
 
 		const currentCount = $note.reactions[normalizedName] || 0;
 
@@ -355,10 +371,58 @@ export function useNoteCapture(props: {
 		}
 	}
 
+	// 旗鯖fork: 控えを出している間に進んだ分（リアクション・投票・件数・編集）を、作り直さずに合わせる
+	function onRefreshed(fresh: Misskey.entities.Note, requestedAt: number): void {
+		const reactions = normalizeReactions(fresh.reactions);
+		if (reactionCountsChanged($note.reactions, reactions)) {
+			$note.reactions = reactions;
+			notifyMutedReactionSourceChanged(note.id);
+		}
+		$note.reactionCount = fresh.reactionCount;
+		$note.reactionEmojis = fresh.reactionEmojis;
+		$note.myReaction = fresh.myReaction;
+		$note.pollChoices = fresh.poll?.choices ?? [];
+
+		reactionUserMap.clear();
+		latestPollVotedKey = null;
+		if ($i) {
+			const userId = $i.id;
+			// 自分の分は fresh に入っている。同じ操作の知らせがあとから届いても、二重に数えない
+			const mine = fresh.myReaction == null ? null : Object.keys(normalizeReactions({ [fresh.myReaction]: 1 }))[0];
+			reactionUserMap.set(userId, mine ?? noReaction);
+			const myChoice = $note.pollChoices.findIndex(choice => choice.isVoted);
+			if (myChoice !== -1) latestPollVotedKey = `${userId}:${myChoice}`;
+
+			// 要求を送ったあとの自分の操作は、まだ入っていなければ重ねる
+			const own = ownReaction;
+			if (own != null && own.at >= requestedAt && own.name !== mine) {
+				if (mine != null) onUnreacted({ userId, reaction: mine });
+				if (own.name != null) onReacted(own.ctx);
+			}
+			const votes = ownVotes.filter(vote => vote.at >= requestedAt);
+			ownVotes = [];
+			for (const { choice } of votes) {
+				if ($note.pollChoices[Number(choice)]?.isVoted === false) onPollVoted({ userId, choice });
+			}
+		}
+		if (applyUtage($note, fresh, true)) applyUtage(note, fresh, true);
+		note.renoteCount = fresh.renoteCount;
+		note.repliesCount = fresh.repliesCount;
+		if (note.updatedAt !== fresh.updatedAt) {
+			note.updatedAt = fresh.updatedAt;
+			note.emojis = fresh.emojis;
+			note.cw = fresh.cw;
+			note.text = fresh.text;
+			note.files = fresh.files;
+			note.aiUsage = fresh.aiUsage;
+		}
+	}
+
 	function onPollVoted(ctx: { userId: Misskey.entities.User['id']; choice: string; }): void {
 		const newPollVotedKey = `${ctx.userId}:${ctx.choice}`;
 		if (newPollVotedKey === latestPollVotedKey) return;
 		latestPollVotedKey = newPollVotedKey;
+		if (ctx.userId === $i?.id) ownVotes.push({ at: Date.now(), choice: ctx.choice });
 
 		const choices = [...$note.pollChoices];
 		choices[ctx.choice] = {
@@ -404,6 +468,7 @@ export function useNoteCapture(props: {
 		noteEvents.off(`unreacted:${note.id}`, onUnreacted);
 		noteEvents.off(`pollVoted:${note.id}`, onPollVoted);
 		noteEvents.off(`utageStatusUpdated:${note.id}`, onUtageStatusUpdated);
+		noteEvents.off(`refreshed:${note.id}`, onRefreshed);
 	});
 
 	// 投稿からある程度経過している(=タイムラインを遡って表示した)ノートは、イベントが発生する可能性が低いためそもそも購読しない

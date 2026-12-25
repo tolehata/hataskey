@@ -66,7 +66,7 @@ test.each([
 		tab: 'local', withRenotes: true, withSensitive: true, onlyFiles: false,
 		newNotesMotionEnabled: motionEnabled, isPageView: false, deckActive: false,
 		showFixedPostForm: true, isExternalTab: false, isHatadyTab: false, timelineSlideDirection: 1,
-		timelineGlassBg: false, punchBusy: false, normalLtlVoteActive: false,
+		timelineGlassCards: false, timelineCovered: false, punchBusy: false, normalLtlVoteActive: false,
 		nativeNavbarVisible: false, ltlEmojiVoteEffects: null, ltlEmojiVoteNavbarTarget: null,
 		externalHost: null, externalToken: null, isConcrntTab: false, concrntMounted: false,
 		$style: {

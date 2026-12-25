@@ -45,7 +45,8 @@ html
 
 		//- 旗鯖fork(G13): vite 8 で CSS が分割チャンク側へ散るため、manifest 全体から収集した css を出す
 		//- (entry.css だけだと静的 import 連鎖のチャンク CSS が <link> されず素の見た目になる)。
-		//- ⚠️modulepreload は scripts/ 素体を指す (実行時はロケール別ディレクトリを読む) ため出さない
+		//- ⚠️modulepreload は scripts/ 素体を指す (実行時はロケール別ディレクトリを読む) ためここでは出さず、
+		//- 言語と UI が決まる boot.js が CLIENT_PRELOAD から出す
 		if Array.isArray(config.frontendViteCss) && config.frontendViteCss.length > 0
 			each href in config.frontendViteCss
 				link(rel='stylesheet' href=`/vite/${href}`)
@@ -79,6 +80,7 @@ html
 			var BASED_MISSKEY_VERSION = "#{basedMisskeyVersion}";
 			var CLIENT_ENTRY = !{JSON.stringify(entry.file)};
 			var LANGS = !{JSON.stringify(langs)};
+			var CLIENT_PRELOAD = !{JSON.stringify(config.frontendPreload || null)};
 
 		script(type='application/json' id='cherrypick_meta' data-generated-at=now)
 			!= metaJson

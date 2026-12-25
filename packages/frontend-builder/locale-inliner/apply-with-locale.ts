@@ -28,48 +28,26 @@ export function applyWithLocale(
 				sourceCode.update(modification.begin, modification.end, modification.text);
 				break;
 			case 'localized': {
-				const accessed = getPropertyByPath(localeJson, modification.localizationKey);
-				if (accessed == null) {
+				const { value, end } = resolve(localeJson, modification);
+				if (value == null) {
 					fileLogger.warn(`Cannot find localization key ${modification.localizationKey.join('.')}`);
 				}
-				sourceCode.update(modification.begin, modification.end, JSON.stringify(accessed));
+				const text = value == null ? 'undefined' : JSON.stringify(value);
+				// 旗鯖fork: 訳のまとまりは括弧で包む。`() => i18n.ts._foo` がブロックと読まれないように
+				sourceCode.update(modification.begin, end, value != null && typeof value !== 'string' ? `(${text})` : text);
 				break;
 			}
 			case 'parameterized-function': {
-				const accessed = getPropertyByPath(localeJson, modification.localizationKey);
+				const { value, end } = resolve(localeJson, modification);
 				let replacement: string;
-				if (typeof accessed === 'string') {
-					replacement = formatFunction(accessed);
-				} else if (typeof accessed === 'object' && accessed !== null) {
-					replacement = `({${Object.entries(accessed).map(([key, value]) => `${JSON.stringify(key)}:${formatFunction(value)}`).join(',')}})`;
-				} else {
+				if (value == null) {
 					fileLogger.warn(`Cannot find localization key ${modification.localizationKey.join('.')}`);
 					replacement = '(() => "")'; // placeholder for missing locale
+				} else {
+					replacement = formatFunction(value);
 				}
-				sourceCode.update(modification.begin, modification.end, replacement);
+				sourceCode.update(modification.begin, end, replacement);
 				break;
-
-				function formatFunction(format: string): string {
-					const params = new Set<string>();
-					const components: string[] = [];
-					let lastIndex = 0;
-					for (const match of format.matchAll(/\{(.+?)}/g)) {
-						const [fullMatch, paramName] = match;
-						if (lastIndex < match.index) {
-							components.push(JSON.stringify(format.slice(lastIndex, match.index)));
-						}
-						params.add(paramName);
-						components.push(paramName);
-						lastIndex = match.index + fullMatch.length;
-					}
-					components.push(JSON.stringify(format.slice(lastIndex)));
-
-					// we replace with `(({name,count})=>(name+count+"some"))`
-					const paramList = Array.from(params).join(',');
-					let body = components.filter(x => x !== '""').join('+');
-					if (body === '') body = '""'; // if the body is empty, we return empty string
-					return `(({${paramList}})=>(${body}))`;
-				}
 			}
 			case 'locale-name': {
 				sourceCode.update(modification.begin, modification.end, modification.literal ? JSON.stringify(localeName) : localeName);
@@ -89,14 +67,44 @@ export function applyWithLocale(
 	}
 }
 
-function getPropertyByPath(localeJson: ILocale, localizationKey: string[]): string | object | null {
-	if (localizationKey.length === 0) return localeJson;
-	let current: ILocale | string = localeJson;
-	for (const key of localizationKey) {
-		if (typeof current !== 'object' || !(key in current)) {
-			return null; // Key not found
+/** 旗鯖fork: 訳の節は、中にまた節があってもよい */
+function formatFunction(format: string | ILocale): string {
+	if (typeof format !== 'string') {
+		return `({${Object.entries(format).map(([key, value]) => `${JSON.stringify(key)}:${formatFunction(value)}`).join(',')}})`;
+	}
+	const params = new Map<string, string>();
+	const components: string[] = [];
+	let lastIndex = 0;
+	for (const match of format.matchAll(/\{(.+?)}/g)) {
+		const [fullMatch, paramName] = match;
+		if (lastIndex < match.index) {
+			components.push(JSON.stringify(format.slice(lastIndex, match.index)));
 		}
+		// 旗鯖fork: 訳の中の名前は、`default` のように変数にできないこともある
+		if (!params.has(paramName)) params.set(paramName, `p${params.size}`);
+		components.push(params.get(paramName)!);
+		lastIndex = match.index + fullMatch.length;
+	}
+	if (lastIndex < format.length) components.push(JSON.stringify(format.slice(lastIndex)));
+	// 旗鯖fork: 数だけが並んでも足し算にならず、いつも文字列を返すように、字から始める
+	if (!components[0]?.startsWith('"')) components.unshift('""');
+
+	// we replace with `(({"name":p0,"count":p1})=>(p0+p1+"some"))`
+	if (params.size === 0) return `(()=>${components.join('+')})`;
+	const paramList = Array.from(params, ([name, local]) => `${JSON.stringify(name)}:${local}`).join(',');
+	return `(({${paramList}})=>(${components.join('+')}))`;
+}
+
+/** 旗鯖fork: 鍵の途中で訳に着いたら、そこまでを置き換える（`i18n.ts.foo.length` の length は訳の鍵ではない） */
+function resolve(localeJson: ILocale, modification: { end: number; localizationKey: string[]; keyEnds?: number[] }): { value: string | ILocale | null; end: number } {
+	let current: string | ILocale = localeJson;
+	for (const [index, key] of modification.localizationKey.entries()) {
+		if (typeof current === 'string') {
+			const end = modification.keyEnds?.[index - 1];
+			return end == null ? { value: null, end: modification.end } : { value: current, end };
+		}
+		if (!Object.hasOwn(current, key)) return { value: null, end: modification.end };
 		current = current[key];
 	}
-	return current;
+	return { value: current, end: modification.end };
 }

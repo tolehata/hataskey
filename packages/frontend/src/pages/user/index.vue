@@ -64,7 +64,8 @@ const handleResize = () => {
 
 window.addEventListener('resize', handleResize);
 
-const XHome = defineAsyncComponent(() => import('./home.vue'));
+const loadHome = () => import('./home.vue');
+const XHome = defineAsyncComponent(loadHome);
 const XNotes = defineAsyncComponent(() => import('./notes.vue'));
 const XFiles = defineAsyncComponent(() => import('./files.vue'));
 const XActivity = defineAsyncComponent(() => import('./activity.vue'));
@@ -112,6 +113,12 @@ function fetchUser(): void {
 	}).catch(err => {
 		error.value = err;
 	});
+}
+
+// 旗鯖fork: 概要の部品と、その中の投稿一覧を、users/show の返事を待たずに読み始める（失敗は表示するときに出す）
+if (tab.value === 'home') {
+	void loadHome().catch(() => {});
+	void import('./index.timeline.vue').catch(() => {});
 }
 
 watch(() => props.acct, fetchUser, {

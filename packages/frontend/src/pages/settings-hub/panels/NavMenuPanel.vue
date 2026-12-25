@@ -80,7 +80,8 @@ const items = ref<Item[]>([]);
 const status = ref('');
 let lastId = 0;
 
-watch(() => normalizeHatagoesMenu(changer.valueOf(def)), types => {
+// 廃止した項目（グループなど）が保存に残っていても並べない。実際のメニュー（ui/_common_/navbar.vue）と同じ条件
+watch(() => normalizeHatagoesMenu(changer.valueOf(def)).filter(type => type === '-' || type in navbarItemDef), types => {
 	// 自分で変えた並びは、もうこの形になっている
 	if (types.length === items.value.length && types.every((type, i) => type === items.value[i].type)) return;
 	items.value = types.map(type => ({ id: lastId++, type }));

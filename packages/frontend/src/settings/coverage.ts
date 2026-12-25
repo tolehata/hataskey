@@ -216,6 +216,7 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'neverShowNoteEditInfo': { excluded: 'Marks that a guide or notice was shown' },
 	'showPushNotificationDialog': { excluded: 'Marks that a guide or notice was shown' },
 	'hataWhatsNewShownVersion': { excluded: 'Marks that a guide or notice was shown' },
+	'bootTimelineRequest': { excluded: 'Remembers the first timeline request to send early on the next boot' },
 	'hataUpdateCelebrate': { excluded: 'Marks that a guide or notice was shown' },
 	// 旗鯖fork(2026-12-19): 設定のホームのテーマの統合の案内を小さくしたか
 	'themeMoveNoticeFolded': { excluded: 'Marks that a guide or notice was shown' },

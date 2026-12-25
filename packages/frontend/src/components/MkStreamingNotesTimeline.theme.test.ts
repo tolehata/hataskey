@@ -42,7 +42,17 @@ function matchingArticleIds(selector: string, glassUi: boolean, colorScheme: 'li
 
 describe('streaming timeline panel background scope', () => {
 	test('notes container exposes the CSS scope marker', () => {
-		expect(timelineSource).toMatch(/<component\s+[^>]*:class="\[\$style\.notes,[^>]*\bdata-streaming-notes\b/su);
+		expect(timelineSource).toMatch(/<div\s+[^>]*:class="\[\$style\.notes,[^>]*\bdata-streaming-notes\b/su);
+	});
+
+	test('the note list never goes back to TransitionGroup, which re-renders every note on each update', () => {
+		expect(timelineSource).not.toMatch(/import \{[^}]*\bTransitionGroup\b/u);
+		expect(timelineSource).not.toMatch(/<TransitionGroup\b|\? TransitionGroup/u);
+	});
+
+	test('notes inside date and ad wrappers stay out of skipped rendering', () => {
+		expect(timelineSource).toMatch(/^\.notes > div > \.note \{\s*content-visibility: visible !important;/mu);
+		expect(timelineSource).toMatch(/^\.note:global\(\[data-tl-entering\]\) \{\s*content-visibility: visible !important;/mu);
 	});
 
 	test('non-bubble timeline articles alone receive the panel background', () => {

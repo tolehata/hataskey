@@ -6,6 +6,7 @@
 import { ref } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
+import { clearFirstPages } from '@/utility/timeline-first-page.js';
 
 const mutedUserIds = ref<Set<string>>(new Set());
 /** ミュート一覧の取得完了・無効化を表示側へ通知する世代番号。 */
@@ -120,6 +121,8 @@ export async function fetchMutedUsers(force = false): Promise<void> {
 				untilId = res[res.length - 1].id;
 			}
 			if (generation !== requestGeneration) return;
+			// ほかの端末でミュートが変わっていたら、前の一覧の控えは出さない
+			if (fetched && (ids.size !== mutedUserIds.value.size || [...ids].some(id => !mutedUserIds.value.has(id)))) clearFirstPages();
 			mutedUserIds.value = ids;
 			mutedUserExpiresAt.clear();
 			for (const [userId, expiresAt] of expiries) mutedUserExpiresAt.set(userId, expiresAt);
@@ -164,6 +167,7 @@ export function hasMutedUsers(): boolean {
 }
 
 export function invalidateMutedUsers(): void {
+	clearFirstPages();
 	generation++;
 	fetched = false;
 	fetchedAt = 0;
@@ -182,6 +186,7 @@ export function updateMutedUserState(
 	expiresAt: number | null = null,
 	excludedFromReactionHiding = false,
 ): void {
+	clearFirstPages();
 	const wasFetched = fetched;
 	const hadActiveFetch = fetchTask != null;
 	generation++;

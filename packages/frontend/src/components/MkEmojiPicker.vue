@@ -98,7 +98,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:key="`custom:${child.value}`"
 				v-memo="[child, i18n.ts.other, targetNote]"
 				:initialShown="false"
-				:emojis="computed(() => customEmojis.filter(e => filterCategory(e, child.value)).map(e => `:${e.name}:`))"
+				:emojis="customEmojiKeysOf(child.value)"
 				:canReact="canReactToEmoji"
 				:hasChildSection="child.children.length !== 0"
 				:customEmojiTree="child.children"
@@ -131,10 +131,7 @@ import {
 	getEmojiName,
 	getUnicodeEmoji,
 } from '@@/js/emojilist.js';
-import type {
-	UnicodeEmojiDef,
-	CustomEmojiFolderTree,
-} from '@@/js/emojilist.js';
+import type { UnicodeEmojiDef } from '@@/js/emojilist.js';
 import XItem, { provideEmojiPickerViewport } from '@/components/MkEmojiPicker.item.vue';
 import XSection from '@/components/MkEmojiPicker.section.vue';
 import MkRippleEffect from '@/components/MkRippleEffect.vue';
@@ -143,7 +140,8 @@ import { isTouchUsing } from '@/utility/touch.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { i18n } from '@/i18n.js';
 import { store } from '@/store.js';
-import { customEmojiCategories, customEmojis, customEmojisMap } from '@/custom-emojis.js';
+// 旗鯖fork: カテゴリーの木と、カテゴリーごとの並びは custom-emojis.ts で 1 回だけ作り、開くたびに全件を調べ直さない
+import { customEmojiFolderRoot, customEmojiKeysOf, customEmojis, customEmojisMap } from '@/custom-emojis.js';
 import { $i } from '@/i.js';
 import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
 import { prefer } from '@/preferences.js';
@@ -198,32 +196,6 @@ const q = ref<string>('');
 const searchResultCustom = ref<Misskey.entities.EmojiSimple[]>([]);
 const searchResultUnicode = ref<UnicodeEmojiDef[]>([]);
 const tab = ref<'index' | 'custom' | 'unicode' | 'tags'>('index');
-
-function parseAndMergeCategories(input: string, root: CustomEmojiFolderTree) {
-	const parts = input.split('/').map(p => p.trim());
-	let currentNode: CustomEmojiFolderTree = root;
-
-	for (const part of parts) {
-		let existingNode = currentNode.children.find((node) => node.value === part);
-
-		if (!existingNode) {
-			const newNode: CustomEmojiFolderTree = { value: part, category: input, children: [] };
-			currentNode.children.push(newNode);
-			existingNode = newNode;
-		}
-
-		currentNode = existingNode;
-	}
-}
-
-const customEmojiFolderRoot = computed(() => {
-	const root: CustomEmojiFolderTree = { value: '', category: '', children: [] };
-	for (const category of customEmojiCategories.value) {
-		if (category !== null) parseAndMergeCategories(category, root);
-	}
-	parseAndMergeCategories('', root);
-	return root;
-});
 
 watch(q, () => {
 	if (emojisEl.value) emojisEl.value.scrollTop = 0;
@@ -385,10 +357,6 @@ function canReact(emoji: Misskey.entities.EmojiSimple | UnicodeEmojiDef | string
 
 function canReactToEmoji(emoji: string): boolean {
 	return canReact(getDef(emoji));
-}
-
-function filterCategory(emoji: Misskey.entities.EmojiSimple, category: string): boolean {
-	return category === '' ? (emoji.category === 'null' || !emoji.category) : emoji.category === category;
 }
 
 function focus(force = false) {
