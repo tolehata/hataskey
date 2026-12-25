@@ -15,7 +15,7 @@ function fixture(workVisibility: 'public' | 'private') {
 	const notificationRepository = { findOneBy: vi.fn().mockResolvedValue(source), manager: { getRepository: vi.fn((entity: { name: string }) => repositories[entity.name as keyof typeof repositories]) } };
 	const media = { canViewSession: vi.fn().mockResolvedValue(true), canViewWork: vi.fn().mockResolvedValue(workVisibility === 'public') };
 	const moduleRef = { get: vi.fn((name: string) => name === 'HatadyMediaService' ? media : { canAppearInTimeline: vi.fn().mockResolvedValue(true) }) };
-	const service = new NotificationEntityService(moduleRef as never, {} as never, {} as never, {} as never, {} as never, {} as never, notificationRepository as never, {} as never);
+	const service = new NotificationEntityService(moduleRef as never, {} as never, {} as never, {} as never, {} as never, notificationRepository as never, {} as never);
 	service.onModuleInit();
 	const notification = { id: 'standard', createdAt: new Date().toISOString(), type: 'hatady', sourceNotificationId: 'source', subtype: 'mediaReaction', targetType: 'session', targetId: 'session' } as MiNotification;
 	return { service, notification, source, notificationRepository, media };

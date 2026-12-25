@@ -45,7 +45,7 @@ const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]
 // Hatask・Hatady・HataFeed は種類ではなく、本物の分け方（notificationBrand）で引く
 const TYPE_ICON: Record<string, string> = {
 	hatask: 'checkbox', achievementEarned: 'medal', renote: 'repeat', reply: 'arrow-back-up', follow: 'user-plus', receiveFollowRequest: 'user-question', mention: 'at', hatady: 'book-2', hataFeed: 'message-report',
-	quote: 'quote', followRequestAccepted: 'check', pollEnded: 'chart-arrows', groupInvited: 'users-group', chatRoomInvitationReceived: 'messages',
+	quote: 'quote', followRequestAccepted: 'check', pollEnded: 'chart-arrows', chatRoomInvitationReceived: 'messages',
 	scheduledNotePosted: 'send', scheduledNotePostFailed: 'alert-triangle', autoRenoteStopped: 'alert-triangle', exportCompleted: 'archive', login: 'login-2', createToken: 'key',
 	roleAssigned: 'badges', earthquake: 'activity', addedToPrivateChannel: 'lock-square', removedFromPrivateChannel: 'door-exit',
 };

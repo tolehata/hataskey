@@ -182,16 +182,6 @@ export const packedNoteSchema = {
 				}],
 			},
 		},
-		event: {
-			type: 'object',
-			optional: true, nullable: true,
-			properties: {
-				title: { type: 'string' },
-				start: { type: 'string', format: 'date-time' },
-				end: { type: 'string', format: 'date-time', nullable: true },
-				metadata: { type: 'object', additionalProperties: true },
-			},
-		},
 		channelId: {
 			type: 'string',
 			optional: true, nullable: true,

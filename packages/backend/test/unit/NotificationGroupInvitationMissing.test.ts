@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { EntityNotFoundError } from 'typeorm';
 import { describe, expect, test, vi } from 'vitest';
 import { NotificationEntityService } from '@/core/entities/NotificationEntityService.js';
 import type { MiNotification } from '@/models/Notification.js';
@@ -14,35 +13,29 @@ function fixture() {
 		pack: vi.fn(async (id: string) => users.find(user => user.id === id)),
 		packMany: vi.fn(async () => users),
 	};
-	const invitationEntity = {
-		pack: vi.fn(async (id: string) => {
-			if (id === 'gone') throw new EntityNotFoundError('UserGroupInvitation', id);
-			return { id, group: { id: 'g', name: '旗の会' } };
-		}),
-	};
 	const service = new NotificationEntityService(
-		{ get: (name: string) => name === 'UserGroupInvitationEntityService' ? invitationEntity : userEntity } as never,
+		{ get: () => userEntity } as never,
 		{ find: vi.fn(async () => []) } as never, { find: async () => users } as never,
-		{} as never, {} as never, {} as never, {} as never,
+		{} as never, {} as never, {} as never,
 		{ userMutingsCache: { fetch: async () => new Set() }, userProfileCache: { fetch: async () => ({ mutedInstances: [] }) } } as never,
 	);
 	service.onModuleInit();
-	const invited = (id: string, userGroupInvitationId: string): MiNotification => ({
-		id, createdAt: new Date('2026-12-18').getTime(), type: 'groupInvited', notifierId: 'inviter', userGroupInvitationId,
-	} as MiNotification);
-	return { service, invited };
+	const at = new Date('2026-12-18').getTime();
+	// ユーザーグループを廃止する前に Redis へ書かれた通知。型からは無くなっている
+	const invited = { id: 'n1', createdAt: at, type: 'groupInvited', notifierId: 'inviter', userGroupInvitationId: 'invitation' } as unknown as MiNotification;
+	const followed = { id: 'n2', createdAt: at, type: 'follow', notifierId: 'inviter' } as unknown as MiNotification;
+	return { service, invited, followed };
 }
 
-describe('groupInvited notification whose invitation was deleted', () => {
-	test('pack drops it instead of throwing', async () => {
-		const { service, invited } = fixture();
-		expect(await service.pack(invited('n1', 'gone'), 'viewer', { checkValidNotifier: false })).toBeNull();
-		expect(await service.pack(invited('n2', 'alive'), 'viewer', { checkValidNotifier: false })).toMatchObject({ type: 'groupInvited', invitation: { id: 'alive' } });
+describe('groupInvited notifications left in Redis after user groups were abolished', () => {
+	test('pack drops them instead of throwing', async () => {
+		const { service, invited, followed } = fixture();
+		expect(await service.pack(invited, 'viewer', { checkValidNotifier: false })).toBeNull();
+		expect(await service.pack(followed, 'viewer', { checkValidNotifier: false })).toMatchObject({ id: 'n2', type: 'follow' });
 	});
 
 	test('packMany keeps the other notifications', async () => {
-		const { service, invited } = fixture();
-		const result = await service.packMany([invited('n1', 'gone'), invited('n2', 'alive')], 'viewer');
-		expect(result.map(x => x.id)).toEqual(['n2']);
+		const { service, invited, followed } = fixture();
+		expect((await service.packMany([invited, followed], 'viewer')).map(x => x.id)).toEqual(['n2']);
 	});
 });

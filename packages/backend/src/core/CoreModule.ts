@@ -174,8 +174,6 @@ import { PageEntityService } from './entities/PageEntityService.js';
 import { PageLikeEntityService } from './entities/PageLikeEntityService.js';
 import { SigninEntityService } from './entities/SigninEntityService.js';
 import { UserEntityService } from './entities/UserEntityService.js';
-import { UserGroupEntityService } from './entities/UserGroupEntityService.js';
-import { UserGroupInvitationEntityService } from './entities/UserGroupInvitationEntityService.js';
 import { UserListEntityService } from './entities/UserListEntityService.js';
 import { FlashEntityService } from './entities/FlashEntityService.js';
 import { FlashLikeEntityService } from './entities/FlashLikeEntityService.js';
@@ -201,7 +199,6 @@ import { ApMentionService } from './activitypub/models/ApMentionService.js';
 import { ApNoteService } from './activitypub/models/ApNoteService.js';
 import { ApPersonService } from './activitypub/models/ApPersonService.js';
 import { ApQuestionService } from './activitypub/models/ApQuestionService.js';
-import { ApEventService } from './activitypub/models/ApEventService.js';
 import { QueueModule } from './QueueModule.js';
 import { QueueService } from './QueueService.js';
 import { LoggerService } from './LoggerService.js';
@@ -361,8 +358,6 @@ const $PageEntityService: Provider = { provide: 'PageEntityService', useExisting
 const $PageLikeEntityService: Provider = { provide: 'PageLikeEntityService', useExisting: PageLikeEntityService };
 const $SigninEntityService: Provider = { provide: 'SigninEntityService', useExisting: SigninEntityService };
 const $UserEntityService: Provider = { provide: 'UserEntityService', useExisting: UserEntityService };
-const $UserGroupEntityService: Provider = { provide: 'UserGroupEntityService', useExisting: UserGroupEntityService };
-const $UserGroupInvitationEntityService: Provider = { provide: 'UserGroupInvitationEntityService', useExisting: UserGroupInvitationEntityService };
 const $UserListEntityService: Provider = { provide: 'UserListEntityService', useExisting: UserListEntityService };
 const $FlashEntityService: Provider = { provide: 'FlashEntityService', useExisting: FlashEntityService };
 const $FlashLikeEntityService: Provider = { provide: 'FlashLikeEntityService', useExisting: FlashLikeEntityService };
@@ -389,7 +384,6 @@ const $ApMentionService: Provider = { provide: 'ApMentionService', useExisting: 
 const $ApNoteService: Provider = { provide: 'ApNoteService', useExisting: ApNoteService };
 const $ApPersonService: Provider = { provide: 'ApPersonService', useExisting: ApPersonService };
 const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting: ApQuestionService };
-const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEventService };
 //#endregion
 
 @Module({
@@ -561,8 +555,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		PageLikeEntityService,
 		SigninEntityService,
 		UserEntityService,
-		UserGroupEntityService,
-		UserGroupInvitationEntityService,
 		UserListEntityService,
 		FlashEntityService,
 		FlashLikeEntityService,
@@ -589,7 +581,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		ApNoteService,
 		ApPersonService,
 		ApQuestionService,
-		ApEventService,
 		QueueService,
 		TelemetryService,
 
@@ -740,8 +731,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$PageLikeEntityService,
 		$SigninEntityService,
 		$UserEntityService,
-		$UserGroupEntityService,
-		$UserGroupInvitationEntityService,
 		$UserListEntityService,
 		$FlashEntityService,
 		$FlashLikeEntityService,
@@ -768,7 +757,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$ApNoteService,
 		$ApPersonService,
 		$ApQuestionService,
-		$ApEventService,
 		$TelemetryService,
 		//#endregion
 	],
@@ -936,8 +924,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		PageLikeEntityService,
 		SigninEntityService,
 		UserEntityService,
-		UserGroupEntityService,
-		UserGroupInvitationEntityService,
 		UserListEntityService,
 		FlashEntityService,
 		FlashLikeEntityService,
@@ -964,7 +950,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		ApNoteService,
 		ApPersonService,
 		ApQuestionService,
-		ApEventService,
 		QueueService,
 		TelemetryService,
 
@@ -1104,8 +1089,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$PageLikeEntityService,
 		$SigninEntityService,
 		$UserEntityService,
-		$UserGroupEntityService,
-		$UserGroupInvitationEntityService,
 		$UserListEntityService,
 		$FlashEntityService,
 		$FlashLikeEntityService,
@@ -1132,7 +1115,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$ApNoteService,
 		$ApPersonService,
 		$ApQuestionService,
-		$ApEventService,
 		$TelemetryService,
 		//#endregion
 	],

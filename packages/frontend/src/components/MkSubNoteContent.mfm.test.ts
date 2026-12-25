@@ -32,7 +32,6 @@ vi.mock('@/utility/show-moved-dialog.js', () => ({}));
 vi.mock('@/utility/achievements.js', () => ({}));
 vi.mock('@/composables/use-tooltip.js', () => ({ useTooltip: vi.fn() }));
 vi.mock('@/components/MkNoteHeader.vue', () => ({ default: () => null }));
-vi.mock('@/components/MkEvent.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkInstanceTicker.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkMediaList.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkUsersTooltip.vue', () => ({ default: () => null }));

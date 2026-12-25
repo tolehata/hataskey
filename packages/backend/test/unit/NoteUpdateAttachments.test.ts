@@ -21,6 +21,27 @@ afterEach(() => {
 describe('note edit stream', () => {
 	afterEach(() => vi.restoreAllMocks());
 
+	test('題名の付いた連合先のノートの編集では、取得のときと同じ本文（題名と元の URL 付き）を送る', async () => {
+		vi.spyOn(logManager, 'write').mockImplementation(() => {});
+		const publishNoteStream = vi.fn();
+		let saved = { id: 'note', name: '旧題名', text: 'before', uri: 'https://remote.example/notes/1', url: null, emojis: [], localOnly: false } as unknown as MiNote;
+		const service = new NoteUpdateService(
+			{} as never, {} as never,
+			{ update: async (_: unknown, values: Partial<MiNote>) => { saved = { ...saved, name: values.name ?? null, text: values.text ?? null }; }, findOneBy: async () => saved } as never,
+			{ isLocalUser: () => false } as never, { publishNoteStream } as never,
+			{} as never, {} as never, {} as never, {} as never, { unindexNote: vi.fn(), indexNote: vi.fn() } as never,
+			{ write: vi.fn() } as never, { recordHistory: vi.fn() } as never,
+			{ isCandidate: () => false } as never, { populateEmojis: vi.fn().mockResolvedValue({}) } as never,
+			{} as never,
+		);
+		services.push(service);
+		await service.update({ id: 'user', username: 'alice', host: 'remote.example', isBot: false }, {
+			name: '新題名', text: 'after', updatedAt: new Date(), apEmojis: [], apHashtags: [],
+		}, saved);
+		await setImmediate();
+		expect(publishNoteStream.mock.calls[0][2].text).toBe('【新題名】\nafter\n\nhttps://remote.example/notes/1');
+	});
+
 	test.each(['remote', 'empty', 'missing', 'failed', 'local'] as const)('%s emoji lookup preserves edit and search updates', async scenario => {
 		const host = scenario === 'local' ? null : 'remote.example';
 		const names = scenario === 'empty' ? [] : ['wave'];
@@ -118,7 +139,7 @@ describe('notes/update attachments', () => {
 			id: 'notea', userId: 'usera', userHost: null,
 			text: 'before', cw: null, visibility: 'public', localOnly: false,
 			fileIds: ['filea'], attachedFileTypes: ['image/png'], emojis: [],
-			hasPoll, hasEvent: false, updatedAtHistory: null,
+			hasPoll, updatedAtHistory: null,
 			mentionedRemoteUsers: '[]',
 		} as unknown as MiNote;
 		let saved = { ...original };

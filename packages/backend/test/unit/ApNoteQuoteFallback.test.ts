@@ -6,6 +6,7 @@ import { MfmService } from '@/core/MfmService.js';
 import type { MiNote } from '@/models/Note.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import type { Resolver } from '@/core/activitypub/ApResolverService.js';
+import { isPost } from '@/core/activitypub/type.js';
 import type { IPost } from '@/core/activitypub/type.js';
 
 vi.mock('@/core/NoteCreateService.js', () => ({ NoteCreateService: class {} }));
@@ -18,7 +19,6 @@ vi.mock('@/core/activitypub/models/ApPersonService.js', () => ({ ApPersonService
 vi.mock('@/core/activitypub/models/ApMentionService.js', () => ({ ApMentionService: class {} }));
 vi.mock('@/core/activitypub/models/ApImageService.js', () => ({ ApImageService: class {} }));
 vi.mock('@/core/activitypub/models/ApQuestionService.js', () => ({ ApQuestionService: class {} }));
-vi.mock('@/core/activitypub/models/ApEventService.js', () => ({ ApEventService: class {} }));
 
 const quoteUri = 'https://remote.test/notes/quoted';
 const quoteUrl = 'https://remote.test/@author/quoted';
@@ -45,7 +45,6 @@ function fixture() {
 		apMfmService: new ApMfmService(new MfmService({} as never)),
 		apMentionService: { extractApMentionObjects: () => [], extractApMentions: async () => [] },
 		apQuestionService: { extractPollFromQuestion: async () => undefined },
-		apEventService: { extractEventFromNote: async () => undefined },
 		apPersonService: { resolvePerson, fetchPerson: async () => undefined },
 		apImageService: { resolveImage },
 		apAudienceService: { parseAudience: async () => ({ visibility: 'public', visibleUsers: [] }) },
@@ -62,6 +61,18 @@ function fixture() {
 	const note = { id: 'https://remote.test/notes/source', type: 'Note', attributedTo: actor.uri, content: fallback(quoteUrl), quoteUrl: quoteUri } as IPost;
 	return { service, create, update, resolveNote, findOneBy, checkProhibitedWordsContain, resolvePerson, resolveImage, resolver, note, isMediaSilencedHost, extractEmojis };
 }
+
+// 旗鯖fork: ノートのイベントは廃止した。連合の Event 型は、日時を持たない普通のノートとして取り込み続ける。
+describe('remote Event objects after note events were abolished', () => {
+	test('are still imported as notes that keep their title, body and link', async () => {
+		const f = fixture();
+		const event = { id: 'https://remote.test/events/1', type: 'Event', attributedTo: actor.uri, name: 'お祭り', content: '<p>境内で会いましょう</p>', startTime: '2026-12-31T00:00:00Z', url: 'https://remote.test/events/1' } as unknown as IPost;
+		expect(isPost(event)).toBe(true);
+		await f.service.createNote(event, actor, f.resolver);
+		expect(f.create).toHaveBeenCalledWith(actor, expect.objectContaining({ name: 'お祭り', text: '境内で会いましょう', url: 'https://remote.test/events/1' }), false);
+		expect(f.create.mock.calls[0][1]).not.toHaveProperty('event');
+	});
+});
 
 describe('remote note emoji on Create and Update', () => {
 	test.each([true, false])('applies the same media silence policy to both activities (silenced: %s)', async silenced => {

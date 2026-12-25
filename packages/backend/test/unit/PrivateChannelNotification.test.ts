@@ -29,7 +29,7 @@ function fixture() {
 	const service = new NotificationEntityService(
 		{ get: (name: string) => name === 'NoteEntityService' ? noteEntity : userEntity } as never,
 		notesRepository as never, { find: async () => users } as never,
-		{} as never, {} as never, {} as never, {} as never,
+		{} as never, {} as never, {} as never,
 		{ userMutingsCache: { fetch: async () => new Set() }, userProfileCache: { fetch: async () => ({ mutedInstances: [] }) } } as never,
 	);
 	service.onModuleInit();

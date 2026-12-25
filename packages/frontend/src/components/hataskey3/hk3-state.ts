@@ -87,7 +87,7 @@ export function hk3CanAdoptPostForm(request: PostFormProps): boolean {
 	// user lookup. Do not accept the request here with an incomplete audience.
 	if (request.reply?.visibility === 'specified') return false;
 	// Explicit editor inputs are handled by the standard form without losing fields.
-	if (request.initialPoll !== undefined || request.initialEvent !== undefined || request.initialReactionAcceptance !== undefined || request.restoreDraft !== undefined) return false;
+	if (request.initialPoll !== undefined || request.initialReactionAcceptance !== undefined || request.restoreDraft !== undefined) return false;
 	// 「削除して編集」「編集」も UI3 の投稿欄で受け取る(元ノートの内容を戻して開く)。
 	if (request.initialNote) return true;
 	if (request.updateMode) return false;

@@ -79,17 +79,6 @@ export class NoteHistory {
 		expiresAt: Date | null;
 	} | null;
 
-	@Column('jsonb', {
-		nullable: true,
-		default: null,
-	})
-	public event: {
-		title: string;
-		start: Date;
-		end: Date | null;
-		metadata: Record<string, any>;
-	} | null;
-
 	@Column('enum', { enum: noteVisibilities })
 	public visibility: typeof noteVisibilities[number];
 

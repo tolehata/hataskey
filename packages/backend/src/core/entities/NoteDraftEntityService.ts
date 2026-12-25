@@ -139,12 +139,6 @@ export class NoteDraftEntityService implements OnModuleInit {
 				expiresAt: noteDraft.pollExpiresAt?.toISOString(),
 				expiredAfter: noteDraft.pollExpiredAfter,
 			} : null,
-			event: noteDraft.hasEvent ? {
-				title: noteDraft.eventTitle,
-				start: noteDraft.eventStart?.getTime(),
-				end: noteDraft.eventEnd?.getTime(),
-				metadata: noteDraft.eventMetadata,
-			} : undefined,
 			deliveryTargets: noteDraft.deliveryTargets ?? undefined,
 
 			...(opts.detail ? {

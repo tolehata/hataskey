@@ -69,7 +69,7 @@ describe('getUnreadNotificationsForEmail', () => {
 		const { service, notificationEntityService } = makeService([
 			{ entryId: '1004-0', id: 'm2', type: 'mention', createdAt: at(SINCE + 1000) },
 		]);
-		expect(await service.getUnreadNotificationsForEmail('owner', { since: SINCE, until: UNTIL, types: ['groupInvited'] })).toEqual([]);
+		expect(await service.getUnreadNotificationsForEmail('owner', { since: SINCE, until: UNTIL, types: ['receiveFollowRequest'] })).toEqual([]);
 		expect(notificationEntityService.packMany).not.toHaveBeenCalled();
 	});
 });

@@ -6,7 +6,6 @@
 import { userExportableEntities, type HatadyNotificationSubtype } from '@/types.js';
 import { MiUser } from './User.js';
 import { MiNote } from './Note.js';
-import { MiUserGroupInvitation } from './UserGroupInvitation.js';
 import { MiAccessToken } from './AccessToken.js';
 import { MiRole } from './Role.js';
 import { MiDriveFile } from './DriveFile.js';
@@ -14,6 +13,7 @@ import { MiNoteDraft } from './NoteDraft.js';
 import { MiChannelInvitation } from './ChannelInvitation.js';
 
 // cherrypick-js の notificationTypes と同期すべし
+// 旗鯖fork: CherryPick のユーザーグループは廃止した（groupInvited は無い。残っている通知は obsoleteNotificationTypes で飛ばす）
 export type MiNotification = {
 	type: 'note';
 	id: string;
@@ -92,12 +92,6 @@ export type MiNotification = {
 	createdAt: string;
 	notifierId: MiUser['id'];
 	message: string | null;
-} | {
-	type: 'groupInvited';
-	id: string;
-	createdAt: string;
-	notifierId: MiUser['id'];
-	userGroupInvitationId: MiUserGroupInvitation['id'];
 } | {
 	type: 'roleAssigned';
 	id: string;

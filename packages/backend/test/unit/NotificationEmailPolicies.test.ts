@@ -9,7 +9,7 @@ import UpdateRoleEndpoint from '@/server/api/endpoints/admin/roles/update.js';
 import { paramDef } from '@/server/api/endpoints/admin/roles/create.js';
 import UpdateBasePoliciesEndpoint from '@/server/api/endpoints/admin/roles/update-default-policies.js';
 
-const KEYS = ['emailNotifyMention', 'emailNotifyReply', 'emailNotifyQuote', 'emailNotifyFollow', 'emailNotifyFollowRequest', 'emailNotifyGroupInvited'] as const;
+const KEYS = ['emailNotifyMention', 'emailNotifyReply', 'emailNotifyQuote', 'emailNotifyFollow', 'emailNotifyFollowRequest'] as const;
 
 function roleService(policies: Record<string, unknown> = {}, rolePolicies: Record<string, unknown>[] = []) {
 	const service = Object.create(RoleService.prototype) as RoleService;

@@ -17,7 +17,7 @@ describe('email notification policy', () => {
 		expect(isEmailNotificationAllowed(undefined, type as EmailNotificationType)).toBe(false);
 	});
 
-	test('covers exactly the six kinds the backend sends, in order', () => {
-		expect(Object.keys(EMAIL_NOTIFICATION_POLICY)).toEqual(['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest', 'groupInvited']);
+	test('covers exactly the five kinds the backend sends, in order', () => {
+		expect(Object.keys(EMAIL_NOTIFICATION_POLICY)).toEqual(['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest']);
 	});
 });

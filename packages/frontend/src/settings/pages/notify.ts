@@ -44,7 +44,6 @@ const receive: SettingPage = {
 				{ key: 'rcv_follow', icon: 'ti ti-user-plus' },
 				{ key: 'rcv_followReq', icon: 'ti ti-user-question' },
 				{ key: 'rcv_chatInvite', icon: 'ti ti-messages', label: short.chatInvite },
-				{ key: 'rcv_group', icon: 'ti ti-users-group', label: short.group },
 			],
 		}],
 	}, {
@@ -168,7 +167,6 @@ const push: SettingPage = {
 				{ key: 'mailQuote', icon: 'ti ti-quote' },
 				{ key: 'mailFollow', icon: 'ti ti-user-plus' },
 				{ key: 'mailFollowReq', icon: 'ti ti-user-question' },
-				{ key: 'mailGroup', icon: 'ti ti-users-group' },
 			],
 		}, {
 			as: 'links', items: [{ key: 'email', icon: 'ti ti-mail', value: emailHint }],

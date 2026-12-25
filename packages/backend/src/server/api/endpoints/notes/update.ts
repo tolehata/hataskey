@@ -50,12 +50,6 @@ export const meta = {
 			id: '04da457d-b083-4055-9082-955525eda5a5',
 		},
 
-		cannotCreateAlreadyExpiredEvent: {
-			message: 'Event is already expired.',
-			code: 'CANNOT_CREATE_ALREADY_EXPIRED_EVENT',
-			id: 'a80c5545-5126-421e-969b-35c3eb2c3646',
-		},
-
 		cannotScheduleDeleteEarlierThanNow: {
 			message: 'Cannot specify delete time earlier than now.',
 			code: 'CANNOT_SCHEDULE_DELETE_EARLIER_THAN_NOW',
@@ -105,19 +99,10 @@ export const paramDef = {
 			},
 			required: ['choices'],
 		},
-		event: {
-			type: 'object',
-			nullable: true,
-			properties: {
-				title: { type: 'string', minLength: 1, maxLength: 128, nullable: false },
-				start: { type: 'integer', nullable: false },
-				end: { type: 'integer', nullable: true },
-				metadata: { type: 'object' },
-			},
-		},
 		cw: { type: 'string', nullable: true, maxLength: 100 },
 		aiUsage: aiUsageParam,
 		disableRightClick: { type: 'boolean', default: false },
+		// 旗鯖fork: CherryPick のノートのイベントは廃止した（event は無い）
 		scheduledDelete: {
 			type: 'object',
 			nullable: true,
@@ -180,14 +165,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				}
 			}
 
-			if (ps.event) {
-				if (typeof ps.event.end === 'number') {
-					if (ps.event.end < Date.now()) {
-						throw new ApiError(meta.errors.cannotCreateAlreadyExpiredEvent);
-					}
-				}
-			}
-
 			if (ps.scheduledDelete) {
 				if (typeof ps.scheduledDelete.deleteAt === 'number') {
 					if (ps.scheduledDelete.deleteAt < Date.now()) {
@@ -204,12 +181,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 					choices: ps.poll.choices,
 					multiple: ps.poll.multiple ?? false,
 					expiresAt: ps.poll.expiredAfter ? new Date(Date.now() + ps.poll.expiredAfter) : ps.poll.expiresAt ? new Date(ps.poll.expiresAt) : null,
-				} : null,
-				event: ps.event ? {
-					start: new Date(ps.event.start!),
-					end: ps.event.end ? new Date(ps.event.end) : null,
-					title: ps.event.title!,
-					metadata: ps.event.metadata ?? {},
 				} : null,
 				text: ps.text ?? null,
 				cw: ps.cw ?? null,

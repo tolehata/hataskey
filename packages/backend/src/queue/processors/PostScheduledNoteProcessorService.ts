@@ -37,6 +37,9 @@ export class PostScheduledNoteProcessorService {
 		}
 
 		try {
+			// 旗鯖fork: ノートのイベントの廃止で、イベントだけを付けていた予約は何も残らない。空のノートを投稿せず、失敗として知らせる
+			if (!draft.text && draft.fileIds.length === 0 && !draft.hasPoll && draft.renoteId == null) throw new Error('Scheduled note is empty');
+
 			const note = await this.noteCreateService.fetchAndCreate(draft.user, {
 				createdAt: new Date(),
 				fileIds: draft.fileIds,
@@ -57,12 +60,6 @@ export class PostScheduledNoteProcessorService {
 				deliveryTargets: draft.deliveryTargets,
 				visibleUserIds: draft.visibleUserIds,
 				channelId: draft.channelId,
-				event: draft.hasEvent && draft.eventTitle && draft.eventStart ? {
-					title: draft.eventTitle,
-					start: new Date(draft.eventStart),
-					end: draft.eventEnd ? new Date(draft.eventEnd) : null,
-					metadata: draft.eventMetadata,
-				} : null,
 				deleteAt: draft.deleteAt ? new Date(draft.deleteAt) : null,
 			});
 

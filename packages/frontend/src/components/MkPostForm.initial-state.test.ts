@@ -14,7 +14,7 @@ import type * as Misskey from 'cherrypick-js';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/MkPostForm.vue'), 'utf8').match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
 const ast = ts.createSourceFile('MkPostForm.ts', source, ts.ScriptTarget.Latest, true);
-const initials = ast.statements.filter(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => ['poll', 'event', 'reactionAcceptance'].includes(declaration.name.getText(ast)))).map(node => node.getText(ast)).join('\n');
+const initials = ast.statements.filter(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => ['poll', 'reactionAcceptance'].includes(declaration.name.getText(ast)))).map(node => node.getText(ast)).join('\n');
 let restore = '';
 
 function visit(node: ts.Node) {
@@ -33,28 +33,24 @@ function initialize(props: PostFormProps) {
 	const context = { props, ref, deepClone, parseAutoRenoteOptions, store: { s: { reactionAcceptance: 'likeOnly' } }, ...values, draftKey: ref('note'), draftStamp: null, miLocalStorage: { getItem: () => JSON.stringify({ note: draft }) }, normalizeDeliveryTargets: () => [], output: undefined };
 	expect(initials).not.toBe('');
 	expect(restore).not.toBe('');
-	const compiled = ts.transpileModule(initials + '\n' + restore + '\noutput = { poll, event, reactionAcceptance, text, files };', { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+	const compiled = ts.transpileModule(initials + '\n' + restore + '\noutput = { poll, reactionAcceptance, text, files };', { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 	runInNewContext(compiled, context);
 	return context.output as unknown as Record<string, { value: unknown }>;
 }
 
 describe('explicit full composer initial state', () => {
-	it('keeps incomplete poll/event inputs, explicit null reaction acceptance and draft text instead of a saved standard draft', () => {
+	it('keeps incomplete poll inputs, explicit null reaction acceptance and draft text instead of a saved standard draft', () => {
 		const props: PostFormProps = {
 			restoreDraft: false, initialText: 'UI S draft', initialFiles: [],
 			initialPoll: { choices: ['unfinished', ''], multiple: true, expiresAt: null, expiredAfter: 3600000 },
-			initialEvent: { title: 'UI S event', start: '2026-09-27T00:00:00Z', end: null, metadata: {} },
 			initialReactionAcceptance: null,
 		};
 		const result = initialize(props);
 		expect(result.text.value).toBe('UI S draft');
 		expect(result.poll.value).toEqual(props.initialPoll);
-		expect(result.event.value).toEqual(props.initialEvent);
 		expect(result.reactionAcceptance.value).toBeNull();
 		(result.poll.value as { choices: string[] }).choices[0] = 'edited in full';
-		(result.event.value as { title: string }).title = 'edited event';
 		expect(props.initialPoll!.choices[0]).toBe('unfinished');
-		expect(props.initialEvent!.title).toBe('UI S event');
 	});
 	it('keeps the profile default for omitted reaction acceptance and restores saved drafts by default', () => {
 		expect(initialize({ restoreDraft: false }).reactionAcceptance.value).toBe('likeOnly');
@@ -63,7 +59,7 @@ describe('explicit full composer initial state', () => {
 		expect(restored.files.value).toEqual([{ id: 'saved' }]);
 	});
 	it('falls back to the full form for advanced explicit inputs that the compact adopter cannot preserve', () => {
-		for (const advanced of [{ initialPoll: { choices: ['', ''], multiple: false, expiresAt: null, expiredAfter: 1234 } }, { initialEvent: null }, { initialReactionAcceptance: null }, { restoreDraft: false }]) {
+		for (const advanced of [{ initialPoll: { choices: ['', ''], multiple: false, expiresAt: null, expiredAfter: 1234 } }, { initialReactionAcceptance: null }, { restoreDraft: false }]) {
 			expect(hk3CanAdoptPostForm({ channel: null, ...advanced })).toBe(false);
 		}
 		expect(hk3CanAdoptPostForm({ channel: null })).toBe(true);

@@ -55,18 +55,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkInput v-model="rangeStartAt" small type="datetime-local"><template #label>{{ i18n.ts._search.postFrom }}</template></MkInput>
 					<MkInput v-model="rangeEndAt" small type="datetime-local"><template #label>{{ i18n.ts._search.postTo }}</template></MkInput>
 				</div>
-				<div v-show="target === 'user' || target === 'event'" class="_gaps_s">
+				<div v-show="target === 'user'" class="_gaps_s">
 					<div :class="$style.choiceField" role="group" :aria-label="i18n.ts._search.searchScope">
 						<span>{{ i18n.ts._search.searchScope }}</span>
 						<button type="button" :class="$style.choiceTrigger" :aria-label="i18n.ts._search.searchScope" :aria-expanded="choice === 'origin'" :aria-controls="choiceId" @click="openChoice('origin', $event)">{{ selectLabel(userOriginDef, userOrigin) }}<i class="ti ti-chevron-down" aria-hidden="true"/></button>
-					</div>
-					<div v-show="target === 'event'" class="_gaps_s">
-						<div :class="$style.choiceField" role="group" :aria-label="i18n.ts.sort">
-							<span>{{ i18n.ts.sort }}</span>
-							<button type="button" :class="$style.choiceTrigger" :aria-label="i18n.ts.sort" :aria-expanded="choice === 'eventSort'" :aria-controls="choiceId" @click="openChoice('eventSort', $event)">{{ selectLabel(eventSortDef, eventSort) }}<i class="ti ti-chevron-down" aria-hidden="true"/></button>
-						</div>
-						<MkInput v-model="eventStartDate" small type="date"><template #label>{{ i18n.ts._event.startDate }}</template></MkInput>
-						<MkInput v-model="eventEndDate" small type="date"><template #label>{{ i18n.ts._event.endDate }}</template></MkInput>
 					</div>
 				</div>
 			</div>
@@ -80,7 +72,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkInfo v-if="!usersSearchAvailable" warn>{{ i18n.ts.usersSearchNotAvailable }}</MkInfo>
 					<MkUserList v-else-if="userPaginator" v-show="!emptySearchResult" :key="`searchUsers:${searchKey}`" :paginator="userPaginator"/>
 				</template>
-				<MkNotesTimeline v-else-if="eventPaginator" v-show="!emptySearchResult" :key="`searchEvents:${searchKey}`" :paginator="eventPaginator" :getDate="eventSort === 'startDate' ? note => note.event?.start : undefined" :pullToRefresh="false" :withControl="false"/>
 			</div>
 		</div>
 	</div>
@@ -217,24 +208,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<template #label>{{ i18n.ts._search.searchScope }}</template>
 								</MkSelect>
 							</template>
-
-							<!-- イベント検索オプション(CherryPick独自) -->
-							<template v-else-if="target === 'event'">
-								<MkSelect v-model="userOrigin" :items="userOriginDef" small @update:modelValue="executeSearch()">
-									<template #label>{{ i18n.ts._search.searchScope }}</template>
-								</MkSelect>
-								<div :class="$style.subOption">
-									<MkSelect v-model="eventSort" :items="eventSortDef" small>
-										<template #label>{{ i18n.ts.sort }}</template>
-									</MkSelect>
-									<MkInput v-model="eventStartDate" small style="margin-top: 10px;" type="date">
-										<template #label>{{ i18n.ts._event.startDate }}</template>
-									</MkInput>
-									<MkInput v-model="eventEndDate" small style="margin-top: 10px;" type="date">
-										<template #label>{{ i18n.ts._event.endDate }}</template>
-									</MkInput>
-								</div>
-							</template>
 						</div>
 					</div>
 				</Transition>
@@ -260,14 +233,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkFoldableSection v-else-if="userPaginator">
 					<template #header>{{ i18n.ts.searchResult }}</template>
 					<MkUserList :key="`searchUsers:${searchKey}`" :paginator="userPaginator"/>
-				</MkFoldableSection>
-			</div>
-
-			<!-- イベント結果 -->
-			<div v-else-if="target === 'event'">
-				<MkFoldableSection v-if="eventPaginator">
-					<template #header>{{ i18n.ts.searchResult }}</template>
-					<MkNotesTimeline :key="`searchEvents:${searchKey}`" :paginator="eventPaginator" :getDate="eventSort === 'startDate' ? note => note.event?.start : undefined"/>
 				</MkFoldableSection>
 			</div>
 			<div v-if="isMobileSearch && hasSearchResults" :class="$style.resultsClearance" aria-hidden="true"></div>
@@ -308,7 +273,7 @@ const props = withDefaults(defineProps<{
 	userId?: string;
 	username?: string;
 	host?: string | null;
-	type?: 'note' | 'user' | 'event';
+	type?: 'note' | 'user';
 	origin?: 'combined' | 'local' | 'remote';
 	embedded?: boolean;
 	active?: boolean;
@@ -339,13 +304,13 @@ let focusGeneration = 0;
 let disposed = false;
 
 // ===== 検索対象 =====
-type SearchTarget = 'note' | 'user' | 'event';
-const target = ref<SearchTarget>(toRef(props, 'type').value);
+type SearchTarget = 'note' | 'user';
+// 旗鯖fork: 「イベント」の検索は機能ごと廃止した。/search?type=event で開いたときは、ノートの検索に落とす。
+const target = ref<SearchTarget>(toRef(props, 'type').value === 'user' ? 'user' : 'note');
 
 const targetItems: { value: SearchTarget; label: string; icon: string }[] = [
 	{ value: 'note', label: i18n.ts.notes, icon: 'ti ti-pencil' },
 	{ value: 'user', label: i18n.ts.users, icon: 'ti ti-users' },
-	{ value: 'event', label: i18n.ts.events, icon: 'ti ti-calendar' },
 ];
 
 const targetLabel = computed(() => targetItems.find(t => t.value === target.value)?.label ?? '');
@@ -373,7 +338,6 @@ const queryPlaceholder = computed(() => {
 	switch (target.value) {
 		case 'note': return i18n.ts._search.notePlaceholder;
 		case 'user': return i18n.ts._search.userPlaceholder;
-		case 'event': return i18n.ts._search.eventPlaceholder;
 		default: return i18n.ts.search;
 	}
 });
@@ -481,23 +445,13 @@ const userOriginDef = computed<MkSelectItem[]>(() => [
 ]);
 const userOrigin = ref(toRef(props, 'origin').value);
 
-// ===== イベント検索 ===== //
-const eventSortDef = computed<MkSelectItem[]>(() => [
-	{ label: i18n.ts._event.startDate, value: 'startDate' },
-	{ label: i18n.ts.reverseChronological, value: 'createdAt' },
-]);
-const eventSort = ref<'startDate' | 'createdAt'>('startDate');
-const eventStartDate = ref<string | null>(null);
-const eventEndDate = ref<string | null>(null);
-
 // ===== Paginator ===== //
 const searchKey = ref(0);
 const notePaginator = shallowRef<Paginator<'notes/search'> | null>(null);
 const userPaginator = shallowRef<Paginator<'users/search'> | null>(null);
-const eventPaginator = shallowRef<Paginator<'notes/events/search'> | null>(null);
 
 // Embedded mode shares the controller and result components with /search.
-type ChoiceKind = 'target' | 'noteScope' | 'origin' | 'eventSort';
+type ChoiceKind = 'target' | 'noteScope' | 'origin';
 const choice = ref<ChoiceKind | null>(null);
 const choiceId = useId();
 const conditionsId = useId();
@@ -512,7 +466,7 @@ let paneScrollTop = 0;
 let lastEmbeddedHeight: number | null = null;
 const embeddedMaxHeight = computed(() => Number.isFinite(props.maxHeight) ? Math.max(0, props.maxHeight) : 386);
 const embeddedActive = computed(() => props.embedded && props.active && pageActive.value && !disposed);
-const currentPaginator = computed(() => target.value === 'note' ? notePaginator.value : target.value === 'user' ? userPaginator.value : eventPaginator.value);
+const currentPaginator = computed(() => target.value === 'note' ? notePaginator.value : userPaginator.value);
 const emptySearchResult = computed(() => {
 	const paginator = currentPaginator.value;
 	return paginator != null && !paginator.fetching.value && !paginator.error.value && paginator.items.value.length === 0;
@@ -527,13 +481,12 @@ function selectLabel(items: MkSelectItem[], value: string) {
 	return flatChoices(items).find(item => item.value === value)?.label ?? '';
 }
 
-const choiceTitle = computed(() => choice.value === 'target' ? i18n.ts._search.searchTarget : choice.value === 'eventSort' ? i18n.ts.sort : i18n.ts._search.searchScope);
+const choiceTitle = computed(() => choice.value === 'target' ? i18n.ts._search.searchTarget : i18n.ts._search.searchScope);
 const choiceItems = computed(() => {
 	switch (choice.value) {
 		case 'target': return targetItems;
 		case 'noteScope': return flatChoices(noteScopeDef.value);
 		case 'origin': return flatChoices(userOriginDef.value);
-		case 'eventSort': return flatChoices(eventSortDef.value);
 		default: return [];
 	}
 });
@@ -542,7 +495,6 @@ const choiceValue = computed(() => {
 		case 'target': return target.value;
 		case 'noteScope': return noteScope.value;
 		case 'origin': return userOrigin.value;
-		case 'eventSort': return eventSort.value;
 		default: return null;
 	}
 });
@@ -590,7 +542,6 @@ function applyChoice(value: string | number | null) {
 	if (kind === 'target') target.value = value as SearchTarget;
 	else if (kind === 'noteScope') noteScope.value = value as typeof noteScope.value;
 	else if (kind === 'origin') userOrigin.value = value as typeof userOrigin.value;
-	else if (kind === 'eventSort') eventSort.value = value as typeof eventSort.value;
 	closeChoice();
 	if (kind === 'origin' && changed) void executeSearch();
 }
@@ -647,7 +598,7 @@ const inWindow = inject<boolean>('inWindow', false);
 const contained = inject(DI.pageControlsContained, computed(() => false));
 const compactWidth = ref(window.innerWidth <= 600);
 const isMobileSearch = computed(() => !props.embedded && !inWindow && !contained.value && (deviceKind === 'smartphone' || compactWidth.value));
-const hasSearchResults = computed(() => Boolean(target.value === 'note' ? notePaginator.value : target.value === 'user' ? userPaginator.value : eventPaginator.value));
+const hasSearchResults = computed(() => Boolean(target.value === 'note' ? notePaginator.value : userPaginator.value));
 const searchOpen = ref(true);
 const searchDocked = ref(false);
 const pageActive = ref(true);
@@ -827,7 +778,7 @@ const fixHostIfLocal = (hostStr: string | null | undefined) => {
 async function executeSearch() {
 	if (disposed || !pageActive.value || (props.embedded && !props.active)) return;
 	const query = searchQuery.value.toString().trim();
-	if (!query && target.value !== 'event') return;
+	if (!query) return;
 	const generation = ++searchGeneration;
 	const current = () => !disposed && pageActive.value && (!props.embedded || props.active) && generation === searchGeneration;
 
@@ -903,18 +854,6 @@ async function executeSearch() {
 				origin: instance.federation === 'none' ? 'local' : userOrigin.value,
 			},
 		}));
-	} else if (target.value === 'event') {
-		eventPaginator.value = markRaw(new Paginator('notes/events/search', {
-			limit: 10,
-			offsetMode: true,
-			params: {
-				query: query || undefined,
-				sortBy: eventSort.value,
-				sinceDate: eventStartDate.value ? (new Date(eventStartDate.value)).getTime() : undefined,
-				untilDate: eventEndDate.value ? (new Date(eventEndDate.value)).getTime() + 1000 * 3600 * 24 : undefined,
-				origin: userOrigin.value,
-			},
-		}));
 	}
 
 	searchKey.value++;
@@ -926,7 +865,6 @@ watch(target, () => {
 	searchGeneration++;
 	notePaginator.value = null;
 	userPaginator.value = null;
-	eventPaginator.value = null;
 	searchOpen.value = true;
 });
 

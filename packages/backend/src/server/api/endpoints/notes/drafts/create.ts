@@ -85,12 +85,6 @@ export const meta = {
 			id: '04da457d-b083-4055-9082-955525eda5a5',
 		},
 
-		cannotCreateAlreadyExpiredEvent: {
-			message: 'Event is already expired.',
-			code: 'CANNOT_CREATE_ALREADY_EXPIRED_EVENT',
-			id: 'a80c5545-5126-421e-969b-35c3eb2c3646',
-		},
-
 		noSuchChannel: {
 			message: 'No such channel.',
 			code: 'NO_SUCH_CHANNEL',
@@ -212,18 +206,9 @@ export const paramDef = {
 			},
 			required: ['choices'],
 		},
-		event: {
-			type: 'object',
-			nullable: true,
-			properties: {
-				title: { type: 'string', minLength: 1, maxLength: 128, nullable: false },
-				start: { type: 'integer', nullable: false },
-				end: { type: 'integer', nullable: true },
-				metadata: { type: 'object' },
-			},
-		},
 		scheduledAt: { type: 'integer', nullable: true },
 		isActuallyScheduled: { type: 'boolean', default: false },
+		// 旗鯖fork: CherryPick のノートのイベントは廃止した（event は無い）
 		scheduledDelete: {
 			type: 'object',
 			nullable: true,
@@ -277,11 +262,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				channelId: ps.channelId ?? null,
 				scheduledAt: ps.scheduledAt ? new Date(ps.scheduledAt) : null,
 				isActuallyScheduled: ps.isActuallyScheduled,
-				hasEvent: ps.event != null,
-				eventStart: ps.event?.start ? new Date(ps.event.start) : null,
-				eventEnd: ps.event?.end ? new Date(ps.event.end) : null,
-				eventTitle: ps.event?.title ? ps.event.title! : null,
-				eventMetadata: ps.event?.metadata ? ps.event.metadata : null,
 				deleteAt: ps.scheduledDelete?.deleteAt ? new Date(ps.scheduledDelete.deleteAt) : ps.scheduledDelete?.deleteAfter ? new Date(Date.now() + ps.scheduledDelete.deleteAfter) : null,
 				deliveryTargets: ps.deliveryTargets ?? null,
 			}).catch((err) => {

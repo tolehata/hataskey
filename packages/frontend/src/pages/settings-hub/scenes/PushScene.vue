@@ -44,7 +44,7 @@ import { useSampleValue } from './use-sample-value.js';
 import { i18n } from '@/i18n.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
 
-// 名前はメールの見出しやロールの設定と同じ（返信・フォロー申請・グループへの招待）
+// 名前はメールの見出しやロールの設定と同じ（返信・フォロー申請）
 const types = i18n.ts._hata._emailDigest._types;
 // 見本の件数。オンにした種類だけが、まとめのメールの見本に並ぶ
 const MAILS = [
@@ -53,7 +53,6 @@ const MAILS = [
 	{ key: 'mailQuote', label: types.quote, count: 1 },
 	{ key: 'mailFollow', label: types.follow, count: 3 },
 	{ key: 'mailFollowReq', label: types.receiveFollowRequest, count: 1 },
-	{ key: 'mailGroup', label: types.groupInvited, count: 1 },
 ];
 const AVATARS = ['readingBook', 'wateringFlower'] as const;
 

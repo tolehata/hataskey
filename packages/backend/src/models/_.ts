@@ -37,7 +37,6 @@ import { MiClipNote } from '@/models/ClipNote.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
-import { MiEvent } from '@/models/Event.js';
 import { MiFlash } from '@/models/Flash.js';
 import { MiFlashLike } from '@/models/FlashLike.js';
 import { MiFollowing } from '@/models/Following.js';
@@ -80,9 +79,6 @@ import { MiSystemAccount } from '@/models/SystemAccount.js';
 import { MiSystemWebhook } from '@/models/SystemWebhook.js';
 import { MiUsedUsername } from '@/models/UsedUsername.js';
 import { MiUser } from '@/models/User.js';
-import { MiUserGroup } from '@/models/UserGroup.js';
-import { MiUserGroupInvitation } from '@/models/UserGroupInvitation.js';
-import { MiUserGroupJoining } from '@/models/UserGroupJoining.js';
 import { MiUserIp } from '@/models/UserIp.js';
 import { MiUserKeypair } from '@/models/UserKeypair.js';
 import { MiUserList } from '@/models/UserList.js';
@@ -189,7 +185,6 @@ export {
 	MiDriveFile,
 	MiDriveFolder,
 	MiEmoji,
-	MiEvent,
 	MiFollowing,
 	MiFollowRequest,
 	MiGalleryLike,
@@ -221,9 +216,6 @@ export {
 	MiSystemAccount,
 	MiUsedUsername,
 	MiUser,
-	MiUserGroup,
-	MiUserGroupInvitation,
-	MiUserGroupJoining,
 	MiUserIp,
 	MiUserKeypair,
 	MiUserList,
@@ -314,7 +306,6 @@ export type ClipFavoritesRepository = Repository<MiClipFavorite> & MiRepository<
 export type DriveFilesRepository = Repository<MiDriveFile> & MiRepository<MiDriveFile>;
 export type DriveFoldersRepository = Repository<MiDriveFolder> & MiRepository<MiDriveFolder>;
 export type EmojisRepository = Repository<MiEmoji> & MiRepository<MiEmoji>;
-export type EventsRepository = Repository<MiEvent> & MiRepository<MiEvent>;
 export type FollowingsRepository = Repository<MiFollowing> & MiRepository<MiFollowing>;
 export type FollowRequestsRepository = Repository<MiFollowRequest> & MiRepository<MiFollowRequest>;
 export type GalleryLikesRepository = Repository<MiGalleryLike> & MiRepository<MiGalleryLike>;
@@ -346,9 +337,6 @@ export type SwSubscriptionsRepository = Repository<MiSwSubscription> & MiReposit
 export type SystemAccountsRepository = Repository<MiSystemAccount> & MiRepository<MiSystemAccount>;
 export type UsedUsernamesRepository = Repository<MiUsedUsername> & MiRepository<MiUsedUsername>;
 export type UsersRepository = Repository<MiUser> & MiRepository<MiUser>;
-export type UserGroupsRepository = Repository<MiUserGroup> & MiRepository<MiUserGroup>;
-export type UserGroupInvitationsRepository = Repository<MiUserGroupInvitation> & MiRepository<MiUserGroupInvitation>;
-export type UserGroupJoiningsRepository = Repository<MiUserGroupJoining> & MiRepository<MiUserGroupJoining>;
 export type UserIpsRepository = Repository<MiUserIp> & MiRepository<MiUserIp>;
 export type UserKeypairsRepository = Repository<MiUserKeypair> & MiRepository<MiUserKeypair>;
 export type UserListsRepository = Repository<MiUserList> & MiRepository<MiUserList>;

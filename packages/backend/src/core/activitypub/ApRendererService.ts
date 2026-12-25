@@ -26,7 +26,7 @@ import { MfmService, type Appender } from '@/core/MfmService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import type { MiUserKeypair } from '@/models/UserKeypair.js';
-import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, EventsRepository, MiMeta } from '@/models/_.js';
+import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, MiMeta } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
@@ -60,9 +60,6 @@ export class ApRendererService {
 
 		@Inject(DI.pollsRepository)
 		private pollsRepository: PollsRepository,
-
-		@Inject(DI.eventsRepository)
-		private eventsRepository: EventsRepository,
 
 		private customEmojiService: CustomEmojiService,
 		private userEntityService: UserEntityService,
@@ -502,17 +499,7 @@ export class ApRendererService {
 			})),
 		} as const : {};
 
-		let asEvent = {};
-		if (note.hasEvent) {
-			const event = await this.eventsRepository.findOneBy({ noteId: note.id });
-			asEvent = event ? {
-				name: event.title,
-				startTime: event.start,
-				endTime: event.end,
-				...event.metadata,
-			} as const : {};
-		}
-
+		// 旗鯖fork: CherryPick のノートのイベントは廃止したので、題名と日時（name・startTime・endTime）は書き出さない
 		let asDeleteAt = {};
 		if (note.deleteAt) {
 			const n = await this.notesRepository.findOneBy({ id: note.id });
@@ -526,7 +513,6 @@ export class ApRendererService {
 			type: 'Note',
 			attributedTo,
 			summary: summary ?? undefined,
-			...asEvent,
 			content: content ?? undefined,
 			...(noMisskeyContent && !note.aiUsage?.text ? {} : {
 				_misskey_content: text,

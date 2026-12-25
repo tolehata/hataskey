@@ -16,7 +16,7 @@ function note(id: string, overrides: Partial<MiNote> = {}): MiNote {
 		visibility: 'public', localOnly: true, channelId: null, channel: null,
 		renoteId: null, renote: null, renoteUserId: null, replyId: null, reply: null, replyUserId: null,
 		fileIds: [], emojis: [], tags: [], mentions: [], visibleUserIds: [],
-		hasPoll: false, hasEvent: false, reactions: {}, reactionAndUserPairCache: [],
+		hasPoll: false, reactions: {}, reactionAndUserPairCache: [],
 		renoteCount: 0, repliesCount: 0, clippedCount: 0,
 		...overrides,
 	} as MiNote;

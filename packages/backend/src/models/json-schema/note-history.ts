@@ -59,28 +59,6 @@ export const packedNoteHistorySchema = {
 				},
 			},
 		},
-		event: {
-			type: 'object',
-			optional: true, nullable: true,
-			properties: {
-				title: {
-					type: 'string',
-				},
-				start: {
-					type: 'string',
-					format: 'date-time',
-				},
-				end: {
-					type: 'string',
-					format: 'date-time',
-					nullable: true,
-				},
-				metadata: {
-					type: 'object',
-					additionalProperties: true,
-				},
-			},
-		},
 		fileIds: {
 			type: 'array',
 			optional: true, nullable: false,

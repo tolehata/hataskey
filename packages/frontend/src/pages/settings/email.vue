@@ -59,11 +59,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 								{{ i18n.ts._hata._emailDigest._types.receiveFollowRequest }}
 								<template v-if="!isAllowed('receiveFollowRequest')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
 							</MkSwitch>
-							<!-- 旗鯖fork: 通知のメールのため（ロールで使えない種類は押せなくし、保存の値は変えない。名前はメールの見出しと同じにする） -->
-							<MkSwitch v-model="emailNotificationShown.groupInvited.value" :disabled="!isAllowed('groupInvited')">
-								{{ i18n.ts._hata._emailDigest._types.groupInvited }}
-								<template v-if="!isAllowed('groupInvited')" #caption>{{ i18n.ts._hata._emailDigest.lockedByRole }}</template>
-							</MkSwitch>
 
 							<!-- 旗鯖fork: 通知のメールのため -->
 							<MkInfo>{{ i18n.ts._hata._emailDigest.schedule }}</MkInfo>
@@ -119,7 +114,6 @@ const emailNotification_reply = ref($i.emailNotificationTypes.includes('reply'))
 const emailNotification_quote = ref($i.emailNotificationTypes.includes('quote'));
 const emailNotification_follow = ref($i.emailNotificationTypes.includes('follow'));
 const emailNotification_receiveFollowRequest = ref($i.emailNotificationTypes.includes('receiveFollowRequest'));
-const emailNotification_groupInvited = ref($i.emailNotificationTypes.includes('groupInvited'));
 
 // 旗鯖fork: 通知のメールのため。ロールで使えない種類は、画面ではオフに見せる（ref は変えない）
 const isAllowed = (type: EmailNotificationType) => isEmailNotificationAllowed($i.policies, type);
@@ -129,7 +123,6 @@ const emailNotificationShown = {
 	quote: shownRef(emailNotification_quote, 'quote'),
 	follow: shownRef(emailNotification_follow, 'follow'),
 	receiveFollowRequest: shownRef(emailNotification_receiveFollowRequest, 'receiveFollowRequest'),
-	groupInvited: shownRef(emailNotification_groupInvited, 'groupInvited'),
 };
 
 function shownRef(source: Ref<boolean>, type: EmailNotificationType) {
@@ -147,12 +140,11 @@ const saveNotificationSettings = () => {
 			...[emailNotification_quote.value ? 'quote' : null],
 			...[emailNotification_follow.value ? 'follow' : null],
 			...[emailNotification_receiveFollowRequest.value ? 'receiveFollowRequest' : null],
-			...[emailNotification_groupInvited.value ? 'groupInvited' : null],
 		].filter(x => x != null),
 	});
 };
 
-watch([emailNotification_mention, emailNotification_reply, emailNotification_quote, emailNotification_follow, emailNotification_receiveFollowRequest, emailNotification_groupInvited], () => {
+watch([emailNotification_mention, emailNotification_reply, emailNotification_quote, emailNotification_follow, emailNotification_receiveFollowRequest], () => {
 	saveNotificationSettings();
 });
 

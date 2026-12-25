@@ -58,7 +58,6 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 		</div>
 	</div>
 
-	<MkEventEditor v-if="event" v-model="event" @destroyed="event = null"/>
 	<XPostFormAttaches v-model="draftFiles" @detach="removeDraftFile" @changeSensitive="updateDraftFileSensitive" @changeName="updateDraftFileName"/>
 
 	<div :class="$style.previewWrap" :data-open="previewVisible ? 'true' : undefined" :data-reduced-motion="reducedMotion ? 'true' : undefined" :inert="!previewVisible" :aria-hidden="!previewVisible">
@@ -180,7 +179,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { AtSign, CalendarPlus, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, Smile, Heart, Tv, X, ArrowUp } from '@lucide/vue';
+import { AtSign, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, Smile, Heart, Tv, X, ArrowUp } from '@lucide/vue';
 import type * as Misskey from 'cherrypick-js';
 import type { Component } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
@@ -188,7 +187,6 @@ import MkAiUsageButton from '@/components/MkAiUsageButton.vue';
 import MkNotePreview from '@/components/MkNotePreview.vue';
 import { activeAiUsage, sourceAiFiles, sourceAiText } from '@/components/ai-usage.js';
 import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
-import MkEventEditor from '@/components/MkEventEditor.vue';
 import * as os from '@/os.js';
 import { $i, incNotesCount, notesCount } from '@/i.js';
 import { focusEditable } from '@/utility/focus-editable.js';
@@ -313,7 +311,6 @@ const pollChoices = ref(['', '']);
 const pollMultiple = ref(false);
 const pollExpiresAt = ref<number | null>(null);
 const pollExpiredAfterUnit = ref<'original' | 'infinite' | 'hour' | 'day' | 'week'>('infinite');
-const event = ref<any | null>(null);
 const reactionAcceptance = ref<Misskey.entities.Note['reactionAcceptance']>(null);
 const visibility = ref<Visibility>((prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility) as Visibility);
 const localOnly = ref<boolean>(prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly);
@@ -360,7 +357,6 @@ const composerDraft = useHataFormDraft({
 		pollMultiple: pollMultiple.value,
 		pollExpiresAt: pollExpiresAt.value,
 		pollExpiredAfterUnit: pollExpiredAfterUnit.value,
-		event: event.value,
 		reactionAcceptance: reactionAcceptance.value,
 		visibility: visibility.value,
 		localOnly: localOnly.value,
@@ -381,7 +377,6 @@ const composerDraft = useHataFormDraft({
 		pollMultiple.value = data.pollMultiple;
 		pollExpiresAt.value = data.pollExpiresAt;
 		pollExpiredAfterUnit.value = data.pollExpiredAfterUnit;
-		event.value = data.event;
 		reactionAcceptance.value = data.reactionAcceptance;
 		visibility.value = data.visibility;
 		localOnly.value = data.localOnly;
@@ -493,7 +488,7 @@ const effectiveLocalOnly = computed(() => composerChannel.value ? true : localOn
 const maxLength = computed(() => instance.maxNoteTextLength ?? 3000);
 const characterCount = computed(() => Array.from(draftText.value).length);
 const overLimit = computed(() => characterCount.value > maxLength.value);
-const hasValidContent = computed(() => !overLimit.value && (draftText.value.trim().length > 0 || draftFiles.value.length > 0 || pollEnabled.value || event.value != null));
+const hasValidContent = computed(() => !overLimit.value && (draftText.value.trim().length > 0 || draftFiles.value.length > 0 || pollEnabled.value));
 const canSubmit = computed(() => props.threadReply?.visibility !== 'specified' && !confirmationActive.value && !submitting.value && pendingAttachments.value === 0 && hasValidContent.value);
 const placeholder = computed(() => {
 	if (context.value?.kind === 'reply' && context.value.note) return i18n.tsx._hata._hataskeyUi3.replyTo({ name: context.value.note.user.name || context.value.note.user.username });
@@ -522,11 +517,11 @@ const currentVisibility = computed(() => composerChannel.value
 	: visibilityOptions.find(v => v.value === visibility.value) ?? visibilityOptions[0]);
 
 const TOOL_ICONS: Record<ToolId, Component> = {
-	poll: ChartBar, mention: AtSign, hashtag: Hash, event: CalendarPlus, mfm: Code, reactionAcceptance: Heart, full: Maximize2,
+	poll: ChartBar, mention: AtSign, hashtag: Hash, mfm: Code, reactionAcceptance: Heart, full: Maximize2,
 };
 // 投稿機能メニュー用(本体の popupMenu は Tabler アイコン名で描く)。
 const TOOL_MENU_ICONS: Record<ToolId, string> = {
-	poll: 'ti ti-chart-bar', mention: 'ti ti-at', hashtag: 'ti ti-hash', event: 'ti ti-calendar-plus', mfm: 'ti ti-code', reactionAcceptance: 'ti ti-heart', full: 'ti ti-arrows-maximize',
+	poll: 'ti ti-chart-bar', mention: 'ti ti-at', hashtag: 'ti ti-hash', mfm: 'ti ti-code', reactionAcceptance: 'ti ti-heart', full: 'ti ti-arrows-maximize',
 };
 const tools = computed(() => HK3_COMPOSER_TOOL_IDS.filter(id => !editingNote.value || (id !== 'poll' && id !== 'full')).map(id => ({ id, label: hk3ComposerToolLabel(id), icon: TOOL_ICONS[id], active: isToolActive(id) })));
 
@@ -568,7 +563,6 @@ async function setShortcut(index: number, id: ToolId) {
 
 function isToolActive(id: ToolId): boolean {
 	if (id === 'poll') return pollEnabled.value;
-	if (id === 'event') return event.value != null;
 	if (id === 'reactionAcceptance') return reactionAcceptance.value != null;
 	return false;
 }
@@ -586,9 +580,6 @@ function runTool(id: ToolId, ev: MouseEvent) {
 		case 'hashtag':
 			draftText.value += draftText.value && !draftText.value.endsWith(' ') ? ' #' : '#';
 			void nextTick(() => inputEl.value?.focus());
-			break;
-		case 'event':
-			event.value = event.value == null ? { title: '', start: Date.now(), end: null, metadata: {} } : null;
 			break;
 		case 'mfm':
 			if (inputEl.value) mfmFunctionPicker(anchor, inputEl.value, draftText);
@@ -840,7 +831,7 @@ async function selectReactionAcceptance() {
 let fullComposerDraftRevision = 0;
 watch([
 	draftText, draftFiles, aiUsage, cwEnabled, cwText, pollEnabled, pollChoices,
-	pollMultiple, pollExpiresAt, pollExpiredAfterUnit, event, reactionAcceptance,
+	pollMultiple, pollExpiresAt, pollExpiredAfterUnit, reactionAcceptance,
 	visibility, localOnly, visibleUsers, context, editingNote, autoRenote,
 ], () => { fullComposerDraftRevision++; }, { deep: true, flush: 'sync' });
 
@@ -861,7 +852,6 @@ function openFullComposer() {
 		restoreDraft: false,
 		initialText: draftText.value,
 		initialPoll: currentPoll(),
-		initialEvent: event.value,
 		initialAutoRenote: autoRenote.value,
 		initialReactionAcceptance: reactionAcceptance.value,
 		initialCw: cwEnabled.value ? cwText.value : undefined,
@@ -890,7 +880,6 @@ function clearComposer() {
 	pollMultiple.value = false;
 	pollExpiresAt.value = null;
 	pollExpiredAfterUnit.value = 'infinite';
-	event.value = null;
 	reactionAcceptance.value = null;
 	context.value = null;
 	lastContext.value = null;
@@ -938,15 +927,6 @@ function restoreFromNote(init: Misskey.entities.Note, channel: Channel | null, u
 		const originalExpiry = init.poll.expiresAt ? new Date(init.poll.expiresAt).getTime() : null;
 		pollExpiresAt.value = originalExpiry != null && originalExpiry > Date.now() ? originalExpiry : null;
 		pollExpiredAfterUnit.value = pollExpiresAt.value == null ? 'infinite' : 'original';
-	}
-	const initEvent = (init as Misskey.entities.Note & { event?: { title: string; start: string | number; end: string | number | null; metadata: unknown } | null }).event;
-	if (initEvent) {
-		event.value = {
-			title: initEvent.title,
-			start: typeof initEvent.start === 'string' ? new Date(initEvent.start).getTime() : initEvent.start,
-			end: typeof initEvent.end === 'string' ? new Date(initEvent.end).getTime() : initEvent.end,
-			metadata: initEvent.metadata,
-		};
 	}
 	reactionAcceptance.value = init.reactionAcceptance;
 	visibleUsers.value = [];
@@ -1087,7 +1067,6 @@ async function submitDraft() {
 		replyId: submittedContext?.kind === 'reply' ? submittedContext.note?.id : undefined,
 		renoteId: submittedContext?.kind === 'quote' ? submittedContext.note?.id : undefined,
 		poll: currentPoll(choices) ?? undefined,
-		event: event.value,
 		reactionAcceptance: reactionAcceptance.value,
 	});
 	const submittedDraftIsCurrent = () => !unmounted && submittedGeneration === draftGeneration && submittedRevision === fullComposerDraftRevision;
@@ -1139,7 +1118,6 @@ async function submitDraft() {
 				cw: postData.cw ?? null,
 				fileIds: fileIds.length > 0 || editing.files?.length ? fileIds : undefined,
 				poll: originalPoll,
-				event: postData.event ?? null,
 				disableRightClick: editing.disableRightClick ?? false,
 			} as any);
 			postContext?.activity?.('edited', editing);

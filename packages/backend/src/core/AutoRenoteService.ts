@@ -413,7 +413,7 @@ export class AutoRenoteService {
 				await this.noteCreateService.fetchAndCreate(user, {
 					autoRenoteAttemptId: attempt.id, createdAt: now, renoteId: note.id, visibility: 'public', localOnly: note.localOnly,
 					replyId: null, fileIds: [], text: null, cw: null, visibleUserIds: [], channelId: null,
-					reactionAcceptance: null, disableRightClick: false, poll: null, event: null,
+					reactionAcceptance: null, disableRightClick: false, poll: null,
 				});
 			} catch {
 				// No retry: a durable posted receipt is authoritative even if later side effects failed.

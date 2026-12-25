@@ -214,7 +214,7 @@ describe('standard flower notifications', () => {
 		const profile = { notificationRecieveConfig: {} as Record<string, { type: string }> };
 		const redis = { xadd: vi.fn().mockResolvedValue('1000-0'), get: vi.fn().mockResolvedValue(null), incr: vi.fn().mockResolvedValue(1) };
 		const cache = { userProfileCache: { fetch: async () => ({ ...profile, mutedInstances: [] }) }, userMutingsCache: { fetch: async () => new Set() } };
-		const entity = new NotificationEntityService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, cache as never);
+		const entity = new NotificationEntityService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never, cache as never);
 		const stream = { publishMainStream: vi.fn() };
 		const service = new NotificationService(
 			{ perUserNotificationsMaxCount: 50 } as never, redis as never, {} as never, {} as never, {} as never, entity,

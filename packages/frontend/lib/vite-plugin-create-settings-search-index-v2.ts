@@ -869,7 +869,7 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	add('preference', keys('notificationExcludeBots'), 'runtime',
 		'通知画面のフィルターメニューが更新するBOT除外状態', ['src/pages/notifications.vue']);
 	add('preference', keys('showEventButtonInPostForm'), 'runtime',
-		'投稿面が参照する表示状態', ['src/components/MkPostForm.vue']);
+		'投稿フォームのイベントボタンの以前の表示状態。ボタンは無く、保存済みの設定と同期の互換のため定義だけを残す', ['src/preferences/def.ts']);
 	add('preference', keys('simpleUi.utageBadgeTipShown'), 'runtime',
 		'ユーザーページの宴バッジtip dismiss状態', ['src/pages/user/home.vue']);
 	add('preference', keys('nicknameMap'), 'runtime',
@@ -966,6 +966,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'UI C の左メニューに表示した機能ごとに、案内の開始日時を端末に記録する', ['src/ui/chat/use-sidebar-highlight.ts']);
 	add('local', ['hataPostLongPressTipSeen'], 'runtime',
 		'投稿ボタンの長押しの案内（吹き出し）を見たかを保持する端末ローカルの表示状態', ['src/utility/hata-post-submit.ts']);
+	// 旗鯖fork: 起動時に先に送るタイムラインの要求
+	add('local', ['bootTimelineRequest'], 'cache',
+		'次の起動で先に送るタイムラインの要求の形（ノートは入れない）', ['src/utility/timeline-first-page.ts']);
 	add('local', ['hataUpdateCelebrate'], 'internal',
 		'新しい版の適用（キャッシュを消して再読み込み）のあとに更新のお祝いを出すための端末ローカルの目印で、設定項目ではない', ['src/utility/hata-apply-update.ts']);
 	add('local', ['hataRightWidgetsCollapsed'], 'runtime',

@@ -46,7 +46,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				[$style.t_follow]: notification.type === 'follow',
 				[$style.t_followRequestAccepted]: notification.type === 'followRequestAccepted',
 				[$style.t_receiveFollowRequest]: notification.type === 'receiveFollowRequest',
-				[$style.t_groupInvited]: notification.type === 'groupInvited',
 				[$style.t_renote]: notification.type === 'renote',
 				[$style.t_reply]: notification.type === 'reply',
 				[$style.t_mention]: notification.type === 'mention',
@@ -66,7 +65,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i v-if="notification.type === 'follow'" class="ti ti-plus"></i>
 			<i v-else-if="notification.type === 'receiveFollowRequest'" class="ti ti-clock"></i>
 			<i v-else-if="notification.type === 'followRequestAccepted'" class="ti ti-check"></i>
-			<i v-else-if="notification.type === 'groupInvited'" class="ti ti-users-group"></i>
 			<i v-else-if="notification.type === 'renote'" class="ti ti-repeat"></i>
 			<i v-else-if="notification.type === 'reply'" class="ti ti-arrow-back-up"></i>
 			<i v-else-if="notification.type === 'mention'" class="ti ti-at"></i>
@@ -110,7 +108,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkA v-else-if="notification.type === 'follow' || notification.type === 'mention' || notification.type === 'reply' || notification.type === 'renote' || notification.type === 'quote' || notification.type === 'reaction' || notification.type === 'receiveFollowRequest' || notification.type === 'followRequestAccepted'" v-user-preview="notification.user.id" :class="$style.headerName" :to="userPage(notification.user)"><MkUserName :nowrap="!toast" :user="notification.user"/></MkA>
 			<button v-else-if="notification.type === 'hatady' && notification.user" type="button" :class="$style.hatadyUser" @click="void hatadyActions.openProfile(notification.user.id)"><MkUserName :nowrap="!toast" :user="notification.user"/></button>
 			<span v-else-if="notification.type === 'hatady'" :class="$style.headerText"><HataAppWordmark app="hatady" inheritColor/></span>
-			<I18n v-else-if="notification.type === 'groupInvited'" :class="$style.headerText" :src="i18n.ts._notification.youWereInvitedToGroup" textTag="span"><template #userName><MkUserName :nowrap="!toast" :user="notification.user"/></template></I18n>
 			<span v-else-if="notification.type === 'reaction:grouped' && notification.note.reactionAcceptance === 'likeOnly'" :class="$style.headerText"><MkNotificationText :text="i18n.tsx._notification.likedBySomeUsers({ n: getActualReactedUsersCount(notification) })" :wrap="toast"/></span>
 			<span v-else-if="notification.type === 'reaction:grouped'" :class="$style.headerText"><MkNotificationText :text="i18n.tsx._notification.reactedBySomeUsers({ n: getActualReactedUsersCount(notification) })" :wrap="toast"/></span>
 			<!-- 旗鯖fork: 同じユーザーが複数ノートにリアクションしたグループ -->
@@ -210,13 +207,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="full && !followRequestDone" :class="$style.followRequestCommands">
 					<MkButton :class="$style.followRequestCommandButton" rounded primary @click="acceptFollowRequest()"><i class="ti ti-check"/> <MkNotificationText :text="i18n.ts.accept" :wrap="toast"/></MkButton>
 					<MkButton :class="$style.followRequestCommandButton" rounded danger @click="rejectFollowRequest()"><i class="ti ti-x"/> <MkNotificationText :text="i18n.ts.reject" :wrap="toast"/></MkButton>
-				</div>
-			</template>
-			<template v-else-if="notification.type === 'groupInvited'">
-				<span style="font-weight: bold;">{{ notification.invitation.group.name }}</span>
-				<div v-if="full && !groupInviteDone" :class="$style.followRequestCommands">
-					<MkButton :class="$style.followRequestCommandButton" rounded primary @click="acceptGroupInvitation()"><i class="ti ti-check"/> <MkNotificationText :text="i18n.ts.accept" :wrap="toast"/></MkButton>
-					<MkButton :class="$style.followRequestCommandButton" rounded danger @click="rejectGroupInvitation()"><i class="ti ti-x"/> <MkNotificationText :text="i18n.ts.reject" :wrap="toast"/></MkButton>
 				</div>
 			</template>
 			<template v-else-if="notification.type === 'addedToPrivateChannel' && notification.invitationId">
@@ -436,7 +426,6 @@ const exportEntityName = {
 } as const satisfies Record<ExportCompletedNotification['exportedEntity'], string>;
 
 const followRequestDone = ref(false);
-const groupInviteDone = ref(false);
 const privateChannelInviteResult = ref<'accepted' | 'rejected' | null>(null);
 const acceptedPrivateChannelId = ref<string | null>(null);
 const japaneseCustomNotification = versatileLang.toLowerCase().startsWith('ja');
@@ -510,18 +499,6 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 	if (notification.type !== 'reaction:grouped') return 0;
 	return new Set(notification.reactions.map((reaction) => reaction.user.id)).size;
 }
-
-const acceptGroupInvitation = () => {
-	if (props.notification.type !== 'groupInvited') return;
-	groupInviteDone.value = true;
-	misskeyApi('users/groups/invitations/accept', { invitationId: props.notification.invitation.id });
-};
-
-const rejectGroupInvitation = () => {
-	if (props.notification.type !== 'groupInvited') return;
-	groupInviteDone.value = true;
-	misskeyApi('users/groups/invitations/reject', { invitationId: props.notification.invitation.id });
-};
 
 async function acceptPrivateChannelInvitation(invitationId: string) {
 	const result = await misskeyApi('channels/invitations/accept', { invitationId });
@@ -914,7 +891,7 @@ async function rejectPrivateChannelInvitation(invitationId: string) {
 	}
 }
 
-.t_follow, .t_followRequestAccepted, .t_receiveFollowRequest, .t_groupInvited {
+.t_follow, .t_followRequestAccepted, .t_receiveFollowRequest {
 	background: var(--eventFollow);
 	pointer-events: none;
 }

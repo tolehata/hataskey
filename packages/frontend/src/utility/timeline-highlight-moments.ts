@@ -47,7 +47,7 @@ function wordsOf(note: entities.Note): string[] {
 
 function pureRenote(note: entities.Note): boolean {
 	return note.renoteId != null && note.replyId == null && !(note.text?.trim()) && !(note.cw?.trim()) &&
-		(note.fileIds?.length ?? 0) === 0 && (note.files?.length ?? 0) === 0 && note.poll == null && note.event == null;
+		(note.fileIds?.length ?? 0) === 0 && (note.files?.length ?? 0) === 0 && note.poll == null;
 }
 
 function containsBurst(group: number[], entries: Entry[]): boolean {
@@ -99,7 +99,7 @@ export function buildHighlightMoments(visibleNotes: readonly entities.Note[]): H
 		if (seen.has(note.id) || note.isHidden || !Number.isFinite(time) || pureRenote(note)) continue;
 		seen.add(note.id);
 		const words = wordsOf(note);
-		entries.push({ note, time, words, substantive: words.length > 0 || (note.files?.length ?? 0) > 0 || (note.fileIds?.length ?? 0) > 0 || note.poll != null || note.event != null });
+		entries.push({ note, time, words, substantive: words.length > 0 || (note.files?.length ?? 0) > 0 || (note.fileIds?.length ?? 0) > 0 || note.poll != null });
 	}
 	entries.sort((a, b) => a.time - b.time || a.note.id.localeCompare(b.note.id));
 	const parents = entries.map((_, index) => index);

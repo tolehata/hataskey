@@ -101,12 +101,6 @@ export class NoteHistoryEntityService implements OnModuleInit {
 				multiple: history.poll.multiple,
 				expiresAt: history.poll.expiresAt ? new Date(history.poll.expiresAt).toISOString() : null,
 			} : undefined,
-			event: history.event ? {
-				title: history.event.title,
-				start: new Date(history.event.start).toISOString(),
-				end: history.event.end ? new Date(history.event.end).toISOString() : null,
-				metadata: history.event.metadata,
-			} : undefined,
 			visibility: history.visibility,
 			visibleUserIds: history.visibility === 'specified' ? history.visibleUserIds : undefined,
 			emojis: host != null ? this.customEmojiService.populateEmojis(history.emojis, host) : undefined,

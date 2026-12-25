@@ -114,12 +114,8 @@ export const navbarItemDef = reactive({
 		show: computed(() => $i != null),
 		to: '/my/lists',
 	},
-	groups: {
-		title: i18n.ts.groups,
-		icon: 'ti ti-users',
-		show: computed(() => $i != null),
-		to: '/my/groups',
-	},
+	// 旗鯖fork: groups（ユーザーグループ）はナビから消した（CherryPick のユーザーグループは機能ごと廃止した）。
+	// 保存済みの並びに 'groups' が残っていても落ちない（定義が無い項目は、描かれないか、押しても何もしない）。
 	antennas: {
 		title: i18n.ts.antennas,
 		icon: 'ti ti-antenna',

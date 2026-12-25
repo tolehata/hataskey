@@ -7,7 +7,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { EntityNotFoundError, In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { ChannelInvitationsRepository, FollowRequestsRepository, HatadyNotificationsRepository, NotesRepository, MiUser, UsersRepository, UserGroupInvitationsRepository } from '@/models/_.js';
+import type { ChannelInvitationsRepository, FollowRequestsRepository, HatadyNotificationsRepository, NotesRepository, MiUser, UsersRepository } from '@/models/_.js';
 import { MiHatadyLog } from '@/models/HatadyLog.js';
 import { MiHatadyComment } from '@/models/HatadyComment.js';
 import { MiHatadyMediaWork } from '@/models/HatadyMediaWork.js';
@@ -20,7 +20,7 @@ import type { MiGroupedNotification, MiNotification } from '@/models/Notificatio
 import type { MiNote } from '@/models/Note.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { bindThis } from '@/decorators.js';
-import { FilterUnionByProperty, groupedNotificationTypes } from '@/types.js';
+import { FilterUnionByProperty, groupedNotificationTypes, obsoleteNotificationTypes } from '@/types.js';
 import { CacheService } from '@/core/CacheService.js';
 import { PrivateChannelNoteVisibilityError } from '@/misc/private-channel-note-visibility-error.js';
 import { RoleEntityService } from './RoleEntityService.js';
@@ -28,7 +28,6 @@ import { ChatEntityService } from './ChatEntityService.js';
 import type { OnModuleInit } from '@nestjs/common';
 import type { UserEntityService } from './UserEntityService.js';
 import type { NoteEntityService } from './NoteEntityService.js';
-import type { UserGroupInvitationEntityService } from './UserGroupInvitationEntityService.js';
 
 const NOTE_REQUIRED_NOTIFICATION_TYPES = new Set([
 	'note',
@@ -49,7 +48,6 @@ export class NotificationEntityService implements OnModuleInit {
 	private noteEntityService: NoteEntityService;
 	private roleEntityService: RoleEntityService;
 	private chatEntityService: ChatEntityService;
-	private userGroupInvitationEntityService: UserGroupInvitationEntityService;
 	private hatadyService: HatadyService;
 	private hatadyMediaService: HatadyMediaService;
 
@@ -64,9 +62,6 @@ export class NotificationEntityService implements OnModuleInit {
 
 		@Inject(DI.followRequestsRepository)
 		private followRequestsRepository: FollowRequestsRepository,
-
-		@Inject(DI.userGroupInvitationsRepository)
-		private userGroupInvitationsRepository: UserGroupInvitationsRepository,
 
 		@Inject(DI.channelInvitationsRepository)
 		private channelInvitationsRepository: ChannelInvitationsRepository,
@@ -83,7 +78,6 @@ export class NotificationEntityService implements OnModuleInit {
 		this.noteEntityService = this.moduleRef.get('NoteEntityService');
 		this.roleEntityService = this.moduleRef.get('RoleEntityService');
 		this.chatEntityService = this.moduleRef.get('ChatEntityService');
-		this.userGroupInvitationEntityService = this.moduleRef.get('UserGroupInvitationEntityService');
 		this.hatadyService = this.moduleRef.get<HatadyService>('HatadyService', { strict: false });
 		this.hatadyMediaService = this.moduleRef.get<HatadyMediaService>('HatadyMediaService', { strict: false });
 	}
@@ -192,6 +186,8 @@ export class NotificationEntityService implements OnModuleInit {
 		},
 	): Promise<Packed<'Notification'> | null> {
 		const notification = src;
+		// 旗鯖fork: 廃止した種類（グループへの招待など）が Redis に残っていても、一覧や通知のメールを落とさず飛ばす
+		if ((obsoleteNotificationTypes as readonly string[]).includes(notification.type)) return null;
 		if (notification.type === 'hatady') {
 			if (options.checkValidNotifier !== false && !(await this.#isValidNotifier(notification, meId))) return null;
 			return this.packHatady(notification, meId);
@@ -343,13 +339,6 @@ export class NotificationEntityService implements OnModuleInit {
 			return null;
 		}
 
-		// 旗鯖fork: 承諾・拒否・グループの削除で招待が消えていると pack が投げ、その人の通知の一覧や通知のメールが毎回失敗するので、消えた招待の通知は出さない
-		const needsGroupInvitation = notification.type === 'groupInvited';
-		const groupInvitation = needsGroupInvitation ? await this.userGroupInvitationEntityService.pack(notification.userGroupInvitationId).catch(() => null) : undefined;
-		if (needsGroupInvitation && !groupInvitation) {
-			return null;
-		}
-
 		return await awaitAll({
 			id: notification.id,
 			createdAt: new Date(notification.createdAt).toISOString(),
@@ -359,9 +348,6 @@ export class NotificationEntityService implements OnModuleInit {
 			...(noteIfNeed != null ? { note: noteIfNeed } : {}),
 			...(notification.type === 'reaction' ? {
 				reaction: notification.reaction,
-			} : {}),
-			...(notification.type === 'groupInvited' ? {
-				invitation: groupInvitation,
 			} : {}),
 			...(notification.type === 'roleAssigned' ? {
 				role: role,

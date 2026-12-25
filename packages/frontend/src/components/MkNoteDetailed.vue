@@ -128,7 +128,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 				</I18n>
 			</MkInfo>
-			<MkEvent v-if="appearNote.event" :note="appearNote"/>
 			<p v-if="appearNote.cw != null" :class="$style.cw">
 				<Mfm
 					v-if="appearNote.cw != ''"
@@ -362,7 +361,6 @@ import MkUsersTooltip from '@/components/MkUsersTooltip.vue';
 import MkUrlPreview from '@/components/MkUrlPreview.vue';
 import MkInstanceTicker from '@/components/MkInstanceTicker.vue';
 import MkUserRoleBadges from '@/components/MkUserRoleBadges.vue';
-import MkEvent from '@/components/MkEvent.vue';
 import { pleaseLogin } from '@/utility/please-login.js';
 import { checkWordMute } from '@/utility/check-word-mute.js';
 import { userPage } from '@/filters/user.js';
@@ -909,12 +907,6 @@ function loadHistories() {
 					choices: appearNote.poll.choices.map(c => c.text),
 					multiple: appearNote.poll.multiple,
 					expiresAt: appearNote.poll.expiresAt ?? null,
-				} : null,
-				event: appearNote.event ? {
-					title: appearNote.event.title,
-					start: appearNote.event.start,
-					end: appearNote.event.end,
-					metadata: appearNote.event.metadata,
 				} : null,
 				fileIds: appearNote.fileIds,
 				files: appearNote.files,

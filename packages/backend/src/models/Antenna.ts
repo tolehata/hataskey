@@ -7,7 +7,6 @@ import { PrimaryColumn, Entity, Index, JoinColumn, Column, ManyToOne } from 'typ
 import { id } from './util/id.js';
 import { MiUser } from './User.js';
 import { MiUserList } from './UserList.js';
-import { MiUserGroupJoining } from './UserGroupJoining.js';
 
 @Entity('antenna')
 export class MiAntenna {
@@ -37,8 +36,9 @@ export class MiAntenna {
 	})
 	public name: string;
 
-	@Column('enum', { enum: ['home', 'all', 'users', 'list', 'group', 'users_blacklist'] })
-	public src: 'home' | 'all' | 'users' | 'list' | 'group' | 'users_blacklist';
+	// 旗鯖fork: ユーザーグループの廃止で 'group' は無い（1797900000000-drop-note-event-user-group.js）
+	@Column('enum', { enum: ['home', 'all', 'users', 'list', 'users_blacklist'] })
+	public src: 'home' | 'all' | 'users' | 'list' | 'users_blacklist';
 
 	@Column({
 		...id(),
@@ -51,18 +51,6 @@ export class MiAntenna {
 	})
 	@JoinColumn()
 	public userList: MiUserList | null;
-
-	@Column({
-		...id(),
-		nullable: true,
-	})
-	public userGroupJoiningId: MiUserGroupJoining['id'] | null;
-
-	@ManyToOne(type => MiUserGroupJoining, {
-		onDelete: 'CASCADE',
-	})
-	@JoinColumn()
-	public userGroupJoining: MiUserGroupJoining | null;
 
 	@Column('varchar', {
 		length: 1024, array: true,

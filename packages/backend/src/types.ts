@@ -16,7 +16,6 @@
  * scheduledNotePostFailed - 予約したノートの投稿に失敗した
  * receiveFollowRequest - フォローリクエストされた
  * followRequestAccepted - 自分の送ったフォローリクエストが承認された
- * groupInvited - グループに招待された
  * roleAssigned - ロールが付与された
  * chatRoomInvitationReceived - チャットルームに招待された
  * achievementEarned - 実績を獲得
@@ -40,7 +39,6 @@ export const notificationTypes = [
 	'autoRenoteStopped',
 	'receiveFollowRequest',
 	'followRequestAccepted',
-	'groupInvited',
 	'roleAssigned',
 	'chatRoomInvitationReceived',
 	'achievementEarned',
@@ -80,7 +78,8 @@ export const groupedNotificationTypes = [
 	'note:grouped',
 ] as const;
 
-export const obsoleteNotificationTypes = ['pollVote'/*, 'groupInvited'*/] as const;
+// 旗鯖fork: ユーザーグループの廃止で groupInvited もここに置く。Redis に残る通知は読み飛ばし、端末に残る絞り込みの値は受け取って無視する
+export const obsoleteNotificationTypes = ['pollVote', 'groupInvited'] as const;
 
 export const noteVisibilities = ['public', 'home', 'followers', 'specified'] as const;
 

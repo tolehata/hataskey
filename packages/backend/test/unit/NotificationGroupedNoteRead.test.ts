@@ -65,7 +65,7 @@ function fixture(initial: MiNotification[]) {
 	};
 	const entity = new NotificationEntityService(
 		{ get: (name: string) => name === 'UserEntityService' ? userPacker : name === 'NoteEntityService' ? notePacker : {} } as never,
-		notesRepository as never, usersRepository as never, {} as never, {} as never, {} as never, {} as never, cache as never,
+		notesRepository as never, usersRepository as never, {} as never, {} as never, {} as never, cache as never,
 	);
 	entity.onModuleInit();
 	const idService = { parseFull: (id: string) => ({ date: 1000 + Number(id.slice(1)), additional: 0n }) };

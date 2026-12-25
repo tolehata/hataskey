@@ -61,7 +61,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</header>
 	</Transition>
 	<div v-if="quoteId && showForm" :class="$style.withQuote"><i class="ti ti-quote"></i> {{ i18n.ts.quoteAttached }}<button class="_button" @click="quoteId = null; renoteTargetNote = null;"><i class="ti ti-x"></i></button></div>
-	<MkEventEditor v-if="event && showForm" v-model="event" @destroyed="event = null"/>
 	<div v-if="visibility === 'specified' && showForm" :class="$style.toSpecified">
 		<span style="margin-right: 8px;">{{ i18n.ts.recipient }}</span>
 		<div :class="$style.visibleUsers">
@@ -131,7 +130,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button v-tooltip="i18n.ts.useCw" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: useCw }]" @click="playHataIconMotion($event, 'eye-close'); useCw = !useCw"><i class="ti ti-eye-off"></i></button>
 				<button v-tooltip="i18n.ts.hashtags" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: withHashtags }]" @click="playHataIconMotion($event, 'hash-tilt'); withHashtags = !withHashtags"><i class="ti ti-hash"></i></button>
 				<button v-tooltip="i18n.ts.mention" class="_button" :class="$style.footerButton" @click="playHataIconMotion($event, 'mention-orbit'); insertMention()"><i class="ti ti-at"></i></button>
-				<button v-tooltip="i18n.ts.event" class="_button" :class="$style.footerButton" @click="playHataIconMotion($event, 'calendar-page'); toggleEvent()"><i class="ti ti-calendar"></i></button>
 				<button v-if="showAddMfmFunction" v-tooltip="i18n.ts.addMfmFunction" class="_button" :class="$style.footerButton" :aria-label="i18n.ts.addMfmFunction" @click="playHataIconMotion($event, 'simple-lift'); insertMfmFunction($event)"><i class="ti ti-typography" aria-hidden="true"></i></button>
 				<button v-if="postFormActions.length > 0" v-tooltip="i18n.ts.plugins" class="_button" :class="$style.footerButton" @click="playHataIconMotion($event, 'plug-connect'); showActions($event)"><i class="ti ti-plug"></i></button>
 			</div>
@@ -172,7 +170,6 @@ import MkEmojiWordSuggestHost from '@/components/MkEmojiWordSuggestHost.vue';
 import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import XSigninDialog from '@/components/MkSigninDialog.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
-import MkEventEditor from '@/components/MkEventEditor.vue';
 import MkScheduledNoteDelete from '@/components/MkScheduledNoteDelete.vue';
 import MkHataPostSubmitVisual from '@/components/MkHataPostSubmitVisual.vue';
 import type { HataPostSubmitState } from '@/components/MkHataPostSubmitVisual.vue';
@@ -259,7 +256,6 @@ function waitForSubmitMotion(duration: number): Promise<void> {
 const text = ref(props.initialText ?? '');
 const files = shallowRef(props.initialFiles ?? ([] as Misskey.entities.DriveFile[]));
 const poll = ref<PollEditorModelValue | null>(null);
-const event = ref<any>(null);
 const useCw = ref<boolean>(!!props.initialCw);
 const showPreview = ref(prefer.s.showPreview);
 const showProfilePreview = ref(prefer.s.showProfilePreview);
@@ -414,7 +410,6 @@ const canPost = computed((): boolean => {
 			1 <= files.value.length ||
 			1 <= uploader.items.value.length ||
 			poll.value != null ||
-			event.value != null ||
 			renoteTargetNote.value != null ||
 			quoteId.value != null
 		) &&
@@ -500,7 +495,6 @@ function watchForDraft() {
 	watch(disableRightClick, () => saveDraft());
 	watch(saveToDraft, () => saveDraft());
 	watch(poll, () => saveDraft());
-	watch(event, () => saveDraft());
 	watch(files, () => saveDraft(), { deep: true });
 	watch(visibility, () => saveDraft());
 	watch(localOnly, () => saveDraft());
@@ -556,19 +550,6 @@ function togglePoll() {
 			multiple: false,
 			expiresAt: null,
 			expiredAfter: null,
-		};
-	}
-}
-
-function toggleEvent() {
-	if (event.value) {
-		event.value = null;
-	} else {
-		event.value = {
-			title: '',
-			start: (new Date()).getTime(),
-			end: null,
-			metadata: {} as Record<string, never>,
 		};
 	}
 }
@@ -833,7 +814,6 @@ function clear() {
 	text.value = '';
 	files.value = [];
 	poll.value = null;
-	event.value = null;
 	quoteId.value = null;
 	scheduledAt.value = null;
 	autoRenote.value = null;
@@ -1009,7 +989,6 @@ function saveDraft() {
 			localOnly: localOnly.value,
 			files: files.value,
 			poll: poll.value,
-			event: event.value,
 			...( visibleUsers.value.length > 0 ? { visibleUserIds: visibleUsers.value.map(x => x.id) } : {}),
 			quoteId: quoteId.value,
 			reactionAcceptance: reactionAcceptance.value,
@@ -1049,7 +1028,6 @@ async function saveServerDraft(options: {
 		hashtag: hashtags.value,
 		fileIds: files.value.map(f => f.id),
 		poll: poll.value,
-		event: event.value,
 		visibleUserIds: visibleUsers.value.map(x => x.id),
 		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : quoteId.value ? quoteId.value : null,
 		replyId: replyTargetNote.value ? replyTargetNote.value.id : null,
@@ -1224,7 +1202,6 @@ async function post(ev?: MouseEvent) {
 		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : quoteId.value ? quoteId.value : undefined,
 		channelId: targetChannel.value ? targetChannel.value.id : undefined,
 		poll: poll.value,
-		event: event.value,
 		cw: useCw.value ? cw.value ?? '' : null,
 		localOnly: localOnly.value,
 		visibility: visibility.value,
@@ -1530,23 +1507,6 @@ async function openAccountMenu(ev: MouseEvent) {
 						};
 					});
 				}
-				if (draft.event) {
-					event.value = null;
-					nextTick(() => {
-						const startValue = typeof draft.event!.start === 'string'
-							? (new Date(draft.event!.start)).getTime()
-							: draft.event!.start;
-						const endValue = typeof draft.event!.end === 'string'
-							? (new Date(draft.event!.end)).getTime()
-							: draft.event!.end;
-						event.value = {
-							title: draft.event!.title,
-							start: startValue,
-							end: endValue,
-							metadata: draft.event!.metadata,
-						};
-					});
-				}
 				visibleUsers.value = [];
 				if (draft.visibleUserIds != null && draft.visibleUserIds.length > 0) {
 					misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
@@ -1737,9 +1697,6 @@ onMounted(() => {
 				if (draft.data.poll) {
 					poll.value = draft.data.poll;
 				}
-				if (draft.data.event) {
-					event.value = draft.data.event;
-				}
 				if (draft.data.visibleUserIds) {
 					misskeyApi('users/show', { userIds: draft.data.visibleUserIds }).then(users => {
 						users.forEach(u => pushVisibleUser(u));
@@ -1771,20 +1728,6 @@ onMounted(() => {
 					multiple: init.poll.multiple,
 					expiresAt: init.poll.expiresAt ? (new Date(init.poll.expiresAt)).getTime() : null,
 					expiredAfter: null,
-				};
-			}
-			if (init.event) {
-				const startValue = typeof init.event.start === 'string'
-					? (new Date(init.event.start)).getTime()
-					: init.event.start;
-				const endValue = typeof init.event.end === 'string'
-					? (new Date(init.event.end)).getTime()
-					: init.event.end;
-				event.value = {
-					title: init.event.title,
-					start: startValue,
-					end: endValue,
-					metadata: init.event.metadata,
 				};
 			}
 			if (init.visibleUserIds) {

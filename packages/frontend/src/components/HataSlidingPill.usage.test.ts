@@ -58,7 +58,6 @@ const pages = [
 	'src/pages/flash/flash-index.vue',
 	'src/pages/gallery/index.vue',
 	'src/pages/my-clips/index.vue',
-	'src/pages/my-groups/index.vue',
 	'src/pages/pages.vue',
 	'src/pages/user/index.vue',
 ];

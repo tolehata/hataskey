@@ -57,9 +57,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 							readOnly
 						/>
 					</div>
-					<div v-if="newNote.event" style="margin-top: 8px;">
-						<MkEvent :note="eventNote"/>
-					</div>
 				</div>
 			</div>
 		</div>
@@ -76,7 +73,6 @@ import { i18n } from '@/i18n.js';
 import MkMediaList from '@/components/MkMediaList.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import MkPoll from '@/components/MkPoll.vue';
-import MkEvent from '@/components/MkEvent.vue';
 
 const props = defineProps<{
 	oldNote: Misskey.entities.NoteHistory | null;
@@ -93,11 +89,6 @@ const cwPoll = computed(() => props.newNote.poll ? {
 	choices: props.newNote.poll.choices.map(text => ({ text, votes: 0, isVoted: false })),
 	multiple: props.newNote.poll.multiple,
 	expiresAt: props.newNote.poll.expiresAt,
-} : null);
-
-const eventNote = computed<Misskey.entities.Note | null>(() => props.newNote.event ? {
-	...props.originalNote,
-	event: props.newNote.event,
 } : null);
 
 const showContent = ref(false);

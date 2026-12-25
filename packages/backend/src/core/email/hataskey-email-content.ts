@@ -8,7 +8,7 @@ import type { DigestItem, EmailBrand, EmailDocument } from './render-hataskey-em
 import type { NotificationEmailType } from '@/misc/notification-email-digest.js';
 
 /** まとめの 1 行に添える投稿の冒頭。切り詰めと伏せ方は unread-digest-items.ts が済ませている */
-export type UnreadDigestExcerpt = { kind: 'text'; text: string } | { kind: 'cw'; text: string } | { kind: 'direct' } | { kind: 'group'; name: string };
+export type UnreadDigestExcerpt = { kind: 'text'; text: string } | { kind: 'cw'; text: string } | { kind: 'direct' };
 export type UnreadDigestItem = { avatarUrl?: string; name: string; account: string; createdAt: number; excerpt?: UnreadDigestExcerpt };
 /** items は新しい順 */
 export type UnreadDigestSection = { type: NotificationEmailType; count: number; items: UnreadDigestItem[] };
@@ -19,7 +19,6 @@ const DIGEST_LABELS: Record<NotificationEmailType, [string, string]> = {
 	quote: ['引用', 'Quotes'],
 	follow: ['フォロー', 'New followers'],
 	receiveFollowRequest: ['フォロー申請', 'Follow requests'],
-	groupInvited: ['グループへの招待', 'Group invitations'],
 };
 
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -195,7 +194,6 @@ export function createHataskeyEmail(input: HataskeyEmailInput, brand: EmailBrand
 						case 'text': return { text: excerpt.text };
 						case 'cw': return { textLabel: t('注釈', 'CW'), text: excerpt.text };
 						case 'direct': return { text: t('ダイレクトの投稿です', 'Direct post') };
-						case 'group': return { textLabel: t('グループ', 'Group'), text: excerpt.name };
 					}
 				};
 				return { avatarUrl: item.avatarUrl, name: item.name, account: item.account, time: time(item.createdAt), ...labelAndText() };

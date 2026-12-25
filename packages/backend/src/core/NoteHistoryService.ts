@@ -10,7 +10,7 @@ import Logger from '@/logger.js';
 import { IdService } from '@/core/IdService.js';
 
 import { DI } from '@/di-symbols.js';
-import type { NoteHistoryRepository, PollsRepository, EventsRepository } from '@/models/_.js';
+import type { NoteHistoryRepository, PollsRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { NoteHistory } from '@/models/NoteHistory.js';
 import { LoggerService } from './LoggerService.js';
@@ -31,9 +31,6 @@ export class NoteHistorySerivce implements OnApplicationShutdown {
 		@Inject(DI.pollsRepository)
 		private pollsRepository: PollsRepository,
 
-		@Inject(DI.eventsRepository)
-		private eventsRepository: EventsRepository,
-
 		private idService: IdService,
 
 		private loggerService: LoggerService,
@@ -48,7 +45,6 @@ export class NoteHistorySerivce implements OnApplicationShutdown {
 	 * @param newData Update된 노트
 	 * @param originalNote Update 되기 전의 원래 노트 내용
 	 * @param originalPoll Update 되기 전의 원래 poll 데이터
-	 * @param originalEvent Update 되기 전의 원래 event 데이터
 	 * @param options 옵션
 	 */
 	@bindThis
@@ -56,7 +52,6 @@ export class NoteHistorySerivce implements OnApplicationShutdown {
 		newData: MiNote,
 		originalNote: MiNote,
 		originalPoll: NoteHistory['poll'] | null,
-		originalEvent: NoteHistory['event'] | null,
 		options: Option,
 	) {
 		const unlock = await this.appLockService.getApLock(`record-note-history:${originalNote.id}`);
@@ -82,7 +77,6 @@ export class NoteHistorySerivce implements OnApplicationShutdown {
 				text: originalNote.text,
 				cw: originalNote.cw,
 				poll: originalPoll,
-				event: originalEvent,
 				visibility: originalNote.visibility,
 				visibleUserIds: originalNote.visibleUserIds,
 			};
@@ -104,16 +98,7 @@ export class NoteHistorySerivce implements OnApplicationShutdown {
 					originalPoll.expiresAt?.getTime() !== (lastRecord.poll.expiresAt ? new Date(lastRecord.poll.expiresAt).getTime() : null);
 			}
 
-			let eventChanged = newData.hasEvent !== originalNote.hasEvent;
-			if (!eventChanged && originalEvent && lastRecord?.event) {
-				eventChanged =
-					originalEvent.title !== lastRecord.event.title ||
-					originalEvent.start.getTime() !== new Date(lastRecord.event.start).getTime() ||
-					originalEvent.end?.getTime() !== (lastRecord.event.end ? new Date(lastRecord.event.end).getTime() : null) ||
-					JSON.stringify(originalEvent.metadata) !== JSON.stringify(lastRecord.event.metadata);
-			}
-
-			if (!textChanged && !cwChanged && !filesChanged && !pollChanged && !eventChanged) {
+			if (!textChanged && !cwChanged && !filesChanged && !pollChanged) {
 				this.logger.info(`Skip Record History (No changes): ${originalNote.id}`);
 			} else {
 				this.logger.info(`Record History for: ${originalNote.id}`);

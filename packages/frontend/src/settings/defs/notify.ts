@@ -44,7 +44,6 @@ const WHOM: readonly { key: string; type: string; label: string; page: string; h
 	{ key: 'rcv_follow', type: 'follow', label: types.follow, page: 'notify/receive' },
 	{ key: 'rcv_followReq', type: 'receiveFollowRequest', label: types.receiveFollowRequest, page: 'notify/receive', aliases: aliases.followReq },
 	{ key: 'rcv_chatInvite', type: 'chatRoomInvitationReceived', label: types.chatRoomInvitationReceived, page: 'notify/receive', aliases: aliases.chatInvite },
-	{ key: 'rcv_group', type: 'groupInvited', label: types.groupInvited, page: 'notify/receive', aliases: aliases.group },
 	{ key: 'rcv_hatady', type: 'hatady', label: types.hatady, page: 'notify/hata', hataskey: true },
 	{ key: 'rcv_chAdd', type: 'addedToPrivateChannel', label: types.addedToPrivateChannel, page: 'notify/hata', hataskey: true, aliases: aliases.channel },
 	{ key: 'rcv_chDel', type: 'removedFromPrivateChannel', label: types.removedFromPrivateChannel, page: 'notify/hata', hataskey: true, aliases: aliases.channel },
@@ -242,7 +241,7 @@ const emailSupported = (): boolean => instance.enableEmail === true;
 /** この種類のメールを、ロールで使えるか */
 const emailAllowed = (type: EmailNotificationType): boolean => isEmailNotificationAllowed($i?.policies, type);
 
-/** メールの種類の名前。メールの見出しやロールの設定と同じ（返信・フォロー申請・グループへの招待） */
+/** メールの種類の名前。メールの見出しやロールの設定と同じ（返信・フォロー申請） */
 const mailTypes = i18n.ts._hata._emailDigest._types;
 
 /** メールで受け取る種類。未読の通知を、1 日 3 回まとめて送る */
@@ -252,7 +251,6 @@ const MAILS = [
 	{ key: 'mailQuote', type: 'quote', label: mailTypes.quote },
 	{ key: 'mailFollow', type: 'follow', label: mailTypes.follow },
 	{ key: 'mailFollowReq', type: 'receiveFollowRequest', label: mailTypes.receiveFollowRequest },
-	{ key: 'mailGroup', type: 'groupInvited', label: mailTypes.groupInvited },
 ] as const;
 
 const pushPage = 'notify/push';

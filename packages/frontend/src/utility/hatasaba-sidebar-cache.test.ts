@@ -36,7 +36,9 @@ describe('Hataskey UI sidebar persisted items', () => {
 		expect(boot).toContain('hata_sidebar_v7_migrated');
 		expect(boot).toContain('!current.some(i => i && i.id === \'cacheClear\')');
 		expect(boot).toContain('reloadIdx >= 0 ? reloadIdx + 1');
-		expect(boot).not.toContain('preferSb7.commit(\'simpleUi.sidebar\', JSON.parse(JSON.stringify(newDefault)))');
+		const migration = boot.slice(boot.indexOf('hata_sidebar_v7_migrated'), boot.indexOf('hata_docs_cleanup_migrated'));
+		expect(migration).toContain('prefer.commit(\'simpleUi.sidebar\', current)');
+		expect(migration).not.toContain('newDefault');
 	});
 
 	test('サイドメニューから既存のキャッシュ削除処理を呼び出す', () => {
@@ -69,13 +71,12 @@ describe('Hataskey UI sidebar persisted items', () => {
 
 	test('portal清掃後に外部通知移行を直列実行し、sidebarの並行commitを避ける', () => {
 		const boot = source('src/boot/common.ts');
-		const portalIndex = boot.indexOf('await migrateRetiredPortalMenu(');
-		const externalIndex = boot.indexOf('await repairExternalNotificationsSidebar();');
-		const watcherIndex = boot.indexOf("watch(prefer.r['simpleUi.sidebar']");
+		const portalIndex = boot.indexOf('let pendingSidebarRepair = migrateRetiredPortalMenu(');
+		const externalIndex = boot.indexOf('.then(repairExternalNotificationsSidebar)');
+		const watcherIndex = boot.indexOf("watch([prefer.r.menu, prefer.r['simpleUi.sidebar']]");
 		expect(portalIndex).toBeGreaterThan(-1);
 		expect(externalIndex).toBeGreaterThan(portalIndex);
 		expect(watcherIndex).toBeGreaterThan(externalIndex);
-		expect(boot.slice(watcherIndex, watcherIndex + 260)).toContain('pendingRepair.then(repairExternalNotificationsSidebar)');
-		expect(boot.slice(portalIndex, watcherIndex + 360)).toContain('})();');
+		expect(boot.slice(watcherIndex, watcherIndex + 260)).toContain('pendingSidebarRepair = pendingSidebarRepair.then(repairExternalNotificationsSidebar)');
 	});
 });

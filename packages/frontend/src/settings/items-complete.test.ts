@@ -17,14 +17,14 @@ vi.mock('@/store.js', () => ({ store: {} }));
 const { settingDefs } = await import('./catalog.js');
 const { pendingPrefKeys } = await import('./coverage.js');
 
-// 付表（notify・system・link・data）の 175 項目のうち、出す 171 項目。
+// 付表（notify・system・link・data）の 175 項目のうち、出す 169 項目。
 // 出さない 3 項目（smooth・refresh・expTranslate）と、段階 3 で扱う css は含めない
 const listed = [
 	'rcv_mention', 'rcv_reply', 'rcv_renote', 'rcv_quote', 'rcv_reaction', 'rcv_poll', 'rcv_follow', 'rcv_followReq',
 	'rcv_scheduled', 'rcv_achievement', 'rcv_app', 'readAll', 'resetNotif', 'rcv_chatInvite', 'rcv_schedFail', 'rcv_login',
-	'rcv_token', 'rcv_group', 'grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis',
+	'rcv_token', 'grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis',
 	'toastTest', 'welcomeBack', 'push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote',
-	'mailFollow', 'mailFollowReq', 'mailGroup', 'soundOn', 'soundVol', 'soundActive', 'snd_notification',
+	'mailFollow', 'mailFollowReq', 'soundOn', 'soundVol', 'soundActive', 'snd_notification',
 	'snd_reaction', 'snd_chat', 'snd_note', 'snd_noteMy', 'snd_scheduled', 'snd_edited', 'soundReset', 'svol_notification',
 	'svol_reaction', 'svol_chat', 'svol_note', 'svol_noteMy', 'svol_scheduled', 'svol_edited', 'rcv_autoRenote', 'htTodo',
 	'htShared', 'htMood', 'htMoodTime', 'htUtage', 'rcv_flower', 'rcv_hatady', 'rcv_hatafeed', 'eqNotify',
@@ -48,7 +48,7 @@ const listed = [
 const added = ['dsAll', 'searchQuery', 'extUnlink', 'extNotify', 'ccOpen', 'concrntSignin'];
 
 test('付表の通知・動作・連携・データの項目が、すべて項目の一覧にある', () => {
-	expect(listed).toHaveLength(170);
+	expect(listed).toHaveLength(168);
 	expect(listed.filter(key => !settingDefs.has(key))).toEqual([]);
 });
 

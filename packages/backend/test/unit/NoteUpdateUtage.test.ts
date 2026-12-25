@@ -23,7 +23,7 @@ describe('宴の編集判定と保存の原子性', () => {
 			id: 'note-a', userId: user.id, userHost: null,
 			text: '宴', cw: null, visibility: 'public', localOnly: false,
 			fileIds: [], attachedFileTypes: [], emojis: [],
-			hasPoll: false, hasEvent: false, updatedAtHistory: null,
+			hasPoll: false, updatedAtHistory: null,
 			mentionedRemoteUsers: '[]',
 		} as unknown as MiNote;
 		let saved = { ...original };

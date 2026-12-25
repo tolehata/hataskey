@@ -216,7 +216,8 @@ export const settingsControlSearchIndexV2 = {
 	// 旗鯖fork(2026-12-17): 外部アカウント連携の「ログイン」のタブを足して 566 → 569（SigninConnection.vue。検索に載るのはタブの 1 件で、パスワードと確認コードの欄 2 件は載せない項目として数える）。
 	// 旗鯖fork(2026-12-18): 連携を始める処理（localStorage への書き込みを含む）を utility/external-miauth.ts に移したので、MisskeyConnection.vue の「連携する」ボタンは、保存を変える操作として数えなくなり 569 → 568。
 	// 旗鯖fork(2026-12-22): テーマ設定に「透き通るガラス」を追加して 568 → 569。
-	expectedControlCount: 569,
+	// 旗鯖fork(2026-12-25): グループの廃止で、メールの「グループへの招待」のスイッチを外して 569 → 568（settings/email.vue）。
+	expectedControlCount: 568,
 	manualDescriptors: [
 		{ stableId: 'settings.shell.clear-cache', route: '/settings', sourceFile: 'settings-shell', sourceLine: 0, component: 'SettingsShellAction', label: '', labelExpression: '${i18n.ts.clearCache}', labelI18nKeys: ['i18n.ts.clearCache'], preferenceKeys: [], legacyMarkerAncestorIds: [], conditions: [], searchable: true, destructive: true, persistence: 'device', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all', metadataEvidence: { persistence: '端末キャッシュを消去する既存shell操作', saveMode: '既存確認後に即時実行', availability: 'shell操作は端末幅を問わない', owner: 'settings shell', applicableUi: '全UIで表示するshell操作' }, relatedHostId: 'settings.shell.clear-cache' },
 		{ stableId: 'settings.shell.logout', route: '/settings', sourceFile: 'settings-shell', sourceLine: 0, component: 'SettingsShellAction', label: '', labelExpression: '${i18n.ts.logout}', labelI18nKeys: ['i18n.ts.logout'], preferenceKeys: [], legacyMarkerAncestorIds: [], conditions: [], searchable: true, destructive: true, persistence: 'account', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all', metadataEvidence: { persistence: '現在のアカウントsessionを終了する既存shell操作', saveMode: '既存確認後に即時実行', availability: 'shell操作は端末幅を問わない', owner: 'settings shell', applicableUi: '全UIで表示するshell操作' }, relatedHostId: 'settings.shell.logout' },

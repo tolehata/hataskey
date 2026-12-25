@@ -91,12 +91,6 @@ export const meta = {
 			id: '04da457d-b083-4055-9082-955525eda5a5',
 		},
 
-		cannotCreateAlreadyExpiredEvent: {
-			message: 'Event is already expired.',
-			code: 'CANNOT_CREATE_ALREADY_EXPIRED_EVENT',
-			id: 'a80c5545-5126-421e-969b-35c3eb2c3646',
-		},
-
 		noSuchChannel: {
 			message: 'No such channel.',
 			code: 'NO_SUCH_CHANNEL',
@@ -205,16 +199,7 @@ export const paramDef = {
 			},
 			required: ['choices'],
 		},
-		event: {
-			type: 'object',
-			nullable: true,
-			properties: {
-				title: { type: 'string', minLength: 1, maxLength: 128, nullable: false },
-				start: { type: 'integer', nullable: false },
-				end: { type: 'integer', nullable: true },
-				metadata: { type: 'object' },
-			},
-		},
+		// 旗鯖fork: CherryPick のノートのイベントは廃止した（event は無い）
 		scheduledDelete: {
 			type: 'object',
 			nullable: true,
@@ -282,12 +267,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						choices: ps.poll.choices,
 						multiple: ps.poll.multiple ?? false,
 						expiresAt: ps.poll.expiredAfter ? new Date(Date.now() + ps.poll.expiredAfter) : ps.poll.expiresAt ? new Date(ps.poll.expiresAt) : null,
-					} : null,
-					event: ps.event ? {
-						start: new Date(ps.event.start!),
-						end: ps.event.end ? new Date(ps.event.end) : null,
-						title: ps.event.title!,
-						metadata: ps.event.metadata ?? {},
 					} : null,
 					text: ps.text ?? null,
 					replyId: ps.replyId ?? null,

@@ -15,9 +15,10 @@ import type { MiUtageSession } from '@/models/UtageSession.js';
 import { utageSnapshot, type UtageParticipation } from '@/misc/utage-revival.js';
 import type { MiNote } from '@/models/Note.js';
 import type { MiChannel } from '@/models/Channel.js';
-import type { UsersRepository, NotesRepository, FollowingsRepository, PollsRepository, PollVotesRepository, NoteReactionsRepository, ChannelsRepository, ChannelMembersRepository, InstancesRepository, MiMeta, EventsRepository, UtageSessionsRepository } from '@/models/_.js';
+import type { UsersRepository, NotesRepository, FollowingsRepository, PollsRepository, PollVotesRepository, NoteReactionsRepository, ChannelsRepository, ChannelMembersRepository, InstancesRepository, MiMeta, UtageSessionsRepository } from '@/models/_.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
 import { PrivateChannelNoteVisibilityError } from '@/misc/private-channel-note-visibility-error.js';
+import { getNoteDisplayText } from '@/misc/get-note-display-text.js';
 import { bindThis } from '@/decorators.js';
 import { DebounceLoader } from '@/misc/loader.js';
 import { IdService } from '@/core/IdService.js';
@@ -140,9 +141,6 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 
 		@Inject(DI.pollsRepository)
 		private pollsRepository: PollsRepository,
-
-		@Inject(DI.eventsRepository)
-		private eventsRepository: EventsRepository,
 
 		@Inject(DI.utageSessionsRepository)
 		private utageSessionsRepository: UtageSessionsRepository,
@@ -401,7 +399,6 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		delete packedNote.aiUsage;
 		packedNote.text = null;
 		packedNote.poll = undefined;
-		packedNote.event = undefined;
 		packedNote.tags = undefined;
 		packedNote.cw = null;
 		packedNote.isHidden = true;
@@ -444,17 +441,6 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			multiple: poll.multiple,
 			expiresAt: poll.expiresAt?.toISOString() ?? null,
 			choices,
-		};
-	}
-
-	@bindThis
-	private async populateEvent(note: MiNote) {
-		const event = await this.eventsRepository.findOneByOrFail({ noteId: note.id });
-		return {
-			title: event.title,
-			start: event.start.toISOString(),
-			end: event.end?.toISOString() ?? null,
-			metadata: event.metadata,
 		};
 	}
 
@@ -652,11 +638,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 
 		const reactionAndUserPairCache = note.reactionAndUserPairCache.concat(bufferedReactions.pairs.map(x => x.join('/')));
 
-		let text = note.text;
-
-		if (note.name && (note.url ?? note.uri) && !note.hasEvent) {
-			text = `【${note.name}】\n${(note.text ?? '').trim()}\n\n${note.url ?? note.uri}`;
-		}
+		// 旗鯖fork: ノートのイベントの廃止で、Event 型から取り込んだノートもここで題名と元の URL を本文に添える（編集の配信と同じ組み立て）
+		const text = getNoteDisplayText(note);
 
 		// 旗鯖fork: packMany 経由のときは channelMap で 1 回の SELECT に集約する。
 		const channel = note.channelId
@@ -761,7 +744,6 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 				})) : undefined,
 
 				poll: note.hasPoll ? this.populatePoll(note, meId) : undefined,
-				event: note.hasEvent ? this.populateEvent(note) : undefined,
 
 				...(meId ? {
 					myReaction: this.populateMyReaction({

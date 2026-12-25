@@ -63,7 +63,6 @@ describe('NoteCreateService', () => {
 			renoteUserHost: null,
 			updatedAt: null,
 			updatedAtHistory: null,
-			hasEvent: false,
 			disableRightClick: false,
 			deleteAt: null,
 			deliveryTargets: null,

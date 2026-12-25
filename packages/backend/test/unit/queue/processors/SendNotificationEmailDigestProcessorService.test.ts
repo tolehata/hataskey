@@ -14,7 +14,7 @@ const TTL = 604800;
 
 type ProfileRow = { userId: string; email: string; lang: string | null; emailNotificationTypes: string[] };
 
-const allowMention = { emailNotifyMention: true, emailNotifyReply: false, emailNotifyQuote: false, emailNotifyFollow: false, emailNotifyFollowRequest: false, emailNotifyGroupInvited: false };
+const allowMention = { emailNotifyMention: true, emailNotifyReply: false, emailNotifyQuote: false, emailNotifyFollow: false, emailNotifyFollowRequest: false };
 
 function mention(userId: string, createdAt: number): Packed<'Notification'> {
 	return {
@@ -104,7 +104,7 @@ describe('SendNotificationEmailDigestProcessorService', () => {
 		expect(redis.eval).not.toHaveBeenCalled();
 	});
 
-	test('selects only local, active, verified users who chose one of the six kinds', async () => {
+	test('selects only local, active, verified users who chose one of the five kinds', async () => {
 		const { service, queries } = fixture([]);
 		await service.process(now);
 		expect(queries).toHaveLength(1);
@@ -117,7 +117,7 @@ describe('SendNotificationEmailDigestProcessorService', () => {
 		expect(where).toContain('profile.emailVerified = true');
 		expect(where).toContain('jsonb_exists_any(profile."emailNotificationTypes"');
 		expect(where).not.toContain('?|');
-		expect(params.types).toEqual(['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest', 'groupInvited']);
+		expect(params.types).toEqual(['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest']);
 		expect(params.cursor).toBe('');
 		expect(selects.join(' ')).toMatch(/profile\.userId.*profile\.email.*profile\.lang.*profile\.emailNotificationTypes/);
 	});

@@ -30,9 +30,9 @@ describe('notification email digest', () => {
 
 	test('sends only kinds both selected and allowed, in the fixed order, ignoring unknown and announcement', () => {
 		expect(allowedNotificationEmailTypes(
-			['groupInvited', 'mention', 'follow', 'announcement', 'pollEnded'],
-			{ emailNotifyMention: true, emailNotifyFollow: false, emailNotifyGroupInvited: true, emailNotifyReply: true },
-		)).toEqual(['mention', 'groupInvited']);
+			['groupInvited', 'receiveFollowRequest', 'mention', 'follow', 'announcement', 'pollEnded'],
+			{ emailNotifyMention: true, emailNotifyFollow: false, emailNotifyFollowRequest: true, emailNotifyGroupInvited: true, emailNotifyReply: true },
+		)).toEqual(['mention', 'receiveFollowRequest']);
 		expect(allowedNotificationEmailTypes(['mention'], { emailNotifyMention: 'true' })).toEqual([]);
 		expect(allowedNotificationEmailTypes([], { emailNotifyMention: true })).toEqual([]);
 	});

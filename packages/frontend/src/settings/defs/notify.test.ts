@@ -52,15 +52,15 @@ const { excludedPrefKeys, pendingPrefKeys } = await import('../coverage.js');
 const { setActiveUi } = await import('@/utility/active-ui.js');
 const $i = (await import('@/i.js')).$i as unknown as Record<string, unknown>;
 
-// 付表の受け取る通知（18）と通知の表示（8）の鍵
+// 付表の受け取る通知（17）と通知の表示（8）の鍵
 const KEYS: Record<string, string[]> = {
 	'notify/receive': [
-		'rcv_mention', 'rcv_reply', 'rcv_renote', 'rcv_quote', 'rcv_reaction', 'rcv_follow', 'rcv_followReq', 'rcv_chatInvite', 'rcv_group',
+		'rcv_mention', 'rcv_reply', 'rcv_renote', 'rcv_quote', 'rcv_reaction', 'rcv_follow', 'rcv_followReq', 'rcv_chatInvite',
 		'rcv_poll', 'rcv_scheduled', 'rcv_schedFail', 'rcv_achievement', 'rcv_app', 'rcv_login', 'rcv_token',
 		'readAll', 'resetNotif',
 	],
 	'notify/display': ['grouped', 'unreadCount', 'replyParent', 'followBtn', 'toastPos', 'toastAxis', 'toastTest', 'welcomeBack', 'emojiAdd', 'hourly', 'loginBonus'],
-	'notify/push': ['push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq', 'mailGroup'],
+	'notify/push': ['push', 'pushClear', 'pushTest', 'mailMention', 'mailReply', 'mailQuote', 'mailFollow', 'mailFollowReq'],
 	'notify/sound': [
 		'soundOn', 'soundVol', 'soundActive',
 		'snd_notification', 'snd_reaction', 'snd_chat', 'snd_note', 'snd_noteMy', 'snd_scheduled', 'snd_edited',
@@ -127,7 +127,7 @@ describe('項目の並び', () => {
 	test('通知のカテゴリーは hue 48・絵は ti-bell で、付表の鍵が、定義とページの両方にある', () => {
 		expect(category).toMatchObject({ hue: 48, icon: 'ti ti-bell' });
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
-		expect(Object.values(KEYS).flat()).toHaveLength(82);
+		expect(Object.values(KEYS).flat()).toHaveLength(80);
 		for (const [path, keys] of Object.entries(KEYS)) {
 			// vFloat・vSound・vVol は UI V の組に添え、email は案内のために添える。持ち主は別のページ
 			const placed = pageOf(path)!.groups.flatMap(group => keysInRows(group.rows)).filter(key => !['vFloat', 'vSound', 'vVol', 'email'].includes(key));
@@ -145,10 +145,10 @@ describe('項目の並び', () => {
 		expect(HATA_KEYS.filter(key => key.startsWith('rcv_'))).toHaveLength(10);
 	});
 
-	test('相手を選べる 12 種類は whom の行、それ以外の rcv_ はスイッチ（アンケート・地震・HataFeed を含む）', () => {
-		const whom = ['rcv_mention', 'rcv_reply', 'rcv_renote', 'rcv_quote', 'rcv_reaction', 'rcv_follow', 'rcv_followReq', 'rcv_chatInvite', 'rcv_group', 'rcv_hatady', 'rcv_chAdd', 'rcv_chDel'];
+	test('相手を選べる 11 種類は whom の行、それ以外の rcv_ はスイッチ（アンケート・地震・HataFeed を含む）', () => {
+		const whom = ['rcv_mention', 'rcv_reply', 'rcv_renote', 'rcv_quote', 'rcv_reaction', 'rcv_follow', 'rcv_followReq', 'rcv_chatInvite', 'rcv_hatady', 'rcv_chAdd', 'rcv_chDel'];
 		const all = [...settingDefs.keys()].filter(key => key.startsWith('rcv_'));
-		expect(all).toHaveLength(26);
+		expect(all).toHaveLength(25);
 		for (const key of all) expect(def(key).kind, key).toBe(whom.includes(key) ? 'select' : 'switch');
 		for (const key of ['rcv_poll', 'rcv_quake', 'rcv_hatafeed']) expect(def(key).kind, key).toBe('switch');
 	});

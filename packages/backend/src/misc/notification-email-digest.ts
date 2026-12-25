@@ -6,18 +6,17 @@
 // 通知のメール（未読のまとめ）で扱う種類と、送る回の時刻の計算。DB も Redis も使わない。
 
 // メールで送れる通知の種類。並びはこの順で固定。お知らせは含めない。
-export const NOTIFICATION_EMAIL_TYPES = ['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest', 'groupInvited'] as const;
+export const NOTIFICATION_EMAIL_TYPES = ['mention', 'reply', 'quote', 'follow', 'receiveFollowRequest'] as const;
 
 export type NotificationEmailType = typeof NOTIFICATION_EMAIL_TYPES[number];
 
 // 種類ごとの、ロールのポリシー名
-export const NOTIFICATION_EMAIL_POLICY: Record<NotificationEmailType, 'emailNotifyMention' | 'emailNotifyReply' | 'emailNotifyQuote' | 'emailNotifyFollow' | 'emailNotifyFollowRequest' | 'emailNotifyGroupInvited'> = {
+export const NOTIFICATION_EMAIL_POLICY: Record<NotificationEmailType, 'emailNotifyMention' | 'emailNotifyReply' | 'emailNotifyQuote' | 'emailNotifyFollow' | 'emailNotifyFollowRequest'> = {
 	mention: 'emailNotifyMention',
 	reply: 'emailNotifyReply',
 	quote: 'emailNotifyQuote',
 	follow: 'emailNotifyFollow',
 	receiveFollowRequest: 'emailNotifyFollowRequest',
-	groupInvited: 'emailNotifyGroupInvited',
 };
 
 /**

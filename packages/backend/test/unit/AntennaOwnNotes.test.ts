@@ -13,7 +13,7 @@ import NotesEndpoint from '@/server/api/endpoints/antennas/notes.js';
 function antenna(excludeOwnNotes = false) {
 	return Object.assign(new MiAntenna(), {
 		id: 'antenna1', userId: 'owner1', name: 'Antenna', src: 'all' as const,
-		lastUsedAt: new Date(0), userListId: null, userGroupJoiningId: null,
+		lastUsedAt: new Date(0), userListId: null,
 		users: [], keywords: [['keyword']], excludeKeywords: [], caseSensitive: false,
 		localOnly: false, excludeBots: false, withReplies: true, withFile: false,
 		excludeNotesInSensitiveChannel: false, excludeOwnNotes, isActive: true,
@@ -41,7 +41,7 @@ describe('antenna own-note collection', () => {
 	] as const)('%s', async (_label, author, overrides, enabled, expected) => {
 		const service = new AntennaService(
 			{} as never, new EventEmitter() as never, {} as never, {} as never, {} as never,
-			{} as never, {} as never, {} as never, {} as never,
+			{} as never, {} as never, {} as never,
 		);
 		await expect(service.checkHitAntenna(antenna(enabled), note(author, overrides), {
 			id: author, username: author, host: null, isBot: false,
@@ -62,11 +62,11 @@ function apiFixture(enabled = false) {
 		update: async (_id: string, patch: Partial<MiAntenna>) => { Object.assign(row, Object.fromEntries(Object.entries(patch).filter(([, value]: [string, unknown]) => value !== undefined))); },
 	};
 	const ids = { gen: () => row.id, parse: () => ({ date: new Date(0) }) };
-	const packer = new AntennaEntityService(repository as never, {} as never, ids as never);
+	const packer = new AntennaEntityService(repository as never, ids as never);
 	const events = { publishInternalEvent: vi.fn() };
-	const create = new CreateEndpoint(repository as never, {} as never, {} as never, packer,
+	const create = new CreateEndpoint(repository as never, {} as never, packer,
 		{ getUserPolicies: async () => ({ antennaLimit: 100 }) } as never, ids as never, events as never);
-	const update = new UpdateEndpoint(repository as never, {} as never, {} as never, packer, events as never);
+	const update = new UpdateEndpoint(repository as never, {} as never, packer, events as never);
 	return { row, repository, create, update, packer };
 }
 

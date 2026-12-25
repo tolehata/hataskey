@@ -46,12 +46,11 @@ describe('visitor content visibility', () => {
 	});
 	test('hides remote quote and reply bodies without mutating shared events', async () => {
 		const { streaming } = fixture('local');
-		const original = note({ renote: note({ id: 'quote', user: { host: 'remote.test' } }), reply: note({ id: 'reply', user: { host: 'remote.test' }, event: { title: 'private event' }, tags: ['private'] }) });
+		const original = note({ renote: note({ id: 'quote', user: { host: 'remote.test' } }), reply: note({ id: 'reply', user: { host: 'remote.test' }, tags: ['private'] }) });
 		const result = await streaming.filter(original, null);
 		expect(result?.text).toBe('body');
 		expect(result?.renote?.isHidden).toBe(true);
 		expect(result?.reply?.isHidden).toBe(true);
-		expect(result?.reply?.event).toBeUndefined();
 		expect(result?.reply?.tags).toBeUndefined();
 		expect(original.renote?.text).toBe('body');
 		expect(original.reply?.text).toBe('body');
@@ -60,7 +59,7 @@ describe('visitor content visibility', () => {
 		const { streaming } = fixture();
 		const original = note({ reply: note({
 			id: 'visible-parent', reply: note({ id: 'hidden-child', user: { host: null, requireSigninToViewContents: true },
-				reply: note({ id: 'signin-grandchild', user: { requireSigninToViewContents: true }, event: { title: 'secret event' } }),
+				reply: note({ id: 'signin-grandchild', user: { requireSigninToViewContents: true } }),
 				renote: note({ id: 'followers-grandchild', visibility: 'followers' }),
 			}),
 			renote: note({ id: 'quote-grandchild', visibility: 'specified', visibleUserIds: [] }),
@@ -70,7 +69,6 @@ describe('visitor content visibility', () => {
 		expect(result?.reply?.text).toBe('body');
 		expect(result?.reply?.reply?.text).toBeNull();
 		expect(result?.reply?.reply?.reply?.text).toBeNull();
-		expect(result?.reply?.reply?.reply?.event).toBeUndefined();
 		expect(result?.reply?.reply?.renote?.text).toBeNull();
 		expect(result?.reply?.renote?.text).toBeNull();
 		expect(original.reply?.reply?.reply?.text).toBe('body');

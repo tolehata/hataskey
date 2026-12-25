@@ -227,7 +227,7 @@ export const notes: Resolver = async (d, ctx) => {
 		}, { confirm: true });
 	}
 	if (verb === 'delete') {
-		if (d.redraft && (note.poll || note.event || note.channelId || note.renoteId || note.replyId)) return result(copy.openInApp, { links });
+		if (d.redraft && (note.poll || note.channelId || note.renoteId || note.replyId)) return result(copy.openInApp, { links });
 		return mutation('note.delete', { id: note.id, redraft: d.redraft }, { text: d.redraft ? copy.deleteDraft : copy.deleteNote, notes: [{ note }], links }, async () => {
 			const current = await recheck(note);
 			if (current.userId !== me.id) throw invalidated();
@@ -238,7 +238,7 @@ export const notes: Resolver = async (d, ctx) => {
 	}
 	if (verb !== 'edit') return result(copy.unsupported);
 	if (!me.policies.canEditNote) return result(copy.notAllowed, { links });
-	if (note.poll || note.event || note.deleteAt || note.renoteId || note.channelId || note.cw != null) {
+	if (note.poll || note.deleteAt || note.renoteId || note.channelId || note.cw != null) {
 		return result(copy.openInApp, { notes: [{ note }], links: [{ label: i18n.ts.edit, open: () => { void os.post({ initialNote: note, updateMode: true, renote: note.renote, reply: note.reply, channel: note.channel }); } }] });
 	}
 	const text = d.title?.trim();

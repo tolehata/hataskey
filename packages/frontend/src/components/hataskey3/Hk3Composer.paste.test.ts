@@ -80,7 +80,6 @@ vi.mock('@/components/MkPostFormAttaches.vue', () => ({ default: {
 	setup(props: { modelValue: Misskey.entities.DriveFile[] }) { mocks.attachmentModels.push(props.modelValue); },
 	template: '<div data-attaches><span v-for="file in modelValue" :key="file.id" :data-file-id="file.id">{{ file.name }}<button data-detach-file @click="$emit(\'detach\', file.id)">Remove</button></span></div>',
 } }));
-vi.mock('@/components/MkEventEditor.vue', () => ({ default: { render: () => null } }));
 // 旗鯖fork: 言葉から絵文字を提案する部品は専用のテスト（Hk3Composer.emoji-word-suggest.test.ts ほか）で見る
 vi.mock('@/components/MkEmojiWordSuggestHost.vue', () => ({ default: { render: () => null } }));
 vi.mock('./Hk3ShortcutGuide.vue', () => ({ default: { render: () => null } }));
@@ -309,6 +308,19 @@ describe('UI S composer post context receipts', () => {
 		expect(hk3PostedNote.value).toBeNull();
 		expect(view.input().value).toBe('draft');
 		expect(view.posted).not.toHaveBeenCalled();
+	});
+
+	// ノートのイベントは廃止した。元のノートに残っていても、送らない。
+	it('does not send an event when editing a note that still carries one', async () => {
+		const view = mount();
+		view.adopt({ initialNote: { id: 'edit', text: 'original', visibility: 'public', files: [], event: { title: 'Party', start: '2026-12-01T00:00:00.000Z', end: null, metadata: {} } } as unknown as Misskey.entities.Note, updateMode: true });
+		await settle();
+		setText(view, 'updated');
+		keyboardSubmit(view);
+		await settle();
+		const update = mocks.api.mock.calls.find(([endpoint]) => endpoint === 'notes/update');
+		expect(update?.[1]).toMatchObject({ noteId: 'edit', text: 'updated' });
+		expect(update?.[1]).not.toHaveProperty('event');
 	});
 
 	it('updates an editing note without beginning a new post receipt', async () => {

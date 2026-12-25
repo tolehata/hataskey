@@ -34,7 +34,6 @@ export const paramDef = {
 				emailNotifyQuote: { type: 'boolean' },
 				emailNotifyFollow: { type: 'boolean' },
 				emailNotifyFollowRequest: { type: 'boolean' },
-				emailNotifyGroupInvited: { type: 'boolean' },
 				canUseUiC: { type: 'boolean' },
 				canUseHatabo: { type: 'boolean' },
 				hataboLimit: { type: 'integer', minimum: 0, maximum: 9999 },

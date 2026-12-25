@@ -41,7 +41,6 @@ vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	all: 'すべて', local: 'ローカル', remote: 'リモート', reverseChronological: '新しい順', sort: 'ソート', goBack: '戻る', noNotes: 'ノートはありません', noUsers: 'ユーザーはいません',
 	selectSelf: '自分を選択', selectUser: 'ユーザーを選択', notesSearchNotAvailable: 'ノート検索は利用できません', usersSearchNotAvailable: 'ユーザー検索は利用できません',
 	_search: { searchTarget: '検索対象', searchScope: '検索範囲', searchScopeAll: 'すべて', searchScopeLocal: 'ローカル', searchScopeServer: 'サーバー', searchScopeUser: 'ユーザー指定', pleaseSelectUser: 'ユーザーを選択', notePlaceholder: 'ノートを検索', userPlaceholder: 'ユーザーを検索', eventPlaceholder: 'イベントを検索', postFrom: '開始', postTo: '終了' },
-	_event: { startDate: '開始日', endDate: '終了日' },
 } } }));
 vi.mock('@/instance.js', async () => {
 	const { reactive } = await import('vue');
@@ -285,12 +284,23 @@ describe('mobile search toolbar', () => {
 		expect(host.querySelector('button[aria-controls]')).toBeNull();
 	});
 
-	test.each(['user', 'event'] as const)('%s results also allow editing the query in the header', async type => {
+	test.each(['user'] as const)('%s results also allow editing the query in the header', async type => {
 		await mount('standard', { type }); await submit();
 		expect(element('[data-results]')).toBeTruthy();
 		expect(element('[role=search]').style.display).toBe('none');
 		element<HTMLButtonElement>('button[aria-controls]').click(); await flush();
 		expect(element('[role=search]').style.display).toBe('');
+	});
+
+	// 検索の対象から「イベント」を消した。/search?type=event はノートの検索に落とす。
+	test('the standalone target menu has no event entry and type=event searches notes', async () => {
+		await mount('standard', { type: 'event' });
+		element<HTMLButtonElement>('button[aria-label="検索対象"]').click(); await flush();
+		const items = vi.mocked(os.popupMenu).mock.calls[0][0] as { text: string; active: boolean }[];
+		expect(items.map(item => item.text)).toEqual(['ノート', 'ユーザー']);
+		expect(items.map(item => item.active)).toEqual([true, false]);
+		await submit();
+		expect(requests.map(request => request.endpoint)).toEqual(['notes/search']);
 	});
 
 	test('rapid reversals cancel old animations without hiding the reopened field', async () => {
@@ -506,19 +516,23 @@ describe('embedded navbar search', () => {
 		expect(requests.at(-1)).toEqual({ endpoint: 'users/search', params: { query: '旗鯖', origin: 'local' } });
 	});
 
-	test('event sort and range use the existing paginator request', async () => {
-		await mount('standard', { embedded: true, type: 'event', query: '' });
-		button('オプション').click(); await flush();
-		button('ソート').click(); await flush();
-		element<HTMLButtonElement>('[data-choice-value=createdAt]').click(); await flush();
-		const dates = host.querySelectorAll<HTMLInputElement>('input[type=date]');
-		dates[0].value = '2026-10-01'; dates[0].dispatchEvent(new Event('input'));
-		dates[1].value = '2026-10-02'; dates[1].dispatchEvent(new Event('input')); await flush();
+	// 検索の対象から「イベント」を消した（CherryPick のイベント機能の入口を閉じる）。
+	test('the target picker offers notes and users only', async () => {
+		await mount('standard', { embedded: true });
+		button('検索対象').click(); await flush();
+		const choices = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-choice-value]'));
+		expect(choices.map(choice => choice.dataset.choiceValue)).toEqual(['note', 'user']);
+		expect(choices.map(choice => choice.textContent)).not.toContain('イベント');
+	});
+
+	test('type=event falls back to the note search', async () => {
+		await mount('standard', { embedded: true, type: 'event' });
+		expect(button('検索対象').textContent).toContain('ノート');
 		await submit();
-		expect(requests.at(-1)).toEqual({ endpoint: 'notes/events/search', params: {
-			query: undefined, sortBy: 'createdAt', origin: 'combined',
-			sinceDate: new Date('2026-10-01').getTime(), untilDate: new Date('2026-10-02').getTime() + 86400000,
-		} });
+		expect(requests).toEqual([{ endpoint: 'notes/search', params: { query: '旗鯖', host: '.' } }]);
+		button('検索対象').click(); await flush();
+		const pressed = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-choice-value][aria-pressed=true]'));
+		expect(pressed.map(choice => choice.dataset.choiceValue)).toEqual(['note']);
 	});
 
 	test('Escape closes picker, conditions, then asks the parent to close', async () => {

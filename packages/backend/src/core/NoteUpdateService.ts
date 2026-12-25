@@ -11,8 +11,6 @@ import { DataSource } from 'typeorm';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import * as mfm from 'mfm-js';
 import { MiNote } from '@/models/Note.js';
-import { MiEvent } from '@/models/Event.js';
-import type { IEvent } from '@/models/Event.js';
 import type { NotesRepository, UsersRepository } from '@/models/_.js';
 import type { MiUser } from '@/models/User.js';
 import { RelayService } from '@/core/RelayService.js';
@@ -25,6 +23,7 @@ import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { deliverNoteActivity } from '@/core/activitypub/note-delivery.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
+import { getNoteDisplayText } from '@/misc/get-note-display-text.js';
 import { bindThis } from '@/decorators.js';
 import { DB_MAX_NOTE_TEXT_LENGTH } from '@/const.js';
 import Logger from '@/logger.js';
@@ -51,7 +50,6 @@ type Option = {
 	apHashtags?: string[] | null;
 	apEmojis?: string[] | null;
 	poll?: IPoll | null;
-	event?: IEvent | null;
 	deleteAt?: Date | null;
 };
 
@@ -149,8 +147,9 @@ export class NoteUpdateService implements OnApplicationShutdown {
 			updatedAt: data.updatedAt,
 			fileIds: data.files ? data.files.map(file => file.id) : [],
 			text: data.text,
+			// 旗鯖fork: 題名は表示に使う（NoteEntityService の【題名】）ので、連合先での編集を反映する。渡されない編集（ローカル）では変えない
+			...(data.name !== undefined ? { name: data.name?.slice(0, 256) ?? null } : {}),
 			hasPoll: data.poll != null,
-			hasEvent: data.event != null,
 			cw: data.cw ?? null,
 			tags: tags.map(tag => normalizeTag(tag)),
 			emojis,
@@ -163,32 +162,21 @@ export class NoteUpdateService implements OnApplicationShutdown {
 
 		// 投稿を更新
 		try {
-			const [originalPoll, originalEvent] = await Promise.all([
-				note.hasPoll
-					? this.db.getRepository(MiPoll).findOneBy({ noteId: note.id }).then(poll =>
-						poll ? {
-							choices: poll.choices,
-							multiple: poll.multiple,
-							expiresAt: poll.expiresAt,
-						} : null,
-					)
-					: Promise.resolve(null),
-				note.hasEvent
-					? this.db.getRepository(MiEvent).findOneBy({ noteId: note.id }).then(event =>
-						event ? {
-							title: event.title,
-							start: event.start,
-							end: event.end,
-							metadata: event.metadata,
-						} : null,
-					)
-					: Promise.resolve(null),
-			]);
+			const originalPoll = note.hasPoll
+				? await this.db.getRepository(MiPoll).findOneBy({ noteId: note.id }).then(poll =>
+					poll ? {
+						choices: poll.choices,
+						multiple: poll.multiple,
+						expiresAt: poll.expiresAt,
+					} : null,
+				)
+				: null;
 
-			// Start transaction for any poll or event changes
+			// 旗鯖fork: CherryPick のノートのイベントは廃止した
+			// Start transaction for any poll changes
 			const utageCandidate = this.utageService.isCandidate(note);
 			let utageChange: Awaited<ReturnType<UtageService['onNoteUpdatedInTransaction']>> = null;
-			const needsTransaction = note.hasPoll || values.hasPoll || note.hasEvent || values.hasEvent || utageCandidate;
+			const needsTransaction = note.hasPoll || values.hasPoll || utageCandidate;
 
 			if (needsTransaction) {
 				await this.db.transaction(async transactionalEntityManager => {
@@ -228,50 +216,13 @@ export class NoteUpdateService implements OnApplicationShutdown {
 						// Remove poll
 						await transactionalEntityManager.delete(MiPoll, { noteId: note.id });
 					}
-
-					if (note.hasEvent && values.hasEvent) {
-						const old_event = await transactionalEntityManager.findOneBy(MiEvent, { noteId: note.id });
-						if (old_event && (
-							old_event.start !== data.event!.start ||
-							old_event.end !== data.event!.end ||
-							old_event.title !== data.event!.title ||
-							old_event.metadata !== data.event!.metadata
-						)) {
-							await transactionalEntityManager.delete(MiEvent, { noteId: note.id });
-							const event = new MiEvent({
-								noteId: note.id,
-								title: data.event!.title,
-								start: data.event!.start,
-								end: data.event!.end ?? undefined,
-								metadata: data.event!.metadata,
-								noteVisibility: note.visibility,
-								userId: user.id,
-								userHost: user.host,
-							});
-							await transactionalEntityManager.insert(MiEvent, event);
-						}
-					} else if (!note.hasEvent && values.hasEvent) {
-						const event = new MiEvent({
-							noteId: note.id,
-							title: data.event!.title,
-							start: data.event!.start,
-							end: data.event!.end ?? undefined,
-							metadata: data.event!.metadata,
-							noteVisibility: note.visibility,
-							userId: user.id,
-							userHost: user.host,
-						});
-						await transactionalEntityManager.insert(MiEvent, event);
-					} else if (note.hasEvent && !values.hasEvent) {
-						await transactionalEntityManager.delete(MiEvent, { noteId: note.id });
-					}
 				});
 			} else {
 				await this.notesRepository.update({ id: note.id }, values);
 			}
 
 			if (utageChange) await this.utageService.afterCommit([utageChange]);
-			await this.noteHistoryService.recordHistory(values, note, originalPoll, originalEvent, { updatedAt: data.updatedAt });
+			await this.noteHistoryService.recordHistory(values, note, originalPoll, { updatedAt: data.updatedAt });
 
 			return await this.notesRepository.findOneBy({ id: note.id });
 		} catch (e) {
@@ -314,9 +265,10 @@ export class NoteUpdateService implements OnApplicationShutdown {
 					});
 				}
 			}
+			const text = getNoteDisplayText(note); // 旗鯖fork: 表示中の画面から題名と元の URL が消えないよう、取得のときと同じ本文を送る
 			this.globalEventService.publishNoteStream(note, 'updated', {
 				cw: note.cw,
-				text: note.text == null ? null : noteUtils.aiText(note.text, note.aiUsage, false),
+				text: text == null ? null : noteUtils.aiText(text, note.aiUsage, false),
 				aiUsage: note.aiUsage ?? null,
 				updatedAt: note.updatedAt,
 				...(emojis == null ? {} : { emojis }),

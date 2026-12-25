@@ -2576,41 +2576,9 @@ export interface Locale extends ILocale {
      */
     "close": string;
     /**
-     * グループ
-     */
-    "group": string;
-    /**
-     * グループ
-     */
-    "groups": string;
-    /**
-     * グループを作成
-     */
-    "createGroup": string;
-    /**
-     * 所有グループ
-     */
-    "ownedGroups": string;
-    /**
-     * 参加しているグループ
-     */
-    "joinedGroups": string;
-    /**
-     * 招待
-     */
-    "invites": string;
-    /**
-     * グループ名
-     */
-    "groupName": string;
-    /**
      * メンバー
      */
     "members": string;
-    /**
-     * 譲渡
-     */
-    "transfer": string;
     /**
      * タイトル
      */
@@ -2635,10 +2603,6 @@ export interface Locale extends ILocale {
      * {user}のノート
      */
     "noteOf": ParameterizedString<"user">;
-    /**
-     * グループに招待
-     */
-    "inviteToGroup": string;
     /**
      * 引用付き
      */
@@ -2736,10 +2700,6 @@ export interface Locale extends ILocale {
      */
     "uiLanguage": string;
     /**
-     * グループに招待されました
-     */
-    "groupInvited": string;
-    /**
      * {x}について
      */
     "aboutX": ParameterizedString<"x">;
@@ -2767,14 +2727,6 @@ export interface Locale extends ILocale {
      * ポップアップ
      */
     "popup": string;
-    /**
-     * グループがありません
-     */
-    "youHaveNoGroups": string;
-    /**
-     * 既存のグループに招待してもらうか、新しくグループを作成してください。
-     */
-    "joinOrCreateGroup": string;
     /**
      * ノートのアクションをホバー時のみ表示する
      */
@@ -4469,14 +4421,6 @@ export interface Locale extends ILocale {
      */
     "hide": string;
     /**
-     * グループから抜ける
-     */
-    "leaveGroup": string;
-    /**
-     * 「{name}」から抜けますか？
-     */
-    "leaveGroupConfirm": ParameterizedString<"name">;
-    /**
      * モバイルデバイスのときドロワーで表示
      */
     "useDrawerReactionPickerForMobile": string;
@@ -5220,18 +5164,6 @@ export interface Locale extends ILocale {
      * 常に広告を表示する
      */
     "forceShowAds": string;
-    /**
-     * イベント
-     */
-    "event": string;
-    /**
-     * イベント
-     */
-    "events": string;
-    /**
-     * 倒叙
-     */
-    "reverseChronological": string;
     /**
      * メモを追加
      */
@@ -7298,20 +7230,6 @@ export interface Locale extends ILocale {
          */
         "maintenanceNote": string;
     };
-    "_group": {
-        /**
-         * グループオーナー
-         */
-        "leader": string;
-        /**
-         * 追放
-         */
-        "banish": string;
-        /**
-         * 本当に"{name}"さんを"{group}"から追放しますか？
-         */
-        "banishConfirm": ParameterizedString<"name" | "group">;
-    };
     "_cherrypick": {
         /**
          * 独自機能
@@ -7836,108 +7754,6 @@ export interface Locale extends ILocale {
          * 新規登録前に表示する、サーバーの簡潔なルールを設定します。内容は利用規約の要約とすることを推奨します。
          */
         "description": string;
-    };
-    "_event": {
-        /**
-         * 開始日時
-         */
-        "startDateTime": string;
-        /**
-         * 終了日時
-         */
-        "endDateTime": string;
-        /**
-         * 開始日
-         */
-        "startDate": string;
-        /**
-         * 終了日
-         */
-        "endDate": string;
-        /**
-         * 開始時刻
-         */
-        "startTime": string;
-        /**
-         * 終了時刻
-         */
-        "endTime": string;
-        /**
-         * 属性
-         */
-        "detailName": string;
-        /**
-         * 値
-         */
-        "detailValue": string;
-        /**
-         * 所在地
-         */
-        "location": string;
-        /**
-         * ドアタイム
-         */
-        "doorTime": string;
-        /**
-         * 主催者
-         */
-        "organizer": string;
-        /**
-         * 主催者リンク
-         */
-        "organizerLink": string;
-        /**
-         * オーディエンス
-         */
-        "audience": string;
-        /**
-         * 言語
-         */
-        "language": string;
-        /**
-         * 年齢層
-         */
-        "ageRange": string;
-        /**
-         * チケット
-         */
-        "ticketsUrl": string;
-        /**
-         * 無料
-         */
-        "isFree": string;
-        /**
-         * 価格
-         */
-        "price": string;
-        /**
-         * 可用性
-         */
-        "availability": string;
-        /**
-         * から
-         */
-        "from": string;
-        /**
-         * まで
-         */
-        "until": string;
-        /**
-         * アベイラビリティ開始
-         */
-        "availabilityStart": string;
-        /**
-         * アベイラビリティ終了
-         */
-        "availabilityEnd": string;
-        /**
-         * キーワード
-         */
-        "keywords": string;
-        /**
-         * 出演者
-         */
-        "performers": string;
     };
     "_serverSettings": {
         "_hataskFestivalBoost": {
@@ -9867,10 +9683,6 @@ export interface Locale extends ILocale {
              * 通知のメール（フォロー申請）
              */
             "emailNotifyFollowRequest": string;
-            /**
-             * 通知のメール（グループへの招待）
-             */
-            "emailNotifyGroupInvited": string;
             /**
              * アップロード可能なファイル種別
              */
@@ -11835,10 +11647,6 @@ export interface Locale extends ILocale {
          */
         "userList": string;
         /**
-         * 指定したグループのユーザーのノート
-         */
-        "userGroup": string;
-        /**
          * 指定した一人または複数のユーザーを除いた全てのノート
          */
         "userBlacklist": string;
@@ -12779,10 +12587,6 @@ export interface Locale extends ILocale {
          */
         "yourFollowRequestAccepted": string;
         /**
-         * {userName}があなたをグループに招待しました
-         */
-        "youWereInvitedToGroup": ParameterizedString<"userName">;
-        /**
          * アンケートの結果が出ました
          */
         "pollEnded": string;
@@ -12944,10 +12748,6 @@ export interface Locale extends ILocale {
              * フォローが受理された
              */
             "followRequestAccepted": string;
-            /**
-             * グループに招待された
-             */
-            "groupInvited": string;
             /**
              * ロールが付与された
              */
@@ -14571,10 +14371,6 @@ export interface Locale extends ILocale {
          */
         "userPlaceholder": string;
         /**
-         * イベントを検索
-         */
-        "eventPlaceholder": string;
-        /**
          * 全て
          */
         "searchScopeAll": string;
@@ -15728,10 +15524,6 @@ export interface Locale extends ILocale {
                  * フォロー申請
                  */
                 "receiveFollowRequest": string;
-                /**
-                 * グループへの招待
-                 */
-                "groupInvited": string;
             };
         };
         "_hatabo": {
@@ -17693,6 +17485,14 @@ export interface Locale extends ILocale {
              * 日時はこの端末の現地時間です。
              */
             "highlightLocalTime": string;
+            /**
+             * 開始日時
+             */
+            "highlightStart": string;
+            /**
+             * 終了日時
+             */
+            "highlightEnd": string;
             /**
              * 終了日時は開始日時より後にしてください。
              */
@@ -21528,10 +21328,6 @@ export interface Locale extends ILocale {
              * これより前のノートはありません
              */
             "endOfTimeline": string;
-            /**
-             * イベント
-             */
-            "event": string;
             /**
              * フォームを広げる
              */
@@ -66790,10 +66586,6 @@ export interface Locale extends ILocale {
                      */
                     "chatInvite": string;
                     /**
-                     * グループへの招待
-                     */
-                    "group": string;
-                    /**
                      * アンケート
                      */
                     "poll": string;
@@ -66943,10 +66735,6 @@ export interface Locale extends ILocale {
                      * DM/チャット/招待
                      */
                     "chatInvite": string;
-                    /**
-                     * グループ/招待
-                     */
-                    "group": string;
                     /**
                      * チャンネル/プライベート/メンバー
                      */
@@ -75077,7 +74865,7 @@ export interface Locale extends ILocale {
              */
             "postWithTools": ParameterizedString<"post">;
             /**
-             * アンケート・ハッシュタグ・イベントなど
+             * アンケート・ハッシュタグなど
              */
             "longPressExamples": string;
         };

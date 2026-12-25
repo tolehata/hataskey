@@ -11,7 +11,7 @@ export const menuAliases = {
 	favorites: ['お気に入り', 'スター'], lists: ['リスト', 'ユーザーリスト'], antennas: ['アンテナ'],
 	clips: ['クリップ'], followRequests: ['フォローリクエスト', 'フォロー申請'], channels: ['チャンネル'],
 	achievements: ['実績', 'バッジ'], explore: ['みつける', '見つける', '探す'], announcements: ['お知らせ', 'アナウンス'],
-	groups: ['グループ'],
+	// ユーザーグループ（groups）はナビから消したので、ここからも案内しない。
 };
 
 export const settingsAliases = ['設定', 'せってい', '環境設定'];

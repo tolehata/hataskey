@@ -6,7 +6,6 @@
 import type { note } from 'cherrypick-js';
 import { Entity, Index, JoinColumn, Column, PrimaryColumn, ManyToOne } from 'typeorm';
 import { noteVisibilities, noteReactionAcceptances } from '@/types.js';
-import * as Event from '@/models/Event.js';
 import { id } from './util/id.js';
 import { MiUser } from './User.js';
 import { MiChannel } from './Channel.js';
@@ -49,11 +48,6 @@ export class MiNoteDraft {
 	})
 	@JoinColumn()
 	public renote: MiNote | null;
-
-	@Column('boolean', {
-		default: false,
-	})
-	public hasEvent: boolean;
 
 	// TODO: varcharにしたい(Note.tsと同じ)
 	@Column('text', {
@@ -180,36 +174,6 @@ export class MiNoteDraft {
 		default: false,
 	})
 	public isActuallyScheduled: boolean;
-
-	@Index()
-	@Column('timestamp with time zone', {
-		comment: 'The start time of the event',
-		nullable: true,
-	})
-	public eventStart: Date | null;
-
-	@Column('timestamp with time zone', {
-		comment: 'The end of the event',
-		nullable: true,
-	})
-	public eventEnd: Date | null;
-
-	@Column({
-		type: 'varchar',
-		length: 128,
-		comment: 'short name of event',
-		nullable: true,
-	})
-	public eventTitle: string | null;
-
-	@Column('jsonb', {
-		default: {
-			'@context': 'https://schema.org/',
-			'@type': 'Event',
-		},
-		comment: 'metadata object describing the event. Follows https://schema.org/Event',
-	})
-	public eventMetadata: Event.EventSchema;
 
 	@Column('timestamp with time zone', {
 		nullable: true,

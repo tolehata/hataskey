@@ -41,7 +41,7 @@ function fixture(initial: MiNotification[] = []) {
 	};
 	const entity = new NotificationEntityService(
 		{ get: () => ({ packMany: vi.fn().mockResolvedValue([]) }) } as never,
-		{} as never, {} as never, {} as never, {} as never, {} as never, {} as never, cache as never,
+		{} as never, {} as never, {} as never, {} as never, {} as never, cache as never,
 	);
 	entity.onModuleInit();
 	const entries = new Map(initial.map(notification => [`${1000 + Number(notification.id.slice(6))}-0`, notification]));

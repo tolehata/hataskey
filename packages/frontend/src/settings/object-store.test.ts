@@ -174,7 +174,7 @@ describe('accountSet', () => {
 	});
 
 	test('外すと、ほかの物は残す。初期値は渡した配列', async () => {
-		const email = accountSet('emailNotificationTypes', ['follow', 'groupInvited']);
+		const email = accountSet('emailNotificationTypes', ['follow', 'quote']);
 		const saving = email.has('follow').set(false);
 		await wait(800);
 		await saving;

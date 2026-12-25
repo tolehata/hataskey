@@ -7,7 +7,7 @@ function snapshot() {
 		schemaVersion: 1, draftText: 'draft', draftFiles: [{ id: 'file', name: 'file.png', type: 'image/png', url: 'https://example.com/file.png', thumbnailUrl: null, isSensitive: false }],
 		cwEnabled: true, cwText: 'warning', pollEnabled: true, pollChoices: ['a', 'b'],
 		pollMultiple: true, pollExpiresAt: 123456, pollExpiredAfterUnit: 'original',
-		event: { title: 'event', start: 123456 }, reactionAcceptance: 'likeOnly',
+		reactionAcceptance: 'likeOnly',
 		visibility: 'specified', localOnly: true, visibleUsers: [{ id: 'viewer', username: 'viewer' }],
 		context: { kind: 'reply', note: { id: 'reply', user: { id: 'author', username: 'author' } }, channel: null },
 		editingNote: { id: 'edit', user: { id: 'author', username: 'author' } },
@@ -21,6 +21,10 @@ describe('UI S composer draft snapshots', () => {
 		expect(restored).toEqual(saved);
 		expect(restored.context).not.toBe(saved.context);
 		expect(isMeaningfulHk3ComposerDraft(restored)).toBe(true);
+	});
+	// ノートのイベントは廃止した。前の版が保存した下書きは、イベントだけを捨てて残りを復元する
+	it.each([null, { title: 'event', start: 123456 }, 'broken'])('drops the abolished event of an older snapshot (%o)', event => {
+		expect(parseHk3ComposerDraft({ ...snapshot(), event })).toEqual(snapshot());
 	});
 	it.each(['draftFiles', 'pollChoices', 'visibility', 'context', 'editingNote'])('rejects malformed %s before applying a snapshot', field => {
 		expect(() => parseHk3ComposerDraft({ ...snapshot(), [field]: 'broken' })).toThrow();

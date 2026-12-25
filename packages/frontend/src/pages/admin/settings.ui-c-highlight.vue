@@ -18,10 +18,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-if="selected">
 			<FormSplit>
 				<MkInput v-model="state.start" type="datetime-local" required :disabled="saving">
-					<template #label>{{ i18n.ts._event.startDateTime }}</template>
+					<template #label>{{ copy.highlightStart }}</template>
 				</MkInput>
 				<MkInput v-model="state.end" type="datetime-local" required :disabled="saving">
-					<template #label>{{ i18n.ts._event.endDateTime }}</template>
+					<template #label>{{ copy.highlightEnd }}</template>
 					<template #caption>
 						<span v-if="state.start && state.end && !period" :class="$style.over" role="alert">{{ copy.highlightInvalidPeriod }}</span>
 						<template v-else>{{ copy.highlightLocalTime }}</template>

@@ -49,7 +49,6 @@ export interface PostFormProps {
 	initialVisibility?: (typeof Misskey.noteVisibilities)[number];
 	initialFiles?: Misskey.entities.DriveFile[];
 	initialPoll?: PollEditorModelValue | null;
-	initialEvent?: Misskey.entities.Note['event'];
 	initialReactionAcceptance?: Misskey.entities.Note['reactionAcceptance'];
 	/** false prevents an unrelated saved draft from replacing explicit inputs. */
 	restoreDraft?: boolean;

@@ -18,8 +18,6 @@ import type { IMentionedRemoteUsers } from '@/models/Note.js';
 import { MiNote } from '@/models/Note.js';
 import { MiAutoRenoteAttempt, MiAutoRenoteUsage } from '@/models/AutoRenote.js';
 import { AUTO_RENOTE_INACTIVITY_MS, autoRenoteMonth } from '@/misc/auto-renote.js';
-import { MiEvent } from '@/models/Event.js';
-import type { IEvent } from '@/models/Event.js';
 import type { BlockingsRepository, ChannelFollowingsRepository, ChannelMembersRepository, ChannelsRepository, DriveFilesRepository, FollowingsRepository, InstancesRepository, MiFollowing, MiMeta, MutingsRepository, NotesRepository, NoteThreadMutingsRepository, UserListMembershipsRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiApp } from '@/models/App.js';
@@ -185,7 +183,6 @@ type Option = {
 	renote?: MiNote | null;
 	files?: MiDriveFile[] | null;
 	poll?: IPoll | null;
-	event?: IEvent | null;
 	localOnly?: boolean | null;
 	reactionAcceptance?: MiNote['reactionAcceptance'];
 	aiUsage?: MiNote['aiUsage'];
@@ -319,7 +316,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		aiUsage?: MiNote['aiUsage'];
 		disableRightClick: boolean | null;
 		poll: IPoll | null;
-		event: IEvent | null;
 		apMentions?: MinimumUser[] | null;
 		apHashtags?: string[] | null;
 		apEmojis?: string[] | null;
@@ -440,14 +436,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 		}
 
-		if (data.event) {
-			if (data.event.end != null) {
-				if (data.event.end.getTime() < Date.now()) {
-					throw new IdentifiableError('4d0d475c-2d2f-4f4f-a581-7fa54b501e52', 'Event end time must be future time');
-				}
-			}
-		}
-
 		let channel: MiChannel | null = null;
 		if (data.channelId != null) {
 			channel = await this.channelsRepository.findOneBy({ id: data.channelId, isArchived: false });
@@ -468,7 +456,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 			updatedAt: data.updatedAt,
 			files: files,
 			poll: data.poll,
-			event: data.event,
 			text: data.text,
 			reply,
 			renote,
@@ -729,7 +716,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 			name: data.name,
 			text: data.text,
 			hasPoll: data.poll != null,
-			hasEvent: data.event != null,
 			cw: data.cw ?? null,
 			tags: tags.map(tag => normalizeTag(tag)),
 			emojis,
@@ -783,7 +769,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 				...(data.reply ? [{ note: data.reply, kind: 'reply' as const }] : []),
 				...(data.renote ? [{ note: data.renote, kind: 'renote' as const }] : []),
 			];
-			if (data.autoRenoteAttemptId || insert.hasPoll || insert.hasEvent || this.utageService.isCandidate(insert) || utageParents.some(p => this.utageService.isCandidate(p.note))) {
+			// 旗鯖fork: CherryPick のノートのイベントは廃止した
+			if (data.autoRenoteAttemptId || insert.hasPoll || this.utageService.isCandidate(insert) || utageParents.some(p => this.utageService.isCandidate(p.note))) {
 				// Start transaction
 				await this.db.transaction(async transactionalEntityManager => {
 					if (data.autoRenoteAttemptId) {
@@ -820,21 +807,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 						});
 
 						await transactionalEntityManager.insert(MiPoll, poll);
-					}
-
-					if (insert.hasEvent) {
-						const event = new MiEvent({
-							noteId: insert.id,
-							start: data.event!.start,
-							end: data.event!.end ?? undefined,
-							title: data.event!.title,
-							metadata: data.event!.metadata,
-							noteVisibility: insert.visibility,
-							userId: user.id,
-							userHost: user.host,
-						});
-
-						await transactionalEntityManager.insert(MiEvent, event);
 					}
 				});
 			} else {

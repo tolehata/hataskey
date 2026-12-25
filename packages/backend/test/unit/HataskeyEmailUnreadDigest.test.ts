@@ -18,14 +18,14 @@ test('subject, title and counts follow the spec in Japanese', () => {
 	const doc = createHataskeyEmail(input([
 		{ type: 'mention', count: 4, items: [item(), item(), item(), item()] },
 		{ type: 'follow', count: 0, items: [] },
-		{ type: 'groupInvited', count: 1, items: [item({ excerpt: { kind: 'group', name: '週末の山歩き' } })] },
+		{ type: 'receiveFollowRequest', count: 1, items: [item()] },
 	]), brand, 'ja');
 	expect(doc.subject).toBe('はたすきーの未読の通知（5件）');
 	expect(doc.title).toBe('未読の通知が5件あります。');
-	expect(doc.digest!.summary).toEqual([{ label: 'メンション', count: '4件' }, { label: 'グループへの招待', count: '1件' }]);
+	expect(doc.digest!.summary).toEqual([{ label: 'メンション', count: '4件' }, { label: 'フォロー申請', count: '1件' }]);
 	expect(doc.digest!.sections[0].items).toHaveLength(3);
 	expect(doc.digest!.sections[0].more).toBe('ほか1件');
-	expect(doc.digest!.sections[1].items[0]).toMatchObject({ textLabel: 'グループ', text: '週末の山歩き', time: '19:42' });
+	expect(doc.digest!.sections[1].items[0]).toMatchObject({ time: '19:42' });
 	expect(doc.intro[0].replaceAll(PHRASE, '')).toBe('12月18日 12:00以降に届いた、まだ読んでいない通知です。');
 	expect(doc.action).toEqual({ label: '通知を開く', url: 'https://example.invalid/my/notifications' });
 	expect(doc.secondaryAction).toEqual({ label: 'メールの設定', url: 'https://example.invalid/settings/email' });

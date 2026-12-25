@@ -78,8 +78,6 @@ function excerptOf(notification: Packed<'Notification'>): UnreadDigestExcerpt | 
 		case 'reply':
 		case 'quote':
 			return noteExcerpt(notification.note);
-		case 'groupInvited':
-			return { kind: 'group', name: notification.invitation.group.name };
 		default:
 			return undefined;
 	}

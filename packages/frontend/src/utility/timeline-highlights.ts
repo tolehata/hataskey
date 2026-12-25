@@ -128,7 +128,7 @@ function noteTree(note: entities.Note): entities.Note[] {
 /** Match the native note's displayed author without replacing the outer timeline ID. */
 function displayedNote(note: entities.Note): entities.Note {
 	const pureRenote = note.renoteId != null && note.replyId == null && note.text == null && note.cw == null &&
-		(note.fileIds?.length ?? 0) === 0 && note.poll == null && note.event == null;
+		(note.fileIds?.length ?? 0) === 0 && note.poll == null;
 	return pureRenote && note.renote ? note.renote : note;
 }
 

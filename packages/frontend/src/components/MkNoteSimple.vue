@@ -17,7 +17,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</template>
 					</I18n>
 				</MkInfo>
-				<MkEvent v-if="note.event" :note="note"/>
 				<p v-if="note.cw != null" :class="$style.cw">
 					<Mfm v-if="note.cw != ''" style="margin-right: 8px;" :text="note.cw" :author="note.user" :nyaize="'respect'" :emojiUrls="note.emojis"/>
 					<MkCwButton v-model="showContent" :text="note.text" :renote="note.renote" :files="note.files" :poll="note.poll" @click.stop/>
@@ -36,7 +35,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 			</I18n>
 		</MkInfo>
-		<MkEvent v-if="note.event" :note="note"/>
 		<p v-if="note.cw != null" :class="$style.cw">
 			<Mfm v-if="note.cw != ''" style="margin-right: 8px;" :text="note.cw" :author="note.user" :nyaize="'respect'" :emojiUrls="note.emojis"/>
 			<MkCwButton v-model="showContent" :text="note.text" :renote="note.renote" :files="note.files" :poll="note.poll" @click.stop/>
@@ -59,7 +57,6 @@ import MkSubNoteContent from '@/components/MkSubNoteContent.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
-import MkEvent from '@/components/MkEvent.vue';
 import { mainRouter } from '@/router.js';
 import { useRouter } from '@/router.js';
 import { notePage } from '@@/js/note.js';

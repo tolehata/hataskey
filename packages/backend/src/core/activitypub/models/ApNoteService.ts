@@ -39,7 +39,6 @@ import { ApPersonService } from './ApPersonService.js';
 import { extractApHashtags } from './tag.js';
 import { ApMentionService } from './ApMentionService.js';
 import { ApQuestionService } from './ApQuestionService.js';
-import { ApEventService } from './ApEventService.js';
 import { ApImageService } from './ApImageService.js';
 import type { Resolver } from '../ApResolverService.js';
 import type { IObject, IPost } from '../type.js';
@@ -77,7 +76,6 @@ export class ApNoteService {
 		private apMentionService: ApMentionService,
 		private apImageService: ApImageService,
 		private apQuestionService: ApQuestionService,
-		private apEventService: ApEventService,
 		private appLockService: AppLockService,
 		private pollService: PollService,
 		private noteCreateService: NoteCreateService,
@@ -342,8 +340,6 @@ export class ApNoteService {
 
 		const apEmojis = await this.extractNoteEmojiNames(note, actor.host);
 
-		const event = await this.apEventService.extractEventFromNote(note, resolver).catch(() => undefined);
-
 		try {
 			return await this.noteCreateService.create(actor, {
 				createdAt: note.published ? new Date(note.published) : null,
@@ -351,6 +347,7 @@ export class ApNoteService {
 				files,
 				reply,
 				renote: quote,
+				// 旗鯖fork: Event 型（題名と日時を持つオブジェクト）も普通のノートとして取り込む。題名は name に残り、表示の本文に【題名】と元の URL が付く
 				name: note.name,
 				cw,
 				text,
@@ -363,7 +360,6 @@ export class ApNoteService {
 				apHashtags,
 				apEmojis,
 				poll,
-				event,
 				uri: note.id,
 				url: url,
 				deleteAt: note.deleteAt ? new Date(note.deleteAt) : null,
@@ -450,20 +446,17 @@ export class ApNoteService {
 
 		const poll = await this.apQuestionService.extractPollFromQuestion(note, resolver).catch(() => undefined);
 
-		const event = await this.apEventService.extractEventFromNote(note, resolver).catch(() => undefined);
-
 		try {
 			return await this.noteUpdateService.update(actor, {
 				updatedAt: note.updated ? new Date(note.updated) : null,
 				files,
-				name: note.name,
+				name: note.name ?? null,
 				cw,
 				text,
 				disableRightClick: note.disableRightClick,
 				apHashtags,
 				apEmojis,
 				poll,
-				event,
 				deleteAt: note.deleteAt,
 			}, target, silent);
 		} catch (err: any) {

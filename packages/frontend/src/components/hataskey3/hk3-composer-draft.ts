@@ -22,7 +22,6 @@ export type Hk3ComposerDraft = {
 	pollMultiple: boolean;
 	pollExpiresAt: number | null;
 	pollExpiredAfterUnit: 'original' | 'infinite' | 'hour' | 'day' | 'week';
-	event: Record<string, unknown> | null;
 	reactionAcceptance: Misskey.entities.Note['reactionAcceptance'];
 	visibility: Visibility;
 	localOnly: boolean;
@@ -62,7 +61,6 @@ export function parseHk3ComposerDraft(value: unknown): Hk3ComposerDraft {
 		|| !Array.isArray(value.pollChoices) || value.pollChoices.length < 2 || value.pollChoices.length > 10 || !value.pollChoices.every(choice => typeof choice === 'string')
 		|| !(value.pollExpiresAt === null || typeof value.pollExpiresAt === 'number' && Number.isFinite(value.pollExpiresAt))
 		|| !['original', 'infinite', 'hour', 'day', 'week'].includes(value.pollExpiredAfterUnit as string)
-		|| !(value.event === null || record(value.event))
 		|| ![null, 'likeOnly', 'likeOnlyForRemote', 'nonSensitiveOnly', 'nonSensitiveOnlyForLocalLikeOnlyForRemote'].includes(value.reactionAcceptance as string | null)
 		|| !['public', 'home', 'followers', 'specified'].includes(value.visibility as string)
 		|| !Array.isArray(value.visibleUsers) || !value.visibleUsers.every(user)
@@ -73,6 +71,8 @@ export function parseHk3ComposerDraft(value: unknown): Hk3ComposerDraft {
 		&& (ctx.channel === null || channel(ctx.channel))
 		&& (ctx.kind === 'channel' ? channel(ctx.channel) : note(ctx.note)))) throw new Error('Invalid UI S composer context');
 	const restored = JSON.parse(JSON.stringify(value)) as Hk3ComposerDraft;
+	// ノートのイベントは廃止した。前に保存した下書きの event は捨て、残りを復元する
+	delete (restored as Record<string, unknown>).event;
 	if (value.autoRenote != null) {
 		const options = parseAutoRenoteOptions(value.autoRenote);
 		if (!options) throw new Error('Invalid automatic renote draft');
@@ -84,7 +84,7 @@ export function parseHk3ComposerDraft(value: unknown): Hk3ComposerDraft {
 export function isMeaningfulHk3ComposerDraft(data: Hk3ComposerDraft): boolean {
 	return Boolean(data.draftText.trim() || data.draftFiles.length || data.cwEnabled || data.cwText
 		|| data.pollEnabled || data.pollChoices.some(choice => choice !== '') || data.pollMultiple
-		|| data.pollExpiredAfterUnit !== 'infinite' || data.pollExpiresAt !== null || data.event
+		|| data.pollExpiredAfterUnit !== 'infinite' || data.pollExpiresAt !== null
 		|| data.reactionAcceptance || data.context || data.editingNote || data.visibleUsers.length
 		|| data.visibility !== 'public' || data.localOnly || data.autoRenote);
 }

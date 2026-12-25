@@ -5241,15 +5241,6 @@ export type paths = {
          */
         post: operations['i___update-email'];
     };
-    '/i/user-group-invites': {
-        /**
-         * i/user-group-invites
-         * @description No description provided.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *read:user-groups*
-         */
-        post: operations['i___user-group-invites'];
-    };
     '/i/webhooks/create': {
         /**
          * i/webhooks/create
@@ -5573,15 +5564,6 @@ export type paths = {
          *     **Credential required**: *Yes* / **Permission**: *write:account*
          */
         post: operations['notes___drafts___update'];
-    };
-    '/notes/events/search': {
-        /**
-         * notes/events/search
-         * @description No description provided.
-         *
-         *     **Credential required**: *No*
-         */
-        post: operations['notes___events___search'];
     };
     '/notes/favorites/create': {
         /**
@@ -6370,114 +6352,6 @@ export type paths = {
          */
         post: operations['users___get-frequently-replied-users'];
     };
-    '/users/groups/create': {
-        /**
-         * users/groups/create
-         * @description Create a new group.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___create'];
-    };
-    '/users/groups/delete': {
-        /**
-         * users/groups/delete
-         * @description Delete an existing group.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___delete'];
-    };
-    '/users/groups/invitations/accept': {
-        /**
-         * users/groups/invitations/accept
-         * @description No description provided.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___invitations___accept'];
-    };
-    '/users/groups/invitations/reject': {
-        /**
-         * users/groups/invitations/reject
-         * @description No description provided.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___invitations___reject'];
-    };
-    '/users/groups/invite': {
-        /**
-         * users/groups/invite
-         * @description Invite a user to an existing group.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___invite'];
-    };
-    '/users/groups/joined': {
-        /**
-         * users/groups/joined
-         * @description List the groups that the authenticated user is a member of.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *read:user-groups*
-         */
-        post: operations['users___groups___joined'];
-    };
-    '/users/groups/leave': {
-        /**
-         * users/groups/leave
-         * @description Leave a group. The owner of a group can not leave. They must transfer ownership or delete the group instead.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___leave'];
-    };
-    '/users/groups/owned': {
-        /**
-         * users/groups/owned
-         * @description List the groups that the authenticated user is the owner of.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *read:user-groups*
-         */
-        post: operations['users___groups___owned'];
-    };
-    '/users/groups/pull': {
-        /**
-         * users/groups/pull
-         * @description Removes a specified user from a group. The owner can not be removed.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___pull'];
-    };
-    '/users/groups/show': {
-        /**
-         * users/groups/show
-         * @description Show the properties of a group.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *read:user-groups*
-         */
-        post: operations['users___groups___show'];
-    };
-    '/users/groups/transfer': {
-        /**
-         * users/groups/transfer
-         * @description Transfer ownership of a group from the authenticated user to another user.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___transfer'];
-    };
-    '/users/groups/update': {
-        /**
-         * users/groups/update
-         * @description Update the properties of a group.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *write:user-groups*
-         */
-        post: operations['users___groups___update'];
-    };
     '/users/lists/create': {
         /**
          * users/lists/create
@@ -7015,15 +6889,6 @@ export type components = {
                     /** Format: misskey:id */
                     userListId: string;
                 };
-                groupInvited?: {
-                    /** @enum {string} */
-                    type: 'all' | 'following' | 'follower' | 'mutualFollow' | 'followingOrFollower' | 'never';
-                } | {
-                    /** @enum {string} */
-                    type: 'list';
-                    /** Format: misskey:id */
-                    userListId: string;
-                };
                 roleAssigned?: {
                     /** @enum {string} */
                     type: 'all' | 'following' | 'follower' | 'mutualFollow' | 'followingOrFollower' | 'never';
@@ -7165,19 +7030,6 @@ export type components = {
             userIds?: string[];
             isPublic: boolean;
         };
-        UserGroup: {
-            /**
-             * Format: id
-             * @example xxxxxxxxxx
-             */
-            id: string;
-            /** Format: date-time */
-            createdAt: string;
-            name: string;
-            /** Format: id */
-            ownerId: string;
-            userIds?: string[];
-        };
         Achievement: {
             name: components['schemas']['AchievementName'];
             unlockedAt: number;
@@ -7299,16 +7151,6 @@ export type components = {
             emojis?: {
                 [key: string]: string;
             };
-            event?: {
-                title: string;
-                /** Format: date-time */
-                start: string;
-                /** Format: date-time */
-                end: string | null;
-                metadata: {
-                    [key: string]: unknown;
-                };
-            } | null;
             /**
              * Format: id
              * @example xxxxxxxxxx
@@ -7415,7 +7257,6 @@ export type components = {
                 multiple: boolean;
                 choices: string[];
             } | null;
-            event?: Record<string, never> | null;
             /** Format: id */
             channelId: string | null;
             channel?: {
@@ -7840,22 +7681,6 @@ export type components = {
             createdAt: string;
             /** @enum {string} */
             type: 'test';
-        } | {
-            /** Format: id */
-            id: string;
-            notificationIds?: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** @enum {string} */
-            type: 'groupInvited';
-            user: components['schemas']['UserLite'];
-            invitation: {
-                /** Format: id */
-                id: string;
-                group: {
-                    name: string;
-                };
-            };
         };
         DriveFile: {
             /**
@@ -8132,11 +7957,9 @@ export type components = {
             keywords: string[][];
             excludeKeywords: string[][];
             /** @enum {string} */
-            src: 'home' | 'all' | 'users' | 'list' | 'group' | 'users_blacklist';
+            src: 'home' | 'all' | 'users' | 'list' | 'users_blacklist';
             /** Format: id */
             userListId: string | null;
-            /** Format: id */
-            userGroupId: string | null;
             users: string[];
             /** @default false */
             caseSensitive: boolean;
@@ -8471,7 +8294,6 @@ export type components = {
             emailNotifyQuote: boolean;
             emailNotifyFollow: boolean;
             emailNotifyFollowRequest: boolean;
-            emailNotifyGroupInvited: boolean;
             noteDraftLimit: number;
             canAutoRenote: boolean;
             autoRenoteMonthlyLimit: number;
@@ -9055,16 +8877,6 @@ export type components = {
                 multiple: boolean;
                 /** Format: date-time */
                 expiresAt: string | null;
-            } | null;
-            event?: {
-                title: string;
-                /** Format: date-time */
-                start: string;
-                /** Format: date-time */
-                end: string | null;
-                metadata: {
-                    [key: string]: unknown;
-                };
             } | null;
             fileIds?: string[];
             files?: components['schemas']['DriveFile'][];
@@ -18101,15 +17913,6 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
-                        emailNotifyGroupInvited?: {
-                            value: boolean;
-                            /** @default 0 */
-                            priority?: number;
-                            /** @default false */
-                            useDefault?: boolean;
-                        } & {
-                            [key: string]: unknown;
-                        };
                         canUseUiC?: {
                             value: boolean;
                             /** @default 0 */
@@ -18582,15 +18385,6 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
-                        emailNotifyGroupInvited?: {
-                            value: boolean;
-                            /** @default 0 */
-                            priority?: number;
-                            /** @default false */
-                            useDefault?: boolean;
-                        } & {
-                            [key: string]: unknown;
-                        };
                         canUseUiC?: {
                             value: boolean;
                             /** @default 0 */
@@ -18711,7 +18505,6 @@ export interface operations {
                         emailNotifyQuote?: boolean;
                         emailNotifyFollow?: boolean;
                         emailNotifyFollowRequest?: boolean;
-                        emailNotifyGroupInvited?: boolean;
                         canUseUiC?: boolean;
                         canUseHatabo?: boolean;
                         hataboLimit?: number;
@@ -19234,15 +19027,6 @@ export interface operations {
                                 userListId: string;
                             };
                             followRequestAccepted?: {
-                                /** @enum {string} */
-                                type: 'all' | 'following' | 'follower' | 'mutualFollow' | 'followingOrFollower' | 'never';
-                            } | {
-                                /** @enum {string} */
-                                type: 'list';
-                                /** Format: misskey:id */
-                                userListId: string;
-                            };
-                            groupInvited?: {
                                 /** @enum {string} */
                                 type: 'all' | 'following' | 'follower' | 'mutualFollow' | 'followingOrFollower' | 'never';
                             } | {
@@ -20863,11 +20647,9 @@ export interface operations {
                 'application/json': {
                     name: string;
                     /** @enum {string} */
-                    src: 'home' | 'all' | 'users' | 'list' | 'group' | 'users_blacklist';
+                    src: 'home' | 'all' | 'users' | 'list' | 'users_blacklist';
                     /** Format: misskey:id */
                     userListId?: string | null;
-                    /** Format: misskey:id */
-                    userGroupId?: string | null;
                     keywords: string[][];
                     excludeKeywords: string[][];
                     users: string[];
@@ -21273,11 +21055,9 @@ export interface operations {
                     antennaId: string;
                     name?: string;
                     /** @enum {string} */
-                    src?: 'home' | 'all' | 'users' | 'list' | 'group' | 'users_blacklist';
+                    src?: 'home' | 'all' | 'users' | 'list' | 'users_blacklist';
                     /** Format: misskey:id */
                     userListId?: string | null;
-                    /** Format: misskey:id */
-                    userGroupId?: string | null;
                     keywords?: string[][];
                     excludeKeywords?: string[][];
                     users?: string[];
@@ -53123,8 +52903,8 @@ export interface operations {
                     includeHataskApp?: boolean;
                     includeHatadySubtypes?: ('follow' | 'comment' | 'reaction' | 'milestone' | 'goalDone' | 'mediaComment' | 'mediaReply' | 'mediaReaction')[];
                     excludeHatadySubtypes?: ('follow' | 'comment' | 'reaction' | 'milestone' | 'goalDone' | 'mediaComment' | 'mediaReply' | 'mediaReaction')[];
-                    includeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'groupInvited' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote')[];
-                    excludeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'groupInvited' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote')[];
+                    includeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote' | 'groupInvited')[];
+                    excludeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote' | 'groupInvited')[];
                 };
             };
         };
@@ -53219,8 +52999,8 @@ export interface operations {
                     includeHataskApp?: boolean;
                     includeHatadySubtypes?: ('follow' | 'comment' | 'reaction' | 'milestone' | 'goalDone' | 'mediaComment' | 'mediaReply' | 'mediaReaction')[];
                     excludeHatadySubtypes?: ('follow' | 'comment' | 'reaction' | 'milestone' | 'goalDone' | 'mediaComment' | 'mediaReply' | 'mediaReaction')[];
-                    includeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'groupInvited' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote')[];
-                    excludeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'groupInvited' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote')[];
+                    includeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote' | 'groupInvited')[];
+                    excludeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'scheduledNotePosted' | 'scheduledNotePostFailed' | 'autoRenoteStopped' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'login' | 'createToken' | 'app' | 'hataFeed' | 'hatady' | 'hataskFlowerReady' | 'hataskFlowerBloomed' | 'hataskZukanUpdated' | 'hataskFestivalBloomed' | 'earthquake' | 'test' | 'addedToPrivateChannel' | 'removedFromPrivateChannel' | 'hataskDecorationUnlocked' | 'pollVote' | 'groupInvited')[];
                 };
             };
         };
@@ -54614,15 +54394,6 @@ export interface operations {
                             /** Format: misskey:id */
                             userListId: string;
                         };
-                        groupInvited?: {
-                            /** @enum {string} */
-                            type: 'all' | 'following' | 'follower' | 'mutualFollow' | 'followingOrFollower' | 'never';
-                        } | {
-                            /** @enum {string} */
-                            type: 'list';
-                            /** Format: misskey:id */
-                            userListId: string;
-                        };
                         roleAssigned?: {
                             /** @enum {string} */
                             type: 'all' | 'following' | 'follower' | 'mutualFollow' | 'followingOrFollower' | 'never';
@@ -54917,80 +54688,6 @@ export interface operations {
             };
             /** @description Too many requests */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    'i___user-group-invites': {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** @default 10 */
-                    limit?: number;
-                    /** Format: misskey:id */
-                    sinceId?: string;
-                    /** Format: misskey:id */
-                    untilId?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': {
-                        /** Format: id */
-                        id: string;
-                        group: components['schemas']['UserGroup'];
-                    }[];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56101,7 +55798,6 @@ export interface operations {
                     renote?: boolean;
                     withFiles?: boolean;
                     poll?: boolean;
-                    event?: boolean;
                     /** @default 10 */
                     limit?: number;
                     /** Format: misskey:id */
@@ -57201,12 +56897,6 @@ export interface operations {
                         expiresAt?: number | null;
                         expiredAfter?: number | null;
                     } | null;
-                    event?: {
-                        title?: string;
-                        start?: number;
-                        end?: number | null;
-                        metadata?: Record<string, never>;
-                    } | null;
                     scheduledDelete?: {
                         deleteAt?: number | null;
                         deleteAfter?: number | null;
@@ -57463,12 +57153,6 @@ export interface operations {
                         multiple?: boolean;
                         expiresAt?: number | null;
                         expiredAfter?: number | null;
-                    } | null;
-                    event?: {
-                        title?: string;
-                        start?: number;
-                        end?: number | null;
-                        metadata?: Record<string, never>;
                     } | null;
                     scheduledAt?: number | null;
                     /** @default false */
@@ -57733,12 +57417,6 @@ export interface operations {
                     } | null;
                     scheduledAt?: number | null;
                     isActuallyScheduled?: boolean;
-                    event?: {
-                        title?: string;
-                        start?: number;
-                        end?: number | null;
-                        metadata?: Record<string, never>;
-                    } | null;
                     scheduledDelete?: {
                         deleteAt?: number | null;
                         deleteAfter?: number | null;
@@ -57801,99 +57479,6 @@ export interface operations {
             };
             /** @description Too many requests */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    notes___events___search: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    query?: string | null;
-                    /** Format: misskey:id */
-                    sinceId?: string;
-                    /** Format: misskey:id */
-                    untilId?: string;
-                    /** @default 10 */
-                    limit?: number;
-                    /**
-                     * @default combined
-                     * @enum {string}
-                     */
-                    origin?: 'local' | 'remote' | 'combined';
-                    /** @default 0 */
-                    offset?: number;
-                    users?: string[] | null;
-                    sinceDate?: number | null;
-                    untilDate?: number | null;
-                    /** @description list of string -> [string] that filters events based on metadata. Each item in filters is applied as an AND */
-                    filters?: {
-                        /** @description the metadata string property to filter on. Can filter on nested properties using an array. such as `["location", "postalCode"]`. */
-                        key?: string[];
-                        /** @description The values to match the metadata against (case insensitive regex). Each item in this array is applied as an OR. Include null to indicate match on missing metadata */
-                        values?: (string | null)[];
-                    }[] | null;
-                    /**
-                     * @default startDate
-                     * @enum {string|null}
-                     */
-                    sortBy?: 'startDate' | 'createdAt' | null;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Note'][];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60223,12 +59808,6 @@ export interface operations {
                         multiple?: boolean;
                         expiresAt?: number | null;
                         expiredAfter?: number | null;
-                    } | null;
-                    event?: {
-                        title?: string;
-                        start?: number;
-                        end?: number | null;
-                        metadata?: Record<string, never>;
                     } | null;
                     cw: string | null;
                     aiUsage?: {
@@ -64117,779 +63696,6 @@ export interface operations {
                         user: components['schemas']['UserDetailed'];
                         weight: number;
                     }[];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___create: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['UserGroup'];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___delete: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___invitations___accept: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    invitationId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___invitations___reject: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    invitationId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___invite: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                    /** Format: misskey:id */
-                    userId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___joined: {
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['UserGroup'][];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___leave: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___owned: {
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['UserGroup'][];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___pull: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                    /** Format: misskey:id */
-                    userId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___show: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['UserGroup'];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___transfer: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                    /** Format: misskey:id */
-                    userId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['UserGroup'];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    users___groups___update: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    groupId: string;
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['UserGroup'];
                 };
             };
             /** @description Client error */

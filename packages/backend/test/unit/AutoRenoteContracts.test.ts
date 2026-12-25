@@ -86,7 +86,7 @@ describe('automatic renote stop notification contract', () => {
 		const pack = vi.fn();
 		const entity = new NotificationEntityService(
 			{ get: () => ({ pack }) } as never,
-			{} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never,
+			{} as never, {} as never, {} as never, {} as never, {} as never, {} as never,
 		);
 		entity.onModuleInit();
 		expect(await entity.pack(notice, 'owner', { checkValidNotifier: false })).toEqual({ ...notice, userId: undefined });

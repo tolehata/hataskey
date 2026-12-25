@@ -125,10 +125,6 @@ export const packedNoteDraftSchema = {
 				},
 			},
 		},
-		event: {
-			type: 'object',
-			optional: true, nullable: true,
-		},
 		channelId: {
 			type: 'string',
 			optional: false, nullable: true,

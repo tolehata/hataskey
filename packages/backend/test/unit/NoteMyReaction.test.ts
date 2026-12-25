@@ -22,7 +22,7 @@ function note(id: string, overrides: Partial<MiNote> = {}): MiNote {
 		visibility: 'public', localOnly: false, channelId: null, channel: null,
 		renoteId: null, renote: null, renoteUserId: null, replyId: null, reply: null, replyUserId: null,
 		fileIds: [], emojis: [], tags: [], mentions: [], visibleUserIds: [],
-		hasPoll: false, hasEvent: false, reactions: { '👍': 1 }, reactionAndUserPairCache: [],
+		hasPoll: false, reactions: { '👍': 1 }, reactionAndUserPairCache: [],
 		renoteCount: 0, repliesCount: 0, clippedCount: 0,
 		...overrides,
 	} as MiNote;
@@ -81,6 +81,16 @@ function fixture(rows: Reaction[] = [], enableReactionsBuffering = false, buffer
 	vi.spyOn(service, 'shouldHideNote').mockResolvedValue(false);
 	return { service, reactions, loadedNotes, noteLoader };
 }
+
+// 旗鯖fork: ノートのイベントを廃止したので、連合の Event 型から取り込んだノートも、題名と元の URL を本文に添えて出す。
+describe('remote notes with a title', () => {
+	test('show the title and the original URL around the body, even without a body', async () => {
+		const f = fixture();
+		const remote = { name: 'お祭り', uri: 'https://remote.test/events/1', url: null };
+		expect((await f.service.pack(note('titled', { ...remote, text: '本文' }), null)).text).toBe('【お祭り】\n本文\n\nhttps://remote.test/events/1');
+		expect((await f.service.pack(note('untitled', { ...remote, text: null }), null)).text).toBe('【お祭り】\n\n\nhttps://remote.test/events/1');
+	});
+});
 
 describe('antenna viewer-specific poll votes', () => {
 	test.each(['root', 'reply', 'renote'] as const)('repacks %s polls for each viewer without mutating the broadcast', async location => {

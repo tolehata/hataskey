@@ -46,7 +46,6 @@ vi.mock('@/components/MkUsersTooltip.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkUrlPreview.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkInstanceTicker.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkUserRoleBadges.vue', () => ({ default: () => null }));
-vi.mock('@/components/MkEvent.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkUserCardMini.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkPagination.vue', () => ({ default: () => null }));
 vi.mock('@/components/MkReactionIcon.vue', () => ({ default: () => null }));

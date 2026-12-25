@@ -429,10 +429,6 @@ export const packedRolePoliciesSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
-		emailNotifyGroupInvited: {
-			type: 'boolean',
-			optional: false, nullable: false,
-		},
 		noteDraftLimit: {
 			type: 'integer',
 			optional: false, nullable: false,

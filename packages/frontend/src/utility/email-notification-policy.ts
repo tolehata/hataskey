@@ -10,7 +10,6 @@ export const EMAIL_NOTIFICATION_POLICY = {
 	quote: 'emailNotifyQuote',
 	follow: 'emailNotifyFollow',
 	receiveFollowRequest: 'emailNotifyFollowRequest',
-	groupInvited: 'emailNotifyGroupInvited',
 } as const;
 
 export type EmailNotificationType = keyof typeof EMAIL_NOTIFICATION_POLICY;

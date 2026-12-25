@@ -61,7 +61,6 @@ describe('notifyText：本物のプッシュ通知と同じ題と本文', () => 
 		['login', notif({ type: 'login', ip: '192.0.2.1' }), { title: t.login, body: tx.loginDescription({ ip: '192.0.2.1', text: i18n.ts.regenerateLoginToken }) }],
 		['exportCompleted', notif({ type: 'exportCompleted', exportedEntity: 'note', fileId: 'f1' }), { title: tx.exportOfXCompleted({ x: i18n.ts.notes }), body: '' }],
 		['autoRenoteStopped', notif({ type: 'autoRenoteStopped', reason: 'quota', scheduleIds: [], count: 3 }), { title: t.autoRenoteStopped, body: autoRenoteStoppedBody({ reason: 'quota', count: 3 }, i18n) }],
-		['groupInvited', notif({ type: 'groupInvited', user: akari, invitation: { group: { name: '焚き火の会' } } }), { title: tx.youWereInvitedToGroup({ userName: 'あかり' }), body: '焚き火の会' }],
 		['chatRoomInvitationReceived', notif({ type: 'chatRoomInvitationReceived', invitation: { room: { name: '夜の部' }, user: remote } }), { title: t.chatRoomInvitationReceived, body: '夜の部\nminato (@minato@example.test)' }],
 		['test', notif({ type: 'test' }), { title: t.testNotification, body: t.notificationWillBeDisplayedLikeThis }],
 		// Hatady：題は「Hatadyの通知」、本文は種類ごとの決まった字

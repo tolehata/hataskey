@@ -6,7 +6,9 @@
 import { i18n } from '@/i18n.js';
 
 // Hataskey UI 3 の投稿欄の「投稿機能」メニューと、ショートカット2枠で選べる機能。
-export const HK3_COMPOSER_TOOL_IDS = ['poll', 'mention', 'hashtag', 'event', 'mfm', 'reactionAcceptance', 'full'] as const;
+// 'event'（CherryPick のノートのイベント）は機能ごと廃止した。
+// ショートカットに 'event' を保存していた人の枠は、normalizeHk3ComposerShortcuts が空き枠(＋)に直す。
+export const HK3_COMPOSER_TOOL_IDS = ['poll', 'mention', 'hashtag', 'mfm', 'reactionAcceptance', 'full'] as const;
 export type Hk3ComposerToolId = typeof HK3_COMPOSER_TOOL_IDS[number];
 export const HK3_COMPOSER_SHORTCUT_SLOTS = 2;
 
@@ -16,7 +18,6 @@ export function hk3ComposerToolLabel(id: Hk3ComposerToolId): string {
 		poll: copy.poll,
 		mention: copy.mention,
 		hashtag: copy.hashtag,
-		event: copy.event,
 		mfm: copy.mfm,
 		reactionAcceptance: copy.reactionAcceptance,
 		full: copy.expandForm,

@@ -23,7 +23,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<XHome v-if="tab === 'home'" :user="user" :refreshUser="refreshUser" @showMoreFiles="() => { tab = 'files'; }"/>
 		<XNotes v-else-if="tab === 'notes'" :user="user"/>
 		<XFiles v-else-if="tab === 'files'" :user="user"/>
-		<XEvent v-else-if="tab === 'events'" :user="user"/>
 		<XActivity v-else-if="tab === 'activity'" :user="user"/>
 		<XAchievements v-else-if="tab === 'achievements'" :user="user"/>
 		<!-- <XReactions v-else-if="tab === 'reactions'" :user="user"/> -->
@@ -68,7 +67,6 @@ window.addEventListener('resize', handleResize);
 const XHome = defineAsyncComponent(() => import('./home.vue'));
 const XNotes = defineAsyncComponent(() => import('./notes.vue'));
 const XFiles = defineAsyncComponent(() => import('./files.vue'));
-const XEvent = defineAsyncComponent(() => import('./events.vue'));
 const XActivity = defineAsyncComponent(() => import('./activity.vue'));
 const XAchievements = defineAsyncComponent(() => import('./achievements.vue'));
 //const XReactions = defineAsyncComponent(() => import('./reactions.vue'));
@@ -89,7 +87,8 @@ const props = withDefaults(defineProps<{
 	page: 'home',
 });
 
-const tab = ref(props.page);
+// 旗鯖fork: 「イベント」タブは消した（CherryPick のノートのイベントは機能ごと廃止した）。/@ユーザー/events を開いたときは既定のタブに落とす。
+const tab = ref(props.page === 'events' ? 'home' : props.page);
 
 const user = ref<null | Misskey.entities.UserDetailed>(CTX_USER);
 const error = ref<any>(null);
@@ -147,10 +146,6 @@ const headerTabs = computed(() => user.value ? [{
 	key: 'files',
 	title: i18n.ts.files,
 	icon: 'ti ti-photo',
-}, {
-	key: 'events',
-	title: i18n.ts.events,
-	icon: 'ti ti-calendar',
 }, {
 	key: 'activity',
 	title: i18n.ts.activity,

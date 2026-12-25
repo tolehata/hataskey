@@ -56,7 +56,7 @@ function setup() {
 	const values = {
 		text: ref('reply'), textLength: ref(5), maxTextLength: ref(3000), cwTextLength: ref(0), maxCwTextLength: 100,
 		visibility: ref('public'), localOnly: ref(false), useCw: ref(false), cw: ref(null),
-		files: ref<Misskey.entities.DriveFile[]>([]), poll: ref(null), event: ref(null), quoteId: ref(null),
+		files: ref<Misskey.entities.DriveFile[]>([]), poll: ref(null), quoteId: ref(null),
 		replyTargetNote: ref({ id: 'reply-note', userId: 'alice', visibility: 'specified', visibleUserIds: ['me', 'alice', 'bob'], user: user('alice') }),
 		renoteTargetNote: ref(null), targetChannel: ref<{ id: string } | null>(null), scheduledAt: ref<number | null>(null),
 		autoRenote: ref(null), scheduledNoteDelete: ref(null), saveToDraft: ref(false), posting: ref(false), posted: ref(false),

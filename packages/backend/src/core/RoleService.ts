@@ -111,7 +111,6 @@ export type RolePolicies = {
 	emailNotifyQuote: boolean;
 	emailNotifyFollow: boolean;
 	emailNotifyFollowRequest: boolean;
-	emailNotifyGroupInvited: boolean;
 	uploadableFileTypes: string[];
 	noteDraftLimit: number;
 	scheduledNoteLimit: number;
@@ -187,7 +186,6 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	emailNotifyQuote: false,
 	emailNotifyFollow: false,
 	emailNotifyFollowRequest: false,
-	emailNotifyGroupInvited: false,
 	uploadableFileTypes: [
 		'text/*',
 		'application/json',
@@ -492,7 +490,6 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 		basePolicies.emailNotifyQuote = basePolicies.emailNotifyQuote === true;
 		basePolicies.emailNotifyFollow = basePolicies.emailNotifyFollow === true;
 		basePolicies.emailNotifyFollowRequest = basePolicies.emailNotifyFollowRequest === true;
-		basePolicies.emailNotifyGroupInvited = basePolicies.emailNotifyGroupInvited === true;
 		if (userId == null) return basePolicies;
 
 		const roles = await this.getUserRoles(userId);
@@ -589,7 +586,6 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			emailNotifyQuote: calc('emailNotifyQuote', vs => vs.some(v => v === true)),
 			emailNotifyFollow: calc('emailNotifyFollow', vs => vs.some(v => v === true)),
 			emailNotifyFollowRequest: calc('emailNotifyFollowRequest', vs => vs.some(v => v === true)),
-			emailNotifyGroupInvited: calc('emailNotifyGroupInvited', vs => vs.some(v => v === true)),
 			uploadableFileTypes: calc('uploadableFileTypes', vs => {
 				const set = new Set<string>();
 				for (const v of vs) {
