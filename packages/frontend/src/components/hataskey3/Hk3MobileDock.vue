@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <div v-if="expanded && !suspended" :class="$style.scrim" data-mobile-scrim @pointerdown.stop.prevent @click.stop.prevent="closeOverlay" @wheel.prevent @contextmenu.prevent></div>
-<section v-show="!suspended" ref="dock" :class="$style.dock" :inert="suspended" :aria-hidden="suspended ? true : undefined" :data-open="opened" :data-search-open="searchOpened" :data-composer-open="composerOpened || confirmationActive" :data-motion="motion" :data-home="home" :data-pull-active="pullVisible" :data-pull-phase="pullVisible ? pullState?.phase : undefined" :data-overflow="composerOverflow" :data-composer-resizing="composerGeometryAnimating" :data-picker-morphing="pickerMorphing" :style="{ '--keyboard-inset': `${keyboardInset}px`, '--guide-height': `${guideHeight}px`, '--dock-clip': `url(#${instanceId}-shape)`, '--compose-right': `${composeRight}px`, '--compose-bottom': `${composeBottom}px`, ...pullDockStyle }" :role="expanded ? 'dialog' : undefined" :aria-modal="expanded ? true : undefined" :aria-label="searchOpened ? i18n.ts.search : copy.timelines" @keydown="keydown" @click.capture="consumeClick">
+<section v-show="!suspended" ref="dock" :class="$style.dock" :inert="suspended" :aria-hidden="suspended ? true : undefined" :data-open="opened" :data-search-open="searchOpened" :data-composer-open="composerOpened || confirmationActive" :data-motion="motion" :data-home="home" :data-pull-active="pullVisible" :data-pull-phase="pullVisible ? pullState?.phase : undefined" :data-overflow="composerOverflow" :data-composer-resizing="composerGeometryAnimating" :data-picker-morphing="pickerMorphing" :data-ring="ringShown" :style="{ '--keyboard-inset': `${keyboardInset}px`, '--guide-height': `${guideHeight}px`, '--dock-clip': `url(#${instanceId}-shape)`, '--compose-right': `${composeRight}px`, '--compose-bottom': `${composeBottom}px`, ...ringStyle, ...pullDockStyle }" :role="expanded ? 'dialog' : undefined" :aria-modal="expanded ? true : undefined" :aria-label="searchOpened ? i18n.ts.search : copy.timelines" @keydown="keydown" @click.capture="consumeClick">
 	<svg :class="$style.clipDefinition" aria-hidden="true"><defs><clipPath :id="`${instanceId}-shape`" clipPathUnits="userSpaceOnUse"><path ref="dockShape"/></clipPath></defs></svg>
+	<!-- 公開範囲の色の縁。背景と同じ形の線を、背景と同じ形で切り抜いて、内側の半分だけを見せる（角の曲線にも、開く途中の形にも沿う） -->
+	<svg :class="$style.ring" data-dock-ring aria-hidden="true"><path ref="dockRing"/></svg>
 	<div :class="$style.body" :style="{ height: `${bodyHeight + pullExtension}px` }">
 		<!-- Never conditionally mount: the Timeline owns the teleported composer and its draft. -->
 		<div :id="`${instanceId}-composer`" ref="composerTarget" :class="$style.composer" :data-hidden="expanded || !home || !composerOpened && !confirmationActive" :inert="expanded || !home || !composerOpened && !confirmationActive || pullBusy || suspended" :aria-hidden="expanded || !home || !composerOpened && !confirmationActive || pullBusy || suspended" @focusin="dismissGuide" @transitionrun.capture="composerTransitionStarted" @transitionend.capture="composerTransitionFinished" @transitioncancel.capture="composerTransitionFinished"></div>
@@ -95,7 +97,7 @@ import type { NavbarPullState } from '@/utility/navbar-pull-refresh.js';
 const dockCopy = i18n.ts._hata._hk3MobileDock;
 
 type MobilePullGestureAttacher = (root: HTMLElement, onClaim: () => void, canStart: () => boolean) => { dispose: () => void };
-const props = defineProps<{ navigation: Hk3MobileNavigation | null; items: Hk3MobileNavItem[]; home: boolean; drawerOpen: boolean; motion: boolean; guideSeen: boolean; suspended?: boolean; confirmationActive?: boolean; composerBlocked?: boolean; composeKind?: 'note' | 'hatady' | 'concrnt'; pullState?: Readonly<NavbarPullState> | null; attachPullGesture?: MobilePullGestureAttacher | null }>();
+const props = defineProps<{ navigation: Hk3MobileNavigation | null; items: Hk3MobileNavItem[]; home: boolean; drawerOpen: boolean; motion: boolean; guideSeen: boolean; suspended?: boolean; confirmationActive?: boolean; composerBlocked?: boolean; composeKind?: 'note' | 'hatady' | 'concrnt'; ring?: { color: string; width: number } | null; pullState?: Readonly<NavbarPullState> | null; attachPullGesture?: MobilePullGestureAttacher | null }>();
 const emit = defineEmits<{ navigate: [path: string]; menu: []; requestTimeline: []; menuOpen: [open: boolean]; searchOpen: [open: boolean]; compose: []; dismissGuide: [] }>();
 const copy = i18n.ts._hata._hataskeyUi3._mobileNavigation;
 const MOBILE_NAV_ITEMS_MAX = UI_S_BOTTOM_NAV_MAX;
@@ -126,6 +128,7 @@ function setHomeButton(element: unknown) {
 const composerTarget = ref<HTMLElement | null>(null);
 const composeButton = ref<HTMLButtonElement | null>(null);
 const dockShape = ref<SVGPathElement | null>(null);
+const dockRing = ref<SVGPathElement | null>(null);
 const composeRight = ref(14);
 const composeBottom = ref(2);
 const dockHeight = ref(0);
@@ -142,6 +145,13 @@ const composerOpened = ref(false);
 const expanded = computed(() => opened.value || searchOpened.value);
 const pullBusy = computed(() => !props.suspended && props.home && props.pullState != null && props.pullState.phase !== 'idle');
 const pullVisible = computed(() => pullBusy.value && !props.drawerOpen && !expanded.value && props.pullState?.presentation !== 'navbar');
+// 公開範囲の色の縁（設定「公開範囲で色分け」）。投稿欄の中に描くと四角になるので、ドックの縁に沿って描く。
+// 出すのは投稿欄を開いて書いている間だけ。確認・検索やメニュー・引っぱって更新の間は出さない
+const ringShown = computed(() => props.ring != null && props.home && composerOpened.value && !props.confirmationActive && !expanded.value && !pullVisible.value && !props.suspended);
+// 薄れて消えるまで色と幅を残す（ring が null に変わった瞬間に線が消えないように）
+const lastRing = ref<{ color: string; width: number } | null>(null);
+watch(() => props.ring, ring => { if (ring) lastRing.value = { color: ring.color, width: ring.width }; }, { immediate: true });
+const ringStyle = computed(() => lastRing.value ? { '--dock-ring-color': lastRing.value.color, '--dock-ring-width': `${lastRing.value.width}px` } : {});
 const displayPullPhase = ref<NavbarPullState['phase']>('pulling');
 const displayPullDirection = ref<'up' | 'down'>('down');
 watch(() => props.pullState, state => {
@@ -841,7 +851,10 @@ function updateDockShape() {
 	const shoulder = Math.max(r, buttonLeft - 26);
 	const rightRadius = (w - buttonRight) * (1 - progress) + 31 * progress;
 	const bottom = offset + h;
-	dockShape.value.setAttribute('d', `M ${r} ${y} H ${shoulder} C ${shoulder + 8} ${y} ${buttonLeft - 12} ${capY} ${buttonLeft} ${capY} H ${w - rightRadius} Q ${w} ${capY} ${w} ${capY + rightRadius} V ${bottom - r} Q ${w} ${bottom} ${w - r} ${bottom} H ${r} Q 0 ${bottom} 0 ${bottom - r} V ${y + r} Q 0 ${y} ${r} ${y} Z`);
+	const shape = `M ${r} ${y} H ${shoulder} C ${shoulder + 8} ${y} ${buttonLeft - 12} ${capY} ${buttonLeft} ${capY} H ${w - rightRadius} Q ${w} ${capY} ${w} ${capY + rightRadius} V ${bottom - r} Q ${w} ${bottom} ${w - r} ${bottom} H ${r} Q 0 ${bottom} 0 ${bottom - r} V ${y + r} Q 0 ${y} ${r} ${y} Z`;
+	dockShape.value.setAttribute('d', shape);
+	// 公開範囲の色の縁は、背景と同じ形の線で描く
+	dockRing.value?.setAttribute('d', shape);
 }
 
 function visibility() {
@@ -1020,6 +1033,10 @@ defineExpose({ composerTarget, composerOpened, dockHeight, navShell, openCompose
 	-webkit-clip-path: var(--dock-clip);
 	clip-path: var(--dock-clip);
 }
+/* 公開範囲の色の縁。背景（.dock::before）と同じ箱・同じ切り抜きで、背景のすぐ上・中身の下に線 1 本で描く。ぼかさない */
+.ring { position: absolute; inset: -44px 0 0; z-index: -1; width: 100%; height: calc(100% + 44px); overflow: hidden; pointer-events: none; opacity: 0; -webkit-clip-path: var(--dock-clip); clip-path: var(--dock-clip); transition: opacity .2s ease; }
+.ring path { fill: none; stroke: var(--dock-ring-color, transparent); stroke-width: calc(var(--dock-ring-width, 0px) * 2); stroke-linejoin: round; }
+.dock[data-ring='true'] .ring { opacity: 1; }
 .dock::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--MI_THEME-accent) 75%, transparent), 0 0 14px color-mix(in srgb, var(--MI_THEME-accent) 18%, transparent); filter: blur(1.5px); transition: opacity .2s ease; }
 .dock:has(:global([data-embedded-search] input[type='search']:focus))::after { opacity: 1; }
 .nav button, .picker button, .guide button { font: inherit; color: inherit; border: 0; background: transparent; cursor: pointer; min-height: 44px; }

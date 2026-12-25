@@ -64,7 +64,7 @@ function navigation(): Hk3MobileNavigation {
 }
 
 type PullAttacher = (root: HTMLElement, onClaim: () => void, canStart: () => boolean) => { dispose: () => void };
-type Props = { confirmationActive?: boolean; composerBlocked?: boolean; suspended?: boolean; composeKind?: 'note' | 'hatady'; navigation: Hk3MobileNavigation | null; items: Hk3MobileNavItem[]; home: boolean; drawerOpen: boolean; motion: boolean; guideSeen: boolean; pullState: NavbarPullState | null; attachPullGesture: PullAttacher | null };
+type Props = { confirmationActive?: boolean; composerBlocked?: boolean; suspended?: boolean; composeKind?: 'note' | 'hatady'; ring?: { color: string; width: number } | null; navigation: Hk3MobileNavigation | null; items: Hk3MobileNavItem[]; home: boolean; drawerOpen: boolean; motion: boolean; guideSeen: boolean; pullState: NavbarPullState | null; attachPullGesture: PullAttacher | null };
 
 function mount(overrides: Partial<Props> = {}) {
 	const controller = navigation();
@@ -1096,5 +1096,91 @@ describe('inline confirmation interaction boundary', () => {
 		expect(view.target.querySelector('nav')?.hasAttribute('inert')).toBe(false);
 		expect(view.instance().composerTarget).toBe(composer);
 		expect(input.value).toBe('preserved draft');
+	});
+});
+
+// 公開範囲の色の縁（設定「公開範囲で色分け」）。投稿欄の中に描くと四角になるので、ドックが自分の形に沿って描く
+describe('visibility ring along the dock edge', () => {
+	const ring = { color: '#ff0080', width: 3 };
+	const ringPath = (view: ReturnType<typeof mount>) => view.root().querySelector('[data-dock-ring] path');
+
+	it('strokes the same path as the dock backdrop and shows it only while the composer is open', async () => {
+		const view = mount({ ring, guideSeen: true });
+		await flush();
+		const dock = view.root();
+		expect(dock.dataset.ring).toBe('false');
+		rect(dock, 10, 300, 320, 114);
+		view.instance().openComposer(); await flush();
+		expect(dock.dataset.ring).toBe('true');
+		expect(dock.style.getPropertyValue('--dock-ring-color')).toBe('#ff0080');
+		expect(dock.style.getPropertyValue('--dock-ring-width')).toBe('3px');
+		// 角丸の四角ではなく、背景を切り抜くのと同じ形（角の曲線も、送信ボタンの盛り上がりも）をなぞる
+		const shape = dock.querySelector('clipPath path')?.getAttribute('d');
+		expect(shape).toMatch(/^M /);
+		expect(ringPath(view)?.getAttribute('d')).toBe(shape);
+		expect(ringPath(view)?.closest('svg')?.getAttribute('aria-hidden')).toBe('true');
+		view.instance().closeComposer(); await flush();
+		expect(dock.dataset.ring).toBe('false');
+	});
+
+	it('keeps the ring off without a color, during confirmation, pull, overlays, off Home, and while suspended', async () => {
+		const view = mount({ ring: null, guideSeen: true });
+		const dock = view.root();
+		view.instance().openComposer(); await flush();
+		expect(dock.dataset.composerOpen).toBe('true');
+		expect(dock.dataset.ring).toBe('false');
+		expect(dock.style.getPropertyValue('--dock-ring-color')).toBe('');
+		view.state.ring = ring; await flush();
+		expect(dock.dataset.ring).toBe('true');
+
+		// 確認の間も投稿欄は開いたままだが、下書きの面は隠れるので縁も出さない
+		view.state.confirmationActive = true; await flush();
+		expect(dock.dataset.composerOpen).toBe('true');
+		expect(dock.dataset.ring).toBe('false');
+		view.state.confirmationActive = false; await flush();
+		expect(dock.dataset.ring).toBe('true');
+
+		// 引っぱって更新の間（ドックが伸びる）
+		view.state.pullState = { phase: 'pulling', height: 40, distance: 80 }; await flush();
+		expect(view.instance().composerOpened).toBe(true);
+		expect(dock.dataset.pullActive).toBe('true');
+		expect(dock.dataset.ring).toBe('false');
+		view.state.pullState = { phase: 'idle', height: 0, distance: 0 }; await flush();
+		expect(dock.dataset.ring).toBe('true');
+
+		// 送信待ちなどで色が無くなったら消す。薄れて消えるまで、色と幅は残す
+		view.state.ring = null; await flush();
+		expect(dock.dataset.ring).toBe('false');
+		expect(dock.style.getPropertyValue('--dock-ring-color')).toBe('#ff0080');
+		expect(dock.style.getPropertyValue('--dock-ring-width')).toBe('3px');
+		view.state.ring = { color: '#00a0ff', width: 12 }; await flush();
+		expect(dock.dataset.ring).toBe('true');
+		expect(dock.style.getPropertyValue('--dock-ring-color')).toBe('#00a0ff');
+		expect(dock.style.getPropertyValue('--dock-ring-width')).toBe('12px');
+
+		// 検索・メニューを開く
+		view.instance().openSearch(); await flush();
+		expect(dock.dataset.searchOpen).toBe('true');
+		expect(dock.dataset.ring).toBe('false');
+		view.instance().closeSearch(false); await flush();
+		view.instance().openComposer(); await flush();
+		expect(dock.dataset.ring).toBe('true');
+		view.instance().openMenu(); await flush();
+		expect(dock.dataset.open).toBe('true');
+		expect(dock.dataset.ring).toBe('false');
+		view.instance().closeMenu(false); await flush();
+		view.instance().openComposer(); await flush();
+		expect(dock.dataset.ring).toBe('true');
+
+		// ホーム以外
+		view.state.home = false; await flush();
+		expect(dock.dataset.ring).toBe('false');
+		view.state.home = true; await flush();
+		view.instance().openComposer(); await flush();
+		expect(dock.dataset.ring).toBe('true');
+
+		// 殻のページでドックを止めている間
+		view.state.suspended = true; await flush();
+		expect(dock.dataset.ring).toBe('false');
 	});
 });
