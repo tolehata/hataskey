@@ -22,10 +22,33 @@ import { CacheService } from '@/core/CacheService.js';
 import { deserializeAntenna } from '@/core/deserializeAntenna.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
 
+type NoteUser = { id: MiUser['id']; username: string; host: string | null; isBot: boolean; };
+
+type AntennaEvent = Extract<GlobalEvents['internal']['payload'], { type: 'antennaCreated' | 'antennaUpdated' | 'antennaDeleted' }>;
+
+// 旗鯖fork: アンテナの設定から作った、照合に使う形。使うときに 1 度だけ作る
+type AntennaMatcher = {
+	accts?: Set<string>;
+	keywords?: string[][];
+	excludeKeywords?: string[][];
+};
+
+// 旗鯖fork: ノートから作った、照合に使う形。ノート 1 件の照合の間だけ持つ
+type NoteMatchTarget = {
+	acct?: string;
+	text?: string;
+	lowerText?: string;
+};
+
 @Injectable()
 export class AntennaService implements OnApplicationShutdown {
 	private antennasFetched: boolean;
 	private antennas: MiAntenna[];
+	// 旗鯖fork: 最初の読み込みは 1 つを共有し、その間に届いた変更は控えておいて読み込みのあとに当てる
+	private antennasLoading: Promise<void> | null = null;
+	private eventsWhileLoading: AntennaEvent[] = [];
+	// 旗鯖fork: 鍵はアンテナの実体。更新のイベントで実体ごと入れ替わるので、古い設定の物は使われない
+	private matchers = new WeakMap<MiAntenna, AntennaMatcher>();
 
 	constructor(
 		@Inject(DI.redisForTimelines)
@@ -56,22 +79,17 @@ export class AntennaService implements OnApplicationShutdown {
 		const obj = JSON.parse(data);
 
 		if (obj.channel === 'internal') {
-			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
+			const event = obj.message as GlobalEvents['internal']['payload'];
+			switch (event.type) {
 				case 'antennaCreated':
-					this.antennas.push(deserializeAntenna(body));
-					break;
-				case 'antennaUpdated': {
-					const idx = this.antennas.findIndex(a => a.id === body.id);
-					if (idx >= 0) {
-						this.antennas[idx] = deserializeAntenna(body);
-					} else {
-						this.antennas.push(deserializeAntenna(body));
-					}
-				}
-					break;
+				case 'antennaUpdated':
 				case 'antennaDeleted':
-					this.antennas = this.antennas.filter(a => a.id !== body.id);
+					// 旗鯖fork: 読み込む前の変更は DB に入っているので、読み込みに任せる
+					if (this.antennasFetched) {
+						this.applyAntennaEvent(event);
+					} else if (this.antennasLoading != null) {
+						this.eventsWhileLoading.push(event);
+					}
 					break;
 				default:
 					break;
@@ -79,11 +97,26 @@ export class AntennaService implements OnApplicationShutdown {
 		}
 	}
 
+	// 旗鯖fork: 作成も、読み込んだ一覧に既にあれば置き換える（読み込みとイベントの両方で届いても二重にしない）
 	@bindThis
-	public async addNoteToAntennas(note: MiNote, noteUser: { id: MiUser['id']; username: string; host: string | null; isBot: boolean; }): Promise<MiAntenna[]> {
-		const antennas = await this.getAntennas();
-		const antennasWithMatchResult = await Promise.all(antennas.map(antenna => this.checkHitAntenna(antenna, note, noteUser).then(hit => [antenna, hit] as const)));
-		const matchedAntennas = antennasWithMatchResult.filter(([, hit]) => hit).map(([antenna]) => antenna);
+	private applyAntennaEvent(event: AntennaEvent): void {
+		if (event.type === 'antennaDeleted') {
+			this.antennas = this.antennas.filter(a => a.id !== event.body.id);
+			return;
+		}
+
+		const antenna = deserializeAntenna(event.body);
+		const idx = this.antennas.findIndex(a => a.id === antenna.id);
+		if (idx >= 0) {
+			this.antennas[idx] = antenna;
+		} else {
+			this.antennas.push(antenna);
+		}
+	}
+
+	@bindThis
+	public async addNoteToAntennas(note: MiNote, noteUser: NoteUser): Promise<MiAntenna[]> {
+		const matchedAntennas = await this.filterHitAntennas(await this.getAntennas(), note, noteUser);
 
 		const redisPipeline = this.redisForTimelines.pipeline();
 
@@ -100,7 +133,42 @@ export class AntennaService implements OnApplicationShutdown {
 	// NOTE: フォローしているユーザーのノート、リストのユーザーのノート指定はパフォーマンス上の理由で無効になっている
 
 	@bindThis
-	public async checkHitAntenna(antenna: MiAntenna, note: (MiNote | Packed<'Note'>), noteUser: { id: MiUser['id']; username: string; host: string | null; isBot: boolean; }): Promise<boolean> {
+	public async checkHitAntenna(antenna: MiAntenna, note: (MiNote | Packed<'Note'>), noteUser: NoteUser): Promise<boolean> {
+		return (await this.filterHitAntennas([antenna], note, noteUser)).length > 0;
+	}
+
+	// 旗鯖fork: 条件はすべて「外れたら当たらない」の AND なので、順を変えても結果は同じ。
+	// メモリだけで決まる条件で先に絞り、フォローとリストの所属は残った分だけを調べる
+	@bindThis
+	private async filterHitAntennas(antennas: MiAntenna[], note: (MiNote | Packed<'Note'>), noteUser: NoteUser): Promise<MiAntenna[]> {
+		const target: NoteMatchTarget = {};
+		let candidates = antennas.filter(antenna => this.matchWithoutQuery(antenna, note, noteUser, target));
+
+		if (note.visibility === 'followers') {
+			const visible = await Promise.all(candidates.map(async antenna =>
+				antenna.userId === note.userId || Object.hasOwn(await this.cacheService.userFollowingsCache.fetch(antenna.userId), note.userId)));
+			candidates = candidates.filter((_, i) => visible[i]);
+		}
+
+		// UserListService.membersCache は使わない。リストの削除と利用者の削除（CASCADE）では消えず、
+		// 外れたはずの人のノートが入るため。代わりに、このノートの分だけを 1 本の問い合わせで確かめる
+		const listIds = new Set<string>();
+		for (const antenna of candidates) {
+			if (antenna.src === 'list' && antenna.userListId != null) listIds.add(antenna.userListId);
+		}
+		if (listIds.size === 0) return candidates;
+
+		const memberships = await this.userListMembershipsRepository.find({
+			where: { userListId: In([...listIds]), userId: note.userId },
+			select: { userListId: true },
+		});
+		const joinedListIds = new Set(memberships.map(x => x.userListId));
+		return candidates.filter(antenna => antenna.src !== 'list' || joinedListIds.has(antenna.userListId!));
+	}
+
+	/** 旗鯖fork: DB にもキャッシュにも聞かずに決まる条件だけを見る */
+	@bindThis
+	private matchWithoutQuery(antenna: MiAntenna, note: (MiNote | Packed<'Note'>), noteUser: NoteUser, target: NoteMatchTarget): boolean {
 		if (antenna.excludeOwnNotes && note.userId === antenna.userId) return false;
 
 		if (antenna.excludeNotesInSensitiveChannel && note.channel?.isSensitive) return false;
@@ -118,74 +186,40 @@ export class AntennaService implements OnApplicationShutdown {
 			}
 		}
 
-		if (note.visibility === 'followers') {
-			const isFollowing = Object.hasOwn(await this.cacheService.userFollowingsCache.fetch(antenna.userId), note.userId);
-			if (!isFollowing && antenna.userId !== note.userId) return false;
+		let matcher = this.matchers.get(antenna);
+		if (matcher == null) {
+			matcher = {};
+			this.matchers.set(antenna, matcher);
 		}
 
 		if (antenna.src === 'home') {
 			// TODO
 		} else if (antenna.src === 'list') {
+			// リストに入っているかは filterHitAntennas でまとめて調べる
 			if (antenna.userListId == null) return false;
-			const exists = await this.userListMembershipsRepository.exists({
-				where: {
-					userListId: antenna.userListId,
-					userId: note.userId,
-				},
-			});
-			if (!exists) return false;
-		} else if (antenna.src === 'users') {
-			const accts = antenna.users.map(x => {
+		} else if (antenna.src === 'users' || antenna.src === 'users_blacklist') {
+			matcher.accts ??= new Set(antenna.users.map(x => {
 				const { username, host } = Acct.parse(x);
 				return this.utilityService.getFullApAccount(username, host).toLowerCase();
-			});
-			if (!accts.includes(this.utilityService.getFullApAccount(noteUser.username, noteUser.host).toLowerCase())) return false;
-		} else if (antenna.src === 'users_blacklist') {
-			const accts = antenna.users.map(x => {
-				const { username, host } = Acct.parse(x);
-				return this.utilityService.getFullApAccount(username, host).toLowerCase();
-			});
-			if (accts.includes(this.utilityService.getFullApAccount(noteUser.username, noteUser.host).toLowerCase())) return false;
+			}));
+			target.acct ??= this.utilityService.getFullApAccount(noteUser.username, noteUser.host).toLowerCase();
+			if (matcher.accts.has(target.acct) !== (antenna.src === 'users')) return false;
 		}
 
-		const keywords = antenna.keywords
-			// Clean up
-			.map(xs => xs.filter(x => x !== ''))
-			.filter(xs => xs.length > 0);
+		matcher.keywords ??= this.normalizeKeywords(antenna.keywords, antenna.caseSensitive);
 
-		if (keywords.length > 0) {
+		if (matcher.keywords.length > 0) {
 			if (note.text == null && note.cw == null) return false;
-
-			const _text = (note.text ?? '') + '\n' + (note.cw ?? '');
-
-			const matched = keywords.some(and =>
-				and.every(keyword =>
-					antenna.caseSensitive
-						? _text.includes(keyword)
-						: _text.toLowerCase().includes(keyword.toLowerCase()),
-				));
-
-			if (!matched) return false;
+			const text = this.getMatchText(note, target, antenna.caseSensitive);
+			if (!matcher.keywords.some(and => and.every(keyword => text.includes(keyword)))) return false;
 		}
 
-		const excludeKeywords = antenna.excludeKeywords
-			// Clean up
-			.map(xs => xs.filter(x => x !== ''))
-			.filter(xs => xs.length > 0);
+		matcher.excludeKeywords ??= this.normalizeKeywords(antenna.excludeKeywords, antenna.caseSensitive);
 
-		if (excludeKeywords.length > 0) {
+		if (matcher.excludeKeywords.length > 0) {
 			if (note.text == null && note.cw == null) return false;
-
-			const _text = (note.text ?? '') + '\n' + (note.cw ?? '');
-
-			const matched = excludeKeywords.some(and =>
-				and.every(keyword =>
-					antenna.caseSensitive
-						? _text.includes(keyword)
-						: _text.toLowerCase().includes(keyword.toLowerCase()),
-				));
-
-			if (matched) return false;
+			const text = this.getMatchText(note, target, antenna.caseSensitive);
+			if (matcher.excludeKeywords.some(and => and.every(keyword => text.includes(keyword)))) return false;
 		}
 
 		if (antenna.withFile) {
@@ -198,15 +232,41 @@ export class AntennaService implements OnApplicationShutdown {
 	}
 
 	@bindThis
+	private normalizeKeywords(keywords: string[][], caseSensitive: boolean): string[][] {
+		return keywords
+			// Clean up
+			.map(xs => xs.filter(x => x !== ''))
+			.filter(xs => xs.length > 0)
+			.map(xs => caseSensitive ? xs : xs.map(x => x.toLowerCase()));
+	}
+
+	@bindThis
+	private getMatchText(note: (MiNote | Packed<'Note'>), target: NoteMatchTarget, caseSensitive: boolean): string {
+		target.text ??= (note.text ?? '') + '\n' + (note.cw ?? '');
+		return caseSensitive ? target.text : (target.lowerText ??= target.text.toLowerCase());
+	}
+
+	@bindThis
 	public async getAntennas() {
 		if (!this.antennasFetched) {
-			this.antennas = await this.antennasRepository.findBy({
-				isActive: true,
+			// 旗鯖fork: 失敗したときは控えを残さず、次の呼び出しで読み直す
+			this.antennasLoading ??= this.loadAntennas().finally(() => {
+				this.antennasLoading = null;
+				this.eventsWhileLoading = [];
 			});
-			this.antennasFetched = true;
+			await this.antennasLoading;
 		}
 
 		return this.antennas;
+	}
+
+	@bindThis
+	private async loadAntennas(): Promise<void> {
+		this.antennas = await this.antennasRepository.findBy({
+			isActive: true,
+		});
+		for (const event of this.eventsWhileLoading) this.applyAntennaEvent(event);
+		this.antennasFetched = true;
 	}
 
 	@bindThis

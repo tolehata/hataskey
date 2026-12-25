@@ -65,6 +65,8 @@ type ChannelVisibilityContext = {
 	iAmModerator?: boolean;
 	iAmAdministrator?: boolean;
 	channels?: Map<MiChannel['id'], MiChannel>;
+	/** 旗鯖fork: 先祖を DB でたどる前にスタッフかを調べる。どのみちロールを調べる pack・packMany だけが付ける（連合の判定には付けない）。 */
+	checkStaffFirst?: boolean;
 };
 
 /**
@@ -75,6 +77,62 @@ export type FollowingHint = {
 	checkedIds: ReadonlySet<MiUser['id']>;
 	followingIds: ReadonlySet<MiUser['id']>;
 };
+
+/** 旗鯖fork: 1 回の処理（イベント 1 件、1 人への配信 1 回）の間だけ共有する値。処理をまたいで持ち越さない。 */
+export type SharedLoad<T> = { promise?: Promise<T> };
+
+async function loadShared<T>(shared: SharedLoad<T> | undefined, load: () => Promise<T>): Promise<T> {
+	if (shared == null) return await load();
+	// ほかの人の問い合わせの失敗には巻き込まれず、自分で引き直す。
+	if (shared.promise) return await shared.promise.catch(() => load());
+	const promise = shared.promise = load();
+	promise.catch(() => { shared.promise = undefined; });
+	return await promise;
+}
+
+const VIEWER_BATCH_MAX = 1000;
+
+/**
+ * 旗鯖fork: 同じ相手（ノート・投稿者）について、同じ処理の回に来た閲覧者ごとの問い合わせを 1 本にまとめる。
+ * 結果は閲覧者の ID で引き当てて返し、次の回へは持ち越さない。
+ */
+class ViewerBatch<V> {
+	private pending = new Map<string, Map<MiUser['id'], PromiseWithResolvers<V | undefined>>>();
+
+	constructor(
+		private loadOne: (targetId: string, viewerId: MiUser['id']) => Promise<V | undefined>,
+		/** 当てはまった閲覧者だけを返す */
+		private loadMany: (targetId: string, viewerIds: MiUser['id'][]) => Promise<Map<MiUser['id'], V>>,
+	) {}
+
+	public load(targetId: string, viewerId: MiUser['id']): Promise<V | undefined> {
+		// DebounceLoader と同じく、続けて走る処理が出そろってから引く。
+		if (this.pending.size === 0) queueMicrotask(() => process.nextTick(() => this.flush()));
+		let viewers = this.pending.get(targetId);
+		if (viewers == null) this.pending.set(targetId, viewers = new Map());
+		let waiter = viewers.get(viewerId);
+		if (waiter == null) viewers.set(viewerId, waiter = Promise.withResolvers());
+		return waiter.promise;
+	}
+
+	private flush(): void {
+		const batches = this.pending;
+		this.pending = new Map();
+		for (const [targetId, viewers] of batches) {
+			const waiters = [...viewers];
+			for (let i = 0; i < waiters.length; i += VIEWER_BATCH_MAX) void this.run(targetId, waiters.slice(i, i + VIEWER_BATCH_MAX));
+		}
+	}
+
+	private async run(targetId: string, waiters: [MiUser['id'], PromiseWithResolvers<V | undefined>][]): Promise<void> {
+		// 1 人だけなら今までと同じ問い合わせ。まとめた問い合わせが失敗したら、1 人の失敗を広げないよう個別に引き直す。
+		const found = waiters.length === 1 ? null : await this.loadMany(targetId, waiters.map(([viewerId]) => viewerId)).catch(() => null);
+		for (const [viewerId, { resolve, reject }] of waiters) {
+			if (found) resolve(found.get(viewerId));
+			else this.loadOne(targetId, viewerId).then(resolve, reject);
+		}
+	}
+}
 
 // is-renote.tsとよしなにリンク
 function isPureRenote(note: MiNote): note is MiNote & { renoteId: MiNote['id']; renote: MiNote } {
@@ -122,6 +180,11 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 	private noteLoader = new DebounceLoader(this.findNoteOrFail);
 	private roleService: RoleService;
 	private channelVisibilityNodes?: MemoryKVCache<ChannelVisibilityNode>;
+	/** 旗鯖fork: 問い合わせ中の節。終わったら（失敗しても）消す。 */
+	private channelVisibilityNodeLoads?: Map<MiNote['id'], Promise<Map<MiNote['id'], ChannelVisibilityNode>>>;
+
+	private myReactionBatch?: ViewerBatch<string>;
+	private followerBatch?: ViewerBatch<true>;
 
 	// Created on first use so partially constructed instances (and each test) get their own cache.
 	private get channelVisibilityNodeCache(): MemoryKVCache<ChannelVisibilityNode> {
@@ -233,24 +296,11 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 				if (!fetchedIds.has(note.id) && (note.channelId === undefined || note.replyId === undefined || note.renoteId === undefined)) missingIds.add(note.id);
 			}
 			if (missingIds.size === 0) break;
+			// 旗鯖fork: スタッフには何も隠さないので、先祖をたどらない。チャンネルは表示にも使うので、手元の分だけこの後で引く。
+			if (context.checkStaffFirst && await this.isStaff(meId, context)) break;
 			for (const id of missingIds) fetchedIds.add(id);
 			// 投稿者・チャンネル・返信/引用先は作成後に変わらない。DB で得た節は共有して再利用する。
-			const uncachedIds: string[] = [];
-			for (const id of missingIds) {
-				const cached = this.channelVisibilityNodeCache.get(id);
-				if (cached) pending.push({ ...cached });
-				else uncachedIds.push(id);
-			}
-			if (uncachedIds.length > 0) {
-				const fetched = await this.notesRepository.find({
-					where: { id: In(uncachedIds) },
-					select: { id: true, userId: true, channelId: true, replyId: true, renoteId: true },
-				});
-				for (const node of fetched) {
-					this.channelVisibilityNodeCache.set(node.id, { id: node.id, userId: node.userId, channelId: node.channelId, replyId: node.replyId, renoteId: node.renoteId });
-				}
-				pending.push(...fetched);
-			}
+			pending.push(...await this.loadChannelVisibilityNodes(missingIds));
 			// DB に無い子は削除済み。削除イベントの root は受信 snapshot を残す。
 		}
 
@@ -261,8 +311,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		context.channels = new Map(channels.map(channel => [channel.id, channel]));
 		const privateChannels = new Map(channels.filter(channel => channel.isPrivate).map(channel => [channel.id, channel]));
 		if (privateChannels.size === 0) return notes;
-		const isStaff = meId != null && ((context.iAmModerator ??= await this.roleService.isModerator({ id: meId })) || (context.iAmAdministrator ??= await this.roleService.isAdministrator({ id: meId })));
-		if (isStaff) return notes;
+		if (await this.isStaff(meId, context)) return notes;
 		const membershipIds = meId == null ? [] : [...privateChannels.values()]
 			.filter(channel => channel.userId !== meId && !channel.moderatorUserIds.includes(meId))
 			.map(channel => channel.id);
@@ -287,6 +336,63 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			}
 		}
 		return notes.filter(note => !blocked.has(note.id));
+	}
+
+	private async isStaff(meId: MiUser['id'] | null, context: ChannelVisibilityContext): Promise<boolean> {
+		return meId != null && ((context.iAmModerator ??= await this.roleService.isModerator({ id: meId })) || (context.iAmAdministrator ??= await this.roleService.isAdministrator({ id: meId })));
+	}
+
+	/**
+	 * 旗鯖fork: 配信では全接続が同時に同じ節を聞くので、問い合わせ中の結果を id ごとに共有する。
+	 * 共有するのは作成後に変わらない列だけで、チャンネルと会員は今までどおり判定のたびに引く。
+	 */
+	private async loadChannelVisibilityNodes(ids: Iterable<MiNote['id']>): Promise<ChannelVisibilityNode[]> {
+		const loads = this.channelVisibilityNodeLoads ??= new Map();
+		const found: (ChannelVisibilityNode | undefined)[] = [];
+		const waits: Promise<void>[] = [];
+		const ownIds: MiNote['id'][] = [];
+		for (const id of ids) {
+			const cached = this.channelVisibilityNodeCache.get(id);
+			const load = loads.get(id);
+			if (cached) found.push(cached);
+			// ほかの人の問い合わせの失敗には巻き込まれず、自分で引き直す。
+			else if (load) waits.push(load.catch(() => this.fetchChannelVisibilityNodes([id])).then(nodes => { found.push(nodes.get(id)); }));
+			else ownIds.push(id);
+		}
+		if (ownIds.length > 0) {
+			const load = this.fetchChannelVisibilityNodes(ownIds);
+			for (const id of ownIds) loads.set(id, load);
+			const forget = () => { for (const id of ownIds) loads.delete(id); };
+			load.then(forget, forget);
+			waits.push(load.then(nodes => { found.push(...nodes.values()); }));
+		}
+		await Promise.all(waits);
+		return found.filter(node => node != null);
+	}
+
+	private async fetchChannelVisibilityNodes(ids: MiNote['id'][]): Promise<Map<MiNote['id'], ChannelVisibilityNode>> {
+		const fetched = await this.notesRepository.find({
+			where: { id: In(ids) },
+			select: { id: true, userId: true, channelId: true, replyId: true, renoteId: true },
+		});
+		const nodes = new Map<MiNote['id'], ChannelVisibilityNode>();
+		for (const { id, userId, channelId, replyId, renoteId } of fetched) {
+			const node = { id, userId, channelId, replyId, renoteId };
+			this.channelVisibilityNodeCache.set(id, node);
+			nodes.set(id, node);
+		}
+		return nodes;
+	}
+
+	/**
+	 * 旗鯖fork: pack が省いた返信先の投稿者が、閲覧者本人か。
+	 * 投稿者は変わらないので、他人と分かっていれば引かない。見せる側に倒すときだけ、返信先が今もあることを DB で確かめる。
+	 */
+	private async isOmittedReplyMine(replyId: MiNote['id'] | null | undefined, replyUserId: MiUser['id'] | null | undefined, meId: MiUser['id']): Promise<boolean> {
+		if (replyId == null) return false;
+		const knownUserId = replyUserId ?? this.channelVisibilityNodeCache.get(replyId)?.userId;
+		if (knownUserId != null && knownUserId !== meId) return false;
+		return await this.notesRepository.exists({ where: { id: replyId, userId: meId } });
 	}
 
 	@bindThis
@@ -319,6 +425,21 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		return { checkedIds: followeeIds, followingIds: new Set(followings.map(following => following.followeeId)) };
 	}
 
+	/** 旗鯖fork: 閲覧者が followeeId のフォロワーか。配信で同時に聞かれた分は 1 本にまとめる。 */
+	private isFollowerOf(followeeId: MiUser['id'], meId: MiUser['id']): Promise<boolean> {
+		this.followerBatch ??= new ViewerBatch<true>(
+			async (followeeId, followerId) => await this.followingsRepository.exists({ where: { followeeId, followerId } }) || undefined,
+			async (followeeId, followerIds) => {
+				const followings = await this.followingsRepository.find({
+					where: { followeeId, followerId: In(followerIds) },
+					select: { followerId: true },
+				});
+				return new Map(followings.map(following => [following.followerId, true as const]));
+			},
+		);
+		return this.followerBatch.load(followeeId, meId).then(found => found === true);
+	}
+
 	@bindThis
 	private treatVisibility(packedNote: Packed<'Note'>, meIsAdmin = false): Packed<'Note'>['visibility'] {
 		// 旗鯖fork: サーバー管理者はモデレーション上の理由で
@@ -348,6 +469,10 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			iAmModerator?: boolean;
 			channelVisibilityChecked?: boolean;
 			following?: FollowingHint;
+			// 旗鯖fork: pack が reply を省いたノート（返信先として組み立てた物）のときに渡す。userId は分かっているときだけ。
+			omittedReply?: { userId?: MiUser['id'] | null };
+			// 旗鯖fork: 同じ閲覧者に付いているノートをまとめて判定するとき、管理者かどうかを 1 回だけ調べるための入れ物。
+			iAmAdministrator?: SharedLoad<boolean>;
 		},
 	): Promise<boolean> {
 		if (!_hint_?.channelVisibilityChecked && !await this.isChannelVisibleForMe(packedNote, meId)) return true;
@@ -356,7 +481,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 
 		// 旗鯖fork: サーバー管理者はモデレーション上の理由で
 		// 「過去のノートを非公開化」の自動非表示化をbypass (要signin保護はそのまま)
-		if (meId != null && await this.roleService.isAdministrator({ id: meId })) {
+		if (meId != null && await loadShared(_hint_?.iAmAdministrator, () => this.roleService.isAdministrator({ id: meId }))) {
 			return false;
 		}
 
@@ -408,17 +533,15 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 				} else if (packedNote.mentions && packedNote.mentions.some(id => meId === id)) {
 					// 自分へのメンション
 					hide = false;
+				} else if (_hint_?.omittedReply && await this.isOmittedReplyMine(packedNote.replyId, _hint_.omittedReply.userId, meId)) {
+					// 旗鯖fork: 自分の投稿に対するリプライ（reply を省いた分）
+					hide = false;
 				} else {
 					// フォロワーかどうか
 					// 旗鯖fork: packMany がまとめて調べた人なら、その結果を使う
 					const isFollowing = _hint_?.following?.checkedIds.has(packedNote.userId)
 						? _hint_.following.followingIds.has(packedNote.userId)
-						: await this.followingsRepository.exists({
-							where: {
-								followeeId: packedNote.userId,
-								followerId: meId,
-							},
-						});
+						: await this.isFollowerOf(packedNote.userId, meId);
 
 					hide = !isFollowing;
 				}
@@ -526,13 +649,21 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 
 		// 集計やユーザーペアのキャッシュは遅延・重複し得るため、本人の状態は正本を参照する。
 		// hint にない遅延読込の返信先・引用先も、未リアクションとは扱わない。
-		const reaction = await this.noteReactionsRepository.findOneBy({
-			userId: meId,
-			noteId: note.id,
-		});
+		// 旗鯖fork: 配信で同時に聞かれた分は、閲覧者をまとめて 1 本で引く。
+		this.myReactionBatch ??= new ViewerBatch<string>(
+			async (noteId, userId) => (await this.noteReactionsRepository.findOneBy({ userId, noteId }))?.reaction,
+			async (noteId, userIds) => {
+				const reactions = await this.noteReactionsRepository.find({
+					where: { noteId, userId: In(userIds) },
+					select: { userId: true, reaction: true },
+				});
+				return new Map(reactions.map(({ userId, reaction }) => [userId, reaction]));
+			},
+		);
+		const reaction = await this.myReactionBatch.load(note.id, meId);
 
-		if (reaction) {
-			return this.reactionService.convertLegacyReaction(reaction.reaction);
+		if (reaction != null) {
+			return this.reactionService.convertLegacyReaction(reaction);
 		}
 
 		return undefined;
@@ -544,6 +675,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		channelVisibilityChecked?: boolean;
 		following?: FollowingHint;
 		viewer?: Pick<MiUser, 'host'>;
+		// 旗鯖fork: 更新イベント 1 件を大勢に配る間、投稿者の行を共有するための入れ物。
+		author?: SharedLoad<MiUser | null>;
 	}): Promise<boolean> {
 		if (!_hint_?.channelVisibilityChecked && !await this.isChannelVisibleForMe(note, meId)) return false;
 		// This code must always be synchronized with the checks in generateVisibilityQuery.
@@ -553,7 +686,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		let visibility = note.visibility;
 		// Partial responses and note-update events need the same time/sign-in checks as packing.
 		if (meId !== note.userId && !(meId != null && await this.roleService.isAdministrator({ id: meId }))) {
-			const author = note.user ?? await this.usersRepository.findOneBy({ id: note.userId });
+			const author = note.user ?? await loadShared(_hint_?.author, () => this.usersRepository.findOneBy({ id: note.userId }));
 			if (author == null || (meId == null && author.requireSigninToViewContents)) return false;
 			const createdAt = this.idService.parse(note.id).date;
 			if (shouldHideNoteByTime(author.makeNotesHiddenBefore, createdAt)) return false;
@@ -640,6 +773,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			_channelVisibilityChecked?: boolean;
 			_channelVisibilityContext?: ChannelVisibilityContext;
 			_ancestorNoteIds?: Set<MiNote['id']>;
+			// 旗鯖fork: 返信先として組み立てる印。そのまた返信先（reply）だけを省く。
+			_omitReply?: boolean;
 			_hint_?: {
 				bufferedReactions: Map<MiNote['id'], { deltas: Record<string, number>; pairs: ([MiUser['id'], string])[] }> | null;
 				myReactions: Map<MiNote['id'], string | null>;
@@ -664,7 +799,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 
 		const meId = me ? me.id : null;
 		const note = typeof src === 'object' ? src : await this.noteLoader.load(src);
-		const visibilityContext = opts._channelVisibilityContext ?? {};
+		const visibilityContext: ChannelVisibilityContext = opts._channelVisibilityContext ?? { checkStaffFirst: true };
 		if (!opts.skipHide && !opts._channelVisibilityChecked && (await this.filterChannelVisibleNotesWithContext([note], meId, visibilityContext)).length === 0) {
 			throw new PrivateChannelNoteVisibilityError();
 		}
@@ -766,7 +901,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 				clippedCount: note.clippedCount,
 
 				// そもそもJOINしていない場合はundefined、JOINしたけど存在していなかった場合はnullで区別される
-				reply: (note.replyId && (note.reply === null || ancestorNoteIds.has(note.replyId))) ? null : note.replyId ? nullIfEntityNotFound(this.pack(note.reply ?? note.replyId, me, {
+				// 旗鯖fork: 返信先のそのまた返信先は載せない（replyId は残る）。会話の根までさかのぼると、深さの分だけ問い合わせと JSON が増えるため。
+				reply: opts._omitReply ? undefined : (note.replyId && (note.reply === null || ancestorNoteIds.has(note.replyId))) ? null : note.replyId ? nullIfEntityNotFound(this.pack(note.reply ?? note.replyId, me, {
 					// NOTE: 기본값은 false 이지만, 2025.10.0 대응 과정에서 코드가 변경됨에 따라 MkSubNoteContent에서 myReaction을 불러오지 못하는 문제가 있으므로 true로 변경됨.
 					// myReaction을 불러오지 못하면 자신이 리액션 했다는 정보를 불러오지 못하므로 이미 리액션을 했더라도 다시 눌러 리액션을 취소하는 기능을 사용할 수 없고, 리액션을 중복으로 등록하려고 시도하게됨.
 					detail: true,
@@ -775,6 +911,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 					_channelVisibilityChecked: true,
 					_channelVisibilityContext: visibilityContext,
 					_ancestorNoteIds: ancestorNoteIds,
+					_omitReply: true,
 					_hint_: options?._hint_,
 				})) : undefined,
 
@@ -815,7 +952,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		this.treatVisibility(packed, meIsAdmin);
 
 		if (!opts.skipHide) {
-			if (await this.shouldHideNote(packed, meId, { ...opts._hint_, channelVisibilityChecked: true })) this.hideNote(packed);
+			const omittedReply = opts._omitReply ? { userId: note.reply?.userId ?? note.replyUserId } : undefined;
+			if (await this.shouldHideNote(packed, meId, { ...opts._hint_, channelVisibilityChecked: true, omittedReply })) this.hideNote(packed);
 		}
 
 		return packed;
@@ -831,7 +969,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		},
 	) {
 		if (sourceNotes.length === 0) return [];
-		const visibilityContext: ChannelVisibilityContext = {};
+		const visibilityContext: ChannelVisibilityContext = { checkStaffFirst: true };
 		const notes = options?.skipHide ? sourceNotes : await this.filterChannelVisibleNotesWithContext(sourceNotes, me?.id ?? null, visibilityContext);
 		if (notes.length === 0) return [];
 

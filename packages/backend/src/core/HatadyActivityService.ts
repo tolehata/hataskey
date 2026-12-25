@@ -289,6 +289,17 @@ export class HatadyActivityService {
 		const packedSessions = await this.hatadyMediaService.packSessions(mediaCandidates.map(candidate => candidate.session));
 		const sessionsMap = new Map(packedSessions.map(session => [session.id, session]));
 
+		// 作品を見られるかは持ち主と公開範囲で決まるので、この 1 回の中では同じ組の判定（フォローの確認）を繰り返さない。
+		const workAccess = new Map<string, Promise<boolean>>();
+		const canViewWork = (work: MiHatadyMediaWork): Promise<boolean> => {
+			const key = `${work.userId}:${work.visibility}`;
+			const known = workAccess.get(key);
+			if (known) return known;
+			const access = this.hatadyMediaService.canViewWork(work, viewer.id, staffAccess);
+			workAccess.set(key, access);
+			return access;
+		};
+
 		return Promise.all(candidates.map(async candidate => {
 			if (candidate.source === 1) {
 				const study = packedLogsMap.get(candidate.id) ?? null;
@@ -303,7 +314,7 @@ export class HatadyActivityService {
 					media: null,
 				};
 			}
-			const visibleWork = candidate.work && await this.hatadyMediaService.canViewWork(candidate.work, viewer.id, staffAccess) ? candidate.work : null;
+			const visibleWork = candidate.work && await canViewWork(candidate.work) ? candidate.work : null;
 			const packedWork = visibleWork ? this.hatadyMediaService.packWork(visibleWork, staffAccess || visibleWork.userId === viewer.id) : null;
 			const packedSession = sessionsMap.get(candidate.id)!;
 			const isMine = candidate.session.userId === viewer.id;

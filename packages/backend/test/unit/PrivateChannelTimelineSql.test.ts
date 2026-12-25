@@ -126,6 +126,39 @@ describe('private channel results fill the requested page', () => {
 		expect(fallback).not.toHaveBeenCalled();
 	});
 
+	// 旗鯖fork: 取り足すたびに一覧を引き直さない。未ログイン（連合の outbox も使う）は今までどおり。
+	test.each([['viewer', 1], ['moderator', 0], [null, 3]] as const)('Redis を 3 回読み足しても、%s の見られないチャンネルの一覧を引くのは %i 回', async (viewer, expected) => {
+		const channelsRepository = { query: vi.fn(async () => [{ id: 'secret-channel' }]) };
+		const queryService = Object.assign(Object.create(QueryService.prototype), { channelsRepository, roleService: { isModerator: async ({ id }: { id: string }) => id === 'moderator' } }) as QueryService;
+		const denied: unknown[] = [];
+		const notesRepository = { createQueryBuilder: () => {
+			const query: any = queryBuilder();
+			let ids: string[] = [];
+			query.where = (_sql: string, params: { noteIds: string[] }) => { ids = params.noteIds; return query; };
+			query.innerJoinAndSelect = query.leftJoinAndSelect = () => query;
+			query.getMany = async () => {
+				denied.push(query.getQueryAndParameters()[1]);
+				return ids.filter(id => viewer === 'moderator' || !id.startsWith('secret')).map(id => ({ id, userId: 'author', userHost: null, user: { isSuspended: false }, fileIds: [] }));
+			};
+			return query;
+		} };
+		const none = { fetch: async () => new Set() };
+		const service = Object.assign(Object.create(FanoutTimelineEndpointService.prototype), {
+			notesRepository, queryService,
+			meta: { ugcVisibilityForVisitor: 'all', blockedHosts: [] },
+			cacheService: { userMutingsCache: none, renoteMutingsCache: none, userBlockedCache: none, userProfileCache: { fetch: async () => ({ mutedInstances: [] }) } },
+			fanoutTimelineService: { getMulti: async () => [['secret5', 'secret4', 'secret3', 'secret2', 'secret1', 'public1']] },
+			utilityService: { isBlockedHost: () => false },
+		}) as FanoutTimelineEndpointService;
+		const run = () => service.getMiNotes({ untilId: null, sinceId: null, limit: 1, allowPartial: false, me: viewer && { id: viewer }, useDbFallback: true, redisTimelines: ['localTimeline'], excludePureRenotes: false, withCats: false, dbFallback: async () => [] });
+		expect((await run()).map(note => note.id)).toEqual([viewer === 'moderator' ? 'secret5' : 'public1']);
+		expect(channelsRepository.query).toHaveBeenCalledTimes(expected);
+		expect(denied).toEqual(viewer === 'moderator' ? [[]] : Array.from({ length: 3 }, () => viewer ? [['secret-channel'], viewer] : [['secret-channel']]));
+		// 要求をまたいでは使わない
+		await run();
+		expect(channelsRepository.query).toHaveBeenCalledTimes(expected * 2);
+	});
+
 	test('MeiliSearch continues after a batch consisting entirely of inaccessible hits', async () => {
 		const hits = Array.from({ length: 100 }, (_, index) => ({ id: `secret${index}` }));
 		const search = vi.fn().mockResolvedValueOnce({ hits }).mockResolvedValueOnce({ hits: [{ id: 'visible' }] });

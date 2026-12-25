@@ -58,7 +58,7 @@ function fixture(initial: MiNotification[]) {
 		pack: vi.fn(async (id: string) => rows.find(row => row.id === id)),
 	});
 	const userPacker = packer(users);
-	const notePacker = packer(notes);
+	const notePacker = { ...packer(notes), filterChannelVisibleNotes: vi.fn(async (items: typeof notes) => items) };
 	const cache = {
 		userMutingsCache: { fetch: async () => new Set<string>() },
 		userProfileCache: { fetch: async () => ({ mutedInstances: [] }) },

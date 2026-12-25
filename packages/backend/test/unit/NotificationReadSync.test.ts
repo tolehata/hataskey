@@ -33,7 +33,10 @@ function makeService(entries: [string, string[]][]) {
 	const feedbackNotificationsRepository = { update: vi.fn().mockResolvedValue({ affected: 1 }), findOneBy: vi.fn().mockResolvedValue({ isRead: true }), findBy: vi.fn().mockResolvedValue([]) };
 	const globalEventService = { publishMainStream: vi.fn() };
 	const pushNotificationService = { pushNotification: vi.fn() };
-	const notificationEntityService = { packMany: vi.fn(async (notifications: Array<{ id: string }>) => notifications) };
+	const notificationEntityService = {
+		packMany: vi.fn(async (notifications: Array<{ id: string }>) => notifications),
+		filterVisibleIds: vi.fn(async (notifications: Array<{ id: string }>) => new Set(notifications.map(x => x.id))),
+	};
 	const service = new NotificationService(
 		{} as never,
 		redisClient as never,

@@ -4,10 +4,12 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { HatadyLogsRepository, HatadyMediaSessionsRepository, HatadyMediaWorksRepository } from '@/models/_.js';
 import type { MiHatadyLog } from '@/models/HatadyLog.js';
 import type { MiHatadyMediaSession } from '@/models/HatadyMediaSession.js';
+import type { MiHatadyMediaWork } from '@/models/HatadyMediaWork.js';
 import type { HatadyActivityCandidate, HatadyActivityKind } from '@/core/HatadyActivityService.js';
 import { HATADY_ACTIVITY_KINDS, HatadyActivityService } from '@/core/HatadyActivityService.js';
 import { HatadyService } from '@/core/HatadyService.js';
@@ -21,7 +23,13 @@ type Scope = 'mine' | 'recent' | 'following';
 type Key = `${HatadyTimelineSource}:${string}`;
 const MAX_WATCHED = 500;
 const COALESCE_MS = 100;
+// sync の照合をまとめて読む件数。大きくすると、読んでから送るまでの間が延びる。
+const SYNC_BATCH_SIZE = 50;
 const validKey = (value: unknown): value is Key => typeof value === 'string' && /^(log|session):[a-zA-Z0-9]{1,80}$/.test(value);
+
+/** 可否の判定を呼ぶ。key は判定の結果を決める物（持ち主と公開範囲）で、束の中で同じ判定を繰り返さないために使う。 */
+type Judge = (key: string, run: () => Promise<boolean>) => Promise<boolean>;
+const judgeEach: Judge = (_key, run) => run();
 
 export class HatadyTimelineChannel extends Channel {
 	public readonly chName = 'hatadyTimeline';
@@ -129,6 +137,17 @@ export class HatadyTimelineChannel extends Channel {
 		this.send('removed', { seq: ++this.seq, key, id: key.slice(key.indexOf(':') + 1) });
 	}
 
+	private sendActivity(key: Key, activity: Record<string, unknown>, syncRequestId?: number): void {
+		if (!this.watched.has(key) && this.watched.size >= MAX_WATCHED) {
+			this.requireResync(syncRequestId);
+			return;
+		}
+		this.watched.add(key);
+		const seq = ++this.seq;
+		this.pending.set(key, seq);
+		this.send('activity', { seq, key, activity: activity as unknown as JsonValue });
+	}
+
 	private cleanupGeneration(key: Key): void {
 		if (!this.watched.has(key) && !this.dirty.has(key) && !this.processing.has(key) && !this.pending.has(key) && !this.inflight.has(key)) this.generations.delete(key);
 	}
@@ -151,14 +170,7 @@ export class HatadyTimelineChannel extends Channel {
 				if (wasWatched) this.sendRemoved(key);
 				return;
 			}
-			if (!this.watched.has(key) && this.watched.size >= MAX_WATCHED) {
-				this.requireResync(syncRequestId);
-				return;
-			}
-			this.watched.add(key);
-			const seq = ++this.seq;
-			this.pending.set(key, seq);
-			this.send('activity', { seq, key, activity: activity as unknown as JsonValue });
+			this.sendActivity(key, activity, syncRequestId);
 		} finally {
 			const remaining = (this.inflight.get(key) ?? 1) - 1;
 			if (remaining === 0) this.inflight.delete(key);
@@ -170,19 +182,62 @@ export class HatadyTimelineChannel extends Channel {
 	private async loadCandidate(key: Key): Promise<HatadyActivityCandidate | null> {
 		const [source, id] = key.split(':') as [HatadyTimelineSource, string];
 		if (source === 'log') {
-			const log: MiHatadyLog | null = await this.logsRepository.findOneBy({ id });
-			if (log === null || !this.allowsOwner(log.userId) || !this.allowsLog(log)) return null;
-			if (this.scope === 'following' && !(await this.hatadyService.isFollowing(this.user!.id, log.userId))) return null;
-			if (!(await this.hatadyService.canAppearInTimeline(log.userId, this.user!.id)) || !(await this.hatadyService.canViewLog(log, this.user!.id))) return null;
-			return { source: 1, id, occurredAt: log.studiedAt, score: log.reactionsCount, log };
+			const log = await this.logsRepository.findOneBy({ id });
+			return log === null ? null : this.logCandidate(log, judgeEach);
 		}
-		const session: MiHatadyMediaSession | null = await this.sessionsRepository.findOneBy({ id });
-		if (session === null || !this.allowsOwner(session.userId) || !this.allowsSession(session)) return null;
-		if (this.scope === 'following' && !(await this.hatadyService.isFollowing(this.user!.id, session.userId))) return null;
-		if (!(await this.hatadyService.canAppearInTimeline(session.userId, this.user!.id))) return null;
-		const work = session.workId ? await this.worksRepository.findOneBy({ id: session.workId }) : null;
-		if (!(await this.mediaService.canViewSession(session, work, this.user!.id))) return null;
-		return { source: 0, id, occurredAt: session.occurredAt, score: 0, session, work };
+		const session = await this.sessionsRepository.findOneBy({ id });
+		return session === null ? null : this.sessionCandidate(session, judgeEach, workId => this.worksRepository.findOneBy({ id: workId }));
+	}
+
+	/** loadCandidate を束でまとめて行う。見えない物・無い物は結果に入らない。判定の使い回しは、この 1 回の読みの中だけ。 */
+	private async loadCandidates(keys: Key[]): Promise<Map<Key, HatadyActivityCandidate>> {
+		const idsOf = (source: HatadyTimelineSource) => keys.filter(key => key.startsWith(`${source}:`)).map(key => key.slice(source.length + 1));
+		const logIds = idsOf('log');
+		const sessionIds = idsOf('session');
+		const logs = logIds.length > 0 ? await this.logsRepository.findBy({ id: In(logIds) }) : [];
+		const sessions = sessionIds.length > 0 ? await this.sessionsRepository.findBy({ id: In(sessionIds) }) : [];
+		const workIds = [...new Set(sessions.flatMap(session => session.workId && this.allowsOwner(session.userId) && this.allowsSession(session) ? [session.workId] : []))];
+		const works = new Map((workIds.length > 0 ? await this.worksRepository.findBy({ id: In(workIds) }) : []).map(work => [work.id, work]));
+
+		const judged = new Map<string, boolean>();
+		const judge: Judge = async (key, run) => {
+			const known = judged.get(key);
+			if (known !== undefined) return known;
+			const result = await run();
+			judged.set(key, result);
+			return result;
+		};
+		const candidates = new Map<Key, HatadyActivityCandidate>();
+		// 並べて走らせず順に判定する（ミュート・ブロックのキャッシュが空のとき、同じ読みが重ならないように）。
+		for (const log of logs) {
+			const candidate = await this.logCandidate(log, judge);
+			if (candidate !== null) candidates.set(`log:${log.id}`, candidate);
+		}
+		for (const session of sessions) {
+			const candidate = await this.sessionCandidate(session, judge, async workId => works.get(workId) ?? null);
+			if (candidate !== null) candidates.set(`session:${session.id}`, candidate);
+		}
+		return candidates;
+	}
+
+	private async logCandidate(log: MiHatadyLog, judge: Judge): Promise<HatadyActivityCandidate | null> {
+		if (!this.allowsOwner(log.userId) || !this.allowsLog(log)) return null;
+		if (!(await this.allowsRelation(log.userId, judge))) return null;
+		if (!(await judge(`log:${log.userId}:${log.visibility}`, () => this.hatadyService.canViewLog(log, this.user!.id)))) return null;
+		return { source: 1, id: log.id, occurredAt: log.studiedAt, score: log.reactionsCount, log };
+	}
+
+	private async sessionCandidate(session: MiHatadyMediaSession, judge: Judge, loadWork: (workId: string) => Promise<MiHatadyMediaWork | null>): Promise<HatadyActivityCandidate | null> {
+		if (!this.allowsOwner(session.userId) || !this.allowsSession(session)) return null;
+		if (!(await this.allowsRelation(session.userId, judge))) return null;
+		const work = session.workId ? await loadWork(session.workId) : null;
+		if (!(await judge(`session:${session.userId}:${session.visibility}`, () => this.mediaService.canViewSession(session, work, this.user!.id)))) return null;
+		return { source: 0, id: session.id, occurredAt: session.occurredAt, score: 0, session, work };
+	}
+
+	private async allowsRelation(ownerId: string, judge: Judge): Promise<boolean> {
+		if (this.scope === 'following' && !(await judge(`following:${ownerId}`, () => this.hatadyService.isFollowing(this.user!.id, ownerId)))) return false;
+		return judge(`appear:${ownerId}`, () => this.hatadyService.canAppearInTimeline(ownerId, this.user!.id));
 	}
 
 	private allowsOwner(ownerId: string): boolean {
@@ -242,17 +297,66 @@ export class HatadyTimelineChannel extends Channel {
 		return this.syncWorker;
 	}
 
+	private isSyncStale(requestId: number): boolean {
+		return this.disposed || this.needsResync || requestId !== this.lastRequestId;
+	}
+
+	private async reconcileEach(keys: Key[], requestId: number): Promise<void> {
+		for (const key of keys) {
+			if (this.isSyncStale(requestId)) return;
+			if (!this.watched.has(key)) continue;
+			const generation = this.generations.get(key);
+			await this.reconcile(key, requestId);
+			if (generation === this.generations.get(key)) this.dirty.delete(key);
+			this.cleanupGeneration(key);
+		}
+	}
+
+	/**
+	 * sync の束をまとめて読み、1 件ずつ確かめ直しながら keys の順に送る。keys はどれも watched に入っていること。
+	 * まとめた読みに失敗したときは、何も送らずに false を返す（呼び出し側が 1 件ずつの経路でやり直す）。
+	 */
+	private async reconcileBatch(keys: Key[], requestId: number): Promise<boolean> {
+		const generations = new Map(keys.map(key => [key, this.generations.get(key)]));
+		const isCurrent = (key: Key) => this.watched.has(key) && generations.get(key) === this.generations.get(key);
+		const activities = new Map<Key, Record<string, unknown>>();
+		try {
+			const candidates = await this.loadCandidates(keys);
+			if (this.isSyncStale(requestId)) return true;
+			const packable = keys.filter(key => candidates.has(key) && isCurrent(key));
+			const packed = packable.length > 0 ? await this.activityService.packActivities(packable.map(key => candidates.get(key)!), this.user!) : [];
+			for (const [i, key] of packable.entries()) if (packed[i] != null) activities.set(key, packed[i]);
+		} catch {
+			return false;
+		}
+		for (const key of keys) {
+			if (this.isSyncStale(requestId)) return true;
+			// 読んでいる間に変わった物は古い中身を送らない。dirty に残っているので、変更の知らせの経路が読み直して送る。
+			if (isCurrent(key)) {
+				const activity = activities.get(key);
+				if (activity === undefined) this.sendRemoved(key);
+				else this.sendActivity(key, activity, requestId);
+				this.dirty.delete(key);
+			}
+			this.cleanupGeneration(key);
+		}
+		return true;
+	}
+
 	private async drainSyncs(): Promise<void> {
 		try {
 			while (this.queuedSync !== null && !this.disposed) {
 				const { ids, requestId } = this.queuedSync;
 				this.queuedSync = null;
-				for (const key of ids) {
-					if (this.disposed || this.needsResync || requestId !== this.lastRequestId) break;
-					const generation = this.generations.get(key);
-					try { await this.reconcile(key, requestId); } catch { if (requestId === this.lastRequestId) this.requireResync(requestId); break; }
-					if (generation === this.generations.get(key)) this.dirty.delete(key);
-					this.cleanupGeneration(key);
+				const keys = [...ids];
+				try {
+					for (let i = 0; i < keys.length && !this.isSyncStale(requestId); i += SYNC_BATCH_SIZE) {
+						// 前の束の間に変更の知らせで removed を送った物は、もう見ていないので外す。
+						const batch = keys.slice(i, i + SYNC_BATCH_SIZE).filter(key => this.watched.has(key));
+						if (batch.length < 2 || !(await this.reconcileBatch(batch, requestId))) await this.reconcileEach(batch, requestId);
+					}
+				} catch {
+					if (requestId === this.lastRequestId) this.requireResync(requestId);
 				}
 				if (!this.disposed && !this.needsResync && requestId === this.lastRequestId) this.send('synced', { seq: ++this.seq, requestId });
 			}

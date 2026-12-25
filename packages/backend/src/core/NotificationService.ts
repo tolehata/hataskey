@@ -144,18 +144,65 @@ export function filterNotificationsFromBotIds(
 		|| !botUserIds.has(notification.notifierId));
 }
 
+type UnreadState = { unreadNotificationsCount: number; revision: string };
+
+/** 旗鯖fork: 走っている未読の計算。next は、これが終わってから始まる次の計算（まだ何も読んでいない）。 */
+type UnreadCalculation = { revision: string; state: Promise<UnreadState>; next: Promise<UnreadState> | null };
+
+/** 旗鯖fork: 数えている間に通知の版が進んだときの、やり直しの上限。 */
+const MAX_UNREAD_RECALCULATIONS = 2;
+
 @Injectable()
 export class NotificationService implements OnApplicationShutdown {
 	#shutdownController = new AbortController();
 	private revisionKey(userId: string): string { return `notificationRevision:${userId}`; }
 	private async bumpRevision(userId: string): Promise<void> { await this.redisClient.incr(this.revisionKey(userId)); }
 	private async getRevision(userId: string): Promise<string> { return await this.redisClient.get(this.revisionKey(userId)) ?? '0'; }
-	private async getCurrentUnreadState(userId: string): Promise<{ unreadNotificationsCount: number; revision: string }> {
-		for (;;) {
-			const revision = await this.getRevision(userId);
-			const unreadNotificationsCount = await this.getUnreadNotificationsCount(userId);
-			if (revision === await this.getRevision(userId)) return { unreadNotificationsCount, revision };
+	private unreadCalculations = new Map<MiUser['id'], UnreadCalculation>();
+	/**
+	 * 旗鯖fork: 数えている間に版が進み続けても、やり直しは上限で打ち切る。
+	 * 返す版は数える前に読んだ物なので、版を進めた側があとで送る知らせ（より新しい版）が必ず上書きする。
+	 */
+	private async getCurrentUnreadState(userId: string): Promise<UnreadState> {
+		for (let recalculations = 0; ; recalculations++) {
+			const state = await this.shareUnreadCalculation(userId);
+			if (recalculations >= MAX_UNREAD_RECALCULATIONS || state.revision === await this.getRevision(userId)) return state;
 		}
+	}
+	/**
+	 * 旗鯖fork: 同じ人の未読の計算を分け合う。
+	 * ミュートやノートの削除では版が進まないので、走っている計算の結果はもらわず、それが終わってから始まる 1 つに相乗りする。
+	 * 版が違うときは待たずに自分で数える。
+	 */
+	private async shareUnreadCalculation(userId: string): Promise<UnreadState> {
+		const revision = await this.getRevision(userId);
+		const running = this.unreadCalculations.get(userId);
+		if (running?.revision !== revision) return this.startUnreadCalculation(userId, revision);
+		running.next ??= (async () => {
+			await running.state.catch(() => {});
+			let nextRevision: string;
+			try {
+				nextRevision = await this.getRevision(userId);
+			} finally {
+				if (this.unreadCalculations.get(userId) === running) this.unreadCalculations.delete(userId);
+			}
+			return this.startUnreadCalculation(userId, nextRevision);
+		})();
+		return running.next;
+	}
+	private startUnreadCalculation(userId: string, revision: string): Promise<UnreadState> {
+		const calculation: UnreadCalculation = {
+			revision,
+			state: this.getUnreadNotificationsCount(userId).then(unreadNotificationsCount => ({ unreadNotificationsCount, revision })),
+			next: null,
+		};
+		this.unreadCalculations.set(userId, calculation);
+		const forget = () => {
+			// 次の計算が待っているときは、それが始まるまで残して、あとから来た人も相乗りさせる。
+			if (calculation.next == null && this.unreadCalculations.get(userId) === calculation) this.unreadCalculations.delete(userId);
+		};
+		calculation.state.then(forget, forget);
+		return calculation.state;
 	}
 	@bindThis
 	public async getUnreadNotificationState(userId: string): Promise<{ unreadNotificationsCount: number; revision: string }> {
@@ -403,7 +450,8 @@ export class NotificationService implements OnApplicationShutdown {
 		const unread = await this.collectUnreadNotifications(userId);
 		const counts = { standard: 0, hatask: 0, hatady: 0, hataFeed: 0 };
 		if (unread.length === 0) return counts;
-		const visibleIds = new Set((await this.notificationEntityService.packMany(unread, userId)).map(x => x.id));
+		// 旗鯖fork: 件数だけなので、通知やノートを pack せずに見えるかどうかだけを確かめる
+		const visibleIds = await this.notificationEntityService.filterVisibleIds(unread, userId);
 		for (const notification of unread) {
 			if (visibleIds.has(notification.id)) counts[notificationBrand(notification)]++;
 		}

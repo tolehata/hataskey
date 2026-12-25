@@ -99,7 +99,10 @@ function makeService(s: Scenario) {
 	const hatadyNotificationsRepository = { findBy: pick(s.hatadyRows), findOneBy: vi.fn() };
 	const feedbackNotificationsRepository = { findBy: pick(s.hataFeedRows), findOneBy: vi.fn() };
 	// 実物と同じく、可視判定は1件ごとに独立(隠す集合に入っていなければ残る)。
-	const notificationEntityService = { packMany: vi.fn(async (notifications: MiNotification[]) => notifications.filter(x => !s.hidden.has(x.id))) };
+	const notificationEntityService = {
+		packMany: vi.fn(),
+		filterVisibleIds: vi.fn(async (notifications: MiNotification[]) => new Set(notifications.filter(x => !s.hidden.has(x.id)).map(x => x.id))),
+	};
 	const service = new NotificationService(
 		{} as never,
 		redisClient as never,
@@ -116,8 +119,8 @@ function makeService(s: Scenario) {
 	return { service, notificationEntityService, hatadyNotificationsRepository, feedbackNotificationsRepository };
 }
 
-describe('unread notification counts only pack unread notifications', () => {
-	test('counts match the full-pack specification for 500 random timelines', async () => {
+describe('unread notification counts only judge unread notifications', () => {
+	test('counts match the full-visibility specification for 500 random timelines', async () => {
 		let nonZero = 0;
 		let withHidden = 0;
 		let withSourceOverride = 0;
@@ -136,32 +139,33 @@ describe('unread notification counts only pack unread notifications', () => {
 		expect(withSourceOverride).toBeGreaterThan(300);
 	});
 
-	test('packMany receives only unread notifications', async () => {
+	test('only unread notifications are judged, and nothing is packed', async () => {
 		const scenario = makeScenario(42);
 		scenario.hidden.clear();
 		const { service, notificationEntityService } = makeService(scenario);
 		const counts = await service.getUnreadNotificationCountsByBrand('owner');
 		const unreadTotal = Object.values(counts).reduce((a, b) => a + b, 0);
 		expect(scenario.entries.length).toBeGreaterThan(unreadTotal);
-		expect(notificationEntityService.packMany).toHaveBeenCalledOnce();
-		expect(notificationEntityService.packMany.mock.calls[0][0]).toHaveLength(unreadTotal);
+		expect(notificationEntityService.filterVisibleIds).toHaveBeenCalledOnce();
+		expect(notificationEntityService.filterVisibleIds.mock.calls[0][0]).toHaveLength(unreadTotal);
+		expect(notificationEntityService.packMany).not.toHaveBeenCalled();
 	});
 
-	test('packMany is not called when everything is read', async () => {
+	test('visibility is not judged when everything is read', async () => {
 		const entries: [string, string[]][] = Array.from({ length: 500 }, (_, index): [string, string[]] =>
 			[`${2000 - index}-0`, ['data', JSON.stringify({ id: `n${index}`, type: 'follow', notifierId: 'u1' })]]);
 		const { service, notificationEntityService } = makeService({ entries, cursor: '2000-0', individualReads: {}, hidden: new Set(), hatadyRows: [], hataFeedRows: [] });
 		expect(await service.getUnreadNotificationsCount('owner')).toBe(0);
-		expect(notificationEntityService.packMany).not.toHaveBeenCalled();
+		expect(notificationEntityService.filterVisibleIds).not.toHaveBeenCalled();
 	});
 
-	test('an old Hatady notification whose source is unread is still packed and counted', async () => {
+	test('an old Hatady notification whose source is unread is still judged and counted', async () => {
 		const entries: [string, string[]][] = [
 			['1001-0', ['data', JSON.stringify({ id: 'n1', type: 'follow', notifierId: 'u1' })]],
 			['1000-0', ['data', JSON.stringify({ id: 'n0', type: 'hatady', sourceNotificationId: 'h0' })]],
 		];
 		const { service, notificationEntityService } = makeService({ entries, cursor: '1001-0', individualReads: {}, hidden: new Set(), hatadyRows: [{ id: 'h0', isRead: false }], hataFeedRows: [] });
 		expect(await service.getUnreadNotificationCountsByBrand('owner')).toEqual({ standard: 0, hatask: 0, hatady: 1, hataFeed: 0 });
-		expect(notificationEntityService.packMany.mock.calls[0][0].map((x: MiNotification) => x.id)).toEqual(['n0']);
+		expect(notificationEntityService.filterVisibleIds.mock.calls[0][0].map((x: MiNotification) => x.id)).toEqual(['n0']);
 	});
 });

@@ -42,6 +42,42 @@ const NOTE_REQUIRED_NOTIFICATION_TYPES = new Set([
 	'scheduledNotePosted',
 ] as (typeof groupedNotificationTypes[number])[]);
 
+/**
+ * 旗鯖fork: 出るかどうかを、通知した人・ノート・フォロー申請・招待の有無だけで決められる種類。
+ * ここに無い種類（hatady・ロール・チャットの招待・まとめた通知・知らない種類）は、件数を数えるときも packMany に通す。
+ * #packInternal に null を返す条件を足すときは、その種類をここから外すか、packMany と共用する判定に足す。
+ */
+const COUNTABLE_WITHOUT_PACK_TYPES: ReadonlySet<string> = new Set([
+	'note',
+	'follow',
+	'mention',
+	'reply',
+	'renote',
+	'quote',
+	'reaction',
+	'pollEnded',
+	'scheduledNotePosted',
+	'scheduledNotePostFailed',
+	'autoRenoteStopped',
+	'receiveFollowRequest',
+	'followRequestAccepted',
+	'achievementEarned',
+	'exportCompleted',
+	'login',
+	'createToken',
+	'app',
+	'hataFeed',
+	'hataskFlowerReady',
+	'hataskFlowerBloomed',
+	'hataskZukanUpdated',
+	'hataskFestivalBloomed',
+	'hataskDecorationUnlocked',
+	'earthquake',
+	'addedToPrivateChannel',
+	'removedFromPrivateChannel',
+	'test',
+] satisfies MiNotification['type'][]);
+
 @Injectable()
 export class NotificationEntityService implements OnModuleInit {
 	private userEntityService: UserEntityService;
@@ -416,7 +452,7 @@ export class NotificationEntityService implements OnModuleInit {
 		});
 		const packedNotes = new Map(packedNotesArray.map(p => [p.id, p]));
 
-		validNotifications = validNotifications.filter(x => !('noteId' in x) || packedNotes.has(x.noteId));
+		validNotifications = this.#filterByVisibleNotes(validNotifications, packedNotes);
 
 		const userIds = [];
 		for (const notification of validNotifications) {
@@ -431,6 +467,29 @@ export class NotificationEntityService implements OnModuleInit {
 		}) : [];
 		const packedUsersArray = await this.userEntityService.packMany(users, { id: meId });
 		const packedUsers = new Map(packedUsersArray.map(p => [p.id, p]));
+
+		validNotifications = await this.#filterUnresolvedRequests(validNotifications, meId);
+
+		const packPromises = validNotifications.map(x => {
+			return this.pack(
+				x,
+				meId,
+				{ checkValidNotifier: false, checkValidChannelInvitation: false },
+				{ packedNotes, packedUsers },
+			);
+		});
+
+		return (await Promise.all(packPromises)).filter(x => x != null);
+	}
+
+	/** 旗鯖fork: 見えるノートの通知だけを残す。packMany と filterVisibleIds で共用する。 */
+	#filterByVisibleNotes<T extends MiNotification | MiGroupedNotification>(notifications: T[], visibleNotes: { has(id: MiNote['id']): boolean }): T[] {
+		return notifications.filter(x => !('noteId' in x) || visibleNotes.has(x.noteId));
+	}
+
+	/** 旗鯖fork: 処理済みのフォロー申請と招待の通知を除く。packMany と filterVisibleIds で共用する。 */
+	async #filterUnresolvedRequests<T extends MiNotification | MiGroupedNotification>(notifications: T[], meId: MiUser['id']): Promise<T[]> {
+		let validNotifications = notifications;
 
 		// 既に解決されたフォローリクエストの通知を除外
 		const followRequestNotifications = validNotifications.filter((x): x is FilterUnionByProperty<T, 'type', 'receiveFollowRequest'> => x.type === 'receiveFollowRequest');
@@ -455,16 +514,40 @@ export class NotificationEntityService implements OnModuleInit {
 				|| pendingIds.has(notification.channelInvitationId));
 		}
 
-		const packPromises = validNotifications.map(x => {
-			return this.pack(
-				x,
-				meId,
-				{ checkValidNotifier: false, checkValidChannelInvitation: false },
-				{ packedNotes, packedUsers },
-			);
-		});
+		return validNotifications;
+	}
 
-		return (await Promise.all(packPromises)).filter(x => x != null);
+	/**
+	 * 旗鯖fork: packMany が返す通知の id だけを、できるだけ pack せずに求める（未読の件数のため）。
+	 * 判定は packMany と同じ関数で行い、pack の中でしか決まらない種類は packMany に通す。
+	 */
+	@bindThis
+	public async filterVisibleIds(notifications: MiNotification[], meId: MiUser['id']): Promise<Set<MiNotification['id']>> {
+		if (notifications.length === 0) return new Set();
+		const needsPack = notifications.filter(x => !COUNTABLE_WITHOUT_PACK_TYPES.has(x.type));
+		const [packed, visible] = await Promise.all([
+			needsPack.length > 0 ? this.packMany(needsPack, meId) : [],
+			this.#filterVisibleWithoutPack(notifications.filter(x => COUNTABLE_WITHOUT_PACK_TYPES.has(x.type)), meId),
+		]);
+		return new Set([...packed, ...visible].map(x => x.id));
+	}
+
+	async #filterVisibleWithoutPack(notifications: MiNotification[], meId: MiUser['id']): Promise<MiNotification[]> {
+		if (notifications.length === 0) return [];
+		// 通知した人がいることも、ここで確かめている。
+		const validNotifications = await this.#filterValidNotifier(notifications, meId);
+
+		const noteIds = [...new Set(validNotifications.flatMap(x => 'noteId' in x ? [x.noteId] : []))];
+		const notes = noteIds.length > 0 ? await this.notesRepository.find({
+			where: { id: In(noteIds) },
+			select: { id: true, userId: true, channelId: true, replyId: true, renoteId: true },
+		}) : [];
+		const visibleNotes = notes.length > 0 ? await this.noteEntityService.filterChannelVisibleNotes(notes, meId) : [];
+
+		return await this.#filterUnresolvedRequests(
+			this.#filterByVisibleNotes(validNotifications, new Set(visibleNotes.map(x => x.id))),
+			meId,
+		);
 	}
 
 	@bindThis
@@ -507,7 +590,7 @@ export class NotificationEntityService implements OnModuleInit {
 		notification: T,
 		userIdsWhoMeMuting: Set<MiUser['id']>,
 		userMutedInstances: Set<string>,
-		notifiers: MiUser[],
+		notifiers: Pick<MiUser, 'id' | 'host' | 'isSuspended'>[],
 	): boolean {
 		if (!('notifierId' in notification)) return true;
 		// 旗鯖fork: addedToPrivateChannel/removedFromPrivateChannel は notifierId が
@@ -555,6 +638,8 @@ export class NotificationEntityService implements OnModuleInit {
 		const notifierIds = notifications.map(notification => 'notifierId' in notification ? notification.notifierId : null).filter(x => x != null);
 		const notifiers = notifierIds.length > 0 ? await this.usersRepository.find({
 			where: { id: In(notifierIds) },
+			// 旗鯖fork: #validateNotifier が見る列だけを読む
+			select: { id: true, host: true, isSuspended: true },
 		}) : [];
 
 		const filteredNotifications = ((await Promise.all(notifications.map(async (notification) => {

@@ -272,10 +272,13 @@ export class QueryService {
 		q.setParameters(mutingQuery.getParameters());
 	}
 
+	/**
+	 * @param request 旗鯖fork: 1 回の要求の中で同じ閲覧者の問い合わせを何度も作るときに渡す入れ物。見られないチャンネルの一覧を 1 回だけ引く。要求をまたいで使わない。
+	 */
 	@bindThis
-	public async generateChannelVisibilityQuery<T extends ObjectLiteral>(q: SelectQueryBuilder<T>, me?: { id: MiUser['id'] } | null): Promise<void> {
+	public async generateChannelVisibilityQuery<T extends ObjectLiteral>(q: SelectQueryBuilder<T>, me?: { id: MiUser['id'] } | null, request: { deniedPrivateChannelIds?: MiChannel['id'][] } = {}): Promise<void> {
 		if (me != null && await this.roleService.isModerator(me)) return;
-		applyPrivateChannelNoteVisibility(q, me?.id ?? null, await this.getDeniedPrivateChannelIds(me?.id ?? null));
+		applyPrivateChannelNoteVisibility(q, me?.id ?? null, request.deniedPrivateChannelIds ??= await this.getDeniedPrivateChannelIds(me?.id ?? null));
 	}
 
 	/** Private channels the viewer can neither own, moderate nor read as a member. Always read from the DB. */

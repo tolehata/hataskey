@@ -10,7 +10,11 @@ function fixture(scope: 'mine' | 'recent' | 'following' = 'recent') {
 	const subscriber = new EventEmitter();
 	const sent: { type: string; body: Record<string, unknown> }[] = [];
 	const logs = new Map<string, Record<string, unknown>>();
-	const logRepository = { findOneBy: vi.fn(async ({ id }: { id: string }) => logs.get(id) ?? null) };
+	const logRepository = {
+		findOneBy: vi.fn(async ({ id }: { id: string }) => logs.get(id) ?? null),
+		// 並びは DB まかせなので、頼んだ順とは変えて返す
+		findBy: vi.fn(async ({ id }: { id: { value: string[] } }) => id.value.flatMap(x => logs.get(x) ?? []).reverse()),
+	};
 	const hatady = {
 		canAppearInTimeline: vi.fn(async () => true),
 		canViewLog: vi.fn(async (log: { visibility: string }) => log.visibility === 'public'),
@@ -222,6 +226,139 @@ describe('Hatady timeline channel sync', () => {
 		f.connection.userIdsWhoBlockingMe.add('owner');
 		await f.channel.onMessage('sync', { ids: ['log:visible'], seenThrough: 0, requestId: 1 });
 		expect(f.sent.filter(event => event.type === 'activity').map(event => event.body.key)).toEqual(['log:visible']);
+		f.channel.dispose();
+	});
+
+	const keysOf = (sent: { type: string; body: Record<string, unknown> }[], type: string) => sent.filter(event => event.type === type).map(event => event.body.key);
+	const changed = (f: ReturnType<typeof fixture>, id: string) => f.subscriber.emit('hatadyTimelineStream', { type: 'changed', body: { source: 'log', id } });
+
+	test('reads a sync in batches of 50 and answers in the requested order', async () => {
+		const f = fixture();
+		const ids = Array.from({ length: 120 }, (_, i) => `id${i}`);
+		for (const id of ids) if (!id.endsWith('7')) f.logs.set(id, visibleLog(id));
+		await f.channel.onMessage('sync', { ids: ids.map(id => `log:${id}`), seenThrough: 0, requestId: 1 });
+		expect(f.logRepository.findOneBy).not.toHaveBeenCalled();
+		expect(f.logRepository.findBy.mock.calls.map(([where]) => where.id.value.length)).toEqual([50, 50, 20]);
+		expect(f.activity.packActivities).toHaveBeenCalledTimes(3);
+		expect(f.sent.map(event => [event.type, event.body.seq, event.body.key])).toEqual([
+			...ids.map((id, i) => [id.endsWith('7') ? 'removed' : 'activity', i + 1, `log:${id}`]),
+			['synced', 121, undefined],
+		]);
+		for (const event of f.sent) if (event.type === 'activity') expect(event.body.key).toBe(`log:${(event.body.activity as { id: string }).id}`);
+		f.channel.dispose();
+	});
+
+	test('a change during a batch never sends the old content of that record', async () => {
+		const f = fixture();
+		for (const id of ['a', 'edited', 'hidden', 'b']) f.logs.set(id, { ...visibleLog(id), title: 'old' });
+		const held = deferred<void>();
+		f.activity.packActivities.mockImplementation(async (candidates: any[]) => {
+			const packed = candidates.map(({ id, log }) => ({ id, title: log.title }));
+			if (f.activity.packActivities.mock.calls.length === 1) await held.promise;
+			return packed;
+		});
+		const sync = f.channel.onMessage('sync', { ids: ['log:a', 'log:edited', 'log:hidden', 'log:b'], seenThrough: 0, requestId: 1 });
+		await vi.waitFor(() => expect(f.activity.packActivities).toHaveBeenCalledTimes(1));
+		f.logs.set('edited', { ...visibleLog('edited'), title: 'new' });
+		f.logs.set('hidden', { ...visibleLog('hidden'), visibility: 'private', isPublic: false });
+		changed(f, 'edited');
+		changed(f, 'hidden');
+		held.resolve();
+		await sync;
+		expect(keysOf(f.sent, 'activity')).toEqual(['log:a', 'log:b']);
+		await vi.waitFor(() => expect(keysOf(f.sent, 'removed')).toEqual(['log:hidden']));
+		expect(f.sent.filter(event => event.body.key === 'log:edited').map(event => event.body.activity)).toEqual([{ id: 'edited', title: 'new' }]);
+		expect(keysOf(f.sent, 'activity')).not.toContain('log:hidden');
+		f.channel.dispose();
+	});
+
+	test('a record removed by the live path during a batch is not brought back', async () => {
+		const f = fixture();
+		for (const id of ['a', 'gone', 'b']) f.logs.set(id, visibleLog(id));
+		const held = deferred<void>();
+		f.activity.packActivities.mockImplementationOnce(async (candidates: { id: string }[]) => {
+			await held.promise;
+			return candidates.map(({ id }) => ({ id }));
+		});
+		const sync = f.channel.onMessage('sync', { ids: ['log:a', 'log:gone', 'log:b'], seenThrough: 0, requestId: 1 });
+		await vi.waitFor(() => expect(f.activity.packActivities).toHaveBeenCalledTimes(1));
+		f.logs.delete('gone');
+		changed(f, 'gone');
+		await vi.waitFor(() => expect(keysOf(f.sent, 'removed')).toEqual(['log:gone']));
+		held.resolve();
+		await sync;
+		expect(keysOf(f.sent, 'activity')).toEqual(['log:a', 'log:b']);
+		expect(keysOf(f.sent, 'removed')).toEqual(['log:gone']);
+		f.channel.dispose();
+	});
+
+	test('a newer sync or a relationship refresh stops the rest of the older sync', async () => {
+		for (const interrupt of ['sync', 'refresh'] as const) {
+			const f = fixture();
+			const ids = Array.from({ length: 60 }, (_, i) => `id${i}`);
+			for (const id of [...ids, 'new1', 'new2']) f.logs.set(id, visibleLog(id));
+			const held = deferred<void>();
+			f.activity.packActivities.mockImplementationOnce(async (candidates: { id: string }[]) => {
+				await held.promise;
+				return candidates.map(({ id }) => ({ id }));
+			});
+			const first = f.channel.onMessage('sync', { ids: ids.map(id => `log:${id}`), seenThrough: 0, requestId: 1 });
+			await vi.waitFor(() => expect(f.activity.packActivities).toHaveBeenCalledTimes(1));
+			if (interrupt === 'sync') void f.channel.onMessage('sync', { ids: ['log:new1', 'log:new2'], seenThrough: 0, requestId: 2 });
+			else f.subscriber.emit('hatadyTimelineStream', { type: 'refresh', body: { viewerId: 'viewer' } });
+			held.resolve();
+			await first;
+			expect(f.sent.map(event => event.body.key ?? event.type)).toEqual(interrupt === 'sync' ? ['log:new1', 'log:new2', 'synced'] : ['resyncRequired']);
+			expect(f.logRepository.findBy).toHaveBeenCalledTimes(interrupt === 'sync' ? 2 : 1);
+			f.channel.dispose();
+		}
+	});
+
+	test('a failed batch falls back to one-by-one, and stops only at the record that really fails', async () => {
+		const f = fixture();
+		const ids = ['a', 'b', 'c'];
+		for (const id of ids) f.logs.set(id, visibleLog(id));
+		f.logRepository.findBy.mockRejectedValueOnce(new Error('batch'));
+		await f.channel.onMessage('sync', { ids: [...ids, 'missing'].map(id => `log:${id}`), seenThrough: 0, requestId: 1 });
+		expect(f.sent.map(event => [event.type, event.body.key])).toEqual([['activity', 'log:a'], ['activity', 'log:b'], ['activity', 'log:c'], ['removed', 'log:missing'], ['synced', undefined]]);
+		f.sent.length = 0;
+
+		f.activity.packActivities.mockImplementation(async (candidates: { id: string }[]) => {
+			if (candidates.some(({ id }) => id === 'b')) throw new Error('broken');
+			return candidates.map(({ id }) => ({ id }));
+		});
+		await f.channel.onMessage('sync', { ids: ids.map(id => `log:${id}`), seenThrough: 5, requestId: 2 });
+		expect(f.sent.map(event => [event.type, event.body.key ?? event.body.requestId])).toEqual([['activity', 'log:a'], ['resyncRequired', 2]]);
+		f.channel.dispose();
+	});
+
+	test('the 500 record cap still forces a resync while a full sync is being read', async () => {
+		const f = fixture();
+		const ids = Array.from({ length: 500 }, (_, i) => `id${i}`);
+		for (const id of ids) f.logs.set(id, visibleLog(id));
+		const held = deferred<void>();
+		f.activity.packActivities.mockImplementationOnce(async (candidates: { id: string }[]) => {
+			await held.promise;
+			return candidates.map(({ id }) => ({ id }));
+		});
+		const sync = f.channel.onMessage('sync', { ids: ids.map(id => `log:${id}`), seenThrough: 0, requestId: 1 });
+		await vi.waitFor(() => expect(f.activity.packActivities).toHaveBeenCalledTimes(1));
+		changed(f, 'another');
+		held.resolve();
+		await sync;
+		expect(f.sent.map(event => event.type)).toEqual(['resyncRequired']);
+		f.channel.dispose();
+	});
+
+	test('asks each relationship once per batch, and asks again in the next one', async () => {
+		const f = fixture('following');
+		const ids = Array.from({ length: 100 }, (_, i) => `id${i}`);
+		for (const id of ids) f.logs.set(id, visibleLog(id));
+		f.hatady.isFollowing.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+		await f.channel.onMessage('sync', { ids: ids.map(id => `log:${id}`), seenThrough: 0, requestId: 1 });
+		expect(f.hatady.isFollowing).toHaveBeenCalledTimes(2);
+		expect(keysOf(f.sent, 'activity')).toEqual(ids.slice(0, 50).map(id => `log:${id}`));
+		expect(keysOf(f.sent, 'removed')).toEqual(ids.slice(50).map(id => `log:${id}`));
 		f.channel.dispose();
 	});
 });

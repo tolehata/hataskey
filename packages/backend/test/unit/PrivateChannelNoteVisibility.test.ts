@@ -208,7 +208,13 @@ describe('private channel packing', () => {
 		one.reply = two;
 		const packed = await f.service.pack(one, null);
 		expect(packed.reply?.id).toBe(two.id);
-		expect(packed.reply?.reply).toBeNull();
+		// 旗鯖fork: 返信先のそのまた返信先は載せない
+		expect(packed.reply?.reply).toBeUndefined();
+		const three = note('three');
+		const four = note('four', { renote: three });
+		three.renoteId = four.id;
+		three.renote = four;
+		expect((await f.service.pack(three, null)).renote?.renote).toBeNull();
 	});
 
 	test('omits a permission-raced element without failing other packed notes', async () => {

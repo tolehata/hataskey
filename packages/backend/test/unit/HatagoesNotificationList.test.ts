@@ -31,7 +31,7 @@ function makeService() {
 		eval: vi.fn().mockResolvedValue(0),
 	};
 	const pick = (rows: { id: string; isRead: boolean }[]) => vi.fn(async (where: { id: { _value: string[] } }) => rows.filter(row => where.id._value.includes(row.id)));
-	const notificationEntityService = { packMany: vi.fn(async (notifications: MiNotification[]) => notifications) };
+	const notificationEntityService = { filterVisibleIds: vi.fn(async (notifications: MiNotification[]) => new Set(notifications.map(x => x.id))) };
 	return new NotificationService(
 		{} as never, redisClient as never, {} as never,
 		{ findBy: pick([{ id: 's3', isRead: true }]), findOneBy: vi.fn() } as never,

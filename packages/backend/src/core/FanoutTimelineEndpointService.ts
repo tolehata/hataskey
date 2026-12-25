@@ -178,6 +178,9 @@ export class FanoutTimelineEndpointService {
 			const redisTimeline: MiNote[] = [];
 			let readFromRedis = 0;
 			let lastSuccessfulRate = 1; // rateをキャッシュする？
+			// 旗鯖fork: 見られない非公開チャンネルの一覧は、取り足すたびに引き直さず、この要求の中で 1 回だけ引く。
+			// 未ログイン（連合の outbox も使う）の経路は変えない。
+			const channelVisibility = ps.me ? {} : undefined;
 
 			while ((redisResultIds.length - readFromRedis) !== 0) {
 				const remainingToRead = ps.limit - redisTimeline.length;
@@ -188,7 +191,7 @@ export class FanoutTimelineEndpointService {
 
 				readFromRedis += noteIds.length;
 
-				const gotFromDb = await this.getAndFilterFromDb(noteIds, filter, idCompare, ps.me);
+				const gotFromDb = await this.getAndFilterFromDb(noteIds, filter, idCompare, ps.me, channelVisibility);
 				redisTimeline.push(...gotFromDb);
 				lastSuccessfulRate = gotFromDb.length / noteIds.length;
 
@@ -216,7 +219,7 @@ export class FanoutTimelineEndpointService {
 		return await ps.dbFallback(ps.untilId, ps.sinceId, ps.limit);
 	}
 
-	private async getAndFilterFromDb(noteIds: string[], noteFilter: NoteFilter, idCompare: (a: string, b: string) => number, me?: { id: MiUser['id'] } | null): Promise<MiNote[]> {
+	private async getAndFilterFromDb(noteIds: string[], noteFilter: NoteFilter, idCompare: (a: string, b: string) => number, me?: { id: MiUser['id'] } | null, channelVisibility?: { deniedPrivateChannelIds?: string[] }): Promise<MiNote[]> {
 		const query = this.notesRepository.createQueryBuilder('note')
 			.where('note.id IN (:...noteIds)', { noteIds: noteIds })
 			.innerJoinAndSelect('note.user', 'user')
@@ -226,7 +229,7 @@ export class FanoutTimelineEndpointService {
 			.leftJoinAndSelect('renote.user', 'renoteUser')
 			.leftJoinAndSelect('note.channel', 'channel');
 
-		await this.queryService.generateChannelVisibilityQuery(query, me);
+		await this.queryService.generateChannelVisibilityQuery(query, me, channelVisibility);
 		const notes = (await query.getMany()).filter(noteFilter);
 
 		notes.sort((a, b) => idCompare(a.id, b.id));
