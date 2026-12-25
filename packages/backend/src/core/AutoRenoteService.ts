@@ -15,6 +15,7 @@ import { AUTO_RENOTE_INACTIVITY_MS, autoRenoteMonth, nextAutoRenoteAt, validateA
 import type { AutoRenoteStatus, AutoRenoteTiming } from '@/misc/auto-renote.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 import { isRenote, isQuote } from '@/misc/is-renote.js';
+import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js';
 import { RateLimiterService } from '@/server/api/RateLimiterService.js';
 import { ApiError } from '@/server/api/error.js';
 import { LoggerService } from './LoggerService.js';
@@ -35,6 +36,8 @@ export const autoRenoteErrors = {
 
 type StopReason = 'quota' | 'offline' | 'role' | 'unavailable' | 'error';
 type TimingInput = Omit<AutoRenoteTiming, 'weekday' | 'day'> & Partial<Pick<AutoRenoteTiming, 'weekday' | 'day'>>;
+/** 本人の予約の対象をまとめて読んだ結果。Map に無い物は、読めたうえで DB に無かった物 */
+type LoadedTargets = { notes: Map<MiNote['id'], MiNote>; owner: MiUser | null; channels: Map<MiChannel['id'], MiChannel> };
 
 @Injectable()
 export class AutoRenoteService {
@@ -90,8 +93,16 @@ export class AutoRenoteService {
 		let usage = await repository.findOneBy({ userId });
 		if (!usage) {
 			usage = repository.create({ userId, month: autoRenoteMonth(now), count: 0, lastUsedAt: new Date(0) });
-			await repository.insert(usage);
-		} else if (usage.month !== autoRenoteMonth(now)) {
+			try {
+				await repository.insert(usage);
+				return usage;
+			} catch (err) {
+				// 列に並ばない recordActivity が、読んだ直後に最初の行を作ることがある。
+				if (!isDuplicateKeyValueError(err)) throw err;
+				usage = await repository.findOneByOrFail({ userId });
+			}
+		}
+		if (usage.month !== autoRenoteMonth(now)) {
 			await repository.update({ userId, month: usage.month }, { month: autoRenoteMonth(now), count: 0 });
 			usage = await repository.findOneByOrFail({ userId });
 		}
@@ -99,6 +110,18 @@ export class AutoRenoteService {
 	}
 
 	public async recordActivity(userId: string): Promise<void> {
+		// refresh が何かをするのは、動いている予約・知らせ待ち・未精算の attempt のどれかがある人だけ。
+		// どれも無ければ列にも lock にも入らない。1 つでもあれば、不在で止める判定が先に要るので必ず下の順番を通す。
+		const [{ needsRefresh }] = await this.db.query(`SELECT (
+			EXISTS (SELECT 1 FROM "auto_renote_schedule" WHERE "userId" = $1 AND ("status" = 'active' OR "notificationPending" = true))
+			OR EXISTS (SELECT 1 FROM "auto_renote_attempt" WHERE "userId" = $1 AND "settled" = false)
+		) AS "needsRefresh"`, [userId]) as [{ needsRefresh: boolean }];
+		if (!needsRefresh) {
+			// 月替わりの month・count は、次に使うときに usage() が戻す。
+			await this.db.query(`INSERT INTO "auto_renote_usage" ("userId", "month", "count", "lastUsedAt") VALUES ($1, $2, 0, CURRENT_TIMESTAMP)
+				ON CONFLICT ("userId") DO UPDATE SET "lastUsedAt" = GREATEST("auto_renote_usage"."lastUsedAt", CURRENT_TIMESTAMP)`, [userId, autoRenoteMonth(new Date())]);
+			return;
+		}
 		await this.withOwner(userId, async () => {
 			await this.refresh(userId);
 			await this.usage(userId, new Date());
@@ -116,20 +139,30 @@ export class AutoRenoteService {
 		return null;
 	}
 
-	private async target(ownerId: string, noteId: string, viewerId = ownerId): Promise<MiNote | null> {
-		const note = await this.db.getRepository(MiNote).findOneBy({ id: noteId });
+	/** loaded は refresh の見回りだけで渡す。投稿・登録・再開の判定では渡さず、必ず今の状態を読む。 */
+	private async target(ownerId: string, noteId: string, viewerId = ownerId, loaded?: LoadedTargets): Promise<MiNote | null> {
+		const note = loaded ? loaded.notes.get(noteId) : await this.db.getRepository(MiNote).findOneBy({ id: noteId });
 		if (!note || note.userId !== ownerId || note.visibility !== 'public' || (isRenote(note) && !isQuote(note))) return null;
-		const author = await this.db.getRepository(MiUser).findOneBy({ id: note.userId });
+		const author = loaded ? loaded.owner : await this.db.getRepository(MiUser).findOneBy({ id: note.userId });
 		if (!author || author.isDeleted || author.isSuspended) return null;
 		if (!await this.noteEntityService.isVisibleForMe(note, viewerId) || !await this.noteEntityService.isChannelVisibleForMe(note, viewerId)) return null;
 		if (note.userId !== viewerId && await this.db.getRepository(MiBlocking).existsBy([
 			{ blockerId: note.userId, blockeeId: viewerId }, { blockerId: viewerId, blockeeId: note.userId },
 		])) return null;
 		if (note.channelId) {
-			const channel = await this.db.getRepository(MiChannel).findOneBy({ id: note.channelId });
+			const channel = loaded ? loaded.channels.get(note.channelId) : await this.db.getRepository(MiChannel).findOneBy({ id: note.channelId });
 			if (!channel || channel.isPrivate || !channel.allowRenoteToExternal) return null;
 		}
 		return note;
+	}
+
+	/** 読めなければ例外のまま返す。「対象が無い」と扱うと、生きている予約を恒久に止めてしまう。 */
+	private async loadTargets(ownerId: string, schedules: MiAutoRenoteSchedule[]): Promise<LoadedTargets> {
+		const notes = await this.db.getRepository(MiNote).findBy({ id: In([...new Set(schedules.map(s => s.noteId))]) });
+		const owner = await this.db.getRepository(MiUser).findOneBy({ id: ownerId });
+		const channelIds = [...new Set(notes.flatMap(note => note.channelId == null ? [] : [note.channelId]))];
+		const channels = channelIds.length === 0 ? [] : await this.db.getRepository(MiChannel).findBy({ id: In(channelIds) });
+		return { notes: new Map(notes.map(note => [note.id, note])), owner, channels: new Map(channels.map(channel => [channel.id, channel])) };
 	}
 
 	private async stop(schedules: MiAutoRenoteSchedule[], reason: StopReason | 'admin', adminReason?: string): Promise<void> {
@@ -194,10 +227,11 @@ export class AutoRenoteService {
 		const reason = await this.ownerReason(user, usage, now);
 		if (reason) {
 			await this.stop(schedules, reason);
-		} else {
+		} else if (schedules.length > 0) {
+			const loaded = await this.loadTargets(userId, schedules);
 			const unavailable = [];
 			for (const schedule of schedules) {
-				if (!await this.target(userId, schedule.noteId)) unavailable.push(schedule);
+				if (!await this.target(userId, schedule.noteId, userId, loaded)) unavailable.push(schedule);
 			}
 			await this.stop(unavailable, 'unavailable');
 		}

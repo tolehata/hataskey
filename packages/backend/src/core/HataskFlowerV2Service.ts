@@ -22,6 +22,17 @@ function flowerProgress(totalMinutes: number, targetMinutes: number): number {
 	return Math.min(100, Math.floor(totalMinutes / targetMinutes * 100 + 1e-9));
 }
 
+/**
+ * 最後に数えた時刻から、過ぎた分（1 分単位）だけ花を育てる。
+ * 足すのも時刻を進めるのも 1 分単位なので、途中で何回保存しても、しなくても、同じ時刻なら同じ姿になる。
+ */
+function ripen(f: Flower, now: Date): void {
+	const elapsed = Math.max(0, Math.floor((now.getTime() - f.lastGrowthAt) / 60000));
+	f.totalMinutes = Math.min(f.targetMinutes, f.totalMinutes + elapsed);
+	f.lastGrowthAt += elapsed * 60000;
+	f.progress = flowerProgress(f.totalMinutes, f.targetMinutes);
+}
+
 export const HATAGOES_RITUALS = ['mood', 'meal', 'todo', 'water', 'reading'] as const;
 export type HatagoesRitual = typeof HATAGOES_RITUALS[number];
 const ritualSource = (ritual: HatagoesRitual) => `hatagoes-${ritual}`;
@@ -104,6 +115,12 @@ export class HataskFlowerV2Service {
 		const species = this.catalogSpecies(w, discovered, now);
 		return { ...species, id: this.idService.gen(), speciesId: species.id, startedAt: now.getTime(), lastGrowthAt: now.getTime(), totalMinutes: 0, targetMinutes: species.rare ? randomInt(2880, 5761) : randomInt(480, 1921), progress: 0, memory: [] };
 	}
+	/** 花まつりの種を受け取っていないのに、花まつりの限定の花が育っているか。 */
+	private async isUnearnedFestivalFlower(m: EntityManager, userId: string, f: Flower): Promise<boolean> {
+		if (f.speciesId !== 'limited-evening-primrose' && !Object.values(HATASK_FESTIVAL_FLOWERS).some(species => species.id === f.speciesId)) return false;
+		const seeds = f.seedKey?.startsWith('festival:') ? await this.festivalSeeds(m, userId) : [];
+		return !seeds.some(seed => f.seedKey === `festival:${seed.id}` && f.season === seed.season && isHataskFestivalFlower(f.speciesId, seed.season));
+	}
 	private async grow(m: EntityManager, w: Wallet, now: Date): Promise<Flower> {
 		if (!w.flower) {
 			const rows = await m.query('SELECT value FROM registry_item WHERE "userId"=$1 AND domain IS NULL AND scope=$2 AND key=$3 ORDER BY "updatedAt" DESC LIMIT 1', [w.userId, ['client', 'hatask'], 'flower']);
@@ -134,20 +151,14 @@ export class HataskFlowerV2Service {
 			}
 		}
 		const f = w.flower;
-		if (f.speciesId === 'limited-evening-primrose' || Object.values(HATASK_FESTIVAL_FLOWERS).some(species => species.id === f.speciesId)) {
-			const seeds = f.seedKey?.startsWith('festival:') ? await this.festivalSeeds(m, w.userId) : [];
-			if (!seeds.some(seed => f.seedKey === `festival:${seed.id}` && f.season === seed.season && isHataskFestivalFlower(f.speciesId, seed.season))) {
-				const discovered: { speciesId: string; season: HataskFlowerSeason }[] = await m.query('SELECT "speciesId",season,entry FROM hatask_flower_harvest WHERE "userId"=$1', [w.userId]);
-				const species = this.catalogSpecies(w, discovered, now);
-				// Repair unearned limited flowers without resetting growth, identity or memories.
-				Object.assign(f, species, { id: f.id, speciesId: species.id });
-				delete f.seedKey;
-			}
+		if (await this.isUnearnedFestivalFlower(m, w.userId, f)) {
+			const discovered: { speciesId: string; season: HataskFlowerSeason }[] = await m.query('SELECT "speciesId",season,entry FROM hatask_flower_harvest WHERE "userId"=$1', [w.userId]);
+			const species = this.catalogSpecies(w, discovered, now);
+			// Repair unearned limited flowers without resetting growth, identity or memories.
+			Object.assign(f, species, { id: f.id, speciesId: species.id });
+			delete f.seedKey;
 		}
-		const elapsed = Math.max(0, Math.floor((now.getTime() - f.lastGrowthAt) / 60000));
-		f.totalMinutes = Math.min(f.targetMinutes, f.totalMinutes + elapsed);
-		f.lastGrowthAt += elapsed * 60000;
-		f.progress = flowerProgress(f.totalMinutes, f.targetMinutes);
+		ripen(f, now);
 		if (f.progress >= 100) await this.notice(m, w.userId, 'hataskFlowerBloomed', f.id);
 		return f;
 	}
@@ -338,16 +349,21 @@ export class HataskFlowerV2Service {
 		}
 		const festival = await this.festival(m, w, now, rules);
 		const festivalSeeds = await this.festivalSeeds(m, w.userId);
-		const ledger = await m.query('SELECT "sourceId",day,title FROM hatask_drop_ledger WHERE "userId"=$1 AND source=$2', [w.userId, 'todo']);
-		const tracked = await m.query('SELECT id,"createdAt" FROM hatask_flower_todo WHERE "userId"=$1', [w.userId]);
+		const ledger: { sourceId: string; day: string; title: string | null }[] = await m.query('SELECT "sourceId",day,title FROM hatask_drop_ledger WHERE "userId"=$1 AND source=$2', [w.userId, 'todo']);
+		const tracked: { id: string; createdAt: Date }[] = await m.query('SELECT id,"createdAt" FROM hatask_flower_todo WHERE "userId"=$1', [w.userId]);
 		const registry = await m.query('SELECT value FROM registry_item WHERE "userId"=$1 AND domain IS NULL AND scope=$2 AND key=$3 ORDER BY "updatedAt" DESC LIMIT 1', [w.userId, ['client', 'hatask'], 'todos']);
+		// ToDo ごとに台帳を端から探すと件数の二乗になるので、先に引ける形にしておく。
+		const day = flowerDay(now, w.timezone);
+		const rewardedIds = new Set(ledger.map(l => l.sourceId));
+		const titlesToday = new Set(ledger.filter(l => l.day === day).map(l => l.title));
+		const trackedAt = new Map(tracked.map(t => [t.id, t.createdAt]));
 		const todoRewards: Record<string, FlowerReward> = {};
 		for (const todo of Array.isArray(registry[0]?.value) ? registry[0].value : []) {
 			const title = normalizeFlowerTodoTitle(String(todo.text ?? ''));
-			const age = (now.getTime() - new Date(tracked.find((t: { id: string }) => t.id === todo.id)?.createdAt ?? now).getTime()) / 60000;
-			todoRewards[todo.id] = ledger.some((l: { sourceId: string }) => l.sourceId === todo.id) ? { granted: true, why: 'rewarded' }
+			const age = (now.getTime() - new Date(trackedAt.get(todo.id) ?? now).getTime()) / 60000;
+			todoRewards[todo.id] = rewardedIds.has(todo.id) ? { granted: true, why: 'rewarded' }
 				: [...title].length < rules.todoMinLength ? { granted: false, why: 'short' }
-					: ledger.some((l: { day: string; title: string }) => l.day === flowerDay(now, w.timezone) && l.title === title) ? { granted: false, why: 'dup' }
+					: titlesToday.has(title) ? { granted: false, why: 'dup' }
 						: age < rules.todoMinAgeMinutes ? { granted: false, why: 'young', left: Math.ceil(rules.todoMinAgeMinutes - age) }
 							: today.todo >= rules.todoCap ? { granted: false, why: 'cap' } : { granted: false };
 		}
@@ -356,6 +372,27 @@ export class HataskFlowerV2Service {
 	}
 	public async show(userId: string, timezone?: string) {
 		return this.db.transaction(async m => { const w = await this.wallet(m, userId, timezone), now = new Date(), rules = await this.rules(m); const reward = await this.grant(m, w, 'login', flowerDay(now, w.timezone), now, rules); return { ...await this.state(m, w, now, rules), reward }; });
+	}
+	/**
+	 * ログイン中の全員が毎分呼ぶ、成長の同期のための読み。花と持ちしずくだけを返す。
+	 * ふだんはロックも保存もせずに今の姿を計算し、保存の要る回だけ show() を通す。
+	 */
+	public async showGrowth(userId: string, timezone?: string): Promise<{ flower: Flower; drops: number }> {
+		const light = await this.readGrowth(userId, new Date(), timezone);
+		if (light != null) return light;
+		const { flower, drops } = await this.show(userId, timezone);
+		return { flower, drops };
+	}
+	/** 保存せずに返せる形。初回・時間帯の登録・その日のログインのしずく・限定の花の直し・満開になった回は、保存が要るので null。 */
+	private async readGrowth(userId: string, now: Date, timezone?: string): Promise<{ flower: Flower; drops: number } | null> {
+		// 財布と台帳は 1 文で読む。別々に読むと、間に別の端末がログインのしずくを付けたとき、付く前の数を返してしまう。
+		const [w]: (Pick<Wallet, 'drops' | 'timezone' | 'flower'> & { logins: string[] })[] = await this.db.query(`SELECT w.drops,w.timezone,w.flower,ARRAY(SELECT l."sourceId" FROM hatask_drop_ledger l WHERE l."userId"=w."userId" AND l.source='login' ORDER BY l."sourceId" DESC LIMIT 3) AS logins FROM hatask_drop_wallet w WHERE w."userId"=$1`, [userId]);
+		if (w?.flower == null || (w.timezone == null && timezone)) return null;
+		if (!w.logins.includes(flowerDay(now, w.timezone)) || await this.isUnearnedFestivalFlower(this.db.manager, userId, w.flower)) return null;
+		const savedProgress = w.flower.progress;
+		ripen(w.flower, now);
+		if (w.flower.progress >= 100 && !(savedProgress >= 100)) return null;
+		return { flower: w.flower, drops: w.drops };
 	}
 	public async pour(userId: string, target: 'self' | 'festival', requestId: string, timezone?: string, festivalId?: string) {
 		return this.db.transaction(async m => {

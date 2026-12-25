@@ -24,6 +24,7 @@ import {
 import type { Provider } from '@nestjs/common';
 
 export type SystemQueue = Bull.Queue<Record<string, unknown>>;
+export type SystemDailyQueue = Bull.Queue<Record<string, unknown>>; // 旗鯖fork: 長くかかる日次処理
 export type EndedPollNotificationQueue = Bull.Queue<EndedPollNotificationJobData>;
 export type UtageResolveQueue = Bull.Queue<UtageResolveJobData>;
 export type HataskReminderQueue = Bull.Queue<Record<string, never>>;
@@ -40,6 +41,13 @@ export type ScheduledNoteDeleteQueue = Bull.Queue<ScheduledNoteDeleteJobData>;
 const $system: Provider = {
 	provide: 'queue:system',
 	useFactory: (config: Config, redisForJobQueue: Redis.Redis) => new Bull.Queue(QUEUE.SYSTEM, baseQueueOptions(config, QUEUE.SYSTEM, redisForJobQueue)),
+	inject: [DI.config, DI.redisForJobQueue],
+};
+
+// 旗鯖fork: 長くかかる日次処理
+const $systemDaily: Provider = {
+	provide: 'queue:systemDaily',
+	useFactory: (config: Config, redisForJobQueue: Redis.Redis) => new Bull.Queue(QUEUE.SYSTEM_DAILY, baseQueueOptions(config, QUEUE.SYSTEM_DAILY, redisForJobQueue)),
 	inject: [DI.config, DI.redisForJobQueue],
 };
 
@@ -120,6 +128,7 @@ const $scheduledNoteDelete: Provider = {
 	],
 	providers: [
 		$system,
+		$systemDaily,
 		$endedPollNotification,
 		$utageResolve,
 		$hataskReminder,
@@ -135,6 +144,7 @@ const $scheduledNoteDelete: Provider = {
 	],
 	exports: [
 		$system,
+		$systemDaily,
 		$endedPollNotification,
 		$utageResolve,
 		$hataskReminder,
@@ -164,6 +174,7 @@ export class QueueModule implements OnApplicationShutdown {
 		@Inject('queue:userWebhookDeliver') public userWebhookDeliverQueue: UserWebhookDeliverQueue,
 		@Inject('queue:systemWebhookDeliver') public systemWebhookDeliverQueue: SystemWebhookDeliverQueue,
 		@Inject('queue:scheduledNoteDelete') public scheduledNoteDeleteQueue: ScheduledNoteDeleteQueue,
+		@Inject('queue:systemDaily') public systemDailyQueue: SystemDailyQueue, // 旗鯖fork: 長くかかる日次処理
 	) {}
 
 	public async dispose(): Promise<void> {
@@ -172,6 +183,7 @@ export class QueueModule implements OnApplicationShutdown {
 		// And then close all queues
 		await Promise.all([
 			this.systemQueue.close(),
+			this.systemDailyQueue.close(),
 			this.endedPollNotificationQueue.close(),
 			this.utageResolveQueue.close(),
 			this.hataskReminderQueue.close(),

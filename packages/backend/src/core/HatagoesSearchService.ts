@@ -38,6 +38,8 @@ export function hatagoesSearchPattern(query: string): string | null {
 // visibility-filtered relation supplies both the counts and the result page.
 // $1 viewer, $2 escaped ILIKE pattern, $3 offset, $4 limit, $5 app,
 // $6 HataFeed access, $7 HataFeed staff.
+// normalize() は重いので、matched では正規化済みの行を省く（正規化済みの字に掛けても変わらず、結果は同じ）。
+// OFFSET 0 は、search_text の式が条件の中へ展開されて、1 行で何度も作られるのを防ぐ。
 export const HATAGOES_SEARCH_SQL = `
 WITH registry_rows AS (
 	SELECT r.key, r.id AS registry_id, r.value, r."updatedAt"
@@ -191,7 +193,8 @@ WITH registry_rows AS (
 	WHERE $6 AND ($7 OR ec."requestedById"=$1)
 ), matched AS (
 	SELECT id, app, kind, title, text, url, "targetId", "userId", sort_at
-	FROM sources WHERE normalize(search_text, NFKC) ILIKE $2
+	FROM (SELECT * FROM sources OFFSET 0) sources
+	WHERE CASE WHEN search_text IS NFKC NORMALIZED THEN search_text ELSE normalize(search_text, NFKC) END ILIKE $2
 ), page AS (
 	SELECT id, app, kind, title, text, url, "targetId", "userId", sort_at
 	FROM matched WHERE $5='all' OR app=$5

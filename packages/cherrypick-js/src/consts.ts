@@ -303,6 +303,7 @@ export const queueTypes = [
 	'systemWebhookDeliver',
 	'utageResolve',
 	'hataskReminder',
+	'systemDaily',
 ] as const;
 
 // See: packages/backend/src/core/ReversiService.ts@L410

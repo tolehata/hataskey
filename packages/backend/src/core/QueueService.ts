@@ -41,6 +41,7 @@ import type {
 	ObjectStorageQueue,
 	RelationshipQueue,
 	SystemQueue,
+	SystemDailyQueue,
 	SystemWebhookDeliverQueue,
 	UserWebhookDeliverQueue,
 	ScheduledNoteDeleteQueue,
@@ -63,24 +64,16 @@ export const QUEUE_TYPES = [
 	'utageResolve',
 	// 旗鯖fork: Hatask の予定・ToDo の通知
 	'hataskReminder',
+	// 旗鯖fork: 長くかかる日次処理
+	'systemDaily',
 ] as const;
 
 // 旗鯖fork: 通知のメールのため、日本時間で決める定義に任意の tz を持たせる
-const REPEATABLE_SYSTEM_JOB_DEF: { name: string; pattern: string; tz?: string }[] = [{
+type RepeatableJobDef = { name: string; pattern: string; tz?: string };
+
+const REPEATABLE_SYSTEM_JOB_DEF: RepeatableJobDef[] = [{
 	name: 'tickCharts',
 	pattern: '55 * * * *',
-}, {
-	name: 'resyncCharts',
-	pattern: '0 0 * * *',
-}, {
-	name: 'cleanCharts',
-	pattern: '0 0 * * *',
-}, {
-	name: 'aggregateRetention',
-	pattern: '0 0 * * *',
-}, {
-	name: 'clean',
-	pattern: '0 0 * * *',
 }, {
 	name: 'checkHataskFlowers',
 	pattern: '* * * * *',
@@ -98,12 +91,34 @@ const REPEATABLE_SYSTEM_JOB_DEF: { name: string; pattern: string; tz?: string }[
 	name: 'checkExpiredMutings',
 	pattern: '*/5 * * * *',
 }, {
+	// 旗鯖fork: 2 つ同時に走るとリアクションを二重に数えるので、日次でも systemDaily へは移さない
 	name: 'bakeBufferedReactions',
 	pattern: '0 0 * * *',
 }, {
 	name: 'checkModeratorsActivity',
 	// 毎時30分に起動
 	pattern: '30 * * * *',
+}, {
+	// 旗鯖fork: 通知のメールのため。未読の通知を日本時間の 8・12・20 時にまとめて送る
+	name: 'sendNotificationEmailDigest',
+	pattern: '0 8,12,20 * * *',
+	tz: 'Asia/Tokyo',
+}];
+
+// 旗鯖fork: 長くかかる日次処理は、待っている間に毎分の処理（定期リノートなど）を止めるので、別のキューで動かす。
+// 更新の前後で同じ処理が両方のキューに残ることがあるので、二重に・同時に走っても結果が変わらない処理だけを置く
+const REPEATABLE_SYSTEM_DAILY_JOB_DEF: RepeatableJobDef[] = [{
+	name: 'resyncCharts',
+	pattern: '0 0 * * *',
+}, {
+	name: 'cleanCharts',
+	pattern: '0 0 * * *',
+}, {
+	name: 'aggregateRetention',
+	pattern: '0 0 * * *',
+}, {
+	name: 'clean',
+	pattern: '0 0 * * *',
 }, {
 	name: 'cleanRemoteNotes',
 	// 毎日午前4時に起動(最も人の少ない時間帯)
@@ -112,11 +127,6 @@ const REPEATABLE_SYSTEM_JOB_DEF: { name: string; pattern: string; tz?: string }[
 	name: 'autoDeleteNotes',
 	// 매일 오전 3시에 실행
 	pattern: '0 3 * * *',
-}, {
-	// 旗鯖fork: 通知のメールのため。未読の通知を日本時間の 8・12・20 時にまとめて送る
-	name: 'sendNotificationEmailDigest',
-	pattern: '0 8,12,20 * * *',
-	tz: 'Asia/Tokyo',
 }];
 
 @Injectable()
@@ -138,45 +148,53 @@ export class QueueService implements OnModuleInit {
 		@Inject('queue:userWebhookDeliver') public userWebhookDeliverQueue: UserWebhookDeliverQueue,
 		@Inject('queue:systemWebhookDeliver') public systemWebhookDeliverQueue: SystemWebhookDeliverQueue,
 		@Inject('queue:scheduledNoteDelete') public scheduledNoteDeleteQueue: ScheduledNoteDeleteQueue,
+		@Inject('queue:systemDaily') public systemDailyQueue: SystemDailyQueue, // 旗鯖fork: 長くかかる日次処理
 	) { }
 
 	async onModuleInit() {
-		console.log('[QueueService] onModuleInit: Setting up', REPEATABLE_SYSTEM_JOB_DEF.length, 'repeatable jobs');
 		try {
-			for (const def of REPEATABLE_SYSTEM_JOB_DEF) {
-				console.log('[QueueService] Setting up repeatable job:', def.name, 'pattern:', def.pattern);
-				const result = await this.systemQueue.upsertJobScheduler(def.name, {
-					pattern: def.pattern,
-					immediately: false,
-					// 旗鯖fork: 通知のメールのため。tz のある定義だけに渡す
-					...(def.tz ? { tz: def.tz } : {}),
-				}, {
-					name: def.name,
-					opts: {
-						// 期限ではなくcountで設定したいが、ジョブごとではなくキュー全体でカウントされるため、高頻度で実行されるジョブによって低頻度で実行されるジョブのログが消えることになる
-						removeOnComplete: {
-							age: 3600 * 24 * 7, // keep up to 7 days
-						},
-						removeOnFail: {
-							age: 3600 * 24 * 7, // keep up to 7 days
-						},
-					},
-				});
-				console.log('[QueueService] Result:', def.name, result);
-			}
-
-			// 古いバージョンで作成され現在使われなくなったrepeatableジョブをクリーンアップ
-			const schedulers = await this.systemQueue.getJobSchedulers();
-			console.log('[QueueService] Found', schedulers.length, 'existing schedulers');
-			for (const scheduler of schedulers) {
-				if (!REPEATABLE_SYSTEM_JOB_DEF.some(def => def.name === scheduler.key)) {
-					await this.systemQueue.removeJobScheduler(scheduler.key);
-				}
-			}
+			// 旗鯖fork: 移した先に登録してから、system に残った古い登録を消す（途中で落ちても日次処理が抜けない）
+			await this.setupRepeatableJobs(this.systemDailyQueue, REPEATABLE_SYSTEM_DAILY_JOB_DEF);
+			await this.setupRepeatableJobs(this.systemQueue, REPEATABLE_SYSTEM_JOB_DEF);
 			console.log('[QueueService] onModuleInit: All repeatable jobs set up successfully');
 		} catch (error) {
 			console.error('[QueueService] ERROR in onModuleInit:', error);
 			throw error;
+		}
+	}
+
+	// 旗鯖fork: 登録と掃除を、キューごとの定義と照合して行う
+	private async setupRepeatableJobs(queue: SystemQueue | SystemDailyQueue, defs: RepeatableJobDef[]): Promise<void> {
+		console.log('[QueueService] Setting up', defs.length, 'repeatable jobs:', queue.name);
+		for (const def of defs) {
+			console.log('[QueueService] Setting up repeatable job:', def.name, 'pattern:', def.pattern);
+			const result = await queue.upsertJobScheduler(def.name, {
+				pattern: def.pattern,
+				immediately: false,
+				// 旗鯖fork: 通知のメールのため。tz のある定義だけに渡す
+				...(def.tz ? { tz: def.tz } : {}),
+			}, {
+				name: def.name,
+				opts: {
+					// 期限ではなくcountで設定したいが、ジョブごとではなくキュー全体でカウントされるため、高頻度で実行されるジョブによって低頻度で実行されるジョブのログが消えることになる
+					removeOnComplete: {
+						age: 3600 * 24 * 7, // keep up to 7 days
+					},
+					removeOnFail: {
+						age: 3600 * 24 * 7, // keep up to 7 days
+					},
+				},
+			});
+			console.log('[QueueService] Result:', def.name, result);
+		}
+
+		// 古いバージョンで作成され現在使われなくなったrepeatableジョブをクリーンアップ
+		const schedulers = await queue.getJobSchedulers();
+		console.log('[QueueService] Found', schedulers.length, 'existing schedulers');
+		for (const scheduler of schedulers) {
+			if (!defs.some(def => def.name === scheduler.key)) {
+				await queue.removeJobScheduler(scheduler.key);
+			}
 		}
 	}
 
@@ -845,6 +863,7 @@ export class QueueService implements OnModuleInit {
 	private getQueue(type: typeof QUEUE_TYPES[number]): Bull.Queue {
 		switch (type) {
 			case 'system': return this.systemQueue;
+			case 'systemDaily': return this.systemDailyQueue;
 			case 'endedPollNotification': return this.endedPollNotificationQueue;
 			case 'utageResolve': return this.utageResolveQueue;
 			case 'hataskReminder': return this.hataskReminderQueue;

@@ -5,7 +5,9 @@
  * Hataskのお花を、ページやアプリが前面にあるかに関係なく実経過時間で育てる。
  */
 
-import { getHataskFlowerState } from '@/utility/hatask-flower-v2.js';
+import type { HataskFlowerState } from '@/utility/hatask-flower-v2.js';
+import { HATASK_FLOWER_STATE_EVENT, getHataskFlowerState } from '@/utility/hatask-flower-v2.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 
 export const HATASK_FLOWER_GROWTH_EVENT = 'hatask-flower:growth';
 export const HATASK_FLOWER_MINUTES_MIN = 480;
@@ -32,6 +34,10 @@ export type HataskGrowingFlower = {
 
 let started = false;
 let syncInFlight = false;
+/** 画面に最後に配られた全体の状態。まだ誰も読んでいなければ null。 */
+let latestState: HataskFlowerState | null = null;
+let stateRevision = 0;
+let fullStateWanted = false;
 
 function safeText(value: unknown, fallback: string): string {
 	return typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : fallback;
@@ -135,12 +141,35 @@ function publishGrowth(flower: HataskGrowingFlower): void {
 	window.dispatchEvent(new CustomEvent<HataskGrowingFlower>(HATASK_FLOWER_GROWTH_EVENT, { detail: flower }));
 }
 
+function onFullState(event: Event): void {
+	latestState = (event as CustomEvent<HataskFlowerState>).detail;
+	stateRevision++;
+	fullStateWanted = false;
+}
+
+/**
+ * 毎分の同期には、図鑑や花まつりを含まない軽い読みを使う。軽い応答は花の画面の状態（HATASK_FLOWER_STATE_EVENT）には流さない。
+ * 画面に配られた状態と持ちしずくか花が食い違ったとき（ほかの端末での水やり・収穫など）だけ、全体を読み直して配る。
+ */
+async function readGrowingFlower(): Promise<HataskGrowingFlower> {
+	if (!fullStateWanted) {
+		const revision = stateRevision;
+		const light = await misskeyApi('hatask/flowers/state', {
+			timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+			growthOnly: true,
+		}) as unknown as Pick<HataskFlowerState, 'flower' | 'drops'>;
+		// 読んでいる間に水やりや収穫の結果が届いていたら、遅れて着いた古い花で戻さない。
+		if (latestState != null && revision !== stateRevision) return latestState.flower;
+		if (latestState == null || (latestState.drops === light.drops && latestState.flower.id === light.flower.id)) return light.flower;
+	}
+	return (await getHataskFlowerState()).flower;
+}
+
 async function flushGrowth(): Promise<void> {
 	if (syncInFlight) return;
 	syncInFlight = true;
 	try {
-		const state = await getHataskFlowerState();
-		publishGrowth(state.flower);
+		publishGrowth(await readGrowingFlower());
 	} catch (error) {
 		// The server preserves elapsed growth and wallet state across disconnections.
 		console.warn('Failed to sync Hatask flower growth:', error);
@@ -155,6 +184,8 @@ function syncAfterResume(): void {
 
 /** Hatask初回表示時の花を、レジストリ未作成利用者向けの安全な初期値として渡す。 */
 export function seedHataskFlowerGrowth(_value: unknown): void {
+	// Hataskの画面は持ちしずくや図鑑も使う。全体の状態が 1 回届くまでは、軽い読みで済ませない。
+	fullStateWanted = true;
 	void flushGrowth();
 }
 
@@ -165,6 +196,7 @@ export function seedHataskFlowerGrowth(_value: unknown): void {
 export function startHataskFlowerGrowthTracker(): void {
 	if (started || typeof window === 'undefined') return;
 	started = true;
+	window.addEventListener(HATASK_FLOWER_STATE_EVENT, onFullState);
 	window.document.addEventListener('visibilitychange', syncAfterResume);
 	window.addEventListener('pageshow', syncAfterResume);
 	window.addEventListener('online', syncAfterResume);

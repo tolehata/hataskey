@@ -55,13 +55,16 @@ function fixture() {
 			const builder = {
 				select: vi.fn().mockReturnThis(), distinct: vi.fn().mockReturnThis(), innerJoin: vi.fn().mockReturnThis(),
 				orderBy: vi.fn().mockReturnThis(), addOrderBy: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+				addSelect: vi.fn().mockReturnThis(), distinctOn: vi.fn().mockReturnThis(),
 				setLock: vi.fn((lock: string) => { query.lock = lock; return builder; }),
 				where: vi.fn((condition: string, parameters?: Record<string, unknown>) => {
 					query.conditions.push(condition); Object.assign(query.parameters, parameters); return builder;
 				}),
 				andWhere: vi.fn((condition: string, parameters?: Record<string, unknown>) => builder.where(condition, parameters)),
 				// Query execution is mocked. Production SQL predicates are checked separately below.
-				getRawMany: vi.fn(async () => [...flowers.keys()].sort().filter(id => id > String(query.parameters.cursor)).slice(0, 100).map(userId => ({ userId }))),
+				getRawMany: vi.fn(async () => Array.isArray(query.parameters.userIds) ? query.parameters.userIds.map(userId => ({
+					userId, value: flowers.get(userId),
+				})) : [...flowers.keys()].sort().filter(id => id > String(query.parameters.cursor)).slice(0, 100).map(userId => ({ userId }))),
 				getOne: vi.fn(async () => alias === 'flower'
 					? { value: flowers.get(String(query.parameters.userId)) }
 					: markers.get(String(query.parameters.userId)) ?? null),
@@ -92,7 +95,7 @@ function fixture() {
 		{ gen: () => `marker-${++nextId}` } as never, notification as never, { logger } as never,
 		decorations as never,
 	);
-	return { flowers, markers, queries, repository, manager, notification, flowerV2, decorations, createService, service: createService() };
+	return { flowers, markers, queries, repository, manager, transaction, notification, flowerV2, decorations, createService, service: createService() };
 }
 
 describe('Hatask flower notification worker', () => {
@@ -164,10 +167,26 @@ describe('Hatask flower notification worker', () => {
 		expect(f.notification.createNotificationAsync.mock.calls.map(call => call[0])).toEqual(['alice', 'bob', 'alice']);
 	});
 
+	test('まだ咲いていない人・花の無い人にはトランザクションを開かず、壊れた値は今の経路に入れる', async () => {
+		const f = fixture();
+		vi.mocked(Date.now).mockReturnValue(now - 1);
+		f.flowers.set('bob', null);
+		await f.service.process();
+		expect(f.transaction).not.toHaveBeenCalled();
+		f.flowers.set('broken', 'broken');
+		await f.service.process();
+		expect(f.manager.query.mock.calls.map(call => call[1][1])).toEqual(['broken']);
+		vi.mocked(Date.now).mockReturnValue(now);
+		await f.service.process();
+		expect(f.notification.createNotificationAsync).toHaveBeenCalledTimes(1);
+	});
+
 	test('候補から収穫済み・削除済みになった花を再読込して取り除く', async () => {
 		const f = fixture();
-		f.flowers.set('alice', null);
+		// 絞り込みのあと、ロックを取るまでに収穫された
+		f.manager.query.mockImplementation(async () => { f.flowers.set('alice', null); });
 		await f.service.process();
+		expect(f.transaction).toHaveBeenCalledOnce();
 		expect(f.notification.createNotificationAsync).not.toHaveBeenCalled();
 	});
 

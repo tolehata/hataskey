@@ -20,6 +20,7 @@ const FLOWER_SCOPE = ['client', 'hatask'];
 const NOTIFIED_SCOPE = FLOWER_SCOPE;
 const NOTIFIED_KEY = 'flowerReadyNotification';
 const PAGE_SIZE = 100;
+type LatestFlower = Pick<MiRegistryItem, 'value'>;
 
 @Injectable()
 export class CheckHataskFlowersProcessorService {
@@ -68,8 +69,11 @@ export class CheckHataskFlowersProcessorService {
 				.limit(PAGE_SIZE)
 				.getRawMany<{ userId: string }>();
 			if (owners.length === 0) break;
+			const latest = await this.readLatestFlowers(owners.map(owner => owner.userId));
 			for (const { userId } of owners) {
 				try {
+					// まだ咲いていない人には、トランザクションも行のロックも使わない
+					if (!this.mayBeReady(latest.get(userId))) continue;
 					await this.checkOwner(userId);
 				} catch (error) {
 					failures++;
@@ -81,6 +85,30 @@ export class CheckHataskFlowersProcessorService {
 		}
 		if (failures > 0) throw new Error(`Hatask flower notifications failed for ${failures} users`);
 		if (decorationFailures.length > 0) throw new AggregateError(decorationFailures, 'Hatask decoration notifications failed');
+	}
+
+	/** checkOwner がロックの中で選ぶのと同じ行を、ページの全員分まとめて読む。一覧に混ぜるとページのたびに残り全員分を引くので、100 人に絞ってから読む。 */
+	private async readLatestFlowers(userIds: string[]): Promise<Map<string, LatestFlower>> {
+		const rows = await this.registryItemsRepository.createQueryBuilder('flower')
+			.select('flower.userId', 'userId').addSelect('flower.value', 'value')
+			.distinctOn(['flower.userId'])
+			.where('flower.userId IN (:...userIds)', { userIds })
+			.andWhere('flower.domain IS NULL')
+			.andWhere('flower.scope = :scope', { scope: FLOWER_SCOPE })
+			.andWhere('flower.key = :key', { key: 'flower' })
+			.orderBy('flower.userId', 'ASC').addOrderBy('flower.updatedAt', 'DESC').addOrderBy('flower.id', 'DESC')
+			.getRawMany<LatestFlower & { userId: string }>();
+		return new Map(rows.map(row => [row.userId, row]));
+	}
+
+	/** ロックの前の絞り込み。null は花が無い印。読めない値や判定の失敗は、ロックの中の判定に任せる。 */
+	private mayBeReady(flower: LatestFlower | undefined): boolean {
+		if (flower == null || (flower.value != null && (typeof flower.value !== 'object' || Array.isArray(flower.value)))) return true;
+		try {
+			return getReadyHataskFlower(flower.value, Date.now()) != null;
+		} catch {
+			return true;
+		}
 	}
 
 	private async checkOwner(userId: string): Promise<void> {

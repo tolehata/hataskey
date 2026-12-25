@@ -12,6 +12,8 @@ export const QUEUE = {
 	DELIVER: 'deliver',
 	INBOX: 'inbox',
 	SYSTEM: 'system',
+	// 旗鯖fork: 長くかかる日次処理。毎分の処理を止めないよう system から分けた
+	SYSTEM_DAILY: 'systemDaily',
 	ENDED_POLL_NOTIFICATION: 'endedPollNotification',
 	UTAGE_RESOLVE: 'utageResolve',
 	HATASK_REMINDER: 'hataskReminder',

@@ -17,6 +17,7 @@ import { QueueLoggerService } from '../QueueLoggerService.js';
 const SCOPE = ['client', 'hatask'];
 const MARKER_KEY = 'moodReminderNotifications';
 const PAGE_SIZE = 100;
+type LatestSettings = Pick<MiRegistryItem, 'value' | 'updatedAt'>;
 
 @Injectable()
 export class CheckHataskMoodRemindersProcessorService {
@@ -47,8 +48,11 @@ export class CheckHataskMoodRemindersProcessorService {
 				.orderBy('settings.userId', 'ASC').limit(PAGE_SIZE)
 				.getRawMany<{ userId: string }>();
 			if (owners.length === 0) break;
+			const latest = await this.readLatestSettings(owners.map(owner => owner.userId));
 			for (const { userId } of owners) {
 				try {
+					// 時刻の外の人には、トランザクションも行のロックも使わない
+					if (!this.mayBeDue(latest.get(userId))) continue;
 					await this.checkOwner(userId);
 				} catch {
 					failures++;
@@ -60,6 +64,30 @@ export class CheckHataskMoodRemindersProcessorService {
 			if (owners.length < PAGE_SIZE) break;
 		}
 		if (failures > 0) throw new Error(`Hatask mood reminders failed for ${failures} users`);
+	}
+
+	/** checkOwner がロックの中で選ぶのと同じ行を、ページの全員分まとめて読む。一覧に混ぜるとページのたびに残り全員分を引くので、100 人に絞ってから読む。 */
+	private async readLatestSettings(userIds: string[]): Promise<Map<string, LatestSettings>> {
+		const rows = await this.registryItemsRepository.createQueryBuilder('settings')
+			.select('settings.userId', 'userId').addSelect('settings.value', 'value').addSelect('settings.updatedAt', 'updatedAt')
+			.distinctOn(['settings.userId'])
+			.where('settings.userId IN (:...userIds)', { userIds })
+			.andWhere('settings.domain IS NULL')
+			.andWhere('settings.scope = :scope', { scope: SCOPE })
+			.andWhere('settings.key = :key', { key: 'settings' })
+			.orderBy('settings.userId', 'ASC').addOrderBy('settings.updatedAt', 'DESC').addOrderBy('settings.id', 'DESC')
+			.getRawMany<LatestSettings & { userId: string }>();
+		return new Map(rows.map(row => [row.userId, row]));
+	}
+
+	/** ロックの前の絞り込み。送信済みの枠と記録は見ない。読めない値や判定の失敗は、ロックの中の判定に任せる。 */
+	private mayBeDue(settings: LatestSettings | undefined): boolean {
+		if (settings == null || settings.value == null || typeof settings.value !== 'object' || Array.isArray(settings.value)) return true;
+		try {
+			return getDueHataskMoodReminder(settings.value, [], [], Date.now(), settings.updatedAt.getTime()) != null;
+		} catch {
+			return true;
+		}
 	}
 
 	private async checkOwner(userId: string): Promise<void> {

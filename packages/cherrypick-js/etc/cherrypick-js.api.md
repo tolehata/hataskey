@@ -5644,7 +5644,7 @@ type QueueStats = {
 type QueueStatsLog = QueueStats[];
 
 // @public (undocumented)
-export const queueTypes: readonly ["system", "endedPollNotification", "postScheduledNote", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "utageResolve", "hataskReminder"];
+export const queueTypes: readonly ["system", "endedPollNotification", "postScheduledNote", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "utageResolve", "hataskReminder", "systemDaily"];
 
 // @public (undocumented)
 type RegistrationApplyRequest = operations['registration___apply']['requestBody']['content']['application/json'];

@@ -95,9 +95,12 @@ function goHatask(): void { router.pushByPath(hatagoesUrl('/hatask?tab=garden'))
 
 function onVisibilityChange(): void { if (!window.document.hidden) void loadFlowers(); }
 
-function onState(event: Event): void { const next = (event as CustomEvent<HataskFlowerState>).detail; if (next) { state.value = next; error.value = false; loading.value = false; } else void loadFlowers(); }
+/** 花の画面などが読んだ状態も届くので、最後に届いてから 1 分たったときだけ自分で読む（同じ画面で毎分の取得を重ねない）。 */
+function scheduleRefresh(): void { if (refreshTimer != null) window.clearInterval(refreshTimer); refreshTimer = window.setInterval(() => void loadFlowers(), 60_000); }
 
-onMounted(() => { void loadFlowers(); refreshTimer = window.setInterval(() => void loadFlowers(), 60_000); window.document.addEventListener('visibilitychange', onVisibilityChange); window.addEventListener(HATASK_FLOWER_STATE_EVENT, onState); });
+function onState(event: Event): void { const next = (event as CustomEvent<HataskFlowerState>).detail; if (next) { scheduleRefresh(); state.value = next; error.value = false; loading.value = false; } else void loadFlowers(); }
+
+onMounted(() => { void loadFlowers(); scheduleRefresh(); window.document.addEventListener('visibilitychange', onVisibilityChange); window.addEventListener(HATASK_FLOWER_STATE_EVENT, onState); });
 onUnmounted(() => { if (refreshTimer != null) window.clearInterval(refreshTimer); window.document.removeEventListener('visibilitychange', onVisibilityChange); window.removeEventListener(HATASK_FLOWER_STATE_EVENT, onState); });
 defineExpose<WidgetComponentExpose>({ name, configure, get id() { return props.widget?.id ?? null; } });
 </script>

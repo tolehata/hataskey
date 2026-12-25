@@ -22,7 +22,7 @@ describe('HataGoes search input and visibility contract', () => {
 		expect(HATAGOES_SEARCH_SQL).toContain("r.key IN ('events','todos','moods','meals','flower','gallery')");
 		expect(HATAGOES_SEARCH_SQL).toContain("SELECT * FROM registry_rows WHERE key IN ('events','todos')");
 		expect(HATAGOES_SEARCH_SQL).toContain('jsonb_object_agg(field.key,field.value ORDER BY e."updatedAt",e.registry_id,e.ordinality)');
-		expect(HATAGOES_SEARCH_SQL).toContain('normalize(search_text, NFKC) ILIKE $2');
+		expect(HATAGOES_SEARCH_SQL).toContain('WHERE CASE WHEN search_text IS NFKC NORMALIZED THEN search_text ELSE normalize(search_text, NFKC) END ILIKE $2');
 		expect(HATAGOES_SEARCH_SQL).toContain('OFFSET $3 LIMIT $4');
 	});
 

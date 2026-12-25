@@ -99,6 +99,7 @@ function getJobInfo(job: Bull.Job | undefined, increment = false): string {
 export class QueueProcessorService implements OnApplicationShutdown {
 	private logger: Logger;
 	private systemQueueWorker: Bull.Worker;
+	private systemDailyQueueWorker: Bull.Worker; // 旗鯖fork: 長くかかる日次処理
 	private dbQueueWorker: Bull.Worker;
 	private deliverQueueWorker: Bull.Worker;
 	private inboxQueueWorker: Bull.Worker;
@@ -202,6 +203,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		//#region system
 		{
 			const processer = (job: Bull.Job) => {
+				// 旗鯖fork: systemDaily へ移した処理も、更新の前に積まれて残ったジョブのためにここで受ける
 				switch (job.name) {
 					case 'tickCharts': return this.tickChartsProcessorService.process();
 					case 'resyncCharts': return this.resyncChartsProcessorService.process();
@@ -247,6 +249,50 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			});
 
 			this.systemQueueWorker
+				.on('active', (job) => logger.debug(`active id=${job.id}`))
+				.on('completed', (job, result) => logger.debug(`completed(${result}) id=${job.id}`))
+				.on('error', (err: Error) => logger.error(`error ${err.name}: ${err.message}`, { e: renderError(err) }))
+				.on('stalled', (jobId) => logger.warn(`stalled id=${jobId}`));
+		}
+		//#endregion
+
+		//#region system daily (旗鯖fork)
+		{
+			// 長くかかる日次処理。互いに重ならないよう、同時に動くのは今までどおり 1 つ
+			const processer = (job: Bull.Job) => {
+				switch (job.name) {
+					case 'resyncCharts': return this.resyncChartsProcessorService.process();
+					case 'cleanCharts': return this.cleanChartsProcessorService.process();
+					case 'aggregateRetention': return this.aggregateRetentionProcessorService.process();
+					case 'clean': return this.cleanProcessorService.process();
+					case 'cleanRemoteNotes': return this.cleanRemoteNotesProcessorService.process(job);
+					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process(job);
+					default: throw new Error(`unrecognized job type ${job.name} for systemDaily`);
+				}
+			};
+
+			const logger = this.logger.createSubLogger('system-daily');
+
+			this.systemDailyQueueWorker = new Bull.Worker(QUEUE.SYSTEM_DAILY, (job) => {
+				return runQueueJob(
+					this.telemetryService,
+					'Queue: SystemDaily: ' + job.name,
+					() => processer(job) as Promise<void>,
+					err => {
+						logger.error(`failed(${err.name}: ${err.message}) id=${job.id}`, { job: renderJob(job), e: renderError(err) });
+						this.telemetryService.captureMessage(`Queue: SystemDaily: ${job.name}: ${err.name}: ${err.message}`, {
+							level: 'error',
+							extra: { job, err },
+						});
+					},
+				);
+			}, {
+				...baseWorkerOptions(this.config, QUEUE.SYSTEM_DAILY, this.redisForJobQueue),
+				autorun: false,
+				concurrency: 1,
+			});
+
+			this.systemDailyQueueWorker
 				.on('active', (job) => logger.debug(`active id=${job.id}`))
 				.on('completed', (job, result) => logger.debug(`completed(${result}) id=${job.id}`))
 				.on('error', (err: Error) => logger.error(`error ${err.name}: ${err.message}`, { e: renderError(err) }))
@@ -672,6 +718,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 	public async start(): Promise<void> {
 		await Promise.all([
 			this.systemQueueWorker.run(),
+			this.systemDailyQueueWorker.run(),
 			this.dbQueueWorker.run(),
 			this.deliverQueueWorker.run(),
 			this.inboxQueueWorker.run(),
@@ -691,6 +738,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 	public async stop(): Promise<void> {
 		await Promise.all([
 			this.systemQueueWorker.close(),
+			this.systemDailyQueueWorker.close(),
 			this.dbQueueWorker.close(),
 			this.deliverQueueWorker.close(),
 			this.inboxQueueWorker.close(),

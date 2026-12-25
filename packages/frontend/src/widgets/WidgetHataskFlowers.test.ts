@@ -45,3 +45,32 @@ test.each([
 		app.unmount();
 	}
 });
+
+test('花の画面が読んだ状態が届いている間は自分では読まず、届かなくなれば 1 分後に読む', async () => {
+	vi.useFakeTimers();
+	const state = {
+		drops: 0, today: { todo: 0, hatady: 0, login: 0 }, caps: { todo: 5, hatady: 10, login: 1 },
+		flower: { id: 'f', speciesId: 'sp1', name: 'sp1', season: 'spring', progress: 0, totalMinutes: 0, targetMinutes: 60 },
+		festival: { season: 'spring' },
+		zukan: { catalog: [], entries: [], unlockedSeasons: ['spring'], seedAvailable: [], seedClaimed: [], rareSeeds: [] },
+	};
+	getState.mockReset().mockResolvedValue(state);
+	const app = createApp({ render: () => h(WidgetHataskFlowers, { widget: { id: 'w', data: {} } }) });
+	app.mount(window.document.createElement('div'));
+	try {
+		expect(getState).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(30_000);
+		for (let i = 0; i < 5; i++) {
+			window.dispatchEvent(new CustomEvent('hatask-flower-state', { detail: state }));
+			await vi.advanceTimersByTimeAsync(59_000);
+		}
+		expect(getState).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(getState).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(getState).toHaveBeenCalledTimes(3);
+	} finally {
+		app.unmount();
+		vi.useRealTimers();
+	}
+});

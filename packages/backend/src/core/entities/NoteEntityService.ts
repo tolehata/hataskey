@@ -347,7 +347,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 	 * 共有するのは作成後に変わらない列だけで、チャンネルと会員は今までどおり判定のたびに引く。
 	 */
 	private async loadChannelVisibilityNodes(ids: Iterable<MiNote['id']>): Promise<ChannelVisibilityNode[]> {
-		const loads = this.channelVisibilityNodeLoads ??= new Map();
+		const loads = this.channelVisibilityNodeLoads ??= new Map<MiNote['id'], Promise<Map<MiNote['id'], ChannelVisibilityNode>>>();
 		const found: (ChannelVisibilityNode | undefined)[] = [];
 		const waits: Promise<void>[] = [];
 		const ownIds: MiNote['id'][] = [];

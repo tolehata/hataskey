@@ -84,6 +84,18 @@ function fixture() {
 	};
 	const db = {
 		getRepository: repository,
+		// recordActivity の頭の判定と、列に並ばない人の upsert
+		query: vi.fn(async (sql: string, params: string[]) => {
+			const [userId, month] = params;
+			if (sql.includes('INSERT INTO "auto_renote_usage"')) {
+				const usage = table(MiAutoRenoteUsage).get(userId);
+				if (!usage) table(MiAutoRenoteUsage).set(userId, { userId, month, count: 0, lastUsedAt: new Date() });
+				else if (usage.lastUsedAt < new Date()) usage.lastUsedAt = new Date();
+				return [];
+			}
+			return [{ needsRefresh: [...table(MiAutoRenoteSchedule).values()].some(s => s.userId === userId && (s.status === 'active' || s.notificationPending))
+				|| [...table(MiAutoRenoteAttempt).values()].some(a => a.userId === userId && !a.settled) }];
+		}),
 		transaction: vi.fn(async (work: any) => {
 			const snapshot = new Map([...tables].map(([type, rows]) => [type, structuredClone(rows)]));
 			try { return await work(manager); } catch (err) {
@@ -224,6 +236,62 @@ describe('auto-renote persistence and controls', () => {
 		f.table(MiAutoRenoteSchedule).get('s1').status = 'quota';
 		vi.setSystemTime(new Date('2026-12-01T09:00:00+09:00')); await f.service.recordActivity('alice');
 		expect(f.table(MiAutoRenoteSchedule).get('s1').status).toBe('quota');
+	});
+
+	test('活動の記録は、することの無い人だけ列に並ばず 2 文で終え、月・回数・停止中の予約に触らない', async () => {
+		const f = fixture(); const usage = f.table(MiAutoRenoteUsage).get('alice');
+		for (const status of ['paused', 'quota', 'offline', 'role', 'unavailable', 'cancelled', 'error']) f.add(status, { status, nextRunAt: null });
+		Object.assign(usage, { month: '2026-10', count: 7, lastUsedAt: new Date(0) });
+		await f.service.recordActivity('alice'); await f.service.recordActivity('bob');
+		expect(f.db.query).toHaveBeenCalledTimes(4); expect(f.db.createQueryRunner).not.toHaveBeenCalled();
+		expect(usage).toEqual({ userId: 'alice', month: '2026-10', count: 7, lastUsedAt: NOW });
+		expect(f.table(MiAutoRenoteUsage).get('bob')).toEqual({ userId: 'bob', month: '2026-11', count: 0, lastUsedAt: NOW });
+		expect([...f.table(MiAutoRenoteSchedule).values()].every(s => s.status === s.id)).toBe(true);
+	});
+
+	test.each([
+		['動いている予約', (f: ReturnType<typeof fixture>) => { f.add('s1'); }],
+		['知らせ待ち', (f: ReturnType<typeof fixture>) => { f.add('s1', { status: 'offline', nextRunAt: null, notificationPending: true, notificationId: 'n', notificationReason: 'offline' }); }],
+		['未精算の attempt', (f: ReturnType<typeof fixture>) => {
+			f.add('s1', { status: 'paused', nextRunAt: null });
+			f.table(MiAutoRenoteAttempt).set('a', { id: 'a', userId: 'alice', scheduleId: 's1', createdAt: NOW, posted: true, settled: false });
+		}],
+	])('活動の記録は、%s があれば refresh のあとに最終利用日時を更新する', async (_label, prepare) => {
+		const f = fixture(); prepare(f);
+		const lastUsedAt = new Date(NOW.getTime() - 3600000); f.table(MiAutoRenoteUsage).get('alice').lastUsedAt = lastUsedAt;
+		const seen: Date[] = [];
+		const refresh = (f.service as any).refresh.bind(f.service);
+		vi.spyOn(f.service as any, 'refresh').mockImplementation(async (userId: any) => { seen.push(f.table(MiAutoRenoteUsage).get('alice').lastUsedAt); await refresh(userId); });
+		await f.service.recordActivity('alice');
+		expect(seen).toEqual([lastUsedAt]); expect(f.db.query).toHaveBeenCalledOnce(); expect(f.db.createQueryRunner).toHaveBeenCalledOnce();
+		expect(f.table(MiAutoRenoteUsage).get('alice').lastUsedAt).toEqual(NOW);
+	});
+
+	test('見回りで対象を読めなかったときは、予約を止めず知らせずに失敗を返す', async () => {
+		for (const type of [MiNote, MiChannel]) {
+			const f = fixture(); f.table(MiNote).get('note').channelId = 'c'; f.table(MiChannel).set('c', { id: 'c', isPrivate: false, allowRenoteToExternal: true }); f.add('s1');
+			f.repository(type).findBy.mockRejectedValueOnce(new Error('read failed'));
+			await expect(f.service.process()).rejects.toThrow('Some auto-renote');
+			expect(f.table(MiAutoRenoteSchedule).get('s1')).toMatchObject({ status: 'active', notificationPending: false });
+			expect(f.notification.createNotificationAsync).not.toHaveBeenCalled(); expect(f.noteCreate.fetchAndCreate).not.toHaveBeenCalled();
+			await f.service.process(); expect(f.noteCreate.fetchAndCreate).toHaveBeenCalledOnce();
+		}
+	});
+
+	test.each([
+		['削除', (f: ReturnType<typeof fixture>) => { f.table(MiNote).delete('note'); }],
+		['非公開化', (f: ReturnType<typeof fixture>) => { f.table(MiNote).get('note').visibility = 'followers'; }],
+		['チャンネルの非公開化', (f: ReturnType<typeof fixture>) => { f.table(MiChannel).get('c').isPrivate = true; }],
+		['凍結', (f: ReturnType<typeof fixture>) => { f.table(MiUser).get('alice').isSuspended = true; }],
+	])('見回りの後、投稿の直前に%sされたら投稿しない', async (_label, mutate) => {
+		const f = fixture(); f.table(MiNote).get('note').channelId = 'c'; f.table(MiChannel).set('c', { id: 'c', isPrivate: false, allowRenoteToExternal: true }); f.add('s1');
+		const owned = (f.service as any).owned.bind(f.service);
+		// owned は、投稿の直前の refresh が終わってすぐに呼ばれる
+		vi.spyOn(f.service as any, 'owned').mockImplementationOnce(async (...args: any[]) => { const schedule = await owned(...args); mutate(f); return schedule; });
+		await f.service.process();
+		expect(f.noteCreate.fetchAndCreate).not.toHaveBeenCalled(); expect(f.table(MiAutoRenoteAttempt).size).toBe(0);
+		expect(f.table(MiAutoRenoteSchedule).get('s1').status).toBe('unavailable');
+		expect((f.notification.createNotificationAsync.mock.calls[0] as any).slice(0, 3)).toMatchObject(['alice', 'autoRenoteStopped', { reason: 'unavailable', count: 1 }]);
 	});
 
 	test('本人以外は変更・解除できず、管理者解除は理由を通知し再開できない', async () => {

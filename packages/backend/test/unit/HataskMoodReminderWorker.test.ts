@@ -30,12 +30,15 @@ function fixture() {
 			const builder = {
 				select: vi.fn().mockReturnThis(), distinct: vi.fn().mockReturnThis(), innerJoin: vi.fn().mockReturnThis(),
 				orderBy: vi.fn().mockReturnThis(), addOrderBy: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+				addSelect: vi.fn().mockReturnThis(), distinctOn: vi.fn().mockReturnThis(),
 				setLock: vi.fn((lock: string) => { query.lock = lock; return builder; }),
 				where: vi.fn((condition: string, params?: Record<string, unknown>) => {
 					query.conditions.push(condition); Object.assign(query.params, params); return builder;
 				}),
 				andWhere: vi.fn((condition: string, params?: Record<string, unknown>) => builder.where(condition, params)),
-				getRawMany: vi.fn(async () => [...owners.keys()].sort().filter(id => id > String(query.params.cursor)).slice(0, 100).map(userId => ({ userId }))),
+				getRawMany: vi.fn(async () => Array.isArray(query.params.userIds) ? query.params.userIds.map(userId => ({
+					userId, value: owners.get(userId)?.settings, updatedAt: owners.get(userId)?.updatedAt ?? new Date(0),
+				})) : [...owners.keys()].sort().filter(id => id > String(query.params.cursor)).slice(0, 100).map(userId => ({ userId }))),
 				getOne: vi.fn(async () => {
 					const id = String(query.params.userId);
 					const key = String(query.params.key);
@@ -77,7 +80,7 @@ function fixture() {
 		{ ...repository, manager: { transaction } } as never, profiles as never,
 		{ gen: () => `marker-${++nextId}` } as never, notification as never, { logger } as never,
 	);
-	return { owners, markers, delivered, queries, repository, manager, notification, profiles, logger, createService,
+	return { owners, markers, delivered, queries, repository, manager, transaction, notification, profiles, logger, createService,
 		service: createService(), beforeRead: (action: () => void) => { beforeRead = action; } };
 }
 
@@ -192,8 +195,20 @@ describe('server-side Hatask mood reminders', () => {
 			expect(query.conditions).toContain(`${query.alias}.domain IS NULL`);
 			expect(query.params.scope).toEqual(['client', 'hatask']);
 			if (query.params.userId) expect(query.params.userId).toBe('alice');
-			if (query.alias === 'settings') expect(query.conditions).toContain('owner.host IS NULL AND owner.isDeleted = false AND owner.isSuspended = false');
+			// 最新の設定のまとめ読みは絞り込みだけ。凍結・削除は一覧とロックの中で見る。
+			if (query.alias === 'settings' && !query.params.userIds) expect(query.conditions).toContain('owner.host IS NULL AND owner.isDeleted = false AND owner.isSuspended = false');
 		}
+	});
+
+	test('時刻の外の人にはトランザクションを開かず、壊れた値・判定の失敗・読めなかった行は今の経路に入れる', async () => {
+		const f = fixture();
+		vi.mocked(Date.now).mockReturnValue(Date.parse('2026-09-17T07:59:59+09:00'));
+		await f.service.process(); expect(f.transaction).not.toHaveBeenCalled();
+		f.owners.set('broken', { settings: 'broken', active: true });
+		f.owners.set('invalid', { settings, active: true, updatedAt: 'invalid' as never });
+		await f.service.process().catch(() => {});
+		expect(f.manager.query.mock.calls.map(call => call[1][1])).toEqual(['broken', 'invalid']);
+		expect(f.delivered.size).toBe(0);
 	});
 
 	test('100人のページ境界を越えて全対象を処理する', async () => {
