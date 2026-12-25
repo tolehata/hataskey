@@ -133,7 +133,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</EmReactionsViewer>
 			<a :href="`/notes/${appearNote.id}`" target="_blank" rel="noopener" :class="[$style.noteFooterButton, $style.footerButtonLink]" class="_button">
 				<i class="ti ti-arrow-back-up"></i>
-				<p v-if="appearNote.repliesCount > 0" :class="$style.noteFooterButtonCount">{{ number(appearNote.repliesCount) }}</p>
+				<!-- 旗鯖fork: 埋め込みに number() は無く、返信のある投稿の描画が落ちていたので、隣の数と同じくそのまま出す -->
+				<p v-if="appearNote.repliesCount > 0" :class="$style.noteFooterButtonCount">{{ (appearNote.repliesCount) }}</p>
 			</a>
 			<a :href="`/notes/${appearNote.id}`" target="_blank" rel="noopener" :class="[$style.noteFooterButton, $style.footerButtonLink]" class="_button">
 				<i class="ti ti-repeat"></i>

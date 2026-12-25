@@ -54,6 +54,7 @@ import EmUserName from '@/components/EmUserName.vue';
 import EmAcct from '@/components/EmAcct.vue';
 import EmTime from '@/components/EmTime.vue';
 import EmInstanceTicker from '@/components/EmInstanceTicker.vue';
+import { i18n } from '@/i18n.js'; // 旗鯖fork: 抜けていて、公開範囲などの印が付く投稿の描画が落ちていた
 
 defineProps<{
 	note: Misskey.entities.Note;

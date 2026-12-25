@@ -42,9 +42,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button ref="renoteTime" class="_button">
 					<i class="ti ti-dots" :class="$style.renoteMenu"></i>
 				</button>
-				<MkA :to="notePage(note)">
+				<!-- 旗鯖fork: 埋め込みの部品（EmA）と notePage を使う。読み込みが抜けていて、リノートの描画が落ちていた -->
+				<EmA :to="notePage(note)">
 					<EmTime :time="note.createdAt"/>
-				</MkA>
+				</EmA>
 			</span>
 		</div>
 	</div>
@@ -99,7 +100,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<footer :class="$style.footer">
 				<a :href="`/notes/${appearNote.id}`" target="_blank" rel="noopener" :class="[$style.footerButton, $style.footerButtonLink]" class="_button">
 					<i class="ti ti-arrow-back-up"></i>
-					<p v-if="appearNote.repliesCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.repliesCount) }}</p>
+					<!-- 旗鯖fork: 埋め込みに number() は無く、返信のある投稿の描画が落ちていたので、隣の数と同じくそのまま出す -->
+					<p v-if="appearNote.repliesCount > 0" :class="$style.footerButtonCount">{{ (appearNote.repliesCount) }}</p>
 				</a>
 				<a :href="`/notes/${appearNote.id}`" target="_blank" rel="noopener" :class="[$style.footerButton, $style.footerButtonLink]" class="_button">
 					<i class="ti ti-repeat"></i>
@@ -141,6 +143,7 @@ import EmA from '@/components/EmA.vue';
 import EmAvatar from '@/components/EmAvatar.vue';
 import EmUserName from '@/components/EmUserName.vue';
 import EmTime from '@/components/EmTime.vue';
+import { notePage } from '@@/js/note.js';
 import { userPage } from '@@/js/user.js';
 import { i18n } from '@/i18n.js';
 
