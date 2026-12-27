@@ -102,28 +102,38 @@ export async function parsePluginMeta(code: string): Promise<AiScriptPluginMeta>
 	};
 }
 
-export async function authorizePlugin(plugin: Plugin) {
-	if (plugin.permissions == null || plugin.permissions.length === 0) return;
-	if (Object.hasOwn(store.s.pluginTokens, plugin.installId)) return;
+// 旗鯖fork: 権限が要るのに、この端末に許可の記録が無いプラグイン
+function needsAuthorization(plugin: Plugin): boolean {
+	return plugin.permissions != null && plugin.permissions.length > 0 && !Object.hasOwn(store.s.pluginTokens, plugin.installId);
+}
 
-	const token = await new Promise<string>(async (res, rej) => {
-		const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkTokenGenerateWindow.vue').then(x => x.default), {
+/** 旗鯖fork: 許可せずに窓を閉じたとき・トークンを作れなかったときは reject する（待ち続けない） */
+export async function authorizePlugin(plugin: Plugin) {
+	if (!needsAuthorization(plugin)) return;
+
+	const token = await new Promise<string>((res, rej) => {
+		let answered = false;
+		const popup = os.popupAsyncWithDialog(import('@/components/MkTokenGenerateWindow.vue').then(x => x.default), {
 			title: i18n.ts.tokenRequested,
 			information: i18n.ts.pluginTokenRequestedDescription,
 			initialName: plugin.name,
 			initialPermissions: plugin.permissions as typeof Misskey.permissions[number][],
 		}, {
-			done: async result => {
+			done: result => {
+				answered = true;
 				const { name, permissions } = result;
-				const { token } = await misskeyApi('miauth/gen-token', {
+				misskeyApi('miauth/gen-token', {
 					session: null,
 					name: name,
 					permission: permissions,
-				});
-				res(token);
+				}).then(({ token }) => res(token), err => rej(new Error('Failed to create a token for the plugin', { cause: err })));
 			},
-			closed: () => dispose(),
+			closed: () => {
+				popup.then(({ dispose }) => dispose());
+				if (!answered) rej(new Error('Plugin permission was not granted'));
+			},
 		});
+		popup.catch(rej);
 	});
 
 	store.set('pluginTokens', {
@@ -159,7 +169,13 @@ export async function installPlugin(code: string, meta?: AiScriptPluginMeta) {
 
 	prefer.commit('plugins', prefer.s.plugins.concat(plugin));
 
-	await authorizePlugin(plugin);
+	try {
+		await authorizePlugin(plugin);
+	} catch (err) {
+		// 旗鯖fork: 許可されなかったプラグインは、インストールしなかったことにする
+		prefer.commit('plugins', prefer.s.plugins.filter(x => x.installId !== installId));
+		throw err;
+	}
 
 	await launchPlugin(installId);
 }
@@ -236,12 +252,32 @@ function addPluginHandler<K extends keyof HandlerDef>(installId: Plugin['install
 
 export function launchPlugins() {
 	return Promise.all(prefer.s.plugins.map(plugin => {
-		if (plugin.active) {
+		// 旗鯖fork: 許可の窓は画面が出るまで描かれないので、許可を待つプラグインは launchUnauthorizedPlugins で起動する
+		if (plugin.active && !needsAuthorization(plugin)) {
 			return launchPlugin(plugin.installId);
 		} else {
 			return Promise.resolve();
 		}
 	}));
+}
+
+/**
+ * 旗鯖fork: 許可を待つプラグインを起動する。画面が出たあとに呼ぶ。
+ * 許可の窓は 1 つずつ出す。許可されなかったものは起動せず、記録も残さない（次の起動でもう一度尋ねる）
+ */
+export async function launchUnauthorizedPlugins(): Promise<void> {
+	if (isSafeMode) return;
+	for (const plugin of prefer.s.plugins.filter(x => x.active && x.src != null && needsAuthorization(x))) {
+		try {
+			await authorizePlugin(plugin);
+		} catch (err) {
+			console.warn('Plugin was not authorized:', plugin.name, err);
+			pluginLogs.value.set(plugin.installId, [{ at: Date.now(), isSystem: true, isError: true, message: `${err}` }]);
+			continue;
+		}
+		// 起動の終わりは待たない（1 つが止まっても、次のプラグインの許可を尋ねる）
+		launchPlugin(plugin.installId).catch(err => console.error('Failed to launch plugin:', plugin.name, err));
+	}
 }
 
 async function launchPlugin(id: Plugin['installId']): Promise<void> {
@@ -265,7 +301,13 @@ async function launchPlugin(id: Plugin['installId']): Promise<void> {
 
 	systemLog('Starting plugin...');
 
-	await authorizePlugin(plugin);
+	try {
+		await authorizePlugin(plugin);
+	} catch (err) {
+		// 旗鯖fork: 起動しなかった理由を、プラグインのログで分かるようにする
+		systemLog(`${err}`, true);
+		throw err;
+	}
 
 	const { Interpreter, utils } = await import('@syuilo/aiscript');
 	const { aiScriptReadline } = await import('@/aiscript/api.js');
@@ -321,7 +363,8 @@ export function abortPlugin(plugin: Plugin): void {
 
 export function reloadPlugin(plugin: Plugin): void {
 	abortPlugin(plugin);
-	launchPlugin(plugin.installId);
+	// 旗鯖fork: 許可せずに窓を閉じると reject されるので受ける
+	launchPlugin(plugin.installId).catch(err => console.error('Failed to launch plugin:', plugin.name, err));
 }
 
 export async function configPlugin(plugin: Plugin) {
@@ -346,7 +389,8 @@ export function changePluginActive(plugin: Plugin, active: boolean) {
 	prefer.commit('plugins', prefer.s.plugins.map(x => x.installId === plugin.installId ? { ...x, active } : x));
 
 	if (active) {
-		launchPlugin(plugin.installId);
+		// 旗鯖fork: 許可せずに窓を閉じると reject されるので受ける
+		launchPlugin(plugin.installId).catch(err => console.error('Failed to launch plugin:', plugin.name, err));
 	} else {
 		abortPlugin(plugin);
 	}

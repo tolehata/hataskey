@@ -36,7 +36,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import { fetchCustomEmojisOnBoot } from '@/custom-emojis.js'; // 旗鯖fork: 控えがあれば通信を待たない
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
-import { launchPlugins } from '@/plugin.js';
+import { launchPlugins, launchUnauthorizedPlugins } from '@/plugin.js';
 import { popup } from '@/os.js';
 import { initTelemetry } from '@/telemetry.js';
 import { initViewportInset } from '@/utility/viewport-inset.js';
@@ -742,6 +742,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	removeSplash();
 	loadFallbackFonts(); // 旗鯖fork: 外の CDN の書体は、画面を出したあとに読む
+	void launchUnauthorizedPlugins(); // 旗鯖fork: 許可の窓は画面に描くので、画面を出したあとに尋ねる
 
 	//#region Self-XSS 対策メッセージ
 	if (!_DEV_) {
