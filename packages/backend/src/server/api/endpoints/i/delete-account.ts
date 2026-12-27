@@ -11,11 +11,15 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DeleteAccountService } from '@/core/DeleteAccountService.js';
 import { DI } from '@/di-symbols.js';
 import { UserAuthService } from '@/core/UserAuthService.js';
+import { identityCheckLimit } from '@/server/api/identity-check-limit.js';
 
 export const meta = {
 	requireCredential: true,
 
 	secure: true,
+
+	// 旗鯖fork: パスワードと確認コードの照合を続けて試せないようにする
+	limit: identityCheckLimit,
 } as const;
 
 export const paramDef = {

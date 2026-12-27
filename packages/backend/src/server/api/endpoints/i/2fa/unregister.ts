@@ -13,11 +13,15 @@ import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '@/server/api/error.js';
 import { UserAuthService } from '@/core/UserAuthService.js';
+import { identityCheckLimit } from '@/server/api/identity-check-limit.js';
 
 export const meta = {
 	requireCredential: true,
 
 	secure: true,
+
+	// 旗鯖fork: パスワードと確認コードの照合を続けて試せないようにする
+	limit: identityCheckLimit,
 
 	errors: {
 		incorrectPassword: {
@@ -70,6 +74,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			await this.userProfilesRepository.update(me.id, {
 				twoFactorSecret: null,
+				twoFactorTempSecret: null, // 旗鯖fork: 外したあとに、前の一時の秘密で戻せないようにする
 				twoFactorBackupSecret: null,
 				twoFactorEnabled: false,
 				usePasswordLessLogin: false,

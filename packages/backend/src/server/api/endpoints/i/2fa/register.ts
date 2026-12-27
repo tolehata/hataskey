@@ -14,11 +14,15 @@ import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { ApiError } from '@/server/api/error.js';
 import { UserAuthService } from '@/core/UserAuthService.js';
+import { identityCheckLimit } from '@/server/api/identity-check-limit.js';
 
 export const meta = {
 	requireCredential: true,
 
 	secure: true,
+
+	// 旗鯖fork: パスワードと確認コードの照合を続けて試せないようにする
+	limit: identityCheckLimit,
 
 	errors: {
 		incorrectPassword: {

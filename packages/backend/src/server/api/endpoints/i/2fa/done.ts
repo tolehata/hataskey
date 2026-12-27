@@ -69,11 +69,20 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const backupCodes = Array.from({ length: 5 }, () => new OTPAuth.Secret().base32);
 
-			await this.userProfilesRepository.update(me.id, {
+			// 旗鯖fork: 一時の秘密は 1 回で使い切る。照合したものが残っているときだけ書き、同時の実行も 1 件だけ通す
+			const result = await this.userProfilesRepository.update({
+				userId: me.id,
+				twoFactorTempSecret: profile.twoFactorTempSecret,
+			}, {
 				twoFactorSecret: profile.twoFactorTempSecret,
+				twoFactorTempSecret: null,
 				twoFactorBackupSecret: backupCodes,
 				twoFactorEnabled: true,
 			});
+
+			if (result.affected !== 1) {
+				throw new Error('not verified');
+			}
 
 			// Publish meUpdated event
 			this.globalEventService.publishMainStream(me.id, 'meUpdated', await this.userEntityService.pack(me.id, me, {

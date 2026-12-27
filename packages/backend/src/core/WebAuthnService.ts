@@ -25,6 +25,17 @@ import type {
 	RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
+/**
+ * 旗鯖fork: 鍵の id が空でない文字列かを、DB を引く前に確かめる。
+ * TypeORM は undefined の条件を無視するので、id が無いまま引くと、ほかの鍵が当たる。
+ */
+function assertCredentialId(response: AuthenticationResponseJSON | null | undefined): void {
+	const id: unknown = response?.id;
+	if (typeof id !== 'string' || id === '') {
+		throw new IdentifiableError('36b96a7d-b547-412d-aeed-2d611cdc8cdc', 'Invalid credential id');
+	}
+}
+
 @Injectable()
 export class WebAuthnService {
 	constructor(
@@ -190,6 +201,8 @@ export class WebAuthnService {
 	 */
 	@bindThis
 	public async verifySignInWithPasskeyAuthentication(context: string, response: AuthenticationResponseJSON): Promise<MiUser['id'] | null> {
+		assertCredentialId(response);
+
 		const challenge = await this.redisClient.getdel(`webauthn:passkeyChallenge:${context}`);
 
 		if (!challenge) {
@@ -232,7 +245,7 @@ export class WebAuthnService {
 		}
 
 		await this.userSecurityKeysRepository.update({
-			id: response.id,
+			id: key.id,
 		}, {
 			lastUsed: new Date(),
 			counter: authenticationInfo.newCounter,
@@ -245,6 +258,8 @@ export class WebAuthnService {
 
 	@bindThis
 	public async verifyAuthentication(userId: MiUser['id'], response: AuthenticationResponseJSON): Promise<boolean> {
+		assertCredentialId(response);
+
 		const challenge = await this.redisClient.getdel(`webauthn:authenticationChallenge:${userId}`);
 
 		if (!challenge) {
@@ -273,14 +288,8 @@ export class WebAuthnService {
 				cborMap.set(-2, cert.slice(1, halfLength + 1)); // x
 				cborMap.set(-3, cert.slice(halfLength + 1)); // y
 
-				const cborPubKey = Buffer.from(isoCBOR.encode(cborMap)).toString('base64url');
-				await this.userSecurityKeysRepository.update({
-					id: response.id,
-					userId: userId,
-				}, {
-					publicKey: cborPubKey,
-				});
-				key.publicKey = cborPubKey;
+				// 旗鯖fork: 保存は、署名を確かめたあとの更新でまとめて行う
+				key.publicKey = Buffer.from(isoCBOR.encode(cborMap)).toString('base64url');
 			}
 		}
 
@@ -313,9 +322,10 @@ export class WebAuthnService {
 		}
 
 		await this.userSecurityKeysRepository.update({
-			id: response.id,
+			id: key.id,
 			userId: userId,
 		}, {
+			publicKey: key.publicKey,
 			lastUsed: new Date(),
 			counter: authenticationInfo.newCounter,
 			credentialDeviceType: authenticationInfo.credentialDeviceType,
