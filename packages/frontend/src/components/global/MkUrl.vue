@@ -4,8 +4,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
+<span v-if="urlForDisplay == null" :class="$style.root">{{ url }}</span>
 <component
-	:is="self ? 'MkA' : 'a'" ref="el" :class="$style.root" class="_link" :[attr]="maybeRelativeUrl" :rel="rel ?? 'nofollow noopener'" :target="target"
+	:is="self ? 'MkA' : 'a'" v-else ref="el" :class="$style.root" class="_link" :[attr]="maybeRelativeUrl" :rel="rel ?? 'nofollow noopener'" :target="target"
 	:behavior="props.navigationBehavior"
 	@click.stop="(ev: MouseEvent) => warningExternalWebsite(ev, props.url)"
 	@contextmenu.stop="() => {}"
@@ -47,7 +48,14 @@ const props = withDefaults(defineProps<{
 
 const maybeRelativeUrl = computed(() => maybeMakeRelative(props.url, local));
 const self = computed(() => maybeRelativeUrl.value !== props.url);
-const urlForDisplay = computed(() => parseUrlForDisplay(props.url));
+// 旗鯖fork: URL として読めない文字列は null にし、リンクにせず字のまま出す（例外で本文から消さない）
+const urlForDisplay = computed(() => {
+	try {
+		return parseUrlForDisplay(props.url);
+	} catch {
+		return null;
+	}
+});
 const el = ref();
 
 if (props.showUrlPreview && isEnabledUrlPreview.value) {

@@ -4,7 +4,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<template v-if="player.url && playerEnabled">
+<div v-if="requestUrl == null" hidden></div>
+<template v-else-if="player.url && playerEnabled">
 	<div
 		:class="$style.player"
 		:style="player.width ? `padding: ${(player.height || 0) / player.width * 100}% 0 0` : `padding: ${(player.height || 0)}px 0 0`"
@@ -63,22 +64,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<component :is="self ? 'MkA' : 'a'" :class="[$style.link, { [$style.compact]: compact }]" :[attr]="maybeRelativeUrl" rel="nofollow noopener" :target="target" :title="url" @click.stop="(ev: MouseEvent) => warningExternalWebsite(ev, url)">
 		<div v-if="thumbnail && !sensitive" :class="[$style.thumbnail, { [$style.thumbnailBlur]: sensitive }]" :style="prefer.s.dataSaver.urlPreviewThumbnail ? '' : { backgroundImage: `url('${thumbnail}')` }">
 		</div>
-		<article :class="$style.body">
-			<header :class="$style.header">
+		<!-- 旗鯖fork: タイムラインの、ノートの article と footer 向けの余白が効いて下が切れるので、div にする -->
+		<div :class="$style.body">
+			<div :class="$style.header">
 				<h1 v-if="unknownUrl" :class="$style.title">{{ url }}</h1>
 				<h1 v-else-if="fetching" :class="$style.title"><MkEllipsis/></h1>
 				<h1 v-else :class="$style.title" :title="title ?? undefined">{{ title }}</h1>
-			</header>
+			</div>
 			<p v-if="unknownUrl" :class="$style.text">{{ i18n.ts.failedToPreviewUrl }}</p>
 			<p v-else-if="fetching" :class="$style.text"><MkEllipsis/></p>
 			<p v-else-if="description" :class="$style.text" :title="description">{{ description.length > 85 ? description.slice(0, 85) + '…' : description }}</p>
-			<footer :class="$style.footer">
+			<div :class="$style.footer">
 				<img v-if="icon" :class="$style.siteIcon" :src="icon"/>
 				<p v-if="unknownUrl" :class="$style.siteName">{{ requestUrl.host }}</p>
 				<p v-else-if="fetching" :class="$style.siteName"><MkEllipsis/></p>
 				<p v-else :class="$style.siteName" :title="sitename ?? requestUrl.host">{{ sitename ?? requestUrl.host }}</p>
-			</footer>
-		</article>
+			</div>
+		</div>
 	</component>
 	<template v-if="showActions">
 		<div v-if="tweetId" :class="$style.action">
@@ -106,19 +108,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { defineAsyncComponent, onActivated, onDeactivated, onUnmounted, ref } from 'vue';
 import { url as local } from '@@/js/config.js';
-import { versatileLang } from '@@/js/intl-const.js';
-import { maybeMakeRelative } from '@@/js/url.js';
-import type { summaly } from '@misskey-dev/summaly';
+import { maybeMakeRelative, tryParseUrl } from '@@/js/url.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import MkButton from '@/components/MkButton.vue';
 import { transformPlayerUrl } from '@/utility/url-preview.js';
+import { fetchUrlPreview } from '@/utility/fetch-url-preview.js';
+import type { SummalyResult } from '@/utility/fetch-url-preview.js';
 import { store } from '@/store.js';
 import { prefer } from '@/preferences.js';
 import { warningExternalWebsite } from '@/utility/warning-external-website.js';
-
-type SummalyResult = Awaited<ReturnType<typeof summaly>>;
 
 const props = withDefaults(defineProps<{
 	url: string;
@@ -176,15 +176,16 @@ onDeactivated(() => {
 	playerEnabled.value = false;
 });
 
-const requestUrl = new URL(props.url);
-if (!['http:', 'https:'].includes(requestUrl.protocol)) throw new Error('invalid url');
+// 旗鯖fork: 読めない URL や http(s) 以外は、例外にせず null にして、プレビューを出さない
+const parsedUrl = tryParseUrl(props.url);
+const requestUrl = parsedUrl != null && ['http:', 'https:'].includes(parsedUrl.protocol) ? parsedUrl : null;
 
-if (requestUrl.hostname === 'twitter.com' || requestUrl.hostname === 'mobile.twitter.com' || requestUrl.hostname === 'x.com' || requestUrl.hostname === 'mobile.x.com') {
+if (requestUrl != null && (requestUrl.hostname === 'twitter.com' || requestUrl.hostname === 'mobile.twitter.com' || requestUrl.hostname === 'x.com' || requestUrl.hostname === 'mobile.x.com')) {
 	const m = requestUrl.pathname.match(/^\/.+\/status(?:es)?\/(\d+)/);
 	if (m) tweetId.value = m[1];
 }
 
-if (requestUrl.hostname === 'bsky.app') {
+if (requestUrl?.hostname === 'bsky.app') {
 	const bskyPostPageUrl = requestUrl.pathname.slice(1).split('/');
 	if (bskyPostPageUrl[0] === 'profile' && bskyPostPageUrl[1] && bskyPostPageUrl[2] === 'post' && bskyPostPageUrl[3]) {
 		bskyHandleOrDid.value = bskyPostPageUrl[1];
@@ -192,29 +193,15 @@ if (requestUrl.hostname === 'bsky.app') {
 	}
 }
 
-if (requestUrl.hostname === 'music.youtube.com' && requestUrl.pathname.match('^/(?:watch|channel)')) {
+if (requestUrl?.hostname === 'music.youtube.com' && requestUrl.pathname.match('^/(?:watch|channel)')) {
 	requestUrl.hostname = 'www.youtube.com';
 }
 
-requestUrl.hash = '';
+if (requestUrl != null) requestUrl.hash = '';
 
-window.fetch(`/url?url=${encodeURIComponent(requestUrl.href)}&lang=${versatileLang}`)
-	.then(res => {
-		if (!res.ok) {
-			if (_DEV_) {
-				console.warn(`[HTTP${res.status}] Failed to fetch url preview`);
-			}
-			return null;
-		}
-
-		return res.json();
-	})
-	.catch(err => {
-		if (_DEV_) {
-			console.warn('Failed to fetch url preview', err);
-		}
-		return null;
-	})
+// 旗鯖fork: 読めない URL は取りに行かない。サーバーが同時に受け付けるのは 1 人 2 件までなので、画面全体で順番に頼む
+const request = requestUrl == null ? null : fetchUrlPreview(requestUrl.href);
+request?.result
 	.then((info: SummalyResult | null) => {
 		if (!info || info.url == null) {
 			fetching.value = false;
@@ -279,6 +266,7 @@ async function openBskyEmbed() {
 }
 
 function openPlayer(): void {
+	if (requestUrl == null) return;
 	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkYouTubePlayer.vue')), {
 		url: requestUrl.href,
 	}, {
@@ -307,6 +295,7 @@ window.addEventListener('message', adjustSocialsEmbedHeight);
 
 onUnmounted(() => {
 	window.removeEventListener('message', adjustSocialsEmbedHeight);
+	request?.cancel(); // 旗鯖fork: 表示が消えたら、順番待ちの分は取りに行かない
 });
 </script>
 
