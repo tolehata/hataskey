@@ -47,7 +47,7 @@ describe('HataskCommunityGarden', () => {
 		const { container } = mount(flowers);
 		expect([...container.querySelectorAll('[data-flower-id]')].map(el => el.getAttribute('data-flower-id'))).toEqual(flowers.map(item => item.id));
 		const images = [...container.querySelectorAll('image')];
-		expect(images.map(el => el.getAttribute('href'))).toEqual(flowers.map(item => getHataskFlowerImageSource(item)));
+		expect(images.map(el => el.getAttribute('href'))).toEqual(flowers.map(item => getHataskFlowerImageSource(item, 'small')));
 		for (const image of images) {
 			expect(image.namespaceURI).toBe('http://www.w3.org/2000/svg');
 			expect(image.getAttribute('width')).toBe('108');
@@ -70,7 +70,7 @@ describe('HataskCommunityGarden', () => {
 		await nextTick();
 		expect(container.querySelector('[data-flower-id="a"] image')).toBeNull();
 		expect(container.querySelector('[data-flower-id="a"] [data-flower-image-unavailable]')).not.toBeNull();
-		expect(container.querySelector('[data-flower-id="b"] image')?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
+		expect(container.querySelector('[data-flower-id="b"] image')?.getAttribute('href')).toBe('/client-assets/hatask/flowers/s/sp2.webp');
 	});
 
 	test('species changes reset failure and emoji-style changes do not change the flower', async () => {
@@ -80,11 +80,11 @@ describe('HataskCommunityGarden', () => {
 		old?.dispatchEvent(new Event('error')); await nextTick();
 		expect(image()).toBeNull();
 		values.value = [flower('a', '🌷')]; await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
+		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/s/sp2.webp');
 		old?.dispatchEvent(new Event('error')); await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
+		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/s/sp2.webp');
 		prefer.r.emojiStyle.value = 'native'; await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
+		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/s/sp2.webp');
 	});
 
 	test('two gardens have disjoint paint references which resolve in their own instance', () => {

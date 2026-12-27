@@ -95,8 +95,8 @@ function goHatask(): void { router.pushByPath(hatagoesUrl('/hatask?tab=garden'))
 
 function onVisibilityChange(): void { if (!window.document.hidden) void loadFlowers(); }
 
-/** 花の画面などが読んだ状態も届くので、最後に届いてから 1 分たったときだけ自分で読む（同じ画面で毎分の取得を重ねない）。 */
-function scheduleRefresh(): void { if (refreshTimer != null) window.clearInterval(refreshTimer); refreshTimer = window.setInterval(() => void loadFlowers(), 60_000); }
+/** 花の画面などが読んだ状態も届くので、最後に届いてから 1 分たったときだけ自分で読む（同じ画面で毎分の取得を重ねない）。隠れている間は読まず、戻ったときに onVisibilityChange が読む。 */
+function scheduleRefresh(): void { if (refreshTimer != null) window.clearInterval(refreshTimer); refreshTimer = window.setInterval(() => { if (!window.document.hidden) void loadFlowers(); }, 60_000); }
 
 function onState(event: Event): void { const next = (event as CustomEvent<HataskFlowerState>).detail; if (next) { scheduleRefresh(); state.value = next; error.value = false; loading.value = false; } else void loadFlowers(); }
 

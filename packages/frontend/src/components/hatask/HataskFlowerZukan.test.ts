@@ -39,7 +39,7 @@ test('counts the entire catalog, including the final slot, and ignores duplicate
 			await nextTick();
 			const buttons = root.querySelectorAll('[role="tabpanel"] button');
 			expect(buttons).toHaveLength(50);
-			expect(buttons[49].querySelector('img')?.getAttribute('src')).toBe('/client-assets/hatask/flowers/' + season.slice(0, 2) + '50.webp');
+			expect(buttons[49].querySelector('img')?.getAttribute('src')).toBe('/client-assets/hatask/flowers/s/' + season.slice(0, 2) + '50.webp');
 		}
 	} finally {
 		app.unmount();

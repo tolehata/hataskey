@@ -106,7 +106,7 @@ const plants = computed(() => props.flowers.slice(0, 12).map((flower, index) => 
 	const headY = [-108, -99, -110, -118][column];
 	return {
 		flower,
-		imageSource: imageFailures.value.has(flower.id) ? null : getHataskFlowerImageSource(flower),
+		imageSource: imageFailures.value.has(flower.id) ? null : getHataskFlowerImageSource(flower, 'small'),
 		x: [326, 278, 228][row] + column * [116, 148, 180][row],
 		y: [289, 350, 410][row] + [0, 3, -2, 1][column],
 		scale: [.81, .95, 1.08][row],

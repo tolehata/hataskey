@@ -23,7 +23,7 @@ describe('HataGoes flower detail image', () => {
 	test('shows the original species image beside the public nickname of a migrated flower', () => {
 		const item = Object.freeze({ name: '記念の花', speciesId: 'legacy', speciesName: 'きらめくバラ', emoji: '🌹' });
 		const host = mount('flower', item);
-		expect(host.querySelector('h2 img')?.getAttribute('src')).toBe('/client-assets/hatask/flowers/legacy-rose.webp');
+		expect(host.querySelector('h2 img')?.getAttribute('src')).toBe('/client-assets/hatask/flowers/s/legacy-rose.webp');
 		expect(host.querySelector('h2')?.textContent).toContain(item.name);
 		expect(item.speciesId).toBe('legacy');
 	});

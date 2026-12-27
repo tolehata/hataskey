@@ -55,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					aria-haspopup="dialog"
 					@click="selectFlower(flower, $event)"
 				>
-					<span :class="$style.art"><HataskFlowerImage :flower="flower" :class="$style.emoji"/><span v-if="flower.rare" :class="$style.rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ labels.rare }}</span></span>
+					<span :class="$style.art"><HataskFlowerImage loading="lazy" :flower="flower" :class="$style.emoji"/><span v-if="flower.rare" :class="$style.rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ labels.rare }}</span></span>
 					<span :class="$style.name" :title="flower.name">{{ flower.name }}</span>
 					<span v-if="flower.variety" :class="$style.variety">{{ flower.variety }}</span>
 					<span v-if="flower.hanakotoba" :class="$style.meaning">{{ flower.hanakotoba }}</span>

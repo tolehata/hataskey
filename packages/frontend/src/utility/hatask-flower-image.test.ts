@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, test, vi } from 'vitest';
 import { getHataskFlowerImageId, getHataskFlowerImageSource, HATASK_FLOWER_IMAGE_NAMES } from './hatask-flower-image.js';
@@ -50,7 +50,7 @@ describe('Hatask generated flower image identity', () => {
 	test('ships every referenced image with its recorded hash and MIT license', () => {
 		const root = `${process.cwd()}/assets/hatask/flowers`;
 		const manifest = JSON.parse(readFileSync(`${root}/manifest.json`, 'utf8')) as {
-			license: string; images: { id: string; file: string; sha256: string; bytes: number }[];
+			license: string; images: { id: string; file: string; sha256: string; bytes: number; small: { file: string; sha256: string; width: number; height: number; bytes: number } }[];
 		};
 		expect(manifest.license).toBe('MIT');
 		expect(readFileSync(`${root}/LICENSE.txt`, 'utf8')).toContain('MIT License');
@@ -64,7 +64,15 @@ describe('Hatask generated flower image identity', () => {
 			expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
 			expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
 			expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+			expect(getHataskFlowerImageSource({ speciesId: item.id }, 'small')).toBe(`/client-assets/hatask/flowers/${item.small.file}`);
+			const small = readFileSync(`${root}/${item.small.file}`);
+			expect(small.length).toBe(item.small.bytes);
+			expect(small.toString('ascii', 8, 12)).toBe('WEBP');
+			expect(createHash('sha256').update(small).digest('hex')).toBe(item.small.sha256);
+			expect([item.small.width, item.small.height]).toEqual([256, 256]);
 		}
+		// 花を足したときに、小さい版の作り忘れ・消し忘れに気づけるようにする
+		expect(readdirSync(`${root}/s`).sort()).toEqual(manifest.images.map(item => item.file).sort());
 	});
 	test('keeps species identity through nicknames and never maps an unsupported explicit identity by display name', () => {
 		expect(getHataskFlowerImageSource({ speciesId: 'sp2', name: '思い出の花' })).toBe('/client-assets/hatask/flowers/sp2.webp');

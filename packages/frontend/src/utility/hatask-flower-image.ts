@@ -168,7 +168,8 @@ export function getHataskFlowerImageId(flower: HataskFlowerImageIdentity | null 
 	return legacy && flower.name?.endsWith(legacy.name) ? idByName.get(legacy.name) ?? null : null;
 }
 
-export function getHataskFlowerImageSource(flower: HataskFlowerImageIdentity | null | undefined): string | null {
+/** small は一辺 256px。80px ほどまでの絵に使い、それより大きく見せる所は full（768px）にする */
+export function getHataskFlowerImageSource(flower: HataskFlowerImageIdentity | null | undefined, size: 'full' | 'small' = 'full'): string | null {
 	const id = getHataskFlowerImageId(flower);
-	return id ? `/client-assets/hatask/flowers/${id}.webp` : null;
+	return id ? `/client-assets/hatask/flowers/${size === 'small' ? 's/' : ''}${id}.webp` : null;
 }

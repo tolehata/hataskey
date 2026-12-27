@@ -5,6 +5,8 @@ generation, without third-party reference artwork. They replace the Twemoji
 representations of Hatask flower species. They are distributed with Hataskey
 under the MIT License (see LICENSE.txt in this directory). This applies to all
 WebP images in this directory, including the previously generated images.
+The s/ directory holds 256px versions made from the WebP images above it,
+under the same license; they are used where a flower is shown small.
 The surrounding application source remains under its existing license.
 
 manifest.json records the original output file names and SHA-256 hashes,

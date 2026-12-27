@@ -74,3 +74,22 @@ test('花の画面が読んだ状態が届いている間は自分では読ま�
 		vi.useRealTimers();
 	}
 });
+
+test('タブが隠れている間は読まず、戻ったらすぐ 1 回読む', async () => {
+	vi.useFakeTimers();
+	const hidden = vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(true);
+	getState.mockReset().mockRejectedValue(new Error('offline'));
+	const app = createApp({ render: () => h(WidgetHataskFlowers, { widget: { id: 'w', data: {} } }) });
+	app.mount(window.document.createElement('div'));
+	try {
+		await vi.advanceTimersByTimeAsync(600_000);
+		expect(getState).toHaveBeenCalledTimes(1);
+		hidden.mockReturnValue(false);
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		expect(getState).toHaveBeenCalledTimes(2);
+	} finally {
+		app.unmount();
+		hidden.mockRestore();
+		vi.useRealTimers();
+	}
+});

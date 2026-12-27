@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<img v-if="source && !failed" :key="source" :class="$style.root" :src="source" alt="" aria-hidden="true" decoding="async" draggable="false" @error="onImageError">
+<img v-if="source && !failed" :key="source" :class="$style.root" :loading="loading" :src="source" alt="" aria-hidden="true" decoding="async" draggable="false" @error="onImageError">
 <i v-else class="ti ti-photo-off" :class="$style.root" aria-hidden="true"></i>
 </template>
 
@@ -9,8 +9,8 @@ import { computed, ref, watch } from 'vue';
 import type { HataskFlowerImageIdentity } from '@/utility/hatask-flower-image.js';
 import { getHataskFlowerImageSource } from '@/utility/hatask-flower-image.js';
 
-const props = defineProps<{ flower?: HataskFlowerImageIdentity | null }>();
-const source = computed(() => getHataskFlowerImageSource(props.flower));
+const props = defineProps<{ flower?: HataskFlowerImageIdentity | null; size?: 'full' | 'small'; loading?: 'eager' | 'lazy' }>();
+const source = computed(() => getHataskFlowerImageSource(props.flower, props.size ?? 'small'));
 const failed = ref(false);
 watch(source, () => { failed.value = false; });
 
