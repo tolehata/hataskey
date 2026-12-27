@@ -371,6 +371,8 @@ import { hataLookOverrideKey, hataLookSeason, hataLookVars, hataLookView, isLigh
 import { hataSeasonVars } from '@/utility/hata-season-art.js';
 // 旗鯖fork(2026-12-13 利用者の指摘「ただ色を変えただけで全然季節感がありません」): 季節テーマ（クリスマス・お正月）のあしらい。根の data-season の下だけに効く
 import '@/components/hataseason/hata-season-look.scss';
+// Hatask を開く前（Hatady・HataFeed だけを開いたとき）でも、お正月の明朝（Shippori Mincho B1）が読めるように
+import '@/components/hatask/hatask-fonts.scss';
 import { HATA_SHELL_EXIT_MS, HATA_SHELL_WELCOME_MS, hataShellAppsRank, hataShellMode, hataShellWelcome } from '@/utility/hata-shell.js';
 import { welcomeBackState } from '@/utility/welcome-back-display.js';
 import type { HataShellAppsKind, HataShellCaseMode } from '@/utility/hata-shell.js';

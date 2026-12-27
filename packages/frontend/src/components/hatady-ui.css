@@ -1,26 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Hatady-only tokens and controls, shared by its page and modal surfaces. */
-@font-face {
-	font-family: 'Hatady Body';
-	font-style: normal;
-	font-weight: 400;
-	font-display: swap;
-	src: url('/client-assets/fonts/zkgn-jp-400.woff2') format('woff2');
-}
-@font-face {
-	font-family: 'Hatady Heading';
-	font-style: normal;
-	font-weight: 700;
-	font-display: swap;
-	src: url('/client-assets/fonts/zkgn-jp-700.woff2') format('woff2');
-}
-@font-face {
-	font-family: 'Hatady Brand';
-	font-style: normal;
-	font-weight: 400;
-	font-display: swap;
-	src: url('/client-assets/Righteous-Regular.woff2') format('woff2');
-}
+/* 書体の宣言は hatady-fonts.scss。この CSS（と、これを @import する CSS）を読む部品は、script でいっしょに import する */
 .hatady-scope {
 	--hata-toast-fg: var(--hy-ink);
 	--hata-toast-muted: var(--hy-muted);

@@ -71,6 +71,7 @@ import HataFeedLookRoadmap from '@/components/hatafeed/HataFeedLookRoadmap.vue';
 import HataFeedLookBeta from '@/components/hatafeed/HataFeedLookBeta.vue';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { hataFeedNotify, hataFeedProjectId, hataFeedTab } from '@/utility/hatafeed-ui.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatafeed-ui.css';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';

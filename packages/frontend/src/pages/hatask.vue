@@ -927,6 +927,7 @@ import { completeHataskTodos, skipHataskTodos, undoSkippedHataskTodos } from '@/
 import type { HataskTodoSkipUndo } from '@/utility/hatask-todo-completion.js';
 import { hatakMascotActive } from '@/utility/mascot-store.js';
 import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
+import '@/components/hatask/hatask-fonts.scss';
 const pageCopy = i18n.ts._hata._hatask._page;
 const pageCopyX = i18n.tsx._hata._hatask._page;
 
@@ -5539,10 +5540,6 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 .htk-spot-tip-bottom .htk-spot-tip-arrow{top:-8px;left:50%;margin-left:-7px;border-right:none;border-bottom:none}
 .htk-spot-tip-top .htk-spot-tip-arrow{bottom:-8px;left:50%;margin-left:-7px;border-left:none;border-top:none}
 .htk-root[data-theme]:not([data-theme="akatsuki"]) .htk-primary, .htk-modal-ov[data-theme]:not([data-theme="akatsuki"]) .htk-primary{color:var(--htk-on-ink)}
-</style>
-
-<style lang="scss">
-@use "../components/hatask/hatask-fonts.scss";
 </style>
 
 <!-- グローバルスタイル: Hatask起動時にMisskeyの標準ナビバーを非表示にする -->

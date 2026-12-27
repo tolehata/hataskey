@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+@use '../../jp-font-faces.scss' as jp;
+
 /*
  * 旗鯖fork(2026-12-02): ハタキュテーマの、色より先の見た目（HataKyuLayer.vue が読み込む）。
  * シェル（pages/hatagoes.vue）の根に data-kyu="rakugaki|yofukashi" が付いている間だけ効く。色と地は hata-look.ts のトークン。
@@ -22,21 +24,10 @@
  */
 
 /* 同梱の Zen Maru Gothic。見出しの日本語だけ丸ゴシックにする（英字は元の書体のまま） */
-@font-face {
-	font-family: 'HataKyu Maru';
-	font-weight: 700;
-	font-display: swap;
-	src: url('/client-assets/fonts/zmg-jp-700.woff2') format('woff2');
-	unicode-range: U+3000-30FF, U+3400-9FFF, U+FF00-FFEF;
-}
-
-@font-face {
-	font-family: 'HataKyu Maru';
-	font-weight: 900;
-	font-display: swap;
-	src: url('/client-assets/fonts/zmg-jp-900.woff2') format('woff2');
-	unicode-range: U+3000-30FF, U+3400-9FFF, U+FF00-FFEF;
-}
+@include jp.japanese-faces(
+	('HataKyu Maru', 700, 'zmg', 700),
+	('HataKyu Maru', 900, 'zmg', 900)
+);
 
 /* ---------- ハタキュ系統だけが持つ色。マーカーは線と図形だけ（文字には使わない。白地で 3.6:1） ---------- */
 [data-kyu='rakugaki'] {

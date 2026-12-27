@@ -20,6 +20,7 @@ import { ref, useId } from 'vue';
 import MkModal from '@/components/MkModal.vue';
 import { i18n } from '@/i18n.js';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatafeed-ui.css';
 
 const { attrs: feedScope } = useHataFeedScope();

@@ -84,6 +84,7 @@ import { activityKind } from '@/utility/hatady-home.js';
 import { htsDateKey, htsHataskApps, htsHataskeyApps, htsHome, htsHomeLayout } from '@/utility/hatask-tutorial-samples.js';
 import { welcomeHataFeed, welcomeHatady } from './welcome-look-samples.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 const mockCopy = i18n.ts._hata._welcome._lookMock;
 
 const props = withDefaults(defineProps<{
@@ -243,8 +244,6 @@ defineExpose({ view, go });
 </script>
 
 <style lang="scss">
-@use "../../components/hatask/hatask-fonts.scss";
-
 /* 4列のホーム（本物の5列から、通信する5列目を外した）。本物の .main[data-cols='5'] の5等分を4等分にする */
 [data-welcome-look-mock] [data-hatask-home-main][data-cols='5'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 </style>

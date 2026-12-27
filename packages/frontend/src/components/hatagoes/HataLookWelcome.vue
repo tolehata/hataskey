@@ -40,6 +40,7 @@ import { prefer } from '@/preferences.js';
 import { focusTrap } from '@/utility/focus-trap.js';
 import { HATA_LOOK_THEMES, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 
 const copy = i18n.ts._hata._hatask._lookWelcome;
 
@@ -115,10 +116,6 @@ onBeforeUnmount(() => {
 	if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
 });
 </script>
-
-<style lang="scss">
-@use "../hatask/hatask-fonts.scss";
-</style>
 
 <style lang="scss" module>
 .root {

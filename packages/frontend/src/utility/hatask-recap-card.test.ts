@@ -239,6 +239,20 @@ describe('renderHataskRecapCard', () => {
 		expect(HATASK_RECAP_CARD_SIZE).toEqual({ width: 1080, height: 1350 });
 	});
 
+	test('書体は、描く字をすべて渡して読む（範囲ごとに分かれているため）', async () => {
+		setup(true);
+		const drawn: string[] = [];
+		const model = hataskRecapCardModel(input());
+		drawHataskRecapCard(fakeContext([], 20, { fillText: (text: string) => { drawn.push(text); } }), model, palette, { avatar: null, art: null });
+		await renderHataskRecapCard(model, palette, { avatarUrl: null, artUrl: 'art.png' });
+		const loads = vi.mocked((window.document as any).fonts.load).mock.calls as [string, string][];
+		expect(drawn.length).toBeGreaterThan(8);
+		expect(loads).toHaveLength(4);
+		for (const [, glyphs] of loads) {
+			for (const char of drawn.filter(text => text !== String(model.year)).join('')) expect(glyphs).toContain(char);
+		}
+	});
+
 	test('アバターで canvas が汚れて toBlob が投げても、アバター抜きで画像ができる', async () => {
 		const canvases = setup(true);
 		const blob = await renderHataskRecapCard(hataskRecapCardModel(input()), palette, { avatarUrl: 'https://other.example/avatar.png', artUrl: 'art.png' });

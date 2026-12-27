@@ -79,6 +79,7 @@ import { i18n } from '@/i18n.js';
 import MkModal from '@/components/MkModal.vue';
 import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import { registerHatadySurface } from '@/utility/hatady-ui.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatady-ui.css';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 

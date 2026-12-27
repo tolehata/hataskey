@@ -155,6 +155,7 @@ import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { normalizeConcrntServerInfo } from '@/utility/concrnt/server-info.js';
 import { checkConcrntDomain, clearConcrntCache, concrntState, initializeConcrnt, linkConcrnt, recheckConcrnt, unlinkConcrnt, updateConcrntSettings } from '@/utility/concrnt/runtime.js';
 import { requestConcrntConsent } from '@/utility/concrnt/consent.js';
+import '@/components/hatady-fonts.scss';
 import './concrnt-ui.css';
 const settingsCopy = i18n.ts._hata._concrnt._settings;
 const settingsCopyX = i18n.tsx._hata._concrnt._settings;

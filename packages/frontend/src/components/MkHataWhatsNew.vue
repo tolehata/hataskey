@@ -58,6 +58,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+import '@/components/hatask/hatask-fonts.scss';
 const whatsNewUiCopy = i18n.ts._hata._whatsNew._dialog;
 
 // Only explicit requests for the previous release use the film.
@@ -206,6 +207,3 @@ onMounted(() => {
 onBeforeUnmount(() => { if (!legacy) return; disposed = true; stop(); media.removeEventListener('change', syncMotion); window.document.removeEventListener('visibilitychange', visibility); });
 </script>
 <style module src="./hata-whats-new/release.module.css"></style>
-<style lang="scss">
-@use "./hatask/hatask-fonts.scss";
-</style>

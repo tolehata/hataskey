@@ -61,6 +61,7 @@ import type { HataskRecapResult, HataskRecapStatus } from '@/utility/hatask-reca
 import { createHataskRecap, hataskRecapCreating, hataskRecapErrorKind, hataskRecapStatus } from '@/utility/hatask-recap-status.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 
 // Hatask Recap のはじめの窓（お知らせの窓の HataNoticeFrame の中に組む）。見た目と字はモックの start・making のまま。
 // 形は 3 つ：作る（作ったことが無いか、mode が make）・作った後・作る間。作り直すは「作る」の形に移るだけで、すぐには作らない。
@@ -497,6 +498,3 @@ onBeforeUnmount(() => {
 }
 </style>
 
-<style lang="scss">
-@use "../hatask-fonts.scss";
-</style>

@@ -64,6 +64,7 @@ import { useRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatafeed-ui.css';
 const hdDispCopy = i18n.ts._hata._hatady._displaySettings;
 

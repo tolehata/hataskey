@@ -48,6 +48,11 @@ definePage(() => ({
 }));
 </script>
 
+<style lang="scss">
+@use '../jp-font-faces.scss' as jp;
+@include jp.faces((HataSpongeBanner, 900, 'zmg', 900));
+</style>
+
 <style module>
 .link:focus-within {
 	outline: 2px solid var(--MI_THEME-focus);
@@ -55,13 +60,6 @@ definePage(() => ({
 }
 
 /* 旗鯖fork: ゲーム一覧では工房の描画処理を読み込まず、カラム幅に合わせて撮影した構図を選ぶ。 */
-@font-face {
-	font-family: HataSpongeBanner;
-	font-display: swap;
-	font-weight: 900;
-	src: url('/client-assets/fonts/zmg-jp-900.woff2') format('woff2');
-}
-
 .studio {
 	container-type: inline-size;
 }

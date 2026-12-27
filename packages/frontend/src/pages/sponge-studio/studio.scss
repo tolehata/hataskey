@@ -3,19 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-@font-face {
-	font-family: HataSponge;
-	font-display: swap;
-	font-weight: 100 550;
-	src: url('/client-assets/fonts/zkgn-jp-500.woff2') format('woff2');
-}
+@use '../../jp-font-faces.scss' as jp;
 
-@font-face {
-	font-family: HataSponge;
-	font-display: swap;
-	font-weight: 600 1000;
-	src: url('/client-assets/fonts/zmg-jp-900.woff2') format('woff2');
-}
+@include jp.faces(
+	(HataSponge, 100 550, 'zkgn', 500),
+	(HataSponge, 600 1000, 'zmg', 900)
+);
 
 @keyframes hataSpongeAppear {
 	from { opacity: 0; translate: 0 -5px; }

@@ -153,8 +153,8 @@ describe('season look sheet', () => {
 		for (const rule of sheet.rules) {
 			for (const part of splitSelector(rule.selector)) expect(scoped(part), part).toBe(true);
 		}
-		// Hatask を開く前でも明朝が読めるように、字の面を読み込む
-		expect(sheet.uses.some(use => use.includes('hatask-fonts'))).toBe(true);
+		// Hatask を開く前でも明朝が読めるように、シェルが字の面を読み込む
+		expect(read('pages/hatagoes.vue')).toContain("import '@/components/hatask/hatask-fonts.scss';");
 	});
 
 	test('no glow', () => {

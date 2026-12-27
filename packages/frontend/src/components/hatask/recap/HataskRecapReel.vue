@@ -56,6 +56,7 @@ import { computed, markRaw, nextTick, onMounted, onUnmounted, ref, shallowRef } 
 import HataskRecapGuide from './HataskRecapGuide.vue';
 import { HATASK_RECAP_SCENE_COMPONENTS, HATASK_RECAP_SCENE_TONES } from './scenes/index.js';
 import type { HataskRecapSceneContext } from './scenes/index.js';
+import '../hatask-fonts.scss';
 import './hatask-recap.scss';
 import { claimZIndex } from '@/os.js';
 import { focusTrap } from '@/utility/focus-trap.js';

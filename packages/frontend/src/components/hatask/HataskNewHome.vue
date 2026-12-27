@@ -699,6 +699,7 @@ import { configureHatagoesFocusTimer, createHatagoesFocusTimer, normalizeHatagoe
 import { HTN_HATASK_APPS, HTN_HOUR_PX, htnFolderChips, htnMeals, htnMonthGrid, htnMoodWeek, htnNextEvent, htnPlan, htnQuakeBand, htnTodayHeader, htnTodayMood, htnTodayProgress, htnTodoList, htnTodoSections, htnWeekStats, htnWeekStrip, loadHtnRecipe } from '@/utility/hatask-new-home.js';
 import { currentExpression, expressionDisplayUrl, loadMascot } from '@/utility/mascot-store.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 const homeCopy = i18n.ts._hata._hatask._newHome;
 const homeCopyX = i18n.tsx._hata._hatask._newHome;
 
@@ -1346,10 +1347,6 @@ onBeforeUnmount(() => {
 	windowResize?.disconnect();
 });
 </script>
-
-<style lang="scss">
-@use "./hatask-fonts.scss";
-</style>
 
 <style lang="scss" module>
 // 寸法・色・動きはキャンバス（HataskPC / HataskHome と hg-motion.css）に合わせる。色は --hl-*（utility/hata-look.ts）だけを使う。

@@ -32,6 +32,7 @@ import SigninConnection from '@/components/external-account/SigninConnection.vue
 import ConcrntSettings from '@/components/concrnt/ConcrntSettings.vue';
 import { resolveConnectionService, resolveConnectionTab } from '@/components/external-account/connection-tabs.js';
 import type { ConnectionService, ConnectionTab } from '@/components/external-account/connection-tabs.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/concrnt/concrnt-ui.css';
 import { instance } from '@/instance.js';
 import { definePage } from '@/page.js';

@@ -12,6 +12,7 @@
 import { ref, useId, useTemplateRef } from 'vue';
 import MkModal from '@/components/MkModal.vue';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatafeed-ui.css';
 import { i18n } from '@/i18n.js';
 const draftCopy = i18n.ts._hata._hatafeed._draftPrompt;

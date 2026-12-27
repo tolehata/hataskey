@@ -131,6 +131,7 @@ import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { htsActions, htsCalendarDays, htsCalendarLabels, htsCalendarTitle, htsDateKey, htsHataskApps, htsHataskeyApps, htsHome, htsHomeLayout, htsMoodEntries, htsNow, htsTodoFilters, htsTodoItems, htsTodoLabels, htsWeekdays } from '@/utility/hatask-tutorial-samples.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 const exampleCopy = i18n.ts._hata._hatask._tutorialExample;
 const exampleCopyX = i18n.tsx._hata._hatask._tutorialExample;
 
@@ -228,9 +229,6 @@ onMounted(() => reducedMotionQuery.addEventListener('change', updateMotion));
 onUnmounted(() => reducedMotionQuery.removeEventListener('change', updateMotion));
 </script>
 
-<style lang="scss">
-@use "./hatask/hatask-fonts.scss";
-</style>
 <style lang="scss" src="./hatask/hatask-themes.scss"></style>
 
 <style lang="scss" module>

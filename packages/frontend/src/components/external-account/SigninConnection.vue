@@ -129,6 +129,7 @@ import { dateTimeFormat as baseDateTimeFormat } from '@/utility/intl-const.js';
 import { ensureSignin } from '@/i.js';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/concrnt/concrnt-ui.css';
 
 // 旗鯖fork: 外部アカウント連携の「ログイン」のタブ。コンカレントでのログインに使うアカウントの連携・変更・解除と、ほかのログイン方法の状態。

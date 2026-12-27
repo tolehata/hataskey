@@ -78,6 +78,7 @@ import {
 	loadHataNoticeCounts, loadHataNotices, markHataNoticeRead, markHataNoticesRead,
 } from '@/utility/hata-notifications.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 const noticeCopy = i18n.ts._hata._hatask._notifications;
 
 const props = withDefaults(defineProps<{
@@ -258,10 +259,6 @@ onUnmounted(() => {
 
 defineExpose({ refresh: refreshAll });
 </script>
-
-<style lang="scss">
-@use "../hatask/hatask-fonts.scss";
-</style>
 
 <style lang="scss" module>
 // 寸法・色はキャンバス「通知（PC）」「通知（スマホ）」。色は --hl-* だけを使う。

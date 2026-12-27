@@ -82,6 +82,7 @@ import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import MkWindow from '@/components/MkWindow.vue';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatafeed-ui.css';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';

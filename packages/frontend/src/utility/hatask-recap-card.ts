@@ -284,11 +284,14 @@ export async function renderHataskRecapCard(
 	sources: { avatarUrl: string | null; artUrl: string },
 ): Promise<Blob> {
 	const head = `"${model.headFont}"`;
+	// 書体は字の範囲ごとに分かれている。描く字を渡さないと、その字の塊を読まない（…は長い名前を縮めたとき）
+	const glyphs = [model.serverName, model.userName, model.acct, model.titleLabel, model.titleName, model.host, model.hashtag, model.fontsNote,
+		...model.cells.flatMap(cell => [cell.label, cell.value, cell.unit]), '… Recap'].join('');
 	await Promise.all([
-		window.document.fonts.load('400 80px Righteous'),
-		window.document.fonts.load(`700 40px ${head}`),
-		window.document.fonts.load('700 40px "Zen Kaku Gothic New"'),
-		window.document.fonts.load('500 30px "Zen Kaku Gothic New"'),
+		window.document.fonts.load('400 80px Righteous', glyphs),
+		window.document.fonts.load(`700 40px ${head}`, glyphs),
+		window.document.fonts.load('700 40px "Zen Kaku Gothic New"', glyphs),
+		window.document.fonts.load('500 30px "Zen Kaku Gothic New"', glyphs),
 	]);
 	const [avatar, art] = await Promise.all([loadImage(sources.avatarUrl, true), loadImage(sources.artUrl, false)]);
 	try {

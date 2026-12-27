@@ -3,6 +3,7 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { createHatagoesCompositionClock, HATAGOES_MERGE_CUES, HATAGOES_MERGE_DURATION, HATAGOES_MERGE_STILL_TIME } from '@/utility/hatagoes-composition.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 const mergeCopy = i18n.ts._hata._hatask._mergeMotion;
 
 const props = withDefaults(defineProps<{ active?: boolean; loop?: boolean }>(), { active: true, loop: true });
@@ -143,10 +144,8 @@ onBeforeUnmount(() => { observer?.disconnect(); window.document.removeEventListe
 
 <style scoped>
 @font-face { font-family: 'HgmRighteous'; src: url('/client-assets/Righteous-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'HgmZenKaku'; src: url('/client-assets/fonts/zkgn-jp-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'HgmZenMaru'; src: url('/client-assets/fonts/zmg-jp-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 .hatagoes-merge-motion { width: 100%; aspect-ratio: 16 / 9; position: relative; overflow: hidden; background: #fff7f2; }
-.stage { width: 1920px; height: 1080px; position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; background: #fff7f2; font-family: 'Zen Kaku Gothic New', 'HgmZenKaku', sans-serif; }
+.stage { width: 1920px; height: 1080px; position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; background: #fff7f2; font-family: 'Zen Kaku Gothic New', sans-serif; }
 .camera { position: absolute; inset: 0; transform-origin: 960px 480px; }
 .pink-tile, .pole, .ring, .mark, .label, .tile { position: absolute; }
 .pink-tile { background: #e0567a; }
@@ -158,7 +157,7 @@ onBeforeUnmount(() => { observer?.disconnect(); window.document.removeEventListe
 .app-sub { font-size: 28px; font-weight: 700; color: #6a5566; }
 .wordmark { position: absolute; left: 0; right: 0; top: 580px; display: flex; justify-content: center; font: 400 150px/1 'HgmRighteous', Righteous, sans-serif; color: #2b1f2c; letter-spacing: -.01em; }
 .wordmark span { display: inline-block; }
-.line { position: absolute; left: 0; right: 0; top: 770px; text-align: center; font: 700 48px/1.3 'HgmZenMaru', 'Zen Maru Gothic', sans-serif; color: #2b1f2c; }
+.line { position: absolute; left: 0; right: 0; top: 770px; text-align: center; font: 700 48px/1.3 'Zen Maru Gothic', sans-serif; color: #2b1f2c; }
 .footer { position: absolute; left: 0; right: 0; top: 862px; display: flex; justify-content: center; gap: 44px; }
 .footer span { display: inline-flex; align-items: center; gap: 12px; font: 400 30px 'HgmRighteous', Righteous, sans-serif; color: #6a5566; }
 .footer i { width: 18px; height: 18px; border-radius: 4px; }

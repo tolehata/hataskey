@@ -106,6 +106,7 @@ import { getHataWhatsNewDisplayVersion, HATA_WHATS_NEW } from '@/utility/hata-wh
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
+import '@/components/hatask/hatask-fonts.scss';
 
 const emit = defineEmits<{ closed: [] }>();
 const version = getHataWhatsNewDisplayVersion(HATA_WHATS_NEW.version);
@@ -255,7 +256,4 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<style lang="scss">
-@use "../hatask/hatask-fonts.scss";
-</style>
 <style module src="./bambu.module.css"></style>

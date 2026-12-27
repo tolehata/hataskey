@@ -26,9 +26,6 @@
  * 動きは [data-motion='true'] の下だけで、端末の「動きを減らす」でも止める。枠は outline で描くので、キーボードで選んだときの輪（:focus-visible）は消さない。
  */
 
-// Hatask を開く前（Hatady・HataFeed だけを開いたとき）でも、お正月の明朝（Shippori Mincho B1）が読めるように
-@use '../hatask/hatask-fonts.scss';
-
 /* ---------- 見出し：前に柊の小枝（クリスマス）・梅の花（お正月） ---------- */
 [data-season] :is([data-season-heading]:not([data-season-heading='plain']), [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3)::before {
 	content: '';

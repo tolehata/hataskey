@@ -223,6 +223,7 @@ import { publicAssetUrl } from '@/utility/welcome-public-notes.js';
 import { sanitizeServerDescription } from '@/utility/sanitize-server-description.js';
 import { registrationDocument } from '@/utility/registration-consent.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
+import './welcome-peek-fonts.scss';
 const peekCopy = i18n.ts._hata._welcome._peek;
 
 // 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ

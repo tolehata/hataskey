@@ -1,10 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-@font-face { font-family: HkBody; font-weight: 400; font-display: swap; src: url('/client-assets/fonts/zkgn-latin-400.woff2') format('woff2'); unicode-range: U+0000-00FF; }
-@font-face { font-family: HkBody; font-weight: 400; font-display: swap; src: url('/client-assets/fonts/zkgn-jp-400.woff2') format('woff2'); }
-@font-face { font-family: HkBody; font-weight: 700; font-display: swap; src: url('/client-assets/fonts/zkgn-latin-700.woff2') format('woff2'); unicode-range: U+0000-00FF; }
-@font-face { font-family: HkBody; font-weight: 700; font-display: swap; src: url('/client-assets/fonts/zkgn-jp-700.woff2') format('woff2'); }
-@font-face { font-family: HkHead; font-weight: 700; font-display: swap; src: url('/client-assets/fonts/zkgn-jp-700.woff2') format('woff2'); }
-@font-face { font-family: HkBrand; font-weight: 400; font-display: swap; src: url('/client-assets/Righteous-Regular.woff2') format('woff2'); }
+/* 書体の宣言は welcome-peek-fonts.scss */
 .welcome-peek {
 	--peek-credit-bottom: max(20px, env(safe-area-inset-bottom));
 	--peek-credit-height: 35px;

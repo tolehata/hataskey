@@ -55,6 +55,8 @@ import { captureHatadyPageSlide } from '@/utility/hatady-page-slide.js';
 import { hatadyTimelineDirection, hatadyTimelineFilterKey, hatadyTimelineInRange, hatadyTimelinePeriodLabel, hatadyTimelinePeriodRange, updateHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
 import type { HatadyTimelineFilter, HatadyTimelinePeriod } from '@/utility/hatady-timeline-filter.js';
 import '@/components/hatady-ui.css';
+// この部品は UI の起動の CSS に入るので、書体の宣言は待たずに後から読む
+void import('@/components/hatady-fonts.scss').catch(() => {});
 const tlListCopy = i18n.ts._hata._hatady._timelineList;
 
 const props = withDefaults(defineProps<{

@@ -109,6 +109,7 @@ import { getExternalFavoriteEmojis, setExternalFavoriteEmojis, removeExternalFav
 import { completeMiAuth, HATASABA_HOST, MIAUTH_CALLBACK_DEFAULT, startMiAuth } from '@/utility/external-miauth.js';
 import type { ExternalCustomEmoji } from '@/utility/external-api.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/concrnt/concrnt-ui.css';
 
 // 旗鯖fork: Misskey との連携の設定を 1 枚のカードにした。処理は外部アカウント連携のページにあったものをそのまま移している。

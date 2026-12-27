@@ -1,0 +1,20 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// Hatady・HataFeed・外部のアカウントの画面で使う書体（hatady-ui.css の --hy-* と .hatady-scope が使う）
+@use '../jp-font-faces.scss' as jp;
+
+@include jp.faces(
+	('Hatady Body', 400, 'zkgn', 400),
+	('Hatady Heading', 700, 'zkgn', 700)
+);
+
+@font-face {
+	font-family: 'Hatady Brand';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/client-assets/Righteous-Regular.woff2') format('woff2');
+}

@@ -257,6 +257,7 @@ import { currentExpression, expressionDisplayUrl, loadMascot } from '@/utility/m
 import { hataHk3Style } from '@/utility/hata-hk3-bridge.js';
 import { useHataPullRefresh } from '@/utility/hata-pull-refresh.js';
 import { i18n } from '@/i18n.js';
+import '@/components/hatask/hatask-fonts.scss';
 const goesHomeCopy = i18n.ts._hata._hatask._goesHome;
 const goesHomeCopyX = i18n.tsx._hata._hatask._goesHome;
 
@@ -476,10 +477,6 @@ watch(() => props.active, active => { if (!active) composeOpen.value = false; })
 
 defineExpose({ markWatered: data.markWatered, refresh: data.refresh, openCompose, composeSheetOpen, composeDirty, closeCompose, composeRing });
 </script>
-
-<style lang="scss">
-@use "../hatask/hatask-fonts.scss";
-</style>
 
 <style lang="scss" module>
 // 寸法・色・動きはキャンバス（Main / Mobile と hg-motion.css）に合わせる。色は --hl-*（utility/hata-look.ts）だけを使う。

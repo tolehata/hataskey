@@ -219,6 +219,7 @@ import { useHatadyActivityActions } from '@/utility/hatady-activity-actions.js';
 import { openHatadyRecord } from '@/utility/hatady-record-launcher.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import { HATADY_ACTIVITY_CHOICES, hatadyDialogSurfaces } from '@/utility/hatady-ui.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatady-ui.css';
 const hPageCopy = i18n.ts._hata._hatady._lookPage;
 

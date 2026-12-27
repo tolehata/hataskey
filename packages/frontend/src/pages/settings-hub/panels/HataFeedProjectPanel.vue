@@ -16,6 +16,7 @@ HataFeed のプロジェクトの操作（書き出し・編集・追加・停�
 
 <script lang="ts" setup>
 import HataFeedProjectSettings from '@/components/HataFeedProjectSettings.vue';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatady-ui.css';
 import '@/components/hatafeed-ui.css';
 </script>

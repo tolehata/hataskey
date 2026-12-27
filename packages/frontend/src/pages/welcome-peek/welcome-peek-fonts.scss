@@ -1,0 +1,20 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// サーバーの紹介（WelcomePeek.vue）で使う書体
+@use '../../jp-font-faces.scss' as jp;
+
+@include jp.faces(
+	('HkBody', 400, 'zkgn', 400),
+	('HkBody', 700, 'zkgn', 700),
+	('HkHead', 700, 'zkgn', 700)
+);
+
+@font-face {
+	font-family: HkBrand;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/client-assets/Righteous-Regular.woff2') format('woff2');
+}

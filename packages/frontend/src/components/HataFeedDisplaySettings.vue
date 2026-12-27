@@ -41,6 +41,7 @@ import { i18n } from '@/i18n.js';
 import { canManageEmoji } from '@/utility/hatafeed-emoji-portal.js';
 import { showHataFeedTutorial } from '@/utility/hatafeed-tutorial-launcher.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
+import '@/components/hatady-fonts.scss';
 import '@/components/hatafeed-ui.css';
 const dispCopy = i18n.ts._hata._hatafeed._displaySettings;
 
