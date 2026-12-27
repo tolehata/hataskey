@@ -468,6 +468,7 @@ import { HATA_FONT_PRESETS, DEFAULT_HATA_FONT_ID, SYSTEM_HATA_FONT_STACK, applyH
 import { isDirectUploadCustomFontFile, isSupportedCustomFontFile } from '@/utility/hata-font-file.js';
 import { chooseDriveFile, uploadFile } from '@/utility/drive.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js';
 import HataAppNavIcon from '@/components/HataAppNavIcon.vue';
 import { hataAppForMenuIcon } from '@/utility/hata-app-brand.js';
 import { store } from '@/store.js';
@@ -794,7 +795,7 @@ async function refreshBotAllowlistUsers() {
 	const ids = (botAllowlist.value as string[]) ?? [];
 	if (ids.length === 0) { botAllowlistUsers.value = []; return; }
 	try {
-		const users = await misskeyApi('users/show', { userIds: ids });
+		const users = await showUsers(ids);
 		const botUsersById = new Map(users.filter(user => user.isBot).map(user => [user.id, user]));
 		const validBotIds = ids.filter(id => botUsersById.has(id));
 		botAllowlistUsers.value = validBotIds.map(id => botUsersById.get(id)!);

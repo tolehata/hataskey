@@ -122,6 +122,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import type { HataSettingsCategoryId, HataSettingsTransferFile } from '@/utility/hata-settings-transfer.js';
+import type { HataSideStudioScript } from '@/utility/hata-side-studio-scripts.js';
 import MkWindow from '@/components/MkWindow.vue';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
@@ -133,6 +134,7 @@ import {
 	applyHataSettingsTransfer,
 	createHataSettingsTransfer,
 	downloadHataSettingsTransfer,
+	findHataSettingsTransferScripts,
 	getVersionMismatchMessage,
 	HATA_SETTINGS_CATEGORIES,
 	HATA_SETTINGS_TRANSFER_MAX_BYTES,
@@ -314,6 +316,16 @@ function chooseFile() {
 	input.click();
 }
 
+async function confirmScripts(scripts: HataSideStudioScript[]): Promise<'include' | 'exclude' | 'cancel'> {
+	const component = (await import('@/components/MkHataSettingsScriptWarning.vue')).default;
+	return await new Promise(resolve => {
+		const { dispose } = os.popup(component, { scripts }, {
+			done: choice => resolve(choice),
+			closed: () => dispose(),
+		});
+	});
+}
+
 async function doImport() {
 	if (!importFile.value) return;
 	const labels = categories.filter(category => selectedImport.value.includes(category.id)).map(category => category.label);
@@ -325,7 +337,11 @@ async function doImport() {
 	if (canceled) return;
 	busy.value = true;
 	try {
-		const result = await applyHataSettingsTransfer(importFile.value, selectedImport.value);
+		// ウィジェットのスクリプトは本人の権限で動く。中身を見せて、明示の同意があったときだけ残す
+		const scripts = await findHataSettingsTransferScripts(importFile.value, selectedImport.value);
+		const scriptChoice = scripts.length > 0 ? await confirmScripts(scripts) : 'exclude';
+		if (scriptChoice === 'cancel') return;
+		const result = await applyHataSettingsTransfer(importFile.value, selectedImport.value, { keepScripts: scriptChoice === 'include' });
 		const skippedDetails = result.skipped.slice(0, 8).map(item => copyx.skippedDetail({ category: item.category, key: item.key, reason: item.reason })).join('\n');
 		const resultLines = [
 			copyx.appliedCount({ count: result.applied.toString() }),

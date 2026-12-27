@@ -16,6 +16,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { isHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
+import type { HataSideStudioScript } from '@/utility/hata-side-studio-scripts.js';
 
 export const HATA_SETTINGS_TRANSFER_FORMAT = 'hataskey-custom-settings';
 export const HATA_SETTINGS_TRANSFER_VERSION = 3;
@@ -107,6 +108,8 @@ const hatasabaUiPreferenceKeys = [
 	'simpleUi.disableBubbleInHatasabaDeck', 'simpleUi.disableBubbleInHatasabaNormal', 'simpleUi.classicNoteSpacing',
 ] as const satisfies readonly PreferenceKey[];
 
+const HATA_SIDE_STUDIO_KEYS = ['hataSideStudio', 'hataSideStudioUiS'] as const satisfies readonly LocalStorageKey[];
+
 export const HATA_SETTINGS_CATEGORIES: readonly CategoryDefinition[] = [
 	{
 		id: 'general', label: copy.categories.generalLabel, description: copy.categories.generalDescription,
@@ -119,7 +122,7 @@ export const HATA_SETTINGS_CATEGORIES: readonly CategoryDefinition[] = [
 	},
 	{
 		id: 'hataSideStudio', label: copy.categories.hataSideStudioLabel, description: copy.categories.hataSideStudioDescription,
-		localKeys: ['hataSideStudio', 'hataSideStudioUiS'],
+		localKeys: HATA_SIDE_STUDIO_KEYS,
 	},
 	{
 		id: 'hatask', label: copy.categories.hataskLabel, description: copy.categories.hataskDescription,
@@ -512,7 +515,23 @@ export async function createHataSettingsTransfer(selected: readonly HataSettings
 	return { format: HATA_SETTINGS_TRANSFER_FORMAT, formatVersion: HATA_SETTINGS_TRANSFER_VERSION, serverVersion: version, exportedAt: new Date().toISOString(), categories };
 }
 
-export async function applyHataSettingsTransfer(file: HataSettingsTransferFile, selected: readonly HataSettingsCategoryId[]): Promise<SettingsTransferResult> {
+/**
+ * 読み込もうとしている設定のうち、ウィジェットに入っているスクリプトを集める。
+ * スクリプトは読み込んだ本人の権限で動くので、残す前にこの中身を見せて同意を取る。
+ */
+export async function findHataSettingsTransferScripts(file: HataSettingsTransferFile, selected: readonly HataSettingsCategoryId[]): Promise<HataSideStudioScript[]> {
+	const device = selected.includes('hataSideStudio') ? file.categories.hataSideStudio?.device : undefined;
+	if (!isRecord(device)) return [];
+	const { sanitizeHataSideStudioStore } = await import('@/utility/hata-side-studio.js');
+	const { findHataSideStudioScripts } = await import('@/utility/hata-side-studio-scripts.js');
+	const stores = HATA_SIDE_STUDIO_KEYS
+		.filter(key => Object.hasOwn(device, key) && (localValidators[key] ?? isString)(device[key]))
+		.map(key => sanitizeHataSideStudioStore(JSON.parse(device[key] as string)));
+	return findHataSideStudioScripts(stores);
+}
+
+/** スクリプトは、同意を取った呼び出し側が keepScripts を渡したときだけ残す。 */
+export async function applyHataSettingsTransfer(file: HataSettingsTransferFile, selected: readonly HataSettingsCategoryId[], options: { keepScripts?: boolean } = {}): Promise<SettingsTransferResult> {
 	const result: SettingsTransferResult = { applied: 0, skipped: [] };
 	const preferAny = prefer as unknown as { commit: (key: string, value: unknown) => void };
 	for (const definition of HATA_SETTINGS_CATEGORIES) {
@@ -540,9 +559,15 @@ export async function applyHataSettingsTransfer(file: HataSettingsTransferFile, 
 			if (!validator(value)) { result.skipped.push({ category: definition.id, key, reason: copy.validation.valueFormatMismatch }); continue; }
 			// HataSideStudio は共有refでサイドバーへ即時反映する。静的importすると設定転送を
 			// 開いただけで端末設定を初期化するため、実際に読み込んだ時だけ遅延反映する。
-			if (key === 'hataSideStudio' || key === 'hataSideStudioUiS') {
+			if (key === HATA_SIDE_STUDIO_KEYS[0] || key === HATA_SIDE_STUDIO_KEYS[1]) {
 				const { applyHataSideStudioStore, sanitizeHataSideStudioStore } = await import('@/utility/hata-side-studio.js');
-				applyHataSideStudioStore(sanitizeHataSideStudioStore(JSON.parse(value as string)), key);
+				const { clearHataSideStudioScripts, findHataSideStudioScripts } = await import('@/utility/hata-side-studio-scripts.js');
+				let studio = sanitizeHataSideStudioStore(JSON.parse(value as string));
+				if (options.keepScripts !== true && findHataSideStudioScripts([studio]).length > 0) {
+					studio = clearHataSideStudioScripts(studio);
+					result.skipped.push({ category: definition.id, key: `${key}.script`, reason: copy.validation.scriptExcluded });
+				}
+				applyHataSideStudioStore(studio, key);
 			} else miLocalStorage.setItem(key, value as string);
 			result.applied++;
 		}

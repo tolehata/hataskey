@@ -55173,6 +55173,10 @@ export interface Locale extends ILocale {
                      * 通知設定の形式が合いません
                      */
                     "notificationSettingsFormatMismatch": string;
+                    /**
+                     * スクリプトを除外しました
+                     */
+                    "scriptExcluded": string;
                 };
             };
             "_window": {
@@ -55401,6 +55405,31 @@ export interface Locale extends ILocale {
                  * 設定の読み込み中にエラーが発生しました。適用できた項目は保持されています。
                  */
                 "importFailed": string;
+                /**
+                 * 設定ファイルにスクリプトが含まれています
+                 */
+                "scriptWarningTitle": string;
+                /**
+                 * 次のウィジェットには AiScript のスクリプトが入っています。スクリプトはあなたのアカウントの権限で実行され、投稿、非公開の内容の閲覧、設定の変更などを行えます。画面に表示されただけで実行されるものもあります。
+                 * 作成者と内容を信頼できない場合は、スクリプトを除外して読み込んでください。
+                 */
+                "scriptWarningDescription": string;
+                /**
+                 * 含まれているスクリプト
+                 */
+                "scriptWarningList": string;
+                /**
+                 * 自分で作成したスクリプト、または内容を確認して信頼できると判断したスクリプトです
+                 */
+                "scriptWarningTrust": string;
+                /**
+                 * スクリプトを除外して読み込む
+                 */
+                "importWithoutScripts": string;
+                /**
+                 * スクリプトも読み込む
+                 */
+                "importWithScripts": string;
             };
         };
         "_customSettings": {

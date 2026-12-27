@@ -1478,6 +1478,10 @@ const TRANSITIVE_SETTINGS_COMPONENT_DISPOSITIONS_V2: Readonly<Record<string, Set
 		disposition: 'parent-contained',
 		reason: 'HatadySubjectManagerはHatady表示設定から選択済み分野を管理する一時popupであり、検索は親のHatady管理セクションへ安全に到達する',
 	},
+	'src/components/MkHataSettingsScriptWarning.vue': {
+		disposition: 'nonsetting',
+		reason: 'MkHataSettingsScriptWarningは設定ファイルの読み込み時に、入っていたスクリプトを残すかを一度だけ選ぶ一時workflowで、設定値・保存先・安全な独立到達先を所有しない',
+	},
 	'src/components/MkMascotImportSelectDialog.vue': {
 		disposition: 'nonsetting',
 		reason: 'MkMascotImportSelectDialogは読み込み時に上限超過した表情・文言から残す項目を一度だけ選ぶ一時workflowで、設定値・保存先・安全な独立到達先を所有しない',

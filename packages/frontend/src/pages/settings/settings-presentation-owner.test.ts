@@ -61,7 +61,7 @@ vi.mock('@/preferences.js', async () => {
 vi.mock('@/i18n.js', () => {
 	const copy = () => new Proxy({}, { get: (_, key) => String(key) });
 	return { i18n: {
-		ts: { _cherrypick: copy(), _nsfwOpenBehavior: copy(), _hata: { _customSettings: {
+		ts: { _cherrypick: copy(), _nsfwOpenBehavior: copy(), _hata: { _postButtonLabel: {}, _customSettings: {
 			...Object.fromEntries(['_general', '_font', '_ui', '_visual', '_hatask', '_hatady', '_mascot', '_other'].map(key => [key, copy()])),
 			title: 'Hataskey', categoryVisual: 'categoryVisual',
 		}, _emojiWordSuggest: copy() } },
@@ -249,7 +249,7 @@ describe('Hataskey custom settings category presentation', () => {
 		category.value = 'timeline';
 		await nextTick();
 		expect(mocks.api).toHaveBeenCalledWith('users/show', { userIds: ['bot', 'missing'] });
-		expect(mocks.writes).toHaveBeenCalledExactlyOnceWith('simpleUi.botAllowlist', ['bot']);
+		await vi.waitFor(() => expect(mocks.writes).toHaveBeenCalledExactlyOnceWith('simpleUi.botAllowlist', ['bot']));
 	});
 
 	it('legacyは起動時にBOT一覧を読み、無効なIDの整理を維持する', async () => {
@@ -257,7 +257,7 @@ describe('Hataskey custom settings category presentation', () => {
 		mountOwner(HataCustomSettings);
 		await nextTick();
 		expect(mocks.api).toHaveBeenCalledExactlyOnceWith('users/show', { userIds: ['missing'] });
-		expect(mocks.writes).toHaveBeenCalledExactlyOnceWith('simpleUi.botAllowlist', []);
+		await vi.waitFor(() => expect(mocks.writes).toHaveBeenCalledExactlyOnceWith('simpleUi.botAllowlist', []));
 	});
 
 	it('既存post操作を接続し、他ownerにある公開範囲枠を二重表示しない', async () => {

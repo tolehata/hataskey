@@ -36,6 +36,7 @@ const settingsTransferLocale = vi.hoisted(() => ({
 			valueFormatMismatch: '値の形式が合いません',
 			serverSaveFailed: 'サーバーへ保存できませんでした',
 			notificationSettingsFormatMismatch: '通知設定の形式が合いません',
+			scriptExcluded: 'スクリプトを除外しました',
 		},
 	},
 	tsx: {
@@ -82,6 +83,7 @@ vi.mock('@/i.js', () => ({ $i: {
 import {
 	applyHataSettingsTransfer,
 	createHataSettingsTransfer,
+	findHataSettingsTransferScripts,
 	getVersionMismatchMessage,
 	HATA_SETTINGS_CATEGORIES,
 	HATA_SETTINGS_TRANSFER_FORMAT,
@@ -386,6 +388,65 @@ describe('旗鯖独自設定の入出力', () => {
 		expect(local.get('hataSideStudioUiS')).toBe(uiS);
 		await applyHataSettingsTransfer(exported, ['hataSideStudio']);
 		expect(JSON.parse(local.get('hataSideStudioUiS')!).profiles[0].name).toBe('UI S');
+	});
+
+	describe('ウィジェットのスクリプト', () => {
+		const widget = (id: string, kind: string, data: Record<string, unknown>, large: Record<string, unknown> = {}) => ({
+			type: 'widget', id, kind, label: id, size: 'normal', data, sizeSettings: { large: { data: large } },
+		});
+		const studio = (nodes: unknown[]) => JSON.stringify({
+			version: 10, activeProfileId: 'p', profiles: [{ id: 'p', name: 'p', expanded: { nodes, columns: 1 }, collapsed: { buttons: [] } }],
+		});
+		const fileWith = (device: Record<string, string>) => parseHataSettingsTransfer(JSON.stringify({
+			format: HATA_SETTINGS_TRANSFER_FORMAT, formatVersion: HATA_SETTINGS_TRANSFER_VERSION, categories: { hataSideStudio: { device } },
+		})).file;
+		const scripted = studio([
+			widget('app', 'aiscriptApp', { script: 'app()' }),
+			{ type: 'group', id: 'g', name: 'g', children: [widget('press', 'button', { label: '押す', script: 'press()' }), widget('console', 'aiscript', {}, { script: 'large()' })] },
+			widget('odd', 'aiscriptApp', { script: ['x'] }),
+			widget('memo', 'memo', { script: 'メモでは動かない' }),
+		]);
+		const savedScripts = (key: string) => [...local.get(key)!.matchAll(/"script":("[^"]*"|\[[^\]]*\])/g)].map(match => match[1]);
+
+		test('グループの中・大きさごとの設定・両方の UI から、動くスクリプトだけを集める', async () => {
+			const file = fileWith({ hataSideStudio: scripted, hataSideStudioUiS: scripted });
+			expect(await findHataSettingsTransferScripts(file, ['hataSideStudio'])).toEqual([
+				{ kind: 'aiscriptApp', label: 'app', script: 'app()' },
+				{ kind: 'button', label: 'press', script: 'press()' },
+				{ kind: 'aiscript', label: 'console', script: 'large()' },
+				{ kind: 'aiscriptApp', label: 'odd', script: '["x"]' },
+			]);
+			expect(await findHataSettingsTransferScripts(file, ['general'])).toEqual([]);
+			expect(await findHataSettingsTransferScripts(fileWith({ hataSideStudioUiS: studio([widget('app', 'aiscriptApp', { script: 'ui-s()' })]) }), ['hataSideStudio'])).toHaveLength(1);
+		});
+
+		test('同意が無ければ、配置は残してスクリプトだけを空にする', async () => {
+			const result = await applyHataSettingsTransfer(fileWith({ hataSideStudio: scripted, hataSideStudioUiS: scripted }), ['hataSideStudio']);
+			for (const key of ['hataSideStudio', 'hataSideStudioUiS']) {
+				expect(savedScripts(key)).toEqual(['""', '""', '""', '""', '"メモでは動かない"']);
+				expect(local.get(key)).toContain('"label":"押す"');
+				expect(result.skipped).toContainEqual({ category: 'hataSideStudio', key: `${key}.script`, reason: 'スクリプトを除外しました' });
+			}
+			expect(result.applied).toBe(2);
+		});
+
+		test('同意があれば、自分の端末から書き出したスクリプトをそのまま復元する', async () => {
+			local.set('hataSideStudio', scripted);
+			const exported = await createHataSettingsTransfer(['hataSideStudio']);
+			local.clear();
+			const result = await applyHataSettingsTransfer(exported, ['hataSideStudio'], { keepScripts: true });
+			expect(savedScripts('hataSideStudio')).toEqual(expect.arrayContaining(['"app()"', '"press()"', '"large()"']));
+			expect(result.skipped).toEqual([]);
+		});
+
+		test('置いた直後の見本のスクリプトでは警告せず、書き換えもしない', async () => {
+			const sample = studio([widget('b', 'button', { script: 'Mk:dialog("hello" "world")' }), widget('c', 'aiscript', { script: '(1 + 1)' }), widget('a', 'aiscriptApp', { script: ' ' })]);
+			const file = fileWith({ hataSideStudio: sample });
+			expect(await findHataSettingsTransferScripts(file, ['hataSideStudio'])).toEqual([]);
+			const result = await applyHataSettingsTransfer(file, ['hataSideStudio']);
+			expect(result.skipped).toEqual([]);
+			expect(local.get('hataSideStudio')).toContain('(1 + 1)');
+		});
 	});
 
 	test('廃止した起動時表示と未知項目は捨て、既存項目を残して既知項目だけを上書きする', async () => {

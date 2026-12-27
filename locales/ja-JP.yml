@@ -14313,6 +14313,7 @@ _hata:
         valueFormatMismatch: "値の形式が合いません"
         serverSaveFailed: "サーバーへ保存できませんでした"
         notificationSettingsFormatMismatch: "通知設定の形式が合いません"
+        scriptExcluded: "スクリプトを除外しました"
     _window:
       title: "Hataskey独自設定の入出力"
       exportMode: "書き出し"
@@ -14369,6 +14370,12 @@ _hata:
       applyToScreenTitle: "画面へ反映"
       reloadToApplyDescription: "端末設定をすべて反映するため、いま再読み込みしますか？"
       importFailed: "設定の読み込み中にエラーが発生しました。適用できた項目は保持されています。"
+      scriptWarningTitle: "設定ファイルにスクリプトが含まれています"
+      scriptWarningDescription: "次のウィジェットには AiScript のスクリプトが入っています。スクリプトはあなたのアカウントの権限で実行され、投稿、非公開の内容の閲覧、設定の変更などを行えます。画面に表示されただけで実行されるものもあります。\n作成者と内容を信頼できない場合は、スクリプトを除外して読み込んでください。"
+      scriptWarningList: "含まれているスクリプト"
+      scriptWarningTrust: "自分で作成したスクリプト、または内容を確認して信頼できると判断したスクリプトです"
+      importWithoutScripts: "スクリプトを除外して読み込む"
+      importWithScripts: "スクリプトも読み込む"
   _customSettings:
     title: "Hataskey独自機能"
     banner: "Hataskey独自の機能設定です。カテゴリごとに設定を管理できます。"

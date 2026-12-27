@@ -47,6 +47,13 @@ describe('旗鯖独自設定の入出力UI', () => {
 		expect(transfer).toContain('categories.hataSideStudio =');
 	});
 
+	test('スクリプト入りのファイルは、専用の警告で選んだときだけスクリプトを残して読み込む', () => {
+		const modal = source('src/components/MkHataSettingsTransfer.vue');
+		expect(modal).toContain("import('@/components/MkHataSettingsScriptWarning.vue')");
+		expect(modal).toContain("{ keepScripts: scriptChoice === 'include' }");
+		expect(modal.indexOf("if (scriptChoice === 'cancel') return;")).toBeLessThan(modal.indexOf('await applyHataSettingsTransfer('));
+	});
+
 	test('Hatady・HataFeed・HATaboの利用データは設定ファイルへ混ぜず専用画面から書き出す', () => {
 		const modal = source('src/components/MkHataSettingsTransfer.vue');
 		const hatadyExport = source('src/components/HatadyExportDialog.vue');

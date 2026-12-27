@@ -14164,6 +14164,7 @@ _hata:
         valueFormatMismatch: "The value has an incompatible format"
         serverSaveFailed: "Could not save to the server"
         notificationSettingsFormatMismatch: "The notification settings have an incompatible format"
+        scriptExcluded: "Scripts were excluded"
     _window:
       title: "Import or export Hataskey settings"
       exportMode: "Export"
@@ -14220,6 +14221,12 @@ _hata:
       applyToScreenTitle: "Apply to the screen"
       reloadToApplyDescription: "Reload now to apply all device settings?"
       importFailed: "An error occurred while importing settings. Items already applied have been kept."
+      scriptWarningTitle: "This settings file contains scripts"
+      scriptWarningDescription: "The following widgets contain AiScript scripts. Scripts run with the permissions of your account and can create posts, read private content, and change settings. Some run as soon as they are displayed.\nIf you do not trust the author and the contents, import without the scripts."
+      scriptWarningList: "Included scripts"
+      scriptWarningTrust: "I created these scripts myself, or I have reviewed them and trust them"
+      importWithoutScripts: "Import without scripts"
+      importWithScripts: "Import with scripts"
   _customSettings:
     title: "Hataskey features"
     banner: "Settings for Hataskey-specific features. Manage them by category."

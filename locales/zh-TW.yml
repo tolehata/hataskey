@@ -13901,6 +13901,7 @@ _hata:
         valueFormatMismatch: "值的格式不符"
         serverSaveFailed: "無法儲存到伺服器"
         notificationSettingsFormatMismatch: "通知設定的格式不符"
+        scriptExcluded: "已排除腳本"
     _window:
       title: "匯入或匯出旗服自訂設定"
       exportMode: "匯出"
@@ -13957,6 +13958,12 @@ _hata:
       applyToScreenTitle: "應用到介面"
       reloadToApplyDescription: "是否立即重新載入以應用全部裝置設定？"
       importFailed: "匯入設定時發生錯誤，已經應用的項目會保留。"
+      scriptWarningTitle: "此設定檔案包含腳本"
+      scriptWarningDescription: "以下小組件包含 AiScript 腳本。腳本會以你的帳戶權限執行，可以發布貼文、讀取非公開內容以及變更設定。有些腳本只要顯示在介面上就會執行。\n如果無法信任作者和內容，請排除腳本後再匯入。"
+      scriptWarningList: "包含的腳本"
+      scriptWarningTrust: "這些腳本由我自己建立，或者我已檢查內容並確認可以信任"
+      importWithoutScripts: "排除腳本並匯入"
+      importWithScripts: "連同腳本一起匯入"
   _settingsBento:
     sectionExplainer:
       profile:

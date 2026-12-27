@@ -13648,6 +13648,7 @@ _hata:
         valueFormatMismatch: "值的格式不符"
         serverSaveFailed: "无法保存到服务器"
         notificationSettingsFormatMismatch: "通知设置的格式不符"
+        scriptExcluded: "已排除脚本"
     _window:
       title: "导入或导出旗服自定义设置"
       exportMode: "导出"
@@ -13704,6 +13705,12 @@ _hata:
       applyToScreenTitle: "应用到界面"
       reloadToApplyDescription: "是否立即重新加载以应用全部设备设置？"
       importFailed: "导入设置时发生错误，已经应用的项目会保留。"
+      scriptWarningTitle: "此设置文件包含脚本"
+      scriptWarningDescription: "以下小组件包含 AiScript 脚本。脚本会以你的账户权限运行，可以发布帖子、读取非公开内容以及更改设置。有些脚本只要显示在界面上就会运行。\n如果无法信任作者和内容，请排除脚本后再导入。"
+      scriptWarningList: "包含的脚本"
+      scriptWarningTrust: "这些脚本由我自己创建，或者我已检查内容并确认可以信任"
+      importWithoutScripts: "排除脚本并导入"
+      importWithScripts: "连同脚本一起导入"
   _customSettings:
     title: "旗服独有功能"
     banner: "这里是旗服独有功能的设置，可按分类进行管理。"
