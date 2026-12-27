@@ -57,15 +57,43 @@ function onEvent(event: { code: number; item: any }) {
 	if (event.code === 552) tsunami.value = pruneOld([event.item, ...tsunami.value]).slice(0, 20);
 }
 
+// 地震・津波は stream で届く。取りに行くのは、届かなかった間の分があるとき（切断中・つながり直したとき・画面が隠れていたあと）と、前の取得に失敗したときだけ
+let missed = stream.state !== 'connected';
+let dropped = false;
+
+function refresh() {
+	if (window.document.hidden) return;
+	// 切断している間に読んでも、つながるまでの分は残る
+	missed = stream.state !== 'connected';
+	void load();
+}
+
+function onTick() {
+	if (window.document.hidden) return;
+	if (missed || loadFailed.value) { refresh(); return; }
+	rawQuakes.value = pruneOld(rawQuakes.value);
+	tsunami.value = pruneOld(tsunami.value);
+}
+
+function onDisconnected() { missed = true; dropped = true; }
+
+function onConnected() { if (dropped) { dropped = false; refresh(); } }
+
 onMounted(() => {
 	void load();
-	pollTimer = window.setInterval(() => void load(), 60_000);
+	pollTimer = window.setInterval(onTick, 60_000);
 	stream.on('earthquakeEvent', onEvent);
+	stream.on('_connected_', onConnected);
+	stream.on('_disconnected_', onDisconnected);
+	window.document.addEventListener('visibilitychange', refresh);
 });
 
 onUnmounted(() => {
 	if (pollTimer != null) window.clearInterval(pollTimer);
 	stream.off('earthquakeEvent', onEvent);
+	stream.off('_connected_', onConnected);
+	stream.off('_disconnected_', onDisconnected);
+	window.document.removeEventListener('visibilitychange', refresh);
 });
 </script>
 

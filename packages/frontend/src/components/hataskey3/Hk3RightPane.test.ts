@@ -87,13 +87,15 @@ describe('右ペインの開閉', () => {
 	});
 });
 
-describe('食事・気分・花の読み込み', () => {
+describe('食事・気分の読み込み', () => {
 	it('使う key だけを頼む', async () => {
 		vi.mocked(misskeyApi).mockClear();
 		await mount({});
 		await vi.waitFor(() => expect(misskeyApi).toHaveBeenCalled());
-		expect(vi.mocked(misskeyApi).mock.calls).toEqual([
-			['i/registry/get-all', { scope: ['client', 'hatask'], keys: ['meals', 'moods', 'flower'] }],
+		// 花は registry の古い控えではなく、起動時からの同期から受け取る
+		await vi.waitFor(() => expect(vi.mocked(misskeyApi).mock.calls.some(([endpoint]) => endpoint === 'i/registry/get-all')).toBe(true));
+		expect(vi.mocked(misskeyApi).mock.calls.filter(([endpoint]) => endpoint !== 'hatask/flowers/state')).toEqual([
+			['i/registry/get-all', { scope: ['client', 'hatask'], keys: ['meals', 'moods'] }],
 		]);
 	});
 });

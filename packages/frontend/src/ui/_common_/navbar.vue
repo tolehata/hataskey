@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="[$style.root, { [$style.iconOnly]: iconOnly }]">
 	<div :class="$style.body">
 		<div v-if="['all', 'bg'].includes(<string>bannerDisplay)" :class="[$style.banner, $style.topBanner]" :style="{ backgroundImage: `url(${ instance.bannerUrl })` }"></div>
-		<div :class="$style.top">
+		<div :class="[$style.top, { [$style.overBanner]: ['all', 'bg'].includes(<string>bannerDisplay) }]">
 			<div v-if="['all', 'topBottom', 'top'].includes(<string>bannerDisplay)" :class="[$style.banner, $style.topBanner]" :style="{ backgroundImage: `url(${ instance.bannerUrl })` }"></div>
 			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" @click="openInstanceMenu">
 				<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.instanceIcon" style="viewTransitionName: navbar-serverIcon;"/>
@@ -300,7 +300,9 @@ function menuEdit() {
 		z-index: -1;
 		inset: 0;
 		content: "";
-		backdrop-filter: blur(8px);
+		/* 旗鯖fork: 「UIにぼかし効果を使用」がオフのときは、ぼかさない代わりに地の色を敷いて、下を通る項目を隠す（ふだんは変数が無く、色は付かない） */
+		background: color-mix(in srgb, var(--MI_THEME-navBg) var(--hata-no-blur-opacity), transparent);
+		backdrop-filter: var(--MI-blur, blur(8px));
 		mask-image: linear-gradient(
 			to top,
 			rgb(0 0 0 / 0%) 0%,
@@ -320,7 +322,7 @@ function menuEdit() {
 		inset: 0;
 		bottom: 25%;
 		content: "";
-		backdrop-filter: blur(16px);
+		backdrop-filter: var(--MI-blur, blur(16px)); /* 旗鯖fork: 設定に従う */
 		mask-image: linear-gradient(
 			to top,
 			rgb(0 0 0 / 0%) 0%,
@@ -333,6 +335,11 @@ function menuEdit() {
 			rgb(0 0 0 / 100%) 100%
 		);
 	}
+}
+
+/* 旗鯖fork: バナーをナビ全体の背景に出しているときは、ぼかさない設定でも上端に地の色を敷かない（バナーの上が切れて見えるのを防ぐ） */
+.overBanner {
+	--hata-no-blur-opacity: 0%;
 }
 
 .middle {
@@ -350,7 +357,9 @@ function menuEdit() {
 		z-index: -1;
 		inset: -30px 0 0 0;
 		content: "";
-		backdrop-filter: blur(8px);
+		/* 旗鯖fork: 「UIにぼかし効果を使用」がオフのときは、ぼかさない代わりに地の色を敷いて、下を通る項目を隠す（ふだんは変数が無く、色は付かない） */
+		background: color-mix(in srgb, var(--MI_THEME-navBg) var(--hata-no-blur-opacity), transparent);
+		backdrop-filter: var(--MI-blur, blur(8px));
 		mask-image: linear-gradient(
 			to bottom,
 			rgb(0 0 0 / 0%) 0%,
@@ -371,7 +380,7 @@ function menuEdit() {
 		inset: 0;
 		top: 25%;
 		content: "";
-		backdrop-filter: blur(16px);
+		backdrop-filter: var(--MI-blur, blur(16px)); /* 旗鯖fork: 設定に従う */
 		mask-image: linear-gradient(
 			to bottom,
 			rgb(0 0 0 / 0%) 0%,

@@ -228,6 +228,13 @@ watch(() => props.active, active => { if (active) refreshAll(); });
 watch(() => props.pollingActive, active => { if (active) void refreshCounts(); });
 watch(() => props.revision, () => { if (props.active) refreshAll(); });
 
+// 隠れている間は未読の数を取りに行かないので、戻ったらすぐ読む
+function onVisibilityChange(): void {
+	if (window.document.hidden) return;
+	now.value = new Date();
+	if (props.pollingActive) void refreshCounts();
+}
+
 function onMediaChange(): void { systemReduced.value = media?.matches ?? false; }
 
 onMounted(() => {
@@ -238,8 +245,9 @@ onMounted(() => {
 	if (props.active) void reload();
 	timer = window.setInterval(() => {
 		now.value = new Date();
-		if (props.pollingActive) void refreshCounts();
+		if (props.pollingActive && !window.document.hidden) void refreshCounts();
 	}, 30_000);
+	window.document.addEventListener('visibilitychange', onVisibilityChange);
 	const connection = useStream().useChannel('main');
 	connection.on('notification', onStream);
 	connection.on('readNotification', onStream);
@@ -253,6 +261,7 @@ onUnmounted(() => {
 	countRequest++;
 	media?.removeEventListener?.('change', onMediaChange);
 	window.clearInterval(timer);
+	window.document.removeEventListener('visibilitychange', onVisibilityChange);
 	window.clearTimeout(streamTimer);
 	disposeStream?.();
 });

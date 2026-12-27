@@ -31,6 +31,25 @@ afterEach(() => {
 });
 
 describe('useOnlineCount', () => {
+	test('while the tab is hidden it stops reading, and it reads once as soon as the tab comes back', async () => {
+		api.mockResolvedValue({ count: 1 } as never);
+		const hidden = vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false);
+		const { stop } = useOnlineCount();
+		await vi.advanceTimersByTimeAsync(15000);
+		expect(countCalls()).toHaveLength(2);
+		hidden.mockReturnValue(true);
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(600000);
+		expect(countCalls()).toHaveLength(2);
+		hidden.mockReturnValue(false);
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		expect(countCalls()).toHaveLength(3);
+		stop();
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		expect(countCalls()).toHaveLength(3);
+		hidden.mockRestore();
+	});
+
 	test('count is null until the first answer, then re-reads every 15 s', async () => {
 		let n = 3;
 		api.mockImplementation(async () => ({ count: n++ }) as never);

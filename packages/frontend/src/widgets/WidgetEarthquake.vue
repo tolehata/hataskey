@@ -38,6 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useInterval } from '@@/js/use-interval.js';
 import { useWidgetPropsManager } from './widget.js';
 import type { WidgetComponentEmits, WidgetComponentExpose, WidgetComponentProps } from './widget.js';
 import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
@@ -84,7 +85,6 @@ const tsunami = ref<any[]>([]);
 const loading = ref(true);
 // 旗鯖fork: 取得失敗を「ありません」と見せないための印。
 const loadFailed = ref(false);
-let pollTimer = 0;
 
 const quakes = computed(() => dedupeQuakes(rawQuakes.value));
 // 都道府県フィルター適用。
@@ -132,13 +132,12 @@ function onEqEvent(ev: { code: number; item: any }) {
 
 function goPage() { router.push('/earthquake'); }
 
+// 旗鯖fork: 表示のための取り直しなので、画面が隠れている間は止める（戻ったら取り直す）。新着の知らせは隠れている間も受け続ける。
+useInterval(load, 60 * 1000, { immediate: true, afterMounted: true });
 onMounted(() => {
-	load();
-	pollTimer = window.setInterval(load, 60 * 1000);
 	stream.on('earthquakeEvent', onEqEvent);
 });
 onUnmounted(() => {
-	if (pollTimer) window.clearInterval(pollTimer);
 	stream.off('earthquakeEvent', onEqEvent);
 });
 

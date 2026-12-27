@@ -141,7 +141,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, ref, nextTick, watch } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, nextTick, watch } from 'vue';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import { definePage } from '@/page.js';
 import { openAppSettings } from '@/utility/open-app-settings.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -169,7 +170,6 @@ const selectedKey = ref<string | null>(null);
 // ユーザーが明示的に選択 or 解除した後は、新着で勝手に上書きしない。
 const userInteracted = ref(false);
 const itemRefs = new Map<string, HTMLElement>();
-let pollTimer = 0;
 // 最終取得時刻(ヘッダー表示用)。
 const lastLoadedAt = ref<string>('');
 // 旗鯖fork: 直近の取得が失敗したか。失敗中は最終取得時刻を進めず、「ありません」の代わりに失敗を表示する。
@@ -363,11 +363,23 @@ const headerActions = computed(() => [
 	{ icon: 'ti ti-refresh', text: '更新', handler: () => { load(); } },
 ]);
 
-function startPolling() {
-	if (pollTimer) window.clearInterval(pollTimer);
-	pollTimer = window.setInterval(load, Math.max(5, earthquakePollSec.value) * 1000);
+// 旗鯖fork: 表示のための取り直しなので、画面が隠れている間・ページを離れている間は止め、戻ったら取り直す。
+//   新着の知らせ（earthquakeEvent）は隠れている間も受け続ける。通知はサーバー側の仕組みで、ここには関わらない。
+let stopPollTimer: (() => void) | null = null;
+
+function startPolling(immediate = false) {
+	stopPollTimer?.();
+	stopPollTimer = createVisibilityAwareInterval(load, Math.max(5, earthquakePollSec.value) * 1000, { immediate });
 }
-watch(earthquakePollSec, startPolling);
+
+function stopPolling() {
+	stopPollTimer?.();
+	stopPollTimer = null;
+}
+
+watch(earthquakePollSec, () => { if (stopPollTimer) startPolling(); });
+onActivated(() => { if (!stopPollTimer) startPolling(true); });
+onDeactivated(stopPolling);
 
 // 旗鯖fork(#34): サーバーWS→ストリーミングで新着を即時反映(ポーリングはフォールバック)。
 function onEqEvent(ev: { code: number; item: any }) {
@@ -377,14 +389,13 @@ function onEqEvent(ev: { code: number; item: any }) {
 }
 
 onMounted(() => {
-	load();
-	startPolling();
+	startPolling(true);
 	stream.on('earthquakeEvent', onEqEvent);
 	stream.on('_connected_', onStreamConnected);
 	stream.on('_disconnected_', onStreamDisconnected);
 });
 onUnmounted(() => {
-	if (pollTimer) window.clearInterval(pollTimer);
+	stopPolling();
 	stream.off('earthquakeEvent', onEqEvent);
 	stream.off('_connected_', onStreamConnected);
 	stream.off('_disconnected_', onStreamDisconnected);

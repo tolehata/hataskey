@@ -133,6 +133,7 @@ Hataskey UI 3: 右ペイン。「ウィジェット」(Hataskey UI と共通)と
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import { Calendar, Check, ChevronRight, Flower2, LayoutGrid, ListChecks, Pencil, Smile, Soup } from '@lucide/vue';
 import HataskEmoji from '@/components/HataskEmoji.vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
@@ -149,7 +150,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { localizeFloraName } from '@/utility/hatask-flora.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { advanceHataskFlowerGrowth, HATASK_FLOWER_GROWTH_EVENT } from '@/utility/hatask-flower-growth.js';
+import { currentHataskFlowerGrowth, HATASK_FLOWER_GROWTH_EVENT } from '@/utility/hatask-flower-growth.js';
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
 import { createHataskPlannerApiStoragePort } from '@/utility/hatask-planner-api.js';
 import { createHataskPlannerMigrationPlan, HATASK_PLANNER_SCOPE, readHataskPlannerStorage } from '@/utility/hatask-planner-storage.js';
@@ -317,10 +318,9 @@ async function loadPlanner() {
 
 async function loadJournal() {
 	// 5 分ごとに読み直すので、使う key だけを頼む（予定の控えなど、大きい値を送らせない）
-	const data = record(await misskeyApi('i/registry/get-all', { scope: [...HATASK_PLANNER_SCOPE], keys: ['meals', 'moods', 'flower'] }));
+	const data = record(await misskeyApi('i/registry/get-all', { scope: [...HATASK_PLANNER_SCOPE], keys: ['meals', 'moods'] }));
 	meals.value = (Array.isArray(data.meals) ? data.meals : []).filter((row): row is HataskJournalEntry => isJournalEntry(row, 'meal'));
 	moods.value = (Array.isArray(data.moods) ? data.moods : []).filter((row): row is HataskJournalEntry => isJournalEntry(row, 'mood'));
-	flower.value = advanceHataskFlowerGrowth(data.flower);
 }
 
 let loading = false;
@@ -387,7 +387,9 @@ function onFlowerGrowth(ev: Event) {
 }
 
 function onVisible() {
-	if (window.document.visibilityState === 'visible') void load();
+	if (window.document.visibilityState !== 'visible') return;
+	now.value = new Date();
+	void load();
 }
 
 // Hatask本体で編集してから戻ってきたときは、右ペインも読み直す。
@@ -397,21 +399,24 @@ watch(() => mainRouter.currentRoute.value.path, (path, prev) => {
 	if (isHataskPath(prev) && !isHataskPath(path)) void load();
 });
 
-let clockTimer: number | null = null;
-let refreshTimer: number | null = null;
+let stopClock: (() => void) | null = null;
+let stopRefresh: (() => void) | null = null;
 
 onMounted(() => {
 	void load();
-	clockTimer = window.setInterval(() => { now.value = new Date(); }, 30_000);
-	refreshTimer = window.setInterval(() => { void load(); }, 5 * 60_000);
+	// 旗鯖fork: 画面が隠れている間は止める（戻ったときは onVisible が時計を合わせて読み直す）
+	stopClock = createVisibilityAwareInterval(() => { now.value = new Date(); }, 30_000);
+	stopRefresh = createVisibilityAwareInterval(() => { void load(); }, 5 * 60_000);
+	// 育成中の花は、起動時からの同期（startHataskFlowerGrowthTracker）が読んで配る
 	window.addEventListener(HATASK_FLOWER_GROWTH_EVENT, onFlowerGrowth);
+	flower.value = currentHataskFlowerGrowth();
 	window.addEventListener('hatabo-hatask-changed', load);
 	window.document.addEventListener('visibilitychange', onVisible);
 });
 
 onBeforeUnmount(() => {
-	if (clockTimer != null) window.clearInterval(clockTimer);
-	if (refreshTimer != null) window.clearInterval(refreshTimer);
+	stopClock?.();
+	stopRefresh?.();
 	window.removeEventListener(HATASK_FLOWER_GROWTH_EVENT, onFlowerGrowth);
 	window.removeEventListener('hatabo-hatask-changed', load);
 	window.document.removeEventListener('visibilitychange', onVisible);
@@ -430,9 +435,10 @@ onBeforeUnmount(() => {
 	color: var(--hk3-text);
 
 	&[data-glass] {
-		background: var(--hk3-glass-pane, var(--hk3-bg));
-		-webkit-backdrop-filter: blur(16px);
-		backdrop-filter: blur(16px);
+		// 「UIにぼかし効果を使用」がオフのときだけ、下地の色を足して透けないようにする
+		background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-pane, var(--hk3-bg)));
+		-webkit-backdrop-filter: var(--MI-blur, blur(16px));
+		backdrop-filter: var(--MI-blur, blur(16px));
 	}
 	&[data-mobile] {
 		flex: 1;

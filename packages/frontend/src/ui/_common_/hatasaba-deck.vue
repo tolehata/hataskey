@@ -190,6 +190,7 @@ const props = withDefaults(defineProps<{
 });
 
 import { computed, ref, watch, onMounted, onUnmounted, nextTick, defineAsyncComponent, type Component } from 'vue';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import type { NotificationFilterDetails } from '@/utility/notification-filter.js';
 import * as os from '@/os.js';
 import { mainRouter } from '@/router.js';
@@ -335,8 +336,8 @@ const rssFetching = ref(false);
 const rssTickerEl = ref<HTMLElement | null>(null);
 const rssTickerWidth = ref(0);
 let rssResizeObserver: ResizeObserver | null = null;
-let rssTickTimer: ReturnType<typeof setInterval> | null = null;
-let rssFetchTimer: ReturnType<typeof setInterval> | null = null;
+let stopRssTick: (() => void) | null = null;
+let stopRssFetch: (() => void) | null = null;
 
 const showRssTicker = computed(() => rssEnabled.value && rssFeeds.value.length > 0 && rssItems.value.length > 0 && (toolbarPos.value === 'top' || toolbarPos.value === 'bottom'));
 // ticker の実幅から、収まる項目数を動的に算出する。全項目が均一幅で伸びるため、
@@ -407,16 +408,18 @@ function startRss() {
 	stopRss();
 	// RSSボタンが無効、フィード無し、または右配置(=RSS非表示)の間は受信を停止する。
 	if (!rssEnabled.value || rssFeeds.value.length === 0 || toolbarPos.value === 'right') return;
-	fetchAllRss();
+	// 旗鯖fork: 画面が隠れている間は送りも取り直しも止める（戻ったとき、間隔を過ぎていれば取り直す）
+	stopRssFetch = createVisibilityAwareInterval(() => { fetchAllRss(); }, 10 * 60 * 1000, { immediate: true });
 	// 横並び表示を一定間隔で1つずつスライド(縦スライドフェード)。表示数より項目が多い時のみ。
-	rssTickTimer = setInterval(() => {
+	stopRssTick = createVisibilityAwareInterval(() => {
 		if (rssItems.value.length > rssVisibleCount.value) rssOffset.value = (rssOffset.value + 1) % rssItems.value.length;
 	}, 6000);
-	rssFetchTimer = setInterval(() => { fetchAllRss(); }, 10 * 60 * 1000);
 }
 function stopRss() {
-	if (rssTickTimer) { clearInterval(rssTickTimer); rssTickTimer = null; }
-	if (rssFetchTimer) { clearInterval(rssFetchTimer); rssFetchTimer = null; }
+	stopRssTick?.();
+	stopRssTick = null;
+	stopRssFetch?.();
+	stopRssFetch = null;
 }
 // ticker の幅を監視して、表示数を動的に決める(途切れ防止)。
 function measureRssTicker() {
@@ -501,7 +504,7 @@ function openRssMenu(ev: MouseEvent) {
 // ===== オンラインユーザー数(ON/OFFボタン + 「○人がオンラインです」表示) =====
 const onlineEnabled = computed<boolean>(() => (prefer.r['simpleUi.deckOnlineUsers']?.value as boolean) ?? false);
 const onlineCount = ref<number | null>(null);
-let onlineTimer: ReturnType<typeof setInterval> | null = null;
+let stopOnlineTimer: (() => void) | null = null;
 const showOnline = computed(() => onlineEnabled.value && (toolbarPos.value === 'top' || toolbarPos.value === 'bottom'));
 async function fetchOnline() {
 	try { const res: any = await misskeyApiGet('get-online-users-count'); onlineCount.value = res?.count ?? null; }
@@ -510,10 +513,9 @@ async function fetchOnline() {
 function startOnline() {
 	stopOnline();
 	if (!showOnline.value) return;
-	fetchOnline();
-	onlineTimer = setInterval(() => { fetchOnline(); }, 60 * 1000);
+	stopOnlineTimer = createVisibilityAwareInterval(() => { fetchOnline(); }, 60 * 1000, { immediate: true });
 }
-function stopOnline() { if (onlineTimer) { clearInterval(onlineTimer); onlineTimer = null; } }
+function stopOnline() { stopOnlineTimer?.(); stopOnlineTimer = null; }
 function toggleOnline() { prefer.commit('simpleUi.deckOnlineUsers', !onlineEnabled.value); }
 onMounted(() => { startOnline(); });
 onUnmounted(() => { stopOnline(); });
@@ -2072,8 +2074,10 @@ function openProfileMenu(ev: MouseEvent) {
 	.tabPane {
 		background: var(--hk3-glass-note, var(--hk3-bg));
 		&:has(> :global([data-hk3-deck-timeline])) {
-			-webkit-backdrop-filter: blur(20px);
-			backdrop-filter: blur(20px);
+			/* 下の層は「UIにぼかし効果を使用」がオフのときだけ色が付き、ぼかさない代わりに濃くする（ふだんは透明） */
+			background: linear-gradient(var(--hk3-glass-note, var(--hk3-bg)), var(--hk3-glass-note, var(--hk3-bg))), color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), transparent);
+			-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+			backdrop-filter: var(--MI-blur, blur(20px));
 		}
 
 		:global(._panel), :global(._gaps) > :global(*), :global([data-scroll-anchor]) { border-radius: 0 !important; }

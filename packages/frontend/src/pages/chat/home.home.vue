@@ -57,7 +57,7 @@ import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkChatHistories from '@/components/MkChatHistories.vue';
 import { deviceKind } from '@/utility/device-kind.js';
-import { globalEvents } from '@/events.js';
+import { useGlobalEvent } from '@/events.js';
 
 const MOBILE_THRESHOLD = 500;
 
@@ -135,8 +135,10 @@ async function search() {
 
 onMounted(() => {
 	updateCurrentAccount({ hasUnreadChatMessages: false });
-	globalEvents.on('createChat', (ev) => start(ev));
 });
+
+// 旗鯖fork: タブを行き来しても受け口が重ならないよう、閉じるときに外す
+useGlobalEvent('createChat', start);
 
 onUnmounted(() => {
 	window.removeEventListener('resize', handleResize);

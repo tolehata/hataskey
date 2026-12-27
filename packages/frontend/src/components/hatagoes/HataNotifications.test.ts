@@ -161,6 +161,27 @@ describe('HataGoes notifications (phone)', () => {
 		expect(target.querySelector('[aria-label="通知の設定"]')).toBeNull();
 	});
 
+	test('while the tab is hidden it stops counting, and counts once as soon as the tab comes back', async () => {
+		vi.useFakeTimers();
+		const hidden = vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false);
+		const counted = () => api.mock.calls.filter(([endpoint]) => endpoint === 'hata/hatagoes/notifications/unread-count').length;
+		const show = (value: boolean) => { hidden.mockReturnValue(!value); window.document.dispatchEvent(new Event('visibilitychange')); };
+		const { props } = await mount({ active: false });
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(counted()).toBe(2);
+		show(false);
+		await vi.advanceTimersByTimeAsync(600_000);
+		expect(counted()).toBe(2);
+		show(true);
+		expect(counted()).toBe(3);
+		// シェルを離れているときは、タブが戻っても読まない
+		props.pollingActive = false;
+		await flush();
+		show(true);
+		expect(counted()).toBe(3);
+		hidden.mockRestore();
+	});
+
 	test('while the shell is hidden it stops; it counts again when it comes back', async () => {
 		const { props, events } = await mount({ active: false, pollingActive: false });
 		expect(api.mock.calls.some(([endpoint]) => endpoint === 'hata/hatagoes/notifications/list')).toBe(false);

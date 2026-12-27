@@ -22,9 +22,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { HataskFlower } from '@/utility/hatask-flower-widget.js';
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
 import { normalizeGrowingFlower } from '@/utility/hatask-flower-widget.js';
-import { HATASK_FLOWER_GROWTH_EVENT } from '@/utility/hatask-flower-growth.js';
+import { currentHataskFlowerGrowth, HATASK_FLOWER_GROWTH_EVENT } from '@/utility/hatask-flower-growth.js';
 import { localizeFloraName } from '@/utility/hatask-flora.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
 import { useRouter } from '@/router.js';
 // 旗鯖fork: 単独の Hatask 画面は廃止したので、HataGoes の中の Hatask のおはなを開く。
 import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
@@ -36,7 +35,6 @@ const router = useRouter();
 const copy = i18n.ts._hata._hataSideStudio._flowers;
 const flower = ref<HataskFlower>(normalizeGrowingFlower(null));
 const growingFlowerName = computed(() => localizeFloraName(flower.value.name));
-let refreshTimer: number | null = null;
 
 const remainingText = computed(() => {
 	if (flower.value.progress >= 100) return copy.bloomed;
@@ -45,25 +43,17 @@ const remainingText = computed(() => {
 	return copy.hoursRemaining.replace('{hours}', Math.ceil(minutes / 60).toString());
 });
 
-async function loadFlower() {
-	try {
-		flower.value = normalizeGrowingFlower(await misskeyApi('i/registry/get', { key: 'flower', scope: ['client', 'hatask'] }));
-	} catch {
-		// Registry がまだ無い利用者には既定の芽を表示する。
-	}
-}
-
 function onFlowerGrowth(event: Event): void {
 	flower.value = normalizeGrowingFlower((event as CustomEvent<HataskGrowingFlower>).detail);
 }
 
 onMounted(() => {
-	void loadFlower();
-	refreshTimer = window.setInterval(() => void loadFlower(), 60_000);
+	// 花は起動時からの同期（startHataskFlowerGrowthTracker）が毎分読んで配るので、ここでは取りに行かない。読めるまでは既定の芽を出す
 	window.addEventListener(HATASK_FLOWER_GROWTH_EVENT, onFlowerGrowth);
+	const current = currentHataskFlowerGrowth();
+	if (current) flower.value = normalizeGrowingFlower(current);
 });
 onUnmounted(() => {
-	if (refreshTimer != null) window.clearInterval(refreshTimer);
 	window.removeEventListener(HATASK_FLOWER_GROWTH_EVENT, onFlowerGrowth);
 });
 </script>

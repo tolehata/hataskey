@@ -328,7 +328,7 @@ describe('HataSideStudio UI integration', () => {
 		expect(studio).toContain('leaveConfirmOpen');
 		expect(studio).not.toContain('この構成を試す');
 		expect(simple).toContain("api('i/notifications', { limit: 1, markAsRead: false })");
-		expect(simple).toContain("api('chat/history', { room: false })");
+		expect(simple).toContain("api('chat/history', { room: false, limit: 1 })");
 		expect(simple).toContain("api('hata/hatady/stats', { tzOffset: hatadyTzOffset() })");
 		expect(simple).toContain("api('hata/feedback/available', {})");
 		expect(simple).toContain("targetPath: `/hatask?tab=${tabs[index] ?? 'home'}`");

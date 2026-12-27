@@ -58,7 +58,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { markRaw, ref, computed, onMounted, onUnmounted } from 'vue';
+import { markRaw, ref, computed, onActivated, onDeactivated, onMounted, onUnmounted } from 'vue';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import MkPagination from '@/components/MkPagination.vue';
 import MkNote from '@/components/MkNote.vue';
 // MkResult は components/global 配下で自動登録されているので import 不要 (favorites.vue と同様)。
@@ -122,7 +123,9 @@ const newNotesInNavbar = useHataskeyTimelineNewNotes(() => props.newNotesNavbarK
 } : null);
 
 const knownNoteIds = ref<Set<string>>(new Set());
-let pollTimer: ReturnType<typeof setInterval> | null = null;
+let stopPollTimer: (() => void) | null = null;
+let pollable = false;
+let shown = true;
 
 // offsetMode の Paginator (explore.featured.vue と同じパターン)
 // 注: notes/trending は旗鯖fork 独自エンドポイントのため、misskey-js の autogen 型定義に
@@ -176,14 +179,26 @@ async function pollNewNotes() {
 	}
 }
 
+// 旗鯖fork: 画面が隠れている間・ページを離れている間は確かめず、戻ったら続ける
+function startPolling(immediate = false) {
+	if (!pollable || !shown || stopPollTimer) return;
+	stopPollTimer = createVisibilityAwareInterval(pollNewNotes, POLL_INTERVAL_MS, { immediate });
+}
+
+function stopPolling() {
+	shown = false;
+	stopPollTimer?.();
+	stopPollTimer = null;
+}
+
 onMounted(async () => {
 	await refreshKnownIds();
-	pollTimer = setInterval(pollNewNotes, POLL_INTERVAL_MS);
+	pollable = true;
+	startPolling();
 });
-
-onUnmounted(() => {
-	if (pollTimer != null) clearInterval(pollTimer);
-});
+onActivated(() => { shown = true; startPolling(true); });
+onDeactivated(stopPolling);
+onUnmounted(stopPolling);
 
 defineExpose({
 	reload: reloadWithNewSeed,

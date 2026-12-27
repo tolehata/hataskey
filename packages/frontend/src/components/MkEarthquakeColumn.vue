@@ -59,7 +59,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
+import { createVisibilityAwareInterval } from '@@/js/interval.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { openAppSettings } from '@/utility/open-app-settings.js';
 import { useStream } from '@/stream.js';
@@ -79,7 +80,6 @@ const tsunami = ref<any[]>([]);
 const loading = ref(true);
 // 旗鯖fork: 取得失敗を「ありません」と見せないための印。
 const loadFailed = ref(false);
-let pollTimer = 0;
 
 // 旗鯖fork(#34): サーバーWS→ストリーミングで新着を即時反映。
 function onEqEvent(ev: { code: number; item: any }) {
@@ -127,13 +127,25 @@ function openSettings() {
 	});
 }
 
-function startPolling() {
-	if (pollTimer) window.clearInterval(pollTimer);
-	pollTimer = window.setInterval(load, Math.max(5, earthquakePollSec.value) * 1000);
+// 旗鯖fork: 表示のための取り直しなので、画面が隠れている間・ページを離れている間は止め、戻ったら取り直す。
+//   新着の知らせ（earthquakeEvent）は隠れている間も受け続ける。通知はサーバー側の仕組みで、ここには関わらない。
+let stopPollTimer: (() => void) | null = null;
+
+function startPolling(immediate = false) {
+	stopPollTimer?.();
+	stopPollTimer = createVisibilityAwareInterval(load, Math.max(5, earthquakePollSec.value) * 1000, { immediate });
 }
-watch(earthquakePollSec, startPolling);
-onMounted(() => { load(); startPolling(); stream.on('earthquakeEvent', onEqEvent); });
-onUnmounted(() => { if (pollTimer) window.clearInterval(pollTimer); stream.off('earthquakeEvent', onEqEvent); });
+
+function stopPolling() {
+	stopPollTimer?.();
+	stopPollTimer = null;
+}
+
+watch(earthquakePollSec, () => { if (stopPollTimer) startPolling(); });
+onActivated(() => { if (!stopPollTimer) startPolling(true); });
+onDeactivated(stopPolling);
+onMounted(() => { startPolling(true); stream.on('earthquakeEvent', onEqEvent); });
+onUnmounted(() => { stopPolling(); stream.off('earthquakeEvent', onEqEvent); });
 
 defineExpose({ reload: load, openSettings });
 </script>
