@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	v-if="!hardMuted && muted === false && !hideAsBot"
 	ref="rootEl"
 	v-hotkey="keymap"
+	data-image-host
 	:data-note-charm-layout="charmLayout ? 'on' : null"
 	:data-note-charm-host="noteCharm ? 'on' : null"
 	:data-note-charm-compact="compactCharm ? 'true' : null"
@@ -534,6 +535,7 @@ const { $note: $appearNote, subscribe: subscribeManuallyToNoteCapture } = useNot
 	mock: props.mock,
 });
 
+// 旗鯖fork: 根の要素の data-image-host は、中の画像の後読み（utility/near-viewport.ts）が見張る入れ物の印。描画を省いている間は中の画像の位置が分からないので、ノートごと見張る
 const rootEl = useTemplateRef('rootEl');
 const menuButton = useTemplateRef('menuButton');
 

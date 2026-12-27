@@ -117,6 +117,13 @@ function canReact(reaction: string) {
 		: isSupportedEmoji(reaction);
 }
 
+/** 旗鯖fork: ほかのノートの結果が届いただけのときに描き直さないよう、種類・件数・並びが同じなら入れ直さない */
+function setReactions(next: [string, number][]) {
+	const current = _reactions.value;
+	if (current.length === next.length && next.every(([reaction, count], i) => current[i][0] === reaction && current[i][1] === count)) return;
+	_reactions.value = next;
+}
+
 watch([
 	() => props.reactions,
 	() => props.maxNumber,
@@ -159,13 +166,13 @@ watch([
 			// OFF中に描いたrawをON切替後まで持ち越さない。すでにフィルタ済みなら
 			// 取得中もその安定表示とⓘ件数をそのまま維持する。
 			if (justEnabled) {
-				_reactions.value = [];
+				setReactions([]);
 				hasMoreReactions.value = false;
 				mutedHiddenCount.value = 0;
 			}
-			_reactions.value = Object.entries(pendingOwnReactionCounts(
+			setReactions(Object.entries(pendingOwnReactionCounts(
 				Object.fromEntries(_reactions.value), newSource, oldOwn, props.myReaction,
-			)).filter(([reaction]) => !isEmojiMuted(reaction).value);
+			)).filter(([reaction]) => !isEmojiMuted(reaction).value));
 			return;
 		}
 		for (const [reaction, count] of Object.entries(entry.delta)) {
@@ -224,7 +231,7 @@ watch([
 		newReactions.push([props.myReaction, filteredSource[props.myReaction]]);
 	}
 
-	_reactions.value = newReactions;
+	setReactions(newReactions);
 }, { immediate: true, deep: true });
 </script>
 

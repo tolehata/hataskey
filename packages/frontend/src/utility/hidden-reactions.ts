@@ -110,10 +110,16 @@ export function unhideReaction(noteId: string, reaction: string): void {
  * ノートのリアクションオブジェクトから非表示のものを除外
  */
 export function filterHiddenReactions(noteId: string, reactions: Record<string, number>): Record<string, number> {
-	const filtered: Record<string, number> = {};
+	// 保存した一覧を読むのは、リアクションの種類の数によらず 1 回だけにする
+	const hidden = new Set<string>();
+	for (const entry of getHiddenReactions()) {
+		if (entry.noteId === noteId) hidden.add(entry.reaction);
+	}
+	if (hidden.size === 0) return { ...reactions };
 
+	const filtered: Record<string, number> = {};
 	for (const [reaction, count] of Object.entries(reactions)) {
-		if (!isReactionHidden(noteId, reaction)) {
+		if (!hidden.has(reaction)) {
 			filtered[reaction] = count;
 		}
 	}

@@ -56,6 +56,8 @@ let scrollEl: HTMLElement | null = null;
 
 const props = withDefaults(defineProps<{
 	refresher: () => Promise<void>;
+	/** 旗鯖fork: スクロールする要素を知っている側が渡す。無ければ親をたどって探す（置いた直後の style と layout の計算が要る） */
+	scroller?: () => HTMLElement | null;
 }>(), {
 	refresher: () => Promise.resolve(),
 });
@@ -265,7 +267,7 @@ function refreshFinished() {
 onMounted(() => {
 	if (rootEl.value == null) return;
 	mounted = true;
-	scrollEl = getScrollContainer(rootEl.value);
+	scrollEl = props.scroller?.() ?? getScrollContainer(rootEl.value);
 	if (navbarPull && scrollEl) navbarGesture = attachNavbarPullGesture(rootEl.value, scrollEl, navbarPull, async () => {
 		emit('refresh');
 		await (navbarPull.refresher ?? props.refresher)();

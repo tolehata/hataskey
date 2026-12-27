@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		v-show="!hide"
 		ref="img"
 		:class="$style.img"
-		:src="src ?? undefined"
+		:src="activeSrc ?? undefined"
 		:title="title ?? undefined"
 		:alt="alt ?? undefined"
 		:data-marker="marker ?? undefined"
@@ -47,7 +47,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:height="imgHeight ?? undefined"
 			:width="imgWidth ?? undefined"
 			:class="$style.img"
-			:src="src ?? undefined"
+			:src="activeSrc ?? undefined"
 			:title="title ?? undefined"
 			:alt="alt ?? undefined"
 			:data-marker="marker ?? undefined"
@@ -89,6 +89,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch, 
 import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurhash.js';
 import { prefer } from '@/preferences.js';
 import MkBlurhash from '@/components/MkBlurhash.vue';
+import { whenNearViewport } from '@/utility/near-viewport.js';
 
 const props = withDefaults(defineProps<{
 	transition?: {
@@ -110,6 +111,8 @@ const props = withDefaults(defineProps<{
 	forceBlurhash?: boolean;
 	onlyAvgColor?: boolean; // 軽量化のためにBlurhashを使わずに平均色だけを描画
 	marker?: string;
+	/** 旗鯖fork: 画面に近づくまで読み込まない（それまでは blurhash か平均色を出す） */
+	lazy?: boolean;
 }>(), {
 	transition: null,
 	src: null,
@@ -120,11 +123,14 @@ const props = withDefaults(defineProps<{
 	cover: true,
 	forceBlurhash: false,
 	onlyAvgColor: false,
+	lazy: false,
 });
 
 const root = useTemplateRef('root');
 const img = useTemplateRef('img');
 const loaded = ref(false);
+const near = ref(!props.lazy);
+const activeSrc = computed(() => near.value ? props.src : null);
 const imgWidth = ref(props.width);
 const imgHeight = ref(props.height);
 const hide = computed(() => !loaded.value || props.forceBlurhash);
@@ -133,7 +139,7 @@ const light = computed(() => props.onlyAvgColor && props.transition == null && !
 const avgColor = computed(() => (props.hash != null && extractAvgColorFromBlurhash(props.hash)) || '#888');
 
 function waitForDecode() {
-	if (props.src != null && props.src !== '') {
+	if (activeSrc.value != null && activeSrc.value !== '') {
 		nextTick()
 			.then(() => img.value?.decode())
 			.then(() => {
@@ -165,7 +171,13 @@ onMounted(() => {
 });
 onBeforeUnmount(() => cancelMeasure?.());
 
-watch(() => props.src, () => {
+let cancelNear: (() => void) | undefined;
+onMounted(() => {
+	if (!near.value && root.value) cancelNear = whenNearViewport(root.value, () => { near.value = true; });
+});
+onBeforeUnmount(() => cancelNear?.());
+
+watch(activeSrc, () => {
 	waitForDecode();
 }, {
 	immediate: true,

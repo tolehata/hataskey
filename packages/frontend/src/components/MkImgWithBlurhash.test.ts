@@ -7,6 +7,8 @@ import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurha
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import MkImgWithBlurhash from './MkImgWithBlurhash.vue';
 
+const near = vi.hoisted(() => ({ callbacks: [] as (() => void)[], stop: vi.fn() }));
+vi.mock('@/utility/near-viewport.js', () => ({ whenNearViewport: (_el: Element, callback: () => void) => { near.callbacks.push(callback); return near.stop; } }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { animation: false } } }));
 const blurhash = vi.hoisted(() => ({ rendered: vi.fn() }));
 vi.mock('@/components/MkBlurhash.vue', () => ({ default: { render: () => { blurhash.rendered(); return null; } } }));
@@ -48,6 +50,44 @@ test('幅は 1 つの ResizeObserver でまとめて測り、測り終えた物�
 
 	unmount();
 	expect(observer.unobserve.mock.calls.map(([el]) => el)).toEqual(targets);
+});
+
+describe('lazy', () => {
+	test('近づくまで src を渡さず、近づいたら渡す。場所の大きさは変えない', async () => {
+		const decode = vi.fn(async () => {});
+		const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode');
+		Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: decode });
+		const host = window.document.createElement('div');
+		const app = createApp({ render: () => h(MkImgWithBlurhash, { src: '/a.webp', width: 200, height: 100, lazy: true }) });
+		app.mount(host);
+		cleanups.push(() => {
+			app.unmount();
+			if (original) Object.defineProperty(HTMLImageElement.prototype, 'decode', original);
+			else Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+		});
+		const img = host.querySelector('img')!;
+		const size = () => [img.getAttribute('width'), img.getAttribute('height')];
+		const before = size();
+		await nextTick();
+		await nextTick();
+		expect(img.hasAttribute('src')).toBe(false);
+		expect(decode).not.toHaveBeenCalled();
+		near.callbacks[0]();
+		await vi.waitFor(() => expect(img.style.display).toBe(''));
+		expect(img.getAttribute('src')).toBe('/a.webp');
+		expect(decode).toHaveBeenCalledTimes(1);
+		expect(size()).toEqual(before);
+	});
+
+	test('付けなければ、今までどおりすぐに読み込む', () => {
+		near.callbacks.length = 0;
+		const host = window.document.createElement('div');
+		const app = createApp({ render: () => h(MkImgWithBlurhash, { src: '/a.webp' }) });
+		app.mount(host);
+		cleanups.push(() => app.unmount());
+		expect(host.querySelector('img')!.getAttribute('src')).toBe('/a.webp');
+		expect(near.callbacks).toHaveLength(0);
+	});
 });
 
 describe('平均色だけの軽い経路', () => {

@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :refresher="reloadTimeline">
+<component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :refresher="reloadTimeline" :scroller="prefer.s.enablePullToRefresh ? scroller : undefined">
 	<MkLoading v-if="paginator.fetching.value"/>
 
 	<MkError v-else-if="paginator.error.value && !props.visitorMode" @retry="paginator.init()"/>
@@ -220,6 +220,8 @@ const props = withDefaults(defineProps<{
 	updatesPaused?: boolean;
 	/** 旗鯖fork: ページやデッキの裏に隠れている間 true。届いた新着は待たせ、戻ったとき先頭にいればその場で出す */
 	coveredByPage?: boolean;
+	/** 旗鯖fork: スクロールする要素を知っている側が渡す。無ければ親をたどって探す（置いた直後の style と layout の計算が要る） */
+	scroller?: () => HTMLElement | null;
 }>(), {
 	withRenotes: true,
 	withReplies: false,
@@ -691,7 +693,7 @@ onBeforeUnmount(() => {
 });
 watch(rootEl, (el) => {
 	if (el && scrollContainer == null) {
-		scrollContainer = getScrollContainer(el);
+		scrollContainer = props.scroller?.() ?? getScrollContainer(el);
 		if (scrollContainer == null) return;
 		scrollContainer.addEventListener('scroll', onScrollContainerScroll, { passive: true }); // ほんとはscrollendにしたいけどiosが非対応
 	}

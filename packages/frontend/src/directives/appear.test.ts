@@ -65,8 +65,21 @@ describe('v-appear', () => {
 		expect(observers[0].observed).toBe(observe);
 	});
 
+	test('ahead は、置いた直後にはスクロールする親を探さず、最初の知らせで 1 回だけ探す', () => {
+		const style = vi.spyOn(window, 'getComputedStyle');
+		mount('ahead');
+		expect(style).not.toHaveBeenCalled();
+		observers[0].notify(false);
+		const reads = style.mock.calls.length;
+		expect(reads).toBeGreaterThan(0);
+		observers[0].notify(false);
+		expect(style).toHaveBeenCalledTimes(reads);
+		style.mockRestore();
+	});
+
 	test('ahead は、最初のスクロールのあとだけ 1 画面ぶん手前から見張る', () => {
 		const { fn, scroller, button } = mount('ahead');
+		observers[0].notify(false);
 		expect(observers).toHaveLength(1);
 		expect(observers[0].options).toBeUndefined();
 		scroller.dispatchEvent(new Event('scroll'));
@@ -75,12 +88,15 @@ describe('v-appear', () => {
 		expect(observers[0].disconnected).toBe(true);
 		expect(observers[1].options).toEqual({ root: scroller, rootMargin: '0px 0px 100% 0px' });
 		expect(observers[1].observed).toEqual([button]);
+		// 最初の知らせから 1 秒は間引かれる
+		vi.advanceTimersByTime(1001);
 		observers[1].notify(true);
 		expect(fn).toHaveBeenCalledTimes(1);
 	});
 
 	test('続きを足したあとの見直しは、手前から見張っているときだけ見張り直す', () => {
 		const { scroller, button } = mount('ahead');
+		observers[0].notify(false);
 		const before = observers[0].observed;
 		recheckAppear(button);
 		expect(observers[0].observed).toBe(before);
@@ -93,6 +109,7 @@ describe('v-appear', () => {
 
 	test('外れたあとは、スクロールしても見張り直しても何も作らない', () => {
 		const { scroller, button, unmount } = mount('ahead');
+		observers[0].notify(false);
 		unmount();
 		scroller.dispatchEvent(new Event('scroll'));
 		recheckAppear(button);

@@ -279,8 +279,8 @@ function exec() {
 			const cacheKey = `autocomplete:hashtag:${props.q}`;
 			const cache = sessionStorage.getItem(cacheKey);
 			if (cache) {
-				const hashtags = JSON.parse(cache);
-				hashtags.value = hashtags;
+				// 旗鯖fork: 同じ名前の変数で隠さず、覚えた候補を画面へ反映する
+				hashtags.value = JSON.parse(cache);
 				fetching.value = false;
 			} else {
 				misskeyApi('hashtags/search', {

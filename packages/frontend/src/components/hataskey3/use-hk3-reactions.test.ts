@@ -96,6 +96,19 @@ describe('UI S reaction filtering', () => {
 		await nextTick();
 		expect(result.value).toEqual({ '👍': 1, '❤️': 1 });
 	});
+	it('keeps the same result when another note lookup finishes', async () => {
+		hideMutedReactionsLocal.value = true;
+		mocks.entry = { delta: { '👍': 1 } };
+		const { result } = setup();
+		const before = result.value;
+		mutedReactionsRevision.value++;
+		await nextTick();
+		expect(result.value).toBe(before);
+		mocks.entry = { delta: {} };
+		mutedReactionsRevision.value++;
+		await nextTick();
+		expect(result.value).not.toEqual(before);
+	});
 	it('subtracts muted actors sharing my emoji and updates on removal, re-reaction and disabling', async () => {
 		hideMutedReactionsLocal.value = true;
 		mocks.entry = { delta: { '👍': 2, '😢': 2 } };

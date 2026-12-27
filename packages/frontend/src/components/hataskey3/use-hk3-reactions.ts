@@ -14,6 +14,13 @@ export function useHk3Reactions(
 	myReaction: () => string | null | undefined,
 ) {
 	const stableCounts = shallowRef<Record<string, number>>({});
+	/** ほかのノートの結果が届いただけのときに描き直さないよう、種類・件数・並びが同じなら入れ直さない */
+	const setCounts = (next: Record<string, number>) => {
+		const current = Object.entries(stableCounts.value);
+		const entries = Object.entries(next);
+		if (current.length === entries.length && entries.every(([reaction, count], i) => current[i][0] === reaction && current[i][1] === count)) return;
+		stableCounts.value = next;
+	};
 	let wasHiding = hideMutedReactionsLocal.value;
 	let previousOwn = myReaction();
 	watch([source, myReaction, hideMutedReactionsLocal, mutedUsersRevision, mutedReactionsRevision], () => {
@@ -24,7 +31,7 @@ export function useHk3Reactions(
 		const justEnabled = hiding && !wasHiding;
 		wasHiding = hiding;
 		if (!hiding) {
-			stableCounts.value = { ...counts };
+			setCounts({ ...counts });
 			return;
 		}
 
@@ -34,14 +41,14 @@ export function useHk3Reactions(
 		const entry = getMutedReactions(noteId, total);
 		if (entry == null) {
 			// 取得中は直前のフィルタ済み表示を維持。OFF→ON時の未処理の件数は残さない。
-			stableCounts.value = pendingOwnReactionCounts(justEnabled ? {} : stableCounts.value, counts, oldOwn, myReaction());
+			setCounts(pendingOwnReactionCounts(justEnabled ? {} : stableCounts.value, counts, oldOwn, myReaction()));
 			return;
 		}
-		stableCounts.value = Object.fromEntries(Object.entries(counts).map(([reaction, count]) => [
+		setCounts(Object.fromEntries(Object.entries(counts).map(([reaction, count]) => [
 			reaction,
 			// 自分と同じ絵文字のミュート分も引き、自分の1件だけを下限として残す。
 			Math.max(reaction === myReaction() && count > 0 ? 1 : 0, count - (entry.delta[reaction] ?? 0)),
-		]));
+		])));
 	}, { immediate: true, deep: true });
 
 	return computed(() => {

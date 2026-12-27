@@ -26,7 +26,7 @@ type Events = {
 	showEl2: (value: boolean) => void;
 	queueUpdated: (q: number) => void;
 	createChat: (ev: MouseEvent) => void;
-	showNoteContent: (value: boolean) => void;
+	// 旗鯖fork: 送る側が無いので、showNoteContent は置かない
 	isAtBottom: (value: boolean) => void;
 	hasRequireRefresh: (value: boolean) => void;
 	reloadTimeline: () => void;

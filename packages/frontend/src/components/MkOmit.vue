@@ -24,7 +24,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { onMounted, onUnmounted, useTemplateRef, ref } from 'vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
-import { globalEvents } from '@/events.js';
 
 const props = withDefaults(defineProps<{
 	maxHeight?: number;
@@ -48,13 +47,7 @@ const omitObserver = new ResizeObserver((entries, observer) => {
 onMounted(() => {
 	calcOmit();
 	omitObserver.observe(content.value as HTMLElement);
-
-	globalEvents.on('showNoteContent', (value) => {
-		if (value) {
-			ignoreOmit.value = true;
-			omitted.value = false;
-		}
-	});
+	// 旗鯖fork: 送る側が無いので、showNoteContent の受け口は置かない
 });
 
 onUnmounted(() => {

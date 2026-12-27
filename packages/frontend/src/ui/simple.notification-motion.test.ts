@@ -5,12 +5,13 @@ import { resolve } from 'node:path';
 import { compileTemplate, parse } from '@vue/compiler-sfc';
 import * as ts from 'typescript';
 import * as Vue from 'vue';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'vue';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import MkNotificationToastRing from '@/components/MkNotificationToastRing.vue';
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { createHataskeyNotificationToasts, getToastDuration, NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
+import { hataskeyToastCard, loadHataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
 import { prefer } from '@/preferences.js';
 
@@ -120,6 +121,8 @@ function naturalWidth(element: HTMLElement): number {
 	return stack.querySelector('.topPill')?.getAttribute('data-notification') === 'true' ? 360 : restWidth;
 }
 
+beforeAll(loadHataskeyToastCard);
+
 beforeEach(() => {
 	vi.useFakeTimers();
 	reduced.value = false;
@@ -178,7 +181,7 @@ async function flush() { await Vue.nextTick(); await Vue.nextTick(); await Vue.n
 
 async function advance(ms: number) { await vi.advanceTimersByTimeAsync(ms); await flush(); }
 
-function fixture(options: { mobile?: boolean; native?: boolean } = {}) {
+function fixture(options: { mobile?: boolean; native?: boolean; card?: { value: unknown } } = {}) {
 	const isDesktop = Vue.ref(!options.mobile);
 	const nativeNavbarVisible = Vue.ref(options.native ?? true);
 	const showTopBar = Vue.ref(true);
@@ -190,7 +193,7 @@ function fixture(options: { mobile?: boolean; native?: boolean } = {}) {
 			const bindings = {
 				ref: Vue.ref, shallowRef: Vue.shallowRef, computed: Vue.computed, watch: Vue.watch, nextTick: Vue.nextTick,
 				onMounted: Vue.onMounted, onUnmounted: Vue.onUnmounted, onBeforeUnmount: Vue.onBeforeUnmount,
-				notificationToasts: context, topNavStackEl, isDesktop, nativeNavbarVisible, showTopBar, prefer, getToastDuration, NOTIFICATION_TOAST_DURATION,
+				notificationToasts: context, hataskeyToastCard: options.card ?? hataskeyToastCard, topNavStackEl, isDesktop, nativeNavbarVisible, showTopBar, prefer, getToastDuration, NOTIFICATION_TOAST_DURATION,
 				notificationTargetEl: context.target, notificationOutlineEl: context.outline,
 				navbarPullPillEl: Vue.ref<HTMLElement | null>(null), navbarPullFrameStyle: Vue.ref({}),
 				newNotesMotionEnabled: Vue.computed(() => prefer.r.animation.value && !reduced.value),
@@ -261,6 +264,19 @@ describe('Hataskey navbar notification motion from production source', () => {
 		await flush();
 		expect(view.stack().style.width).toBe('');
 		expect(view.stack().getBoundingClientRect().width).toBe(280);
+	});
+
+	it('keeps the pill closed until the notification card is loaded', async () => {
+		const card = Vue.shallowRef<unknown>(null);
+		const view = fixture({ mobile: true, native: false, card });
+		view.context.enqueueStatus('保存しました', 0);
+		await flush();
+		expect(view.required('.topPill').getAttribute('data-notification')).toBe('false');
+		expect(view.required('.topBar').style.display).toBe('none');
+		card.value = hataskeyToastCard.value;
+		await flush();
+		expect(view.required('.topPill').getAttribute('data-notification')).toBe('true');
+		expect(view.required('.topBar').style.display).not.toBe('none');
 	});
 
 	it('cancels both an earlier delayed collapse and an in-flight shrink when a newer notice arrives', async () => {

@@ -231,6 +231,7 @@ import { getAccounts, getAccountMenu } from '@/accounts.js';
 import { deepClone } from '@/utility/clone.js';
 import MkRippleEffect from '@/components/MkRippleEffect.vue';
 import { miLocalStorage } from '@/local-storage.js';
+import { purgeExpiredPostFormDrafts } from '@/utility/post-form-drafts.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
 import { mfmFunctionPicker } from '@/utility/mfm-function-picker.js';
@@ -2021,6 +2022,9 @@ onMounted(() => {
 	if (hashtagsInputEl.value) new Autocomplete(hashtagsInputEl.value, hashtags);
 
 	nextTick(() => {
+		// 旗鯖fork: 長く触っていない書きかけは、フォームを開いたときに片付ける
+		if (!props.instant && !props.mock) purgeExpiredPostFormDrafts();
+
 		// 書きかけの投稿を復元
 		if (props.restoreDraft !== false && !props.instant && !props.mention && !props.specified && !props.mock) {
 			const draft = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}')[draftKey.value];

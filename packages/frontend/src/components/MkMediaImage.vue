@@ -17,11 +17,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			style: 'cursor: zoom-in;'
 		}"
 	>
+		<!-- 旗鯖fork: lazy は、画面に近づくまで画像を読まない印（utility/near-viewport.ts。ノートの data-image-host と組） -->
 		<MkImgWithBlurhash
 			v-if="prefer.s.enableHighQualityImagePlaceholders"
 			:hash="image.blurhash"
 			:src="(prefer.s.dataSaver.media && hide) ? null : url"
 			:forceBlurhash="hide"
+			lazy
 			:cover="hide || cover"
 			:alt="image.comment || image.name"
 			:title="image.comment || image.name"
@@ -77,6 +79,7 @@ import { onMounted, onUnmounted, watch, ref, computed } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { MediaComponentExposes } from '@/types/media-component.js';
 import { getStaticImageUrl } from '@/utility/media-proxy.js';
+import { hasStillThumbnail } from '@/utility/still-image.js';
 import bytes from '@/filters/bytes.js';
 import MkImgWithBlurhash from '@/components/MkImgWithBlurhash.vue';
 import { i18n } from '@/i18n.js';
@@ -117,7 +120,8 @@ if (prefer.s.showingAnimatedImages === 'interaction') {
 let stopAnimationTracking: (() => void) | undefined;
 const url = computed(() => (props.raw || prefer.s.loadRawImages)
 	? props.image.url
-	: (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.media) || (['interaction', 'inactive'].includes(<string>prefer.s.showingAnimatedImages) && !playAnimation.value)
+	// 旗鯖fork: 縮小版が動かないと分かっている画像は、静止版を取り直さない
+	: (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.media) || (['interaction', 'inactive'].includes(<string>prefer.s.showingAnimatedImages) && !hasStillThumbnail(props.image) && !playAnimation.value)
 		? getStaticImageUrl(props.image.url)
 		: props.image.thumbnailUrl!,
 );

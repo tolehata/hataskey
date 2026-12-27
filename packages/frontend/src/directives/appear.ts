@@ -29,24 +29,30 @@ export const appearDirective = {
 			}
 		});
 
-		const observer = new IntersectionObserver(check);
-		observer.observe(src);
+		// 旗鯖fork: スクロールする親を探すと style の計算が要るので、置いた直後ではなく、配置が済んだ後に来る最初の知らせの中で探す
+		let prepared = binding.arg !== 'ahead';
+		const prepareAhead = () => {
+			prepared = true;
+			const root = getScrollContainer(src);
+			const scroller = root ?? window;
+			const onFirstScroll = () => {
+				watching.stopWaiting = null;
+				watching.observer.disconnect();
+				watching.observer = new IntersectionObserver(check, { root, rootMargin: '0px 0px 100% 0px' });
+				watching.observer.observe(src);
+				watching.ahead = true;
+			};
+			scroller.addEventListener('scroll', onFirstScroll, { passive: true, once: true });
+			watching.stopWaiting = () => scroller.removeEventListener('scroll', onFirstScroll);
+		};
 
+		const observer = new IntersectionObserver((entries, self) => {
+			if (!prepared) prepareAhead();
+			check(entries, self);
+		});
 		const watching: Watching = { observer, ahead: false, stopWaiting: null };
 		watchings.set(src, watching);
-
-		if (binding.arg !== 'ahead') return;
-		const root = getScrollContainer(src);
-		const scroller = root ?? window;
-		const onFirstScroll = () => {
-			watching.stopWaiting = null;
-			watching.observer.disconnect();
-			watching.observer = new IntersectionObserver(check, { root, rootMargin: '0px 0px 100% 0px' });
-			watching.observer.observe(src);
-			watching.ahead = true;
-		};
-		scroller.addEventListener('scroll', onFirstScroll, { passive: true, once: true });
-		watching.stopWaiting = () => scroller.removeEventListener('scroll', onFirstScroll);
+		observer.observe(src);
 	},
 
 	beforeUnmount(src) {

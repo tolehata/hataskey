@@ -31,11 +31,36 @@ vi.mock('@/utility/hatasaba-device-prefs.js', async () => {
 vi.mock('@/i18n.js', () => ({ i18n: { ts: { _hata: { _reactionVisibility: { hideMutedAgain: 'hide', mutedCount: '{count}' } } } } }));
 
 import Viewer from './MkReactionsViewer.vue';
+import { mutedReactionsRevision } from '@/utility/muted-reactions.js';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); mocks.entry = undefined; });
 
 describe('standard reaction viewer pending actor lookup', () => {
+	test('does not re-render when another note\'s lookup finishes, and still applies its own result', async () => {
+		const updated = vi.fn();
+		mocks.entry = { delta: {} };
+		const host = window.document.createElement('div');
+		const app = createApp({ render: () => h(Viewer, { noteId: 'note', reactions: { '👍': 3, '🎉': 2 }, reactionEmojis: {}, myReaction: null, note: { id: 'note' } as entities.Note }) });
+		app.mixin({ updated });
+		app.mount(host); cleanups.push(() => app.unmount());
+		const texts = () => [...host.querySelectorAll('[data-reaction]')].map(el => `${el.getAttribute('data-reaction')}${el.textContent}`);
+		expect(texts()).toEqual(['👍3', '🎉2']);
+		for (let i = 0; i < 5; i++) {
+			mutedReactionsRevision.value++;
+			await nextTick();
+		}
+		expect(updated).not.toHaveBeenCalled();
+		mocks.entry = { delta: { '🎉': 2, '👍': 1 } };
+		mutedReactionsRevision.value++;
+		await nextTick();
+		expect(texts()).toEqual(['👍2']);
+		mocks.entry = { delta: {} };
+		mutedReactionsRevision.value++;
+		await nextTick();
+		expect(texts()).toEqual(['👍3', '🎉2']);
+	});
+
 	test('reacts to myReaction alone and updates replacement and removal without revealing unknown actors', async () => {
 		const props = ref({ noteId: 'note', reactions: { '👍': 3, '🎉': 2 }, reactionEmojis: {}, myReaction: null as string | null, note: { id: 'note' } as entities.Note });
 		const host = window.document.createElement('div');

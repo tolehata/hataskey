@@ -337,10 +337,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<button type="button" class="_button" @click="returnToLatest"><i class="ti ti-arrow-up" aria-hidden="true"></i> {{ i18n.ts._hata._highlights.latest }}</button>
 								</div>
 							<KeepAlive>
-								<MkStreamingNotesTimeline v-if="tab === 'mixed'" key="mixed" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:mixed" src="global" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'social'" key="social" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:social" src="social" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'following'" key="following" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:following" src="home" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-if="tab === 'mixed'" key="mixed" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:mixed" src="global" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" :scroller="getTimelineScroller" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" :scroller="getTimelineScroller" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'social'" key="social" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:social" src="social" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" :scroller="getTimelineScroller" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'following'" key="following" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:following" src="home" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassCards" :coveredByPage="timelineCovered" :scroller="getTimelineScroller" @historyChange="onHighlightHistoryChange"/>
 								<!-- 旗鯖fork: トレンドタイムライン (TTL) -->
 								<MkTrendingTimeline v-else-if="tab === 'trending'" key="trending" newNotesNavbarKey="main:trending" :glassBg="timelineGlassCards"/>
 								<MkHatadyTimeline v-else-if="tab === 'hatady'" ref="hatadyTimeline" key="hatady" variant="ui" :filter="hatadyFilter" :active="!isPageView && !deckActive && isHatadyTab" newNotesNavbarKey="main:hatady"/>
@@ -558,6 +558,7 @@ import MkConnectionCard from '@/components/MkConnectionCard.vue';
 import { connectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost, useConnectionInset, useConnectionMotion } from '@/utility/connection-status.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
 import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast.js';
+import { hataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
@@ -937,6 +938,8 @@ function stopAnnouncementsObserver() {
 }
 
 const contentEl = ref<HTMLElement | null>(null);
+// 旗鯖fork: TL は必ず contentEl の中でスクロールする。TL の側で親をたどって探さずに済むよう渡す
+const getTimelineScroller = () => contentEl.value;
 const timelineCollapseRoot = ref<HTMLElement | null>(null);
 const timelineCollapseEffect = createHataTimelineCollapseEffect({
 	root: () => timelineCollapseRoot.value,
@@ -1538,8 +1541,8 @@ async function loadStudioLargePreview(menuId: string, force = false): Promise<vo
 				});
 			} else if (menuId === 'chat') {
 				const [userRows, roomRows] = await Promise.all([
-					api('chat/history', { room: false }),
-					api('chat/history', { room: true }),
+					api('chat/history', { room: false, limit: 1 }),
+					api('chat/history', { room: true, limit: 1 }),
 				]);
 				const latest = [...studioRecords(userRows), ...studioRecords(roomRows)]
 					.toSorted((a, b) => new Date(String(b.createdAt ?? 0)).getTime() - new Date(String(a.createdAt ?? 0)).getTime())[0];
@@ -2287,7 +2290,8 @@ const navbarNotificationRingSource = { elapsed: navbarNotificationElapsed, durat
 const navbarNotificationKind = ref<HataskeyNavbarNotice['kind']>();
 const navbarNotificationHeldWidth = ref(0);
 const navbarNotificationWidthStyle = computed(() => navbarNotificationHeldWidth.value > 0 ? { width: `${navbarNotificationHeldWidth.value}px` } : {});
-const navbarNotification = computed(() => !notificationToasts.surface.value && notificationToasts.integrated.value ? notificationToasts.items.value[0] : undefined);
+// 札の部品を読み終えるまでは中身を描けないので、ピルを開かない
+const navbarNotification = computed(() => hataskeyToastCard.value && !notificationToasts.surface.value && notificationToasts.integrated.value ? notificationToasts.items.value[0] : undefined);
 let navbarNotificationExitTimer: number | undefined;
 let navbarNotificationShrinkTimer: number | undefined;
 let navbarNotificationWidthAnimation: Animation | undefined;
@@ -3185,7 +3189,7 @@ onUnmounted(() => {
 
 	.topNav {
 		background: linear-gradient(152deg, #ffffff1c, transparent 43%, #ffd6aa0d),
-			color-mix(in srgb, var(--MI_THEME-panel) 64%, transparent);
+			color-mix(in srgb, var(--MI_THEME-panel) var(--hata-no-blur-opacity, 64%), transparent);
 		box-shadow: inset 0 1px #ffffff38, inset 0 -1px #ffc89612;
 		-webkit-backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5));
 		backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5));
@@ -3204,7 +3208,7 @@ onUnmounted(() => {
 		--bambu-tint: 18%;
 		--bambu-note: color-mix(in srgb, color-mix(in srgb, var(--MI_THEME-accent) var(--bambu-tint), var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent);
 		--bambu-hover: color-mix(in srgb, var(--MI_THEME-accent) 14%, transparent);
-		--bambu-toolbar: color-mix(in srgb, var(--MI_THEME-panel) 74%, transparent);
+		--bambu-toolbar: color-mix(in srgb, var(--MI_THEME-panel) var(--hata-no-blur-opacity, 74%), transparent);
 		--bambu-blur: var(--MI-blur, blur(18px) saturate(1.3));
 
 		&.desktopLayout .pageContainer, &[data-hata-foldable='true'] .pageContainer {
@@ -3329,9 +3333,9 @@ onUnmounted(() => {
         position:absolute;
         inset:0;
         background:var(--MI_THEME-navBg);
-        opacity:.75;
-        backdrop-filter:blur(20px);
-        -webkit-backdrop-filter:blur(20px);
+        opacity:var(--hata-no-blur-veil, .75);
+        backdrop-filter:var(--MI-blur, blur(20px));
+        -webkit-backdrop-filter:var(--MI-blur, blur(20px));
     }
 }
 .sidebarBannerImg {
@@ -4217,8 +4221,8 @@ onUnmounted(() => {
 .topNav {
     flex-shrink: 0; display: flex; align-items: center; gap: 6px;
     padding: 8px 12px; position: sticky; top: 0; z-index: 50;
-    background: color-mix(in srgb, var(--MI_THEME-bg) 72%, transparent);
-    backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+    background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 72%), transparent);
+    backdrop-filter: var(--MI-blur, blur(15px)); -webkit-backdrop-filter: var(--MI-blur, blur(15px));
     border-bottom: 1px solid var(--MI_THEME-divider);
 }
 .topNavSolid { background: var(--MI_THEME-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -4292,9 +4296,9 @@ onUnmounted(() => {
         position:absolute;
         inset:0;
         background:var(--MI_THEME-bg);
-        opacity:.75;
-        backdrop-filter:blur(20px);
-        -webkit-backdrop-filter:blur(20px);
+        opacity:var(--hata-no-blur-veil, .75);
+        backdrop-filter:var(--MI-blur, blur(20px));
+        -webkit-backdrop-filter:var(--MI-blur, blur(20px));
     }
 }
 .desktopWidgetsBannerImg {
@@ -4504,9 +4508,9 @@ onUnmounted(() => {
     display:flex; align-items:center; gap:7px; width:100%; max-width:100%; box-sizing:border-box;
     padding:6px; overflow-x:auto; scrollbar-width:none; pointer-events:auto;
     border-radius:9999px; animation:timelinePickerIn .18s ease-out;
-    background:color-mix(in srgb,var(--MI_THEME-panel) 88%,transparent);
+    background:color-mix(in srgb,var(--MI_THEME-panel) var(--hata-no-blur-opacity, 88%),transparent);
     box-shadow:0 8px 28px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 9%,transparent) inset;
-    backdrop-filter:blur(24px) saturate(1.35); -webkit-backdrop-filter:blur(24px) saturate(1.35);
+    backdrop-filter:var(--MI-blur, blur(24px) saturate(1.35)); -webkit-backdrop-filter:var(--MI-blur, blur(24px) saturate(1.35));
     &::-webkit-scrollbar { display:none; }
 }
 .timelinePickerItem {
@@ -4530,14 +4534,14 @@ onUnmounted(() => {
     --hata-toast-fg:rgba(255,255,255,.9); --hata-toast-muted:rgba(255,255,255,.65);
     --hata-conn-fg:var(--hata-toast-fg); --hata-conn-muted:var(--hata-toast-muted);
     --hata-conn-line:rgba(255,255,255,.09); --hata-conn-line-strong:rgba(255,255,255,.14); --hata-conn-hover:rgba(255,255,255,.08);
-    background:rgba(30,30,30,.78); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
+    background:rgb(30 30 30 / var(--hata-no-blur-opacity, 78%)); backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4)); -webkit-backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4));
     box-shadow:0 4px 24px rgba(0,0,0,.15),0 0 0 .5px rgba(255,255,255,.08) inset;
 }
 .topBarLight .topPill {
     --hata-toast-fg:rgba(0,0,0,.85); --hata-toast-muted:rgba(0,0,0,.6);
     --hata-conn-fg:var(--hata-toast-fg); --hata-conn-muted:var(--hata-toast-muted);
     --hata-conn-line:rgba(0,0,0,.07); --hata-conn-line-strong:rgba(0,0,0,.1); --hata-conn-hover:rgba(0,0,0,.05);
-    background:rgba(245,245,245,.78); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
+    background:rgb(245 245 245 / var(--hata-no-blur-opacity, 78%)); backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4)); -webkit-backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4));
     box-shadow:0 4px 24px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.06) inset;
 }
 .topBar[data-toast-motion='false'] .topNavStack { transition:none; }
@@ -4773,11 +4777,11 @@ onUnmounted(() => {
     border:1.5px solid var(--MI_THEME-panel);
 }
 .bottomBarDark .navPill {
-    background:color-mix(in srgb,var(--MI_THEME-panel) 92%,transparent); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
+    background:color-mix(in srgb,var(--MI_THEME-panel) 92%,transparent); backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4)); -webkit-backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4));
     box-shadow:0 5px 26px rgba(0,0,0,.24),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent) inset;
 }
 .bottomBarLight .navPill {
-    background:color-mix(in srgb,var(--MI_THEME-panel) 92%,transparent); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
+    background:color-mix(in srgb,var(--MI_THEME-panel) 92%,transparent); backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4)); -webkit-backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4));
     box-shadow:0 5px 26px rgba(0,0,0,.16),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent) inset;
 }
 .navBtn {
@@ -4819,7 +4823,7 @@ onUnmounted(() => {
     display:flex; align-items:center; justify-content:center; font-size:1.15em; font-family:inherit;
     color:var(--MI_THEME-accent); pointer-events:auto;
     background:color-mix(in srgb,color-mix(in srgb,var(--MI_THEME-accent) 26%,var(--MI_THEME-panel)) 92%,transparent);
-    backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
+    backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4)); -webkit-backdrop-filter:var(--MI-blur, blur(24px) saturate(1.4));
     transition:width .38s ease,margin .38s ease,opacity .2s ease,transform .25s cubic-bezier(.34,1.56,.64,1);
 }
 .navDock[data-dock-bite='true'] + .navPost { margin-left:-16px; }
@@ -4834,17 +4838,17 @@ onUnmounted(() => {
 :global(html.hataGlassUi) .topNav {
     background: color-mix(in srgb,
         color-mix(in srgb, var(--MI_THEME-accent) 12%, var(--MI_THEME-panel))
-        var(--htk-glass-card-opacity, 55%),
+        var(--hata-no-blur-opacity, var(--htk-glass-card-opacity, 55%)),
         transparent) !important;
-    backdrop-filter: blur(18px) saturate(1.5);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5));
+    -webkit-backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5));
     border-bottom-color: color-mix(in srgb, var(--MI_THEME-divider) 50%, transparent);
 }
 /* topNavSolid の背景単色化は glass モードでは無効化 (glass 有効時は常にガラス面) */
 :global(html.hataGlassUi) .topNavSolid { background: color-mix(in srgb,
     color-mix(in srgb, var(--MI_THEME-accent) 12%, var(--MI_THEME-panel))
-    var(--htk-glass-card-opacity, 55%),
-    transparent) !important; backdrop-filter: blur(18px) saturate(1.5) !important; -webkit-backdrop-filter: blur(18px) saturate(1.5) !important; }
+    var(--hata-no-blur-opacity, var(--htk-glass-card-opacity, 55%)),
+    transparent) !important; backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5)) !important; -webkit-backdrop-filter: var(--MI-blur, blur(18px) saturate(1.5)) !important; }
 
 :global(html.hataGlassUi) .bottomBarDark .navPill,
 :global(html.hataGlassUi) .bottomBarLight .navPill {
@@ -4852,8 +4856,8 @@ onUnmounted(() => {
         color-mix(in srgb, var(--MI_THEME-accent) 12%, var(--MI_THEME-panel))
         90%,
         transparent) !important;
-    backdrop-filter: blur(22px) saturate(1.5) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
+    backdrop-filter: var(--MI-blur, blur(22px) saturate(1.5)) !important;
+    -webkit-backdrop-filter: var(--MI-blur, blur(22px) saturate(1.5)) !important;
 }
 
 .badge { position:absolute; top:8px; right:8px; width:8px; height:8px; background:var(--MI_THEME-indicator); border-radius:50%; }
@@ -4932,8 +4936,8 @@ onUnmounted(() => {
     inset:0;
     z-index:900000;
     background:rgba(0,0,0,.5);
-    backdrop-filter:blur(4px);
-    -webkit-backdrop-filter:blur(4px);
+    backdrop-filter:var(--MI-blur, blur(4px));
+    -webkit-backdrop-filter:var(--MI-blur, blur(4px));
 }
 .drawerNav {
     position:fixed;
@@ -4957,9 +4961,9 @@ onUnmounted(() => {
         position:absolute;
         inset:0;
         background:var(--MI_THEME-navBg);
-        opacity:.75;
-        backdrop-filter:blur(20px);
-        -webkit-backdrop-filter:blur(20px);
+        opacity:var(--hata-no-blur-veil, .75);
+        backdrop-filter:var(--MI-blur, blur(20px));
+        -webkit-backdrop-filter:var(--MI-blur, blur(20px));
     }
 }
 .drawerBannerImg {

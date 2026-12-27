@@ -62,6 +62,7 @@ import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurha
 import MkImgWithBlurhash from '../MkImgWithBlurhash.vue';
 import MkA from './MkA.vue';
 import { getStaticImageUrl } from '@/utility/media-proxy.js';
+import { isStillAvatarUrl } from '@/utility/still-image.js';
 import { acct, userPage } from '@/filters/user.js';
 import MkUserOnlineIndicator from '@/components/MkUserOnlineIndicator.vue';
 import { prefer } from '@/preferences.js';
@@ -122,7 +123,7 @@ if (prefer.s.showingAnimatedImages === 'interaction') {
 }
 let stopAnimationTracking: (() => void) | undefined;
 const url = computed(() => {
-	if (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar || (['interaction', 'inactive'].includes(<string>prefer.s.showingAnimatedImages) && !playAnimation.value)) return getStaticImageUrl(props.user.avatarUrl);
+	if (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar || (['interaction', 'inactive'].includes(<string>prefer.s.showingAnimatedImages) && !isStillAvatarUrl(props.user.avatarUrl) && !playAnimation.value)) return getStaticImageUrl(props.user.avatarUrl); // 旗鯖fork: 動かないと分かっているアイコンは取り直さない
 	return props.user.avatarUrl;
 });
 
