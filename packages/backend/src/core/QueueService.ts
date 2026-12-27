@@ -27,6 +27,7 @@ import type {
 	DbJobData,
 	DbUserTruncateJobData,
 	ArchiveAnnouncementJobData,
+	AutoDeleteNotesStepJobData,
 	DeliverJobData,
 	QuestionUpdateJobData,
 	RelationshipJobData,
@@ -688,6 +689,19 @@ export class QueueService implements OnModuleInit {
 	@bindThis
 	public getTruncateAccountJobId(userId: MiUser['id']): string {
 		return `truncateAccount-${userId}`;
+	}
+
+	/** 旗鯖fork: ノート自動削除の続き。サーバー全体で 1 つだけ動かし、残っている間の追加は無視される */
+	@bindThis
+	public async createAutoDeleteNotesStepJob(data: AutoDeleteNotesStepJobData): Promise<void> {
+		await this.systemDailyQueue.add('autoDeleteNotesStep', data, {
+			jobId: 'autoDeleteNotesStep',
+			attempts: 10,
+			backoff: { type: 'exponential', delay: 10 * 1000 },
+			// 失敗で終わっても、次の日にまた積めるように残さない
+			removeOnComplete: true,
+			removeOnFail: true,
+		});
 	}
 
 	// 旗鯖fork: 何時間もかかることがあるので、続けて依頼されても同じ人の処理は 1 つにする。

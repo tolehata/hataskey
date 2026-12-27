@@ -91,6 +91,16 @@ export type DbUserTruncateJobData = {
 	requestedAt?: number;
 };
 
+/** 旗鯖fork: ノート自動削除の続き。どこまで進んだかを持つ */
+export type AutoDeleteNotesStepJobData = {
+	/** まだ終わっていない利用者。先頭が処理中 */
+	userIds: MiUser['id'][];
+	/** 先頭の利用者のノートのうち、これより新しい物は処理した */
+	untilId?: MiNote['id'];
+	/** 先頭の利用者で処理した件数 */
+	count: number;
+};
+
 export type DbUserImportJobData = {
 	user: ThinUser;
 	fileId: MiDriveFile['id'];

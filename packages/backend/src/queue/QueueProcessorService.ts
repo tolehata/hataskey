@@ -58,7 +58,7 @@ import { RefreshHataskRecapProcessorService } from './processors/RefreshHataskRe
 import { SendNotificationEmailDigestProcessorService } from './processors/SendNotificationEmailDigestProcessorService.js';
 import { CheckExpiredMutingsProcessorService } from './processors/CheckExpiredMutingsProcessorService.js';
 import { ArchiveAnnouncementProcessorService } from './processors/ArchiveAnnouncementProcessorService.js';
-import type { ArchiveAnnouncementJobData, QuestionUpdateJobData } from './types.js';
+import type { ArchiveAnnouncementJobData, AutoDeleteNotesStepJobData, QuestionUpdateJobData } from './types.js';
 import { BakeBufferedReactionsProcessorService } from './processors/BakeBufferedReactionsProcessorService.js';
 import { CleanProcessorService } from './processors/CleanProcessorService.js';
 import { AggregateRetentionProcessorService } from './processors/AggregateRetentionProcessorService.js';
@@ -223,7 +223,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 					case 'checkModeratorsActivity': return this.checkModeratorsActivityProcessorService.process();
 					case 'clean': return this.cleanProcessorService.process();
 					case 'cleanRemoteNotes': return this.cleanRemoteNotesProcessorService.process(job);
-					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process(job);
+					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process();
 					// 旗鯖fork: トレンドタイムライン初期化バッチ
 					case 'rebuildTrending': return this.rebuildTrendingProcessorService.process();
 					default: throw new Error(`unrecognized job type ${job.name} for system`);
@@ -261,25 +261,26 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		//#region system daily (旗鯖fork)
 		{
 			// 長くかかる日次処理。互いに重ならないよう、同時に動くのは今までどおり 1 つ
-			const processer = (job: Bull.Job) => {
+			const processer = (job: Bull.Job, token?: string) => {
 				switch (job.name) {
 					case 'resyncCharts': return this.resyncChartsProcessorService.process();
 					case 'cleanCharts': return this.cleanChartsProcessorService.process();
 					case 'aggregateRetention': return this.aggregateRetentionProcessorService.process();
 					case 'clean': return this.cleanProcessorService.process();
 					case 'cleanRemoteNotes': return this.cleanRemoteNotesProcessorService.process(job);
-					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process(job);
+					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process();
+					case 'autoDeleteNotesStep': return this.autoDeleteNotesProcessorService.processStep(job as Bull.Job<AutoDeleteNotesStepJobData>, token);
 					default: throw new Error(`unrecognized job type ${job.name} for systemDaily`);
 				}
 			};
 
 			const logger = this.logger.createSubLogger('system-daily');
 
-			this.systemDailyQueueWorker = new Bull.Worker(QUEUE.SYSTEM_DAILY, (job) => {
+			this.systemDailyQueueWorker = new Bull.Worker(QUEUE.SYSTEM_DAILY, (job, token) => {
 				return runQueueJob(
 					this.telemetryService,
 					'Queue: SystemDaily: ' + job.name,
-					() => processer(job) as Promise<void>,
+					() => processer(job, token) as Promise<void>,
 					err => {
 						logger.error(`failed(${err.name}: ${err.message}) id=${job.id}`, { job: renderJob(job), e: renderError(err) });
 						this.telemetryService.captureMessage(`Queue: SystemDaily: ${job.name}: ${err.name}: ${err.message}`, {
@@ -563,7 +564,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 				switch (job.name) {
 					case 'deleteFile': return this.deleteFileProcessorService.process(job);
 					case 'cleanRemoteFiles': return this.cleanRemoteFilesProcessorService.process(job);
-					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process(job);
+					case 'autoDeleteNotes': return this.autoDeleteNotesProcessorService.process();
 					// 旗鯖fork: 名前は objectStorage だが、長い処理に塞がれにくいのでここで動かす（QueueService.createQuestionUpdateJob）
 					case 'deliverQuestionUpdate': return this.pollService.processQuestionUpdateJob((job as Bull.Job<QuestionUpdateJobData>).data.noteId);
 					default: throw new Error(`unrecognized job type ${job.name} for objectStorage`);

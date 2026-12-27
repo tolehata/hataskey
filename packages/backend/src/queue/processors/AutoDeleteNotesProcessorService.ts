@@ -4,21 +4,39 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull, LessThan, Not } from 'typeorm';
+import * as Bull from 'bullmq';
+import { IsNull, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
+import type { Config } from '@/config.js';
 import type { NotesRepository, UsersRepository } from '@/models/_.js';
+import type { MiUser } from '@/models/User.js';
 import type Logger from '@/logger.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
-import { HataConcrntCopyService } from '@/core/HataConcrntCopyService.js'; // 旗鯖fork: コンカレの写しの対応
+import { NoteDeleteService } from '@/core/NoteDeleteService.js';
+import { QueueService } from '@/core/QueueService.js';
+import { FEDERATED_DELETE_INTERVAL, getDeliverRestTime } from '../federated-delete-pace.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
-import type * as Bull from 'bullmq';
+import type { AutoDeleteNotesStepJobData } from '../types.js';
+
+// 旗鯖fork: 前は notes の行を直接消していて、ほかのサーバーに削除を伝えず、相手に投稿が残っていた。
+// ふつうの削除と同じ処理を通し、連合に出る投稿は、全員分を合わせて 1 秒に 1 件ずつ消す。
+
+/** 1 人について、1 回の実行（1 日）で消す件数の上限 */
+const MAX_NOTES_PER_USER = 1000;
+/** 1 回の処理を区切る時間。systemDaily の worker は同時に 1 つしか動かないので、短く保つ */
+const STEP_TIME_LIMIT = 2000;
+const NOTES_PER_QUERY = 20;
+const DAY = 1000 * 60 * 60 * 24;
 
 @Injectable()
 export class AutoDeleteNotesProcessorService {
 	private logger: Logger;
 
 	constructor(
+		@Inject(DI.config)
+		private config: Config,
+
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
@@ -27,87 +45,99 @@ export class AutoDeleteNotesProcessorService {
 
 		private idService: IdService,
 		private queueLoggerService: QueueLoggerService,
-		private hataConcrntCopyService: HataConcrntCopyService, // 旗鯖fork: コンカレの写しの対応
+		private noteDeleteService: NoteDeleteService,
+		private queueService: QueueService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('auto-delete-notes');
 	}
 
+	/** 毎日の起動。消すのは続きのジョブ（processStep）で行う。前の日の分がまだ終わっていなければ、何もしない */
 	@bindThis
-	public async process(job: Bull.Job<Record<string, unknown>>): Promise<{
-		deletedCount: number;
-		processedUsers: number;
-	}> {
-		this.logger.info('Starting auto-delete notes process...');
+	public async process(): Promise<string> {
+		const users = await this.usersRepository.find({
+			where: { autoDeleteNotesAfterDays: Not(IsNull()) },
+			select: { id: true },
+			order: { id: 'ASC' },
+		});
+		if (users.length === 0) return 'No users with auto-delete settings';
 
-		const stats = {
-			deletedCount: 0,
-			processedUsers: 0,
+		await this.queueService.createAutoDeleteNotesStepJob({ userIds: users.map(user => user.id), count: 0 });
+		return `${users.length} users with auto-delete settings`;
+	}
+
+	/** 数秒以内の 1 回分だけを進め、残りがあれば自分のジョブを後の時刻へ回す（DelayedError） */
+	@bindThis
+	public async processStep(job: Bull.Job<AutoDeleteNotesStepJobData>, token?: string): Promise<void> {
+		const state = { ...job.data, userIds: [...job.data.userIds] };
+		const startedAt = Date.now();
+		let federatedAt: number | null = null;
+
+		const continueAt = async (timestamp: number): Promise<never> => {
+			await job.updateData(state);
+			await job.moveToDelayed(timestamp, token);
+			throw new Bull.DelayedError();
 		};
 
-		// autoDeleteNotesAfterDays가 설정된 유저 찾기
-		const usersWithAutoDelete = await this.usersRepository.findBy({
-			autoDeleteNotesAfterDays: Not(IsNull()),
-		});
+		while (state.userIds.length > 0) {
+			// 途中で設定を変えたり止めたりしたら、すぐに従う
+			const user = await this.usersRepository.findOneBy({ id: state.userIds[0] });
+			const notes = user != null && state.count < MAX_NOTES_PER_USER ? await this.findNotes(user, state.untilId) : [];
 
-		if (usersWithAutoDelete.length === 0) {
-			this.logger.info('No users with auto-delete settings found.');
-			return stats;
-		}
+			for (const note of notes) {
+				if (state.count >= MAX_NOTES_PER_USER) break;
 
-		this.logger.info(`Found ${usersWithAutoDelete.length} users with auto-delete settings.`);
+				// 連合に出ない投稿は連絡を伴わないので、速さを抑えない
+				if (!note.localOnly) {
+					if (federatedAt != null) return await continueAt(federatedAt + FEDERATED_DELETE_INTERVAL);
 
-		// 각 유저별로 처리
-		for (const user of usersWithAutoDelete) {
-			try {
-				const days = user.autoDeleteNotesAfterDays;
-				if (days === null || days <= 0) continue;
+					const rest = await getDeliverRestTime(this.config, this.queueService.deliverQueue);
+					if (rest > 0) return await continueAt(Date.now() + rest);
 
-				// 삭제 기준 날짜 계산
-				const deleteBeforeDate = new Date(Date.now() - (days * 24 * 60 * 60 * 1000));
-				const deleteBeforeId = this.idService.gen(deleteBeforeDate.getTime());
-
-				this.logger.info(`Processing user ${user.id}: deleting notes older than ${days} days (before ${deleteBeforeDate.toISOString()})`);
-
-				// 삭제할 노트 찾기
-				const queryBuilder = this.notesRepository.createQueryBuilder('note')
-					.where('note.userId = :userId', { userId: user.id })
-					.andWhere('note.id < :deleteBeforeId', { deleteBeforeId });
-
-				// 즐겨찾기 보호 설정이 켜져 있으면 즐겨찾기된 노트 제외
-				if (user.autoDeleteKeepFavorites) {
-					queryBuilder.andWhere('NOT EXISTS (SELECT 1 FROM note_favorite WHERE "noteId" = note.id)');
+					federatedAt = Date.now();
 				}
 
-				const notesToDelete = await queryBuilder
-					.select('note.id')
-					.limit(1000) // 한 번에 최대 1000개씩 처리
-					.getMany();
-
-				if (notesToDelete.length > 0) {
-					const noteIds = notesToDelete.map(note => note.id);
-					await this.notesRepository.delete(noteIds);
-
-					// 旗鯖fork: NoteDeleteService を通らないので、コンカレの写しの対応に、ノートが消えた印をまとめて付ける。
-					// 失敗しても自動削除は止めない（NoteDeleteService の印と同じく待たない）
-					try {
-						this.hataConcrntCopyService.markNotesDeleted(noteIds, user.id).catch(() => { /* ignore */ });
-					} catch { /* ignore */ }
-
-					stats.deletedCount += noteIds.length;
-					this.logger.info(`Deleted ${noteIds.length} notes for user ${user.id}`);
-				} else {
-					this.logger.info(`No notes to delete for user ${user.id}`);
+				try {
+					await this.noteDeleteService.delete(user!, note, false, user!);
+				} catch (error) {
+					// 1 件の失敗で全体を止めない。残った投稿は次の日にもう一度消す
+					this.logger.error(`Failed to delete note ${note.id}: ${error}`);
 				}
+				state.untilId = note.id;
+				state.count++;
 
-				stats.processedUsers++;
-			} catch (error) {
-				this.logger.error(`Error processing user ${user.id}: ${error}`);
-				// 한 유저의 에러가 전체 프로세스를 막지 않도록 계속 진행
+				if (Date.now() - startedAt >= STEP_TIME_LIMIT) {
+					return await continueAt(federatedAt != null ? federatedAt + FEDERATED_DELETE_INTERVAL : Date.now());
+				}
+			}
+
+			if (notes.length === 0 || state.count >= MAX_NOTES_PER_USER) {
+				if (state.count > 0) this.logger.info(`Processed ${state.count} notes of user ${state.userIds[0]}`);
+				state.userIds.shift();
+				state.untilId = undefined;
+				state.count = 0;
 			}
 		}
 
-		this.logger.succ(`Auto-delete notes process completed. Processed ${stats.processedUsers} users, deleted ${stats.deletedCount} notes.`);
+		this.logger.succ('Auto-delete notes process completed.');
+	}
 
-		return stats;
+	/**
+	 * 新しい順に返す。自分の投稿へのリノートや返信より先に元の投稿を消すと、
+	 * それらの行も一緒に消えて、ほかのサーバーに削除を伝えられなくなる
+	 */
+	private async findNotes(user: MiUser, untilId: string | undefined) {
+		const days = user.autoDeleteNotesAfterDays;
+		// 削除中のアカウントのノートは、アカウントの削除の処理が消す。
+		// 凍結中は相手のサーバーに削除を伝えても効かないので、解除されるまで消さない
+		if (days == null || days <= 0 || user.isDeleted || user.isSuspended) return [];
+
+		const query = this.notesRepository.createQueryBuilder('note')
+			.where('note.userId = :userId', { userId: user.id })
+			.andWhere('note.id < :deleteBeforeId', { deleteBeforeId: this.idService.genTimePrefix(Date.now() - days * DAY) });
+		if (untilId != null) query.andWhere('note.id < :untilId', { untilId });
+		if (user.autoDeleteKeepFavorites) {
+			query.andWhere('NOT EXISTS (SELECT 1 FROM note_favorite WHERE "noteId" = note.id)');
+		}
+		return await query.orderBy('note.id', 'DESC').limit(NOTES_PER_QUERY).getMany();
 	}
 }

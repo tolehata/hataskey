@@ -18,18 +18,15 @@ import { IdService } from '@/core/IdService.js';
 import { QueueService } from '@/core/QueueService.js';
 import { bindThis } from '@/decorators.js';
 import { NoteDeleteService } from '@/core/NoteDeleteService.js';
+import { FEDERATED_DELETE_INTERVAL, getDeliverRestTime } from '../federated-delete-pace.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type { DbUserTruncateJobData } from '../types.js';
 
 // 旗鯖fork: 投稿の全削除が、ほかの人の配送と相手のサーバーを圧迫しないようにする。
 // 前は 100 件ずつ一度に消し、その全部の Delete を続けて配送のキューに積んでいた。
 
-/** 連合に出る投稿を消す間隔 */
-const FEDERATED_DELETE_INTERVAL = 1000;
 /** 1 回の処理を区切る時間。db キューの worker は同時に 1 つしか動かず、停止のときは動いているジョブの終わりを待つため、短く保つ */
 const STEP_TIME_LIMIT = 2000;
-/** 配送の待ちが多いときに、次に見に来るまでの長さの上限 */
-const MAX_REST = 30 * 1000;
 /** 凍結されている間、解除を見に来る間隔 */
 const SUSPENDED_REST = 60 * 60 * 1000;
 
@@ -148,7 +145,7 @@ export class TruncateAccountProcessorService {
 							return await this.continueAt(job, token, federatedAt + FEDERATED_DELETE_INTERVAL, state.progressed);
 						}
 
-						const rest = await this.getRestTime();
+						const rest = await getDeliverRestTime(this.config, this.queueService.deliverQueue);
 						if (rest > 0) return await this.continueAt(job, token, Date.now() + rest, state.progressed);
 
 						federatedAt = Date.now();
@@ -207,22 +204,6 @@ export class TruncateAccountProcessorService {
 			.orderBy('file.id', 'ASC')
 			.take(FILES_PER_QUERY)
 			.getMany();
-	}
-
-	/**
-	 * 配送の待ちが多いときに休む長さ（ミリ秒）。休まなくてよければ 0。
-	 *
-	 * 境目は、配送の worker が 1 秒に送り出す上限（deliverJobPerSec）の 1 秒分。待ちがこれ以下なら、
-	 * 前に消した投稿の連絡はほぼ送り終えていて、次の 1 件を足しても、ほかの人の配送が待つのは
-	 * 「1 秒 + 投稿 1 件分」までで済む。境目を大きくすると、その分だけほかの人の配送が常に遅れる。
-	 * 再送待ち（delayed）は、止まっているサーバーがあると何日も残るので数えない。
-	 */
-	private async getRestTime(): Promise<number> {
-		const perSec = this.config.deliverJobPerSec ?? 128;
-		const waiting = await this.queueService.deliverQueue.getJobCountByTypes('waiting', 'prioritized');
-		if (waiting <= perSec) return 0;
-		// 上限の速さで送り切れるころに見に来る
-		return Math.min(Math.ceil(waiting / perSec) * 1000, MAX_REST);
 	}
 
 	/** 残りを timestamp からの回に回し、worker を空ける */
