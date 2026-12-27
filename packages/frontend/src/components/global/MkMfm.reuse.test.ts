@@ -33,6 +33,7 @@ vi.mock('@/components/MkCodeInline.vue', () => ({ default: {} }));
 vi.mock('@/components/MkGoogle.vue', () => ({ default: {} }));
 vi.mock('@/components/MkSparkle.vue', () => ({ default: {} }));
 vi.mock('@/components/global/MkA.vue', () => ({ default: {} }));
+vi.mock('@/utility/render-math.js', () => ({ renderMath: (formula: string) => `<math>${formula}</math>` }));
 
 import Mfm from './MkMfm.js';
 import type { entities } from 'misskey-js';
@@ -105,4 +106,14 @@ test('summary text retains attachment and poll labels, missing references and vi
 	expect(getNoteSummary(note, { showFiles: false, showPoll: false, showReply: false })).toBe('RN: ...');
 	expect(getNoteSummary({ ...note, isHidden: true })).toBe('(private)');
 	expect(getNoteSummary({ ...note, cw: '', replyId: null, renoteId: null }, { showFiles: false, showPoll: false })).toBe('');
+});
+
+test('math is limited in height; a block scrolls and an inline formula keeps its place in the line', () => {
+	const host = window.document.createElement('div');
+	const app = createApp(() => h(Mfm, { text: 'a \\(x\\) b\n\\[y\\]' }));
+	app.mount(host);
+	cleanups.push(() => app.unmount());
+	const [inline, block] = Array.from(host.querySelectorAll('math'), math => math.parentElement!.getAttribute('style'));
+	expect(inline).toMatch(/display: inline-block; max-height: 25em; overflow-y: clip/);
+	expect(block).toMatch(/max-height: 25em; padding: 0\.5em 0(px)?; overflow: auto/);
 });

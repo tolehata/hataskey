@@ -4,6 +4,7 @@
  */
 
 import { shallowRef } from 'vue';
+import { MATH_MAX_SIZE } from '@@/js/math-limits.js';
 
 type Temml = typeof import('temml/dist/temml.mjs')['default'];
 
@@ -28,6 +29,6 @@ export function renderMath(formula: string, displayMode: boolean): string | null
 		return null;
 	}
 	const container = window.document.createElement('span');
-	temml.value.render(formula, container, displayMode ? { displayMode: true } : {});
+	temml.value.render(formula, container, { displayMode, maxSize: MATH_MAX_SIZE });
 	return container.innerHTML;
 }

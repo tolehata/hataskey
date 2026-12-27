@@ -8,6 +8,7 @@ import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import temml from 'temml/dist/temml.mjs';
 import { host } from '@@/js/config.js';
+import { MATH_BLOCK_STYLE, MATH_INLINE_STYLE, MATH_MAX_SIZE } from '@@/js/math-limits.js'; // 旗鯖fork: 数式の大きさの上限
 import type { VNode, SetupContext } from 'vue';
 import EmUrl from '@/components/EmUrl.vue';
 import EmTime from '@/components/EmTime.vue';
@@ -416,14 +417,14 @@ export default function (props: MfmProps, { emit }: { emit: SetupContext<MfmEven
 
 			case 'mathInline': {
 				const ret = window.document.createElement('span');
-				temml.render(token.props.formula, ret, {});
-				return [h('span', { innerHTML: ret.innerHTML })];
+				temml.render(token.props.formula, ret, { maxSize: MATH_MAX_SIZE });
+				return [h('span', { style: MATH_INLINE_STYLE, innerHTML: ret.innerHTML })];
 			}
 
 			case 'mathBlock': {
 				const ret = window.document.createElement('div');
-				temml.render(token.props.formula, ret, { displayMode: true });
-				return [h('div', { innerHTML: ret.innerHTML })];
+				temml.render(token.props.formula, ret, { displayMode: true, maxSize: MATH_MAX_SIZE });
+				return [h('div', { style: MATH_BLOCK_STYLE, innerHTML: ret.innerHTML })];
 			}
 
 			case 'search': {

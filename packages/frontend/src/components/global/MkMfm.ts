@@ -7,6 +7,7 @@ import { h } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { host } from '@@/js/config.js';
+import { MATH_BLOCK_STYLE, MATH_INLINE_STYLE } from '@@/js/math-limits.js'; // 旗鯖fork: 数式の高さの上限
 import type { VNode, SetupContext } from 'vue';
 import type { MkABehavior } from '@/components/global/MkA.vue';
 import MkUrl from '@/components/global/MkUrl.vue';
@@ -457,12 +458,12 @@ export default function (props: MfmProps, { emit }: { emit: SetupContext<MfmEven
 			case 'mathInline': {
 				// 旗鯖fork: 数式の描画（temml）は、数式を含むノートを初めて出すときに読む。それまでは式をそのまま出す
 				const math = renderMath(token.props.formula, false);
-				return [math == null ? h('span', token.props.formula) : h('span', { innerHTML: math })];
+				return [math == null ? h('span', token.props.formula) : h('span', { style: MATH_INLINE_STYLE, innerHTML: math })];
 			}
 
 			case 'mathBlock': {
 				const math = renderMath(token.props.formula, true);
-				return [math == null ? h('div', token.props.formula) : h('div', { innerHTML: math })];
+				return [math == null ? h('div', token.props.formula) : h('div', { style: MATH_BLOCK_STYLE, innerHTML: math })];
 			}
 
 			case 'search': {
