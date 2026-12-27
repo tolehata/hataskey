@@ -6,6 +6,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { ApNoteService } from '@/core/activitypub/models/ApNoteService.js';
 import { Resolver } from '@/core/activitypub/ApResolverService.js';
+import { FetchAllowSoftFailMask } from '@/core/activitypub/misc/check-against-url.js';
 import type { IPost } from '@/core/activitypub/type.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { StatusError } from '@/misc/status-error.js';
@@ -103,13 +104,56 @@ describe('引用をたどって取りに行く数の上限', () => {
 		expect([...f.saved.keys()]).toEqual([uriOf('root')]);
 	}, 30000);
 
-	test('同じ処理で取得済みの URL は取り直さず、引用なしで保存する', async () => {
+	test('互いに引用し合う投稿でも、取りに行くのは 1 回ずつで終わる', async () => {
+		const f = fixture(path => ({ quoteUrl: uriOf(path === '0' ? '1' : '0') }));
+		// 本物の鍵は 30 秒で切れる。ここでは待たない
+		(f.service as any).appLockService.getApLock = async () => () => {};
+		const note = await f.receive({ quoteUrl: uriOf('0') }) as any;
+		expect(f.fetched).toEqual([uriOf('0'), uriOf('1')]);
+		expect([note.renote.uri, note.renote.renote.uri, note.renote.renote.renote]).toEqual([uriOf('0'), uriOf('1'), undefined]);
+	});
+
+	test('照合をゆるめて取得した内容は、引用の登録に使わない', async () => {
+		const f = fixture(() => ({}));
+		const resolver = (f.service as any).apResolverService.createResolver();
+		await resolver.resolve(uriOf('0'), FetchAllowSoftFailMask.CrossOrigin);
+		await f.service.createNote({ id: uriOf('root'), type: 'Note', attributedTo: author.uri, content: 'root', quoteUrl: uriOf('0') } as IPost, author, resolver);
+		expect(f.saved.get(uriOf('root')).renote).toBeUndefined();
+	});
+
+	test('取得済みの内容にも、取りに行ったときと同じ検証をする', async () => {
+		const f = fixture(() => ({ attributedTo: 'https://other.test/users/a' }));
+		const resolver = (f.service as any).apResolverService.createResolver();
+		await resolver.resolve(uriOf('0'));
+		await f.service.createNote({ id: uriOf('root'), type: 'Note', attributedTo: author.uri, content: 'root', quoteUrl: uriOf('0') } as IPost, author, resolver).catch(() => {});
+		expect(f.saved.has(uriOf('0'))).toBe(false);
+	});
+
+	test('投稿者のピン留めが、登録の途中の投稿を引用していても、引用が残る', async () => {
+		const f = fixture(() => ({}));
+		(f.service as any).appLockService.getApLock = async () => () => {};
+		let known = false;
+		let pinned: any;
+		Object.assign((f.service as any).apPersonService, {
+			fetchPerson: async () => known ? author : null,
+			resolvePerson: async (_: string, resolver: Resolver) => {
+				known = true;
+				pinned = await f.service.resolveNote({ id: uriOf('pin'), type: 'Note', attributedTo: author.uri, content: 'pin', quoteUrl: uriOf('0') } as IPost, { resolver, sentFrom: new URL(author.uri!) });
+				return author;
+			},
+		});
+		await f.service.resolveNote(uriOf('0'));
+		expect(f.fetched).toEqual([uriOf('0')]);
+		expect(pinned.renote.uri).toBe(uriOf('0'));
+	});
+
+	test('同じ処理で取得済みの URL は取り直さず、取得済みの内容で引用を付ける', async () => {
 		const f = fixture(() => ({}));
 		const resolver = (f.service as any).apResolverService.createResolver();
 		await resolver.resolve(uriOf('0'));
 		await f.service.createNote({ id: uriOf('root'), type: 'Note', attributedTo: author.uri, content: 'root', quoteUrl: uriOf('0') } as IPost, author, resolver);
 		expect(f.fetched).toEqual([uriOf('0')]);
-		expect(f.saved.get(uriOf('root')).renote).toBeUndefined();
+		expect(f.saved.get(uriOf('root')).renote.uri).toBe(uriOf('0'));
 	});
 });
 

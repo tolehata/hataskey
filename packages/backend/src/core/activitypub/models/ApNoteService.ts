@@ -146,9 +146,12 @@ export class ApNoteService {
 		// eslint-disable-next-line no-param-reassign
 		if (resolver == null) resolver = this.apResolverService.createResolver();
 
-		const object = await resolver.resolve(value);
-
 		const entryUri = getApId(value);
+
+		// 旗鯖fork: 同じ処理で取得済みなら、取り直さずにその内容を使う。検証は取得したときと同じに行う
+		const fetched = typeof value === 'string' ? resolver.takeFetchedPost(value) : undefined;
+		const object = fetched ?? await resolver.resolve(value);
+
 		const err = this.validateNote(object, entryUri, actor);
 		if (err) {
 			this.logger.error(err.message, {
@@ -253,6 +256,9 @@ export class ApNoteService {
 			const file = await this.apImageService.resolveImage(actor, attach);
 			if (file) files.push(file);
 		}
+
+		// 旗鯖fork: ここから先で返信先や引用先がこの投稿を指すのは循環なので、もう一度登録させない
+		resolver.takeFetchedPost(entryUri);
 
 		// リプライ
 		const reply: MiNote | null = note.inReplyTo

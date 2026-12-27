@@ -17,17 +17,19 @@ import type Logger from '@/logger.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { StatusError } from '@/misc/status-error.js';
-import { isCollectionOrOrderedCollection } from './type.js';
+import { isCollectionOrOrderedCollection, isPost } from './type.js';
 import { ApDbResolverService } from './ApDbResolverService.js';
 import { ApRendererService } from './ApRendererService.js';
 import { ApRequestService } from './ApRequestService.js';
 import { FetchAllowSoftFailMask } from './misc/check-against-url.js';
-import type { IObject, ICollection, IOrderedCollection } from './type.js';
+import type { IObject, ICollection, IOrderedCollection, IPost } from './type.js';
 
 export class Resolver {
 	private history: Set<string>;
 	/** 旗鯖fork: 取得が一時的に失敗した URL */
 	private temporaryFailures = new Set<string>();
+	/** 旗鯖fork: 取得した投稿のうち、まだ登録に使える物（takeFetchedPost） */
+	private fetchedPosts = new Map<string, IPost>();
 	private user?: MiLocalUser;
 	private logger: Logger;
 
@@ -60,6 +62,18 @@ export class Resolver {
 	@bindThis
 	public getRecursionLimit(): number {
 		return this.recursionLimit;
+	}
+
+	/**
+	 * 旗鯖fork: この処理で取得した投稿を、もう一度登録に使うために取り出す。取り直しはしない。
+	 * 投稿を取得したあと、登録する前に、別の投稿（投稿者のピン留めなど）がそれを引用していることがある。
+	 * 取り出せるのは 1 回だけなので、互いに引用し合う投稿でも繰り返しは終わる。
+	 */
+	@bindThis
+	public takeFetchedPost(url: string): IPost | undefined {
+		const post = this.fetchedPosts.get(url);
+		this.fetchedPosts.delete(url);
+		return post;
 	}
 
 	@bindThis
@@ -132,6 +146,9 @@ export class Resolver {
 		) {
 			throw new IdentifiableError('72180409-793c-4973-868e-5a118eb5519b', 'invalid response');
 		}
+
+		// 旗鯖fork: 照合をゆるめて取得した物は、登録には使わない
+		if (allowSoftfail === FetchAllowSoftFailMask.Strict && isPost(object)) this.fetchedPosts.set(value, object);
 
 		return object;
 	}

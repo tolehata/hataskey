@@ -58,7 +58,7 @@ function fixture() {
 		resolveNote: { value: resolveNote },
 		extractEmojis: { value: extractEmojis },
 	});
-	const resolver = { resolve: async (value: IPost) => value } as unknown as Resolver;
+	const resolver = { resolve: async (value: IPost) => value, takeFetchedPost: () => undefined } as unknown as Resolver;
 	const note = { id: 'https://remote.test/notes/source', type: 'Note', attributedTo: actor.uri, content: fallback(quoteUrl), quoteUrl: quoteUri } as IPost;
 	return { service, create, update, resolveNote, findOneBy, checkProhibitedWordsContain, resolvePerson, resolveImage, resolveUpdatedAttachments, resolver, note, isMediaSilencedHost, extractEmojis };
 }
