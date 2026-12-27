@@ -2527,12 +2527,7 @@ _sensitiveMediaDetection:
   maxImagesPerRequest: "Max images per request"
   maxImagesPerRequestDescription: "Maximum number of images that can be sent in a single request when processing multi-frame at once, such as videos. Any images exceeding this limit will be split and sent sequentially. Please ensure this is set to not exceed the maxParts setting (default: 10) on the detector service. If it exceeds this limit, all items in that chunk will be treated as non-sensitive."
 _emailUnavailable:
-  used: "This email address is already being used"
   format: "The format of this email address is invalid"
-  disposable: "Disposable email addresses may not be used"
-  mx: "This email server is invalid"
-  smtp: "This email server is not responding"
-  banned: "You cannot register with this email address"
 _ffVisibility:
   public: "Public"
   followers: "Visible to followers only"
@@ -13154,6 +13149,7 @@ _hata:
       passwordSet: "Set"
       passwordLengthDescription: "Use a password with 8–64 characters."
       backToInput: "Back to details"
+      signupFailedWithEmail: "Could not register. This email address may not be usable, or there may be a problem with your other details. Check your details or try a different email address."
       relationTitle: "How do you know the server admin?"
       relationDescription: "The next question depends on your answer."
       relationNew: "We haven't met"

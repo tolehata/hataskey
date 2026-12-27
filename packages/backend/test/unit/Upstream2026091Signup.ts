@@ -76,6 +76,16 @@ describe('invitation claims', () => {
 		expect(fixture.pending).not.toHaveBeenCalled();
 	});
 
+	test.each(['used', 'format', 'disposable', 'mx', 'banned', null])('使えないメールアドレスは、理由（%s）を出し分けずに断る', async reason => {
+		const fixture = setup(true);
+		fixture.email.validateEmailForAccount.mockResolvedValue({ available: false, reason } as never);
+		const { promise, reply } = fixture.request();
+		await expect(promise).resolves.toBeUndefined();
+		expect(reply.code).toHaveBeenCalledExactlyOnceWith(400);
+		expect(fixture.pending).not.toHaveBeenCalled();
+		expect(fixture.ticket.usedAt).toBeNull();
+	});
+
 	test.each([false, true])('a failed signup releases its uncommitted invitation (email=%s)', async email => {
 		const fixture = setup(email);
 		(email ? fixture.pending : fixture.signup).mockRejectedValueOnce(new Error('storage failed'));

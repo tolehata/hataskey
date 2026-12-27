@@ -2578,12 +2578,7 @@ _sensitiveMediaDetection:
   maxImagesPerRequestDescription: "動画など複数フレームを判定する際、1回のリクエストにまとめて送る画像の最大枚数です。これを超える分は分割して順次送信されます。sensitive-detector 側の maxParts 設定（デフォルト: 10）を超えないように設定してください。超えた場合、そのチャンクは全件非センシティブ扱いとなります。"
 
 _emailUnavailable:
-  used: "既に使用されています"
   format: "形式が正しくありません"
-  disposable: "恒久的に使用可能なアドレスではありません"
-  mx: "正しいメールサーバーではありません"
-  smtp: "メールサーバーが応答しません"
-  banned: "このメールアドレスでは登録できません"
 
 _ffVisibility:
   public: "公開"
@@ -13303,6 +13298,7 @@ _hata:
       passwordSet: "設定済み"
       passwordLengthDescription: "パスワードは8〜64文字で入力してください。"
       backToInput: "入力に戻る"
+      signupFailedWithEmail: "登録できませんでした。このメールアドレスを使用できないか、ほかの入力内容に問題がある可能性があります。入力内容を確認するか、別のメールアドレスをお試しください。"
       relationTitle: "サーバー管理者とのご関係を教えてください"
       relationDescription: "答えによって、次にお聞きすることが変わります。"
       relationNew: "はじめまして"

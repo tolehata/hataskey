@@ -23,7 +23,7 @@ vi.mock('@/instance.js', async () => {
 });
 vi.mock('@/i18n.js', () => {
 	const words = new Proxy({}, { get: (_, key) => String(key) });
-	return { i18n: { ts: { ...words, _hata: { _registrationApplications: { _application: words, _flow: words }, _concrnt: { _signin: words } }, _signup: words }, tsx: { _signup: { emailSent: ({ email }: { email: string }) => email } } } };
+	return { i18n: { ts: { ...words, somethingHappened: 'somethingHappened', _hata: { _registrationApplications: { _application: words, _flow: words }, _concrnt: { _signin: words } }, _signup: words }, tsx: { _signup: { emailSent: ({ email }: { email: string }) => email } } } };
 });
 // 連携の段の中身は MkRegistrationApplication.concrnt.test.ts で見る
 vi.mock('@/components/MkRegistrationApplication.concrnt.vue', () => ({ default: { render: () => null } }));
@@ -46,7 +46,7 @@ type FormState = {
 	hCaptchaResponse: string | null; mCaptchaResponse: string | null; reCaptchaResponse: string | null;
 	turnstileResponse: string | null; testcaptchaResponse: string | null; submitting: boolean;
 	shouldDisableSubmitting: boolean; onAgreementChange: (value: boolean) => void;
-	onChangeUsername: () => void; onChangeEmail: () => void; onRulesDone: () => void; reviewInput: () => void; onSubmit: () => Promise<void>;
+	onChangeUsername: () => void; onChangeEmail: () => void; onInputEmail: (ev: Event) => void; onRulesDone: () => void; reviewInput: () => void; onSubmit: () => Promise<void>;
 	relation: 'new' | 'known' | null; returnToReview: boolean; shownError: string | null; stepIndex: number; steps: string[];
 	goNext: () => void; goBack: () => void; editStep: (step: string) => void; chooseRelation: (value: 'new' | 'known') => void;
 };
@@ -502,24 +502,48 @@ describe('招待登録の入力・最終確認', () => {
 	test('古い空き確認は現値・空値を上書きしない', async () => {
 		const { state } = mount(Signup, { agreementsAccepted: true });
 		const name = deferred<{ available: boolean }>(); mocks.api.mockReturnValueOnce(name.promise); state.username = 'old'; state.onChangeUsername(); state.username = ''; state.onChangeUsername(); name.resolve({ available: true }); await flush(); expect(state.usernameState).toBeNull();
-		const email = deferred<{ available: boolean }>(); mocks.api.mockReturnValueOnce(email.promise); state.email = 'old@example.test'; state.onChangeEmail(); state.email = ''; state.onChangeEmail(); email.resolve({ available: true }); await flush(); expect(state.emailState).toBeNull();
 	});
-	test('最新のユーザー名とメールの空き確認は利用可能へ進む', async () => {
+	test('最新のユーザー名の空き確認は利用可能へ進む', async () => {
 		const { state } = mount(Signup, { agreementsAccepted: true });
 		const name = deferred<{ available: boolean }>();
-		const email = deferred<{ available: boolean }>();
-		mocks.api.mockReturnValueOnce(name.promise).mockReturnValueOnce(email.promise);
+		mocks.api.mockReturnValueOnce(name.promise);
 		state.username = 'member';
 		state.onChangeUsername();
-		state.email = 'member@example.test';
-		state.onChangeEmail();
 		expect(state.usernameState).toBe('wait');
-		expect(state.emailState).toBe('wait');
 		name.resolve({ available: true });
-		email.resolve({ available: true });
 		await flush();
 		expect(state.usernameState).toBe('ok');
-		expect(state.emailState).toBe('ok');
+	});
+	test('メールは入力中に形式だけを見て、使用済みかどうかをサーバーへ問い合わせない', async () => {
+		instance.emailRequiredForSignup = true;
+		const { state } = mount(Signup, { agreementsAccepted: true });
+		fill(state);
+		for (const [email, expected] of [['', null], ['member', 'invalid-format'], ['member@example', 'invalid-format'], [`${'a'.repeat(250)}@example.test`, 'invalid-format'], ['member@example.test', 'ok']] as const) {
+			state.email = email;
+			state.onChangeEmail();
+			expect(state.emailState).toBe(expected);
+			expect(state.shouldDisableSubmitting).toBe(expected !== 'ok');
+		}
+		// 打ち直している間は、前のアドレスのまま送れない
+		state.onInputEmail({ target: { value: 'other@example.test' } } as unknown as Event);
+		expect(state.shouldDisableSubmitting).toBe(true);
+		await flush();
+		expect(mocks.api).not.toHaveBeenCalled();
+	});
+	test.each([
+		{ required: true, status: 400, text: 'signupFailedWithEmail' },
+		{ required: true, status: 500, text: 'somethingHappened' },
+		{ required: false, status: 400, text: 'somethingHappened' },
+	])('登録の失敗は、使用済みかどうかを言い切らずに案内する（メール必須 $required / $status）', async ({ required, status, text }) => {
+		instance.emailRequiredForSignup = required;
+		const { state } = mount(Signup, { agreementsAccepted: true });
+		fill(state);
+		state.reviewInput();
+		mocks.fetch.mockResolvedValueOnce({ ok: false, status });
+		await state.onSubmit();
+		expect(mocks.alert).toHaveBeenCalledExactlyOnceWith({ type: 'error', text }, undefined);
+		expect(state.step).toBe('input');
+		expect(state.email).toBe('member@example.test');
 	});
 	test('メール確認待ち経路とautoSetログイン経路を維持する', async () => {
 		const signup = vi.fn(); const pending = vi.fn(); const item = mount(Signup, { agreementsAccepted: true, autoSet: true, onSignup: signup, onSignupEmailPending: pending }); fill(item.state); item.state.reviewInput(); await item.state.onSubmit(); expect(signup).toHaveBeenCalledWith({ token: 'test-token' }); expect(mocks.login).toHaveBeenCalledWith('test-token'); expect(pending).not.toHaveBeenCalled();

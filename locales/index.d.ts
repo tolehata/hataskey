@@ -9873,29 +9873,9 @@ export interface Locale extends ILocale {
     };
     "_emailUnavailable": {
         /**
-         * 既に使用されています
-         */
-        "used": string;
-        /**
          * 形式が正しくありません
          */
         "format": string;
-        /**
-         * 恒久的に使用可能なアドレスではありません
-         */
-        "disposable": string;
-        /**
-         * 正しいメールサーバーではありません
-         */
-        "mx": string;
-        /**
-         * メールサーバーが応答しません
-         */
-        "smtp": string;
-        /**
-         * このメールアドレスでは登録できません
-         */
-        "banned": string;
     };
     "_ffVisibility": {
         /**
@@ -51152,6 +51132,10 @@ export interface Locale extends ILocale {
                  * 入力に戻る
                  */
                 "backToInput": string;
+                /**
+                 * 登録できませんでした。このメールアドレスを使用できないか、ほかの入力内容に問題がある可能性があります。入力内容を確認するか、別のメールアドレスをお試しください。
+                 */
+                "signupFailedWithEmail": string;
                 /**
                  * サーバー管理者とのご関係を教えてください
                  */

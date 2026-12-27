@@ -211,7 +211,8 @@ export class EmailService {
 		valid: boolean;
 		reason: 'used' | 'format' | 'disposable' | 'mx' | 'smtp' | null;
 	}> {
-		const endpoint = 'https://verifymail.io/api/' + emailAddress + '?key=' + verifymailAuthKey;
+		// 旗鯖fork: アドレスの中の記号が URL の区切りにならないようにする
+		const endpoint = `https://verifymail.io/api/${encodeURIComponent(emailAddress)}?key=${encodeURIComponent(verifymailAuthKey)}`;
 		const res = await this.httpRequestService.send(endpoint, {
 			method: 'GET',
 			headers: {
@@ -280,9 +281,11 @@ export class EmailService {
 		valid: boolean;
 		reason: 'used' | 'format' | 'blacklist' | 'mx' | 'smtp' | 'network' | T | null;
 	}> {
-		const endpoint = truemailInstance + '?email=' + emailAddress;
 		try {
-			const res = await this.httpRequestService.send(endpoint, {
+			// 旗鯖fork: アドレスの中の記号が URL の区切りにならないようにする
+			const endpoint = new URL(truemailInstance);
+			endpoint.searchParams.set('email', emailAddress);
+			const res = await this.httpRequestService.send(endpoint.href, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',

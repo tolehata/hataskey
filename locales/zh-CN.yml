@@ -2280,12 +2280,7 @@ _sensitiveMediaDetection:
   maxImagesPerRequest: "单次检测请求最大图像数量"
   maxImagesPerRequestDescription: "此为在检测动画等多帧图像时，单次请求中可发送的图像数量上限。超出此值时动画将被拆分并按序发送。请勿将此值设为超出 sensitive-detector 侧的 maxParts 的值（默认：10），否则对应的分块将全被视为非敏感媒体。"
 _emailUnavailable:
-  used: "已经被使用过"
   format: "无效的格式"
-  disposable: "不是永久可用的地址"
-  mx: "邮件服务器不正确"
-  smtp: "邮件服务器没有响应"
-  banned: "无法使用此邮件地址注册"
 _ffVisibility:
   public: "公开"
   followers: "只有关注你的用户能看到"
@@ -12707,6 +12702,7 @@ _hata:
       passwordSet: "已设置"
       passwordLengthDescription: "请使用 8 到 64 个字符的密码。"
       backToInput: "返回填写"
+      signupFailedWithEmail: "注册失败。此邮箱地址可能无法使用，或其他填写内容有误。请检查填写内容，或尝试其他邮箱地址。"
       relationTitle: "你和服务器管理员是什么关系？"
       relationDescription: "接下来的问题会根据你的回答而变化。"
       relationNew: "我们还不认识"

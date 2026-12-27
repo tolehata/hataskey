@@ -35,16 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts.emailAddress }} <div v-tooltip:dialog="i18n.ts._signup.emailAddressInfo" class="_button _help"><i class="ti ti-help-circle"></i></div></template>
 				<template #prefix><i class="ti ti-mail"></i></template>
 				<template #caption>
-					<span v-if="emailState === 'wait'" style="color:#999"><MkLoading :em="true"/> {{ i18n.ts.checking }}</span>
-					<span v-else-if="emailState === 'ok'" style="color: var(--MI_THEME-success)"><i class="ti ti-check ti-fw"></i> {{ i18n.ts.available }}</span>
-					<span v-else-if="emailState === 'unavailable:used'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.used }}</span>
-					<span v-else-if="emailState === 'unavailable:format'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.format }}</span>
-					<span v-else-if="emailState === 'unavailable:disposable'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.disposable }}</span>
-					<span v-else-if="emailState === 'unavailable:banned'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.banned }}</span>
-					<span v-else-if="emailState === 'unavailable:mx'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.mx }}</span>
-					<span v-else-if="emailState === 'unavailable:smtp'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.smtp }}</span>
-					<span v-else-if="emailState === 'unavailable'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.unavailable }}</span>
-					<span v-else-if="emailState === 'error'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.error }}</span>
+					<span v-if="emailState === 'invalid-format'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.format }}</span>
 				</template>
 			</MkInput>
 			<MkInput v-model="password" :disabled="submitting" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" required data-cy-signup-password @update:modelValue="onChangePassword" @keydown="checkCapsLock" @focus="checkCapsLock" @click="checkCapsLock">
@@ -157,7 +148,6 @@ watch(() => [instance.registrationClosed, instance.disableRegistration, instance
 	modeVersion++;
 	step.value = 'input';
 	usernameAbortController.value?.abort();
-	emailAbortController.value?.abort();
 	if (!instance.registrationClosed) {
 		onChangeUsername();
 		if (instance.emailRequiredForSignup) onChangeEmail();
@@ -187,7 +177,7 @@ const retypedPassword = ref<string>('');
 const invitationCode = ref<string>('');
 const email = ref('');
 const usernameState = ref<null | 'wait' | 'ok' | 'unavailable' | 'error' | 'invalid-format' | 'min-range' | 'max-range'>(null);
-const emailState = ref<null | 'wait' | 'ok' | 'unavailable:used' | 'unavailable:format' | 'unavailable:disposable' | 'unavailable:banned' | 'unavailable:mx' | 'unavailable:smtp' | 'unavailable' | 'error'>(null);
+const emailState = ref<null | 'ok' | 'invalid-format'>(null);
 const passwordStrength = ref<'' | 'low' | 'medium' | 'high'>('');
 const passwordRetypeState = ref<null | 'match' | 'not-match'>(null);
 const submitting = ref<boolean>(false);
@@ -197,7 +187,6 @@ const reCaptchaResponse = ref<string | null>(null);
 const turnstileResponse = ref<string | null>(null);
 const testcaptchaResponse = ref<string | null>(null);
 const usernameAbortController = shallowRef<null | AbortController>(null);
-const emailAbortController = shallowRef<null | AbortController>(null);
 
 const shouldDisableSubmitting = computed((): boolean => {
 	return !props.agreementsAccepted || instance.registrationClosed || submitting.value ||
@@ -206,7 +195,7 @@ const shouldDisableSubmitting = computed((): boolean => {
 		instance.enableRecaptcha && !reCaptchaResponse.value ||
 		instance.enableTurnstile && !turnstileResponse.value ||
 		instance.enableTestcaptcha && !testcaptchaResponse.value ||
-		instance.emailRequiredForSignup && (emailState.value !== 'ok' || email.value.trim().length > 256 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) ||
+		instance.emailRequiredForSignup && (emailState.value !== 'ok' || !isEmailFormat(email.value)) ||
 		instance.disableRegistration && invitationCode.value.trim() === '' ||
 		usernameState.value !== 'ok' ||
 		passwordRetypeState.value !== 'match' || password.value !== retypedPassword.value ||
@@ -282,7 +271,7 @@ function onChangeUsername(): void {
 }
 
 // 入力欄は debounce されていて email が更新されるのは遅延後なので、
-// それまでの間に前のアドレスの確認結果で送信できてしまわないよう、打鍵の時点で状態をクリアする
+// それまでの間に前のアドレスで送信できてしまわないよう、打鍵の時点で状態をクリアする
 function onInputEmail(ev: Event): void {
 	// type="email" は前後の空白を取り除くので、打鍵しても値が変わらないことがある。
 	// その場合は update:modelValue が来ないので、状態を維持するか、クリア済みならここで確認し直す
@@ -291,44 +280,18 @@ function onInputEmail(ev: Event): void {
 		return;
 	}
 
-	emailAbortController.value?.abort();
-	emailAbortController.value = null;
 	emailState.value = null;
 }
 
+function isEmailFormat(value: string): boolean {
+	const address = value.trim();
+	return address.length <= 256 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
+}
+
+// 旗鯖fork: 登録済みのアドレスかどうかを第三者が調べられないよう、入力中は形式だけを見る。
+// 使用できるかどうかは、登録の送信のときにサーバーが確かめる
 function onChangeEmail(): void {
-	emailAbortController.value?.abort();
-	emailAbortController.value = null;
-	if (disposed || instance.registrationClosed) return;
-	if (email.value === '') {
-		emailState.value = null;
-		return;
-	}
-
-	emailState.value = 'wait';
-	const controller = new AbortController();
-	const checkedEmail = email.value;
-	const version = modeVersion;
-	emailAbortController.value = controller;
-	const isCurrent = () => !disposed && !controller.signal.aborted && emailAbortController.value === controller && email.value === checkedEmail && version === modeVersion && !instance.registrationClosed;
-
-	misskeyApi('email-address/available', {
-		emailAddress: checkedEmail,
-	}, undefined, controller.signal).then(result => {
-		if (!isCurrent()) return;
-		emailState.value = result.available ? 'ok' :
-			result.reason === 'used' ? 'unavailable:used' :
-			result.reason === 'format' ? 'unavailable:format' :
-			result.reason === 'disposable' ? 'unavailable:disposable' :
-			result.reason === 'banned' ? 'unavailable:banned' :
-			result.reason === 'mx' ? 'unavailable:mx' :
-			result.reason === 'smtp' ? 'unavailable:smtp' :
-			'unavailable';
-	}).catch((err) => {
-		if (isCurrent() && err.name !== 'AbortError') {
-			emailState.value = 'error';
-		}
-	});
+	emailState.value = email.value === '' ? null : isEmailFormat(email.value) ? 'ok' : 'invalid-format';
 }
 
 watch([password, retypedPassword], onChangePasswordRetype, { flush: 'sync' });
@@ -432,13 +395,13 @@ async function onSubmit(): Promise<void> {
 			}
 		}
 	} else {
-		onSignupApiError();
+		onSignupApiError(requiresEmail && res?.status === 400);
 	}
 
 	submitting.value = false;
 }
 
-function onSignupApiError() {
+function onSignupApiError(mayBeEmail: boolean) {
 	if (disposed) return;
 	submitting.value = false;
 	resetCaptcha();
@@ -446,7 +409,8 @@ function onSignupApiError() {
 
 	os.alert({
 		type: 'error',
-		text: i18n.ts.somethingHappened,
+		// 旗鯖fork: 使用済みかどうかは言い切らず、入力内容の見直しを案内する
+		text: mayBeEmail ? flow.signupFailedWithEmail : i18n.ts.somethingHappened,
 	}, popup);
 }
 
@@ -470,7 +434,6 @@ onMounted(() => {
 onUnmounted(() => {
 	disposed = true;
 	usernameAbortController.value?.abort();
-	emailAbortController.value?.abort();
 	clearSecrets();
 	window.removeEventListener('keydown', checkCapsLock);
 	window.removeEventListener('keyup', checkCapsLock);

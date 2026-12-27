@@ -2151,12 +2151,7 @@ _sensitiveMediaDetection:
   analyzeVideos: "啟用影片分析"
   analyzeVideosDescription: "除了靜止影像以外，也分析影片。伺服器的負荷會稍微增加。"
 _emailUnavailable:
-  used: "已被使用"
   format: "格式無效"
-  disposable: "不是永久可用的地址"
-  mx: "郵件伺服器不正確"
-  smtp: "郵件伺服器沒有應答"
-  banned: "無法使用此電子郵件地址註冊"
 _ffVisibility:
   public: "公開"
   followers: "只有關注您的使用者能看到"
@@ -13224,6 +13219,7 @@ _hata:
       passwordSet: "已設定"
       passwordLengthDescription: "請使用 8 到 64 個字符的密碼。"
       backToInput: "返回填寫"
+      signupFailedWithEmail: "註冊失敗。此電子郵件地址可能無法使用，或其他填寫內容有誤。請檢查填寫內容，或嘗試其他電子郵件地址。"
       relationTitle: "你和伺服器管理員是什麼關係？"
       relationDescription: "接下來的問題會根據你的回答而變化。"
       relationNew: "我們還不認識"
