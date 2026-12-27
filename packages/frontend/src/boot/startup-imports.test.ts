@@ -35,6 +35,21 @@ describe('起動の途中で 1 本ずつ読みに行かない', () => {
 	});
 });
 
+describe('使うまで要らない部品を起動の JS に入れない', () => {
+	test.each([
+		['components/MkHataskeyNotificationToasts.vue', '@/components/MkHataskeyNotificationToast.vue'],
+		['utility/weather-effect-manager.ts', '@/utility/weather-effect-create.js'],
+		['utility/weather-effect-manager.ts', '@/utility/weather-effect.js'],
+		['composables/use-uploader.ts', '@misskey-dev/browser-image-resizer'],
+		['composables/use-uploader.ts', '@/utility/watermark.js'],
+		['utility/concrnt/crosspost.ts', './cfm.js'],
+		['utility/concrnt/cfm-text.ts', '@concrnt/cfm'],
+	])('%s は %s を分けて読む', (path, target) => {
+		const imports = Array.from(source(path).matchAll(/^import (?!type )[^;]*?from '([^']+)';/gm), match => match[1]);
+		expect(imports).not.toContain(target);
+	});
+});
+
 describe('設定の検索の本体を起動の JS に入れない', () => {
 	test.each(['components/global/SearchMarker.vue', 'components/settings-redesign/SettingsControlRelated.vue'])('%s は、関連する設定を引く関数だけを読む', path => {
 		const text = source(path);

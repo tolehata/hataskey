@@ -94,6 +94,15 @@ export function collectModifications(sourceCode: string, fileName: string, fileL
 
 	modifications.push(...collectMarked(programNode, sourceCode, fileLogger));
 
+	// 旗鯖fork: 名前を取り込まない import（使っていない import の残り）は、実体の塊の分も外す。残すと全部の訳を読む
+	for (const node of programNode.body) {
+		if (node.type !== 'ImportDeclaration' || node.specifiers.length !== 0) continue;
+		if (!inliner.i18nFileNames.some(name => name !== inliner.i18nFileName && node.source.value === `./${name}`)) continue;
+		assertType<AstNode>(node);
+		fileLogger.debug('Importing the locale chunk without specifiers, removing the import.');
+		modifications.push({ type: 'delete', begin: node.start, end: node.end, localizedOnly: false });
+	}
+
 	const importSpecifierResult = findImportSpecifier(programNode, inliner.i18nFileName, 'i18n');
 
 	switch (importSpecifierResult.type) {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, createApp as createVueApp, defineComponent, h, nextTick, provide, ref } from 'vue';
 import * as Vue from 'vue';
 import type { App } from 'vue';
@@ -12,6 +12,7 @@ import { mainRouter } from '@/router.js';
 import { popups } from '@/os.js';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import MkToast from '@/components/MkToast.vue';
+import { loadHataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import { welcomeBackState } from '@/utility/welcome-back-display.js';
 import HataNavbarNewNotes from '@/components/HataNavbarNewNotes.vue';
 import { createHataskeyTimelineNewNotes, useRetainedHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
@@ -64,6 +65,9 @@ it('limits forced toast motion to the surface that explicitly opts in', () => {
 	expect(hataskeyToastMotionEnabled({ ...regular, animations: ref(false) }, true, false)).toBe(false);
 	expect(hataskeyToastMotionEnabled(goes, false, true)).toBe(true);
 });
+
+// 札は分けて読む。ここでは読み終えたあとの動きを確かめる
+beforeAll(loadHataskeyToastCard);
 
 beforeEach(() => {
 	frameCallback = undefined;

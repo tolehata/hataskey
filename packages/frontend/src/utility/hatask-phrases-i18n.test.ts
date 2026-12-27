@@ -5,8 +5,10 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, test } from 'vitest';
-import { HATASK_PHRASE_TRANSLATIONS, translateHataskPhrase } from './hatask-phrases-i18n.js';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { HATASK_PHRASES_EN } from './hatask-phrases-en.js';
+import { HATASK_PHRASES_ZH } from './hatask-phrases-zh.js';
+import { hataskPhraseTranslationsReady, loadHataskPhraseTranslations, translateHataskPhrase } from './hatask-phrases-i18n.js';
 import { getPhraseCount } from './hatask-phrases.js';
 
 type Translation = {
@@ -72,9 +74,15 @@ function unsafeTemplatePaths(table: TranslationTable): string[] {
 
 const source = readFileSync(resolve(process.cwd(), 'src/utility/hatask-phrases.ts'), 'utf8');
 const sourcePhrases = extractSourcePhrases(source);
-const translations: TranslationTable = HATASK_PHRASE_TRANSLATIONS;
+const zhTable: Readonly<Record<string, string>> = HATASK_PHRASES_ZH;
+const translations: TranslationTable = Object.fromEntries(Object.entries(HATASK_PHRASES_EN).map(([key, en]) => [key, { en, zh: zhTable[key] }]));
 
 describe('Hatask HataEye fixed-phrase translations', () => {
+	beforeAll(async () => {
+		await loadHataskPhraseTranslations('en-US');
+		await loadHataskPhraseTranslations('zh-CN');
+	});
+
 	test('原文は1,779件・1,776ユニークで、既知の3件だけが重複する', () => {
 		expect(getPhraseCount()).toBe(1779);
 		expect(sourcePhrases).toHaveLength(1779);
@@ -88,6 +96,7 @@ describe('Hatask HataEye fixed-phrase translations', () => {
 
 	test('辞書が原文1,776キーを過不足なく一度ずつ持つ', () => {
 		expect(Object.keys(translations)).toHaveLength(1776);
+		expect(Object.keys(zhTable)).toEqual(Object.keys(translations));
 		expect(missingKeys(sourcePhrases, translations)).toEqual([]);
 		expect(extraKeys(sourcePhrases, translations)).toEqual([]);
 	});
@@ -141,5 +150,44 @@ describe('Hatask HataEye fixed-phrase translations', () => {
 
 		const unsafeTemplate = { ...translations, [firstKey]: { en: '${unsafe}', zh: translations[firstKey].zh } };
 		expect(unsafeTemplatePaths(unsafeTemplate)).toEqual([`${firstKey}.en`]);
+	});
+});
+
+describe('訳の表の読み込み', () => {
+	test('その言語の表だけを読み、日本語では何も読まない', async () => {
+		vi.resetModules();
+		const read: string[] = [];
+		vi.doMock('./hatask-phrases-en.js', () => { read.push('en'); return { HATASK_PHRASES_EN: { 原文: 'Source' } }; });
+		vi.doMock('./hatask-phrases-zh.js', () => { read.push('zh'); return { HATASK_PHRASES_ZH: { 原文: '原句' } }; });
+		const fresh = await import('./hatask-phrases-i18n.js');
+		await fresh.loadHataskPhraseTranslations('ja-JP');
+		expect([read, fresh.hataskPhraseTranslationsReady('ja-JP'), fresh.hataskPhraseTranslationsReady('en-US')]).toEqual([[], true, false]);
+		await fresh.loadHataskPhraseTranslations('en-US');
+		expect([read, fresh.hataskPhraseTranslationsReady('en-US'), fresh.translateHataskPhrase('原文', 'en-US')]).toEqual([['en'], true, 'Source']);
+		await fresh.loadHataskPhraseTranslations('zh-TW');
+		expect([read, fresh.translateHataskPhrase('原文', 'zh-TW')]).toEqual([['en', 'zh'], '原句']);
+	});
+
+	test('読めなかったら原文のまま出す', async () => {
+		vi.resetModules();
+		vi.doMock('./hatask-phrases-en.js', () => { throw new Error('offline'); });
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const fresh = await import('./hatask-phrases-i18n.js');
+		await fresh.loadHataskPhraseTranslations('en-US');
+		expect([fresh.hataskPhraseTranslationsReady('en-US'), fresh.translateHataskPhrase('原文', 'en-US')]).toEqual([true, '原文']);
+		expect(warn).toHaveBeenCalledOnce();
+		warn.mockRestore();
+		vi.doUnmock('./hatask-phrases-en.js');
+		vi.doUnmock('./hatask-phrases-zh.js');
+	});
+
+	test('訳が届くまでは、日本語の原文でなく既定のあいさつを出す', async () => {
+		vi.resetModules();
+		vi.doMock('@/utility/intl-const.js', () => ({ versatileLang: 'en-US' }));
+		const phrases = await import('./hatask-phrases.js');
+		expect(phrases.getPhrase()).toBe('Hello!');
+		await (await import('./hatask-phrases-i18n.js')).loadHataskPhraseTranslations('en-US');
+		expect(ENGLISH_FORBIDDEN_SCRIPT.test(phrases.getPhrase())).toBe(false);
+		vi.doUnmock('@/utility/intl-const.js');
 	});
 });

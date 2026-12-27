@@ -46,28 +46,28 @@ const failed = ref(false);
 const counts = computed<[name: string, value: string][]>(() => {
 	const s = stats.value;
 	if (s == null) return [];
-	const { ts } = i18n;
+	// 鍵ごとに i18n.ts から直接引く。まとめて取り出すと、全部の訳を読む塊になる
 	return [
-		[ts.notesCount, number(s.notesCount)],
-		[ts.repliesCount, number(s.repliesCount)],
-		[ts.renotesCount, number(s.renotesCount)],
-		[ts.repliedCount, number(s.repliedCount)],
-		[ts.renotedCount, number(s.renotedCount)],
-		[ts.pollVotesCount, number(s.pollVotesCount)],
-		[ts.pollVotedCount, number(s.pollVotedCount)],
-		[ts.sentReactionsCount, number(s.sentReactionsCount)],
-		[ts.receivedReactionsCount, number(s.receivedReactionsCount)],
-		[ts.noteFavoritesCount, number(s.noteFavoritesCount)],
-		[ts.followingCount, number(s.followingCount)],
-		[`${ts.followingCount} (${ts.local})`, number(s.localFollowingCount)],
-		[`${ts.followingCount} (${ts.remote})`, number(s.remoteFollowingCount)],
-		[ts.followersCount, number(s.followersCount)],
-		[`${ts.followersCount} (${ts.local})`, number(s.localFollowersCount)],
-		[`${ts.followersCount} (${ts.remote})`, number(s.remoteFollowersCount)],
-		[ts.pageLikesCount, number(s.pageLikesCount)],
-		[ts.pageLikedCount, number(s.pageLikedCount)],
-		[ts.driveFilesCount, number(s.driveFilesCount)],
-		[ts.driveUsage, bytes(s.driveUsage)],
+		[i18n.ts.notesCount, number(s.notesCount)],
+		[i18n.ts.repliesCount, number(s.repliesCount)],
+		[i18n.ts.renotesCount, number(s.renotesCount)],
+		[i18n.ts.repliedCount, number(s.repliedCount)],
+		[i18n.ts.renotedCount, number(s.renotedCount)],
+		[i18n.ts.pollVotesCount, number(s.pollVotesCount)],
+		[i18n.ts.pollVotedCount, number(s.pollVotedCount)],
+		[i18n.ts.sentReactionsCount, number(s.sentReactionsCount)],
+		[i18n.ts.receivedReactionsCount, number(s.receivedReactionsCount)],
+		[i18n.ts.noteFavoritesCount, number(s.noteFavoritesCount)],
+		[i18n.ts.followingCount, number(s.followingCount)],
+		[`${i18n.ts.followingCount} (${i18n.ts.local})`, number(s.localFollowingCount)],
+		[`${i18n.ts.followingCount} (${i18n.ts.remote})`, number(s.remoteFollowingCount)],
+		[i18n.ts.followersCount, number(s.followersCount)],
+		[`${i18n.ts.followersCount} (${i18n.ts.local})`, number(s.localFollowersCount)],
+		[`${i18n.ts.followersCount} (${i18n.ts.remote})`, number(s.remoteFollowersCount)],
+		[i18n.ts.pageLikesCount, number(s.pageLikesCount)],
+		[i18n.ts.pageLikedCount, number(s.pageLikedCount)],
+		[i18n.ts.driveFilesCount, number(s.driveFilesCount)],
+		[i18n.ts.driveUsage, bytes(s.driveUsage)],
 	];
 });
 

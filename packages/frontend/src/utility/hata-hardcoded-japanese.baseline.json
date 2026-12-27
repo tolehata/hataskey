@@ -411,9 +411,17 @@
 		"count": 4,
 		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
 	},
+	"utility/hatask-phrases-en.ts": {
+		"count": 1776,
+		"reason": "Hatask の声かけの日本語の原文（英語の訳と対にして持つ）"
+	},
 	"utility/hatask-phrases-i18n.ts": {
-		"count": 3554,
-		"reason": "Hatask の声かけの日本語の原文（訳と対にして持つ）"
+		"count": 2,
+		"reason": "Hatask の声かけの、日本語の原文の見出しと中国語の訳"
+	},
+	"utility/hatask-phrases-zh.ts": {
+		"count": 3552,
+		"reason": "Hatask の声かけの日本語の原文（中国語の訳と対にして持つ）"
 	},
 	"utility/hatask-phrases.ts": {
 		"count": 1782,

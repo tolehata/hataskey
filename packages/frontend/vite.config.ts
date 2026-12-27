@@ -328,6 +328,11 @@ export function getConfig(): UserConfig {
 		resolve: {
 			extensions,
 			alias: {
+				// 旗鯖fork: @concrnt/client が使う署名の部品（@cosmjs/crypto）が、使わない libsodium（約 0.7MB）まで読み込むので外す
+				'libsodium-wrappers-sumo': __dirname + '/src/utility/concrnt/libsodium-stub.ts',
+				// 旗鯖fork: sanitize-html が、使わない style 属性の検査のために postcss まで読み込むので外す
+				// （試しの中には本物を使うものがあるので、build のときだけ）
+				...process.env.NODE_ENV === 'production' ? { 'postcss': __dirname + '/src/utility/postcss-stub.ts' } : {},
 				'@/': __dirname + '/src/',
 				'@@/': __dirname + '/../frontend-shared/',
 				'/client-assets/': __dirname + '/assets/',
@@ -410,7 +415,8 @@ export function getConfig(): UserConfig {
 					},
 					entryFileNames: `scripts/${localesHash}-[hash:8].js`,
 					chunkFileNames: `scripts/${localesHash}-[hash:8].js`,
-					assetFileNames: `assets/${localesHash}-[hash:8][extname]`,
+					// 旗鯖fork: 訳は JS にだけ埋まるので、フォント・画像・CSS の名前には訳のハッシュを付けない。訳だけを変えた更新で取り直しにならない
+					assetFileNames: 'assets/[hash:8][extname]',
 					paths(id) {
 						for (const p of externalPackages) {
 							if (p.match.test(id)) {

@@ -4,7 +4,6 @@
  */
 
 import * as Misskey from 'misskey-js';
-import { readAndCompressImage } from '@misskey-dev/browser-image-resizer';
 import isAnimated from 'is-file-animated';
 import { EventEmitter } from 'eventemitter3';
 import { computed, markRaw, onMounted, onUnmounted, ref, triggerRef } from 'vue';
@@ -18,7 +17,21 @@ import type { Content } from '@/components/MkLightbox.item.vue';
 import * as os from '@/os.js';
 import { isPreviewable, getType } from '@/utility/lightbox.js';
 import { ensureSignin } from '@/i.js';
-import { WatermarkRenderer } from '@/utility/watermark.js';
+
+// 旗鯖fork: 縮小と透かしの部品は画像を付けるまで使わないので、起動の JS に入れない
+const loadImageResizer = () => import('@misskey-dev/browser-image-resizer');
+const loadWatermarkRenderer = () => import('@/utility/watermark.js');
+
+class ImageToolLoadError extends Error {}
+
+/** 旗鯖fork: 読めなかったことを、画像の処理の失敗と見分けられるようにする */
+async function loadImageTool<T>(load: () => Promise<T>): Promise<T> {
+	try {
+		return await load();
+	} catch (err) {
+		throw new ImageToolLoadError('Failed to load the image tool', { cause: err });
+	}
+}
 
 export type UploaderFeatures = {
 	imageEditing?: boolean;
@@ -92,6 +105,13 @@ export type UploaderItem = {
 	abort?: (() => void) | null;
 	abortPreprocess?: (() => void) | null;
 };
+
+/** 旗鯖fork: 付けたあとの変更で部品を読めなかったときに戻す値 */
+type UploaderItemSettings = Pick<UploaderItem, 'file' | 'compressionLevel' | 'watermarkPresetId' | 'compressedSize' | 'suffix'>;
+
+function getItemSettings({ file, compressionLevel, watermarkPresetId, compressedSize, suffix }: UploaderItem): UploaderItemSettings {
+	return { file, compressionLevel, watermarkPresetId, compressedSize, suffix };
+}
 
 export function getUploadName(item: UploaderItem): string {
 	return item.name + (item.name.endsWith(item.suffix) ? '' : item.suffix);
@@ -297,6 +317,7 @@ export function useUploader(options: {
 					text: i18n.ts.cropImage,
 					action: async () => {
 						const cropped = await os.cropImageFile(item.file, { aspectRatio: null });
+						const previous = getItemSettings(item);
 						const newObjectUrl = createItemObjectUrl(item, cropped);
 						items.value.splice(items.value.indexOf(item), 1, {
 							...item,
@@ -305,7 +326,7 @@ export function useUploader(options: {
 							objectUrl: newObjectUrl,
 						});
 						const reactiveItem = items.value.find(x => x.id === item.id)!;
-						preprocess(reactiveItem).then(() => {
+						preprocess(reactiveItem, previous).then(() => {
 							triggerRef(items);
 						});
 					},
@@ -323,6 +344,7 @@ export function useUploader(options: {
 							image: item.file,
 						}, {
 							ok: (file) => {
+								const previous = getItemSettings(item);
 								const newObjectUrl = createItemObjectUrl(item, file);
 								items.value.splice(items.value.indexOf(item), 1, {
 									...item,
@@ -331,7 +353,7 @@ export function useUploader(options: {
 									objectUrl: newObjectUrl,
 								});
 								const reactiveItem = items.value.find(x => x.id === item.id)!;
-								preprocess(reactiveItem).then(() => {
+								preprocess(reactiveItem, previous).then(() => {
 									triggerRef(items);
 								});
 							},
@@ -351,8 +373,9 @@ export function useUploader(options: {
 			!item.uploaded
 		) {
 			function changeWatermarkPreset(presetId: string | null) {
+				const previous = getItemSettings(item);
 				item.watermarkPresetId = presetId;
-				preprocess(item).then(() => {
+				preprocess(item, previous).then(() => {
 					triggerRef(items);
 				});
 			}
@@ -402,8 +425,9 @@ export function useUploader(options: {
 			!item.uploaded
 		) {
 			function changeCompressionLevel(level: 0 | 1 | 2 | 3) {
+				const previous = getItemSettings(item);
 				item.compressionLevel = level;
-				preprocess(item).then(() => {
+				preprocess(item, previous).then(() => {
 					triggerRef(items);
 				});
 			}
@@ -577,7 +601,8 @@ export function useUploader(options: {
 		}
 	}
 
-	async function preprocess(item: UploaderItem): Promise<void> {
+	/** 旗鯖fork: previous は、付けたあとの変更のときの、変える前の値 */
+	async function preprocess(item: UploaderItem, previous?: UploaderItemSettings): Promise<void> {
 		item.preprocessing = true;
 		item.preprocessProgress = null;
 
@@ -587,7 +612,21 @@ export function useUploader(options: {
 			} catch (err) {
 				console.error('Failed to preprocess image', err);
 
-			// nop
+				// 旗鯖fork: 部品を読めなかったときに、縮小も透かしもしていない元の画像を黙って送らない。付けたあとの変更なら、前の設定と前に作った画像に戻す
+				if (err instanceof ImageToolLoadError) {
+					if (!items.value.includes(item)) return;
+					if (previous == null) {
+						removeItem(item);
+					} else {
+						Object.assign(item, previous);
+						updateItemObjectUrls(item, item.preprocessedFile ?? item.file);
+						item.preprocessing = false;
+					}
+					os.alert({ type: 'error', title: i18n.ts.somethingHappened, text: 'CODE: ASYNC_COMP_LOAD_FAIL' });
+					return;
+				}
+
+				// nop
 			}
 		}
 
@@ -613,6 +652,7 @@ export function useUploader(options: {
 		const needsWatermark = item.watermarkPresetId != null && WATERMARK_SUPPORTED_TYPES.includes(preprocessedFile.type) && $i.policies.watermarkAvailable;
 		const preset = prefer.s.watermarkPresets.find(p => p.id === item.watermarkPresetId);
 		if (needsWatermark && preset != null) {
+			const { WatermarkRenderer } = await loadImageTool(loadWatermarkRenderer);
 			const canvas = window.document.createElement('canvas');
 			const renderer = new WatermarkRenderer({
 				canvas: canvas,
@@ -650,6 +690,7 @@ export function useUploader(options: {
 				quality: isWebpSupported() ? 0.85 : 0.8,
 			};
 
+			const { readAndCompressImage } = await loadImageTool(loadImageResizer);
 			try {
 				const result = await readAndCompressImage(preprocessedFile, config);
 				if (result.size < preprocessedFile.size || preprocessedFile.type === 'image/webp') {
@@ -742,6 +783,15 @@ export function useUploader(options: {
 	function dispose() {
 		reset();
 	}
+
+	// 旗鯖fork: 起動が落ち着いてから読んでおく。画面を開いたままサーバーが更新されても、画像を付けられるように
+	onMounted(() => {
+		// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Safari には無い
+		(window.requestIdleCallback ?? window.setTimeout)(() => {
+			void loadImageResizer().catch(() => {});
+			if ($i.policies.watermarkAvailable) void loadWatermarkRenderer().catch(() => {});
+		});
+	});
 
 	onUnmounted(() => {
 		dispose();

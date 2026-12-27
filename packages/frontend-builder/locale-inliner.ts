@@ -79,12 +79,20 @@ export class LocaleInliner {
 	 */
 	async updateManifest(entry: string) {
 		const i18nKeys = new Set(Object.keys(this.manifest).filter(key => this.i18nFileNames.some(name => this.manifest[key].file === `${this.scriptsDir}/${name}`)));
-		const sources = new Map(this.chunks.map(chunk => [`${this.scriptsDir}/${chunk.fileName}`, chunk.sourceCode ?? '']));
+		// 外す import を除いた中身で見る
+		const sources = new Map(this.chunks.map(chunk => {
+			const source = new MagicString(chunk.sourceCode ?? '');
+			for (const item of chunk.modifications ?? []) if (item.type === 'delete') source.remove(item.begin, item.end);
+			return [`${this.scriptsDir}/${chunk.fileName}`, source.toString()];
+		}));
 		for (const [key, chunk] of Object.entries(this.manifest)) {
 			if (chunk.imports == null || i18nKeys.has(key)) continue;
 			const source = sources.get(chunk.file) ?? '';
 			chunk.imports = chunk.imports.filter(id => !i18nKeys.has(id) || source.includes(`"./${this.stripScriptDir(this.manifest[id].file)}"`));
 		}
+
+		const wholeLocale = Object.values(this.manifest).filter(chunk => chunk.imports?.some(id => i18nKeys.has(id))).map(chunk => chunk.name ?? chunk.file);
+		if (wholeLocale.length > 0) this.logger.info(`Chunks that still load the whole locale: ${wholeLocale.join(', ')}`);
 
 		const from = new Map<string, string | null>([[entry, null]]);
 		for (const key of from.keys()) {
@@ -120,7 +128,13 @@ export class LocaleInliner {
 			const magicString = new MagicString(chunk.sourceCode);
 			applyWithLocale(magicString, chunk.modifications, localeName, localeJson, fileLogger);
 
-			await fs.writeFile(path.join(this.outputDir, localeName, chunk.fileName), magicString.toString());
+			// 旗鯖fork: 訳の入らない塊はどの言語でも元と同じなので、写しを作らず元のファイルへのハードリンクにする（作れない所では写す）
+			const output = magicString.toString();
+			const outputPath = path.join(this.outputDir, localeName, chunk.fileName);
+			await fs.rm(outputPath, { force: true }); // 前の build のリンクに書くと、元のファイルまで書き換わる
+			const linked = output === chunk.sourceCode
+				&& await fs.link(path.join(this.outputDir, this.scriptsDir, chunk.fileName), outputPath).then(() => true, () => false);
+			if (!linked) await fs.writeFile(outputPath, output);
 		}
 	}
 

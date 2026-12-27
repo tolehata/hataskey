@@ -3,9 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import MagicString from 'magic-string';
 import { parseAst } from 'vite';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { applyWithLocale } from '../../frontend-builder/locale-inliner/apply-with-locale.js';
 import { collectModifications } from '../../frontend-builder/locale-inliner/collect-modifications.js';
 import { LocaleInliner } from '../../frontend-builder/locale-inliner.js';
@@ -97,8 +100,63 @@ describe('印の所に訳を埋める', () => {
 		expect(inline('f(__HATA_I18N__);').logger.error).toHaveBeenCalledOnce();
 	});
 
+	test('名前を取り込まずに実体の塊を読むだけの import は外す', () => {
+		const { code, logger } = inline('import "./real.js";import "./other.js";import "./vue.js";f();');
+		expect(code).toBe('import "./other.js";import "./vue.js";f();');
+		expect(logger.error).not.toHaveBeenCalled();
+	});
+
 	test('先読みの一覧からは、入口のファイルも実体の塊も外す', () => {
 		expect(inline('const deps = ["scripts/relay.js", "scripts/real.js", "scripts/vue.js"];').code)
 			.toBe('const deps = ["ja-JP/entry.js", "ja-JP/entry.js", "ja-JP/vue.js"];');
+	});
+});
+
+describe('書き出すファイル', () => {
+	const files: Record<string, string> = {
+		'relay.js': 'export { t as i18n } from "./real.js";',
+		'real.js': 'export const t = 1;',
+		'entry.js': 'import "./real.js";f(__HATA_I18N__.ts.ok);',
+		'whole.js': 'import { t } from "./real.js";g(t);',
+		'plain.js': 'h(1);',
+	};
+	let outputDir: string;
+
+	async function build() {
+		for (const [name, code] of Object.entries(files)) await writeFile(join(outputDir, 'scripts', name), code);
+		const chunk = (name: string, imports: string[] = []) => ({ file: `scripts/${name}.js`, name, imports });
+		const inliner = new LocaleInliner({
+			outputDir, scriptsDir: 'scripts', i18nFile: 'src/i18n.ts', logger: { ...blankLogger, error: message => { throw new Error(message); } },
+			manifest: { 'src/i18n.ts': { ...chunk('relay', ['_real.js']), name: 'i18n' }, '_real.js': { ...chunk('real'), name: 'i18n' }, entry: chunk('entry', ['_real.js']), whole: chunk('whole', ['_real.js']), plain: chunk('plain') },
+		});
+		await inliner.loadFiles();
+		inliner.collectsModifications();
+		await inliner.updateManifest('entry');
+		await inliner.saveAllLocales({ 'ja-JP': locale, 'en-US': { ...locale, ok: 'OK' } as unknown as Locale });
+	}
+
+	beforeEach(async () => {
+		outputDir = await mkdtemp(join(tmpdir(), 'locale-inliner-'));
+		await mkdir(join(outputDir, 'scripts'));
+	});
+	afterEach(() => rm(outputDir, { recursive: true, force: true }));
+
+	test('外す import は一覧からも外し、起動で全部の訳を読む誤りにしない', async () => {
+		await build();
+		const manifest = JSON.parse(await readFile(join(outputDir, 'manifest.json'), 'utf8'));
+		expect(manifest.entry.imports).toEqual([]);
+		expect(manifest.whole.imports).toEqual(['_real.js']);
+	});
+
+	test('訳の入らない塊は言語のあいだで 1 つのファイルを分け合い、作り直しても元のファイルを壊さない', async () => {
+		await build();
+		await build();
+		const inode = async (path: string) => (await stat(join(outputDir, path))).ino;
+		expect(await inode('ja-JP/plain.js')).toBe(await inode('scripts/plain.js'));
+		expect(await inode('en-US/plain.js')).toBe(await inode('scripts/plain.js'));
+		expect(await inode('ja-JP/entry.js')).not.toBe(await inode('en-US/entry.js'));
+		expect(await readFile(join(outputDir, 'ja-JP/entry.js'), 'utf8')).toBe('f("わかった");');
+		expect(await readFile(join(outputDir, 'en-US/entry.js'), 'utf8')).toBe('f("OK");');
+		for (const [name, code] of Object.entries(files)) expect(await readFile(join(outputDir, 'scripts', name), 'utf8')).toBe(code);
 	});
 });

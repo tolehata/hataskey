@@ -56,3 +56,9 @@ packages/frontend/hataigo/
 # 旗鯖fork: Git 管理外の設計書・モックと作業記録（合わせて 2GB 以上）を実行イメージへ含めない
 .superpowers/
 docs/superpowers/
+
+# 旗鯖fork: エージェント向けの手元の文書と macOS の控えを実行イメージへ含めない
+CLAUDE.md
+GEMINI.md
+AGENTS.md
+**/.DS_Store

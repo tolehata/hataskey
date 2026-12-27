@@ -137,7 +137,9 @@ COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/mi
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/misskey-bubble-game/built ./packages/misskey-bubble-game/built
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/packages/backend/built ./packages/backend/built
 COPY --chown=cherrypick:cherrypick --from=native-builder /cherrypick/fluent-emojis /cherrypick/fluent-emojis
-COPY --chown=cherrypick:cherrypick . ./
+# 旗鯖fork: 実行には使わない .git を像に入れない（大きく、手元の履歴も一緒に渡ってしまう）。
+# native-builder の git submodule が要るので、.dockerignore には書けない
+COPY --exclude=.git --chown=cherrypick:cherrypick . ./
 
 ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so
 ENV MALLOC_CONF=background_thread:true,metadata_thp:auto,dirty_decay_ms:30000,muzzy_decay_ms:30000

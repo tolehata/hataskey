@@ -19,24 +19,13 @@
  * Step A では snow のみ実装。rain / sunny はここに分岐を足して拡張する。
  */
 
-import { WeatherEffect } from '@/utility/weather-effect.js';
-import { RainEffect } from '@/utility/weather-effect-rain.js';
-import { SunnyEffect } from '@/utility/weather-effect-sunny.js';
-import { WindyEffect } from '@/utility/weather-effect-windy.js';
-import { ShootingStarEffect } from '@/utility/weather-effect-shootingstar.js';
-import { LeafEffect } from '@/utility/weather-effect-leaves.js';
 import { hasShownWeatherTip, markWeatherTipShown } from '@/utility/weather-effect-tip-seen.js';
+import type { IWeatherEffect } from '@/utility/weather-effect-create.js';
 import type { WeatherKind } from '@/utility/weather-effect-detector.js';
 import { i18n } from '@/i18n.js';
 
-// 雪(WeatherEffect)・雨(RainEffect)・日差し(SunnyEffect)を統一的に扱う共通インターフェース。
-// どれも同じ4メソッドを持つ。
-interface IWeatherEffect {
-	render(): unknown;
-	fadeIn(): void;
-	fadeOut(onComplete?: () => void): void;
-	stop(): void;
-}
+// 既定では使わない機能なので、演出の本体は起動の JS に入れない
+const loadEffects = () => import('@/utility/weather-effect-create.js');
 
 // 短命演出(挨拶由来 or 演出の長さ=短い)が自動で消えるまでの時間。
 const EPHEMERAL_MS = 10000; // 約10秒
@@ -51,13 +40,18 @@ class WeatherEffectManager {
 	// フェードアウト中の古いインスタンス(破棄待ち)。多重発火時の取りこぼし防止。
 	private retiring: IWeatherEffect | null = null;
 	private enabled = false;
+	/** 演出を出す要求の番号。読み込みを待つ間に次の要求が来たら、前の要求は捨てる */
+	private request = 0;
 
 	/**
 	 * 機能全体のON/OFF。OFFにすると即座に現在のエフェクトを片付ける。
 	 */
 	public setEnabled(enabled: boolean) {
 		this.enabled = enabled;
-		if (!enabled) {
+		if (enabled) {
+			// 天気が出る前に読んでおく（失敗しても、出すときにもう一度読む）
+			void loadEffects().catch(() => {});
+		} else {
 			this.clear();
 		}
 	}
@@ -93,27 +87,16 @@ class WeatherEffectManager {
 
 		if (kind == null) return;
 
+		void this.show(kind, ephemeral);
+	}
+
+	/** 演出の本体を読んでから出す。読んでいる間に天気が替わった・消えたときは出さない */
+	private async show(kind: WeatherKind, ephemeral: boolean) {
+		const request = ++this.request;
 		try {
-			let effect: IWeatherEffect | null = null;
-			if (kind === 'snow') {
-				effect = new WeatherEffect({}); // {} = 雪モード(本家準拠/WebGL)
-			} else if (kind === 'rain') {
-				effect = new RainEffect();      // 雨(自前2D Canvas)
-			} else if (kind === 'heavyRain') {
-				effect = new RainEffect({ heavy: true }); // 土砂降り(激しい雨)
-			} else if (kind === 'sunny') {
-				effect = new SunnyEffect();     // 日差し(自前2D Canvas)
-			} else if (kind === 'windy') {
-				effect = new WindyEffect();     // 強風(葉っぱが右→左に流れる/自前2D Canvas)
-			} else if (kind === 'shootingStar') {
-				effect = new ShootingStarEffect(); // 流れ星(夜空+流れ星/自前2D Canvas)
-			} else if (kind === 'freshGreen') {
-				effect = new LeafEffect({ variant: 'fresh' });  // 新緑(明るい緑の葉が舞い落ちる/自前2D Canvas)
-			} else if (kind === 'summerLeaves') {
-				effect = new LeafEffect({ variant: 'summer' }); // 夏(濃い緑の葉が舞い落ちる/自前2D Canvas)
-			} else {
-				return;
-			}
+			const { createWeatherEffect } = await loadEffects();
+			if (request !== this.request || this.current !== kind) return;
+			const effect = createWeatherEffect(kind);
 			effect.render();
 			effect.fadeIn();
 			this.effect = effect;
@@ -132,10 +115,14 @@ class WeatherEffectManager {
 				}, EPHEMERAL_MS);
 			}
 		} catch (error) {
-			// WebGL/Canvas が使えない等で失敗しても、TLの動作には影響させない
+			// 読めない・WebGL/Canvas が使えない等で失敗しても、TLの動作には影響させない
 			// eslint-disable-next-line no-console
 			console.error('Failed to start weather effect:', error);
-			this.effect = null;
+			// 同じ天気がまた来たら、もう一度試せるようにする
+			if (request === this.request) {
+				this.effect = null;
+				this.current = null;
+			}
 		}
 	}
 

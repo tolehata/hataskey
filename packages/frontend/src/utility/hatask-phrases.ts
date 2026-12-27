@@ -5,7 +5,7 @@
  */
 
 import { versatileLang } from '@/utility/intl-const.js';
-import { translateHataskPhrase } from '@/utility/hatask-phrases-i18n.js';
+import { hataskPhraseTranslationsReady, translateHataskPhrase } from '@/utility/hatask-phrases-i18n.js';
 
 const dawn = [
   'まだ暗いね、早起きさん','夜明け前の静けさ…','星がまだ見えるかも',
@@ -755,6 +755,8 @@ export function getDefaultPhrase(lang: string = versatileLang): string {
 }
 
 export function getPhrase(ctx?: PhraseContext): string {
+  // 訳が届くまでは、日本語の原文でなく既定のあいさつを出す
+  if (!hataskPhraseTranslationsReady(versatileLang)) return getDefaultPhrase();
   const now = new Date();
   const h = now.getHours();
   const m = now.getMonth();

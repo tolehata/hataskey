@@ -171,7 +171,8 @@ export function getConfig(): UserConfig {
 					},
 					entryFileNames: `scripts/${localesHash}-[hash:8].js`,
 					chunkFileNames: `scripts/${localesHash}-[hash:8].js`,
-					assetFileNames: `assets/${localesHash}-[hash:8][extname]`,
+					// 旗鯖fork: 訳は JS にだけ埋まるので、フォント・画像・CSS の名前には訳のハッシュを付けない。訳だけを変えた更新で取り直しにならない
+					assetFileNames: 'assets/[hash:8][extname]',
 					paths(id) {
 						for (const p of externalPackages) {
 							if (p.match.test(id)) {

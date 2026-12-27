@@ -6,7 +6,7 @@
 // Hataskey の投稿をコンカレにも同時投稿するときの、送るかの判定と、本文の MFM→CFM の置き換え。
 // DOM も通信も使わない純粋な関数だけを置く。
 import * as mfm from 'mfm-js';
-import { CONCRNT_CFM_INLINE, CONCRNT_CFM_ZWSP, escapeConcrntCfmText } from './cfm.js';
+import { CONCRNT_CFM_INLINE, CONCRNT_CFM_ZWSP, escapeConcrntCfmText } from './cfm-text.js';
 
 export interface ConcrntCrosspostSource {
 	text: string | null;

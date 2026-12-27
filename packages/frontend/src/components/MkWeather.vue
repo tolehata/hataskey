@@ -279,20 +279,25 @@ const getLocation = () => {
 	});
 };
 
+// 旗鯖fork: 解除は setup の同期の部分で登録する。await のあとでは部品に結び付かず、閉じても更新が続く
+let updateTimer: number | undefined;
+let unmounted = false;
+onUnmounted(() => {
+	unmounted = true;
+	window.clearInterval(updateTimer);
+});
+
 onMounted(async () => {
 	getLocation();
 
 	await Promise.all([fetchWeather(), fetchLocation()]);
+	if (unmounted) return;
 	createPressureChart();
 
-	const interval = window.setInterval(async () => {
+	updateTimer = window.setInterval(async () => {
 		await fetchWeather();
 		createPressureChart();
 	}, 1000 * 60 * 60);
-
-	onUnmounted(() => {
-		window.clearInterval(interval);
-	});
 });
 
 watch([() => props.latitude, () => props.longtitude], async () => {

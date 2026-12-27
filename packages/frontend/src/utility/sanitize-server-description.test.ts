@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { sanitizeServerDescription } from './sanitize-server-description.js';
 
 describe('サーバー紹介のHTML無害化', () => {
@@ -34,6 +34,17 @@ describe('サーバー紹介のHTML無害化', () => {
 		const output = sanitizeServerDescription(input);
 		expect(output).toBe(expected);
 		expect(output).not.toMatch(/<(?:script|img|svg|iframe|style|form|input|meta)\b|\son\w+=|javascript:|data:|style=|class=/i);
+	});
+
+	// 本番では postcss を空の物に差し替えている。style 属性を許すと、この前提が崩れる
+	test('style 属性の検査に postcss を使わない', async () => {
+		vi.resetModules();
+		const parse = vi.fn(() => { throw new Error('postcss is not bundled'); });
+		vi.doMock('postcss', () => ({ parse, default: { parse } }));
+		const { sanitizeServerDescription: sanitize } = await import('./sanitize-server-description.js');
+		expect(sanitize('<p style="color:red">本文</p>')).toBe('<p>本文</p>');
+		expect(parse).not.toHaveBeenCalled();
+		vi.doUnmock('postcss');
 	});
 
 	test('タグとして解釈されない文字はエスケープする', () => {

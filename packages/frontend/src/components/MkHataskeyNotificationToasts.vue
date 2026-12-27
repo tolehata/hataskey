@@ -8,8 +8,9 @@
 		aria-live="polite" aria-relevant="additions" :aria-label="i18n.ts.notifications"
 		@leave="onLeave" @afterLeave="clearLeaveTimer" @leaveCancelled="clearLeaveTimer"
 	>
-		<MkHataskeyNotificationToast
-			v-for="item in context.items.value" :key="item.id" :item="item" :integrated="integrated" :motion="motion"
+		<component
+			:is="hataskeyToastCard"
+			v-for="item in hataskeyToastCard ? context.items.value : []" :key="item.id" :item="item" :integrated="integrated" :motion="motion"
 			:data-site-welcome="item.source === 'status' && !!item.welcomeUser || undefined"
 			@close="context.dismiss(item.id)" @pause="pause(item.id, $event)" @resize="resize(item.id, $event)"
 		/>
@@ -26,8 +27,8 @@ import type { HataskeyNotificationToasts } from '@/utility/hataskey-notification
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
 import { CONCRNT_NOTIFICATION_EVENT } from '@/utility/concrnt/events.js';
 import { getNotificationPageContext, getToastDuration, hataskeyToastMotionEnabled } from '@/utility/hataskey-notification-toast.js';
-import MkHataskeyNotificationToast from '@/components/MkHataskeyNotificationToast.vue';
 import MkNotificationToastRing from '@/components/MkNotificationToastRing.vue';
+import { hataskeyToastCard, loadHataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
 import { useWelcomeBackDisplay } from '@/utility/welcome-back-display.js';
 import { isOutsideActiveFocusTrap } from '@/utility/focus-trap.js';
@@ -90,9 +91,25 @@ function scheduleTick() {
 	// The timer keeps expiry independent of animation frames while visible.
 	clockTimer ??= window.setTimeout(() => {
 		clockTimer = undefined;
-		if (!window.document.hidden) context.tick(performance.now(), paused);
+		if (!window.document.hidden) advance(performance.now());
 		scheduleTick();
 	}, 250);
+}
+
+// 札を読み終えるまでは描けないので、残り時間を数えない
+function advance(now: number) {
+	if (hataskeyToastCard.value) context.tick(now, paused);
+	else for (const item of context.items.value) item.updatedAt = now;
+}
+
+async function prepareCard() {
+	try {
+		await loadHataskeyToastCard();
+	} catch (err) {
+		// 描けない札は溜めない。次に届いたとき、もう一度読む
+		console.error('Failed to load the notification toast', err);
+		context.clear();
+	}
 }
 
 function pause(id: number, value: boolean) {
@@ -108,11 +125,12 @@ function resize(id: number, height: number) {
 function tick() {
 	frame = 0;
 	if (window.document.hidden) return;
-	context.tick(performance.now(), paused);
+	advance(performance.now());
 	scheduleTick();
 }
 
 watch(context.items, (items) => {
+	if (items.length > 0 && !hataskeyToastCard.value) void prepareCard();
 	for (const id of paused) if (!items.some(item => item.id === id)) paused.delete(id);
 	for (const id of heights.keys()) if (!items.some(item => item.id === id)) heights.delete(id);
 	context.height.value = items.length ? (heights.get(items[0].id) ?? context.height.value) : 0;
@@ -154,6 +172,8 @@ function onConcrntNotification(event: Event) {
 }
 
 onMounted(() => {
+	// 最初の通知を待たずに読み始める
+	void prepareCard();
 	window.addEventListener('external-notification', onExternalNotification);
 	window.addEventListener(CONCRNT_NOTIFICATION_EVENT, onConcrntNotification);
 	window.document.addEventListener('visibilitychange', onVisibilityChange);
