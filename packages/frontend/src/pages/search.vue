@@ -1019,6 +1019,11 @@ if (!props.embedded) {
 	font-family: inherit;
 }
 
+/* 旗鯖fork: 「クリア」のボタンを置いているので、ブラウザーが出す × は隠す */
+.queryInput::-webkit-search-cancel-button {
+	display: none;
+}
+
 .queryInput::placeholder {
 	color: var(--MI_THEME-fgMuted, color(from var(--MI_THEME-fg) srgb r g b / 0.5));
 }

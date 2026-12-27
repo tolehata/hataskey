@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* eslint-disable vue/one-component-per-file -- Test doubles isolate the result list and form fields from network state. */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, KeepAlive, nextTick, provide, ref, Suspense } from 'vue';
 import Search from './search.vue';
@@ -668,4 +669,9 @@ describe('embedded navbar search', () => {
 		expect(host.textContent).toContain('ノート検索は利用できません');
 		expect(requests).toEqual([]);
 	});
+});
+
+test('「クリア」のボタンと重なるので、検索欄にブラウザーが出す × は隠す', () => {
+	const source = readFileSync(`${process.cwd()}/src/pages/search.vue`, 'utf8');
+	expect(source).toMatch(/\.queryInput::-webkit-search-cancel-button \{\s*display: none;/);
 });
