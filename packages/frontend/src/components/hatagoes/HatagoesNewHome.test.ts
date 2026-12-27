@@ -289,6 +289,27 @@ describe('HataGoes new home with the shell', () => {
 		expect(target.querySelector('[data-timeline="mobile"]')).not.toBeNull();
 	});
 
+	test('phone: with the shell-owned case it makes no Today cards and reads none of their data', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		try {
+			vi.setSystemTime(new Date('2026-11-16T23:59:50'));
+			const { target, state } = mount({ layout: 'mobile', externalCase: true, tab: 'timeline', active: true, revision: 0 });
+			await flush();
+			state.value = { ...state.value, revision: 1 };
+			await flush();
+			vi.advanceTimersByTime(30_000); // 日付が変わる
+			await flush();
+			for (const load of Object.values(loaders)) expect(load).not.toHaveBeenCalled();
+			expect(target.querySelector('[data-window]')).toBeNull();
+			expect(titles(target)).toEqual([]);
+			// 広げて自分で Today を出すときは読む
+			state.value = { ...state.value, layout: 'desktop', externalCase: false };
+			await flush();
+			expect(loaders.planner).toHaveBeenCalledTimes(1);
+			expect(target.querySelector('[data-window="desktop"]')).not.toBeNull();
+		} finally { vi.useRealTimers(); }
+	});
+
 	test('PC: openCompose opens the composer of the timeline card instead of the phone sheet', async () => {
 		const target = window.document.createElement('div');
 		window.document.body.append(target);

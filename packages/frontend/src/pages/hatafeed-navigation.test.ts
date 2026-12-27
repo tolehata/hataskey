@@ -112,6 +112,70 @@ describe('HataFeed の画面（Hatask のシェルの中）', () => {
 		expect(target.querySelector('main')).toBeNull();
 	});
 
+	describe('最初の画面を出すまでの読み込み', () => {
+		/** 名前の要求を、返す関数を呼ぶまで止める */
+		function hold(suffix: string) {
+			const answer = fixture.api.getMockImplementation()!;
+			let open = () => {};
+			const gate = new Promise<void>(resolve => { open = resolve; });
+			fixture.api.mockImplementation(async (endpoint: string, params: Record<string, unknown>) => {
+				if (endpoint.endsWith(suffix)) await gate;
+				return answer(endpoint, params);
+			});
+			return async () => { open(); await settle(); };
+		}
+
+		test('権限とプロジェクトは並べて読む', async () => {
+			const open = hold('/available');
+			const { target } = await mount();
+			expect(fixture.api.mock.calls.map(([endpoint]) => endpoint)).toEqual(['hata/feedback/projects', 'hata/feedback/available']);
+			expect(target.querySelector('[data-home]')).toBeNull();
+			await open();
+			expect(target.querySelector('[data-home="official"]')).not.toBeNull();
+		});
+
+		test('絵文字の残り数や申請を待たずに画面を出し、案内はそれらを読み終えてから出す', async () => {
+			fixture.ownRequests = [{ id: 'r', status: 'approved' }];
+			const open = hold('/emoji-quota');
+			const { target, paneActive, bridge } = await mount();
+			expect(target.querySelector('[data-home="official"]')).not.toBeNull();
+			// ＋メニューからの作成も、読み終わりを待たずに開ける
+			await bridge().create!('issue');
+			await settle();
+			expect(fixture.popup).toHaveBeenCalled();
+			// 読み終わる前に画面へ戻っても、案内の種類を決めつけて出さない
+			paneActive.value = false; await settle();
+			paneActive.value = true; await settle();
+			expect(fixture.guide).not.toHaveBeenCalled();
+			await open();
+			expect(fixture.guide).toHaveBeenCalledOnce();
+			expect(fixture.guide.mock.calls[0][0]).toMatchObject({ hasExistingActivity: true });
+		});
+
+		test('裏の読み込みに失敗しても画面は出したままにし、案内は出さない', async () => {
+			const answer = fixture.api.getMockImplementation()!;
+			fixture.api.mockImplementation(async (endpoint: string, params: Record<string, unknown>) => { if (endpoint.endsWith('/emoji-requests')) throw new Error('offline'); return answer(endpoint, params); });
+			const { target } = await mount();
+			expect(target.querySelector('[data-home="official"]')).not.toBeNull();
+			expect(fixture.guide).not.toHaveBeenCalled();
+		});
+
+		test('使えない人には何も出さず、裏の読み込みもしない', async () => {
+			fixture.api.mockImplementation(async (endpoint: string) => { if (endpoint.endsWith('/available')) return { available: false, isStaff: false }; throw new Error('denied'); });
+			const { target } = await mount();
+			expect(target.querySelector('[data-home], [data-mobile]')).toBeNull();
+			expect(fixture.api).toHaveBeenCalledTimes(2);
+			expect(fixture.guide).not.toHaveBeenCalled();
+		});
+
+		test.each([
+			{ wide: true, tab: 'home', expected: 0 }, { wide: false, tab: 'home', expected: 0 }, { wide: true, tab: 'issues', expected: 1 },
+		])('未読の数は、ホームが自分で読むときは重ねて読まない（$wide・$tab）', async ({ wide, tab, expected }) => {
+			await mount({ wide, tab, initialTab: tab as HataFeedTab });
+			expect(fixture.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/feedback/notifications')).toHaveLength(expected);
+		});
+	});
+
 	test('シェルの中では送らない。旧い一覧・件数は読まない（陽性対照：プロジェクトは読む）', async () => {
 		const { target } = await mount();
 		expect(target.querySelector('[data-home="official"]')).not.toBeNull();

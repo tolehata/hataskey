@@ -8,6 +8,7 @@
 // 値の正本はサーバー（backend/src/core/hatagoes-carousel.ts）。ここでは崩れた値で画面を壊さないように整えるだけ。
 
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { shareInflight } from '@/utility/share-inflight.js';
 import { i18n } from '@/i18n.js';
 const appsCarouselCopy = i18n.ts._hata._hatask._appsCarousel;
 const appsCarouselCopyX = i18n.tsx._hata._hatask._appsCarousel;
@@ -101,8 +102,9 @@ export function normalizeHataAppsExtras(value: unknown): HataAppsExtras {
 	return { apps, support: { visible: bool(s.visible, d.visible), community, showStatus: bool(s.showStatus, d.showStatus), benefitsButton: bool(s.benefitsButton, d.benefitsButton) } };
 }
 
+/** 同じ応答を今日の窓（hata-carousel.ts）も読むので、同時に読むときは 1 回にまとめる */
 export async function loadHataAppsExtras(): Promise<HataAppsExtras> {
-	return normalizeHataAppsExtras(await misskeyApi('hata/hatagoes/carousel/show', {}));
+	return normalizeHataAppsExtras(await shareInflight('hata/hatagoes/carousel/show', () => misskeyApi('hata/hatagoes/carousel/show', {})));
 }
 
 /** 「、」「。」の後ろで改行する（キャンバスの紹介文の折り返し）。 */

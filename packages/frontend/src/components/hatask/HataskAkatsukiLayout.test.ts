@@ -13,11 +13,13 @@ vi.mock('@/preferences.js', async () => {
 	const { ref: preferenceRef } = await import('vue');
 	return { prefer: { r: { emojiStyle: preferenceRef('twemoji') } } };
 });
+vi.mock('@/utility/hataskey-toast-card.js', async () => ({ hataskeyToastCard: (await import('vue')).shallowRef({}) }));
 import HataskAkatsukiLayout from './HataskAkatsukiLayout.vue';
-import type { App } from 'vue';
+import type { App, ShallowRef } from 'vue';
 import type { HataskAkatsukiFavoriteId, HataskAkatsukiHomeSectionId, HataskAkatsukiLayoutProps } from './hatask-akatsuki-types.js';
 import type { HataskeyNotificationToasts } from '@/utility/hataskey-notification-toast.js';
 import { createHataskeyNotificationToasts, hataskeyNotificationToastsKey } from '@/utility/hataskey-notification-toast.js';
+import { hataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import { getHataskDaylightStyle } from '@/utility/hatask-daylight.js';
 import { globalEvents } from '@/events.js';
 import { buildHataskAkatsukiModel } from '@/utility/hatask-akatsuki.js';
@@ -193,7 +195,7 @@ describe('HataskAkatsukiLayout', () => {
 		expect(flowers).toHaveLength(2);
 		for (const flower of flowers) {
 			expect(flower.tagName).toBe('IMG');
-			expect(flower.getAttribute('src')).toBe('/client-assets/hatask/flowers/sp2.webp');
+			expect(flower.getAttribute('src')).toBe('/client-assets/hatask/flowers/s/sp2.webp');
 			expect(flower.getAttribute('aria-hidden')).toBe('true');
 		}
 		expect(required(container, '.hak-side').textContent).not.toContain('🌼');
@@ -280,6 +282,23 @@ describe('HataskAkatsukiLayout', () => {
 		expect(desktopViewport.style.height).toBe('0px');
 		liveProps.enabled = false; await nextTick(); await nextTick();
 		expect(context.surface.value).toBeUndefined();
+	});
+
+	test('札の部品を読み終えるまでは、通知の枠を開かない', async () => {
+		const context = createHataskeyNotificationToasts(computed(() => false), computed(() => true));
+		const { container } = await mountLayout({}, context);
+		const outline = required<HTMLElement>(container, '.hak-desktop-bar');
+		const card = hataskeyToastCard as ShallowRef<object | null>;
+		const loaded = card.value;
+		try {
+			card.value = null;
+			context.enqueue({ id: 'waiting', type: 'test', createdAt: '2026-09-14T00:00:00Z' }, 'local', 0);
+			await nextTick();
+			expect(outline.dataset.notification).toBe('false');
+			card.value = loaded;
+			await nextTick();
+			expect(outline.dataset.notification).toBe('true');
+		} finally { card.value = loaded; }
 	});
 
 	test('PC通知は固定高の上部バーに重なって伸縮し、無効化すると表示先を解放する', async () => {
@@ -702,7 +721,7 @@ describe('HataskAkatsukiLayout', () => {
 		expect(animations[2].cancel).toHaveBeenCalledTimes(1);
 	});
 
-	test('clock colors blend between ticks, pair with dark mode and do not leak into old themes', async () => {
+	test('clock colors change without a transition between ticks, blend with dark mode and do not leak into old themes', async () => {
 		const { container, liveProps } = await mountLayout({ now: new Date(2026, 8, 5, 6), mode: 'light' });
 		const root = required<HTMLElement>(container, '.htk-akatsuki-layout');
 		const checkColors = () => {
@@ -714,7 +733,7 @@ describe('HataskAkatsukiLayout', () => {
 		liveProps.now = new Date(2026, 8, 5, 12);
 		await nextTick();
 		checkColors();
-		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('1s');
+		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('0s');
 		liveProps.mode = 'dark';
 		await nextTick();
 		checkColors();
@@ -734,7 +753,7 @@ describe('HataskAkatsukiLayout', () => {
 		expect(globalEvents.listenerCount('themeChanging')).toBe(listeners + 1);
 		liveProps.now = new Date(2026, 8, 5, 7);
 		await nextTick();
-		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('1s');
+		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('0s');
 		globalEvents.emit('themeChanging');
 		expect(root.style.getPropertyValue('--hak-daylight-duration')).toBe('220ms');
 		await nextTick();

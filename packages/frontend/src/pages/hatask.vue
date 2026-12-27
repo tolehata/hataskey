@@ -649,7 +649,7 @@
       <header class="htk-flower-heading"><div><h3 class="htk-sec-title">{{ i18n.ts._hata._hatask._records.archiveTitle }}</h3><p class="htk-flower-summary">{{ i18n.ts._hata._hatask._records.archiveDescription }}</p></div></header>
       <ul class="htk-record-archive-list">
         <li v-for="entry in flowerState.zukan.archivedEntries.slice(0, archiveVisibleCount)" :key="entry.id">
-          <details><summary><HataskFlowerImage :flower="entry"/> {{ entry.nickname || entry.name }} <time :datetime="entry.harvestedAt">{{ entry.harvestedAt.slice(0, 10) }}</time></summary>
+          <details><summary><HataskFlowerImage loading="lazy" :flower="entry"/> {{ entry.nickname || entry.name }} <time :datetime="entry.harvestedAt">{{ entry.harvestedAt.slice(0, 10) }}</time></summary>
             <dl><div><dt>{{ i18n.ts._hata._hatask._records.archiveName }}</dt><dd>{{ entry.name }}</dd></div>
             <div><dt>{{ i18n.ts._hata._hatask._records.archiveMeaning }}</dt><dd>{{ entry.hanakotoba }}</dd></div>
             <div><dt>{{ i18n.ts._hata._hatask._records.archiveMemory }}</dt><dd>{{ entry.memory?.join('、') || '—' }}</dd></div></dl>
@@ -914,6 +914,7 @@ import type { HataskTemplateKindFilter, HataskTemplateLabels } from '@/component
 import type { HataskCalendarBlankTarget, HataskCalendarDay, HataskCalendarEvent, HataskCalendarLabels, HataskCalendarView, HataskCalendarWeekday, HataskPlannerFilter, HataskPlannerTheme, HataskTodoItem, HataskTodoLabels, HataskTodoMobileTab, HataskTodoSort, HataskTodoView } from '@/components/hatask/hatask-planner-types.js';
 import { getHataskHatakyuStyle } from '@/utility/hatask-theme.js';
 import { getDefaultPhrase, getPhrase } from '@/utility/hatask-phrases.js';
+import { loadHataskPhraseTranslations } from '@/utility/hatask-phrases-i18n.js';
 import { findHataskFlora, getHataskFlowerSeason, isRareHataskFlower, pickRandomFlora, generateFlowerName, localizeFloraName, localizeHanakotoba } from '@/utility/hatask-flora.js';
 import { HATASK_FLOWER_GROWTH_EVENT, createHataskGrowingFlower, normalizeHataskGrowingFlower, seedHataskFlowerGrowth } from '@/utility/hatask-flower-growth.js';
 import { notificationDisplayMessage, type HataFeedNotif } from '@/utility/hatafeed.js';
@@ -1571,6 +1572,11 @@ async function loadHfNotifs(){
     hfState.value = 'ready';
   } catch {if (hfState.value !== 'ready')hfState.value = 'error';}
 }
+
+// 隠れている間は取りに行かず、戻ったらすぐ読む
+function pollHfNotifs() { if (!window.document.hidden) void loadHfNotifs(); }
+
+function onHfVisibilityChange() { if (hfTimer) pollHfNotifs(); }
 function hfIcon(type:string):string{
   // hatafeedのnotifIcon相当の最低限版
   if(type==='newIssue')return 'ti-pencil-plus';
@@ -1678,7 +1684,8 @@ const dismissedRsvpNotifs=ref<string[]>([]);
 const sharedEvents=ref<any[]>([]);
 let sharedEventRequest = 0;
 
-async function loadSharedEvents(){
+/** 読めたら true */
+async function loadSharedEvents(): Promise<boolean> {
 	const request = ++sharedEventRequest;
 	try {
 		const loadOwned=async():Promise<any[]>=>{
@@ -1699,7 +1706,7 @@ async function loadSharedEvents(){
 			misskeyApi('hatask/events/list',{limit:50,includeExpired:false}) as Promise<any[]>,
 			loadOwned(),
 		]);
-		if (request !== sharedEventRequest) return;
+		if (request !== sharedEventRequest) return true;
 		const merged=new Map<string,any>();
 		for(const event of [...publicEvents,...owned])merged.set(event.id,event);
 		sharedEvents.value=[...merged.values()];
@@ -1707,31 +1714,45 @@ async function loadSharedEvents(){
 		if (viewingEvent.value && !allCalendarEvents.value.some(event => event.id === viewingEvent.value.id))closeEventDetail();
 		await reconcileOwnedEventIds();
 		await processPublicEventOutbox();
+		return true;
 	} catch(e) {
 		console.warn('Failed to load shared events:',e);
-		if (request !== sharedEventRequest) return;
+		if (request !== sharedEventRequest) return false;
 		// A previous audience grant must not survive a failed authorization refresh.
 		sharedEvents.value = sharedEvents.value.filter(event => event.userId === $i?.id);
 		checkClosedRsvps();
 		if (viewingEvent.value?.userId !== $i?.id)closeEventDetail();
+		return false;
 	}
 }
 let sharedEventTimer: number | undefined;
+const SHARED_EVENT_ACCESS_GAP_MS = 5000;
+/** refreshSharedEventAccess が最後に始めた読み込み */
+let sharedEventAccess: { request: number; startedAt: number } | null = null;
 
 function refreshSharedEventAccess(): void {
-	if (hataskPageActive && dataLoaded.value && window.document.visibilityState === 'visible') void loadSharedEvents();
+	if (!hataskPageActive || !dataLoaded.value || window.document.visibilityState !== 'visible') return;
+	// 別のタブから戻ると visibilitychange と focus が続けて届くので、始めたばかりの読み込みがまだ有効なら重ねない。
+	// 予定や出欠を変えたあとの loadSharedEvents は、必ず読み直す。
+	if (sharedEventAccess?.request === sharedEventRequest && performance.now() - sharedEventAccess.startedAt < SHARED_EVENT_ACCESS_GAP_MS) return;
+	const loading = loadSharedEvents();
+	const access = { request: sharedEventRequest, startedAt: performance.now() };
+	sharedEventAccess = access;
+	void loading.then(loaded => { if (!loaded && sharedEventAccess === access) sharedEventAccess = null; });
 }
 
 onMounted(() => {
 	sharedEventTimer = window.setInterval(refreshSharedEventAccess, 60_000);
 	window.addEventListener('focus', refreshSharedEventAccess);
 	window.document.addEventListener('visibilitychange', refreshSharedEventAccess);
+	window.document.addEventListener('visibilitychange', onHfVisibilityChange);
 });
 onUnmounted(() => {
 	++sharedEventRequest;
 	window.clearInterval(sharedEventTimer);
 	window.removeEventListener('focus', refreshSharedEventAccess);
 	window.document.removeEventListener('visibilitychange', refreshSharedEventAccess);
+	window.document.removeEventListener('visibilitychange', onHfVisibilityChange);
 });
 
 function plannerEventServerId(eventId:string):string{
@@ -4042,7 +4063,8 @@ function flowerSyncString(value: unknown, maxLength: number, fallback: string): 
 
 async function syncFlowerGallery(items: unknown[] = gallery.value): Promise<void> {
 	const flowers = items
-		.filter((item): item is Record<string, unknown> => item != null && typeof item === 'object')
+		// v2 の花はサーバーが収穫のときに自分で記録しているので、送らない
+		.filter((item): item is Record<string, unknown> => item != null && typeof item === 'object' && (item as Record<string, unknown>).v2 !== true)
 		.map((item, index) => ({
 			clientFlowerId: flowerSyncString(item.clientFlowerId ?? item.id, 64, `flower-${index}`),
 			emoji: flowerSyncString(item.emoji, 32, '🌼'),
@@ -4466,7 +4488,7 @@ onMounted(async () => {
 if (!props.embedded) nextTick(()=>{ if(!bootUsedActivated) playBoot(); });
 	if (!props.embedded) hatakMascotActive.value = true;
 // 旗鯖fork(#36): HataFeed通知タイル＋地震・津波タイルの起動
-if (canAccessHataFeed.value) { void loadHfNotifs(); hfTimer = window.setInterval(loadHfNotifs, 30_000); }
+if (canAccessHataFeed.value) { void loadHfNotifs(); hfTimer = window.setInterval(pollHfNotifs, 30_000); }
 loadEq();eqStream=useStream();eqStream.on('earthquakeEvent',onEqEvent);eqStream.on('_connected_',onEqStreamConn);eqStream.on('_disconnected_',onEqStreamDisc);streamConnected.value=eqStream.state==='connected';
 // 旗鯖fork(perf): WS未接続のときだけ60sポーリング。接続成功で stopEqPoll、切断で startEqPoll が走る。
 if(!streamConnected.value)startEqPoll();
@@ -4636,6 +4658,8 @@ if (plannerMigrationReady) {
 	try { await loadPlannerTemplates(); } catch (error) { console.warn('Hatask templates remain read-only:', error); }
 }
 dataLoaded.value = true;
+// 共有の予定と出欠は、花の読み込みと同期を待たせずに並べて読む
+const sharedEventsLoaded = loadSharedEvents();
 	seedHataskFlowerGrowth(flower.value);
 	try {
 		applyFlowerState(await getHataskFlowerState());
@@ -4647,17 +4671,17 @@ if (activeTab.value === 'garden') await loadCommunityFlowers();
 //   既定テーマ(暁 akatsuki)・アニメON を割り当てる。保存済みの旧4テーマも保持する。
 settings.value = { ...defaultSettings, ...settings.value };
 // Check for closed RSVP notifications
-await loadSharedEvents();
+await sharedEventsLoaded;
 checkClosedRsvps();
 // Show only one introduction, after a successful settings read and while still in Hatask.
 hataskIntroductionReady = true;
 showHataskIntroduction();
 // 旗鯖fork(ハタキュ): 設定を読み終えた時点でテーマが確定するので、ここから風を回し始める。
 void ensureReminderTimeZone();
-// Fetch login ranking
-fetchLoginRanking();
+// 順位を出すのは以前の配置の横の欄だけ。HataGoes の中のホームは、自分の欄（HataskHomeExtra）で読む
+if (!newHomeTheme.value) fetchLoginRanking();
 // Eye phrase
-updateEyePhrase();
+void loadHataskPhraseTranslations(versatileLang).then(updateEyePhrase);
 eyeTimer = window.setInterval(() => { if (!hataskTimersIdle) updateEyePhrase(); }, 10000);
 	if (props.embedded && !props.paneActive) cleanupHataskState(true);
 });
@@ -4679,7 +4703,7 @@ onActivated(() => {
 // HataFeedから戻ったときも未読とおすすめ表示を更新する。初回のタイマーとは重複させない。
 if (!hfTimer && canAccessHataFeed.value) {
 	void loadHfNotifs();
-	hfTimer = window.setInterval(loadHfNotifs, 30_000);
+	hfTimer = window.setInterval(pollHfNotifs, 30_000);
 }
 showHataskIntroduction();
 // 旗鯖fork(v2 §16①): hatask が表示されるたび(初回mount含む)ブートを再生。遷移復帰でも出るように。
@@ -4817,7 +4841,7 @@ watch(() => props.paneActive, active => {
 		openPendingGuideReplay();
 		showHataskIntroduction();
 		refreshSharedEventAccess(); invalidateCommunityFlowers();
-		if (!hfTimer && canAccessHataFeed.value) { void loadHfNotifs(); hfTimer = window.setInterval(loadHfNotifs, 30_000); }
+		if (!hfTimer && canAccessHataFeed.value) { void loadHfNotifs(); hfTimer = window.setInterval(pollHfNotifs, 30_000); }
 		if (!eqStream) {
 			eqStream = useStream();
 			eqStream.on('earthquakeEvent', onEqEvent);

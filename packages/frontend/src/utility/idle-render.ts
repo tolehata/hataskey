@@ -20,15 +20,15 @@ const cancelIdleCallback: typeof globalThis.cancelIdleCallback = globalThis.canc
 	window.clearTimeout(timeoutId);
 });
 
-class IdlingRenderScheduler {
+export class IdlingRenderScheduler {
 	#renderers: Set<FrameRequestCallback>;
 	#rafId: number;
-	#ricId: number;
+	#ricId: number | null;
 
 	constructor() {
 		this.#renderers = new Set();
 		this.#rafId = 0;
-		this.#ricId = requestIdleCallback((deadline) => this.#schedule(deadline));
+		this.#ricId = null;
 	}
 
 	#schedule(deadline: IdleDeadline): void {
@@ -44,16 +44,20 @@ class IdlingRenderScheduler {
 
 	add(renderer: FrameRequestCallback): void {
 		this.#renderers.add(renderer);
+		// 旗鯖fork: 描く物がある間だけ輪を回す
+		this.#ricId ??= requestIdleCallback((deadline) => this.#schedule(deadline));
 	}
 
 	delete(renderer: FrameRequestCallback): void {
 		this.#renderers.delete(renderer);
+		if (this.#renderers.size === 0) this.dispose(); // 旗鯖fork: 描く物が無くなったら輪を止める
 	}
 
 	dispose(): void {
 		this.#renderers.clear();
 		cancelAnimationFrame(this.#rafId);
-		cancelIdleCallback(this.#ricId);
+		if (this.#ricId != null) cancelIdleCallback(this.#ricId);
+		this.#ricId = null;
 	}
 }
 

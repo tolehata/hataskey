@@ -121,10 +121,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 				<template v-else-if="id === 'focus'">
 					<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.focus]" :style="delay(index + columnIndex)">
-						<div :class="$style.timerRing">
-							<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
-							<span role="timer" aria-live="off">{{ timerText }}</span>
-						</div>
+						<HataskFocusDial :class="$style.timerRing" :arcClass="$style.timerArc" :timer="timer" @finish="syncTimer"/>
 						<div :class="$style.focusBody">
 							<div :class="$style.head"><h2 :class="[$style.title, $style.fill]" data-season-heading>{{ HATASK_COMPACT_HEADINGS.focus }}</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.changeFocusBreakLengths" :title="homeCopy.changeLengths" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
 							<div v-if="focusSettingsOpen" :class="$style.focusSettings">
@@ -417,10 +414,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			<!-- Focus と、集中が終わったときの「Hatady に記録しますか？」は、まとめて1枚として動かす -->
 			<Teleport :to="slotEls.focus" :disabled="!slotEls.focus"><div :class="$style.slotBody">
 			<div v-if="shown('focus')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.focus]" :style="delay(3)">
-				<div :class="$style.timerRing">
-					<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
-					<span role="timer" aria-live="off">{{ timerText }}</span>
-				</div>
+				<HataskFocusDial :class="$style.timerRing" :arcClass="$style.timerArc" :timer="timer" @finish="syncTimer"/>
 				<div :class="$style.focusBody">
 					<div :class="$style.head"><h2 :class="[$style.title, $style.large, $style.fill]" data-season-heading>Focus</h2><button v-if="shellHome" type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.changeFocusBreakLengths" :title="homeCopy.changeLengths" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
 					<div v-if="shellHome && focusSettingsOpen" :class="$style.focusSettings">
@@ -664,6 +658,7 @@ import type { HatagoesFocusMode, HatagoesFocusTimerState } from '@/utility/hatag
 import type { HataskNewHomeActions, HataskNewHomeFlower, HataskNewHomeRsvp, HtnEvent, HtnFolder, HtnMeal, HtnMood, HtnRecipe, HtnTodo, HtnTodoRow, HtnWeekStart } from '@/utility/hatask-new-home.js';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import HataskFocusDial from '@/components/hatask/HataskFocusDial.vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import HataShellIcon from '@/components/hatagoes/HataShellIcon.vue';
 import HatagoesTodayWindow from '@/components/hatagoes/HatagoesTodayWindow.vue';
@@ -1126,21 +1121,16 @@ async function answerRsvp(row: HataskNewHomeRsvp, status: RsvpStatus): Promise<v
 
 // 集中タイマー。HataGoes のタイマーと同じ記録（端末ごと）を使う。
 const timer = ref<HatagoesFocusTimerState>(createHatagoesFocusTimer());
+// 残り時間は HataskFocusDial が 1 秒ごとに出す。ここの時刻は、操作したときと終わったときだけ進める
 const clockNow = ref(Date.now());
-let timerTick: number | undefined;
+let timerEnd: number | undefined;
 const timerView = computed(() => normalizeHatagoesFocusTimer(timer.value, clockNow.value));
-const timerText = computed(() => {
-	const seconds = Math.ceil(timerView.value.remainingMs / 1000);
-	return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-});
-const timerOffset = computed(() => Math.round(289 * (1 - timerView.value.remainingMs / Math.max(1, timerView.value.sessionDurationMs))));
 const timerAction = computed(() => timerView.value.status === 'running' ? 'Pause' : timerView.value.status === 'paused' ? 'Resume' : 'Start');
 
 function saveTimer(state: HatagoesFocusTimerState): void {
 	timer.value = state;
-	clockNow.value = Date.now();
+	syncTimer();
 	writeHatagoesFocusTimer($i?.id, state, clockNow.value);
-	syncTick();
 }
 
 function toggleTimer(): void {
@@ -1178,12 +1168,14 @@ function recordFocusToHatady(): void {
 	host?.home?.create('hatady', 'activity');
 }
 
-function syncTick(): void {
-	const running = timerView.value.status === 'running';
+/** 時刻を今に合わせ、動いていれば終わる時刻にもう一度呼ぶ。円が見えていない間も、終わりを知るため */
+function syncTimer(): void {
+	window.clearTimeout(timerEnd);
+	clockNow.value = Date.now();
+	const { status, remainingMs } = timerView.value;
 	// Focus を出すのは PC と、シェルの中のスマホ（段階②）。
 	const shown = props.layout === 'desktop' || shellMobile.value || shellDeck.value;
-	if (running && timerTick === undefined && shown) timerTick = window.setInterval(() => { clockNow.value = Date.now(); if (timerView.value.status !== 'running') syncTick(); }, 1000);
-	if ((!running || !shown) && timerTick !== undefined) { window.clearInterval(timerTick); timerTick = undefined; }
+	if (status === 'running' && shown) timerEnd = window.setTimeout(syncTimer, remainingMs);
 }
 
 // ToDo
@@ -1313,8 +1305,7 @@ onMounted(() => {
 	onMediaChange();
 	media?.addEventListener?.('change', onMediaChange);
 	timer.value = readHatagoesFocusTimer($i?.id);
-	clockNow.value = Date.now();
-	syncTick();
+	syncTimer();
 	void refreshRecipe();
 	// 旗鯖fork(2026-11-28): ログイン前（ログイン画面のアプリ紹介の見本）は読まない。前に使った人の手元の控えを出さず、通信もしない
 	if ($i && !props.readOnly && ($i.policies as Record<string, unknown> | undefined)?.canUseMascot !== false) void loadMascot().catch(() => { /* マスコットが読めなくてもホームは出す */ });
@@ -1334,14 +1325,14 @@ onMounted(() => {
 	}
 });
 
-watch(() => props.layout, () => syncTick());
+watch(() => props.layout, () => syncTimer());
 
 onBeforeUnmount(() => {
 	window.removeEventListener('resize', measureLowNarrow);
 	flowResize?.disconnect();
 	flowResize = null;
 	media?.removeEventListener?.('change', onMediaChange);
-	if (timerTick !== undefined) window.clearInterval(timerTick);
+	window.clearTimeout(timerEnd);
 	for (const id of rsvpTimers) window.clearTimeout(id);
 	releaseInterceptor?.();
 	windowResize?.disconnect();

@@ -36,6 +36,27 @@ async function tracker() {
 }
 
 describe('お花の毎分の同期', () => {
+	test('最後に配った花を渡す。まだ無ければ読み始め、読めたら配る', async () => {
+		const t = await tracker();
+		try {
+			const { currentHataskFlowerGrowth } = await import('./hatask-flower-growth.js');
+			const light = { flower: { ...grown, id: 'f1' }, drops: 2 };
+			t.api.mockResolvedValue(light);
+			expect(currentHataskFlowerGrowth()).toBeNull();
+			t.start();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(t.api).toHaveBeenCalledTimes(1);
+			expect(t.growth).toEqual([light.flower]);
+			expect(currentHataskFlowerGrowth()).toEqual(light.flower);
+			expect(t.api).toHaveBeenCalledTimes(1);
+			// 水やりなどで届いた全体の状態の花が、毎分の同期より先に渡る
+			const watered = { flower: { ...grown, id: 'f1', totalMinutes: 60 }, drops: 1, zukan: { entries: [] } };
+			t.api.mockResolvedValue(watered);
+			await t.read();
+			expect(currentHataskFlowerGrowth()).toEqual(watered.flower);
+		} finally { t.stop(); }
+	});
+
 	test('毎分の同期は軽い読みを使い、花だけを配って、画面の全体の状態は上書きしない', async () => {
 		const t = await tracker();
 		try {

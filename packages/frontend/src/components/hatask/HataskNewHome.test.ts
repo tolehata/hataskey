@@ -116,6 +116,9 @@ test('the home app list has no Recap tile', () => {
 });
 
 describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', () => {
+	/** ホーム全体を描き直した回数 */
+	let homeUpdates = 0;
+
 	function shellHost() {
 		const launcher = ['hatask.cal', 'hatask.recipe', 'hatady.records', 'hatask.earthquake', 'hatask.apps', 'hatask.emotion-analysis', 'hatask.mascot', 'hatask.side-studio'].map(id => getHatagoesScreen(id)!) as HatagoesCatalogEntry[];
 		return {
@@ -128,6 +131,8 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		const target = window.document.createElement('div');
 		window.document.body.append(target);
 		const app = createApp({ setup: () => { provide(HATA_GOES_HOST, host as never); return () => h(HataskNewHome, props as never); } });
+		homeUpdates = 0;
+		app.mixin({ updated() { if (this.$options.__name === 'HataskNewHome') homeUpdates++; } });
 		app.mount(target);
 		cleanup = () => { app.unmount(); target.remove(); };
 		await flush();
@@ -462,6 +467,38 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		await flush();
 		expect(host.home.create).toHaveBeenCalledWith('hatady', 'activity');
 		expect(focus.textContent).not.toContain('おつかれさま');
+	});
+
+	test('集中が動いている間、残り時間は 1 秒ごとに進むが、ホーム全体は描き直さない', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+		vi.setSystemTime(now);
+		const root = await mountInShell(baseProps(), shellHost());
+		const focus = root.querySelector<HTMLElement>('section[aria-label="今日の時間割"]')!;
+		button(focus, 'Start').click();
+		await flush();
+		homeUpdates = 0;
+		for (let second = 0; second < 60; second++) { vi.advanceTimersByTime(1_000); await flush(); }
+		expect(focus.querySelector('[role="timer"]')?.textContent).toBe('24:00');
+		expect(homeUpdates).toBe(0);
+	});
+
+	test('集中は、画面が隠れている間に終わっても記録を聞く', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+		vi.setSystemTime(now);
+		const root = await mountInShell(baseProps(), shellHost());
+		const focus = root.querySelector<HTMLElement>('section[aria-label="今日の時間割"]')!;
+		button(focus, 'Start').click();
+		await flush();
+		vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(true);
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await flush();
+		vi.advanceTimersByTime(24 * 60_000);
+		await flush();
+		expect(focus.querySelector('[role="timer"]')?.textContent).toBe('25:00');
+		expect(focus.textContent).not.toContain('おつかれさま');
+		vi.advanceTimersByTime(60_000);
+		await flush();
+		expect(focus.textContent).toContain('25分の集中、おつかれさま。');
 	});
 
 	// 旗鯖fork(2026-11-28 利用者の指示): 休憩する時間も歯車で選べる。集中の時間と同じ記録（端末ごと）に残る

@@ -201,9 +201,11 @@ let tutorialActive = props.embedded && props.paneActive;
 let stopTutorial: (() => void) | undefined;
 /** 自分のイシューがあるか。はじめての人向けの案内か、新しくなった所の案内かを決めるのに使う */
 const hasOwnIssue = ref(false);
+/** 案内の種類を決める物（自分のイシュー・絵文字申請）を読み終えたか。読み終わるまで案内は出さない */
+let activityLoaded = false;
 
 async function maybeShowTutorial() {
-	if (!tutorialActive || loading.value || !canAccess.value || error.value || issueId.value || props.number) return;
+	if (!tutorialActive || !activityLoaded || loading.value || !canAccess.value || error.value || issueId.value || props.number) return;
 	const hasExistingActivity = ownEmojiRequests.value.length > 0 || hasOwnIssue.value || projects.value.some(project => !project.isOfficial && project.ownerId === $i?.id);
 	const stop = await showHataFeedTutorial({ isActive: () => tutorialActive && !issueId.value, isStaff: isStaff.value, canManage, hasExistingActivity, popup });
 	if (!stop) return;
@@ -219,17 +221,33 @@ onUnmounted(stopOwnedTutorial);
 async function init() {
 	loading.value = true;
 	try {
+		// プロジェクトは並べて読み始める。使えない人の分はサーバーが断るので、その失敗は捨てる
+		const projectsLoaded = loadProjects();
+		projectsLoaded.catch(() => {});
 		const av = await misskeyApi('hata/feedback/available', {});
 		canAccess.value = av.available;
 		isStaff.value = av.isStaff;
 		if (!canAccess.value) return;
-		await loadProjects();
-		await Promise.all([loadOwnIssue(), loadNotifications(), loadEmojiRequests()]);
+		await projectsLoaded;
 	} catch {
 		error.value = pageCopy.loadError;
 	} finally {
 		loading.value = false;
 	}
+	if (canAccess.value && !error.value) await loadDetails();
+}
+
+/** 最初の画面を出すのに要らない物は、画面を出してから読む */
+async function loadDetails() {
+	// 未読の数は、スマホの画面と PC のホームが自分の読み込みで知らせる
+	const homeCountsUnread = lookMobileShown.value || (lookFillShown.value && activeTab.value === 'home');
+	try {
+		await Promise.all([loadOwnIssue(), homeCountsUnread ? undefined : loadNotifications(), loadEmojiRequests()]);
+	} catch {
+		// 読めなかった分は出さない（それぞれの画面が自分で読み直す）
+		return;
+	}
+	activityLoaded = true;
 	maybeShowTutorial();
 }
 

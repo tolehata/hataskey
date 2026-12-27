@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<span>
+<span ref="rootEl">
 	<span v-text="hh"></span>
 	<span ref="colonMEl" :class="$style.colon">:</span>
 	<span v-text="mm"></span>
@@ -16,7 +16,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { useOnScreen } from '@/composables/use-on-screen.js';
 import { defaultIdlingRenderScheduler } from '@/utility/idle-render.js';
 
 const props = withDefaults(defineProps<{
@@ -35,6 +36,7 @@ const hh = ref('');
 const mm = ref('');
 const ss = ref('');
 const ms = ref('');
+const rootEl = useTemplateRef('rootEl');
 const colonMEl = useTemplateRef('colonMEl');
 const colonSEl = useTemplateRef('colonSEl');
 const colonMsEl = useTemplateRef('colonMsEl');
@@ -67,12 +69,34 @@ tick();
 
 onMounted(() => {
 	blinkColons();
-	defaultIdlingRenderScheduler.add(tick);
 });
 
-onUnmounted(() => {
+// 旗鯖fork: 見えている間だけ動かす。ミリ秒を出さないときは、秒の変わり目ごとに書き換えれば足りる
+let secondTimer: number | undefined;
+
+function tickEverySecond() {
+	tick();
+	secondTimer = window.setTimeout(tickEverySecond, 1000 - props.now().getMilliseconds());
+}
+
+function stop() {
 	defaultIdlingRenderScheduler.delete(tick);
+	window.clearTimeout(secondTimer);
+}
+
+const onScreen = useOnScreen(rootEl);
+watch([onScreen, () => props.showMs], ([visible, showMs]) => {
+	stop();
+	if (!visible) return;
+	if (showMs) {
+		tick();
+		defaultIdlingRenderScheduler.add(tick);
+	} else {
+		tickEverySecond();
+	}
 });
+
+onUnmounted(stop);
 </script>
 
 <style lang="scss" module>

@@ -18,6 +18,9 @@ vi.mock('@/preferences.js', async () => {
 	return { prefer: { r: { animation: preference.animation } } };
 });
 
+/** 動いている間は、分ごとに時刻を進める分と、しばらくして止める分の 2 つ */
+const RUNNING_TIMERS = 2;
+
 let app: ReturnType<typeof createApp> | undefined;
 let host: HTMLElement;
 let intersection: ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
@@ -82,11 +85,11 @@ describe('seasonal tree scene', () => {
 		mount();
 		expect(vi.getTimerCount()).toBe(0);
 		intersection?.([{ isIntersecting: true }]); await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 		setHidden(true); await nextTick();
 		expect(vi.getTimerCount()).toBe(0);
 		setHidden(false); await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 		intersection?.([{ isIntersecting: false }]); await nextTick();
 		expect(vi.getTimerCount()).toBe(0);
 		app?.unmount(); app = undefined;
@@ -138,15 +141,15 @@ describe('seasonal tree scene', () => {
 		app = createApp({ render: () => h(KeepAlive, null, { default: () => show.value ? h(MkSeasonalTree) : null }) });
 		app.mount(host);
 		intersection?.([{ isIntersecting: true }]); await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 		show.value = false; await nextTick();
 		expect(vi.getTimerCount()).toBe(0);
 		intersection?.([{ isIntersecting: true }]); await nextTick();
 		expect(vi.getTimerCount()).toBe(0);
 		show.value = true; await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 		intersection?.([{ isIntersecting: true }]); await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 	});
 	it('honors animation preferences without disabling automatic time updates', async () => {
 		mount({ animated: true });
@@ -170,13 +173,42 @@ describe('seasonal tree scene', () => {
 	it('resumes after page cache restoration and removes page listeners on unmount', async () => {
 		mount();
 		intersection?.([{ isIntersecting: true }]); await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 		window.dispatchEvent(new Event('pagehide')); await nextTick();
 		expect(vi.getTimerCount()).toBe(0);
 		window.dispatchEvent(new Event('pageshow')); await nextTick();
-		expect(vi.getTimerCount()).toBe(1);
+		expect(vi.getTimerCount()).toBe(RUNNING_TIMERS);
 		app?.unmount(); app = undefined;
 		window.dispatchEvent(new Event('pageshow')); await nextTick();
 		expect(vi.getTimerCount()).toBe(0);
+	});
+	it('rests in place after a while without input, and moves again on any input', async () => {
+		mount({ season: 'winter', timeOfDay: 'day' });
+		const figure = host.querySelector('figure')!;
+		const still = figure.className;
+		intersection?.([{ isIntersecting: true }]); await nextTick();
+		const playing = figure.className;
+		expect(playing).not.toBe(still);
+		await vi.advanceTimersByTimeAsync(14_000);
+		expect(figure.className).toBe(playing);
+		window.dispatchEvent(new Event('pointermove'));
+		await vi.advanceTimersByTimeAsync(14_000);
+		expect(figure.className).toBe(playing);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(figure.className).toBe(still);
+		expect(vi.getTimerCount()).toBe(0);
+		for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) {
+			window.dispatchEvent(new Event(type)); await nextTick();
+			expect(figure.className).toBe(playing);
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(figure.className).toBe(still);
+		}
+		// 画面の外では操作があっても動かさず、戻ったらまた動く
+		intersection?.([{ isIntersecting: false }]); await nextTick();
+		window.dispatchEvent(new Event('pointermove')); await nextTick();
+		expect(figure.className).toBe(still);
+		expect(vi.getTimerCount()).toBe(0);
+		intersection?.([{ isIntersecting: true }]); await nextTick();
+		expect(figure.className).toBe(playing);
 	});
 });

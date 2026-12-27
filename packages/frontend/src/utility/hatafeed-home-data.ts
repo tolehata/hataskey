@@ -142,14 +142,14 @@ export type HataFeedHomeData = {
 	mine: { issues: HataFeedHomeIssue[]; total: number };
 };
 
-/** ホームの読み込み。1つが失敗してもほかは出す（失敗した分は空）。 */
-export async function loadHataFeedHome(options: { projectId: string | null; userId: string; isStaff: boolean }): Promise<HataFeedHomeData> {
-	const { projectId, userId, isStaff } = options;
+/** ホームの読み込み。1つが失敗してもほかは出す（失敗した分は空）。イシューの一覧と受付中の件数を出さない画面（スマホ）は issueList を false にする。 */
+export async function loadHataFeedHome(options: { projectId: string | null; userId: string; isStaff: boolean; issueList?: boolean }): Promise<HataFeedHomeData> {
+	const { projectId, userId, isStaff, issueList = true } = options;
 	const settle = async <T>(promise: Promise<T>, fallback: T): Promise<T> => { try { return await promise; } catch { return fallback; } };
 	const [notifications, openCounts, issues, ownCounts, ownEmoji, mine, unassigned] = await Promise.all([
 		settle(misskeyApi('hata/feedback/notifications', { limit: HATAFEED_HOME_NOTIFICATIONS }) as Promise<{ notifications: unknown; unreadCount: number }>, { notifications: [], unreadCount: 0 }),
-		settle(misskeyApi('hata/feedback/issues/status-counts', { projectId }) as unknown as Promise<HataFeedCounts>, { total: 0 }),
-		settle(misskeyApi('hata/feedback/issues', { projectId, sort: 'new', limit: 30 } as never) as unknown as Promise<HataFeedHomeIssue[]>, []),
+		issueList ? settle(misskeyApi('hata/feedback/issues/status-counts', { projectId }) as unknown as Promise<HataFeedCounts>, { total: 0 }) : { total: 0 },
+		issueList ? settle(misskeyApi('hata/feedback/issues', { projectId, sort: 'new', limit: 30 } as never) as unknown as Promise<HataFeedHomeIssue[]>, []) : [],
 		settle(misskeyApi('hata/feedback/issues/status-counts', { projectId, createdById: userId, includeClosed: true }) as unknown as Promise<HataFeedCounts>, { total: 0 }),
 		settle(loadAllOwnEmojiRequests(), []),
 		settle(misskeyApi('hata/feedback/issues', { projectId, createdById: userId, includeClosed: true, sort: 'updated', limit: HATAFEED_MINE_ISSUES } as never) as unknown as Promise<HataFeedHomeIssue[]>, []),

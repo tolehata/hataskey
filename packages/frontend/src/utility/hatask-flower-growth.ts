@@ -38,6 +38,8 @@ let syncInFlight = false;
 let latestState: HataskFlowerState | null = null;
 let stateRevision = 0;
 let fullStateWanted = false;
+/** 最後に配った育成中の花 */
+let lastGrowth: HataskGrowingFlower | null = null;
 
 function safeText(value: unknown, fallback: string): string {
 	return typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : fallback;
@@ -138,11 +140,13 @@ export function advanceHataskFlowerGrowth(value: unknown, now = Date.now()): Hat
 }
 
 function publishGrowth(flower: HataskGrowingFlower): void {
+	lastGrowth = flower;
 	window.dispatchEvent(new CustomEvent<HataskGrowingFlower>(HATASK_FLOWER_GROWTH_EVENT, { detail: flower }));
 }
 
 function onFullState(event: Event): void {
 	latestState = (event as CustomEvent<HataskFlowerState>).detail;
+	lastGrowth = latestState.flower;
 	stateRevision++;
 	fullStateWanted = false;
 }
@@ -180,6 +184,12 @@ async function flushGrowth(): Promise<void> {
 
 function syncAfterResume(): void {
 	if (!window.document.hidden) void flushGrowth();
+}
+
+/** 最後に配った花。まだ無ければ null を返して読み始め、読めたら HATASK_FLOWER_GROWTH_EVENT で届ける */
+export function currentHataskFlowerGrowth(): HataskGrowingFlower | null {
+	if (lastGrowth == null) void flushGrowth();
+	return lastGrowth;
 }
 
 /** Hatask初回表示時の花を、レジストリ未作成利用者向けの安全な初期値として渡す。 */

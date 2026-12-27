@@ -236,6 +236,7 @@ import { globalEvents } from '@/events.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { hataskeyNotificationToastsKey } from '@/utility/hataskey-notification-toast.js';
+import { hataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 
 const copy = i18n.ts._hata._hatask._akatsuki;
 
@@ -279,7 +280,8 @@ const notificationSurface = {
 };
 const releaseNotificationSurface = notificationToasts?.registerSurface(notificationSurface);
 const ownsNotificationSurface = computed(() => notificationToasts?.surface.value === notificationSurface);
-const notificationActive = computed(() => ownsNotificationSurface.value && !!notificationToasts?.items.value.length);
+// 札の部品を読み終えるまでは枠を開かない（中身の無い枠だけが先に出るのを防ぐ）
+const notificationActive = computed(() => !!hataskeyToastCard.value && ownsNotificationSurface.value && !!notificationToasts?.items.value.length);
 const mealSummary = computed(() => props.model.mealSummary?.replace(/は、\s*/u, 'は、\n'));
 const manualHome = ref<HataskAkatsukiHomeSectionId | 'favorites' | null>(null);
 const favorites = computed(() => normalizeHataskAkatsukiFavorites(props.model.home?.favorites));
@@ -622,10 +624,9 @@ watch(() => props.activeTab, async () => {
 });
 watch(motionEnabled, enabled => { if (!enabled) { restoreNav(); cancelTabAnimation(); } });
 watch([() => props.mode, () => props.now], ([mode], [previousMode]) => {
-	// 旗鯖fork: 時刻の色は30秒ごとに少しだけ変わる。30秒かけてつなぐと、登録したカスタム
-	// プロパティが止まる間なく動き続け、画面全体のスタイルを毎フレーム計算し直していた。
-	// 1回の差は目で追えないほど小さいので、短くつないで残りの時間は休ませる。
-	daylightDuration.value = mode === previousMode ? '1s' : '220ms';
+	// 旗鯖fork: 時刻の色は30秒ごとに少しだけ変わる。登録したカスタムプロパティをつなぐ間は、
+	// 画面全体のスタイルを毎フレーム計算し直す。1回の差は目で追えないほど小さいので、つながずに替える。
+	daylightDuration.value = mode === previousMode ? '0s' : '220ms';
 });
 watch(isMobile, mobile => { restoreNav(); if (!mobile) { closeFab(false); searching.value = false; } });
 watch(notificationActive, active => {

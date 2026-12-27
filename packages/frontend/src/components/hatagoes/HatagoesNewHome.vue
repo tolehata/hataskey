@@ -315,6 +315,9 @@ const composeOpen = ref(false);
 // v-for の中の文字列 ref は配列になるので、関数の ref で1つだけ受け取る。
 function setTimelineRef(el: unknown): void { timelineRef.value = (el as InstanceType<typeof HatagoesTimelineCard> | null) ?? null; }
 
+// スマホで入れ物をシェルが出すときは、Today は Hatask の小窓が見せる。ここは Timeline と投稿欄だけなので、Today のカードを作らず、データも読まない
+const showsToday = computed(() => props.layout === 'desktop' || !props.externalCase);
+
 // スマホの Timeline は初めて開いたときに読み込み、そのあとはタブを戻しても読み直さない。
 const timelineVisited = ref(false);
 watch(tab, value => { if (value === 'timeline') timelineVisited.value = true; });
@@ -329,7 +332,7 @@ const columns = computed<{ label: string; cards: CardId[]; hidden?: boolean }[]>
 		];
 	}
 	return [
-		{ label: 'Today', cards: ['window', 'weekly', 'next', 'todo', 'pair', 'feed', 'notices', 'apps'], hidden: tab.value !== 'today' },
+		{ label: 'Today', cards: showsToday.value ? ['window', 'weekly', 'next', 'todo', 'pair', 'feed', 'notices', 'apps'] : [], hidden: tab.value !== 'today' },
 		...(timelineVisited.value ? [{ label: 'Timeline', cards: ['timeline'] as CardId[], hidden: tab.value !== 'timeline' }] : []),
 	];
 });
@@ -432,8 +435,8 @@ const { pull, dragging: pullDragging, refreshing: pullRefreshing } = useHataPull
 });
 
 let loadedRevision: number | null = null;
-watch([() => props.active, () => props.revision], ([active, revision]) => {
-	if (!active || loadedRevision === revision) return;
+watch([() => props.active, () => props.revision, showsToday], ([active, revision, today]) => {
+	if (!active || !today || loadedRevision === revision) return;
 	loadedRevision = revision;
 	void data.refresh();
 }, { immediate: true });
@@ -445,9 +448,9 @@ onMounted(() => {
 	clockTimer = window.setInterval(() => {
 		const previousDay = now.value.toDateString();
 		now.value = new Date();
-		if (props.active && previousDay !== now.value.toDateString()) void data.refresh();
+		if (props.active && showsToday.value && previousDay !== now.value.toDateString()) void data.refresh();
 	}, 30_000);
-	if (($i?.policies as Record<string, unknown> | undefined)?.canUseMascot !== false) void loadMascot().catch(() => { /* マスコットが読めなくてもホームは出す */ });
+	if (showsToday.value && ($i?.policies as Record<string, unknown> | undefined)?.canUseMascot !== false) void loadMascot().catch(() => { /* マスコットが読めなくてもホームは出す */ });
 	releaseInterceptor = os.registerPostFormInterceptor(interceptPostForm);
 });
 

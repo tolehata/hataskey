@@ -212,7 +212,7 @@
 			<div v-if="visited.settings" v-show="location.view === 'settings'" :class="$style.common">
 				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="availableAppIds" :look="lookView.theme()" :homeLayout="prefs.homeLayout.value" :canEditHomeInPlace="!narrowShell" :lookReady="look.ready.value" :lookSaving="look.saving.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" :hataskReveal="hataskSettingsReveal" @retry="prefs.load" @saveLook="saveLook" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate" @hataskChanged="applyHataskSettings" @hataskTutorial="reopenHataskTutorial" @saveHomeLayout="saveHomeLayout" @editHomeLayout="startHomeEdit"/>
 			</div>
-			<HatagoesPane v-for="slot in slots" v-show="paneShown(slot)" :key="slot.key" :class="$style.appPane" :data-home-pane="homePane && slot.key === 'hatask' || undefined" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :newLook="shellLook" :lookChosen="lookView.chosen()" :windowed="inWindow" :homeLayout="prefs.homeLayout.value" :saveHomeLayout="saveHomeLayout" :homeEditing="homeEditing" :darkSync="darkSync" :feedHeader="feedHeaderHost" :feedCase="feedCaseHost" :feedOverlay="feedOverlay" :hatadyLookActions="hatadyLookActions" :hatadyLookRow2="hatadyLookRow2" :hatadyLookPop="hatadyLookPop" :active="shellActive && paneShown(slot)" @endHomeEdit="homeEditing = false" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @shellNavigate="navigate" @create="create" @closeCreate="closeCreate" @notifications="openNotifications" @settings="openAppSettings" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="leaveShellTo($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
+			<HatagoesPane v-for="slot in slots" v-show="paneShown(slot)" :key="slot.key" :class="$style.appPane" :data-home-pane="homePane && slot.key === 'hatask' || undefined" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :newLook="shellLook" :lookChosen="lookView.chosen()" :windowed="inWindow" :homeLayout="prefs.homeLayout.value" :saveHomeLayout="saveHomeLayout" :homeEditing="homeEditing" :darkSync="darkSync" :feedHeader="feedHeaderHost" :feedCase="feedCaseHost" :feedOverlay="feedOverlay" :hatadyLookActions="hatadyLookActions" :hatadyLookRow2="hatadyLookRow2" :hatadyLookPop="hatadyLookPop" :active="shellActive && !returnSettling && paneShown(slot)" @endHomeEdit="homeEditing = false" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @shellNavigate="navigate" @create="create" @closeCreate="closeCreate" @notifications="openNotifications" @settings="openAppSettings" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="leaveShellTo($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
 		</div>
 	</div>
 	<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの Timeline の＋で開く投稿欄は、＋メニューと同じく下のナビの真上に出してナビとつなげる（前は下のナビの下に隠れていた）。中身は HatagoesNewHome が Teleport で入れる。＋メニュー（HatagoesCreateHost）と同時には開かない -->
@@ -344,6 +344,7 @@ import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
 import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
 import { connectionStatus, useConnectionHost } from '@/utility/connection-status.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, notificationOutlinePaths, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
+import { hataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import { getHatagoesCatalogGroup, getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
 import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPaneKey, hatagoesScreenPath, hatagoesUrl, isHatagoesCurrentScreen, isHatagoesPath, readHatagoesLocation } from '@/utility/hatagoes-navigation.js';
 import { hatagoesSearchResultUrl } from '@/utility/hatagoes-search.js';
@@ -459,6 +460,10 @@ async function saveLook(theme: HataLookTheme) {
 
 const location = ref(readHatagoesLocation(router.getCurrentFullPath()));
 const shellActive = ref(true);
+// KeepAlive で隠れているあいだは、ほかの殻の移動に付いていかない（同じ画面を裏でも作り、同じ API を取ってしまうため）。戻ったときに行き先を合わせる
+let keptHidden = false;
+// 戻った直後は、中の画面へ行き先だけを先に渡し、次の描画で動かし始める（中の画面が、戻ったのを画面内の移動として動かさないように）
+const returnSettling = ref(false);
 // 旗鯖fork(2026-12-25): 窓が消えたら（保存した・画面を離れた）、試し塗りと失敗の表示を捨てる
 watch(lookWelcome, open => { if (!open) { lookTrial.value = null; lookError.value = null; } });
 
@@ -752,7 +757,8 @@ const mobileCase = computed(() => narrowShell.value && shellMode.value !== 'lega
 
 const hatadyHeaderVisible = computed(() => location.value.view === 'app' && location.value.app === 'hatady' && hasScreenCapsule.value);
 const mobileHatady = computed(() => narrowShell.value && brandApp.value === 'hatady');
-watch([() => shellActive.value && ownsNoticeSurface.value && !dialogNoticeTarget.value, () => noticeContext.items.value[0]?.id], ([integrated, id]) => {
+// 札の部品を読み終えるまでは枠を開かない（中身の無い枠だけが先に出るのを防ぐ）
+watch([() => shellActive.value && ownsNoticeSurface.value && !dialogNoticeTarget.value, () => hataskeyToastCard.value ? noticeContext.items.value[0]?.id : undefined], ([integrated, id]) => {
 	window.clearTimeout(noticeGlowTimer);
 	if (!integrated) { noticeGlowVisible.value = false; noticeGlowLeaving.value = false; return; }
 	if (id != null) { noticeGlowVisible.value = true; noticeGlowLeaving.value = false; } else if (noticeGlowVisible.value) {
@@ -948,7 +954,7 @@ function expandPanel(): void {
 	], { duration: 550, easing: 'cubic-bezier(0.2, 0.75, 0.2, 1)' });
 }
 
-function applyLocation(path: string) {
+function applyLocation(path: string, pageTurn = true) {
 	const next = readHatagoesLocation(path);
 	const previous = location.value;
 	const previousKey = location.value.view === 'app' ? hatagoesPaneKey(location.value.path) : location.value.view;
@@ -967,7 +973,7 @@ function applyLocation(path: string) {
 		const to = next.view === 'app' ? next.app : next.view;
 		const motion = captureHatagoesPageTurn(contentSurface.value, order.indexOf(to) < order.indexOf(from) ? -1 : 1);
 		surfaceMotion = motion;
-		void nextTick(() => { if (shellActive.value && lookMotion.value) motion.play(); });
+		void nextTick(() => { if (pageTurn && shellActive.value && lookMotion.value) motion.play(); });
 	}
 	if (next.view === 'settings') visited.settings = true;
 	if (next.view === 'app') {
@@ -981,10 +987,11 @@ function applyLocation(path: string) {
 }
 
 router.useListener('push', ({ beforeFullPath, fullPath }) => {
+	if (keptHidden) return;
 	if (isHatagoesPath(beforeFullPath) && isHatagoesPath(fullPath) && beforeFullPath !== fullPath) history.value.push(beforeFullPath);
 });
 router.useListener('change', ({ fullPath }) => {
-	if (!isHatagoesPath(fullPath)) return;
+	if (keptHidden || !isHatagoesPath(fullPath)) return;
 	if (history.value.at(-1) === fullPath) history.value.pop();
 	applyLocation(fullPath);
 });
@@ -1717,7 +1724,15 @@ onMounted(() => {
 onActivated(() => {
 	// 初回の onActivated（shellActive が true のまま）では何もしない。KeepAlive から戻ったときだけ Welcome をやり直す。
 	const returning = !shellActive.value;
-	shellActive.value = true; registerNoticeSurface(); applyLocation(router.getCurrentFullPath()); resetHomeScrollOnEntry();
+	const path = router.getCurrentFullPath();
+	if (keptHidden) {
+		keptHidden = false;
+		if (history.value.at(-1) === path) history.value.pop();
+		returnSettling.value = true;
+		void nextTick(() => { returnSettling.value = false; });
+	}
+	// 画面の切り替えをクロスフェードする設定のときは、戻ったときのページめくりを重ねない
+	shellActive.value = true; registerNoticeSurface(); applyLocation(path, !(returning && prefer.s.animation && prefer.s.smoothTransitionAnimations)); resetHomeScrollOnEntry();
 	// 旗鯖fork(2026-12-20): 離れている間に新しい設定画面でホームの配置を変えたかもしれないので、戻ったら読み直す
 	if (returning) void prefs.load();
 	startRequestedHomeEdit();
@@ -1725,7 +1740,7 @@ onActivated(() => {
 	else if (returning) caseMode.value = 'tabs';
 	leftFromShell = false;
 });
-onDeactivated(deactivateShell);
+onDeactivated(() => { keptHidden = true; deactivateShell(); });
 onBeforeUnmount(() => { reducedMedia?.removeEventListener?.('change', onReducedChange); window.removeEventListener('focus', onFocus); window.removeEventListener('resize', syncShellSize); shellSizeObserver?.disconnect(); noticeOutlineObserver?.disconnect(); window.clearTimeout(noticeGlowTimer); releaseFeedNotice(); releaseNoticeReceiver(); deactivateShell(); });
 applyLocation(router.getCurrentFullPath());
 // Hatask 統合: HataGoes の画面は Hatask の名前とロゴで出す（デッキの窓の題名もこれ）。

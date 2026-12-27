@@ -211,7 +211,7 @@ async function reload(): Promise<void> {
 	if (!$i) return;
 	const request = ++generation;
 	void loadWeekReviews();
-	const data = await loadHataFeedHome({ projectId: props.projectId, userId: $i.id, isStaff: props.isStaff });
+	const data = await loadHataFeedHome({ projectId: props.projectId, userId: $i.id, isStaff: props.isStaff, issueList: false });
 	if (request !== generation) return;
 	notifications.value = data.notifications;
 	trail.value = data.trail;

@@ -13,6 +13,7 @@
 import { ref, computed } from 'vue';
 import { get as idbGet, set as idbSet } from '@/utility/idb-proxy.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { dropInflight, shareInflight } from '@/utility/share-inflight.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { getMascotDevicePosition, normalizeMascotDevicePosition, setMascotDevicePosition } from '@/utility/hatasaba-device-prefs.js';
@@ -140,8 +141,18 @@ if (typeof window !== 'undefined') {
 	});
 }
 
-// データを読み込む。キャッシュを即時反映し、サーバーと updatedAt が違えば更新する。
-export async function loadMascot(force = false): Promise<void> {
+/**
+ * データを読み込む。キャッシュを即時反映し、サーバーと updatedAt が違えば更新する。
+ * 起動時や Hatask を開いたときに重なる呼び出しは、実行中の 1 つを共有する。force（保存のあとなど）は必ず取り直し、
+ * そのあとの呼び出しにも、取り直す前に始めた読み込みを使わせない。
+ */
+export function loadMascot(force = false): Promise<void> {
+	if (!force) return shareInflight('mascot', () => readMascot(false));
+	dropInflight('mascot');
+	return readMascot(true);
+}
+
+async function readMascot(force: boolean): Promise<void> {
 	// まずキャッシュを反映(即表示)
 	if (!force) {
 		try {

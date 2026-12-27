@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<svg :class="$style.root" viewBox="0 0 10 10" preserveAspectRatio="none">
+<svg ref="rootEl" :class="$style.root" viewBox="0 0 10 10" preserveAspectRatio="none">
 	<template v-if="props.graduations === 'dots'">
 		<circle
 			v-for="(angle, i) in graduationsMajor"
@@ -79,9 +79,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import tinycolor from 'tinycolor2';
 import { globalEvents } from '@/events.js';
+import { useOnScreen } from '@/composables/use-on-screen.js';
 import { defaultIdlingRenderScheduler } from '@/utility/idle-render.js';
 
 // https://stackoverflow.com/questions/1878907/how-can-i-find-the-difference-between-two-angles
@@ -207,8 +208,19 @@ function calcColors() {
 
 calcColors();
 
+// 旗鯖fork: 見えている間だけ動かす。戻ったときの針は、振らずに今の時刻へ合わせる
+const onScreen = useOnScreen(useTemplateRef('rootEl'));
+watch(onScreen, visible => {
+	if (visible) {
+		tick();
+		sHandAnimation?.cancel();
+		defaultIdlingRenderScheduler.add(tick);
+	} else {
+		defaultIdlingRenderScheduler.delete(tick);
+	}
+});
+
 onMounted(() => {
-	defaultIdlingRenderScheduler.add(tick);
 	globalEvents.on('themeChanged', calcColors);
 });
 

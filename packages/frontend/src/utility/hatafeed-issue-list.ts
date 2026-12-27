@@ -89,8 +89,9 @@ export async function loadHataFeedIssueCounts(query: HataFeedIssueQuery): Promis
 		...(query.query.trim() ? { query: query.query.trim() } : {}),
 		...(query.unassigned ? { assignment: 'unassigned' } : {}),
 	});
-	const base = await misskeyApi('hata/feedback/issues/status-counts', params(query.includeClosed) as never) as unknown as Counts;
-	const withClosed = query.includeClosed ? base : await misskeyApi('hata/feedback/issues/status-counts', params(true) as never) as unknown as Counts;
+	const count = (includeClosed: boolean) => misskeyApi('hata/feedback/issues/status-counts', params(includeClosed) as never) as unknown as Promise<Counts>;
+	const baseRequest = count(query.includeClosed);
+	const [base, withClosed] = await Promise.all([baseRequest, query.includeClosed ? baseRequest : count(true)]);
 	const sum = (counts: Counts, statuses: readonly HataFeedStatus[]) => statuses.reduce((total, status) => total + (counts[status] ?? 0), 0);
 	const all = query.unassigned ? sum(base, HATAFEED_ACTIVE_STATUSES) : base.total;
 	return Object.fromEntries(HATAFEED_STATUS_TABS.map(tab => [tab.id, tab.id === 'all' ? all : sum(tab.id === 'resolved' ? withClosed : base, tab.statuses)])) as Record<HataFeedStatusTab, number>;

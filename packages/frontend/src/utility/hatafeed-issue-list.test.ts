@@ -54,5 +54,9 @@ describe('hatafeed-issue-list', () => {
 		api.mockImplementation(async () => ({ total: 9, open: 3, planned: 1, inProgress: 2, nextFixConfirmed: 1, nextFixPlanned: 0, monitoring: 1, resolved: 1 }));
 		expect(await loadHataFeedIssueCounts({ ...base, unassigned: true })).toMatchObject({ all: 8, resolved: 1 });
 		expect(await loadHataFeedIssueCounts(base)).toMatchObject({ all: 9 });
+		// 2 つの件数は並べて頼む
+		api.mockReset().mockReturnValue(new Promise(() => {}));
+		void loadHataFeedIssueCounts(base);
+		expect(api).toHaveBeenCalledTimes(2);
 	});
 });

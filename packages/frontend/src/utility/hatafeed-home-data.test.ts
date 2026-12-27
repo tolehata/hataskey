@@ -83,6 +83,13 @@ describe('hatafeed-home-data', () => {
 		calls.length = 0;
 		const user = await loadHataFeedHome({ projectId: 'project', userId: 'me', isStaff: false });
 		expect(user.unassigned).toBeNull();
+		// スマホはイシューの一覧と受付中の件数を出さないので、読まない
+		const all = calls.length;
+		calls.length = 0;
+		const phone = await loadHataFeedHome({ projectId: 'project', userId: 'me', isStaff: false, issueList: false });
+		expect(calls).toHaveLength(all - 2);
+		expect(calls.some(([endpoint, params]) => endpoint.startsWith('hata/feedback/issues') && !params.createdById)).toBe(false);
+		expect([phone.mine, phone.trail, phone.issues, phone.openTotal]).toEqual([user.mine, user.trail, [], 0]);
 		expect(calls.some(([, params]) => params.assignment === 'unassigned')).toBe(false);
 	});
 });

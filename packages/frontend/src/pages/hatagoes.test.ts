@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, inject, KeepAlive, nextTick, provide, ref } from 'vue';
 import { DI } from '@/di.js';
 import Hatagoes from './hatagoes.vue';
-import type { PropType } from 'vue';
+import type { PropType, ShallowRef } from 'vue';
 import { HATA_GOES_LEAVE_GUARDS, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 import type { HataGoesLeaveGuard } from '@/utility/hatagoes-context.js';
 import { getNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
+import { hataskeyToastCard } from '@/utility/hataskey-toast-card.js';
 import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
 import { hatadyDialogSurfaces, hatadyNotice } from '@/utility/hatady-ui.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
@@ -105,6 +106,7 @@ vi.mock('@/utility/hata-apps-carousel.js', async importOriginal => {
 });
 vi.mock('@/components/hataskey3/hk3-composer-menu.js', () => ({ captureHk3ComposerMenu: vi.fn(() => null) }));
 vi.mock('@/components/MkHataskeyNotificationToasts.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/utility/hataskey-toast-card.js', async () => ({ hataskeyToastCard: (await import('vue')).shallowRef({}) }));
 // 切断の帯はこの試験の外（hatagoes.connection-status.test.ts）。シェルを置き場にせず、閉じた帯の role="status" を Welcome と混ぜない
 vi.mock('@/utility/connection-status.js', async () => { const { ref } = await import('vue'); return { connectionStatus: { stripOpen: ref(false) }, useConnectionHost: () => ref(false) }; });
 vi.mock('@/utility/hatady-ui.js', async () => {
@@ -1893,6 +1895,22 @@ describe('HataGoes common create', () => {
 			expect(host.style.height).toBe('0px');
 		} finally { vi.useRealTimers(); }
 	});
+	test('札の部品を読み終えるまでは、お知らせの枠を開かない', async () => {
+		await mount(hatagoesUrl('/hatady?tab=home'));
+		const context = getNotificationPageContext()!;
+		const host = context.surface.value?.target.value as HTMLElement;
+		const card = hataskeyToastCard as ShallowRef<object | null>;
+		const loaded = card.value;
+		try {
+			card.value = null;
+			context.enqueueStatus('記録しました');
+			await settle();
+			expect(host.style.height).toBe('0px');
+			card.value = loaded;
+			await settle();
+			expect(host.style.height).not.toBe('0px');
+		} finally { card.value = loaded; }
+	});
 	test('uses the dialog as the notification target and outline while it is active', async () => {
 		const target = await mount(hatagoesUrl('/hatady?tab=home'));
 		const context = getNotificationPageContext()!;
@@ -2270,6 +2288,52 @@ describe('HataGoes common create', () => {
 		expect(overlay?.style.getPropertyValue('--surface')).toBe('');
 		expect(overlay?.style.getPropertyValue('--hl-panel')).toBe(root.style.getPropertyValue('--hl-panel'));
 	});
+	test('a kept-alive shell ignores moves made while it is hidden, and catches up once when it returns', async () => {
+		const todo = hatagoesUrl('/hatask?tab=todo');
+		const feed = hatagoesUrl('/hatafeed?tab=issues');
+		const record = hatagoesUrl('/hatady?tab=records&hgKind=book&hgId=first');
+		fixture.initialPath = todo;
+		fixture.router = null;
+		const shown = ref('a');
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ setup: () => () => h(KeepAlive, null, { default: () => h(Hatagoes, { key: shown.value }) }) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await settle();
+		const first = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+		const panes = (root: Element) => [...root.querySelectorAll<HTMLElement>('[data-pane]')].map(pane => [pane.dataset.pane, pane.dataset.path, pane.dataset.active]);
+		const kept = first.querySelector<HTMLElement>('[data-pane="hatask"]')!;
+		expect(panes(first)).toEqual([['hatask', '/hatask?tab=todo', 'true']]);
+		// 書きかけの入力は、隠れて戻っても残る
+		const draft = window.document.createElement('input');
+		draft.value = '書きかけ';
+		kept.append(draft);
+		// 別の殻に移り、そこで画面を移動する
+		router().pushByPath(feed);
+		shown.value = 'b';
+		await settle();
+		const second = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+		expect(second).not.toBe(first);
+		const opened = fixture.results.length;
+		router().pushByPath(record);
+		await settle();
+		expect(panes(second).map(([name, , active]) => [name, active])).toContainEqual(['hatady', 'true']);
+		expect(fixture.results.length).toBe(opened + 1);
+		expect(panes(first).map(([name]) => name)).not.toContain('hatady');
+		// 戻ったら、今の行き先に 1 回で合う
+		shown.value = 'a';
+		await settle(); await settle();
+		expect(target.querySelector('[data-hatagoes-root]')).toBe(first);
+		expect(panes(first).filter(([, , active]) => active === 'true').map(([name]) => name)).toEqual(['hatady']);
+		router().pushByPath(todo);
+		await settle();
+		expect(first.querySelector('[data-pane="hatask"]')).toBe(kept);
+		expect(kept.dataset.active).toBe('true');
+		expect(first.contains(draft)).toBe(true);
+		expect(draft.value).toBe('書きかけ');
+	});
+
 	test('hides the screen picker on KeepAlive exit and restores it on return', async () => {
 		fixture.initialPath = '/hatagoes?view=screens';
 		const active = ref(true);

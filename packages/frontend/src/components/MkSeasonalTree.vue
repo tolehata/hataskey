@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
-<figure ref="host" :class="[$style.scene, motionAllowed && $style.motion, !visible && $style.paused]" :style="sceneStyle">
+<figure ref="host" :class="[$style.scene, motionAllowed && $style.motion, (!visible || resting) && $style.paused]" :style="sceneStyle">
 	<svg :class="$style.art" viewBox="0 0 640 420" :preserveAspectRatio="fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'" role="img" :aria-label="ariaLabel">
 		<defs>
 			<linearGradient :id="ids.sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" :stop-color="palette.skyTop"/><stop offset="1" :stop-color="palette.skyBottom"/></linearGradient>
@@ -118,6 +118,7 @@ const sceneStyle = computed(() => ({
 }));
 const visible = computed(() => mounted.value && active.value && documentVisible.value && inViewport.value);
 const motionAllowed = computed(() => props.animated && prefer.r.animation.value && !reducedMotion.value);
+const moving = computed(() => visible.value && motionAllowed.value);
 
 const stars = [
 	{ x: 58, y: 38, r: 1 }, { x: 100, y: 86, r: .8 }, { x: 161, y: 48, r: 1.2 }, { x: 225, y: 27, r: .6 }, { x: 282, y: 55, r: .8 },
@@ -131,6 +132,38 @@ function particleStyle(particle: SeasonalTreeParticle) {
 		'--duration': `${particle.duration}s`, '--delay': `${particle.delay}s`, '--particle-opacity': particle.opacity,
 	};
 }
+
+// SVG の動きは毎フレームの描き直しになるので、操作が無いまましばらくたったらその場で止め、操作があれば続きから動かす
+const REST_AFTER_MS = 15_000;
+const WAKE_EVENTS = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const;
+const WAKE_OPTIONS = { capture: true, passive: true } as const;
+const resting = ref(false);
+let restTimer: number | undefined;
+let lastInputAt = 0;
+
+function checkRest() {
+	const left = lastInputAt + REST_AFTER_MS - performance.now();
+	resting.value = left <= 0;
+	restTimer = left > 0 ? window.setTimeout(checkRest, left) : undefined;
+}
+
+function wake() {
+	lastInputAt = performance.now();
+	if (restTimer === undefined) checkRest();
+}
+
+function stopRestTimer() {
+	window.clearTimeout(restTimer);
+	restTimer = undefined;
+	for (const type of WAKE_EVENTS) window.removeEventListener(type, wake, WAKE_OPTIONS);
+}
+
+watch(moving, value => {
+	stopRestTimer();
+	if (!value) return;
+	wake();
+	for (const type of WAKE_EVENTS) window.addEventListener(type, wake, WAKE_OPTIONS);
+});
 
 let timer: number | undefined;
 let observer: IntersectionObserver | undefined;
@@ -183,6 +216,7 @@ onDeactivated(() => { active.value = false; stopTimer(); });
 onUnmounted(() => {
 	mounted.value = false;
 	stopTimer();
+	stopRestTimer();
 	observer?.disconnect();
 	window.document.removeEventListener('visibilitychange', onVisibilityChange);
 	window.removeEventListener('pagehide', onPageHide);

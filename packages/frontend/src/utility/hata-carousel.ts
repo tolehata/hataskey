@@ -7,6 +7,7 @@
 // 管理者が作り、meta.hatagoesCarousel に保存される（backend: src/core/hatagoes-carousel.ts）。
 
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { shareInflight } from '@/utility/share-inflight.js';
 import { safeHataTodayHref } from '@/utility/hata-today-window.js';
 import { i18n } from '@/i18n.js';
 const carouselCopy = () => i18n.ts._hata._hatask._todayCarousel;
@@ -186,8 +187,9 @@ export function hataCarouselHasButton(s: Pick<HataTodaySlide, 'button' | 'link'>
 	return s.button.trim() !== '' && s.link !== '';
 }
 
+/** 同じ応答を Apps と支援の欄（hata-apps-carousel.ts）も読むので、同時に読むときは 1 回にまとめる */
 export async function loadHataCarousel(): Promise<HataCarousel> {
-	return normalizeHataCarousel(await misskeyApi('hata/hatagoes/carousel/show', {}));
+	return normalizeHataCarousel(await shareInflight('hata/hatagoes/carousel/show', () => misskeyApi('hata/hatagoes/carousel/show', {})));
 }
 
 // ---- コントロールパネル用 ----

@@ -64,6 +64,24 @@ describe('Next Task の犬（隠しゲームの入口）', () => {
 		expect(target.textContent).toContain('また今度ね');
 	});
 
+	test('画面の外にあるあいだは動きを止める', async () => {
+		let notify: (entries: { isIntersecting: boolean }[]) => void = () => {};
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(callback: typeof notify) { notify = callback; }
+			observe() {}
+			disconnect() {}
+		});
+		const { root } = mount();
+		await nextTick();
+		expect(root.hasAttribute('data-offscreen')).toBe(false);
+		notify([{ isIntersecting: false }]);
+		await nextTick();
+		expect(root.hasAttribute('data-offscreen')).toBe(true);
+		notify([{ isIntersecting: true }]);
+		await nextTick();
+		expect(root.hasAttribute('data-offscreen')).toBe(false);
+	});
+
 	test('playable で遊べるなら、犬のまん中の位置で play を出す。見た目の読み上げは今のまま', async () => {
 		const { root, play } = mount({ playable: true });
 		expect(root.getAttribute('role')).toBe('img');

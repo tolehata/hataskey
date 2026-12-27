@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <!-- 旗鯖fork(2026-11-26 設計 docs/superpowers/specs/2026-11-26-hatask-dog-game-design.md): PC（playable）では押すと隠しゲーム。目印は出さない -->
-<span ref="rootEl" :class="$style.root" :data-motion="String(motion)" :data-refused="refused || undefined" role="img" :aria-label="label" data-next-dog @click="onClick">
+<span ref="rootEl" :class="$style.root" :data-motion="String(motion)" :data-offscreen="!onScreen || undefined" :data-refused="refused || undefined" role="img" :aria-label="label" data-next-dog @click="onClick">
 	<svg :class="$style.svg" viewBox="0 0 132 34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 		<!-- ごはんの皿（右端） -->
 		<g :class="$style.bowl">
@@ -42,6 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef } from 'vue';
+import { useOnScreen } from '@/composables/use-on-screen.js';
 import { prefer } from '@/preferences.js';
 import { HATASK_DOG_GAME, dogGameAllowed } from '@/utility/hatask-dog-game.js';
 import type { Point } from '@/utility/hatask-dog-game.js';
@@ -52,6 +53,7 @@ const props = withDefaults(defineProps<{ motion?: boolean; label?: string; playa
 const emit = defineEmits<{ (event: 'play', origin: Point): void }>();
 
 const rootEl = shallowRef<HTMLElement | null>(null);
+const onScreen = useOnScreen(rootEl);
 const refused = ref(false);
 let refuseTimer: number | undefined;
 
@@ -109,6 +111,9 @@ onBeforeUnmount(() => window.clearTimeout(refuseTimer));
 .root[data-motion='true'] .legB { animation: dogLeg 0.32s ease-in-out infinite alternate-reverse; }
 .root[data-motion='true'] .tail { animation: dogWag 0.36s ease-in-out infinite alternate; }
 .root[data-motion='true'] .ear { animation: dogEar 0.64s ease-in-out infinite alternate; }
+
+// 見えていないあいだは止める
+.root[data-offscreen] .svg * { animation-play-state: paused !important; }
 
 // 動かないとき：皿の前でおすわり
 .root[data-motion='false'] .runner { transform: translateX(68px); }
