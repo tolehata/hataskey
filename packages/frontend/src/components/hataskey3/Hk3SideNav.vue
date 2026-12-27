@@ -440,9 +440,10 @@ function openAccountMenu(ev: MouseEvent) {
 	box-sizing: border-box;
 
 	&[data-glass] {
-		background: var(--hk3-glass-pane, var(--hk3-bg));
-		-webkit-backdrop-filter: blur(16px);
-		backdrop-filter: blur(16px);
+		// 下の層は「UIにぼかし効果を使用」がオフのときだけ色が付き、ぼかさない代わりに濃くする（ふだんは透明）
+		background: linear-gradient(var(--hk3-glass-pane, var(--hk3-bg)), var(--hk3-glass-pane, var(--hk3-bg))), color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), transparent);
+		-webkit-backdrop-filter: var(--MI-blur, blur(16px));
+		backdrop-filter: var(--MI-blur, blur(16px));
 	}
 
 	&[data-seamless] {
@@ -570,8 +571,8 @@ function openAccountMenu(ev: MouseEvent) {
 	border-radius: 999px;
 	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-bg, var(--MI_THEME-panel)) 94%, var(--hk3-accent)) 88%, transparent);
 	color: var(--hk3-text, var(--MI_THEME-fg));
-	-webkit-backdrop-filter: blur(12px);
-	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
+	backdrop-filter: var(--MI-blur, blur(12px));
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 5px rgb(0 0 0 / 10%);
 	font-size: calc(11px * var(--hk3-ui-scale, 1));
 	font-weight: 800;

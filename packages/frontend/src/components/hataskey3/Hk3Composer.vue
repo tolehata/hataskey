@@ -1766,9 +1766,9 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	padding: calc(7px * var(--hk3-ui-scale, 1)) calc(57px * var(--hk3-ui-scale, 1)) calc(7px * var(--hk3-ui-scale, 1)) calc(12px * var(--hk3-ui-scale, 1));
 	border: 1px solid color-mix(in srgb, var(--hk3-accent) 16%, var(--hk3-divider));
 	border-radius: 17px;
-	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), transparent);
-	-webkit-backdrop-filter: blur(16px) saturate(1.1);
-	backdrop-filter: blur(16px) saturate(1.1);
+	background: color-mix(in srgb, var(--hk3-surface) var(--hata-no-blur-opacity, var(--hk3-glass-soft-alpha, 30%)), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
+	backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
 	box-shadow: 0 4px 18px color-mix(in srgb, var(--hk3-accent) 7%, transparent);
 	opacity: 0;
 	transform: translateY(14px);
@@ -2161,9 +2161,9 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	border-radius: 10px;
 
 	@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-		background-color: var(--hk3-glass-control, color-mix(in srgb, var(--hk3-bg) 28%, transparent));
-		-webkit-backdrop-filter: blur(20px) saturate(1.15);
-		backdrop-filter: blur(20px) saturate(1.15);
+		background-color: var(--hk3-glass-control, color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 28%), transparent));
+		-webkit-backdrop-filter: var(--MI-blur, blur(20px) saturate(1.15));
+		backdrop-filter: var(--MI-blur, blur(20px) saturate(1.15));
 	}
 }
 

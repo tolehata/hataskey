@@ -614,8 +614,13 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	watch(prefer.r.useBlurEffect, v => {
 		if (v) {
 			window.document.documentElement.style.removeProperty('--MI-blur');
+			window.document.documentElement.style.removeProperty('--hata-no-blur-opacity');
+			window.document.documentElement.style.removeProperty('--hata-no-blur-veil');
 		} else {
 			window.document.documentElement.style.setProperty('--MI-blur', 'none');
+			// 旗鯖fork: ぼかしの代わりに、半透明の面を濃くして字を読めるようにする
+			window.document.documentElement.style.setProperty('--hata-no-blur-opacity', '100%');
+			window.document.documentElement.style.setProperty('--hata-no-blur-veil', '.92');
 		}
 	}, { immediate: true });
 

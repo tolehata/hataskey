@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
 @use './hk3-glass';
 .root {
 	@include hk3-glass.banner-fade;
-	--hk3-banner-alpha: clamp(66%, calc(var(--hk3-glass-pane-alpha, 76%) - 10%), 82%);
+	--hk3-banner-alpha: var(--hata-no-blur-opacity, clamp(66%, calc(var(--hk3-glass-pane-alpha, 76%) - 10%), 82%));
 	--hk3-banner-radius: 16px;
 	min-width: 0;
 }
@@ -341,8 +341,8 @@ onBeforeUnmount(() => {
 	inset: 0;
 	z-index: -1;
 	border-radius: inherit;
-	-webkit-backdrop-filter: var(--hk3-rss-backdrop-filter, blur(24px));
-	backdrop-filter: var(--hk3-rss-backdrop-filter, blur(24px));
+	-webkit-backdrop-filter: var(--hk3-rss-backdrop-filter, var(--MI-blur, blur(24px)));
+	backdrop-filter: var(--hk3-rss-backdrop-filter, var(--MI-blur, blur(24px)));
 	@include hk3-glass.banner-mask;
 	pointer-events: none;
 }

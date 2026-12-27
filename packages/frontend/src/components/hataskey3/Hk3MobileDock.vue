@@ -1027,9 +1027,10 @@ defineExpose({ composerTarget, composerOpened, dockHeight, navShell, openCompose
 	inset: -44px 0 0;
 	z-index: -1;
 	pointer-events: none;
-	background: linear-gradient(180deg, var(--hk3-glass-note, var(--MI_THEME-panel)), var(--hk3-glass-pane, var(--MI_THEME-panel)) 45%, var(--hk3-glass-note, var(--MI_THEME-panel)));
-	-webkit-backdrop-filter: blur(24px) saturate(1.15);
-	backdrop-filter: blur(24px) saturate(1.15);
+	/* 下の層は「UIにぼかし効果を使用」がオフのときだけ色が付き、ぼかさない代わりに濃くする（ふだんは透明） */
+	background: linear-gradient(180deg, var(--hk3-glass-note, var(--MI_THEME-panel)), var(--hk3-glass-pane, var(--MI_THEME-panel)) 45%, var(--hk3-glass-note, var(--MI_THEME-panel))), color-mix(in srgb, var(--hk3-bg, var(--MI_THEME-panel)) var(--hata-no-blur-opacity, 0%), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, blur(24px) saturate(1.15));
+	backdrop-filter: var(--MI-blur, blur(24px) saturate(1.15));
 	-webkit-clip-path: var(--dock-clip);
 	clip-path: var(--dock-clip);
 }
@@ -1105,7 +1106,7 @@ defineExpose({ composerTarget, composerOpened, dockHeight, navShell, openCompose
 .handle { width: 44px; flex: none; display: grid; place-items: center; touch-action: none; user-select: none; border-radius: 14px; padding: 0; }
 .picker[data-editing='true'] .option { grid-template-columns: 18px minmax(0,1fr); gap: calc(5px * var(--hk3-ui-scale, 1)); padding: calc(8px * var(--hk3-ui-scale, 1)) 0 calc(8px * var(--hk3-ui-scale, 1)) calc(8px * var(--hk3-ui-scale, 1)); }
 .status { grid-column: 1 / -1; font-size: calc(13px * var(--hk3-ui-scale, 1)); padding: calc(10px * var(--hk3-ui-scale, 1)); margin: 0; }
-.guide { position: absolute; left: 6px; right: 6px; bottom: calc(100% + 12px); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: calc(8px * var(--hk3-ui-scale, 1)) calc(14px * var(--hk3-ui-scale, 1)) calc(4px * var(--hk3-ui-scale, 1)); max-height: var(--guide-height, 180px); box-sizing: border-box; overflow-y: auto; border-radius: 22px; clip-path: inset(0 0 0 0 round 22px); text-align: center; background: color-mix(in srgb,var(--MI_THEME-panel) 86%,transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid color-mix(in srgb,var(--MI_THEME-fg) 14%,transparent); box-shadow: 0 12px 34px #0002; }
+.guide { position: absolute; left: 6px; right: 6px; bottom: calc(100% + 12px); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: calc(8px * var(--hk3-ui-scale, 1)) calc(14px * var(--hk3-ui-scale, 1)) calc(4px * var(--hk3-ui-scale, 1)); max-height: var(--guide-height, 180px); box-sizing: border-box; overflow-y: auto; border-radius: 22px; clip-path: inset(0 0 0 0 round 22px); text-align: center; background: color-mix(in srgb,var(--MI_THEME-panel) var(--hata-no-blur-opacity, 86%),transparent); -webkit-backdrop-filter: var(--MI-blur, blur(20px)); backdrop-filter: var(--MI-blur, blur(20px)); border: 1px solid color-mix(in srgb,var(--MI_THEME-fg) 14%,transparent); box-shadow: 0 12px 34px #0002; }
 .guideDemo { position: relative; width: 112px; height: 56px; flex: none; color: var(--MI_THEME-accent); }
 .guideChoices { position: absolute; inset: 0 10px auto; display: flex; justify-content: space-between; }
 .guideChoices i { display: grid; place-items: center; width: 31px; height: 25px; border-radius: 10px; background: color-mix(in srgb, var(--MI_THEME-accent) 15%, transparent); font-size: calc(17px * var(--hk3-ui-scale, 1)); }

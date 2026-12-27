@@ -1910,9 +1910,10 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 .root {
 	@include hk3-glass.banner-fade;
 	--hk3-timeline-note-width: 800px;
-	--hk3-banner-alpha: clamp(66%, calc(var(--hk3-glass-pane-alpha, 76%) - 10%), 82%);
+	// 「UIにぼかし効果を使用」がオフのときは、ぼかさない代わりに濃くする（boot/common.ts が --hata-no-blur-opacity を入れる）
+	--hk3-banner-alpha: var(--hata-no-blur-opacity, clamp(66%, calc(var(--hk3-glass-pane-alpha, 76%) - 10%), 82%));
 	--hk3-banner-radius: 16px;
-	--hk3-nav-alpha: clamp(80%, var(--hk3-glass-pane-alpha, 80%), 92%);
+	--hk3-nav-alpha: var(--hata-no-blur-opacity, clamp(80%, var(--hk3-glass-pane-alpha, 80%), 92%));
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
@@ -1977,9 +1978,9 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 		inset: 0 0 0 -24px;
 		z-index: -1;
 		// 下地は TL と共通。重ねる色を薄くしてガラスが不透明になるのを防ぐ。
-		background: color-mix(in srgb, var(--hk3-bg) var(--hk3-glass-overlay-alpha, 36%), transparent);
-		-webkit-backdrop-filter: blur(20px);
-		backdrop-filter: blur(20px);
+		background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, var(--hk3-glass-overlay-alpha, 36%)), transparent);
+		-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+		backdrop-filter: var(--MI-blur, blur(20px));
 		// 文字はぼかさず、背景の左右と項目のない上端だけを溶かす。
 		-webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 12px), transparent), linear-gradient(to bottom, transparent, #000 clamp(64px, 24%, 240px));
 		mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 12px), transparent), linear-gradient(to bottom, transparent, #000 clamp(64px, 24%, 240px));
@@ -2138,8 +2139,8 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 			background: linear-gradient(to bottom,
 				color-mix(in srgb, var(--hk3-bg) var(--hk3-nav-alpha), transparent) 0,
 				color-mix(in srgb, var(--pull-surface, var(--hk3-bg)) var(--hk3-banner-alpha), transparent) 100%);
-			-webkit-backdrop-filter: blur(24px);
-			backdrop-filter: blur(24px);
+			-webkit-backdrop-filter: var(--MI-blur, blur(24px));
+			backdrop-filter: var(--MI-blur, blur(24px));
 			@include hk3-glass.banner-mask;
 			pointer-events: none;
 		}
@@ -2179,8 +2180,8 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 		z-index: -1;
 		border-radius: 22px;
 		background: color-mix(in srgb, var(--hk3-surface) var(--hk3-nav-alpha), transparent);
-		-webkit-backdrop-filter: blur(24px);
-		backdrop-filter: blur(24px);
+		-webkit-backdrop-filter: var(--MI-blur, blur(24px));
+		backdrop-filter: var(--MI-blur, blur(24px));
 		@include hk3-glass.banner-mask;
 		pointer-events: none;
 	}
@@ -2237,7 +2238,7 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 .emojiHost {
 	@include hk3-glass.banner-fade;
 	--hk3-banner-edge: 12px;
-	--hk3-banner-alpha: clamp(76%, var(--hk3-glass-pane-alpha, 80%), 88%);
+	--hk3-banner-alpha: var(--hata-no-blur-opacity, clamp(76%, var(--hk3-glass-pane-alpha, 80%), 88%));
 	position: absolute;
 	display: flow-root;
 	top: 100%;
@@ -2254,8 +2255,8 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 		z-index: -1;
 		border-radius: inherit;
 		background: color-mix(in srgb, var(--hk3-surface) var(--hk3-banner-alpha), transparent);
-		-webkit-backdrop-filter: blur(24px);
-		backdrop-filter: blur(24px);
+		-webkit-backdrop-filter: var(--MI-blur, blur(24px));
+		backdrop-filter: var(--MI-blur, blur(24px));
 		box-shadow: 0 12px 30px color-mix(in srgb, var(--hk3-text) 10%, transparent);
 		@include hk3-glass.banner-mask;
 		pointer-events: none;
@@ -2284,8 +2285,8 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 
 .nav {
 	background: color-mix(in srgb, var(--hk3-bg) var(--hk3-nav-alpha), transparent);
-	-webkit-backdrop-filter: blur(20px);
-	backdrop-filter: blur(20px);
+	-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+	backdrop-filter: var(--MI-blur, blur(20px));
 	display: flex;
 	align-items: stretch;
 	height: 58px;
@@ -2608,9 +2609,9 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 		inset: -12px;
 		z-index: -1;
 		pointer-events: none;
-		background: color-mix(in srgb, var(--hk3-bg) var(--hk3-glass-overlay-alpha, 36%), transparent);
-		-webkit-backdrop-filter: blur(16px);
-		backdrop-filter: blur(16px);
+		background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, var(--hk3-glass-overlay-alpha, 36%)), transparent);
+		-webkit-backdrop-filter: var(--MI-blur, blur(16px));
+		backdrop-filter: var(--MI-blur, blur(16px));
 		filter: blur(4px);
 		-webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent), linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 		mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent), linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent);
@@ -2726,7 +2727,7 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 	padding: 4px 12px;
 	border-bottom: 1px solid var(--hk3-divider);
 	background: color-mix(in srgb, var(--hk3-bg) 90%, transparent);
-	backdrop-filter: blur(16px);
+	backdrop-filter: var(--MI-blur, blur(16px));
 	color: var(--hk3-text);
 	font-size: calc(12px * var(--hk3-ui-scale, 1));
 	outline: none;
@@ -2821,8 +2822,8 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 	inset: 0;
 	z-index: -1;
 	border-radius: inherit;
-	-webkit-backdrop-filter: blur(24px);
-	backdrop-filter: blur(24px);
+	-webkit-backdrop-filter: var(--MI-blur, blur(24px));
+	backdrop-filter: var(--MI-blur, blur(24px));
 	@include hk3-glass.banner-mask;
 	pointer-events: none;
 }

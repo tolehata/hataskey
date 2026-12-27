@@ -127,7 +127,7 @@ function dismissShown() {
 	--hcb-hover: color-mix(in srgb, var(--hk3-text) 10%, transparent);
 	--hcb-muted: var(--hk3-neutral-700);
 	--hcb-band-color: var(--hk3-bg);
-	--hcb-band-alpha: var(--hk3-nav-alpha, 86%);
+	--hcb-band-alpha: var(--hk3-nav-alpha, var(--hata-no-blur-opacity, 86%));
 	position: relative;
 	isolation: isolate;
 	box-sizing: border-box;
@@ -151,8 +151,8 @@ function dismissShown() {
 		border-radius: inherit;
 		pointer-events: none;
 		background: color-mix(in srgb, var(--hcb-band-color) var(--hcb-band-alpha), transparent);
-		-webkit-backdrop-filter: blur(24px);
-		backdrop-filter: blur(24px);
+		-webkit-backdrop-filter: var(--MI-blur, blur(24px));
+		backdrop-filter: var(--MI-blur, blur(24px));
 		@include hk3-glass.banner-mask;
 		transition: background .26s ease;
 	}
@@ -281,7 +281,7 @@ function dismissShown() {
 // つながり直したら、いまの UI S の知らせ（明るい帯に暗い字）と同じ見た目に替える
 .band[data-back='true'] {
 	--hcb-band-color: var(--hk3-text);
-	--hcb-band-alpha: var(--hk3-banner-alpha, 76%);
+	--hcb-band-alpha: var(--hk3-banner-alpha, var(--hata-no-blur-opacity, 76%));
 	color: var(--hk3-bg);
 }
 

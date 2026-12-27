@@ -375,8 +375,9 @@ const themeStyle = computed(() => {
 		'--hk3-glass-note-alpha': dense ? '86%' : '62%',
 		'--hk3-glass-soft-alpha': dense ? '60%' : '30%',
 		'--hk3-glass-overlay-alpha': dense ? '56%' : '36%',
-		'--hk3-glass-menu': `color-mix(in srgb, var(--hk3-bg) ${dense ? '76%' : '56%'}, transparent)`,
-		'--hk3-glass-control': `color-mix(in srgb, var(--hk3-bg) ${dense ? '46%' : '28%'}, transparent)`,
+		// 「UIにぼかし効果を使用」がオフのときは、ぼかさない代わりに濃くする（boot/common.ts が --hata-no-blur-opacity を入れる）
+		'--hk3-glass-menu': `color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, ${dense ? '76%' : '56%'}), transparent)`,
+		'--hk3-glass-control': `color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, ${dense ? '46%' : '28%'}), transparent)`,
 		'--hk3-glass-control-tint-alpha': '12%',
 	};
 });
@@ -1037,9 +1038,9 @@ onBeforeUnmount(() => {
 		&::after {
 			z-index: -1;
 			right: -24px;
-			background: color-mix(in srgb, var(--hk3-bg) var(--hk3-glass-overlay-alpha), transparent);
-			-webkit-backdrop-filter: blur(20px);
-			backdrop-filter: blur(20px);
+			background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, var(--hk3-glass-overlay-alpha)), transparent);
+			-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+			backdrop-filter: var(--MI-blur, blur(20px));
 			-webkit-mask-image: linear-gradient(to right, #000, #000 calc(100% - 40px), transparent);
 			mask-image: linear-gradient(to right, #000, #000 calc(100% - 40px), transparent);
 		}
@@ -1048,7 +1049,7 @@ onBeforeUnmount(() => {
 	// デッキの列間にはTLの下地がないため、1枚のガラスを直接背景へ溶かす。
 	&[data-deck-seam] {
 		&::before { background: transparent; }
-		&::after { background: var(--hk3-glass-pane); }
+		&::after { background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-pane)); }
 	}
 }
 
@@ -1104,9 +1105,9 @@ onBeforeUnmount(() => {
 			inset: 0;
 			z-index: -1;
 			pointer-events: none;
-			background: color-mix(in srgb, var(--hk3-bg) var(--hk3-glass-overlay-alpha), transparent);
-			-webkit-backdrop-filter: blur(20px);
-			backdrop-filter: blur(20px);
+			background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, var(--hk3-glass-overlay-alpha)), transparent);
+			-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+			backdrop-filter: var(--MI-blur, blur(20px));
 			-webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.02) 8px, rgba(0, 0, 0, 0.1) 20px, rgba(0, 0, 0, 0.3) 36px, rgba(0, 0, 0, 0.55) 52px, rgba(0, 0, 0, 0.78) 68px, rgba(0, 0, 0, 0.94) 84px, #000 96px);
 			mask-image: linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.02) 8px, rgba(0, 0, 0, 0.1) 20px, rgba(0, 0, 0, 0.3) 36px, rgba(0, 0, 0, 0.55) 52px, rgba(0, 0, 0, 0.78) 68px, rgba(0, 0, 0, 0.94) 84px, #000 96px);
 		}
@@ -1138,9 +1139,10 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex-direction: column;
 	overflow-y: auto;
-	background: var(--hk3-glass-panel, var(--hk3-bg));
-	-webkit-backdrop-filter: blur(16px);
-	backdrop-filter: blur(16px);
+	// 「UIにぼかし効果を使用」がオフのときだけ、下地の色を足して透けないようにする
+	background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-panel, var(--hk3-bg)));
+	-webkit-backdrop-filter: var(--MI-blur, blur(16px));
+	backdrop-filter: var(--MI-blur, blur(16px));
 	border: 2px solid var(--hk3-text);
 	box-shadow: var(--hk3-shadow-lg);
 	transition: box-shadow 200ms ease;
@@ -1249,9 +1251,9 @@ onBeforeUnmount(() => {
 	height: calc(108px + env(safe-area-inset-bottom, 0px));
 	z-index: 104;
 	pointer-events: none;
-	background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--hk3-bg) 20%, transparent));
-	-webkit-backdrop-filter: blur(20px);
-	backdrop-filter: blur(20px);
+	background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 20%), transparent));
+	-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+	backdrop-filter: var(--MI-blur, blur(20px));
 	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%);
 	mask-image: linear-gradient(to bottom, transparent, #000 40%);
 }
@@ -1304,9 +1306,9 @@ onBeforeUnmount(() => {
 			z-index: 0;
 			left: 0;
 			pointer-events: none;
-			background: var(--hk3-glass-pane, var(--hk3-bg));
-			-webkit-backdrop-filter: blur(20px);
-			backdrop-filter: blur(20px);
+			background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-pane, var(--hk3-bg)));
+			-webkit-backdrop-filter: var(--MI-blur, blur(20px));
+			backdrop-filter: var(--MI-blur, blur(20px));
 			-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 			mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 		}

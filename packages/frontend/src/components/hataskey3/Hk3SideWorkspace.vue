@@ -86,8 +86,8 @@ const toolbarShown = computed(() => (props.controls && !delegated.value) || (pro
 			width: 48px;
 			pointer-events: none;
 			background: linear-gradient(to right, transparent, color-mix(in srgb, var(--hk3-bg) 15%, transparent), transparent);
-			-webkit-backdrop-filter: blur(16px);
-			backdrop-filter: blur(16px);
+			-webkit-backdrop-filter: var(--MI-blur, blur(16px));
+			backdrop-filter: var(--MI-blur, blur(16px));
 		}
 	}
 }

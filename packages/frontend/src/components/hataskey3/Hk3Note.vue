@@ -849,6 +849,8 @@ onBeforeUnmount(() => {
 <style lang="scss" module>
 .root {
 	--hk3-note-avatar-size: 44px;
+	// 「UIにぼかし効果を使用」がオフのときだけ有効な色。ふだんは変数が無いので、使う側の transparent になる
+	--hk3-note-solid: color-mix(in srgb, var(--hk3-surface) var(--hata-no-blur-opacity), transparent);
 	position: relative;
 	border-bottom: 1px solid var(--hk3-divider);
 	background: transparent;
@@ -926,9 +928,9 @@ onBeforeUnmount(() => {
 	padding: 3px 9px;
 	border: 1px solid color-mix(in srgb, var(--hk3-accent) 24%, transparent);
 	border-radius: 999px;
-	background: color-mix(in srgb, var(--hk3-accent-100) 62%, transparent);
-	-webkit-backdrop-filter: blur(10px);
-	backdrop-filter: blur(10px);
+	background: color-mix(in srgb, var(--hk3-accent-100) var(--hata-no-blur-opacity, 62%), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, blur(10px));
+	backdrop-filter: var(--MI-blur, blur(10px));
 	box-shadow: 0 2px 10px color-mix(in srgb, var(--hk3-accent) 10%, transparent);
 	color: var(--hk3-accent-700);
 	font-size: calc(11px * var(--hk3-ui-scale, 1));
@@ -1247,9 +1249,9 @@ onBeforeUnmount(() => {
 	padding: 9px 12px;
 	border: 1px solid color-mix(in srgb, var(--hk3-divider) 40%, transparent);
 	border-radius: 18px;
-	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-surface) 88%, var(--hk3-accent-100)) 62%, transparent);
-	-webkit-backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
-	backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
+	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-surface) 88%, var(--hk3-accent-100)) var(--hata-no-blur-opacity, 62%), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, var(--hk3-inline-backdrop, blur(12px)));
+	backdrop-filter: var(--MI-blur, var(--hk3-inline-backdrop, blur(12px)));
 	box-shadow: 0 4px 16px color-mix(in srgb, var(--hk3-text) 7%, transparent), inset 0 1px color-mix(in srgb, var(--hk3-bg) 42%, transparent);
 	font-size: calc(12px * var(--hk3-ui-scale, 1));
 	color: var(--hk3-text);
@@ -1345,9 +1347,9 @@ onBeforeUnmount(() => {
 	padding: 10px 12px;
 	border: 1px solid color-mix(in srgb, var(--hk3-divider) 40%, transparent);
 	border-radius: 18px;
-	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-surface) 88%, var(--hk3-accent-100)) 62%, transparent);
-	-webkit-backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
-	backdrop-filter: var(--hk3-inline-backdrop, blur(12px));
+	background: color-mix(in srgb, color-mix(in srgb, var(--hk3-surface) 88%, var(--hk3-accent-100)) var(--hata-no-blur-opacity, 62%), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, var(--hk3-inline-backdrop, blur(12px)));
+	backdrop-filter: var(--MI-blur, var(--hk3-inline-backdrop, blur(12px)));
 	box-shadow: 0 4px 16px color-mix(in srgb, var(--hk3-text) 7%, transparent), inset 0 1px color-mix(in srgb, var(--hk3-bg) 42%, transparent);
 	color: var(--hk3-text);
 
@@ -1512,19 +1514,19 @@ onBeforeUnmount(() => {
 	padding: 6px 12px 6px 6px;
 	border: 1px solid color-mix(in srgb, var(--hk3-text) 10%, transparent);
 	border-radius: 18px;
-	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), transparent);
-	-webkit-backdrop-filter: blur(16px) saturate(1.1);
-	backdrop-filter: blur(16px) saturate(1.1);
+	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), var(--hk3-note-solid, transparent));
+	-webkit-backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
+	backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
 	color: var(--hk3-text);
 	cursor: pointer;
 	font: inherit;
 	text-align: left;
 	transition: background 260ms ease, border-color 260ms ease;
 
-	&[data-open] { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 12%, transparent)); }
-	&:hover { border-color: color-mix(in srgb, var(--hk3-text) 18%, transparent); background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 8%, transparent)); }
-	&[data-open]:hover { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 15%, transparent)); }
-	&:active { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 16%, transparent)); }
+	&[data-open] { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 12%, var(--hk3-note-solid, transparent))); }
+	&:hover { border-color: color-mix(in srgb, var(--hk3-text) 18%, transparent); background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 8%, var(--hk3-note-solid, transparent))); }
+	&[data-open]:hover { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 15%, var(--hk3-note-solid, transparent))); }
+	&:active { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 16%, var(--hk3-note-solid, transparent))); }
 	&:focus-visible { outline: 2px solid var(--hk3-accent); outline-offset: 2px; }
 }
 
@@ -1709,7 +1711,7 @@ onBeforeUnmount(() => {
 // 一覧の先頭のノートは上が切れるため、下端の区切り線にまたがせる。
 .hoverBar {
 	// 薄めは62%、濃いめは86%。操作バー内だけで背景の透明度を調整する。
-	--hk3-hover-bar-alpha: clamp(62%, calc(var(--hk3-glass-pane-alpha, 76%) * 1.5 - 52%), 86%);
+	--hk3-hover-bar-alpha: var(--hata-no-blur-opacity, clamp(62%, calc(var(--hk3-glass-pane-alpha, 76%) * 1.5 - 52%), 86%));
 	position: absolute;
 	top: -17px;
 	z-index: 6;
@@ -1719,8 +1721,8 @@ onBeforeUnmount(() => {
 	display: flex;
 	background: var(--hk3-bg);
 	background: color-mix(in srgb, var(--hk3-bg) var(--hk3-hover-bar-alpha), transparent);
-	-webkit-backdrop-filter: blur(12px);
-	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
+	backdrop-filter: var(--MI-blur, blur(12px));
 	border: 1px solid var(--hk3-divider);
 	border-color: color-mix(in srgb, var(--hk3-divider) 75%, transparent);
 	border-radius: 14px;
@@ -1836,14 +1838,14 @@ onBeforeUnmount(() => {
 	min-width: 0;
 	border: 1px solid color-mix(in srgb, var(--hk3-text) 10%, transparent);
 	border-radius: 18px;
-	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), transparent);
-	-webkit-backdrop-filter: blur(16px) saturate(1.1);
-	backdrop-filter: blur(16px) saturate(1.1);
+	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), var(--hk3-note-solid, transparent));
+	-webkit-backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
+	backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
 	color: var(--hk3-text);
 	transition: background 260ms ease, border-color 260ms ease, box-shadow 260ms ease;
 
-	&:hover { border-color: color-mix(in srgb, var(--hk3-text) 18%, transparent); background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 8%, transparent)); }
-	&:active { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 12%, transparent)); }
+	&:hover { border-color: color-mix(in srgb, var(--hk3-text) 18%, transparent); background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 8%, var(--hk3-note-solid, transparent))); }
+	&:active { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 12%, var(--hk3-note-solid, transparent))); }
 	&:focus-within { border-color: color-mix(in srgb, var(--hk3-accent) 35%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hk3-accent) 16%, transparent); }
 }
 
@@ -1882,9 +1884,9 @@ onBeforeUnmount(() => {
 	padding: 0 14px;
 	border: 1px solid color-mix(in srgb, var(--hk3-text) 10%, transparent);
 	border-radius: 18px;
-	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), transparent);
-	-webkit-backdrop-filter: blur(16px) saturate(1.1);
-	backdrop-filter: blur(16px) saturate(1.1);
+	background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), var(--hk3-note-solid, transparent));
+	-webkit-backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
+	backdrop-filter: var(--MI-blur, blur(16px) saturate(1.1));
 	color: var(--hk3-neutral-700);
 	cursor: pointer;
 	font: inherit;
@@ -1893,8 +1895,8 @@ onBeforeUnmount(() => {
 	transition: background 260ms ease, border-color 260ms ease, color 260ms ease;
 
 	span { flex: 1; }
-	&:hover { border-color: color-mix(in srgb, var(--hk3-text) 18%, transparent); background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 8%, transparent)); color: var(--hk3-accent-700); }
-	&:active { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 12%, transparent)); }
+	&:hover { border-color: color-mix(in srgb, var(--hk3-text) 18%, transparent); background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 8%, var(--hk3-note-solid, transparent))); color: var(--hk3-accent-700); }
+	&:active { background: color-mix(in srgb, var(--hk3-surface) var(--hk3-glass-soft-alpha, 30%), color-mix(in srgb, var(--hk3-accent) 12%, var(--hk3-note-solid, transparent))); }
 	&:focus-visible { outline: 2px solid var(--hk3-accent); outline-offset: 2px; }
 }
 

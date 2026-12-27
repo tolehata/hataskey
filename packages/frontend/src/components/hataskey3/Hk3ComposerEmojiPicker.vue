@@ -80,9 +80,9 @@ defineExpose({
 		background: var(--hk3-bg, var(--MI_THEME-panel));
 		color: var(--hk3-text, var(--MI_THEME-fg));
 		@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-			background: var(--hk3-glass-control, color-mix(in srgb, var(--hk3-bg, var(--MI_THEME-panel)) 28%, transparent));
-			-webkit-backdrop-filter: blur(20px) saturate(1.15);
-			backdrop-filter: blur(20px) saturate(1.15);
+			background: var(--hk3-glass-control, color-mix(in srgb, var(--hk3-bg, var(--MI_THEME-panel)) var(--hata-no-blur-opacity, 28%), transparent));
+			-webkit-backdrop-filter: var(--MI-blur, blur(20px) saturate(1.15));
+			backdrop-filter: var(--MI-blur, blur(20px) saturate(1.15));
 		}
 	}
 }

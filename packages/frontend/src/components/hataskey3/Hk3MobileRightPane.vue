@@ -80,7 +80,7 @@ function leavePanel(element: Element) {
 .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--hk3-neutral-900) 48%, transparent); }
 .panel { position: relative; isolation: isolate; display: flex; flex-direction: column; width: min(380px, 90vw); min-width: 0; height: 100%; color: var(--hk3-text); transition: transform 420ms cubic-bezier(.22, 1, .36, 1); }
 .panel::before { content: ''; position: absolute; inset: 0 0 0 -32px; z-index: -1; pointer-events: none; background: var(--hk3-bg); -webkit-mask-image: linear-gradient(to right, transparent, #000 32px); mask-image: linear-gradient(to right, transparent, #000 32px); }
-.panel[data-glass]::before { background: var(--hk3-glass-pane, var(--hk3-bg)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.panel[data-glass]::before { background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-pane, var(--hk3-bg))); -webkit-backdrop-filter: var(--MI-blur, blur(20px)); backdrop-filter: var(--MI-blur, blur(20px)); }
 .panel { box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom, 0px); }
 .close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .close:hover { background: var(--hk3-accent-100); }
