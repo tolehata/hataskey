@@ -11,6 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div class="ekmkgxbj">
 		<MkLoading v-if="fetching"/>
+		<!-- 旗鯖fork: 取得できなかったときは、読み込み中のままにしない -->
+		<MkResult v-else-if="failed && rawItems.length === 0" type="error" :text="i18n.ts.cannotLoad"/>
 		<MkResult v-else-if="(!items || items.length === 0) && widgetProps.showHeader" type="empty"/>
 		<div v-else :class="$style.feed">
 			<a v-for="item in items" :key="item.link" :class="$style.item" :href="item.link" rel="nofollow noopener" target="_blank" :title="item.title">{{ item.title }}</a>
@@ -28,6 +30,7 @@ import { tryParseUrl } from '@@/js/url.js';
 import { useWidgetPropsManager } from './widget.js';
 import type { WidgetComponentEmits, WidgetComponentExpose, WidgetComponentProps } from './widget.js';
 import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
+import { i18n } from '@/i18n.js';
 import MkContainer from '@/components/MkContainer.vue';
 
 const name = 'rss';
@@ -65,6 +68,7 @@ const { widgetProps, configure } = useWidgetPropsManager(name,
 const rawItems = ref<Misskey.entities.FetchRssResponse['items']>([]);
 const items = computed(() => rawItems.value.slice(0, widgetProps.maxEntries));
 const fetching = ref(true);
+const failed = ref(false); // 旗鯖fork
 const fetchEndpoint = computed(() => {
 	const url = new URL('/api/fetch-rss', base);
 	url.searchParams.set('url', widgetProps.url);
@@ -74,13 +78,24 @@ let intervalClear: (() => void) | null | undefined = null;
 
 const tick = () => {
 	window.fetch(fetchEndpoint.value, {})
-		.then(res => res.json())
+		.then(res => {
+			// 旗鯖fork: 取得の失敗（422 など）を記事の一覧として読まない
+			if (!res.ok) throw new Error(`Failed to fetch RSS: ${res.status}`);
+			return res.json();
+		})
 		.then((feed: Misskey.entities.FetchRssResponse) => {
 			rawItems.value = feed.items.filter((item) => {
 				if (!item.link) return false;
 				const itemUrl = tryParseUrl(item.link, base);
 				return itemUrl != null && ['http:', 'https:'].includes(itemUrl.protocol);
 			});
+			failed.value = false;
+		})
+		.catch(() => {
+			// 旗鯖fork: 前に取得した記事があれば残し、無ければ取得できなかったことを表示する
+			failed.value = true;
+		})
+		.finally(() => {
 			fetching.value = false;
 		});
 };

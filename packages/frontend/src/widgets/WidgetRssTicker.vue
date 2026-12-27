@@ -13,6 +13,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="fetching" :class="$style.loading">
 			<MkEllipsis/>
 		</div>
+		<!-- 旗鯖fork: 取得できなかったときは、読み込み中のままにしない -->
+		<div v-else-if="failed && rawItems.length === 0" :class="$style.loading">{{ i18n.ts.cannotLoad }}</div>
 		<div v-else>
 			<Transition :name="$style.change" mode="default" appear>
 				<MkMarqueeText :key="key" :duration="widgetProps.duration" :reverse="widgetProps.reverse">
@@ -35,6 +37,7 @@ import { tryParseUrl } from '@@/js/url.js';
 import { useWidgetPropsManager } from './widget.js';
 import type { WidgetComponentEmits, WidgetComponentExpose, WidgetComponentProps } from './widget.js';
 import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
+import { i18n } from '@/i18n.js';
 import MkMarqueeText from '@/components/MkMarqueeText.vue';
 import MkContainer from '@/components/MkContainer.vue';
 import { shuffle } from '@/utility/shuffle.js';
@@ -99,6 +102,7 @@ const items = computed(() => {
 	return newItems;
 });
 const fetching = ref(true);
+const failed = ref(false); // 旗鯖fork
 const fetchEndpoint = computed(() => {
 	const url = new URL('/api/fetch-rss', base);
 	url.searchParams.set('url', widgetProps.url);
@@ -110,15 +114,26 @@ const key = ref(0);
 
 const tick = () => {
 	window.fetch(fetchEndpoint.value, {})
-		.then(res => res.json())
+		.then(res => {
+			// 旗鯖fork: 取得の失敗（422 など）を記事の一覧として読まない
+			if (!res.ok) throw new Error(`Failed to fetch RSS: ${res.status}`);
+			return res.json();
+		})
 		.then((feed: Misskey.entities.FetchRssResponse) => {
 			rawItems.value = feed.items.filter((item) => {
 				if (!item.link) return false;
 				const itemUrl = tryParseUrl(item.link, base);
 				return itemUrl != null && ['http:', 'https:'].includes(itemUrl.protocol);
 			});
-			fetching.value = false;
+			failed.value = false;
 			key.value++;
+		})
+		.catch(() => {
+			// 旗鯖fork: 前に取得した記事があれば残し、無ければ取得できなかったことを表示する
+			failed.value = true;
+		})
+		.finally(() => {
+			fetching.value = false;
 		});
 };
 

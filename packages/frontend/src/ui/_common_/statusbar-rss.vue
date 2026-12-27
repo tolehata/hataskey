@@ -50,19 +50,23 @@ const fetching = ref(true);
 const key = ref(0);
 
 const tick = () => {
-	window.fetch(`/api/fetch-rss?url=${encodeURIComponent(props.url)}`, {}).then(res => {
-		res.json().then((feed: Misskey.entities.FetchRssResponse) => {
-			if (props.shuffle) {
-				shuffle(feed.items);
-			}
-			items.value = feed.items.filter((item) => {
-				if (!item.link) return false;
-				const itemUrl = tryParseUrl(item.link, baseUrl);
-				return itemUrl != null && ['http:', 'https:'].includes(itemUrl.protocol);
-			});
-			fetching.value = false;
-			key.value++;
+	window.fetch(`/api/fetch-rss?url=${encodeURIComponent(props.url)}`, {}).then(async res => {
+		// 旗鯖fork: 取得の失敗（422 など）を記事の一覧として読まない
+		if (!res.ok) throw new Error(`Failed to fetch RSS: ${res.status}`);
+		const feed: Misskey.entities.FetchRssResponse = await res.json();
+		if (props.shuffle) {
+			shuffle(feed.items);
+		}
+		items.value = feed.items.filter((item) => {
+			if (!item.link) return false;
+			const itemUrl = tryParseUrl(item.link, baseUrl);
+			return itemUrl != null && ['http:', 'https:'].includes(itemUrl.protocol);
 		});
+		fetching.value = false;
+		key.value++;
+	}).catch(err => {
+		// 旗鯖fork: 前に取得した記事を残し、次の更新でやり直す
+		console.warn('Failed to fetch RSS:', err);
 	});
 };
 
