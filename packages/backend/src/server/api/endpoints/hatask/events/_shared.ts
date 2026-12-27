@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import { And, In } from 'typeorm';
 import type { MiHataskEvent } from '@/models/HataskEvent.js';
 import type { HataskRsvpsRepository, UsersRepository } from '@/models/_.js';
-import { canViewHataskEvent } from './_visibility.js';
+import { canViewHataskEvent, visibleHataskEventUser } from './_visibility.js';
 
 export const HATASK_EVENT_DATE_PATTERN = '^(?:[0-9]{4})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$';
 export const HATASK_EVENT_OPTIONAL_DATE_PATTERN = '^(?:|(?:[0-9]{4})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]))$';
@@ -71,14 +72,17 @@ export async function packHataskEvent(
 	if (!canViewHataskEvent(event, viewerId)) throw new Error('Hatask event is not visible to this viewer.');
 	const rsvpResponses = [];
 	if (event.rsvp) {
-		const rsvps = await hataskRsvpsRepository.find({ where: { eventId: event.id } });
+		const rsvps = (await hataskRsvpsRepository.find({ where: { eventId: event.id } })).filter(rsvp => canViewHataskEvent(event, rsvp.userId));
+		const users = rsvps.length === 0 ? [] : await usersRepository.findBy({ id: And(In(rsvps.map(rsvp => rsvp.userId)), visibleHataskEventUser(viewerId)) });
+		const userById = new Map(users.map(user => [user.id, user]));
 		for (const rsvp of rsvps) {
-			if (!canViewHataskEvent(event, rsvp.userId)) continue;
-			const user = await usersRepository.findOneBy({ id: rsvp.userId });
+			// 見る人とブロック関係にある人・凍結された人の回答は、人数にも入れない
+			const user = userById.get(rsvp.userId);
+			if (user == null) continue;
 			rsvpResponses.push({
 				userId: rsvp.userId,
-				username: user?.username ?? 'unknown',
-				avatarUrl: user?.avatarUrl ?? null,
+				username: user.username,
+				avatarUrl: user.avatarUrl,
 				status: rsvp.status,
 				respondedAt: rsvp.respondedAt.toISOString(),
 			});

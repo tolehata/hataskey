@@ -6,6 +6,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { HATADY_RATE_LIMITS } from '@/misc/hatady-rate-limit.js';
+import { ApiError } from '@/server/api/error.js';
 import type { UsersRepository, HatadyFollowingsRepository } from '@/models/_.js';
 import { HatadyService } from '@/core/HatadyService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
@@ -17,6 +18,13 @@ export const meta = {
 	kind: 'read:account',
 	limit: HATADY_RATE_LIMITS.heavyRead,
 	res: { type: 'array', optional: false, nullable: false, items: { type: 'object', optional: false, nullable: false } },
+	errors: {
+		noSuchUser: {
+			message: 'No such user.',
+			code: 'NO_SUCH_USER',
+			id: 'fe08a1bc-5e05-42f8-9022-e7bc36a4c0c7',
+		},
+	},
 } as const;
 
 export const paramDef = {
@@ -39,8 +47,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private hatadyService: HatadyService,
 		private userEntityService: UserEntityService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
 			const targetId = ps.userId ?? me.id;
+			// 旗鯖fork: プロフィール（users/show）と同じく、ブロックの関係にある相手と凍結・削除した利用者のつながりは見せない。
+			//   本人と、アプリや Play を通さないスタッフは除く。
+			if (targetId !== me.id) {
+				const user = await this.usersRepository.findOneBy({ id: targetId });
+				if (user == null) throw new ApiError(meta.errors.noSuchUser);
+				const staffAccess = token == null && flashToken == null && await this.hatadyService.canModerate(me.id);
+				if (!staffAccess && (user.isSuspended || user.isDeleted || await this.hatadyService.isBlockedEitherDirection(me.id, targetId))) throw new ApiError(meta.errors.noSuchUser);
+			}
 			const ids = ps.type === 'followers'
 				? await this.hatadyService.getFollowerUserIds(targetId)
 				: await this.hatadyService.getFollowingUserIds(targetId);

@@ -3,16 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { Brackets } from 'typeorm';
+import { And, Brackets, Equal } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
-import type { BlockingsRepository, HataskEventsRepository, HataskFlowersRepository, HataskRsvpsRepository, UsersRepository } from '@/models/_.js';
+import type { HataskEventsRepository, HataskFlowersRepository, HataskRsvpsRepository, UsersRepository } from '@/models/_.js';
 import { ApiError } from '@/server/api/error.js';
 import { QueryService } from '@/core/QueryService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { HataskRecipeService } from '@/core/HataskRecipeService.js';
 import { getVisibleHataskFlowerSpecies } from '@/misc/hatask-flower-image-identity.js';
-import { canViewHataskEvent } from '@/server/api/endpoints/hatask/events/_visibility.js';
+import { canViewHataskEvent, visibleHataskEventUser } from '@/server/api/endpoints/hatask/events/_visibility.js';
 import { packHataskEvent } from '@/server/api/endpoints/hatask/events/_shared.js';
 
 export const meta = {
@@ -42,7 +42,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.hataskFlowersRepository) private flowersRepository: HataskFlowersRepository,
 		@Inject(DI.hataskRsvpsRepository) private rsvpsRepository: HataskRsvpsRepository,
 		@Inject(DI.usersRepository) private usersRepository: UsersRepository,
-		@Inject(DI.blockingsRepository) private blockingsRepository: BlockingsRepository,
 		private queryService: QueryService,
 		private userEntityService: UserEntityService,
 		private recipeService: HataskRecipeService,
@@ -51,9 +50,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.kind === 'event') {
 				const event = await this.eventsRepository.findOneBy({ id: ps.id });
 				if (event == null || !canViewHataskEvent(event, me.id)) throw new ApiError(meta.errors.noSuchItem);
-				if (event.userId !== me.id && await this.blockingsRepository.exists({ where: [
-					{ blockerId: me.id, blockeeId: event.userId }, { blockerId: event.userId, blockeeId: me.id },
-				] })) throw new ApiError(meta.errors.noSuchItem);
+				// 予定の一覧・参加の回答と同じ条件で、ブロックの関係と、凍結・削除された作者を除く
+				if (event.userId !== me.id && !await this.usersRepository.existsBy({ id: And(Equal(event.userId), visibleHataskEventUser(me.id)) })) throw new ApiError(meta.errors.noSuchItem);
 				return { kind: ps.kind, item: await packHataskEvent(event, me.id, this.rsvpsRepository, this.usersRepository) };
 			}
 			if (ps.kind === 'cookingRecord') {

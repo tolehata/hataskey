@@ -3,11 +3,12 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { MiHataskEvent } from '@/models/HataskEvent.js';
 import { MiHataskRsvp } from '@/models/HataskRsvp.js';
+import { MiUser } from '@/models/User.js';
 import { IdService } from '@/core/IdService.js';
 import { touchHataskRsvpCursors } from '@/core/hatask-reminder-cursor.js';
 import { ApiError } from '../../../error.js';
-import { canViewHataskEvent } from './_visibility.js';
-import type { DataSource } from 'typeorm';
+import { canViewHataskEvent, visibleHataskEventUser } from './_visibility.js';
+import { And, Equal, type DataSource } from 'typeorm';
 
 export const meta = {
 	tags: ['hatask'],
@@ -54,6 +55,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				const rsvpRepository = manager.getRepository(MiHataskRsvp);
 				const event = await eventRepository.findOne({ where: { id: ps.eventId }, lock: { mode: 'pessimistic_write' } });
 				if (!event || !canViewHataskEvent(event, me.id)) throw new ApiError(meta.errors.noSuchEvent);
+				if (event.userId !== me.id && !await manager.getRepository(MiUser).existsBy({ id: And(Equal(event.userId), visibleHataskEventUser(me.id)) })) throw new ApiError(meta.errors.noSuchEvent);
 				if (!event.rsvp) throw new ApiError(meta.errors.rsvpDisabled);
 				if (event.rsvpClosed) throw new ApiError(meta.errors.eventClosed);
 

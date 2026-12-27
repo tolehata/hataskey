@@ -70,8 +70,11 @@ describe('Hatady のタイムラインの sync（まとめた読みと 1 件ず�
 			users[name] = id();
 			await insert(MiUser, { id: users[name], username: name, usernameLower: name });
 		}
+		// 凍結した利用者の公開の記録も出ない
+		users.suspended = id();
+		await insert(MiUser, { id: users.suspended, username: 'suspended', usernameLower: 'suspended', isSuspended: true });
 		// ミュート・ブロックの相手も Hatady ではフォロー中にして、フォローだけでは見えないことも確かめる
-		for (const name of ['friend', 'muted', 'blocking', 'blockedBy']) await insert(MiHatadyFollowing, { id: id(), createdAt: new Date(), followerId: users.viewer, followeeId: users[name] });
+		for (const name of ['friend', 'muted', 'blocking', 'blockedBy', 'suspended']) await insert(MiHatadyFollowing, { id: id(), createdAt: new Date(), followerId: users.viewer, followeeId: users[name] });
 		await insert(MiMuting, { id: id(), muterId: users.viewer, muteeId: users.muted });
 		await insert(MiBlocking, { id: id(), blockerId: users.viewer, blockeeId: users.blocking });
 		await insert(MiBlocking, { id: id(), blockerId: users.blockedBy, blockeeId: users.viewer });

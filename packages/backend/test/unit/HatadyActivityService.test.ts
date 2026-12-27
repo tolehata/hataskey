@@ -135,12 +135,13 @@ describe('Hatady learning reaction authorization', () => {
 			followings: { countBy: vi.fn().mockResolvedValue(0), findOne: vi.fn().mockResolvedValue(null) }, profiles: {}, bookmarks: {}, memos: {}, subjects: {}, goals: {},
 			// 旗鯖fork(Hatady次期: ゲーム/映画記録): HatadyService は連続記録・プロフィール集計で
 			//   メディアセッションも合算するようになったため、既定では空の結果を返すスタブを渡す。
-			mediaSessions: { createQueryBuilder: vi.fn().mockReturnValue(queryBuilder([])), findBy: vi.fn().mockResolvedValue([]), countBy: vi.fn().mockResolvedValue(0) },
+			mediaSessions: { createQueryBuilder: vi.fn().mockReturnValue(queryBuilder([])), find: vi.fn().mockResolvedValue([]), findBy: vi.fn().mockResolvedValue([]), countBy: vi.fn().mockResolvedValue(0) },
 			id: { gen: vi.fn().mockReturnValue('generated') }, role: {},
 			cache: {
 				userMutingsCache: { fetch: vi.fn().mockResolvedValue(new Set()) },
 				userBlockingCache: { fetch: vi.fn().mockResolvedValue(new Set()) },
 				userBlockedCache: { fetch: vi.fn().mockResolvedValue(new Set()) },
+				findUserById: vi.fn().mockResolvedValue({ isSuspended: false, isDeleted: false }),
 			},
 			blocking: { checkBlocked: vi.fn().mockResolvedValue(false) },
 			...overrides,
@@ -191,6 +192,7 @@ describe('Hatady learning reaction authorization', () => {
 			userMutingsCache: { fetch: vi.fn().mockResolvedValue(new Set(['muted'])) },
 			userBlockingCache: { fetch: vi.fn().mockResolvedValue(new Set()) },
 			userBlockedCache: { fetch: vi.fn().mockResolvedValue(new Set()) },
+			findUserById: vi.fn().mockResolvedValue({ isSuspended: false, isDeleted: false }),
 		} });
 		await expect(service.canAppearInTimeline('muted', 'viewer')).resolves.toBe(false);
 		await expect(service.canAppearInTimeline('visible', 'viewer')).resolves.toBe(true);
@@ -206,17 +208,20 @@ describe('Hatady learning reaction authorization', () => {
 	});
 
 	test('uses the same followers visibility boundary for profile totals as for visible logs', async () => {
-		const qb = queryBuilder([{ durationMinutes: 45, studiedAt: new Date(), tag: null, subject: '映画史' }]);
+		const find = vi.fn().mockResolvedValue([{ id: 'log', durationSeconds: 2700, studiedAt: new Date(), tag: 'interest', tags: ['interest'], subject: '映画史', kind: 'study' }]);
 		const countBy = vi.fn(async (where: Record<string, string>) => where.followerId === 'viewer' && where.followeeId === 'owner' ? 1 : 0);
 		const { service } = learningService({
 			books: { countBy: vi.fn().mockResolvedValue(0) },
-			logs: { createQueryBuilder: vi.fn().mockReturnValue(qb), findBy: vi.fn().mockResolvedValue([{ id: 'log', durationSeconds: 2700, studiedAt: new Date(), tags: [], subject: '映画史', kind: 'study' }]) },
+			logs: { find },
 			followings: { countBy },
 			profiles: { findOneBy: vi.fn().mockResolvedValue(null) },
 		});
 		const result = await service.getProfileAggregates('owner', 'viewer');
-		expect(qb.andWhere).toHaveBeenCalledWith('log.visibility IN (:...vis)', { vis: ['public', 'followers'] });
-		expect(result).toMatchObject({ totalMinutes: 45, logCount: 1, isFollowing: true });
+		// 全件の読みは 1 回だけで、連続日数と分野タグも同じ結果から出す。本文は読まない。
+		expect(find).toHaveBeenCalledOnce();
+		expect(find.mock.calls[0][0].where).toMatchObject({ userId: 'owner', visibility: { _value: ['public', 'followers'] } });
+		expect(find.mock.calls[0][0].select).not.toHaveProperty('body');
+		expect(result).toMatchObject({ totalMinutes: 45, logCount: 1, isFollowing: true, streakDays: 1, fields: { strength: [], weak: [], interest: ['映画史'] } });
 	});
 
 	test('checks a comment through its parent log visibility', async () => {

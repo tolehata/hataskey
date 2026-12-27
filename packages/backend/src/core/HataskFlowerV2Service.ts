@@ -36,6 +36,8 @@ function ripen(f: Flower, now: Date): void {
 export const HATAGOES_RITUALS = ['mood', 'meal', 'todo', 'water', 'reading'] as const;
 export type HatagoesRitual = typeof HATAGOES_RITUALS[number];
 const ritualSource = (ritual: HatagoesRitual) => `hatagoes-${ritual}`;
+/** 今の ToDo に無い初出の記録を、新しい順に残す数。元に戻した ToDo の待ち時間を保ちながら、行が増え続けないようにする。 */
+export const HATASK_FLOWER_REMOVED_TODO_MAX = 5000;
 const previousDay = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 @Injectable()
@@ -249,19 +251,29 @@ export class HataskFlowerV2Service {
 		if (reading && flowerDay(new Date(reading.studiedAt), w.timezone) === flowerDay(now, w.timezone)) await this.awardRitual(m, w, 'reading', now);
 		const result = await this.grant(m, w, 'hatady', id, now, await this.rules(m)); await this.save(m, w); return result;
 	}
+	/** 渡した ToDo の初出の時刻だけを読む。その利用者の全部の行は読まない。 */
+	private async trackedTodos(m: EntityManager, userId: string, todos: readonly { id?: unknown }[]): Promise<Map<string, Date>> {
+		const ids = todos.flatMap(todo => typeof todo.id === 'string' ? [todo.id] : []);
+		if (ids.length === 0) return new Map();
+		const rows: { id: string; createdAt: Date }[] = await m.query('SELECT id,"createdAt" FROM hatask_flower_todo WHERE "userId"=$1 AND id=ANY($2::varchar[])', [userId, ids]);
+		return new Map(rows.map(row => [row.id, row.createdAt]));
+	}
 	public async onTodosCommitted(m: EntityManager, userId: string, previous: Record<string, unknown>[], next: Record<string, unknown>[]): Promise<Record<string, FlowerReward>> {
 		const w = await this.wallet(m, userId), now = new Date(), rules = await this.rules(m), result: Record<string, FlowerReward> = {};
 		const prior = new Map(previous.map(t => [t.id, t]));
 		// Server first-seen timestamps cannot be backdated through a client-created todo.
 		const trackedIds = next.map(t => String(t.id)).filter(id => id.length <= 128);
 		await m.query('INSERT INTO hatask_flower_todo("userId",id,"createdAt") SELECT $1,unnest($2::varchar[]),$3 ON CONFLICT DO NOTHING', [userId, trackedIds, now]);
-		const trackedRows: { id: string; createdAt: Date }[] = await m.query('SELECT id,"createdAt" FROM hatask_flower_todo WHERE "userId"=$1', [userId]);
-		const trackedById = new Map(trackedRows.map(t => [t.id, t.createdAt]));
-		for (const todo of next) {
-			const id = String(todo.id); const old = prior.get(id);
+		await m.query('DELETE FROM hatask_flower_todo WHERE "userId"=$1 AND id IN (SELECT t.id FROM hatask_flower_todo t WHERE t."userId"=$1 AND NOT EXISTS (SELECT 1 FROM unnest($2::varchar[]) kept(id) WHERE kept.id=t.id) ORDER BY t."createdAt" DESC,t.id DESC OFFSET $3)', [userId, trackedIds, HATASK_FLOWER_REMOVED_TODO_MAX]);
+		const completed = next.filter(todo => {
+			const old = prior.get(todo.id);
+			return todo.done === true && old != null && old.done !== true;
+		});
+		const trackedById = await this.trackedTodos(m, userId, completed);
+		for (const todo of completed) {
+			const id = String(todo.id);
 			const createdAt = trackedById.get(id);
 			if (!createdAt) continue;
-			if (todo.done !== true || old?.done === true || !old) continue;
 			await this.awardRitual(m, w, 'todo', now);
 			const f = await this.grow(m, w, now);
 			if (f.progress < 100 && f.memory.length < 6 && typeof todo.text === 'string' && !f.memory.includes(todo.text.slice(0, 512))) f.memory.push(todo.text.slice(0, 512));
@@ -350,15 +362,15 @@ export class HataskFlowerV2Service {
 		const festival = await this.festival(m, w, now, rules);
 		const festivalSeeds = await this.festivalSeeds(m, w.userId);
 		const ledger: { sourceId: string; day: string; title: string | null }[] = await m.query('SELECT "sourceId",day,title FROM hatask_drop_ledger WHERE "userId"=$1 AND source=$2', [w.userId, 'todo']);
-		const tracked: { id: string; createdAt: Date }[] = await m.query('SELECT id,"createdAt" FROM hatask_flower_todo WHERE "userId"=$1', [w.userId]);
 		const registry = await m.query('SELECT value FROM registry_item WHERE "userId"=$1 AND domain IS NULL AND scope=$2 AND key=$3 ORDER BY "updatedAt" DESC LIMIT 1', [w.userId, ['client', 'hatask'], 'todos']);
+		const todos: { id: string; text?: unknown }[] = Array.isArray(registry[0]?.value) ? registry[0].value : [];
+		const trackedAt = await this.trackedTodos(m, w.userId, todos);
 		// ToDo ごとに台帳を端から探すと件数の二乗になるので、先に引ける形にしておく。
 		const day = flowerDay(now, w.timezone);
 		const rewardedIds = new Set(ledger.map(l => l.sourceId));
 		const titlesToday = new Set(ledger.filter(l => l.day === day).map(l => l.title));
-		const trackedAt = new Map(tracked.map(t => [t.id, t.createdAt]));
 		const todoRewards: Record<string, FlowerReward> = {};
-		for (const todo of Array.isArray(registry[0]?.value) ? registry[0].value : []) {
+		for (const todo of todos) {
 			const title = normalizeFlowerTodoTitle(String(todo.text ?? ''));
 			const age = (now.getTime() - new Date(trackedAt.get(todo.id) ?? now).getTime()) / 60000;
 			todoRewards[todo.id] = rewardedIds.has(todo.id) ? { granted: true, why: 'rewarded' }

@@ -96,6 +96,7 @@ WITH registry_rows AS (
 	WHERE (e."userId"=$1 AND NOT EXISTS (SELECT 1 FROM registry_entries re WHERE re.key='events'
 		AND (re.data->>'serverEventId'=e.id OR re.data->>'id'=e.id)))
 		OR (e."userId"<>$1 AND (e.visibility='public' OR (e.visibility='specified' AND $1=ANY(e."visibleUserIds")))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=e."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking b WHERE (b."blockerId"=$1 AND b."blockeeId"=e."userId") OR (b."blockeeId"=$1 AND b."blockerId"=e."userId")))
 	UNION ALL
 	SELECT 'recipe:' || r.id, 'hatask', 'recipe', r.title, r.summary, '/hatask?tab=recipe', r.id, r."userId", r."updatedAt",
@@ -124,6 +125,7 @@ WITH registry_rows AS (
 	FROM hatady_log l
 	WHERE l."userId"=$1 OR (l.visibility IN ('public','followers') AND
 		(l.visibility='public' OR EXISTS (SELECT 1 FROM hatady_following hf WHERE hf."followerId"=$1 AND hf."followeeId"=l."userId"))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=l."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking b WHERE (b."blockerId"=$1 AND b."blockeeId"=l."userId") OR (b."blockeeId"=$1 AND b."blockerId"=l."userId")))
 	UNION ALL
 	SELECT 'book:' || b.id, 'hatady', 'book', b.title, COALESCE(b.author,''), '/hatady?tab=collection', b.id, b."userId", b."updatedAt", concat_ws(' ',b.title,b.author,
@@ -131,6 +133,7 @@ WITH registry_rows AS (
 	FROM hatady_book b
 	WHERE b."userId"=$1 OR (b.visibility IN ('public','followers') AND
 		(b.visibility='public' OR EXISTS (SELECT 1 FROM hatady_following hf WHERE hf."followerId"=$1 AND hf."followeeId"=b."userId"))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=b."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking bl WHERE (bl."blockerId"=$1 AND bl."blockeeId"=b."userId") OR (bl."blockeeId"=$1 AND bl."blockerId"=b."userId")))
 	UNION ALL
 	SELECT 'work:' || w.id, 'hatady', 'work', w.title, concat_ws(' ',w.synopsis,w.review), '/hatady?tab=collection', w.id, w."userId", w."updatedAt", concat_ws(' ',w.title,w."originalTitle",w.creator,w.synopsis,w.review,w."officialUrl",w.highlights::text,
@@ -138,20 +141,24 @@ WITH registry_rows AS (
 	FROM hatady_media_work w
 	WHERE w."userId"=$1 OR (w.visibility IN ('public','followers') AND
 		(w.visibility='public' OR EXISTS (SELECT 1 FROM hatady_following hf WHERE hf."followerId"=$1 AND hf."followeeId"=w."userId"))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=w."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking bl WHERE (bl."blockerId"=$1 AND bl."blockeeId"=w."userId") OR (bl."blockeeId"=$1 AND bl."blockerId"=w."userId")))
 	UNION ALL
 	SELECT 'session:' || s.id, 'hatady', 'session', COALESCE(NULLIF(s."workSnapshot"->>'title',''),'作品の記録'), COALESCE(s.note,''), '/hatady?tab=records', s.id, s."userId", s."occurredAt", concat_ws(' ',s."workSnapshot"::text,s.note,s.details::text)
 	FROM hatady_media_session s
 	WHERE s."userId"=$1 OR (s.visibility IN ('public','followers') AND
 		(s.visibility='public' OR EXISTS (SELECT 1 FROM hatady_following hf WHERE hf."followerId"=$1 AND hf."followeeId"=s."userId"))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=s."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking bl WHERE (bl."blockerId"=$1 AND bl."blockeeId"=s."userId") OR (bl."blockeeId"=$1 AND bl."blockerId"=s."userId")))
 	UNION ALL
 	SELECT 'hatady-comment:' || c.id, 'hatady', 'log', l.title, c.text, '/hatady?tab=records', l.id, c."userId", c."createdAt", concat_ws(' ',l.title,c.text)
 	FROM hatady_comment c JOIN hatady_log l ON l.id=c."logId"
 	WHERE (l."userId"=$1 OR (l.visibility IN ('public','followers') AND
 		(l.visibility='public' OR EXISTS (SELECT 1 FROM hatady_following hf WHERE hf."followerId"=$1 AND hf."followeeId"=l."userId"))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=l."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking bl WHERE (bl."blockerId"=$1 AND bl."blockeeId"=l."userId") OR (bl."blockeeId"=$1 AND bl."blockerId"=l."userId"))))
-		AND (c."userId"=$1 OR NOT EXISTS (SELECT 1 FROM muting m WHERE m."muterId"=$1 AND m."muteeId"=c."userId")
+		AND (c."userId"=$1 OR EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=c."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
+			AND NOT EXISTS (SELECT 1 FROM muting m WHERE m."muterId"=$1 AND m."muteeId"=c."userId")
 			AND NOT EXISTS (SELECT 1 FROM blocking cb WHERE (cb."blockerId"=$1 AND cb."blockeeId"=c."userId") OR (cb."blockeeId"=$1 AND cb."blockerId"=c."userId")))
 	UNION ALL
 	SELECT 'media-comment:' || mc.id, 'hatady', CASE WHEN mc."workId" IS NOT NULL THEN 'work' ELSE 'session' END,
@@ -160,8 +167,10 @@ WITH registry_rows AS (
 	FROM hatady_media_comment mc LEFT JOIN hatady_media_work w ON w.id=mc."workId" LEFT JOIN hatady_media_session s ON s.id=mc."sessionId"
 	WHERE (COALESCE(w."userId",s."userId")=$1 OR (COALESCE(w.visibility,s.visibility) IN ('public','followers') AND
 		(COALESCE(w.visibility,s.visibility)='public' OR EXISTS (SELECT 1 FROM hatady_following hf WHERE hf."followerId"=$1 AND hf."followeeId"=COALESCE(w."userId",s."userId")))
+		AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=COALESCE(w."userId",s."userId") AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
 		AND NOT EXISTS (SELECT 1 FROM blocking bl WHERE (bl."blockerId"=$1 AND bl."blockeeId"=COALESCE(w."userId",s."userId")) OR (bl."blockeeId"=$1 AND bl."blockerId"=COALESCE(w."userId",s."userId")))))
-		AND (mc."userId"=$1 OR NOT EXISTS (SELECT 1 FROM muting m WHERE m."muterId"=$1 AND m."muteeId"=mc."userId")
+		AND (mc."userId"=$1 OR EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=mc."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)
+			AND NOT EXISTS (SELECT 1 FROM muting m WHERE m."muterId"=$1 AND m."muteeId"=mc."userId")
 			AND NOT EXISTS (SELECT 1 FROM blocking cb WHERE (cb."blockerId"=$1 AND cb."blockeeId"=mc."userId") OR (cb."blockeeId"=$1 AND cb."blockerId"=mc."userId")))
 	UNION ALL
 	SELECT 'memo:' || m.id, 'hatady', 'book', COALESCE(b.title,'本のメモ'), m.text, '/hatady?tab=collection', m."bookId", m."userId", m."updatedAt", concat_ws(' ',b.title,m.text)

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, test, vi } from 'vitest';
-import { HatadyService } from '@/core/HatadyService.js';
+import { HatadyService, hatadyActiveOwnerCondition } from '@/core/HatadyService.js';
 import MyLogsEndpoint from '@/server/api/endpoints/hata/hatady/logs.js';
 import TimelineEndpoint from '@/server/api/endpoints/hata/hatady/timeline.js';
 
-type Row = { id: string; userId: string; subject: string; studiedAt: Date; reactionsCount: number; isPublic: boolean; visibility: string };
+type Row = { id: string; userId: string; subject: string; studiedAt: Date; reactionsCount: number; isPublic: boolean; visibility: string; ownerSuspended?: boolean };
 type Params = { meId: string; ids: string[]; excludedUserIds: string[]; vis: string[]; subject: string; sinceDate: Date; untilDate: Date; hatadyCursorId: string; hatadyCursorTime: Date; hatadyCursorScore: number; untilId: string };
 const rows: Row[] = [
 	['a', '2026-09-04', 1], ['d', '2026-09-03', 8], ['c', '2026-09-03', 8], ['z', '2026-09-02', 6], ['b', '2026-09-01', 9],
@@ -28,6 +28,7 @@ function queryBuilder(source: Row[], conditions: Array<(row: Row) => boolean> = 
 			else if (sql === 'log.userId IN (:...ids)') conditions.push(row => p.ids.includes(row.userId));
 			else if (sql === 'log.userId NOT IN (:...excludedUserIds)') conditions.push(row => !p.excludedUserIds.includes(row.userId));
 			else if (sql === 'log.visibility IN (:...vis)') conditions.push(row => p.vis.includes(row.visibility));
+			else if (sql === hatadyActiveOwnerCondition('log."userId"')) conditions.push(row => !row.ownerSuspended);
 			else if (sql === 'log.isPublic = TRUE') conditions.push(row => row.isPublic);
 			else if (sql === 'log.subject = :subject') conditions.push(row => row.subject === p.subject);
 			else if (sql === 'log.studiedAt >= :sinceDate') conditions.push(row => row.studiedAt >= p.sinceDate);
@@ -45,7 +46,7 @@ function queryBuilder(source: Row[], conditions: Array<(row: Row) => boolean> = 
 		limit: vi.fn((value: number) => { maximum = value; return query; }),
 		getOne: vi.fn(async () => source.find(row => conditions.every(predicate => predicate(row))) ?? null),
 		getMany: vi.fn(async () => source.filter(row => conditions.every(predicate => predicate(row))).sort((a, b) => {
-			for (const key of order) { if (a[key] < b[key]) return 1; if (a[key] > b[key]) return -1; }
+			for (const key of order) { if (a[key]! < b[key]!) return 1; if (a[key]! > b[key]!) return -1; }
 			return 0;
 		}).slice(0, maximum)),
 	};
@@ -70,7 +71,9 @@ function setup(source = rows) {
 
 describe('Hatady legacy ID cursor compatibility', () => {
 	test.each(['mine', 'recent', 'following', 'popular'] as const)('%s paginates backdated and tied records without skips or duplicates', async scope => {
-		const endpoints = setup();
+		// 凍結した利用者の公開の記録は、間に挟まっていても出ず、ページも途切れない（自分の一覧は別の問い合わせで、ここには混ぜない）
+		const suspended = rows.map(row => ({ ...row, id: `${row.id}x`, ownerSuspended: true }));
+		const endpoints = setup(scope === 'mine' ? rows : [...suspended, ...rows]);
 		const endpoint = scope === 'mine' ? endpoints.mine : endpoints.timeline;
 		const ids: string[] = [];
 		let untilId: string | undefined;

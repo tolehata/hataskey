@@ -6,7 +6,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { HATADY_RATE_LIMITS } from '@/misc/hatady-rate-limit.js';
 import type { HatadyLogsRepository } from '@/models/_.js';
-import { HatadyService } from '@/core/HatadyService.js';
+import { HatadyService, hatadyActiveOwnerCondition } from '@/core/HatadyService.js';
 import { HatadyEntityService } from '@/core/entities/HatadyEntityService.js';
 import { DI } from '@/di-symbols.js';
 import { applyHatadyLogCursor } from '@/misc/hatady-log-cursor.js';
@@ -49,7 +49,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			// 新着 / 人気: 全体公開ログ。
 			const query = this.hatadyLogsRepository.createQueryBuilder('log')
-				.where('log.isPublic = TRUE');
+				.where('log.isPublic = TRUE')
+				// 旗鯖fork: 凍結・削除した利用者の記録は出さない
+				.andWhere(hatadyActiveOwnerCondition('log."userId"'));
 			const excludedUserIds = [...await this.hatadyService.getTimelineExcludedUserIds(me.id)];
 			if (excludedUserIds.length > 0) query.andWhere('log.userId NOT IN (:...excludedUserIds)', { excludedUserIds });
 			if (ps.subject != null) query.andWhere('log.subject = :subject', { subject: ps.subject });

@@ -13,7 +13,7 @@ import type { MiHatadyLog } from '@/models/HatadyLog.js';
 import type { MiHatadyMediaSession } from '@/models/HatadyMediaSession.js';
 import type { MiHatadyMediaWork } from '@/models/HatadyMediaWork.js';
 import { bindThis } from '@/decorators.js';
-import { HatadyService } from '@/core/HatadyService.js';
+import { HatadyService, hatadyActiveOwnerCondition } from '@/core/HatadyService.js';
 import { HatadyMediaService } from '@/core/HatadyMediaService.js';
 import { HatadyEntityService } from '@/core/entities/HatadyEntityService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
@@ -210,6 +210,8 @@ export class HatadyActivityService {
 		qb.andWhere('log.kind IN (:...logKinds)', { logKinds: kinds.filter(kind => ['study', 'exercise', 'work', 'cooking'].includes(kind)) });
 		if (targetUserId) qb.andWhere('log.userId = :targetUserId', { targetUserId });
 		if (excludedUserIds.length > 0) qb.andWhere('log.userId NOT IN (:...activityExcludedUserIds)', { activityExcludedUserIds: excludedUserIds });
+		// 凍結・削除した利用者の記録は、本人の一覧とスタッフの確認（all）のほかには出さない
+		if (scope !== 'mine' && scope !== 'all') qb.andWhere(hatadyActiveOwnerCondition('log."userId"'));
 		if (sinceDate != null) qb.andWhere('log.studiedAt >= :activitySince', { activitySince: new Date(sinceDate) });
 		if (untilDate != null) qb.andWhere('log.studiedAt <= :activityUntil', { activityUntil: new Date(untilDate) });
 		if (cursor != null) {
@@ -255,6 +257,7 @@ export class HatadyActivityService {
 		}
 		if (targetUserId) qb.andWhere('session.userId = :targetUserId', { targetUserId });
 		if (excludedUserIds.length > 0) qb.andWhere('session.userId NOT IN (:...activityExcludedUserIds)', { activityExcludedUserIds: excludedUserIds });
+		if (scope !== 'mine' && scope !== 'all') qb.andWhere(hatadyActiveOwnerCondition('session."userId"'));
 		const workKinds = kinds.filter((kind): kind is 'movie' | 'game' => kind === 'movie' || kind === 'game');
 		if (workKinds.length === 1) qb.andWhere(workKinds[0] === 'movie' ? 'session.kind = \'movie_viewing\'' : 'session.kind <> \'movie_viewing\'');
 		if (sinceDate != null) qb.andWhere('session.occurredAt >= :activitySince', { activitySince: new Date(sinceDate) });

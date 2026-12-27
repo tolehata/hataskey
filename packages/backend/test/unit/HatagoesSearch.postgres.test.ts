@@ -71,6 +71,7 @@ describe('HataGoes の横断検索（HA-06）', () => {
 
 	beforeAll(async () => {
 		await insert(MiUser, ['viewer', 'friend', 'other', 'blocked', 'blocker', 'muted'].map(id => ({ id, username: id, usernameLower: id })));
+		await insert(MiUser, [{ id: 'suspended', username: 'suspended', usernameLower: 'suspended', isSuspended: true }, { id: 'deleted', username: 'deleted', usernameLower: 'deleted', isDeleted: true }]);
 		await insert(MiBlocking, [{ id: 'b1', blockerId: 'viewer', blockeeId: 'blocked' }, { id: 'b2', blockerId: 'blocker', blockeeId: 'viewer' }]);
 		await insert(MiMuting, [{ id: 'm1', muterId: 'viewer', muteeId: 'muted' }]);
 		await insert(MiHatadyFollowing, [{ id: 'f1', createdAt: at(0), followerId: 'viewer', followeeId: 'friend' }]);
@@ -85,12 +86,17 @@ describe('HataGoes の横断検索（HA-06）', () => {
 			log('mix-own', 'viewer', 'mix', { visibility: 'private' }),
 			log('mix-blocked', 'blocked', 'mix'),
 			log('mix-blocker', 'blocker', 'ｍｉｘ'),
+			log('mix-suspended', 'suspended', 'mix'),
+			log('mix-deleted', 'deleted', 'mix'),
 		]);
 		await insert(MiHatadyBook, entries.map(([key, text], i) => ({ id: `book-${key}`, createdAt: at(0), updatedAt: at(i % 4), userId: 'other', title: `本 ${text}`, author: i % 2 === 0 ? null : text, visibility: 'public' })));
 		await insert(MiHatadyComment, [
 			{ id: 'mix-c1', createdAt: at(1), logId: 'log-ascii', userId: 'friend', text: 'ＭＩＸ' },
 			{ id: 'mix-c2', createdAt: at(1), logId: 'log-ascii', userId: 'muted', text: 'mix' },
+			{ id: 'mix-c3', createdAt: at(1), logId: 'log-ascii', userId: 'suspended', text: 'mix' },
+			{ id: 'mix-c4', createdAt: at(1), logId: 'mix-suspended', userId: 'friend', text: 'mix' },
 		]);
+		await insert(MiHataskEvent, ['suspended', 'deleted'].map(userId => ({ id: `mix-${userId}`, userId, title: 'mix', date: '2026-01-01', createdAt: at(0), visibility: 'public' })));
 		await insert(MiHataskEvent, entries.map(([key, text], i) => ({ id: `event-${key}`, userId: 'other', title: text, date: '2026-01-01', createdAt: at(i % 3), visibility: 'public' })));
 		await insert(MiRegistryItem, [
 			{ id: 'r1', updatedAt: at(2), userId: 'viewer', key: 'todos', scope: ['client', 'hatask'], domain: null, value: entries.map(([key, text]) => ({ id: key, text })) },
@@ -175,6 +181,10 @@ describe('HataGoes の横断検索（HA-06）', () => {
 	test('公開範囲・ブロック・ミュート・HataFeed の権限は変わらない', async () => {
 		const own = ['comment:mix-fc1', 'issue:mix-i1', 'project:mix-p1', 'registry:moods:r2:1', 'hatady-comment:mix-c1', 'log:mix-own', 'log:mix-friend'];
 		expect(await ids('mix')).toEqual(own);
+		// 凍結・削除した利用者の Hatady の記録とコメントは他人に出ず、本人には出る
+		expect(await ids('mix', { me: 'suspended', app: 'hatady' })).toEqual(expect.arrayContaining(['log:mix-suspended', 'hatady-comment:mix-c3', 'hatady-comment:mix-c4']));
+		// 凍結・削除した利用者の予定も同じ（他人に出ないことは上の own で見ている）
+		for (const me of ['suspended', 'deleted']) expect((await ids('mix', { me, app: 'hatask' })).filter(id => id.startsWith('event:'))).toEqual([`event:mix-${me}`]);
 		expect(await search('mix', { limit: 2 })).toMatchObject({ total: 7, counts: { hatask: 1, hatady: 3, hatafeed: 3 }, hasMore: true });
 		expect(await ids('mix', { access: false })).toEqual(own.slice(3));
 		expect((await ids('mix', { staff: true, app: 'hatafeed' })).sort()).toEqual(['comment:mix-fc1', 'issue:mix-i1', 'issue:mix-i2', 'issue:mix-i3', 'project:mix-p1', 'project:mix-p2']);

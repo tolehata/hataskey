@@ -11,7 +11,7 @@ import type { FollowingsRepository, HataskFlowersRepository, UserProfilesReposit
 import { QueryService } from '@/core/QueryService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { getVisibleHataskFlowerSpecies } from '@/misc/hatask-flower-image-identity.js';
-import { HATASK_FLOWER_RATE_LIMITS, hataskFlowerSchema } from './_shared.js';
+import { HATASK_FLOWER_CLOCK_SKEW_MS, HATASK_FLOWER_RATE_LIMITS, hataskFlowerSchema } from './_shared.js';
 
 export const meta = {
 	tags: ['hatask'],
@@ -69,6 +69,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				.where('user.host IS NULL')
 				.andWhere('user.isSuspended = FALSE')
 				.andWhere('flower.userId != :viewerId', { viewerId: me.id })
+				// 未来の日時で保存済みの花が、先頭に残り続けないようにする
+				.andWhere('flower.harvestedAt <= :latestHarvestedAt', { latestHarvestedAt: new Date(Date.now() + HATASK_FLOWER_CLOCK_SKEW_MS) })
 				.andWhere(new Brackets(qb => {
 					qb.where('profile.hataskFlowerVisibility = :publicVisibility', { publicVisibility: 'public' })
 						.orWhere(`profile.hataskFlowerVisibility = :followersVisibility AND EXISTS (${ followingQuery.getQuery() })`, { followersVisibility: 'followers' });

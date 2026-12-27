@@ -18,6 +18,11 @@ export const HATASK_FLOWER_RATE_LIMITS = {
 	},
 } as const;
 
+/** 端末の時計のずれとして許す幅。これより先の日時の花は、受け取らず一覧にも出さない。 */
+export const HATASK_FLOWER_CLOCK_SKEW_MS = 5 * 60 * 1000;
+/** サーバーの収穫記録に無い花（花の育成がサーバーに移る前の花）を、1 人が同期できる数。 */
+export const HATASK_LEGACY_FLOWER_MAX = 2000;
+
 export const hataskFlowerSchema = {
 	type: 'object',
 	optional: false,

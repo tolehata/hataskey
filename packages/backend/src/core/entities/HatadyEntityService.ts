@@ -257,6 +257,12 @@ export class HatadyEntityService {
 		return packed;
 	}
 
+	// 旗鯖fork: 通知に載せる記録・作品の持ち主が、ブロックの関係にあるか、凍結・削除されているか。自分の物は常に見せる。
+	private async isOwnerHidden(ownerId: MiUser['id'], viewerId: MiUser['id']): Promise<boolean> {
+		if (ownerId === viewerId || this.hatadyService == null) return false;
+		return await this.hatadyService.isBlockedEitherDirection(ownerId, viewerId) || await this.hatadyService.isUserUnavailable(ownerId);
+	}
+
 	// 旗鯖fork(1h): 通知を一括 pack。通知者・関連ログのタイトル・関連コメント本文をまとめて埋める。
 	//   viewerId(=受信者) を渡すと、フォロー通知に「フォロー返し済みか(isFollowingBack)」を付与する。
 	@bindThis
@@ -303,7 +309,7 @@ export class HatadyEntityService {
 				for (const row of rows) followedIds.add(row.followeeId);
 			}
 			for (const log of logs) {
-				if ((log.userId === viewerId || log.visibility === 'public' || (log.visibility === 'followers' && followedIds.has(log.userId))) && !(await this.hatadyService?.isBlockedEitherDirection(log.userId, viewerId))) {
+				if ((log.userId === viewerId || log.visibility === 'public' || (log.visibility === 'followers' && followedIds.has(log.userId))) && !(await this.isOwnerHidden(log.userId, viewerId))) {
 					logsMap.set(log.id, log);
 				}
 			}
@@ -330,7 +336,7 @@ export class HatadyEntityService {
 				for (const row of rows) followedIds.add(row.followeeId);
 			}
 			const visible = works.map(work => ({ work, allowed: work.userId === viewerId || work.visibility === 'public' || (work.visibility === 'followers' && followedIds.has(work.userId)) }));
-			for (const { work, allowed } of visible) if (allowed && !(await this.hatadyService?.isBlockedEitherDirection(work.userId, viewerId))) mediaWorksMap.set(work.id, { title: work.title, kind: work.kind });
+			for (const { work, allowed } of visible) if (allowed && !(await this.isOwnerHidden(work.userId, viewerId))) mediaWorksMap.set(work.id, { title: work.title, kind: work.kind });
 		}
 
 		const mediaSessionIds = [...new Set(notifications.map(n => n.mediaSessionId).filter((id): id is string => id != null))];
@@ -339,7 +345,7 @@ export class HatadyEntityService {
 			const sessions = await this.hatadyMediaWorksRepository.manager.getRepository(MiHatadyMediaSession).findBy({ id: In(mediaSessionIds) });
 			for (const session of sessions) {
 				const allowed = session.userId === viewerId || session.visibility === 'public' || (session.visibility === 'followers' && await this.hatadyFollowingsRepository.existsBy({ followerId: viewerId, followeeId: session.userId }));
-				if (allowed && !(await this.hatadyService?.isBlockedEitherDirection(session.userId, viewerId))) mediaSessionsMap.set(session.id, session);
+				if (allowed && !(await this.isOwnerHidden(session.userId, viewerId))) mediaSessionsMap.set(session.id, session);
 			}
 		}
 

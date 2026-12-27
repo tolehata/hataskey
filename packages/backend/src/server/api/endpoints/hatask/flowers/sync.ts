@@ -11,7 +11,8 @@ import { lockHataskFlowerWallet } from '@/core/hatask-flower-v2.js';
 import { IdService } from '@/core/IdService.js';
 import { hataskModeratedRecordError, rethrowHataskModerationError } from '@/misc/hatask-moderated-record.js';
 import { MiHataskFlower, type HataskFlowersRepository } from '@/models/_.js';
-import { HATASK_FLOWER_RATE_LIMITS } from './_shared.js';
+import type { EntityManager } from 'typeorm';
+import { HATASK_FLOWER_CLOCK_SKEW_MS, HATASK_FLOWER_RATE_LIMITS, HATASK_LEGACY_FLOWER_MAX } from './_shared.js';
 
 export const meta = {
 	tags: ['hatask'],
@@ -80,6 +81,8 @@ export function parseHataskFlowerHarvestedAt(value: string): Date | null {
 
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
+	private serverFlowersStartedAt: Date | null = null;
+
 	constructor(
 		@Inject(DI.hataskFlowersRepository)
 		private hataskFlowersRepository: HataskFlowersRepository,
@@ -97,7 +100,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				// 同じ clientFlowerId を一つの同期で重ねても、ON CONFLICT が同一行を二度更新しないようにする。
 				const authoritative: { id: string }[] = await manager.query('SELECT id FROM hatask_flower_harvest WHERE "userId"=$1', [me.id]);
 				const authoritativeIds = new Set(authoritative.map(flower => flower.id));
-				const flowers = [...new Map(parsedFlowers.map(flower => [flower.clientFlowerId, flower])).values()].filter(flower => !authoritativeIds.has(flower.clientFlowerId));
+				const latestHarvestedAt = Date.now() + HATASK_FLOWER_CLOCK_SKEW_MS;
+				const candidates = [...new Map(parsedFlowers.map(flower => [flower.clientFlowerId, flower])).values()]
+					.filter(flower => !authoritativeIds.has(flower.clientFlowerId) && flower.harvestedAt.getTime() <= latestHarvestedAt);
+				if (candidates.length === 0) return { synced: 0 };
+				const flowers = await this.acceptLegacyFlowers(manager, me.id, candidates);
 				if (flowers.length === 0) return { synced: 0 };
 
 				await manager.getRepository(MiHataskFlower).createQueryBuilder()
@@ -113,11 +120,32 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						harvestedAt: flower.harvestedAt,
 					})))
 					// id と userId/clientFlowerId は競合時に絶対更新しない。既存行の安定 ID を保持する。
-					.orUpdate(['emoji', 'name', 'hanakotoba', 'harvestedAt'], ['userId', 'clientFlowerId'])
+					// 収穫の日時も最初に受け取った値のままにし、並びと順位を後から動かせないようにする。
+					.orUpdate(['emoji', 'name', 'hanakotoba'], ['userId', 'clientFlowerId'])
 					.execute();
 
 				return { synced: flowers.length };
 			}).catch(rethrowHataskModerationError);
 		});
+	}
+
+	/**
+	 * 同期済みの花の更新は、そのまま通す。新しく受け取るのは、花の育成がサーバーに移る前に収穫した花だけ。
+	 * 移ったあとの花は、サーバーが収穫のときに自分で記録する。
+	 */
+	private async acceptLegacyFlowers<T extends { clientFlowerId: string; harvestedAt: Date }>(manager: EntityManager, userId: string, flowers: T[]): Promise<T[]> {
+		const stored: { id: string }[] = await manager.query('SELECT "clientFlowerId" AS id FROM hatask_flower WHERE "userId"=$1 AND "clientFlowerId"=ANY($2::varchar[])', [userId, flowers.map(flower => flower.clientFlowerId)]);
+		const storedIds = new Set(stored.map(flower => flower.id));
+		if (flowers.every(flower => storedIds.has(flower.clientFlowerId))) return flowers;
+
+		if (this.serverFlowersStartedAt == null) {
+			// しずくの台帳の最初の行が、このサーバーで花の育成がサーバーに移った時刻。まだ無ければ全部が移る前の花。
+			const [ledger]: { startedAt: Date | null }[] = await manager.query('SELECT MIN("createdAt") AS "startedAt" FROM hatask_drop_ledger');
+			this.serverFlowersStartedAt = ledger?.startedAt ?? null;
+		}
+		const startedAt = this.serverFlowersStartedAt?.getTime() ?? Infinity;
+		const [legacy]: { count: number }[] = await manager.query('SELECT count(*)::int AS count FROM hatask_flower flower WHERE flower."userId"=$1 AND NOT EXISTS (SELECT 1 FROM hatask_flower_harvest harvest WHERE harvest.id=flower."clientFlowerId" AND harvest."userId"=flower."userId")', [userId]);
+		let room = HATASK_LEGACY_FLOWER_MAX - legacy.count;
+		return flowers.filter(flower => storedIds.has(flower.clientFlowerId) || (flower.harvestedAt.getTime() < startedAt && room-- > 0));
 	}
 }

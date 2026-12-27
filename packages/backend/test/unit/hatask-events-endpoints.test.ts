@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import _Ajv from 'ajv';
 import { describe, expect, test, vi } from 'vitest';
+import type { FindOperator } from 'typeorm';
 import CreateHataskEventEndpoint, { meta as createMeta, paramDef as createParamDef } from '@/server/api/endpoints/hatask/events/create.js';
 import CloseHataskEventEndpoint, { meta as closeMeta, paramDef as closeParamDef } from '@/server/api/endpoints/hatask/events/close.js';
 import DeleteHataskEventEndpoint, { meta as deleteMeta, paramDef as deleteParamDef } from '@/server/api/endpoints/hatask/events/delete.js';
@@ -16,6 +17,7 @@ import RsvpHataskEventEndpoint, { meta as rsvpMeta } from '@/server/api/endpoint
 import UpdateHataskEventEndpoint, { meta as updateMeta, paramDef as updateParamDef } from '@/server/api/endpoints/hatask/events/update.js';
 import { hashHataskEvent, isValidHataskEventSchedule, packHataskEvent } from '@/server/api/endpoints/hatask/events/_shared.js';
 import { MiHataskRsvp } from '@/models/HataskRsvp.js';
+import { MiUser } from '@/models/User.js';
 
 const Ajv = _Ajv.default;
 
@@ -47,6 +49,9 @@ function event(overrides: Record<string, unknown> = {}) {
 	};
 }
 
+// 渡された ID の人を全員、ブロック関係の無い人として返す（ブロックと凍結は HataskEventRelations.test.ts で確かめる）
+const findBy = async ({ id }: { id: FindOperator<string> }) => ((id.value as unknown as FindOperator<string>[])[0].value as unknown as string[]).map(userId => ({ id: userId, username: userId, avatarUrl: null }));
+
 function database(repository: Record<string, unknown>) {
 	return { transaction: async (callback: (manager: { getRepository: () => Record<string, unknown>; query: () => Promise<unknown[]> }) => unknown) => await callback({ getRepository: () => repository, query: async () => [] }) };
 }
@@ -54,7 +59,7 @@ function database(repository: Record<string, unknown>) {
 function eventDatabase(eventRepository: Record<string, unknown>, rsvpRepository: Record<string, unknown> = {}) {
 	return {
 		transaction: async (callback: (manager: { getRepository: (entity: unknown) => Record<string, unknown>; query: () => Promise<unknown[]> }) => unknown) => await callback({
-			getRepository: entity => entity === MiHataskRsvp ? rsvpRepository : eventRepository,
+			getRepository: entity => entity === MiHataskRsvp ? rsvpRepository : entity === MiUser ? { existsBy: async () => true } : eventRepository,
 			query: async () => [],
 		}),
 	};
@@ -173,7 +178,7 @@ describe('Hatask event safety endpoints', () => {
 		const endpoint = new UpdateHataskEventEndpoint(
 			database({ findOne: vi.fn().mockResolvedValue(storedEvent), update }) as never,
 			{ find: findRsvps } as never,
-			{ findOneBy: vi.fn(async ({ id }) => ({ id, username: id === 'ownera' ? 'owner' : 'guest', avatarUrl: null })) } as never,
+			{ findOneBy: vi.fn(async ({ id }) => ({ id, username: id === 'ownera' ? 'owner' : 'guest', avatarUrl: null })), findBy } as never,
 		);
 
 		const result = await endpoint.exec({ eventId: 'eventa', expectedRevision: hashHataskEvent(storedEvent as never), title: '更新済み', color: '#123456' }, { id: 'ownera' } as never, null, null);
@@ -275,6 +280,7 @@ describe('Hatask event safety endpoints', () => {
 			await endpoint.exec({ eventId: 'eventa', status }, { id: 'guesta' } as never, null, null);
 			const packed = await packHataskEvent(storedEvent as never, 'ownera', repository as never, {
 				findOneBy: async ({ id: userId }: { id: string }) => ({ username: userId, name: userId }),
+				findBy,
 			} as never);
 			expect(packed.rsvpResponses).toHaveLength(2);
 			expect(packed.rsvpResponses.filter(row => row.userId === 'guesta')).toMatchObject([{ status }]);
@@ -298,8 +304,8 @@ describe('Hatask event safety endpoints', () => {
 		expect(result).toMatchObject([{ id: 'eventa', revision: hashHataskEvent(storedEvent as never), isOwner: true }]);
 		expect(find).toHaveBeenCalledWith(expect.objectContaining({
 			where: expect.arrayContaining([
-				{ visibility: 'public', date: expect.anything() },
-				{ visibility: 'public', dateEnd: expect.anything() },
+				{ visibility: 'public', userId: expect.anything(), date: expect.anything() },
+				{ visibility: 'public', userId: expect.anything(), dateEnd: expect.anything() },
 				{ userId: 'ownera', date: expect.anything() },
 			]),
 		}));

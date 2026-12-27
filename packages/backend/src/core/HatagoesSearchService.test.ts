@@ -39,6 +39,26 @@ describe('HataGoes search input and visibility contract', () => {
 		expect(flowers).toContain('b."blockeeId"=$1');
 	});
 
+	test('hides events of suspended or deleted authors from others, but never from the author', () => {
+		const events = HATAGOES_SEARCH_SQL.slice(HATAGOES_SEARCH_SQL.indexOf("SELECT 'event:'"), HATAGOES_SEARCH_SQL.indexOf("SELECT 'recipe:'"));
+		const [own, others] = events.split('OR (e."userId"<>$1');
+		expect(others).toContain('AND EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=e."userId" AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)');
+		expect(own).not.toContain('isSuspended');
+	});
+
+	test('hides Hatady content of suspended or deleted owners and commenters from others', () => {
+		const active = (id: string) => `EXISTS (SELECT 1 FROM "user" owner WHERE owner.id=${id} AND owner."isDeleted"=FALSE AND owner."isSuspended"=FALSE)`;
+		const section = (from: string, to: string) => HATAGOES_SEARCH_SQL.slice(HATAGOES_SEARCH_SQL.indexOf(`SELECT '${from}:'`), HATAGOES_SEARCH_SQL.indexOf(`SELECT '${to}:'`));
+		expect(section('log', 'book')).toContain(active('l."userId"'));
+		expect(section('book', 'work')).toContain(active('b."userId"'));
+		expect(section('work', 'session')).toContain(active('w."userId"'));
+		expect(section('session', 'hatady-comment')).toContain(active('s."userId"'));
+		expect(section('hatady-comment', 'media-comment')).toContain(active('l."userId"'));
+		expect(section('hatady-comment', 'media-comment')).toContain(`(c."userId"=$1 OR ${active('c."userId"')}`);
+		expect(section('media-comment', 'memo')).toContain(active('COALESCE(w."userId",s."userId")'));
+		expect(section('media-comment', 'memo')).toContain(`(mc."userId"=$1 OR ${active('mc."userId"')}`);
+	});
+
 	test('uses JSONB text for JSONB arrays and SQL array function for SQL arrays', () => {
 		expect(HATAGOES_SEARCH_SQL).toContain('l.tags::text');
 		expect(HATAGOES_SEARCH_SQL).toContain('w.highlights::text');

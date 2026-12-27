@@ -7,5 +7,6 @@ export const meta = { tags: ['hata'], requireCredential: true, kind: 'read:accou
 export const paramDef = { type: 'object', properties: { sessionId: { type: 'string', format: 'misskey:id' } }, required: ['sessionId'] } as const;
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
-	constructor(private service: HatadyMediaService) { super(meta, paramDef, async (ps, me, token) => { try { return await this.service.showSession(ps.sessionId, me.id, token == null); } catch (error) { return mapMediaError(error); } }); }
+	// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+	constructor(private service: HatadyMediaService) { super(meta, paramDef, async (ps, me, token, flashToken) => { try { return await this.service.showSession(ps.sessionId, me.id, token == null && flashToken == null); } catch (error) { return mapMediaError(error); } }); }
 }

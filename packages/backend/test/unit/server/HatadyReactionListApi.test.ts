@@ -38,6 +38,7 @@ describe('Hatady reaction list API', () => {
 			getLog: vi.fn().mockResolvedValue(log),
 			canModerate: vi.fn().mockResolvedValue(true),
 			isBlockedEitherDirection: vi.fn().mockResolvedValue(false),
+			isUserUnavailable: vi.fn().mockResolvedValue(false),
 			isFollowing: vi.fn().mockResolvedValue(false),
 		}, HatadyService.prototype);
 		const comments = { findOneBy: vi.fn().mockResolvedValue({ id: 'comment', logId: 'log' }) };
@@ -115,6 +116,7 @@ describe('Hatady media reaction list API', () => {
 		const hatadyService = {
 			canModerate: vi.fn().mockResolvedValue(true),
 			isBlockedEitherDirection: vi.fn().mockResolvedValue(false),
+			isUserUnavailable: vi.fn().mockResolvedValue(false),
 		};
 		const media = Object.assign(Object.create(HatadyMediaService.prototype), {
 			worksRepository: { findOneBy: vi.fn().mockResolvedValue(parentType === 'work' ? parent : null) },

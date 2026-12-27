@@ -29,11 +29,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private hatadyService: HatadyService,
 		private hatadyEntityService: HatadyEntityService,
 	) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
+			// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+			const ownLogin = token == null && flashToken == null;
 			// 閲覧権限のないログ(非公開/フォロワー限定で未フォロー)のコメントは返さない。
 			const log = await this.hatadyService.getLog(ps.logId);
-			if (log == null || !(await this.hatadyService.canViewLog(log, me.id, token == null))) return [];
-			const comments = await this.hatadyService.getComments(ps.logId, me.id, token == null);
+			if (log == null || !(await this.hatadyService.canViewLog(log, me.id, ownLogin))) return [];
+			const comments = await this.hatadyService.getComments(ps.logId, me.id, ownLogin);
 			return await this.hatadyEntityService.packComments(comments, me);
 		});
 	}

@@ -43,10 +43,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private hatadyService: HatadyService,
 		private hatadyEntityService: HatadyEntityService,
 	) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
+			// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+			const ownLogin = token == null && flashToken == null;
 			const log = await this.hatadyLogsRepository.findOneBy({ id: ps.logId });
-			if (log == null || !(await this.hatadyService.canViewLog(log, me.id, token == null))) throw new ApiError(meta.errors.noSuchLog);
-			return await this.hatadyEntityService.packLog(log, me, token == null && await this.hatadyService.canModerate(me.id));
+			if (log == null || !(await this.hatadyService.canViewLog(log, me.id, ownLogin))) throw new ApiError(meta.errors.noSuchLog);
+			return await this.hatadyEntityService.packLog(log, me, ownLogin && await this.hatadyService.canModerate(me.id));
 		});
 	}
 }

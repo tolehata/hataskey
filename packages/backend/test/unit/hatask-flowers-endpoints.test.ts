@@ -75,7 +75,7 @@ describe('Hatask flower endpoints', () => {
 		const visibilitySource = readFileSync(resolve(root, 'visibility/update.ts'), 'utf8');
 
 		expect(syncSource).toContain('userId: me.id');
-		expect(syncSource).toContain(".orUpdate(['emoji', 'name', 'hanakotoba', 'harvestedAt'], ['userId', 'clientFlowerId'])");
+		expect(syncSource).toContain(".orUpdate(['emoji', 'name', 'hanakotoba'], ['userId', 'clientFlowerId'])");
 		expect(syncSource).not.toContain(".orUpdate(['id'");
 		expect(syncSource).toContain('.values(flowers.map(flower => ({');
 		expect(syncSource).not.toContain('for (const flower of flowers)');

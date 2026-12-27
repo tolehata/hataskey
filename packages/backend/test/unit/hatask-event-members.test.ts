@@ -19,6 +19,8 @@ function event(overrides: Partial<MiHataskEvent> = {}): MiHataskEvent {
 }
 
 const me = (id: string) => ({ id }) as never;
+// 渡された ID の人を全員、ブロック関係の無い人として返す（ブロックと凍結は HataskEventRelations.test.ts で確かめる）
+const findBy = async ({ id }: { id: FindOperator<string> }) => ((id.value as unknown as FindOperator<string>[])[0].value as unknown as string[]).map(userId => ({ id: userId, username: 'user' }));
 
 describe('Hatask selected member access', () => {
 	test.each(['owner', 'member', 'outsider'])('%s has only the granted view and RSVP rights', async id => {
@@ -27,7 +29,7 @@ describe('Hatask selected member access', () => {
 		expect(canViewHataskEvent(stored, id)).toBe(allowed);
 		const writes = vi.fn();
 		const rsvps = { findOneBy: vi.fn().mockResolvedValue(null), insert: writes };
-		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ query: async () => [], getRepository: (entity: unknown) => entity === MiHataskRsvp ? rsvps : { findOne: vi.fn().mockResolvedValue(stored) } }) };
+		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ query: async () => [], getRepository: (entity: unknown) => entity === MiHataskRsvp ? rsvps : { findOne: vi.fn().mockResolvedValue(stored), existsBy: async () => true } }) };
 		const endpoint = new RsvpEndpoint(db as never, { gen: () => 'rsvpa' } as never);
 		const action = endpoint.exec({ eventId: 'eventa', status: 'going' }, me(id), null, null);
 		if (allowed) { await action; expect(writes).toHaveBeenCalledOnce(); } else { await expect(action).rejects.toMatchObject({ code: 'NO_SUCH_EVENT' }); expect(rsvps.findOneBy).not.toHaveBeenCalled(); expect(writes).not.toHaveBeenCalled(); }
@@ -40,7 +42,7 @@ describe('Hatask selected member access', () => {
 	test('a removed member loses RSVP access even when they responded previously', async () => {
 		const stored = event({ visibleUserIds: ['replacement'] });
 		const find = vi.fn().mockResolvedValue([{ userId: 'member', status: 'going', respondedAt: new Date() }, { userId: 'replacement', status: 'maybe', respondedAt: new Date() }]);
-		const packed = await packHataskEvent(stored, 'replacement', { find } as never, { findOneBy: vi.fn().mockResolvedValue({ username: 'user' }) } as never);
+		const packed = await packHataskEvent(stored, 'replacement', { find } as never, { findOneBy: vi.fn().mockResolvedValue({ username: 'user' }), findBy } as never);
 		expect(packed.rsvpResponses.map(row => row.userId)).toEqual(['replacement']);
 		expect(packed.visibleUserIds).toEqual(['replacement']);
 		expect(canViewHataskEvent(stored, 'member')).toBe(false);
@@ -73,6 +75,7 @@ describe('Hatask selected member access', () => {
 		const records = [event(), event({ id: 'other', visibleUserIds: ['other'] }), event({ id: 'public', visibility: 'public' })];
 		const matches = (row: MiHataskEvent, conditions: Record<string, unknown>) => Object.entries(conditions).every(([key, filter]) => {
 			const value = row[key as keyof MiHataskEvent];
+			if (filter instanceof FindOperator && filter.type === 'raw') return true;
 			if (filter instanceof FindOperator) return filter.type === 'arrayContains' ? (filter.value as string[]).every(id => (value as string[]).includes(id)) : String(value) >= String(filter.value);
 			return value === filter;
 		});

@@ -45,6 +45,8 @@ export class HataskRankingService {
 		const range = hataskRankingWindow(period, now);
 		// One statement gives all four metrics one database snapshot. Login dates are
 		// matched to server-generated keys, without parsing untrusted date strings.
+		// 花は、サーバーの収穫記録がある物だけを数える。花の育成がサーバーに移る前（しずくの台帳の最初の行より前）の花には
+		// 収穫記録が無いので、そのまま数える。
 		const rows: { userId: string; metric: HataskRankingMetric; value: string }[] = await this.profiles.query(`
 			WITH local_users AS (
 				SELECT id FROM "user" WHERE host IS NULL AND "isSuspended" = false AND "isDeleted" = false
@@ -55,7 +57,10 @@ export class HataskRankingService {
 			)
 			SELECT flower."userId", 'flower' AS metric, COUNT(*)::text AS value
 			FROM hatask_flower flower INNER JOIN local_users ON local_users.id = flower."userId"
-			WHERE flower."harvestedAt" >= $1 AND flower."harvestedAt" <= $2 GROUP BY flower."userId"
+			WHERE flower."harvestedAt" >= $1 AND flower."harvestedAt" <= $2
+				AND (EXISTS (SELECT 1 FROM hatask_flower_harvest harvest WHERE harvest.id = flower."clientFlowerId" AND harvest."userId" = flower."userId")
+					OR flower."harvestedAt" < COALESCE((SELECT MIN(ledger."createdAt") FROM hatask_drop_ledger ledger), $2))
+			GROUP BY flower."userId"
 			UNION ALL
 			SELECT utage."userId", 'utage', COUNT(*)::text FROM utage
 			INNER JOIN local_users ON local_users.id = utage."userId"

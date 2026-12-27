@@ -7,7 +7,7 @@ import { HATADY_RATE_LIMITS } from '@/misc/hatady-rate-limit.js';
 import type { HatadyBooksRepository } from '@/models/_.js';
 import { HatadyEntityService } from '@/core/entities/HatadyEntityService.js';
 import { DI } from '@/di-symbols.js';
-import { HatadyService } from '@/core/HatadyService.js';
+import { HatadyService, hatadyActiveOwnerCondition } from '@/core/HatadyService.js';
 
 export const meta = {
 	tags: ['hata'],
@@ -37,9 +37,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private hatadyEntityService: HatadyEntityService,
 		private service: HatadyService,
 	) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
 			const query = this.hatadyBooksRepository.createQueryBuilder('book');
-			const staffAccess = token == null && ps.scope === 'all' && await this.service.canModerate(me.id);
+			// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+			const staffAccess = token == null && flashToken == null && ps.scope === 'all' && await this.service.canModerate(me.id);
 			if (ps.scope === 'all' && !staffAccess) throw new Error('access denied');
 			if (staffAccess) query.where('1 = 1');
 			else if (ps.scope === 'mine') query.where('book.userId = :meId', { meId: me.id });
@@ -48,6 +49,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.scope !== 'mine' && !staffAccess) {
 				const excluded = [...await this.service.getTimelineExcludedUserIds(me.id)];
 				if (excluded.length) query.andWhere('book.userId NOT IN (:...excluded)', { excluded });
+				// 旗鯖fork: 凍結・削除した利用者の本は、スタッフの確認の経路のほかには出さない
+				query.andWhere(hatadyActiveOwnerCondition('book."userId"'));
 			}
 
 			if (ps.status != null) query.andWhere('book.status = :status', { status: ps.status });

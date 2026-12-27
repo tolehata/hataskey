@@ -45,6 +45,8 @@ describe('community flower species name projection', () => {
 		expect(f.conditions.join('\n')).toContain('flower.userId != :viewerId');
 		expect(f.conditions.join('\n')).toContain('profile.hataskFlowerVisibility = :publicVisibility');
 		expect(f.conditions.join('\n')).toContain('profile.hataskFlowerVisibility = :followersVisibility AND EXISTS');
+		// 未来の日時の花は、先頭に出さない
+		expect(f.qb.andWhere).toHaveBeenCalledWith('flower.harvestedAt <= :latestHarvestedAt', { latestHarvestedAt: expect.any(Date) });
 		expect(f.queryService.generateMutedUserQueryForUsers).toHaveBeenCalledWith(f.qb, viewer);
 		expect(f.queryService.generateBlockQueryForUsers).toHaveBeenCalledWith(f.qb, viewer);
 	});

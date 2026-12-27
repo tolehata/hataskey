@@ -151,9 +151,10 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(private hatadyActivityService: HatadyActivityService) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
 			try {
-				if (ps.scope === 'all' && token != null) throw new Error(HATADY_ACTIVITY_INVALID_FILTER);
+				// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+				if (ps.scope === 'all' && (token != null || flashToken != null)) throw new Error(HATADY_ACTIVITY_INVALID_FILTER);
 				const result = await this.hatadyActivityService.list(me, {
 					scope: ps.scope,
 					userId: ps.userId,

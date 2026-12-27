@@ -40,6 +40,10 @@ export const paramDef = {
 	required: [],
 } as const;
 
+// 旗鯖fork: 最近の記録（ユーザーのローカルで今日までの 7 日分）を 1 回の応答に入れる上限。続きは hata/hatady/activities で取れる。
+const RECENT_ACTIVITIES_LIMIT = 300;
+const RECENT_ACTIVITIES_PAGE = 100;
+
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
@@ -52,11 +56,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private activities: HatadyActivityService,
 		private media: HatadyMediaService,
 	) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
 			const targetId = ps.userId ?? me.id;
-			const staffAccess = token == null && await this.hatadyService.canModerate(me.id);
+			// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+			const staffAccess = token == null && flashToken == null && await this.hatadyService.canModerate(me.id);
 			const user = await this.usersRepository.findOneBy({ id: targetId });
-			if (user == null || (!staffAccess && await this.hatadyService.isBlockedEitherDirection(me.id, targetId))) throw new ApiError(meta.errors.noSuchUser);
+			if (user == null) throw new ApiError(meta.errors.noSuchUser);
+			// 旗鯖fork: ブロックの関係にある相手と、凍結・削除した利用者のプロフィールは、本人とスタッフのほかには見せない
+			if (targetId !== me.id && !staffAccess && (user.isSuspended || user.isDeleted || await this.hatadyService.isBlockedEitherDirection(me.id, targetId))) throw new ApiError(meta.errors.noSuchUser);
 
 			const [packedUser, aggregates, books, logs] = await Promise.all([
 				this.userEntityService.pack(user, me, { schema: 'UserDetailed' }),
@@ -68,11 +75,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const recentActivities: Record<string, unknown>[] = [];
 			const localNow = new Date(Date.now() - ps.tzOffset * 60000);
 			const sinceDate = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate() - 6) + ps.tzOffset * 60000;
+			const untilDate = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate() + 1) + ps.tzOffset * 60000 - 1;
+			const scope = staffAccess ? 'all' : targetId === me.id ? 'mine' : aggregates.isFollowing ? 'following' : 'recent';
 			let cursor: string | undefined;
 			do {
-				const page = await this.activities.list(me, { scope: staffAccess ? 'all' : targetId === me.id ? 'mine' : await this.hatadyService.isFollowing(me.id, targetId) ? 'following' : 'recent', userId: targetId, sinceDate, cursor, limit: 100 });
+				const page = await this.activities.list(me, { scope, userId: targetId, sinceDate, untilDate, cursor, limit: Math.min(RECENT_ACTIVITIES_PAGE, RECENT_ACTIVITIES_LIMIT - recentActivities.length) });
 				recentActivities.push(...page.items); cursor = page.nextCursor ?? undefined;
-			} while (cursor);
+			} while (cursor && recentActivities.length < RECENT_ACTIVITIES_LIMIT);
 			const mediaWorks = await this.media.listWorks(me.id, targetId, { limit: 60, staffAccess });
 			return {
 				user: packedUser,

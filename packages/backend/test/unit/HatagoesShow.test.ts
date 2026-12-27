@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, test, vi } from 'vitest';
+import { And, Equal } from 'typeorm';
+import { visibleHataskEventUser } from '@/server/api/endpoints/hatask/events/_visibility.js';
 import ShowEndpoint from '@/server/api/endpoints/hata/hatagoes/show.js';
 
 function fixture() {
@@ -21,20 +23,19 @@ function fixture() {
 	const harvests = { query: vi.fn().mockResolvedValue([]) };
 	const flowers = { createQueryBuilder: vi.fn(() => qb), manager: harvests };
 	const rsvps = { find: vi.fn().mockResolvedValue([]) };
-	const users = { findOneBy: vi.fn().mockResolvedValue({ username: 'owner', avatarUrl: null }) };
-	const blockings = { exists: vi.fn().mockResolvedValue(false) };
+	const users = { findOneBy: vi.fn().mockResolvedValue({ username: 'owner', avatarUrl: null }), existsBy: vi.fn().mockResolvedValue(true) };
 	const queryService = { generateMutedUserQueryForUsers: vi.fn(), generateBlockQueryForUsers: vi.fn() };
 	const userEntity = { packMany: vi.fn().mockResolvedValue([{ id: 'owner' }]) };
 	const recipeService = { showCookingRecord: vi.fn().mockResolvedValue(null) };
 	const endpoint = new ShowEndpoint(events as never, flowers as never, rsvps as never, users as never,
-		blockings as never, queryService as never, userEntity as never, recipeService as never);
-	return { endpoint, events, flowers, harvests, rsvps, users, blockings, queryService, userEntity, recipeService, qb, conditions };
+		queryService as never, userEntity as never, recipeService as never);
+	return { endpoint, events, flowers, harvests, rsvps, users, queryService, userEntity, recipeService, qb, conditions };
 }
 
 const viewer = { id: 'viewer' } as never;
 
 describe('HataGoes direct details', () => {
-	test('rechecks event audience and blocking before packing a saved event', async () => {
+	test('rechecks event audience, blocking and suspension of the author before packing a saved event', async () => {
 		const f = fixture();
 		const event = {
 			id: 'event', userId: 'owner', title: '予定', emoji: '📅', date: '2026-10-02', dateEnd: '', timeStart: '12:00', timeEnd: '13:00',
@@ -43,9 +44,24 @@ describe('HataGoes direct details', () => {
 		f.events.findOneBy.mockResolvedValue(event);
 		await expect(f.endpoint.exec({ kind: 'event', id: 'event' }, viewer, null, null)).rejects.toMatchObject({ code: 'NO_SUCH_HATAGOES_ITEM' });
 		event.visibleUserIds.push('viewer');
-		f.blockings.exists.mockResolvedValueOnce(true);
+		f.users.existsBy.mockResolvedValueOnce(false);
 		await expect(f.endpoint.exec({ kind: 'event', id: 'event' }, viewer, null, null)).rejects.toMatchObject({ code: 'NO_SUCH_HATAGOES_ITEM' });
 		await expect(f.endpoint.exec({ kind: 'event', id: 'event' }, viewer, null, null)).resolves.toMatchObject({ kind: 'event', item: { id: 'event', title: '予定', date: '2026-10-02' } });
+		// 予定の一覧・参加の回答と同じ条件（ブロックは両方向、凍結・削除。中身の試しは HataskEventRelations.test.ts）で作者を見る
+		const [{ id }] = f.users.existsBy.mock.calls[0] as unknown as [{ id: ReturnType<typeof And> }];
+		const expected = And(Equal('owner'), visibleHataskEventUser('viewer')).value as unknown as { value: unknown; objectLiteralParameters?: unknown; getSql?: (column: string) => string }[];
+		const actual = id.value as unknown as typeof expected;
+		expect(actual[0].value).toBe('owner');
+		expect(actual[1].objectLiteralParameters).toEqual({ eventViewerId: 'viewer' });
+		expect(actual[1].getSql!('x')).toBe(expected[1].getSql!('x'));
+	});
+
+	test('shows the viewer their own event without checking the author', async () => {
+		const f = fixture();
+		f.users.existsBy.mockResolvedValue(false);
+		f.events.findOneBy.mockResolvedValue({ id: 'event', userId: 'viewer', title: '自分の予定', date: '2026-10-02', rsvp: false, visibility: 'specified', visibleUserIds: [], createdAt: new Date('2026-10-01') });
+		await expect(f.endpoint.exec({ kind: 'event', id: 'event' }, viewer, null, null)).resolves.toMatchObject({ item: { title: '自分の予定' } });
+		expect(f.users.existsBy).not.toHaveBeenCalled();
 	});
 
 	test('cooking details are fetched only through the owner-scoped service method', async () => {

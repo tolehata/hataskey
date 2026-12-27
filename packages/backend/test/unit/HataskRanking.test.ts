@@ -9,6 +9,7 @@ import { hataskRankingWindow, parseHataskRankingSnapshot, rankHataskScores } fro
 import type { HataskRankingScore } from '@/core/hatask-ranking.js';
 import ListEndpoint, { meta as listMeta } from '@/server/api/endpoints/hatask/ranking/list.js';
 import ParticipationEndpoint, { meta as participationMeta } from '@/server/api/endpoints/hatask/ranking/participation.js';
+import { hataskSqlite } from '../hatask-sqlite.js';
 
 const me = { id: 'owner' } as never;
 const score = (userId: string, value: number, metric: HataskRankingScore['metric'] = 'flower'): HataskRankingScore => ({ userId, value, metric });
@@ -88,6 +89,28 @@ describe('Hatask ranking privacy, caching and pagination', () => {
 		expect(f.query.andWhere).toHaveBeenCalledWith('user.isSuspended = FALSE');
 		expect(f.query.andWhere).toHaveBeenCalledWith('user.isDeleted = FALSE');
 		expect(f.query.addSelect).toHaveBeenCalledWith(expect.stringContaining('"hataskFlowerVisibility" = \'public\''), 'flower');
+	});
+	test('花は、サーバーの収穫記録がある物と、花の育成がサーバーに移る前の物だけを数える', async () => {
+		const f = fixture();
+		await f.service.list(me, 'month', 'flower', 1, 5);
+		const [aggregate] = f.profiles.query.mock.calls[0] as unknown as [string];
+		const [flowerSql] = /SELECT flower\."userId"[\s\S]*?(?=UNION ALL)/.exec(aggregate)!;
+		const { sql, query } = hataskSqlite(`
+			CREATE TABLE local_users (id TEXT);
+			CREATE TABLE hatask_flower ("userId" TEXT, "clientFlowerId" TEXT, "harvestedAt" TEXT);
+			CREATE TABLE hatask_flower_harvest (id TEXT, "userId" TEXT);
+			CREATE TABLE hatask_drop_ledger ("createdAt" TEXT);
+			INSERT INTO local_users VALUES ('legacy'), ('grower'), ('forger');
+			INSERT INTO hatask_flower VALUES ('legacy', 'a', '2026-09-03T00:00:00.000Z'), ('legacy', 'b', '2026-09-04T00:00:00.000Z'),
+				('grower', 'c', '2026-09-03T00:00:00.000Z'), ('grower', 'd', '2026-09-08T00:00:00.000Z'),
+				('forger', 'd', '2026-09-08T00:00:00.000Z'), ('forger', 'e', '2026-09-09T00:00:00.000Z');
+			INSERT INTO hatask_flower_harvest VALUES ('d', 'grower');
+		`);
+		const counts = () => Object.fromEntries(query(flowerSql, [new Date('2026-09-01T00:00:00Z'), new Date('2026-09-09T12:15:00Z')]).map(row => [row.userId, Number(row.value)]));
+		// 台帳がまだ空なら、どれも移る前の花
+		expect(counts()).toEqual({ legacy: 2, grower: 2, forger: 2 });
+		sql.exec(`INSERT INTO hatask_drop_ledger VALUES ('2026-09-05T00:00:00.000Z'), ('2026-09-07T00:00:00.000Z')`);
+		expect(counts()).toEqual({ legacy: 2, grower: 2 });
 	});
 	test('reuses counts while immediately excluding newly opted-out or blocked users before ranking and packing', async () => {
 		const f = fixture();

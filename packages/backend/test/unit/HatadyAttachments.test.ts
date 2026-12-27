@@ -130,6 +130,7 @@ describe('attachments follow the existing record read boundary', () => {
 		const f = logFixture();
 		Object.assign(f.logs, { roleService: { isModerator: vi.fn().mockResolvedValue(false) } });
 		Object.defineProperty(f.logs, 'isBlockedEitherDirection', { value: vi.fn().mockResolvedValue(visibility === 'blocked') });
+		Object.defineProperty(f.logs, 'isUserUnavailable', { value: vi.fn().mockResolvedValue(false) });
 		Object.defineProperty(f.logs, 'isFollowing', { value: vi.fn().mockResolvedValue(false) });
 		const log = { ...f.stored, visibility: visibility === 'blocked' ? 'public' : visibility };
 		const packer = { packLog: vi.fn() };
@@ -144,7 +145,7 @@ describe('attachments follow the existing record read boundary', () => {
 			sessionsRepository: { findOneBy: vi.fn().mockResolvedValue({ id: 'session', userId: 'owner', visibility: visibility === 'blocked' ? 'public' : visibility, fileIds: ['a'] }) },
 			hatadyAttachmentService: f.service,
 			hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) },
-			hatadyService: { isBlockedEitherDirection: vi.fn().mockResolvedValue(visibility === 'blocked'), canModerate: vi.fn().mockResolvedValue(false) },
+			hatadyService: { isBlockedEitherDirection: vi.fn().mockResolvedValue(visibility === 'blocked'), isUserUnavailable: vi.fn().mockResolvedValue(false), canModerate: vi.fn().mockResolvedValue(false) },
 		});
 		await expect(service.showSession('session', 'viewer')).rejects.toThrow(HatadyMediaService.ERR_NOT_FOUND);
 		expect(f.repository.findBy).not.toHaveBeenCalled();

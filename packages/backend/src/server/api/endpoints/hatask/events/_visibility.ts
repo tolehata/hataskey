@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { In, IsNull } from 'typeorm';
+import { In, IsNull, Raw } from 'typeorm';
 import type { UsersRepository } from '@/models/_.js';
 import { ApiError } from '@/server/api/error.js';
 
@@ -23,6 +23,16 @@ export type HataskEventAudience = { userId: string; visibility?: string; visible
 export function canViewHataskEvent(event: HataskEventAudience, viewerId: string): boolean {
 	return event.userId === viewerId || event.visibility == null || event.visibility === 'public' ||
 		(event.visibility === 'specified' && event.visibleUserIds?.includes(viewerId) === true);
+}
+
+/**
+ * 利用者の ID の列に付ける条件。閲覧者とブロック関係（両方向）にある人と、凍結・削除された人を除く。
+ * 予定の作者（一覧・参加の回答）と、回答者の一覧で共用する。自分の予定は、呼び出し側でこの条件を通さない。
+ */
+export function visibleHataskEventUser(viewerId: string) {
+	return Raw(column => `(EXISTS (SELECT 1 FROM "user" person WHERE person.id = ${column} AND person."isSuspended" = FALSE AND person."isDeleted" = FALSE)
+		AND NOT EXISTS (SELECT 1 FROM blocking WHERE (blocking."blockerId" = :eventViewerId AND blocking."blockeeId" = ${column})
+			OR (blocking."blockeeId" = :eventViewerId AND blocking."blockerId" = ${column})))`, { eventViewerId: viewerId });
 }
 
 export async function validateHataskEventAudience(

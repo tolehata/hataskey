@@ -40,6 +40,7 @@ function service(overrides: Record<string, unknown> = {}): HatadyMediaService {
 		hatadyService: {
 			notifyMilestoneIfReached: vi.fn().mockResolvedValue(undefined),
 			isBlockedEitherDirection: vi.fn().mockResolvedValue(false),
+			isUserUnavailable: vi.fn().mockResolvedValue(false),
 			canModerate: vi.fn().mockResolvedValue(false),
 			getTimelineExcludedUserIds: vi.fn().mockResolvedValue(new Set()),
 			canAppearInTimeline: vi.fn().mockResolvedValue(true),
@@ -508,6 +509,7 @@ describe('Hatady collection owner packing', () => {
 		const hatadyService = {
 			canModerate: vi.fn().mockResolvedValue(moderator),
 			isBlockedEitherDirection: vi.fn().mockResolvedValue(false),
+			isUserUnavailable: vi.fn().mockResolvedValue(false),
 			getWorkActivities: vi.fn().mockResolvedValue({}),
 			getWorkLogs: vi.fn().mockResolvedValue([log]),
 		};

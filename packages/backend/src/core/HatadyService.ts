@@ -6,7 +6,7 @@
 
 import { HataskFlowerV2Service, type FlowerReward } from './HataskFlowerV2Service.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { In, IsNull, MoreThanOrEqual, type QueryDeepPartialEntity } from 'typeorm';
+import { EntityNotFoundError, In, IsNull, MoreThanOrEqual, type QueryDeepPartialEntity } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { HatadyBooksRepository, HatadyLogsRepository, HatadyCommentsRepository, HatadyReactionsRepository, HatadyNotificationsRepository, HatadyFollowingsRepository, HatadyUserProfilesRepository, HatadyBookmarksRepository, HatadyBookMemosRepository, HatadySubjectsRepository, HatadyGoalsRepository, HatadyMediaSessionsRepository } from '@/models/_.js';
 import type { MiUser } from '@/models/User.js';
@@ -34,12 +34,26 @@ import { applyHatadyLogCursor } from '@/misc/hatady-log-cursor.js';
 import { HatadyAttachmentService } from '@/core/HatadyAttachmentService.js';
 import { bindThis } from '@/decorators.js';
 
-type HatadySummaryRecord = { id: string; kind: string; occurredAt: Date; startedAt: string | null; seconds: number | null; subject: string; tags: string[]; calories: number | null };
+type HatadySummaryRecord = { id: string; kind: string; occurredAt: Date; startedAt: string | null; seconds: number | null; subject: string; tag: string | null; tags: string[]; calories: number | null };
 type HatadyStandardNotification = Extract<MiNotification, { type: 'hatady' }>;
 export type HatadyMirrorNotification = Pick<HatadyStandardNotification, 'sourceNotificationId' | 'subtype' | 'targetType' | 'targetId'> & { userId: string; notifierId: string | null };
 
+/** 旗鯖fork: 詳しい統計の分野ごとの推移（subjectTrend）で返す分野の数の上限。 */
+export const HATADY_SUBJECT_TREND_MAX = 100;
+
+/**
+ * 旗鯖fork: 持ち主が凍結・削除されていない行だけに絞る SQL の条件。公開の一覧に付ける（本人の一覧とスタッフの確認の経路には付けない）。
+ * ownerColumn はコードに書いた列の名前だけを渡す（例: log."userId"）。
+ */
+export function hatadyActiveOwnerCondition(ownerColumn: string): string {
+	return `EXISTS (SELECT 1 FROM "user" "hatady_owner" WHERE "hatady_owner"."id" = ${ownerColumn} AND "hatady_owner"."isSuspended" = FALSE AND "hatady_owner"."isDeleted" = FALSE)`;
+}
+
 @Injectable()
 export class HatadyService {
+	// 旗鯖fork: 読んでいる途中の利用者の状態。一覧で同じ人を並べて判定するとき、同じ問い合わせを重ねない。
+	private readonly unavailableReads = new Map<MiUser['id'], Promise<boolean>>();
+
 	constructor(
 		private flowerService: HataskFlowerV2Service,
 		@Inject(DI.hatadyBooksRepository)
@@ -289,7 +303,7 @@ export class HatadyService {
 
 	public async canViewBook(book: MiHatadyBook, viewerId: string, staffAccess = false): Promise<boolean> {
 		if (book.userId === viewerId || (staffAccess && await this.canModerate(viewerId))) return true;
-		if (await this.isBlockedEitherDirection(book.userId, viewerId)) return false;
+		if (await this.isBlockedEitherDirection(book.userId, viewerId) || await this.isUserUnavailable(book.userId)) return false;
 		if ((book.visibility ?? 'public') === 'public') return true;
 		return book.visibility === 'followers' && this.isFollowing(viewerId, book.userId);
 	}
@@ -338,10 +352,28 @@ export class HatadyService {
 		return iBlockThem || theyBlockMe;
 	}
 
+	// 旗鯖fork: 凍結・削除された利用者か。その人の公開の記録・本・作品・コメントは、本人とスタッフの確認の経路のほかには見せない。
+	//   利用者のキャッシュは、凍結・解除・削除のたびに全プロセスで読み直される。
 	@bindThis
-	public async canAppearInTimeline(ownerId: MiUser['id'], viewerId: MiUser['id']): Promise<boolean> {
+	public isUserUnavailable(userId: MiUser['id']): Promise<boolean> {
+		const reading = this.unavailableReads.get(userId);
+		if (reading) return reading;
+		const read = this.cacheService.findUserById(userId)
+			.then(user => user.isSuspended || user.isDeleted, error => {
+				if (error instanceof EntityNotFoundError) return true;
+				throw error;
+			})
+			.finally(() => this.unavailableReads.delete(userId));
+		this.unavailableReads.set(userId, read);
+		return read;
+	}
+
+	// staffAccess は、スタッフと確かめ終えた呼び出しだけが true にする（ミュート・ブロックは今までどおり見る）。
+	@bindThis
+	public async canAppearInTimeline(ownerId: MiUser['id'], viewerId: MiUser['id'], staffAccess = false): Promise<boolean> {
 		if (ownerId === viewerId) return true;
-		return !(await this.getTimelineExcludedUserIds(viewerId)).has(ownerId);
+		if ((await this.getTimelineExcludedUserIds(viewerId)).has(ownerId)) return false;
+		return staffAccess || !(await this.isUserUnavailable(ownerId));
 	}
 
 	@bindThis
@@ -371,34 +403,17 @@ export class HatadyService {
 	public async getProfileAggregates(targetUserId: MiUser['id'], viewerId: MiUser['id'], tz = 0, staffAccess = false) {
 		const isMe = targetUserId === viewerId;
 		const staff = staffAccess && await this.canModerate(viewerId);
-		const summary = this.summarize(await this.summaryRecords(targetUserId, viewerId, staffAccess), tz);
+		// 旗鯖fork: 全件の読みは 1 回にし、統計・連続日数・分野タグに使い回す
+		const records = await this.summaryRecords(targetUserId, viewerId, staffAccess);
+		const summary = this.summarize(records, tz);
 		const profile = await this.hatadyUserProfilesRepository.findOneBy({ userId: targetUserId });
 		const viewerFollows = isMe ? false : await this.isFollowing(viewerId, targetUserId);
-
-		const logQuery = this.hatadyLogsRepository.createQueryBuilder('log').where('log.userId = :uid', { uid: targetUserId });
-		if (!isMe && !staff) {
-			if (viewerFollows) logQuery.andWhere('log.visibility IN (:...vis)', { vis: ['public', 'followers'] });
-			else logQuery.andWhere('log.isPublic = TRUE');
-		}
-		const logs = await logQuery.getMany();
-
-		// 映画・ゲームの記録セッションも、ログと同じ可視性規則(本人は全件・フォロワーは public+followers・
-		// それ以外は public のみ)で streak の対象にする。
-		const sessionQuery = this.hatadyMediaSessionsRepository.createQueryBuilder('session').where('session.userId = :uid', { uid: targetUserId });
-		if (!isMe && !staff) {
-			if (viewerFollows) sessionQuery.andWhere('session.visibility IN (\'public\', \'followers\')');
-			else sessionQuery.andWhere('session.visibility = \'public\'');
-		}
-		const mediaSessions = await sessionQuery.getMany();
 
 		const bookCount = await this.hatadyBooksRepository.countBy({ userId: targetUserId, ...(isMe || staff ? {} : { visibility: In(viewerFollows ? ['public', 'followers'] : ['public']) }) });
 
 		// 連続日数(記録がある日を遡って数える)。日付はユーザーのローカル基準(マイログの表示と一致させる)。
 		const dayKey = (d: Date) => this.dayKeyTz(d, tz);
-		const daySet = new Set([
-			...logs.map(l => dayKey(new Date(l.studiedAt))),
-			...mediaSessions.map(s => dayKey(new Date(s.occurredAt))),
-		]);
+		const daySet = new Set(records.map(record => dayKey(record.occurredAt)));
 		let streakDays = 0;
 		let cursorMs = this.localMidnightMs(new Date(), tz);
 		if (!daySet.has(dayKey(new Date(cursorMs)))) cursorMs -= 86400000;
@@ -408,7 +423,7 @@ export class HatadyService {
 		const buckets: Record<'strength' | 'weak' | 'interest', Map<string, number>> = {
 			strength: new Map(), weak: new Map(), interest: new Map(),
 		};
-		for (const l of logs) {
+		for (const l of records) {
 			if (l.tag === 'strength' || l.tag === 'weak' || l.tag === 'interest') {
 				const m = buckets[l.tag];
 				m.set(l.subject, (m.get(l.subject) ?? 0) + 1);
@@ -444,33 +459,41 @@ export class HatadyService {
 		if (targetUserId !== viewerId && !staff && await this.isBlockedEitherDirection(targetUserId, viewerId)) return [];
 		const visibilities = targetUserId === viewerId || staff ? ['public', 'followers', 'private'] : await this.isFollowing(viewerId, targetUserId) ? ['public', 'followers'] : ['public'];
 		const [logs, sessions] = await Promise.all([
-			this.hatadyLogsRepository.findBy({ userId: targetUserId, visibility: In(visibilities) }),
-			this.hatadyMediaSessionsRepository.findBy({ userId: targetUserId, visibility: In(visibilities) }),
+			// 旗鯖fork: 全件を読むので、集計に使わない本文などの列は読まない
+			this.hatadyLogsRepository.find({
+				where: { userId: targetUserId, visibility: In(visibilities) },
+				select: { id: true, kind: true, studiedAt: true, startedAt: true, durationSeconds: true, durationMinutes: true, subject: true, tag: true, tags: true, details: true },
+			}),
+			this.hatadyMediaSessionsRepository.find({
+				where: { userId: targetUserId, visibility: In(visibilities) },
+				select: { id: true, kind: true, occurredAt: true, startedAt: true, durationSeconds: true, durationMinutes: true, workSnapshot: true, tags: true },
+			}),
 		]);
 		return [
-			...logs.map(log => ({ id: log.id, kind: log.kind ?? 'study', occurredAt: log.studiedAt, startedAt: log.startedAt ?? null, seconds: normalizeHatadyDuration({}, log), subject: log.subject, tags: log.tags ?? (log.tag ? [log.tag] : []), calories: typeof log.details?.calories === 'number' ? log.details.calories : null })),
-			...sessions.map(session => ({ id: session.id, kind: session.kind === 'movie_viewing' ? 'movie' : 'game', occurredAt: session.occurredAt, startedAt: session.startedAt ?? null, seconds: normalizeHatadyDuration({}, session), subject: typeof session.workSnapshot?.genre === 'string' ? session.workSnapshot.genre : '', tags: session.tags ?? [], calories: null })),
+			...logs.map(log => ({ id: log.id, kind: log.kind ?? 'study', occurredAt: log.studiedAt, startedAt: log.startedAt ?? null, seconds: normalizeHatadyDuration({}, log), subject: log.subject, tag: log.tag, tags: log.tags ?? (log.tag ? [log.tag] : []), calories: typeof log.details?.calories === 'number' ? log.details.calories : null })),
+			...sessions.map(session => ({ id: session.id, kind: session.kind === 'movie_viewing' ? 'movie' : 'game', occurredAt: session.occurredAt, startedAt: session.startedAt ?? null, seconds: normalizeHatadyDuration({}, session), subject: typeof session.workSnapshot?.genre === 'string' ? session.workSnapshot.genre : '', tag: null, tags: session.tags ?? [], calories: null })),
 		];
 	}
 
 	private summarize(records: HatadySummaryRecord[], tz: number) {
 		const daily = new Map<string, { date: string; count: number; seconds: number; timedCount: number }>();
 		const kinds = ['study', 'movie', 'game', 'exercise', 'work', 'cooking'];
-		const traits = kinds.map(kind => {
-			const genres = new Map<string, Set<string>>();
-			for (const record of records.filter(row => row.kind === kind)) {
-				const tags = genres.get(record.subject) ?? new Set<string>();
-				for (const tag of record.tags) tags.add(tag);
-				genres.set(record.subject, tags);
-			}
-			return { kind, genres: [...genres].filter(([name]) => name.length > 0).map(([name, tags]) => ({ name, tags: [...tags] })) };
-		});
+		// 旗鯖fork: 種別ごとに全件を見直さず、1 回の走査で足し込む
+		const byKind = new Map(kinds.map(kind => [kind, { genres: new Map<string, Set<string>>(), count: 0, seconds: 0, timedCount: 0 }]));
 		for (const record of records) {
+			const total = byKind.get(record.kind);
+			if (total) {
+				const tags = total.genres.get(record.subject) ?? new Set<string>();
+				for (const tag of record.tags) tags.add(tag);
+				total.genres.set(record.subject, tags);
+				total.count++; total.seconds += record.seconds ?? 0; if (record.seconds != null) total.timedCount++;
+			}
 			const date = this.dayKeyTz(record.occurredAt, tz), row = daily.get(date) ?? { date, count: 0, seconds: 0, timedCount: 0 };
 			row.count++; row.seconds += record.seconds ?? 0; if (record.seconds != null) row.timedCount++;
 			daily.set(date, row);
 		}
-		const totals = kinds.map(kind => { const rows = records.filter(row => row.kind === kind); return { kind, count: rows.length, seconds: rows.reduce((sum, row) => sum + (row.seconds ?? 0), 0), timedCount: rows.filter(row => row.seconds != null).length }; });
+		const traits = [...byKind].map(([kind, { genres }]) => ({ kind, genres: [...genres].filter(([name]) => name.length > 0).map(([name, tags]) => ({ name, tags: [...tags] })) }));
+		const totals = [...byKind].map(([kind, { count, seconds, timedCount }]) => ({ kind, count, seconds, timedCount }));
 		return { totalSeconds: totals.reduce((sum, row) => sum + row.seconds, 0), recordedDays: daily.size, traits, daily: [...daily.values()].sort((a, b) => a.date.localeCompare(b.date)), activityKinds: totals };
 	}
 
@@ -603,12 +626,13 @@ export class HatadyService {
 	@bindThis
 	public async getFollowingTimeline(viewerId: MiUser['id'], opts: { limit: number; untilId?: string | null; subject?: string | null }): Promise<MiHatadyLog[]> {
 		const rawFolloweeIds = await this.getFollowingUserIds(viewerId, 1000);
-		const visibility = await Promise.all(rawFolloweeIds.map(id => this.canAppearInTimeline(id, viewerId)));
-		const followeeIds = rawFolloweeIds.filter((_, index) => visibility[index]);
+		const excluded = await this.getTimelineExcludedUserIds(viewerId);
+		const followeeIds = rawFolloweeIds.filter(id => !excluded.has(id));
 		if (followeeIds.length === 0) return [];
 		const q = this.hatadyLogsRepository.createQueryBuilder('log')
 			.where('log.userId IN (:...ids)', { ids: followeeIds })
-			.andWhere('log.visibility IN (:...vis)', { vis: ['public', 'followers'] });
+			.andWhere('log.visibility IN (:...vis)', { vis: ['public', 'followers'] })
+			.andWhere(hatadyActiveOwnerCondition('log."userId"'));
 		if (opts.subject != null) q.andWhere('log.subject = :subject', { subject: opts.subject });
 		if (opts.untilId != null && !(await applyHatadyLogCursor(q, opts.untilId))) return [];
 		return q.orderBy('log.studiedAt', 'DESC').addOrderBy('log.id', 'DESC').limit(opts.limit).getMany();
@@ -756,6 +780,8 @@ export class HatadyService {
 		if (opts.untilId) q.andWhere('n.id < :untilId', { untilId: opts.untilId });
 		const excluded = [...await this.getTimelineExcludedUserIds(userId)];
 		if (excluded.length > 0) q.andWhere('(n.notifierId IS NULL OR n.notifierId NOT IN (:...excluded))', { excluded });
+		// 旗鯖fork: 凍結・削除した利用者からの通知は出さない
+		q.andWhere(`(n.notifierId IS NULL OR ${hatadyActiveOwnerCondition('n."notifierId"')})`);
 		const notifications = await q.orderBy('n.id', 'DESC').limit(opts.limit).getMany();
 		const allowed = await Promise.all(notifications.map(notification => notification.notifierId == null
 			? true
@@ -765,11 +791,13 @@ export class HatadyService {
 
 	@bindThis
 	public async getUnreadNotificationCount(userId: MiUser['id']): Promise<number> {
-		const [notifications, excluded] = await Promise.all([
-			this.hatadyNotificationsRepository.findBy({ notifieeId: userId, isRead: false, deletedAt: IsNull() }),
-			this.getTimelineExcludedUserIds(userId),
-		]);
-		return notifications.filter(notification => notification.notifierId == null || !excluded.has(notification.notifierId)).length;
+		// 旗鯖fork: 一覧（getNotifications）に出ない通知を数えないよう、同じ条件で数える
+		const excluded = [...await this.getTimelineExcludedUserIds(userId)];
+		const q = this.hatadyNotificationsRepository.createQueryBuilder('n')
+			.where('n.notifieeId = :userId', { userId }).andWhere('n.isRead = FALSE').andWhere('n.deletedAt IS NULL')
+			.andWhere(`(n.notifierId IS NULL OR ${hatadyActiveOwnerCondition('n."notifierId"')})`);
+		if (excluded.length > 0) q.andWhere('(n.notifierId IS NULL OR n.notifierId NOT IN (:...excluded))', { excluded });
+		return q.getCount();
 	}
 
 	@bindThis
@@ -1079,7 +1107,7 @@ export class HatadyService {
 	@bindThis
 	public async canViewLog(log: MiHatadyLog, viewerId: MiUser['id'], staffAccess = false): Promise<boolean> {
 		if (log.userId === viewerId || (staffAccess && await this.canModerate(viewerId))) return true;
-		if (await this.isBlockedEitherDirection(viewerId, log.userId)) return false;
+		if (await this.isBlockedEitherDirection(viewerId, log.userId) || await this.isUserUnavailable(log.userId)) return false;
 		if (log.visibility === 'public') return true;
 		if (log.visibility === 'followers') return this.isFollowing(viewerId, log.userId);
 		return false;
@@ -1161,12 +1189,12 @@ export class HatadyService {
 
 	@bindThis
 	public async getComments(logId: MiHatadyLog['id'], viewerId: MiUser['id'], staffAccess = false): Promise<MiHatadyComment[]> {
-		const comments = await this.hatadyCommentsRepository.createQueryBuilder('c')
-			.where('c.logId = :logId', { logId })
-			.orderBy('c.createdAt', 'ASC')
-			.limit(200)
-			.getMany();
-		if (staffAccess && await this.canModerate(viewerId)) return comments;
+		const staff = staffAccess && await this.canModerate(viewerId);
+		const query = this.hatadyCommentsRepository.createQueryBuilder('c').where('c.logId = :logId', { logId });
+		// 旗鯖fork: 凍結・削除した利用者のコメントは、スタッフの確認の経路だけに出す
+		if (!staff) query.andWhere(hatadyActiveOwnerCondition('c."userId"'));
+		const comments = await query.orderBy('c.createdAt', 'ASC').limit(200).getMany();
+		if (staff) return comments;
 		const allowed = await Promise.all(comments.map(comment => this.canAppearInTimeline(comment.userId, viewerId)));
 		return comments.filter((_, index) => allowed[index]);
 	}
@@ -1461,13 +1489,27 @@ export class HatadyService {
 		const records = allRecords.filter(row => row.occurredAt.getTime() >= sinceMs);
 		const summary = this.summarize(records, tz);
 		const weekdaySeconds = new Array<number>(7).fill(0), hourlyCounts = new Array<number>(24).fill(0), exactHourlyMinutes = new Array<number>(24).fill(0);
+		// 旗鯖fork: 分野ごと・月ごとに全件を見直すと件数の 2 乗で重くなり、その間ほかの処理が止まる。1 回の走査で足し込む。
+		const monthIndex = new Map(monthList.map((month, index) => [month, index]));
+		const monthTotals = monthList.map(() => ({ seconds: 0, count: 0, timedCount: 0 }));
+		const subjectSeconds = new Map<string, number[]>();
 		for (const row of records) {
+			let bySubject = subjectSeconds.get(row.subject);
+			if (bySubject === undefined) subjectSeconds.set(row.subject, bySubject = new Array<number>(monthList.length).fill(0));
+			const index = monthIndex.get(monthKey(row.occurredAt));
+			if (index !== undefined) {
+				bySubject[index] += row.seconds ?? 0;
+				const total = monthTotals[index];
+				total.seconds += row.seconds ?? 0; total.count++; if (row.seconds != null) total.timedCount++;
+			}
 			weekdaySeconds[this.shiftToLocal(row.occurredAt, tz).getUTCDay()] += row.seconds ?? 0;
 			if (row.startedAt != null) { const hour = Number(row.startedAt.slice(0, 2)); hourlyCounts[hour]++; exactHourlyMinutes[hour] += (row.seconds ?? 0) / 60; }
 		}
-		const exactMonthly = monthList.map(month => { const rows = records.filter(row => monthKey(row.occurredAt) === month); const seconds = rows.reduce((sum, row) => sum + (row.seconds ?? 0), 0); return { month, seconds, minutes: seconds / 60, count: rows.length, timedCount: rows.filter(row => row.seconds != null).length }; });
-		const subjects = [...new Set(records.map(row => row.subject))];
-		const exactTrend = subjects.map(subject => ({ subject, monthly: monthList.map(month => { const seconds = records.filter(row => row.subject === subject && monthKey(row.occurredAt) === month).reduce((sum, row) => sum + (row.seconds ?? 0), 0); return { month, seconds, minutes: seconds / 60 }; }) }));
+		const exactMonthly = monthTotals.map(({ seconds, count, timedCount }, index) => ({ month: monthList[index], seconds, minutes: seconds / 60, count, timedCount }));
+		// 旗鯖fork: 分野の名前は自由に付けられるので、返すのは合計時間の長い分野だけにして応答の大きさを抑える。並びは今までどおり
+		const kept = new Set([...subjectSeconds].map(([subject, monthly]) => ({ subject, total: monthly.reduce((sum, seconds) => sum + seconds, 0) }))
+			.sort((a, b) => b.total - a.total).slice(0, HATADY_SUBJECT_TREND_MAX).map(row => row.subject));
+		const exactTrend = [...subjectSeconds].filter(([subject]) => kept.has(subject)).map(([subject, monthly]) => ({ subject, monthly: monthly.map((seconds, index) => ({ month: monthList[index], seconds, minutes: seconds / 60 })) }));
 		const longestSessionSeconds = records.reduce((max, row) => Math.max(max, row.seconds ?? 0), 0), maxDaySeconds = summary.daily.reduce((max, row) => Math.max(max, row.seconds), 0);
 		return { ...summary, monthlyTotals: exactMonthly, weekdaySeconds, weekdayMinutes: weekdaySeconds.map(seconds => seconds / 60), hourlyCounts, hourlyMinutes: exactHourlyMinutes, subjectTrend: exactTrend, bests: { longestSession: longestSessionSeconds / 60, maxDayMinutes: maxDaySeconds / 60, longestStreak, longestSessionSeconds, maxDaySeconds }, monthlyFinished };
 	}

@@ -35,9 +35,10 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(private service: HatadyMediaService) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
 			try {
-				if (ps.scope === 'all' && token != null) throw new Error(HatadyMediaService.ERR_NOT_FOUND);
+				// 旗鯖fork: スタッフの確認として見せるのは本人のログインだけ。アプリと Play のトークンでは、ふつうの利用者と同じ範囲にする
+				if (ps.scope === 'all' && (token != null || flashToken != null)) throw new Error(HatadyMediaService.ERR_NOT_FOUND);
 				return await this.service.packWorks(await this.service.listWorks(me.id, ps.userId ?? me.id, { ...ps, limit: ps.limit }), me.id, ps.scope === 'all');
 			} catch (e) {
 				return mapMediaError(e);

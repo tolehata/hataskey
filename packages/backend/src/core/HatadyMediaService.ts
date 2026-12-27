@@ -39,7 +39,7 @@ import { MiHatadyNotification } from '@/models/HatadyNotification.js';
 import { IdService } from '@/core/IdService.js';
 import { RoleService } from '@/core/RoleService.js';
 import { HatadyAttachmentService } from '@/core/HatadyAttachmentService.js';
-import { HatadyService, type HatadyMirrorNotification } from '@/core/HatadyService.js';
+import { HatadyService, hatadyActiveOwnerCondition, type HatadyMirrorNotification } from '@/core/HatadyService.js';
 import { HatadyStreamService } from '@/core/HatadyStreamService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { HatadyEntityService } from '@/core/entities/HatadyEntityService.js';
@@ -384,7 +384,7 @@ export class HatadyMediaService {
 	@bindThis
 	public async canViewWork(work: MiHatadyMediaWork, viewerId: MiUser['id'], staffAccess = false): Promise<boolean> {
 		if (work.userId === viewerId || (staffAccess && await this.hatadyService.canModerate(viewerId))) return true;
-		if (await this.hatadyService.isBlockedEitherDirection(viewerId, work.userId)) return false;
+		if (await this.hatadyService.isBlockedEitherDirection(viewerId, work.userId) || await this.hatadyService.isUserUnavailable(work.userId)) return false;
 		if (work.visibility === 'public') return true;
 		if (work.visibility !== 'followers') return false;
 		return this.hatadyFollowingsRepository.existsBy({ followerId: viewerId, followeeId: work.userId });
@@ -552,6 +552,8 @@ export class HatadyMediaService {
 		if (!staffAccess && scope !== 'mine') {
 			const excluded = [...await this.hatadyService.getTimelineExcludedUserIds(viewerId)];
 			if (excluded.length) qb.andWhere('work.userId NOT IN (:...excluded)', { excluded });
+			// 旗鯖fork: 凍結・削除した利用者の作品は、スタッフの確認の経路のほかには出さない
+			qb.andWhere(hatadyActiveOwnerCondition('work."userId"'));
 		}
 
 		if (options.kind != null) qb.andWhere('work.kind = :kind', { kind: options.kind });
@@ -781,7 +783,7 @@ export class HatadyMediaService {
 
 	public async canViewSession(session: MiHatadyMediaSession, _work: MiHatadyMediaWork | null, viewerId: string, staffAccess = false): Promise<boolean> {
 		if (session.userId === viewerId || (staffAccess && await this.hatadyService.canModerate(viewerId))) return true;
-		if (await this.hatadyService.isBlockedEitherDirection(session.userId, viewerId)) return false;
+		if (await this.hatadyService.isBlockedEitherDirection(session.userId, viewerId) || await this.hatadyService.isUserUnavailable(session.userId)) return false;
 		if (session.visibility === 'public') return true;
 		return session.visibility === 'followers' && this.hatadyFollowingsRepository.existsBy({ followerId: viewerId, followeeId: session.userId });
 	}
@@ -870,9 +872,12 @@ export class HatadyMediaService {
 			if (!(await this.commentsRepository.existsBy({ id: untilId, ...target }))) throw new Error(HatadyMediaService.ERR_NOT_FOUND);
 			qb.andWhere('comment.id < :untilId', { untilId });
 		}
+		// 旗鯖fork: 凍結・削除した利用者のコメントは、スタッフの確認の経路だけに出す
+		const staff = staffAccess && await this.hatadyService.canModerate(viewerId);
+		if (!staff) qb.andWhere(hatadyActiveOwnerCondition('comment."userId"'));
 		const comments = await qb.orderBy('comment.id', 'DESC').take(Math.min(100, Math.max(1, limit))).getMany();
 		comments.reverse();
-		const allowed = await Promise.all(comments.map(comment => this.hatadyService.canAppearInTimeline(comment.userId, viewerId)));
+		const allowed = await Promise.all(comments.map(comment => this.hatadyService.canAppearInTimeline(comment.userId, viewerId, staff)));
 		return this.packComments(comments.filter((_, index) => allowed[index]), viewerId);
 	}
 

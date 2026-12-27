@@ -5,6 +5,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import type { HataskEventsRepository, HataskRsvpsRepository, UsersRepository } from '@/models/_.js';
 import { packHataskEvent } from './_shared.js';
+import { visibleHataskEventUser } from './_visibility.js';
 
 export const meta = {
 	tags: ['hatask'],
@@ -37,7 +38,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				{ date: MoreThanOrEqual(today) },
 				{ dateEnd: MoreThanOrEqual(today) },
 			];
-			const audiences = [{ visibility: 'public' as const }, { userId: me.id }, { visibility: 'specified' as const, visibleUserIds: ArrayContains([me.id]) }];
+			// 取得した後に除くと limit の件数が減るので、作者の条件も SQL で絞る。自分の予定は 2 つ目の条件で必ず残る。
+			const author = visibleHataskEventUser(me.id);
+			const audiences = [{ visibility: 'public' as const, userId: author }, { userId: me.id }, { visibility: 'specified' as const, visibleUserIds: ArrayContains([me.id]), userId: author }];
 			const where = audiences.flatMap(audience => dates.map(date => ({ ...audience, ...date })));
 
 			const events = await this.hataskEventsRepository.find({

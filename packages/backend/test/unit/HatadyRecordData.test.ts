@@ -46,7 +46,7 @@ describe('Hatady additive record compatibility', () => {
 	test('public sessions remain readable independently of private or deleted works, with block and staff boundaries', async () => {
 		const service = Object.create(HatadyMediaService.prototype) as HatadyMediaService;
 		const blocked = vi.fn().mockResolvedValue(false), canModerate = vi.fn().mockResolvedValue(false);
-		Object.assign(service, { hatadyService: { isBlockedEitherDirection: blocked, canModerate }, hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) } });
+		Object.assign(service, { hatadyService: { isBlockedEitherDirection: blocked, canModerate, isUserUnavailable: vi.fn().mockResolvedValue(false) }, hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) } });
 		const session = { userId: 'owner', visibility: 'public' } as MiHatadyMediaSession;
 		expect(await service.canViewSession(session, null, 'viewer')).toBe(true);
 		blocked.mockResolvedValue(true);
@@ -108,7 +108,7 @@ describe('Hatady additive record compatibility', () => {
 		const sessionRepo = { findOne: vi.fn().mockResolvedValue(session) };
 		const manager = { query: vi.fn(), getRepository: vi.fn((entity: { name: string }) => entity.name === 'MiHatadyMediaSession' ? sessionRepo : reactionRepo) };
 		const service = Object.create(HatadyMediaService.prototype) as HatadyMediaService;
-		Object.assign(service, { db: { transaction: async (callback: (manager: unknown) => unknown) => callback(manager) }, idService: { gen: () => 'new' }, hatadyService: { canModerate: vi.fn().mockResolvedValue(true), isBlockedEitherDirection: vi.fn().mockResolvedValue(false) }, hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) } });
+		Object.assign(service, { db: { transaction: async (callback: (manager: unknown) => unknown) => callback(manager) }, idService: { gen: () => 'new' }, hatadyService: { canModerate: vi.fn().mockResolvedValue(true), isBlockedEitherDirection: vi.fn().mockResolvedValue(false), isUserUnavailable: vi.fn().mockResolvedValue(false) }, hatadyFollowingsRepository: { existsBy: vi.fn().mockResolvedValue(false) } });
 		await expect(service.createReaction('moderator', 'session', 'session', '👍')).rejects.toThrow(HatadyMediaService.ERR_NOT_FOUND);
 		await expect(service.createComment('moderator', null, null, 'reply', false, 'session')).rejects.toThrow(HatadyMediaService.ERR_NOT_FOUND);
 		expect(insert).not.toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe('Hatady additive record compatibility', () => {
 		];
 		const bookQuery = { select: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), getRawMany: vi.fn().mockResolvedValue([]) };
 		const service = Object.create(HatadyService.prototype) as HatadyService;
-		Object.assign(service, { hatadyLogsRepository: { findBy: vi.fn().mockResolvedValue(logs) }, hatadyMediaSessionsRepository: { findBy: vi.fn().mockResolvedValue(sessions) }, hatadyBooksRepository: { createQueryBuilder: () => bookQuery } });
+		Object.assign(service, { hatadyLogsRepository: { find: vi.fn().mockResolvedValue(logs), findBy: vi.fn().mockResolvedValue(logs) }, hatadyMediaSessionsRepository: { find: vi.fn().mockResolvedValue(sessions) }, hatadyBooksRepository: { createQueryBuilder: () => bookQuery } });
 		const all = await service.getStatsDetail('owner', 1, 0, 'all');
 		expect(all.totalSeconds).toBe(3699);
 		expect(all.activityKinds.map(row => row.kind)).toEqual(['study', 'movie', 'game', 'exercise', 'work', 'cooking']);
