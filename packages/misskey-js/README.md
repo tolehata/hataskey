@@ -1,26 +1,17 @@
-# cherrypick.js
-**Strongly-typed official CherryPick SDK for browsers/Node.js.**
+# misskey-js（Hataskey 版）
+Hataskey の API を型付きで呼び出すための、リポジトリ内のパッケージです。Misskey の `misskey-js` と CherryPick の `cherrypick-js` をもとにしています。
 
-[![Test](https://github.com/misskey-dev/misskey.js/actions/workflows/test.yml/badge.svg)](https://github.com/misskey-dev/misskey.js/actions/workflows/test.yml)
-[![codecov](https://codecov.io/gh/misskey-dev/misskey.js/branch/develop/graph/badge.svg?token=PbrTtk3nVD)](https://codecov.io/gh/misskey-dev/misskey.js)
+npm には公開していません。npm の `misskey-js` は Misskey 本家のもので、Hataskey 独自の API の型は含みません。
 
-[![NPM](https://nodei.co/npm/misskey-js.png?downloads=true&downloadRank=true&stars=true)](https://www.npmjs.com/package/misskey-js)
-
-JavaScript(TypeScript)用の公式CherryPickSDKです。ブラウザ/Node.js上で動作します。
-
-以下が提供されています:
+以下を提供します:
 - ユーザー認証
 - APIリクエスト
 - ストリーミング
 - ユーティリティ関数
-- CherryPickの各種型定義
-
-対応するCherryPickのバージョンは12以上です。
+- Hataskey の各種型定義
 
 ## Install
-```
-npm i misskey-js
-```
+このリポジトリの中では、`package.json` の依存に `"misskey-js": "workspace:*"` と書いて使います。
 
 # Usage
 インポートは以下のようにまとめて行うと便利です。
@@ -45,7 +36,7 @@ APIを利用する際は、利用するサーバーの情報とアクセスト�
 
 ``` ts
 const cli = new Misskey.api.APIClient({
-	origin: 'https://cherrypick.test',
+	origin: 'https://hataskey.test',
 	credential: 'TOKEN',
 });
 
@@ -55,12 +46,12 @@ const meta = await cli.request('meta', { detail: true });
 `request`の第一引数には呼び出すエンドポイント名、第二引数にはパラメータオブジェクトを渡します。レスポンスはPromiseとして返ります。
 
 ## Streaming
-cherrypick.jsのストリーミングでは、二つのクラスが提供されます。
+misskey-jsのストリーミングでは、二つのクラスが提供されます。
 ひとつは、ストリーミングのコネクション自体を司る`Stream`クラスと、もうひとつはストリーミング上のチャンネルの概念を表す`Channel`クラスです。
 ストリーミングを利用する際は、まず`Stream`クラスのインスタンスを初期化し、その後で`Stream`インスタンスのメソッドを利用して`Channel`クラスのインスタンスを取得する形になります。
 
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 const mainChannel = stream.useChannel('main');
 mainChannel.on('notification', notification => {
 	console.log('notification received', notification);
@@ -74,14 +65,14 @@ mainChannel.on('notification', notification => {
 
 パラメータなし
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 
 const mainChannel = stream.useChannel('main');
 ```
 
 パラメータあり
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 
 const chatChannel = stream.useChannel('chat', {
 	other: 'xxxxxxxxxx',
@@ -92,7 +83,7 @@ const chatChannel = stream.useChannel('chat', {
 `Channel`クラスの`dispose`メソッドを呼び出します。
 
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 
 const mainChannel = stream.useChannel('main');
 
@@ -103,7 +94,7 @@ mainChannel.dispose();
 `Channel`クラスはEventEmitterを継承しており、メッセージがサーバーから受信されると受け取ったイベント名でペイロードをemitします。
 
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 const mainChannel = stream.useChannel('main');
 mainChannel.on('notification', notification => {
 	console.log('notification received', notification);
@@ -114,7 +105,7 @@ mainChannel.on('notification', notification => {
 `Channel`クラスの`send`メソッドを使用してメッセージをサーバーに送信することができます。
 
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 const chatChannel = stream.useChannel('chat', {
 	other: 'xxxxxxxxxx',
 });
@@ -128,7 +119,7 @@ chatChannel.send('read', {
 `Stream`クラスの`_connected_`イベントが利用可能です。
 
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 stream.on('_connected_', () => {
 	console.log('connected');
 });
@@ -138,7 +129,7 @@ stream.on('_connected_', () => {
 `Stream`クラスの`_disconnected_`イベントが利用可能です。
 
 ``` ts
-const stream = new Misskey.Stream('https://cherrypick.test', { token: 'TOKEN' });
+const stream = new Misskey.Stream('https://hataskey.test', { token: 'TOKEN' });
 stream.on('_disconnected_', () => {
 	console.log('disconnected');
 });
