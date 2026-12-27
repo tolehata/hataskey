@@ -50,14 +50,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (issue == null) throw new ApiError(meta.errors.noSuchIssue);
 			if (!await this.feedbackService.canManageIssue(me.id, issue)) throw new ApiError(meta.errors.accessDenied);
 
-			// ステータス変更は通知込みでサービス経由。
-			if (ps.status != null) {
-				await this.feedbackService.setIssueStatus(me, issue, ps.status, ps.resolutionNote);
-			}
 			// 旗鯖fork(セキュリティ修正): スタッフ専用カテゴリ(security/improvement)への変更はスタッフのみ可。
 			//   個別Issueモデレーター権限を持つ一般ユーザーがcategoryを書き換えて隠蔽攻撃するのを防ぐ。
 			if (ps.category != null && (ps.category === 'security' || ps.category === 'improvement')) {
 				if (!await this.feedbackService.isStaff(me.id)) throw new ApiError(meta.errors.accessDenied);
+			}
+
+			// 権限の確認がすべて済んでから書き込む。ステータス変更は通知込みでサービス経由。
+			if (ps.status != null) {
+				await this.feedbackService.setIssueStatus(me, issue, ps.status, ps.resolutionNote);
 			}
 			// それ以外のメタ更新。
 			const patch: Record<string, unknown> = { updatedAt: new Date() };

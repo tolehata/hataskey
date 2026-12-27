@@ -1,7 +1,7 @@
 import ms from 'ms';
 /*
  * 旗鯖fork: HataFeed のコメントにマーク('important'/'question')を付ける/外す。
- *   コメント投稿者・イシュー対処権限者のみ。
+ *   コメント投稿者・イシュー対処権限者のみ。'question' を新しく付けるのはイシュー対処権限者のみ。
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -49,7 +49,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const comment = await this.feedbackCommentsRepository.findOneBy({ id: ps.commentId });
 			if (comment == null) throw new ApiError(meta.errors.noSuchComment);
-			if (!await this.feedbackService.canManageComment(me.id, comment)) throw new ApiError(meta.errors.cannotManage);
+			if (!await this.feedbackService.canMarkComment(me.id, comment, ps.mark ?? null)) throw new ApiError(meta.errors.cannotManage);
 
 			await this.feedbackService.setCommentMark(comment.id, ps.mark ?? null, me.id);
 			const updated = await this.feedbackCommentsRepository.findOneByOrFail({ id: comment.id });

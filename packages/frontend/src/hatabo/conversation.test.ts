@@ -1278,6 +1278,21 @@ describe('HataFeedの操作対象', () => {
 		expect(calls('hata/feedback/comments/react')).toEqual([{ commentId: 'comment2', reaction: ':hello:' }]);
 		expect(lastText(vm)).toContain(copy.noChanges);
 	});
+	it('「質問」の印は、自分のコメントでもイシューを管理できる人だけが付けられる', async () => {
+		const vm = mount();
+		await vm.send('イシュー#18のコメント「手順です」に質問マークを付けて');
+		expect(lastText(vm)).toContain(copy.notAllowed);
+		allowManage = true;
+		const run = vm.send('イシュー#18のコメント「手順です」に質問マークを付けて');
+		await until(vm, 'review');
+		allowManage = false;
+		vm.review.value!.choose('approve');
+		await run;
+		expect(calls('hata/feedback/comments/mark')).toHaveLength(0);
+		allowManage = true;
+		await approve(vm, 'イシュー#18のコメント「手順です」に質問マークを付けて', 'issue.markComment');
+		expect(calls('hata/feedback/comments/mark')).toEqual([{ commentId: 'comment1', mark: 'question' }]);
+	});
 	it('返信先を付け、終了済みなら新しい返信は送らない', async () => {
 		const vm = mount();
 		await approve(vm, 'イシュー#18のコメント「ありがとう」に「こちらこそ」と返信', 'issue.replyComment');

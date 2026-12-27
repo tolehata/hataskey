@@ -191,9 +191,9 @@ export function useHataFeedIssue(issueId: Readonly<Ref<string | null>>, options:
 			items.push(comment.mark === 'important'
 				? { text: copy.removeImportantMark, icon: 'ti ti-alert-triangle', action: () => setMark(comment, null) }
 				: { text: copy.markImportant, icon: 'ti ti-alert-triangle-filled', action: () => setMark(comment, 'important') });
-			items.push(comment.mark === 'question'
-				? { text: copy.removeQuestionMark, icon: 'ti ti-help-circle', action: () => setMark(comment, null) }
-				: { text: copy.markQuestion, icon: 'ti ti-help-circle-filled', action: () => setMark(comment, 'question') });
+			// 「質問」は起票者へモデレーターからの質問として届くので、付けられるのはイシューを管理できる人だけ。外すのは本人にもできる
+			if (comment.mark === 'question') items.push({ text: copy.removeQuestionMark, icon: 'ti ti-help-circle', action: () => setMark(comment, null) });
+			else if (canManage.value) items.push({ text: copy.markQuestion, icon: 'ti ti-help-circle-filled', action: () => setMark(comment, 'question') });
 			items.push({ type: 'divider' });
 			items.push({ text: copy.delete, icon: 'ti ti-trash', danger: true, action: () => removeComment(comment) });
 		}

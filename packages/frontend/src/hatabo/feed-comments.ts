@@ -58,8 +58,8 @@ export async function handleComments(d: Intent, ctx: ResolveContext, issue: Issu
 	const commentId = item.id;
 	const before = await version(item);
 
-	async function recheck() {
-		await issue.recheck(manage && !owns);
+	async function recheck(needsManage = manage && !owns) {
+		await issue.recheck(needsManage);
 		const fresh = (await comments(issueId)).find(t => t.id === commentId);
 		if (!fresh || await version(fresh) !== before) throw invalidated();
 	}
@@ -87,14 +87,17 @@ export async function handleComments(d: Intent, ctx: ResolveContext, issue: Issu
 	}
 	if (d.verb === 'markComment') {
 		if (!d.type) return ask(copy.chooseMark, undefined, [
-			{ label: copy.markImportant, patch: { type: 'important' } }, { label: copy.markQuestion, patch: { type: 'question' } },
+			{ label: copy.markImportant, patch: { type: 'important' } },
+			...(canManage ? [{ label: copy.markQuestion, patch: { type: 'question' } }] : []),
 			{ label: i18n.ts.none, patch: { type: 'none' } },
 		], 'text', { links });
 		const mark = d.type === 'important' || d.type === 'question' ? d.type : null;
 		if (mark === item.mark) return result(copy.noChanges, { links });
+		// 「質問」は起票者へモデレーターからの質問として届くので、付けられるのはイシューを管理できる人だけ
+		if (mark === 'question' && !canManage) return result(copy.notAllowed, { links });
 		const view = report(copy.comment, 'edit', subject, [[copy.commentMark, markLabel(item.mark), markLabel(mark)]], links);
 		return mutation('issue.markComment', { commentId, mark }, view.preview, async () => {
-			await recheck();
+			await recheck(mark === 'question' || !owns);
 			await misskeyApi('hata/feedback/comments/mark', { commentId, mark });
 			return { id: commentId, answer: view.answer };
 		}, { confirm: true });

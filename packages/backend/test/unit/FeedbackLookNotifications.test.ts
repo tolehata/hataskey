@@ -28,6 +28,7 @@ function createService(options: Options = {}) {
 			update: async () => {},
 			insert: async () => {},
 		},
+		feedbackCommentReactionsRepository: { findOneBy: async () => null, insert: async () => {} },
 		feedbackNotificationsRepository: { existsBy: vi.fn(async () => options.existing === true) },
 		usersRepository: { findBy: vi.fn(async () => options.users ?? []) },
 		driveFilesRepository: { findBy: async () => [] },
@@ -86,6 +87,18 @@ describe('HataFeed の新しい通知', () => {
 		const own = createService({ before: { id: 'c1', userId: 'author', feedbackId: 'issue1', mark: null } });
 		await own.service.setCommentMark('c1', 'question', 'author');
 		expect(own.notified).toEqual([]);
+		// 外してから付け直しても、同じコメントの通知は1回だけ
+		const again = createService({ existing: true });
+		await again.service.setCommentMark('c1', 'question', 'mod');
+		expect(again.notified).toEqual([]);
+	});
+
+	test('コメントのリアクションの通知は、付け外し・差し替えを繰り返しても同じ人から1回だけ', async () => {
+		for (const existing of [false, true]) {
+			const { service, notified } = createService({ existing });
+			await service.toggleCommentReaction(user('reader'), 'c1', '👍');
+			expect(notified).toEqual(existing ? [] : [{ userId: 'mod', type: 'commentReaction', refs: { actorId: 'reader', feedbackId: 'issue1', commentId: 'c1' } }]);
+		}
 	});
 
 	test('通知に添える番号・題名・コメントは、今そのイシューを見られる人にだけ', async () => {

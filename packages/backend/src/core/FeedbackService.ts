@@ -146,7 +146,10 @@ export class FeedbackService {
 		if (await this.roleService.isModerator({ id: userId })) return true;
 		// 個別に委任されたユーザーか
 		const grant = await this.feedbackIssueModeratorsRepository.findOneBy({ feedbackId: issue.id, userId });
-		return grant != null;
+		if (grant == null) return false;
+		// 旗鯖fork(セキュリティ): 委任のあとで見られなくなったイシュー（security への変更・プロジェクトの停止）や、
+		//   HataFeed を使えなくなった人には、委任が残っていても対処させない。
+		return await this.canAccess(userId) && await this.canViewIssue(userId, issue);
 	}
 
 	// 旗鯖fork(2026-11-24 利用者の裁定): そのイシューの担当者を足したり外したりできるか。
@@ -629,6 +632,8 @@ export class FeedbackService {
 	private async notifyCommentReaction(actor: MiUser, commentId: string): Promise<void> {
 		const comment = await this.feedbackCommentsRepository.findOneBy({ id: commentId });
 		if (comment == null || comment.userId === actor.id) return;
+		// 旗鯖fork(セキュリティ): 付け外し・差し替えを繰り返しても、同じ人から同じコメントへの通知は1回だけ（いいねの通知と同じ扱い）
+		if (await this.feedbackNotificationsRepository.existsBy({ userId: comment.userId, type: 'commentReaction', actorId: actor.id, commentId })) return;
 		const issue = await this.feedbackIssuesRepository.findOneBy({ id: comment.feedbackId });
 		const title = issue ? `「${issue.title}」の` : '';
 		await this.notify(comment.userId, 'commentReaction', { actorId: actor.id, feedbackId: comment.feedbackId, commentId }, `${title}イシューであなたのコメントに${this.displayName(actor)}がリアクションしました。`);
@@ -644,6 +649,15 @@ export class FeedbackService {
 		return this.canManageIssue(userId, issue);
 	}
 
+	// 旗鯖fork(セキュリティ): その印を付けられるか。「質問」は起票者へ「モデレーターから質問」と届くので、新しく付けるのはイシューを対処できる人だけ。
+	//   「重要」と、印を外すことは、コメントを書いた本人にも許す。
+	@bindThis
+	public async canMarkComment(userId: MiUser['id'] | null, comment: MiFeedbackComment, mark: string | null): Promise<boolean> {
+		if (mark !== 'question' || comment.mark === 'question') return this.canManageComment(userId, comment);
+		const issue = await this.feedbackIssuesRepository.findOneBy({ id: comment.feedbackId });
+		return issue != null && await this.canManageIssue(userId, issue);
+	}
+
 	// 旗鯖fork: コメントのマークを設定する('important'/'question'/null)。
 	// 旗鯖fork(2026-11-24 利用者の裁定): 「質問」の印を新しく付けたら、起票者へ「モデレーターから質問」の通知（ホームの「対応が必要」）。
 	//   印を付けた人とコメントを書いた人が起票者自身なら送らない。付け直しても重ねない
@@ -654,6 +668,8 @@ export class FeedbackService {
 		if (before == null || mark !== 'question' || before.mark === 'question') return;
 		const issue = await this.feedbackIssuesRepository.findOneBy({ id: before.feedbackId });
 		if (issue?.createdById == null || issue.createdById === before.userId || issue.createdById === actorId) return;
+		// 旗鯖fork(セキュリティ): 外して付け直しても、同じコメントの質問の通知は1回だけ
+		if (await this.feedbackNotificationsRepository.existsBy({ userId: issue.createdById, type: 'commentQuestion', commentId })) return;
 		await this.notify(issue.createdById, 'commentQuestion', { actorId: before.userId, feedbackId: issue.id, commentId }, `「${issue.title}」のイシューでモデレーターから質問があります。`);
 	}
 

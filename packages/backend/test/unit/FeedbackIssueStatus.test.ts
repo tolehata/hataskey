@@ -41,7 +41,7 @@ function createUpdateEndpoint(canManage = true) {
 	const endpoint = new UpdateIssueEndpoint(repository as never, {
 		packIssue: vi.fn().mockImplementation(async () => issue),
 	} as never, service);
-	return { endpoint, issue, repository, insertNotifications };
+	return { endpoint, service, issue, repository, insertNotifications };
 }
 
 describe('HataFeed issue statuses', () => {
@@ -63,6 +63,16 @@ describe('HataFeed issue statuses', () => {
 		const { endpoint, repository, insertNotifications } = createUpdateEndpoint(false);
 
 		await expect(endpoint.exec({ issueId: 'issue1', status: 'nextFixConfirmed' }, { id: 'user' } as never, null, null))
+			.rejects.toMatchObject({ code: 'HATAFEED_MANAGE_DENIED' });
+		expect(repository.update).not.toHaveBeenCalled();
+		expect(insertNotifications).not.toHaveBeenCalled();
+	});
+
+	test('権限の足りないカテゴリの変更を断るときは、状態も変えず通知もしない', async () => {
+		const { endpoint, service, repository, insertNotifications } = createUpdateEndpoint(false);
+		vi.spyOn(service, 'canManageIssue').mockResolvedValue(true);
+
+		await expect(endpoint.exec({ issueId: 'issue1', status: 'resolved', category: 'security' }, { id: 'delegate' } as never, null, null))
 			.rejects.toMatchObject({ code: 'HATAFEED_MANAGE_DENIED' });
 		expect(repository.update).not.toHaveBeenCalled();
 		expect(insertNotifications).not.toHaveBeenCalled();

@@ -41,6 +41,8 @@ function makeService(opts: {
 	issues?: Record<string, MiFeedbackIssue | null>;
 	persistedNotificationUserIds?: string[];
 	bellNotificationUserIds?: string[];
+	grantedUserIds?: string[];
+	noAccessUserIds?: string[];
 }): FeedbackService {
 	const staff = new Set(opts.staffIds ?? []);
 	const projects = opts.projects ?? {};
@@ -63,6 +65,7 @@ function makeService(opts: {
 	};
 	const roleService: Stub = {
 		isModerator: async ({ id }: { id: string }) => staff.has(id),
+		getUserPolicies: async (id: string) => ({ canAccessHataFeed: !opts.noAccessUserIds?.includes(id) }),
 	};
 	const idService: Stub = {
 		gen: () => 'notification1',
@@ -80,7 +83,7 @@ function makeService(opts: {
 		null as never, // feedbackAgreesRepository
 		feedbackCommentsRepository as never,
 		null as never, // feedbackCommentReactionsRepository
-		null as never, // feedbackIssueModeratorsRepository
+		{ findOneBy: async ({ userId }: { userId: string }) => opts.grantedUserIds?.includes(userId) ? { id: 'grant' } : null } as never,
 		null as never, // feedbackEmojiRequestsRepository
 		feedbackNotificationsRepository as never,
 		null as never, // driveFilesRepository
@@ -147,6 +150,44 @@ describe('FeedbackService.canViewIssue', () => {
 	test('削除などで所属プロジェクトが見つからない場合は公開しない', async () => {
 		const svc = makeService({ projects: {} });
 		expect(await svc.canViewIssue('someone', makeIssue({ projectId: 'missing' }))).toBe(false);
+	});
+});
+
+describe('FeedbackService.canManageIssue（個別の委任）', () => {
+	const base = { staffIds: ['mod'], grantedUserIds: ['delegate', 'outside'], noAccessUserIds: ['outside'], projects: { proj1: makeProject({ suspended: true }), proj2: makeProject({}) } };
+
+	test('委任された人は、見られるイシューだけを対処できる', async () => {
+		const svc = makeService(base);
+		expect(await svc.canManageIssue('delegate', makeIssue({}))).toBe(true);
+		expect(await svc.canManageIssue('delegate', makeIssue({ projectId: 'proj2' }))).toBe(true);
+		expect(await svc.canManageIssue('someone', makeIssue({}))).toBe(false);
+	});
+
+	test('委任のあとで security になった・プロジェクトが停止したイシューと、HataFeed を使えない人は対処できない', async () => {
+		const svc = makeService(base);
+		expect(await svc.canManageIssue('delegate', makeIssue({ category: 'security' }))).toBe(false);
+		expect(await svc.canManageIssue('delegate', makeIssue({ projectId: 'proj1' }))).toBe(false);
+		expect(await svc.canManageIssue('outside', makeIssue({}))).toBe(false);
+	});
+
+	test('スタッフは今までどおり対処できる', async () => {
+		const svc = makeService(base);
+		expect(await svc.canManageIssue('mod', makeIssue({ category: 'security', projectId: 'proj1' }))).toBe(true);
+	});
+});
+
+describe('FeedbackService.canMarkComment', () => {
+	const svc = makeService({ staffIds: ['mod'], grantedUserIds: ['delegate'], issues: { issue1: makeIssue({}) } });
+	const comment = (mark: string | null = null) => ({ id: 'c1', userId: 'writer', feedbackId: 'issue1', mark }) as never;
+
+	test.each([['writer', false], ['delegate', true], ['mod', true], ['someone', false]])('「質問」を新しく付けられるか：%s は %s', async (userId, expected) => {
+		expect(await svc.canMarkComment(userId, comment(), 'question')).toBe(expected);
+	});
+
+	test('書いた本人は「重要」を付けられ、付いている印を外せる', async () => {
+		expect(await svc.canMarkComment('writer', comment(), 'important')).toBe(true);
+		expect(await svc.canMarkComment('writer', comment('question'), null)).toBe(true);
+		expect(await svc.canMarkComment('someone', comment(), 'important')).toBe(false);
 	});
 });
 
