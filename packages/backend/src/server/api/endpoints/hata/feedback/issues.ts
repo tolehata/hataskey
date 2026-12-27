@@ -46,7 +46,7 @@ export const paramDef = {
 		sort: { type: 'string', enum: ['new', 'old', 'updated', 'agreements', 'comments'] },
 		offset: { type: 'integer', minimum: 0, maximum: 100000, default: 0 },
 		statuses: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 32 } },
-		assignment: { type: 'string', enum: ['unassigned'], nullable: true },
+		assignment: { type: 'string', enum: ['unassigned', null], nullable: true },
 		// 旗鯖fork(2026-11-24 利用者の裁定): 回答あり（質問の印のあとに起票者がコメントしたもの）
 		answered: { type: 'boolean', default: false },
 		limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },

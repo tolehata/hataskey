@@ -51,7 +51,7 @@ export const paramDef = {
 		createdById: { type: 'string', format: 'misskey:id', nullable: true },
 		query: { type: 'string', nullable: true },
 		// 旗鯖fork(2026-11-24): 一覧と同じ「担当未定」の絞り込み（件数とページ数を一覧に合わせる）
-		assignment: { type: 'string', enum: ['unassigned'], nullable: true },
+		assignment: { type: 'string', enum: ['unassigned', null], nullable: true },
 		answered: { type: 'boolean', default: false },
 		includeClosed: { type: 'boolean', default: false },
 	},

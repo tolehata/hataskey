@@ -7,6 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
 import _Ajv from 'ajv';
 import { describe, expect, test } from 'vitest';
+import { applyFeedbackIssueListFilter } from '@/misc/feedback-issue-list-filter.js';
+import { feedbackEmojiReviewSql } from '@/misc/feedback-emoji-review-log.js';
+import EmojiReviews from '@/server/api/endpoints/hata/feedback/emoji-reviews.js';
+import Issues from '@/server/api/endpoints/hata/feedback/issues.js';
+import StatusCounts from '@/server/api/endpoints/hata/feedback/issues/status-counts.js';
 
 const Ajv = _Ajv.default;
 
@@ -64,5 +69,25 @@ describe('hata endpoints: nullable enum params actually accept null', () => {
 		expect(withNull({ v: null })).toBe(true);
 		expect(withNull({ v: 'a' })).toBe(true);
 		expect(withNull({ v: 'b' })).toBe(false);
+	});
+
+	// 入力の検査を通れば、その先の利用権限（ここでは無し）で断られる
+	test('HataFeed の絞り込みは null を受け、指定なしと同じに扱う', async () => {
+		const noAccess = { canAccess: async () => false, isStaff: async () => false } as never;
+		const x = {} as never;
+		const denied = { code: expect.stringContaining('ACCESS_DENIED') };
+		const me = { id: 'alice' } as never;
+		await expect(new EmojiReviews(x, x, x, x, noAccess).exec({ result: null, kind: null }, me, null, null)).rejects.toMatchObject(denied);
+		await expect(new Issues(x, x, x, noAccess).exec({ assignment: null }, me, null, null)).rejects.toMatchObject(denied);
+		await expect(new StatusCounts(x, noAccess).exec({ assignment: null }, me, null, null)).rejects.toMatchObject(denied);
+
+		expect(feedbackEmojiReviewSql({ result: null, kind: null })).toEqual(feedbackEmojiReviewSql({}));
+		const conditions = (filter: object) => {
+			const calls: unknown[][] = [];
+			applyFeedbackIssueListFilter({ andWhere: (...args: unknown[]) => { calls.push(args); } } as never, { projectId: 'project', ...filter }, false);
+			return calls;
+		};
+		expect(conditions({ assignment: null })).toEqual(conditions({}));
+		expect(conditions({ assignment: 'unassigned' })).toHaveLength(conditions({}).length + 1);
 	});
 });

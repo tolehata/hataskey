@@ -32,8 +32,8 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
-		result: { type: 'string', enum: ['approved', 'held', 'rejected'], nullable: true },
-		kind: { type: 'string', enum: ['add', 'updateImage', 'withdraw'], nullable: true },
+		result: { type: 'string', enum: ['approved', 'held', 'rejected', null], nullable: true },
+		kind: { type: 'string', enum: ['add', 'updateImage', 'withdraw', null], nullable: true },
 		reviewerId: { type: 'string', format: 'misskey:id', nullable: true },
 		since: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T', maxLength: 64, nullable: true },
 		query: { type: 'string', maxLength: 128, nullable: true },
