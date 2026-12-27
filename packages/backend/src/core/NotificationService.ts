@@ -739,7 +739,8 @@ export class NotificationService implements OnApplicationShutdown {
 					isRead: false,
 				} as unknown as typeof current;
 			}
-			this.pushNotificationService.pushNotification(notifieeId, 'notification', pushPayload);
+			// 旗鯖fork: 送れなくても、受け手のない例外にしない
+			void Promise.resolve(this.pushNotificationService.pushNotification(notifieeId, 'notification', pushPayload)).catch(() => {});
 		}, () => { /* aborted, ignore it */ });
 
 		return notification;

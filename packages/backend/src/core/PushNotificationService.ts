@@ -109,6 +109,8 @@ export class PushNotificationService implements OnApplicationShutdown {
 	@bindThis
 	public async pushNotification<T extends keyof PushNotificationsTypes>(userId: string, type: T, body: PushNotificationsTypes[T]) {
 		if (!this.meta.enableServiceWorker || this.meta.swPublicKey == null || this.meta.swPrivateKey == null) return;
+		// 旗鯖fork: 連絡先に使えるのは https の URL だけで、http のサーバー（手元の試しなど）では web-push が例外を投げる。送れないので何もしない
+		if (!this.config.url.startsWith('https://')) return;
 
 		// アプリケーションの連絡先と、サーバーサイドの鍵ペアの情報を登録
 		push.setVapidDetails(this.config.url,

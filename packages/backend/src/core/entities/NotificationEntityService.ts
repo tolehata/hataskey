@@ -174,7 +174,7 @@ export class NotificationEntityService implements OnModuleInit {
 			|| !['follow', 'milestone', 'goalDone'].includes(notification.subtype)) {
 			return null;
 		}
-		const user = source.notifierId == null ? undefined : await this.userEntityService.pack(source.notifierId, { id: meId });
+		const user = source.notifierId == null ? undefined : await this.packExistingUser(source.notifierId, meId);
 		if (source.notifierId != null && user == null) return null;
 		return {
 			id: notification.id,
@@ -204,6 +204,20 @@ export class NotificationEntityService implements OnModuleInit {
 			if (error instanceof PrivateChannelNoteVisibilityError || error instanceof EntityNotFoundError) return null;
 			throw error;
 		}
+	}
+
+	/** 旗鯖fork: 消えた相手は null にする。DB の接続の失敗などは「無い」にせず、そのまま投げる */
+	async #nullIfNotFound<T>(packing: Promise<T>): Promise<T | null> {
+		try {
+			return await packing;
+		} catch (error) {
+			if (error instanceof EntityNotFoundError) return null;
+			throw error;
+		}
+	}
+
+	private packExistingUser(userId: MiUser['id'], meId: MiUser['id']): Promise<Packed<'UserLite'> | null> {
+		return this.#nullIfNotFound(this.userEntityService.pack(userId, { id: meId }));
 	}
 
 	/**
@@ -254,7 +268,7 @@ export class NotificationEntityService implements OnModuleInit {
 		const userIfNeed = needsUser ? (
 			hint?.packedUsers != null
 				? hint.packedUsers.get(notification.notifierId as MiUser['id'])
-				: this.userEntityService.pack(notification.notifierId as MiUser['id'], { id: meId })
+				: await this.packExistingUser(notification.notifierId as MiUser['id'], meId)
 		) : undefined;
 		// if the user has been deleted, don't show this notification
 		if (needsUser && !userIfNeed) return null;
@@ -264,7 +278,7 @@ export class NotificationEntityService implements OnModuleInit {
 			const reactions = (await Promise.all(notification.reactions.map(async reaction => {
 				const user = hint?.packedUsers != null
 					? hint.packedUsers.get(reaction.userId)!
-					: await this.userEntityService.pack(reaction.userId, { id: meId });
+					: await this.packExistingUser(reaction.userId, meId);
 				return {
 					user,
 					reaction: reaction.reaction,
@@ -286,7 +300,7 @@ export class NotificationEntityService implements OnModuleInit {
 			// 旗鯖fork: 同じユーザーから複数ノートへのリアクションをまとめて表示
 			const user = hint?.packedUsers != null
 				? hint.packedUsers.get(notification.notifierId)
-				: await this.userEntityService.pack(notification.notifierId, { id: meId });
+				: await this.packExistingUser(notification.notifierId, meId);
 			if (!user) return null;
 
 			const reactions = (await Promise.all(notification.reactions.map(async reaction => {
@@ -318,7 +332,7 @@ export class NotificationEntityService implements OnModuleInit {
 					return packedUser;
 				}
 
-				return this.userEntityService.pack(userId, { id: meId });
+				return this.packExistingUser(userId, meId);
 			}))).filter(x => x != null);
 			// if all users have been deleted, don't show this notification
 			if (users.length === 0) {
@@ -344,7 +358,7 @@ export class NotificationEntityService implements OnModuleInit {
 					return packedUser;
 				}
 
-				return this.userEntityService.pack(notifier, { id: meId });
+				return this.packExistingUser(notifier, meId);
 			}))).filter(x => x != null);
 			// if all users have been deleted, don't show this notification
 			if (users.length === 0) {
@@ -362,7 +376,7 @@ export class NotificationEntityService implements OnModuleInit {
 		//#endregion
 
 		const needsRole = notification.type === 'roleAssigned';
-		const role = needsRole ? await this.roleEntityService.pack(notification.roleId) : undefined;
+		const role = needsRole ? await this.#nullIfNotFound(this.roleEntityService.pack(notification.roleId)) : undefined;
 		// if the role has been deleted, don't show this notification
 		if (needsRole && !role) {
 			return null;

@@ -74,7 +74,7 @@ describe('Push の送信', () => {
 		}
 	});
 
-	async function setup(rows: Row[], respond: http.RequestListener) {
+	async function setup(rows: Row[], respond: http.RequestListener, url = 'https://example.invalid') {
 		const server = http.createServer(respond);
 		servers.push(server);
 		await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -93,7 +93,7 @@ describe('Push の送信', () => {
 		const repo = repository(rows.map(r => ({ ...r, publickey: vapid.publicKey })));
 		const redis = { get: async () => null, set: async () => 'OK' };
 		const agent = { name: 'checked agent' };
-		const service = new PushNotificationService({ url: 'https://example.invalid' } as never,
+		const service = new PushNotificationService({ url } as never,
 			{ enableServiceWorker: true, swPublicKey: vapid.publicKey, swPrivateKey: vapid.privateKey } as never,
 			redis as never, repo as never, { getAgentForHttps: () => agent } as never);
 		services.push(service);
@@ -120,6 +120,13 @@ describe('Push の送信', () => {
 		expect(f.agents.every(a => a === f.agent)).toBe(true);
 		expect(received[0]).toMatchObject({ method: 'POST', encoding: 'aes128gcm', auth: expect.stringMatching(/^vapid /) });
 		expect(received[0].size).toBeGreaterThan(0);
+	});
+
+	test('サーバーの URL が http なら、例外にせず、購読も読まずに終える', async () => {
+		const f = await setup([row(1)], (_req, res) => { res.writeHead(201).end(); }, 'http://localhost:3000');
+		await expect(f.service.pushNotification('owner', 'notification', notification)).resolves.toBeUndefined();
+		expect(f.repo.find).not.toHaveBeenCalled();
+		expect(f.requests).toHaveLength(0);
 	});
 
 	test('応答の本文が続くときは、途中で切る', async () => {

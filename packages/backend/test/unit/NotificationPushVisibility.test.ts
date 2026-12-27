@@ -77,6 +77,24 @@ describe('Hatady standard notification delayed push', () => {
 });
 
 describe('Follow notification delayed push', () => {
+	test('a failed push does not become an unhandled rejection', async () => {
+		const f = fixture('follow');
+		// vi.fn は返した Promise の結果を自分で受けてしまうので、ただの関数にする
+		let pushed = 0;
+		f.pushNotificationService.pushNotification = (async () => { pushed++; throw new Error('push failed'); }) as never;
+		const unhandled = vi.fn();
+		process.on('unhandledRejection', unhandled);
+		try {
+			await f.service.createNotificationAsync('owner', 'follow', {}, 'sender');
+			await delayed.run?.();
+			await new Promise(resolve => setImmediate(resolve));
+			expect(pushed).toBe(1);
+			expect(unhandled).not.toHaveBeenCalled();
+		} finally {
+			process.off('unhandledRejection', unhandled);
+		}
+	});
+
 	test.each(['follow', 'receiveFollowRequest'] as const)('%s keeps stream and push delivery without a separate notifier lookup', async type => {
 		const f = fixture(type);
 		await f.service.createNotificationAsync('owner', type, {}, 'sender');

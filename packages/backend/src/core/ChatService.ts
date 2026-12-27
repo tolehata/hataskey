@@ -249,7 +249,8 @@ export class ChatService {
 
 				const packedMessageForTo = await this.chatEntityService.packMessageDetailed(inserted, toUser);
 				this.globalEventService.publishMainStream(toUser.id, 'newChatMessage', packedMessageForTo);
-				this.pushNotificationService.pushNotification(toUser.id, 'newChatMessage', packedMessageForTo);
+				// 旗鯖fork: 送れなくても、受け手のない例外にしない
+				void Promise.resolve(this.pushNotificationService.pushNotification(toUser.id, 'newChatMessage', packedMessageForTo)).catch(() => {});
 			}, 3000);
 		}
 
@@ -343,7 +344,8 @@ export class ChatService {
 				if (marker == null) continue;
 
 				this.globalEventService.publishMainStream(membershipsOtherThanMe[i].userId, 'newChatMessage', packedMessageForTo);
-				this.pushNotificationService.pushNotification(membershipsOtherThanMe[i].userId, 'newChatMessage', packedMessageForTo);
+				// 旗鯖fork: 送れなくても、受け手のない例外にしない
+				void Promise.resolve(this.pushNotificationService.pushNotification(membershipsOtherThanMe[i].userId, 'newChatMessage', packedMessageForTo)).catch(() => {});
 			}
 		}, 3000);
 
