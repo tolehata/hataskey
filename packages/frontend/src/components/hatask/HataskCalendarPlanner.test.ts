@@ -714,6 +714,58 @@ describe('HataskCalendarPlanner', () => {
 		expect(selectedCell?.textContent).toContain('ほか1件');
 	});
 
+	test('lookの右の列がある月表示は、マスに入る数だけ出し、残りを「ほか n 件」に入れる', async () => {
+		let cellHeight = 78;
+		const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'gridcell' ? cellHeight : 0; });
+		const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('data-calendar-day-button') ? 28 : this.hasAttribute('data-calendar-event') ? 23 : 0; });
+		try {
+			const resize = mockCalendarWidth(1400);
+			// hiddenEventCount は、画面（pages/hatask.vue）が渡すのと同じ「3 件を超えた分」
+			const dense = days.map(day => day.isSelected ? {
+				...day, hiddenEventCount: 1,
+				events: Array.from({ length: 4 }, (_, index) => ({ ...days[2].events[0], id: `dense-event-${index + 1}`, title: `予定${index + 1}` })),
+			} : day);
+			const { container, handlers } = mountCalendar({ days: dense, theme: 'look', embedded: true });
+			const cell = () => requireElement(container.querySelector('[role="gridcell"][aria-selected="true"]'), 'selected cell');
+			const shown = () => cell().querySelectorAll('[data-calendar-event]').length;
+			await nextTick(); await nextTick();
+			expect(shown()).toBe(2);
+			const more = requireElement(cell().querySelector<HTMLButtonElement>('button[aria-label="ほか2件"]'), 'more button');
+			expect(more.title).toBe('ほか2件');
+			more.click();
+			expect(handlers.showMore).toHaveBeenCalledWith(dense[2]);
+			// 画面が低くなっても 1 件は出し、高くなれば今までどおり 3 件まで
+			cellHeight = 62; resize(1400); await nextTick();
+			expect(shown()).toBe(1);
+			expect(cell().querySelector('button[aria-label="ほか3件"]')).not.toBeNull();
+			cellHeight = 200; resize(1400); await nextTick();
+			expect(shown()).toBe(3);
+			expect(cell().querySelector('button[aria-label="ほか1件"]')).not.toBeNull();
+			// 隠れている間（高さ 0）は数を変えない
+			cellHeight = 0; resize(1400); await nextTick();
+			expect(shown()).toBe(3);
+			// 右の列が無い並びはマスが伸びるので、高さで絞らない
+			cellHeight = 62; resize(800); await nextTick();
+			expect(shown()).toBe(3);
+			expect(cell().textContent).toContain('ほか1件');
+		} finally {
+			clientHeight.mockRestore();
+			offsetHeight.mockRestore();
+		}
+	});
+
+	test('「ほか n 件」は、字が入らない狭いマスでは数だけを出し、読み上げは元の文のまま', async () => {
+		const dense = days.map(day => day.isSelected ? { ...day, events: Array.from({ length: 5 }, (_, index) => ({ ...days[2].events[0], id: `narrow-${index + 1}` })) } : day);
+		mockCalendarWidth(390);
+		const { container } = mountCalendar({ days: dense });
+		await nextTick();
+		const more = requireElement(container.querySelector<HTMLButtonElement>('[role="gridcell"][aria-selected="true"] button[aria-label="ほか2件"]'), 'more button');
+		expect(more.querySelector('[aria-hidden="true"]')?.textContent).toBe('+2');
+		const source = readFileSync(resolve(process.cwd(), 'src/components/hatask/HataskCalendarPlanner.vue'), 'utf8');
+		expect(source).toMatch(/^\.moreCount \{\s*display: none;/m);
+		expect(source).toMatch(/\.moreLabel \{ display: none; \}\s*\.moreCount \{ display: inline; \}\s*\.agendaDay/);
+	});
+
 	test('二ペインは名前付きコンテナと縮められる列を使い、小窓と縮小モーションを保持する', () => {
 		// Source contract only; Happy DOM does not verify rendered container layout.
 		const filename = resolve(process.cwd(), 'src/components/hatask/HataskCalendarPlanner.vue');

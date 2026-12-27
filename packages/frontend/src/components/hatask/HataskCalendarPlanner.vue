@@ -110,7 +110,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						{{ weekday.label }}
 					</div>
 				</div>
-				<div :class="$style.monthGrid" role="rowgroup">
+				<div :ref="el => { monthGridEl = el as HTMLElement | null; }" :class="$style.monthGrid" role="rowgroup">
 					<div
 						v-for="(week, weekIndex) in calendarWeeks"
 						:key="week[0]?.key ?? weekIndex"
@@ -178,9 +178,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 									v-if="remainingEventCount(day) > 0"
 									type="button"
 									:class="$style.moreButton"
+									:aria-label="labels.showMore(remainingEventCount(day))"
+									:title="labels.showMore(remainingEventCount(day))"
 									@click="emit('show-more', day)"
 								>
-									{{ labels.showMore(remainingEventCount(day)) }}
+									<span :class="$style.moreLabel">{{ labels.showMore(remainingEventCount(day)) }}</span>
+									<span :class="$style.moreCount" aria-hidden="true">+{{ remainingEventCount(day) }}</span>
 								</button>
 							</div>
 						</div>
@@ -398,7 +401,8 @@ const host = inject(HATA_GOES_HOST, null);
 const mobileCalendar = computed(() => compactLayout.value || host?.wide?.value === false);
 const availableWidth = ref(0);
 // 旗鯖fork(2026-11-20): 新しいデザイン（look）では、広くても1日に3件まで出す（右の列があるので1件に絞らない）
-const monthEventLimit = computed(() => props.theme === 'look' ? props.maxEventsPerDay : availableWidth.value >= 900 ? Math.min(props.maxEventsPerDay, 1) : props.maxEventsPerDay);
+// 旗鯖fork: 右の列がある並びは、週の行の高さが画面の高さで決まるので、マスに入る数だけ出す（fitsMonthEvents）
+const monthEventLimit = computed(() => props.theme === 'look' ? fitsMonthEvents.value ? Math.min(props.maxEventsPerDay, fittingEventCount.value ?? props.maxEventsPerDay) : props.maxEventsPerDay : availableWidth.value >= 900 ? Math.min(props.maxEventsPerDay, 1) : props.maxEventsPerDay);
 const filterSummary = computed(() => {
 	const hidden = props.filters.filter(filter => filter.id !== 'declined' && !filter.active).length;
 	return hidden > 0 ? `${hidden}` : '';
@@ -445,6 +449,38 @@ function sourceIcon(source: 'private' | 'public' | 'shared'): string {
 
 const wideLayout = computed(() => !mobileCalendar.value && ((props.view === 'month' && availableWidth.value >= 960)
 	|| (props.view === 'week' && availableWidth.value >= 1120)));
+/** 月のマスの高さが決まっていて、はみ出した予定が切れる並び（look の、右の列があるとき。CSS の data-layout='split' の月の規則と同じ条件） */
+const fitsMonthEvents = computed(() => props.embedded && props.theme === 'look' && props.view === 'month' && wideLayout.value);
+const monthGridEl = ref<HTMLElement | null>(null);
+const fittingEventCount = ref<number | null>(null);
+let monthGridObserver: ResizeObserver | null = null;
+
+/** 日付の下に入る予定の数を測る。「ほか n 件」は日付の行に置くので、数に入れない */
+function measureMonthEvents(): void {
+	if (!fitsMonthEvents.value) return;
+	// いちばん下の週は下の線の分だけ低いので、そこで測れば、どの週でも切れない
+	const cell = [...monthGridEl.value?.querySelectorAll<HTMLElement>('[role="gridcell"]') ?? []].at(-1);
+	const dateButton = cell?.querySelector<HTMLElement>('[data-calendar-day-button]');
+	const eventButton = monthGridEl.value?.querySelector<HTMLElement>('[data-calendar-event]');
+	// 隠れている間（高さが 0）は、前に測った数のままにする
+	if (!cell?.clientHeight || !dateButton || !eventButton?.offsetHeight || !eventButton.parentElement) return;
+	const cellStyle = window.getComputedStyle(cell);
+	const gap = Number.parseFloat(window.getComputedStyle(eventButton.parentElement).rowGap) || 0;
+	const room = cell.clientHeight - (Number.parseFloat(cellStyle.paddingTop) || 0) - (Number.parseFloat(cellStyle.paddingBottom) || 0) - dateButton.offsetHeight;
+	fittingEventCount.value = Math.max(1, Math.floor((room + gap) / (eventButton.offsetHeight + gap)));
+}
+
+// 画面の高さが変わったとき
+watch(monthGridEl, grid => {
+	monthGridObserver?.disconnect();
+	monthGridObserver = null;
+	if (grid == null || typeof ResizeObserver === 'undefined') return;
+	monthGridObserver = new ResizeObserver(measureMonthEvents);
+	monthGridObserver.observe(grid);
+}, { flush: 'post' });
+// 予定があとから届いたとき（予定が 1 件も無い間は測れない）
+watch([fitsMonthEvents, () => props.days], measureMonthEvents, { flush: 'post' });
+onBeforeUnmount(() => monthGridObserver?.disconnect());
 const workspacePanels = computed(() => {
 	const calendar = props.view === 'week' || props.view === 'day' ? 'timeline' : props.view;
 	if (!wideLayout.value && (props.view !== 'month' || !selectedDay.value)) return [calendar];
@@ -743,6 +779,8 @@ function eventStyle(event: HataskCalendarEvent): Record<string, string> {
 }
 
 function remainingEventCount(day: HataskCalendarDay): number {
+	// 旗鯖fork: hiddenEventCount は 3 件まで出すときの残りなので、マスに入る数だけ出すときは、出した数から数え直す
+	if (fitsMonthEvents.value) return Math.max(day.hiddenEventCount ?? 0, day.events.length - monthEventLimit.value);
 	return day.hiddenEventCount ?? Math.max(0, day.events.length - monthEventLimit.value);
 }
 
@@ -1122,6 +1160,12 @@ const CalendarEventRow = defineComponent({
 	padding: 2px 5px;
 	color: var(--fg-2);
 	font-weight: 700;
+}
+
+/* 旗鯖fork: マスの幅が狭く「ほか n 件」の字が入らない並びでだけ、代わりに出す */
+.moreCount {
+	display: none;
+	font-variant-numeric: tabular-nums;
 }
 
 .timeline {
@@ -1510,6 +1554,9 @@ button:active:not(:disabled) {
 		text-align: center;
 	}
 
+	.moreLabel { display: none; }
+	.moreCount { display: inline; }
+
 	.agendaDay {
 		grid-template-columns: 1fr;
 		gap: 8px;
@@ -1708,7 +1755,20 @@ button:active:not(:disabled) {
 .root[data-hatask-theme='look'][data-embedded='true'][data-layout='split'] {
 	.monthGrid { height: max(432px, calc(100dvh - 372px)); grid-auto-rows: minmax(0, 1fr); }
 	.monthWeek { min-height: 0; }
-	.monthDay { min-height: 0; overflow: hidden; }
+	.monthDay { position: relative; min-height: 0; overflow: hidden; }
+	/* 旗鯖fork: 低い画面では週の行が 72px ほどになる。日付を小さくし、「ほか n 件」を日付の右に置いて、予定の札の場所を空ける。
+	   札の高さは、入る数を測れるようにそろえる（measureMonthEvents） */
+	.dayButton { width: 28px; height: 28px; padding: 0; }
+	.monthEvent { box-sizing: border-box; height: max(22px, 1.4375rem); min-height: 0; overflow: hidden; }
+	.moreButton { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; width: auto; max-width: calc(100% - 40px); height: 28px; min-height: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* マスの幅が狭く「ほか n 件」の字が日付の右に入らないときは、数だけにする */
+@container hatask-calendar (max-width: 1340px) {
+	.root[data-hatask-theme='look'][data-embedded='true'][data-layout='split'] {
+		.moreLabel { display: none; }
+		.moreCount { display: inline; }
+	}
 }
 
 /* モバイルでは絞り込みを見出しの下に開く。 */
