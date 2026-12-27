@@ -11623,6 +11623,32 @@ export interface Locale extends ILocale {
          */
         "userBlacklist": string;
     };
+    "_antennaLimits": {
+        /**
+         * 最大{max}人まで指定できます
+         */
+        "users": ParameterizedString<"max">;
+        /**
+         * 最大{lines}行、1行につき{words}語、1語につき{length}文字まで指定できます
+         */
+        "keywords": ParameterizedString<"lines" | "words" | "length">;
+        /**
+         * 上限を超えているため保存できません
+         */
+        "exceeded": string;
+        /**
+         * {field}：{count}行（最大{max}行）
+         */
+        "tooManyLines": ParameterizedString<"field" | "count" | "max">;
+        /**
+         * {field}：{line}行目が{count}語（最大{max}語）
+         */
+        "tooManyWords": ParameterizedString<"field" | "line" | "count" | "max">;
+        /**
+         * {field}：{line}行目に{count}文字の語（最大{max}文字）
+         */
+        "tooLong": ParameterizedString<"field" | "line" | "count" | "max">;
+    };
     "_weekday": {
         /**
          * 日曜日

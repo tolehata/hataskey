@@ -12,7 +12,7 @@ vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	antennaExcludeOwnNotes: 'Exclude my notes', withReplies: 'Replies', localOnly: 'Local',
 	caseSensitive: 'Case sensitive', withFileAntenna: 'Files', excludeNotesInSensitiveChannel: 'Sensitive',
 	_antennaSources: { all: 'All', users: 'Users', userList: 'List', userBlacklist: 'Blacklist' },
-} } }));
+}, tsx: { _antennaLimits: { users: () => '', keywords: () => '' } } } }));
 vi.mock('@/components/MkInput.vue', () => ({ default: { template: '<div><slot name="label"/></div>' } }));
 vi.mock('@/components/MkTextarea.vue', () => ({ default: { template: '<div><slot name="label"/></div>' } }));
 vi.mock('@/components/MkSelect.vue', () => ({ default: { template: '<div><slot name="label"/></div>' } }));

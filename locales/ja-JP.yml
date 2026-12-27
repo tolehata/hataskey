@@ -3063,6 +3063,14 @@ _antennaSources:
   userList: "指定したリストのユーザーのノート"
   userBlacklist: "指定した一人または複数のユーザーを除いた全てのノート"
 
+_antennaLimits:
+  users: "最大{max}人まで指定できます"
+  keywords: "最大{lines}行、1行につき{words}語、1語につき{length}文字まで指定できます"
+  exceeded: "上限を超えているため保存できません"
+  tooManyLines: "{field}：{count}行（最大{max}行）"
+  tooManyWords: "{field}：{line}行目が{count}語（最大{max}語）"
+  tooLong: "{field}：{line}行目に{count}文字の語（最大{max}文字）"
+
 _weekday:
   sunday: "日曜日"
   monday: "月曜日"

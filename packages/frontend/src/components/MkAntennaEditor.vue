@@ -18,18 +18,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkSelect>
 			<MkTextarea v-else-if="src === 'users' || src === 'users_blacklist'" v-model="users">
 				<template #label>{{ i18n.ts.users }}</template>
-				<template #caption>{{ i18n.ts.antennaUsersDescription }} <button class="_textButton" @click="addUser">{{ i18n.ts.addUser }}</button></template>
+				<template #caption>{{ i18n.ts.antennaUsersDescription }} <button class="_textButton" @click="addUser">{{ i18n.ts.addUser }}</button><div>{{ usersLimitText }}</div></template>
 			</MkTextarea>
 			<MkSwitch v-model="excludeBots">{{ i18n.ts.antennaExcludeBots }}</MkSwitch>
 			<MkSwitch v-model="excludeOwnNotes">{{ i18n.ts.antennaExcludeOwnNotes }}</MkSwitch>
 			<MkSwitch v-model="withReplies">{{ i18n.ts.withReplies }}</MkSwitch>
 			<MkTextarea v-model="keywords">
 				<template #label>{{ i18n.ts.antennaKeywords }}</template>
-				<template #caption>{{ i18n.ts.antennaKeywordsDescription }}</template>
+				<template #caption><div>{{ i18n.ts.antennaKeywordsDescription }}</div><div>{{ keywordsLimitText }}</div></template>
 			</MkTextarea>
 			<MkTextarea v-model="excludeKeywords">
 				<template #label>{{ i18n.ts.antennaExcludeKeywords }}</template>
-				<template #caption>{{ i18n.ts.antennaKeywordsDescription }}</template>
+				<template #caption><div>{{ i18n.ts.antennaKeywordsDescription }}</div><div>{{ keywordsLimitText }}</div></template>
 			</MkTextarea>
 			<MkSwitch v-model="localOnly">{{ i18n.ts.localOnly }}</MkSwitch>
 			<MkSwitch v-model="caseSensitive">{{ i18n.ts.caseSensitive }}</MkSwitch>
@@ -60,6 +60,9 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { deepMerge } from '@/utility/merge.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import number from '@/filters/number.js';
+import { ANTENNA_LIMITS, findAntennaKeywordsExcess, findAntennaUsersExcess, parseAntennaKeywords, parseAntennaUsers } from '@/utility/antenna-limits.js';
+import type { AntennaExcess } from '@/utility/antenna-limits.js';
 
 type PartialAllowedAntenna = Omit<Misskey.entities.Antenna, 'id' | 'createdAt' | 'updatedAt'> & {
 	id?: string;
@@ -128,6 +131,8 @@ const name = ref<string>(initialAntenna.name);
 const users = ref<string>(initialAntenna.users.join('\n'));
 const keywords = ref<string>(initialAntenna.keywords.map(x => x.join(' ')).join('\n'));
 const excludeKeywords = ref<string>(initialAntenna.excludeKeywords.map(x => x.join(' ')).join('\n'));
+// 旗鯖fork: 上限を設ける前に保存したアンテナを見分けるため、開いたときの字を控える
+const initialText = { users: users.value, keywords: keywords.value, excludeKeywords: excludeKeywords.value };
 const caseSensitive = ref<boolean>(initialAntenna.caseSensitive);
 const localOnly = ref<boolean>(initialAntenna.localOnly);
 const excludeBots = ref<boolean>(initialAntenna.excludeBots);
@@ -147,7 +152,45 @@ const headerActions = computed(() => []);
 
 const headerTabs = computed(() => []);
 
+// 旗鯖fork: サーバーが受け付ける上限を、欄の説明と保存の前の確認で示す
+const usersLimitText = i18n.tsx._antennaLimits.users({ max: number(ANTENNA_LIMITS.users) });
+const keywordsLimitText = i18n.tsx._antennaLimits.keywords({
+	lines: number(ANTENNA_LIMITS.keywordGroups),
+	words: number(ANTENNA_LIMITS.keywordsPerGroup),
+	length: number(ANTENNA_LIMITS.keywordLength),
+});
+
+function describeExcess(field: string, excess: AntennaExcess): string {
+	const count = number(excess.count);
+	const max = number(excess.max);
+	switch (excess.kind) {
+		case 'lines': return i18n.tsx._antennaLimits.tooManyLines({ field, count, max });
+		case 'words': return i18n.tsx._antennaLimits.tooManyWords({ field, line: number(excess.line), count, max });
+		case 'length': return i18n.tsx._antennaLimits.tooLong({ field, line: number(excess.line), count, max });
+	}
+}
+
 async function saveAntenna() {
+	const excesses = {
+		users: findAntennaUsersExcess(users.value),
+		keywords: findAntennaKeywordsExcess(keywords.value),
+		excludeKeywords: findAntennaKeywordsExcess(excludeKeywords.value),
+	};
+	// 上限を設ける前に保存した欄は今も働いている。変えていなければ送らず、ほかの設定だけを保存できるようにする
+	const kept = (field: keyof typeof excesses, text: string) => initialAntenna.id != null && excesses[field].length > 0 && text === initialText[field];
+	const keepUsers = kept('users', users.value);
+	const keepKeywords = kept('keywords', keywords.value);
+	const keepExcludeKeywords = kept('excludeKeywords', excludeKeywords.value);
+	const problems = [
+		...(keepUsers ? [] : excesses.users.map(x => describeExcess(i18n.ts.users, x))),
+		...(keepKeywords ? [] : excesses.keywords.map(x => describeExcess(i18n.ts.antennaKeywords, x))),
+		...(keepExcludeKeywords ? [] : excesses.excludeKeywords.map(x => describeExcess(i18n.ts.antennaExcludeKeywords, x))),
+	];
+	if (problems.length > 0) {
+		await os.alert({ type: 'warning', title: i18n.ts._antennaLimits.exceeded, text: problems.join('\n') });
+		return;
+	}
+
 	const antennaData = {
 		name: name.value,
 		src: src.value,
@@ -159,16 +202,23 @@ async function saveAntenna() {
 		excludeNotesInSensitiveChannel: excludeNotesInSensitiveChannel.value,
 		caseSensitive: caseSensitive.value,
 		localOnly: localOnly.value,
-		users: users.value.trim().split('\n').map(x => x.trim()),
-		keywords: keywords.value.trim().split('\n').map(x => x.trim().split(' ')),
-		excludeKeywords: excludeKeywords.value.trim().split('\n').map(x => x.trim().split(' ')),
+		users: parseAntennaUsers(users.value),
+		keywords: parseAntennaKeywords(keywords.value),
+		excludeKeywords: parseAntennaKeywords(excludeKeywords.value),
 	};
 
 	if (initialAntenna.id == null) {
 		const res = await os.apiWithDialog('antennas/create', antennaData);
 		emit('created', res);
 	} else {
-		const res = await os.apiWithDialog('antennas/update', { ...antennaData, antennaId: initialAntenna.id });
+		const res = await os.apiWithDialog('antennas/update', {
+			...antennaData,
+			// 旗鯖fork: 送らなかった項目は、サーバーが元のまま残す
+			users: keepUsers ? undefined : antennaData.users,
+			keywords: keepKeywords ? undefined : antennaData.keywords,
+			excludeKeywords: keepExcludeKeywords ? undefined : antennaData.excludeKeywords,
+			antennaId: initialAntenna.id,
+		});
 		emit('updated', res);
 	}
 }

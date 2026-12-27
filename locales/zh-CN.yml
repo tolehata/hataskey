@@ -2709,6 +2709,13 @@ _antennaSources:
   users: "来自指定用户的帖子"
   userList: "来自指定列表中的帖子"
   userBlacklist: "过滤指定用户后的所有帖子"
+_antennaLimits:
+  users: "最多可指定 {max} 个用户"
+  keywords: "最多 {lines} 行，每行最多 {words} 个词，每个词最多 {length} 个字符"
+  exceeded: "超出上限，无法保存"
+  tooManyLines: "{field}：{count} 行（最多 {max} 行）"
+  tooManyWords: "{field}：第 {line} 行有 {count} 个词（最多 {max} 个）"
+  tooLong: "{field}：第 {line} 行有一个 {count} 个字符的词（最多 {max} 个字符）"
 _weekday:
   sunday: "星期日"
   monday: "星期一"

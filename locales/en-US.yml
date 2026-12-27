@@ -2981,6 +2981,13 @@ _antennaSources:
   users: "Notes from specific users"
   userList: "Notes from a specified list of users"
   userBlacklist: "All notes except for those of one or more specified users"
+_antennaLimits:
+  users: "Up to {max} users"
+  keywords: "Up to {lines} lines, {words} words per line, and {length} characters per word"
+  exceeded: "Cannot save because a limit is exceeded"
+  tooManyLines: "{field}: {count} lines (maximum {max})"
+  tooManyWords: "{field}: line {line} has {count} words (maximum {max})"
+  tooLong: "{field}: line {line} has a word with {count} characters (maximum {max})"
 _weekday:
   sunday: "Sunday"
   monday: "Monday"
