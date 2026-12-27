@@ -113,18 +113,19 @@ describe('preview child HTTP requests share the operation budget', () => {
 		expect(results[1]).toEqual({ status: 'fulfilled', value: 'x'.repeat(100) });
 	});
 
-	test.each([false, true])('production preview entrypoint preserves normal retrieval (summary proxy: %s)', async (proxy) => {
+	// 要約のプロキシを使わないときの入口は UrlPreviewWorker.test.ts で、実際のスレッドを使って試す
+	test('production preview entrypoint preserves normal retrieval through a summary proxy', async () => {
 		const summary = { url: 'http://example.test/page', title: 'Ordinary preview', player: { url: null }, icon: null, thumbnail: null };
 		const wire = transport((path, socket) => {
 			if (path.startsWith('/summary?')) {
 				socket.push('HTTP/1.1 302 Found\r\nLocation: http://127.0.0.2/final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
 				socket.push(null);
-			} else respond(socket, path === '/final' ? JSON.stringify(summary) : path === '/page' ? html : path === '/embed' ? oembed : '');
+			} else respond(socket, path === '/final' ? JSON.stringify(summary) : '');
 		});
 		const getAgentByUrl = vi.fn((_target: URL, _bypass: boolean, _allowPrivate: boolean) => wire.agent);
 		const service = new UrlPreviewService(
 			{ url: 'https://local.test', mediaProxy: 'https://local.test/proxy', userAgent: 'Preview test' } as never,
-			{ urlPreviewEnabled: true, urlPreviewTimeout: 500, urlPreviewMaximumContentLength: 4096, urlPreviewSummaryProxyUrl: proxy ? 'http://127.0.0.1/summary' : null } as never,
+			{ urlPreviewEnabled: true, urlPreviewTimeout: 500, urlPreviewMaximumContentLength: 4096, urlPreviewSummaryProxyUrl: 'http://127.0.0.1/summary' } as never,
 			{ httpAgent: wire.agent, httpsAgent: wire.agent, getAgentByUrl } as never,
 			{ isKeyWordIncluded: () => false } as never,
 			{ getLogger: () => ({ info: vi.fn(), succ: vi.fn(), warn: vi.fn() }) } as never,
@@ -132,9 +133,7 @@ describe('preview child HTTP requests share the operation budget', () => {
 		);
 		try {
 			await expect(service.handle({ query: { url: 'http://example.test/page' }, ip: '203.0.113.1' } as never, { header: vi.fn(), code: vi.fn() } as never)).resolves.toMatchObject({ title: 'Ordinary preview' });
-			if (proxy) {
-				expect(getAgentByUrl.mock.calls.map(call => [call[0].hostname, call[2]])).toEqual([['127.0.0.1', true], ['127.0.0.2', true]]);
-			}
+			expect(getAgentByUrl.mock.calls.map(call => [call[0].hostname, call[2]])).toEqual([['127.0.0.1', true], ['127.0.0.2', true]]);
 		} finally { service.dispose(); }
 	});
 });

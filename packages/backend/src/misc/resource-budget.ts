@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
 import { createHash, randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
+import { getIpHash } from '@/misc/get-ip-hash.js';
 import { StatusError } from '@/misc/status-error.js';
 import type * as Redis from 'ioredis';
 
@@ -13,10 +15,17 @@ local expired = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', now)
 for _, id in ipairs(expired) do redis.call('HDEL', KEYS[2], id) end
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
 redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', now)
+local active = redis.call('ZCARD', KEYS[1])
+local actorLimit = tonumber(ARGV[4])
+if ARGV[8] == '1' then actorLimit = math.min(actorLimit, tonumber(ARGV[3]) - active) end
+if KEYS[5] then
+  redis.call('ZREMRANGEBYSCORE', KEYS[5], '-inf', now)
+  if redis.call('ZCARD', KEYS[5]) >= tonumber(ARGV[9]) then return 0 end
+end
 local used = 0
 for _, bytes in ipairs(redis.call('HVALS', KEYS[2])) do used = used + tonumber(bytes) end
-if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[3]) or
-   redis.call('ZCARD', KEYS[3]) >= tonumber(ARGV[4]) or
+if active >= tonumber(ARGV[3]) or
+   redis.call('ZCARD', KEYS[3]) >= actorLimit or
    used + tonumber(ARGV[5]) > tonumber(ARGV[6]) then return 0 end
 local requests = redis.call('INCR', KEYS[4])
 if requests == 1 then redis.call('PEXPIRE', KEYS[4], 60000) end
@@ -25,6 +34,10 @@ redis.call('ZADD', KEYS[1], now + tonumber(ARGV[2]), ARGV[1])
 redis.call('HSET', KEYS[2], ARGV[1], ARGV[5])
 redis.call('ZADD', KEYS[3], now + tonumber(ARGV[2]), ARGV[1])
 for i = 1, 3 do redis.call('PEXPIRE', KEYS[i], tonumber(ARGV[2]) * 2) end
+if KEYS[5] then
+  redis.call('ZADD', KEYS[5], now + tonumber(ARGV[2]), ARGV[1])
+  redis.call('PEXPIRE', KEYS[5], tonumber(ARGV[2]) * 2)
+end
 return 1`;
 
 const renewResourceScript = `
@@ -34,12 +47,17 @@ local expires = t[1] * 1000 + math.floor(t[2] / 1000) + tonumber(ARGV[2])
 redis.call('ZADD', KEYS[1], expires, ARGV[1])
 redis.call('ZADD', KEYS[3], expires, ARGV[1])
 for i = 1, 3 do redis.call('PEXPIRE', KEYS[i], tonumber(ARGV[2]) * 2) end
+if KEYS[4] then
+  redis.call('ZADD', KEYS[4], expires, ARGV[1])
+  redis.call('PEXPIRE', KEYS[4], tonumber(ARGV[2]) * 2)
+end
 return 1`;
 
 const releaseResourceScript = `
 redis.call('ZREM', KEYS[1], ARGV[1])
 redis.call('HDEL', KEYS[2], ARGV[1])
 redis.call('ZREM', KEYS[3], ARGV[1])
+if KEYS[4] then redis.call('ZREM', KEYS[4], ARGV[1]) end
 return 1`;
 
 export type ResourceLease = { signal: AbortSignal; release: () => Promise<void> };
@@ -53,9 +71,15 @@ export async function acquireResourceLease(redis: Redis.Redis | undefined, optio
 	bytes: number;
 	maxBytes: number;
 	requestsPerMinute: number;
+	/** 旗鯖fork: 混んできたら 1 人の上限を空きの数まで下げ、少人数で全体を埋められないようにする */
+	fairShare?: boolean;
+	/** 旗鯖fork: 取得先（resourceDestination の値）。destinationConcurrency と一緒に渡すと、取得先ごとの同時数も数える */
+	destination?: string;
+	destinationConcurrency?: number;
 }): Promise<ResourceLease> {
 	if (!redis) throw new StatusError('Resource admission unavailable', 503);
-	if (![options.concurrency, options.actorConcurrency, options.requestsPerMinute].every(value => Number.isSafeInteger(value) && value > 0)
+	const destinationLimit = options.destination === undefined ? undefined : options.destinationConcurrency;
+	if (![options.concurrency, options.actorConcurrency, options.requestsPerMinute, destinationLimit ?? 1].every(value => Number.isSafeInteger(value) && value > 0)
 		|| ![options.bytes, options.maxBytes].every(value => Number.isSafeInteger(value) && value >= 0)) {
 		throw new StatusError('Invalid resource budget', 503);
 	}
@@ -66,6 +90,12 @@ export async function acquireResourceLease(redis: Redis.Redis | undefined, optio
 	const actor = createHash('sha256').update(options.actor).digest('hex');
 	const prefix = `resource-budget:{${options.name}}`;
 	const keys = [`${prefix}:active`, `${prefix}:bytes`, `${prefix}:actor:${actor}`, `${prefix}:rate:${actor}`];
+	const leaseKeys = keys.slice(0, 3);
+	if (options.destination !== undefined && destinationLimit !== undefined) {
+		const key = `${prefix}:destination:${createHash('sha256').update(options.destination).digest('hex')}`;
+		keys.push(key);
+		leaseKeys.push(key);
+	}
 	const id = randomUUID();
 	const ttl = 120_000;
 	let admitted: unknown;
@@ -73,9 +103,9 @@ export async function acquireResourceLease(redis: Redis.Redis | undefined, optio
 	let abandoned = false;
 	let admissionTimer: NodeJS.Timeout | undefined;
 	const admission = redis.eval(acquireResourceScript, keys.length, ...keys, id, ttl,
-		options.concurrency, options.actorConcurrency, options.bytes, options.maxBytes, options.requestsPerMinute)
+		options.concurrency, options.actorConcurrency, options.bytes, options.maxBytes, options.requestsPerMinute, options.fairShare ? 1 : 0, destinationLimit ?? 0)
 		.then(async result => {
-			if (abandoned && Number(result) === 1) await redis.eval(releaseResourceScript, 3, ...keys.slice(0, 3), id);
+			if (abandoned && Number(result) === 1) await redis.eval(releaseResourceScript, leaseKeys.length, ...leaseKeys, id);
 			return result;
 		}).finally(() => { pendingAdmissions--; });
 	try {
@@ -97,7 +127,7 @@ export async function acquireResourceLease(redis: Redis.Redis | undefined, optio
 		if (released || renewal) return;
 		renewal = (async () => {
 			try {
-				const renewed = await redis.eval(renewResourceScript, 3, ...keys.slice(0, 3), id, ttl);
+				const renewed = await redis.eval(renewResourceScript, leaseKeys.length, ...leaseKeys, id, ttl);
 				if (Number(renewed) !== 1) controller.abort(new StatusError('Resource lease expired', 503));
 			} catch {
 				controller.abort(new StatusError('Resource admission unavailable', 503));
@@ -113,12 +143,33 @@ export async function acquireResourceLease(redis: Redis.Redis | undefined, optio
 			clearInterval(interval);
 			await renewal;
 			// Expiry handles Redis outages. Never mask the original request's error.
-			await redis.eval(releaseResourceScript, 3, ...keys.slice(0, 3), id).catch(() => {});
+			await redis.eval(releaseResourceScript, leaseKeys.length, ...leaseKeys, id).catch(() => {});
 		},
 	};
 }
 
-export type ResourcePoolBudget = { name: string; concurrency: number; actorConcurrency: number; requestsPerMinute: number };
+/** 旗鯖fork: IP で数える枠の鍵。1 人が多くの IPv6 アドレスを使えるので、IPv6 は /64 にまとめる */
+export function budgetActorFromIp(ip: string): string {
+	return getIpHash(ip);
+}
+
+// jp・uk などの国別ドメインで、登録ドメインの手前に入る区分
+const secondLevelSuffix = /^(?:ac|ad|co|com|ed|edu|go|gob|gov|gr|lg|mil|ne|net|nom|or|org)$/;
+
+/**
+ * 旗鯖fork: 取得先ごとの枠の鍵。サブドメインを変えても同じ鍵になるように、おおよその登録ドメインで数える。
+ * 一覧に無い区分は大きめにまとまるだけで、取得できなくなることはない
+ */
+export function resourceDestination(url: string): string {
+	if (!URL.canParse(url)) return 'invalid';
+	const hostname = new URL(url).hostname.replace(/\.$/, '');
+	if (hostname.startsWith('[')) return budgetActorFromIp(hostname.slice(1, -1));
+	if (isIP(hostname)) return hostname;
+	const labels = hostname.split('.');
+	return labels.slice(labels.at(-1)!.length === 2 && secondLevelSuffix.test(labels.at(-2) ?? '') ? -3 : -2).join('.');
+}
+
+export type ResourcePoolBudget = { name: string; concurrency: number; actorConcurrency: number; requestsPerMinute: number; fairShare?: boolean; destinationConcurrency?: number };
 
 // The Redis script applies the limits passed by each caller, so every caller of
 // one pool must take them from these constants. Byte caps are concurrency × the
@@ -129,8 +180,19 @@ export const LOCAL_DRIVE_UPLOAD_BUDGET = { name: 'drive-upload-local', concurren
 /** Remote media and instance-actor imports, keyed by source server so one busy server cannot starve the others. */
 export const REMOTE_DRIVE_INGEST_BUDGET = { name: 'drive-ingest-remote', concurrency: 8, actorConcurrency: 4, requestsPerMinute: 120 } as const satisfies ResourcePoolBudget;
 /** One timeline view requests many avatars and emojis at once; keep a per-IP share without breaking images. */
-export const MEDIA_PROCESSING_BUDGET = { name: 'media-processing', concurrency: 64, actorConcurrency: 32, requestsPerMinute: 2400 } as const satisfies ResourcePoolBudget;
-export const MEDIA_DOWNLOAD_BUDGET = { name: 'media-download', concurrency: 16, actorConcurrency: 8, requestsPerMinute: 240 } as const satisfies ResourcePoolBudget;
+export const MEDIA_PROCESSING_BUDGET = { name: 'media-processing', concurrency: 64, actorConcurrency: 32, requestsPerMinute: 2400, fairShare: true } as const satisfies ResourcePoolBudget;
+/** 旗鯖fork: 1 つの取得先が全体を埋められないように、取得先ごとの数は今までの全体の数（16）に抑え、全体を増やす */
+export const MEDIA_DOWNLOAD_BUDGET = { name: 'media-download', concurrency: 48, actorConcurrency: 8, requestsPerMinute: 240, fairShare: true, destinationConcurrency: 16 } as const satisfies ResourcePoolBudget;
+/** 旗鯖fork: 応答が終わるまで枠と一時ファイルを持ち続ける /files の元ファイルは、ディスクのためこの数まで */
+export const MEDIA_ORIGINAL_DOWNLOADS = 16;
+/** 旗鯖fork: 全画素をメモリに展開する BMP・ICO は、取得のあとも応答が終わるまでこの枠で数える */
+export const MEDIA_BITMAP_BUDGET = { name: 'media-bitmap', concurrency: 16, actorConcurrency: 8, requestsPerMinute: 240, fairShare: true } as const satisfies ResourcePoolBudget;
+/** 旗鯖fork: 画像プロキシの取得 1 件にかけてよい時間（ミリ秒） */
+export const MEDIA_PROXY_DOWNLOAD_TIMEOUT = 20_000;
+/** 旗鯖fork: URL プレビュー。取得先ごとの数は今までの全体の数（8）と同じ */
+export const URL_PREVIEW_BUDGET = { name: 'url-preview', concurrency: 10, actorConcurrency: 2, requestsPerMinute: 60, fairShare: true, destinationConcurrency: 8 } as const satisfies ResourcePoolBudget;
+/** 旗鯖fork: このサーバーで要約するときに、1 件のプレビューで読む大きさの上限 */
+export const URL_PREVIEW_MAX_BYTES = 3 * 1024 * 1024;
 
 export const MEDIA_MAX_BYTES = 32 * 1024 * 1024;
 export const MEDIA_MAX_PIXELS = 32 * 1024 * 1024;

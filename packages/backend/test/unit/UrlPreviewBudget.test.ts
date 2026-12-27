@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { URL_PREVIEW_BUDGET, URL_PREVIEW_MAX_BYTES } from '@/misc/resource-budget.js';
+import { StatusError } from '@/misc/status-error.js';
 import { UrlPreviewService } from '@/server/web/UrlPreviewService.js';
 
 const services: UrlPreviewService[] = [];
@@ -45,7 +47,7 @@ describe('public preview budgets', () => {
 		await expect(first).resolves.toMatchObject({ title: 'Preview' });
 		await expect(second).resolves.toMatchObject({ title: 'Preview' });
 		expect((service as any).previewTimeout).toBe(10_000);
-		expect((service as any).previewMaxBytes).toBe(10 * 1024 * 1024);
+		expect((service as any).previewMaxBytes).toBe(URL_PREVIEW_MAX_BYTES);
 	});
 
 	test('failed URLs are negatively cached without disabling other URLs', async () => {
@@ -56,5 +58,42 @@ describe('public preview budgets', () => {
 		expect(fetch).toHaveBeenCalledOnce();
 		await expect(service.handle(request('https://example.test/other') as never, reply() as never)).resolves.toMatchObject({ title: 'Preview' });
 		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	test('混雑で断ったページは失敗と覚えず、あとでもう一度試せる', async () => {
+		const service = setup();
+		vi.spyOn(service as any, 'fetchSummary').mockRejectedValueOnce(new StatusError('Preview capacity exceeded', 429)).mockResolvedValue(summary);
+		const response = reply();
+		await service.handle(request() as never, response as never);
+		expect(response.code).toHaveBeenCalledWith(429);
+		expect(response.header).toHaveBeenCalledWith('Cache-Control', 'no-store');
+		await expect(service.handle(request() as never, reply() as never)).resolves.toMatchObject({ title: 'Preview' });
+	});
+
+	test.each([
+		['自サーバーの画像プロキシの URL は、中の画像を取り出して包む', 'https://local.test/proxy/avatar.webp?url=https%3A%2F%2Fremote.test%2Fa.png%3Fsize%3D1%26x%3D2&avatar=1', 'https://remote.test/a.png?size=1&x=2'],
+		['url を持たない形はそのまま包む', 'https://local.test/proxy/remote.test/a.png', 'https://local.test/proxy/remote.test/a.png'],
+		['ほかのサイトの画像はそのまま包む', 'https://other.test/proxy/a.webp?url=https%3A%2F%2Fremote.test%2Fa.png', 'https://other.test/proxy/a.webp?url=https%3A%2F%2Fremote.test%2Fa.png'],
+	])('%s', async (_name, thumbnail, inner) => {
+		const service = setup();
+		vi.spyOn(service as any, 'fetchSummary').mockResolvedValue({ ...summary, thumbnail, icon: thumbnail });
+		const result = await service.handle(request() as never, reply() as never) as typeof summary;
+		for (const wrapped of [result.thumbnail, result.icon]) {
+			const url = new URL(wrapped!);
+			expect(url.origin + url.pathname).toBe('https://local.test/proxy/preview.webp');
+			expect([...url.searchParams]).toEqual([['url', inner], ['preview', '1']]);
+		}
+	});
+
+	test('同じ IPv6 /64 と同じ登録ドメインは、アドレスやサブドメインを変えても同じ枠で数える', async () => {
+		const service = setup();
+		vi.spyOn(service as any, 'fetchSummary').mockResolvedValue(summary);
+		const redis = (service as any).redisClient;
+		await service.handle({ ...request('https://a.example.test/1'), ip: '2001:db8::1' } as never, reply() as never);
+		await service.handle({ ...request('https://b.example.test/2'), ip: '2001:db8::2' } as never, reply() as never);
+		const admissions = redis.eval.mock.calls.filter((call: unknown[]) => call[1] === 5);
+		expect(admissions).toHaveLength(2);
+		expect(admissions[0].slice(2, 7)).toEqual(admissions[1].slice(2, 7));
+		expect(URL_PREVIEW_BUDGET.destinationConcurrency).toBeLessThan(URL_PREVIEW_BUDGET.concurrency);
 	});
 });

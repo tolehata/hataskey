@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { FileServerService } from '@/server/FileServerService.js';
 import { StatusError } from '@/misc/status-error.js';
-import { MEDIA_DOWNLOAD_BUDGET, MEDIA_PROCESSING_BUDGET } from '@/misc/resource-budget.js';
+import { MEDIA_BITMAP_BUDGET, MEDIA_DOWNLOAD_BUDGET, MEDIA_ORIGINAL_DOWNLOADS, MEDIA_PROCESSING_BUDGET, MEDIA_PROXY_DOWNLOAD_TIMEOUT } from '@/misc/resource-budget.js';
 
 const directories: string[] = [];
 afterEach(async () => { await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -190,11 +190,18 @@ describe('media parser and response admission', () => {
 		await expect(service.getStreamAndTypeFromUrl('https://remote.test/original', '203.0.113.1', signal)).rejects.toMatchObject({ statusCode: 413 });
 		await expect(service.getStreamAndTypeFromUrl('https://local.test/files/original-key', '203.0.113.1', signal)).rejects.toMatchObject({ statusCode: 413 });
 		expect(downloadUrl.mock.calls.slice(1).map(call => call[2].maxBytes)).toEqual([32 * 1024 * 1024, 32 * 1024 * 1024]);
-		const admissions = redis.eval.mock.calls.filter(call => call[1] === 4);
+		const admissions = redis.eval.mock.calls.filter(call => call[1] === 5);
 		expect(admissions).toHaveLength(3);
-		for (const admission of admissions) {
+		const originalBytes = MEDIA_ORIGINAL_DOWNLOADS * maxFileSize;
+		const proxyBytes = 32 * 1024 * 1024;
+		for (const [index, admission] of admissions.entries()) {
 			expect(admission[2]).toBe(`resource-budget:{${MEDIA_DOWNLOAD_BUDGET.name}}:active`);
-			expect(admission.slice(8, 13)).toEqual([MEDIA_DOWNLOAD_BUDGET.concurrency, MEDIA_DOWNLOAD_BUDGET.actorConcurrency, admission[10], MEDIA_DOWNLOAD_BUDGET.concurrency * maxFileSize, MEDIA_DOWNLOAD_BUDGET.requestsPerMinute]);
+			expect(admission.slice(9)).toEqual([
+				MEDIA_DOWNLOAD_BUDGET.concurrency, MEDIA_DOWNLOAD_BUDGET.actorConcurrency,
+				// 元ファイルが容量を使い切っても、画像プロキシの分は残る
+				...(index === 0 ? [maxFileSize, originalBytes] : [proxyBytes, originalBytes + MEDIA_DOWNLOAD_BUDGET.concurrency * proxyBytes]),
+				MEDIA_DOWNLOAD_BUDGET.requestsPerMinute, 1, MEDIA_DOWNLOAD_BUDGET.destinationConcurrency,
+			]);
 		}
 	});
 
@@ -204,7 +211,82 @@ describe('media parser and response admission', () => {
 		const [admission] = redis.eval.mock.calls.filter(call => call[1] === 4);
 		expect(admission[2]).toBe(`resource-budget:{${MEDIA_PROCESSING_BUDGET.name}}:active`);
 		expect(admission.slice(8, 13)).toEqual([64, 32, 0, 0, 2400]);
-		expect(MEDIA_DOWNLOAD_BUDGET).toMatchObject({ concurrency: 16, actorConcurrency: 8 });
+		// 1 つの取得先への同時の数は、枠を広げる前の全体の数（16）を超えない
+		expect(MEDIA_DOWNLOAD_BUDGET).toMatchObject({ concurrency: 48, actorConcurrency: 8, destinationConcurrency: 16 });
+	});
+
+	test('同じ IPv6 /64 の利用者は 1 人として数え、IPv4 はアドレスごとに数える', async () => {
+		const { service, redis } = setup();
+		const actorKey = async (ip: string) => {
+			redis.eval.mockClear();
+			await service.withMediaBudget({ ip }, {}, async () => 'done');
+			return redis.eval.mock.calls[0][4];
+		};
+		expect(await actorKey('2001:db8:1:2::1')).toBe(await actorKey('2001:db8:1:2:ffff::9'));
+		expect(await actorKey('2001:db8:1:2::1')).not.toBe(await actorKey('2001:db8:1:3::1'));
+		expect(await actorKey('203.0.113.1')).not.toBe(await actorKey('203.0.113.2'));
+		expect(await actorKey('::ffff:203.0.113.1')).toBe(await actorKey('203.0.113.1'));
+		expect(await actorKey('::ffff:203.0.113.1')).not.toBe(await actorKey('::ffff:203.0.113.2'));
+	});
+
+	function remote(mime: string) {
+		const redis = { eval: vi.fn().mockResolvedValue(1) };
+		const downloadUrl = vi.fn(async (_url: string, _path: string, _options: { operationTimeout?: number }) => ({ filename: 'image' }));
+		const service = new FileServerService(
+			{ maxFileSize: 250 * 1024 * 1024, url: 'https://local.test', userAgent: 'Hataskey/1.0 (https://local.test)' } as never, {} as never,
+			{ detectType: async () => ({ mime, ext: 'x' }) } as never,
+			{ downloadUrl } as never, {} as never, {} as never, {} as never,
+			{ getLogger: () => ({ error: vi.fn() }) } as never, redis as never,
+		) as any;
+		const active = () => {
+			const held = new Map<string, string>();
+			for (const call of redis.eval.mock.calls) {
+				const id = call[2 + call[1]];
+				if (held.has(id)) held.delete(id); else held.set(id, call[2]);
+			}
+			return [...held.values()];
+		};
+		return { service, downloadUrl, active };
+	}
+
+	test('画像プロキシの取得の枠は取得が終わったら返し、元ファイルの枠は最後まで持つ', async () => {
+		const { service, downloadUrl, active } = remote('image/png');
+		const signal = new AbortController().signal;
+		const proxied = await service.downloadAndDetectTypeFromUrl('https://remote.test/a.png', 'actor', signal);
+		expect(active()).toEqual([]);
+		proxied.cleanup();
+		const original = await service.downloadAndDetectTypeFromUrl('https://remote.test/a.png', 'actor', signal, false);
+		expect(active()).toEqual([`resource-budget:{${MEDIA_DOWNLOAD_BUDGET.name}}:active`]);
+		original.cleanup();
+		await vi.waitFor(() => expect(active()).toEqual([]));
+		expect(downloadUrl.mock.calls.map(call => call[2].operationTimeout)).toEqual([MEDIA_PROXY_DOWNLOAD_TIMEOUT, undefined]);
+	});
+
+	test('全画素を展開する BMP・ICO は、応答が終わるまで専用の枠で数える', async () => {
+		const { service, active } = remote('image/bmp');
+		const file = await service.downloadAndDetectTypeFromUrl('https://remote.test/a.bmp', 'actor', new AbortController().signal);
+		expect(active()).toEqual([`resource-budget:{${MEDIA_BITMAP_BUDGET.name}}:active`]);
+		file.cleanup();
+		await vi.waitFor(() => expect(active()).toEqual([]));
+	});
+
+	test.each([
+		['Hataskey/1.0 (https://local.test)', true],
+		['CherryPick/1.0 (https://old.test)', true],
+		['Misskey/1.0 (https://other.test)', false],
+		['Mozilla/5.0', false],
+	])('User-Agent が %s のとき、再帰として断るか: %s', async (userAgent, refused) => {
+		const { service, downloadUrl } = remote('text/plain');
+		const result = service.proxyHandler({ query: { url: 'https://remote.test/a' }, params: { url: 'x' }, headers: { 'user-agent': userAgent }, ip: '203.0.113.1' }, {}, new AbortController().signal);
+		await expect(result).rejects.toMatchObject({ statusMessage: refused ? 'Proxy is recursive' : 'Rejected type' });
+		expect(downloadUrl).toHaveBeenCalledTimes(refused ? 0 : 1);
+	});
+
+	test('名乗りを変えても、config の userAgent と同じ名乗りを自分として断る', async () => {
+		const { service, downloadUrl } = remote('image/png');
+		service.config.userAgent = 'Renamed/2.0 (https://local.test)';
+		await expect(service.proxyHandler({ query: { url: 'https://remote.test/a' }, params: { url: 'x' }, headers: { 'user-agent': service.config.userAgent }, ip: '203.0.113.1' }, {}, new AbortController().signal)).rejects.toMatchObject({ statusCode: 403 });
+		expect(downloadUrl).not.toHaveBeenCalled();
 	});
 
 	test('a denied request never starts its download or parser', async () => {

@@ -13,7 +13,7 @@ import type { MiAccessToken } from '@/models/AccessToken.js';
 import type Logger from '@/logger.js';
 import type { MiMeta, UserIpsRepository } from '@/models/_.js';
 import { createTemp } from '@/misc/create-temp.js';
-import { acquireResourceLease, LOCAL_DRIVE_UPLOAD_BUDGET, type ResourceLease } from '@/misc/resource-budget.js';
+import { acquireResourceLease, budgetActorFromIp, LOCAL_DRIVE_UPLOAD_BUDGET, type ResourceLease } from '@/misc/resource-budget.js';
 import { StatusError } from '@/misc/status-error.js';
 import { writeMultipartFileToTemp } from '@/misc/write-multipart-file-to-temp.js';
 import { bindThis } from '@/decorators.js';
@@ -34,6 +34,11 @@ import type * as Redis from 'ioredis';
 const MAX_USER_IP_HISTORIES = 20_000;
 /** 1ユーザーあたりに覚えておくIP数の上限 */
 const MAX_IPS_PER_USER = 32;
+
+/** 旗鯖fork: multipart の受け口で、認証が済むまで（本文の i とファイルの頭が届くまで）待つ時間 */
+const MULTIPART_AUTHENTICATION_TIMEOUT = 10_000;
+/** 旗鯖fork: 認証が済んだあと、アップロードが終わるまで待つ時間 */
+const MULTIPART_UPLOAD_TIMEOUT = 120_000;
 
 const accessDenied = {
 	message: 'Access denied.',
@@ -248,17 +253,22 @@ export class ApiCallService implements OnApplicationShutdown {
 		let part: Awaited<ReturnType<typeof request.file>> | undefined;
 		let timer: NodeJS.Timeout | undefined;
 		let abort: (() => void) | undefined;
+		// 旗鯖fork: 未ログインのまま受け口の枠を長く持てないように、認証が済むまでは締め切りを短くする
+		const setDeadline = (timeout: number) => {
+			clearTimeout(timer);
+			timer = setTimeout(() => request.raw?.destroy(new Error('Upload deadline exceeded')), timeout);
+			timer.unref();
+		};
 		try {
 			ingress = await acquireResourceLease(this.redisClient, {
-				name: 'multipart-ingress', actor: request.ip, concurrency: 16, actorConcurrency: 4,
-				bytes: 0, maxBytes: 0, requestsPerMinute: 60,
+				name: 'multipart-ingress', actor: budgetActorFromIp(request.ip), concurrency: 16, actorConcurrency: 4,
+				bytes: 0, maxBytes: 0, requestsPerMinute: 60, fairShare: true,
 			});
 			// A bearer credential can be rejected before the multipart parser consumes anything.
 			const bearer = request.headers.authorization?.startsWith('Bearer ') ? request.headers.authorization.slice(7) : undefined;
 			let authentication = bearer !== undefined ? await this.authenticateService.authenticate(bearer) : undefined;
 			if (authentication) await this.checkAccess(endpoint, ...authentication, request);
-			timer = setTimeout(() => request.raw?.destroy(new Error('Upload deadline exceeded')), 120_000);
-			timer.unref();
+			setDeadline(authentication ? MULTIPART_UPLOAD_TIMEOUT : MULTIPART_AUTHENTICATION_TIMEOUT);
 			// 旗鯖fork: 上流 2026.12.0 に合わせ、multipart の上限を超えたときは 400 ではなく 413 を返す
 			let partErrorStatusCode: 400 | 413 = 400;
 			part = await request.file({ limits: { files: 1, fields: 32, parts: 33, fieldSize: 16 * 1024, fileSize: this.config.maxFileSize } }).catch((err: unknown) => {
@@ -275,6 +285,7 @@ export class ApiCallService implements OnApplicationShutdown {
 				if (token != null && typeof token !== 'string') { reply.code(400).send(); return; }
 				authentication = await this.authenticateService.authenticate(token);
 				await this.checkAccess(endpoint, ...authentication, request);
+				setDeadline(MULTIPART_UPLOAD_TIMEOUT);
 			}
 			const [user, app, flashToken] = authentication;
 			let maxBytes = this.config.maxFileSize;
@@ -283,7 +294,7 @@ export class ApiCallService implements OnApplicationShutdown {
 			}
 			if (!(maxBytes > 0)) throw new StatusError('File size limit exceeded', 413);
 			upload = await acquireResourceLease(this.redisClient, {
-				...LOCAL_DRIVE_UPLOAD_BUDGET, actor: user?.id ?? request.ip,
+				...LOCAL_DRIVE_UPLOAD_BUDGET, actor: user?.id ?? budgetActorFromIp(request.ip),
 				bytes: maxBytes, maxBytes: LOCAL_DRIVE_UPLOAD_BUDGET.concurrency * this.config.maxFileSize,
 			});
 			const file = part.file;

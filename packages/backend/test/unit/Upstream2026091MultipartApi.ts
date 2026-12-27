@@ -6,9 +6,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
+import multipart from '@fastify/multipart';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiCallService } from '@/server/api/ApiCallService.js';
 import { AuthenticationError } from '@/server/api/AuthenticateService.js';
@@ -198,5 +201,130 @@ describe('multipart admission precedes persistence', () => {
 		expect(admissions.map(call => call[2])).toEqual(['resource-budget:{multipart-ingress}:active', `resource-budget:{${LOCAL_DRIVE_UPLOAD_BUDGET.name}}:active`]);
 		expect(admissions[1][4]).toBe(`resource-budget:{${LOCAL_DRIVE_UPLOAD_BUDGET.name}}:actor:${createHash('sha256').update('user').digest('hex')}`);
 		expect(admissions[1].slice(8, 13)).toEqual([LOCAL_DRIVE_UPLOAD_BUDGET.concurrency, LOCAL_DRIVE_UPLOAD_BUDGET.actorConcurrency, 1024, LOCAL_DRIVE_UPLOAD_BUDGET.concurrency * 1024, LOCAL_DRIVE_UPLOAD_BUDGET.requestsPerMinute]);
+	});
+});
+
+describe('未ログインで受け口を埋められないようにする', () => {
+	function redisEval() {
+		return (service as unknown as { redisClient: { eval: ReturnType<typeof vi.fn> } }).redisClient.eval;
+	}
+
+	test('同じ IPv6 /64 の別のアドレスは 1 人として数え、5 件目を断る', async () => {
+		const active = new Map<string, number>();
+		redisEval().mockImplementation(async (_script: string, keyCount: number, ...args: unknown[]) => {
+			const actor = String(args[2]);
+			const count = active.get(actor) ?? 0;
+			if (keyCount === 3) active.set(actor, count - 1);
+			else if (count >= Number(args[7])) return 0;
+			else active.set(actor, count + 1);
+			return 1;
+		});
+		const { promise: stalled, resolve: finish } = Promise.withResolvers<undefined>();
+		const send = (ip: string) => {
+			const response = reply();
+			const handling = service.handleMultipartRequest(endpoint() as never, { ...request(Readable.from([])), file: vi.fn(() => stalled), ip } as never, response as never);
+			return { response, handling };
+		};
+		const held = [1, 2, 3, 4].map(host => send(`2001:db8::${host}`));
+		const refused = send('2001:db8::5');
+		await refused.handling;
+		expect(refused.response.code).toHaveBeenCalledWith(429);
+		const other = send('2001:db8:0:1::1');
+		// 混んできたら 1 人の上限を下げる枠（fairShare）として頼む
+		expect(redisEval().mock.calls[0].slice(8, 14)).toEqual([16, 4, 0, 0, 60, 1]);
+		finish(undefined);
+		await Promise.all([...held, other].map(({ handling }) => handling));
+		expect(other.response.code).toHaveBeenCalledExactlyOnceWith(400);
+		expect([...active.values()].every(count => count === 0)).toBe(true);
+	});
+
+	test('未ログインのアップロードの枠も /64 で数える', async () => {
+		const actors: unknown[] = [];
+		for (const ip of ['2001:db8::1', '2001:db8::2']) {
+			await tempPath();
+			await service.handleMultipartRequest(endpoint() as never, { ...request(Readable.from(['file'])), ip } as never, reply() as never);
+			actors.push(redisEval().mock.calls.findLast(call => call[1] === 4 && String(call[2]).includes(LOCAL_DRIVE_UPLOAD_BUDGET.name))![4]);
+		}
+		expect(actors[0]).toBe(actors[1]);
+	});
+
+	describe('締め切り', () => {
+		let fastify: ReturnType<typeof Fastify>;
+		let parsing: Promise<void>;
+		let handled: Promise<void>;
+		const ep = endpoint();
+		const CRLF = '\r\n';
+		const part = (name: string, value: string) => `--b${CRLF}Content-Disposition: form-data; name="${name}"${CRLF}${CRLF}${value}`;
+
+		beforeEach(async () => {
+			ep.exec.mockClear();
+			const started = Promise.withResolvers<void>();
+			const finished = Promise.withResolvers<void>();
+			parsing = started.promise;
+			handled = finished.promise;
+			fastify = Fastify();
+			await fastify.register(multipart);
+			fastify.post('/', async (req: FastifyRequest, res: FastifyReply) => {
+				const parse = req.file.bind(req);
+				req.file = (...args: Parameters<typeof parse>) => { started.resolve(); return parse(...args); };
+				await service.handleMultipartRequest(ep as never, req as never, res as never).finally(() => finished.resolve());
+				return res;
+			});
+			await fastify.listen({ port: 0, host: '127.0.0.1' });
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		});
+
+		afterEach(async () => {
+			vi.useRealTimers();
+			await fastify.close();
+		});
+
+		function open(headers: Record<string, string> = {}) {
+			const address = fastify.server.address() as { port: number };
+			const client = httpRequest({ host: '127.0.0.1', port: address.port, method: 'POST', path: '/', agent: false, headers: { 'content-type': 'multipart/form-data; boundary=b', ...headers } });
+			const result = new Promise<number | 'closed'>(resolve => {
+				client.on('response', response => { response.resume(); resolve(response.statusCode!); });
+				client.on('error', () => resolve('closed'));
+			});
+			let settled = false;
+			void result.then(() => { settled = true; });
+			return { client, result, isSettled: () => settled };
+		}
+
+		async function until(condition: () => boolean) {
+			while (!condition()) await new Promise(resolve => setImmediate(resolve));
+		}
+
+		test('認証が済まないまま止まった要求は 10 秒で切り、枠を返す', async () => {
+			const { client, result, isSettled } = open();
+			client.write(part('i', 'tok'));
+			await parsing;
+			await vi.advanceTimersByTimeAsync(9_999);
+			await new Promise(resolve => setImmediate(resolve));
+			expect(isSettled()).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(await result).toBe('closed');
+			await handled;
+			expect(authenticate).not.toHaveBeenCalled();
+			expect(redisEval().mock.calls.map(call => call[1])).toEqual([4, 3]);
+		});
+
+		test.each([
+			['本文の i', {}, part('i', 'token') + CRLF],
+			['Bearer', { authorization: 'Bearer token' }, ''],
+		])('%s で認証が済んだら、遅い回線でも 120 秒まで待つ', async (_name, headers, credential) => {
+			await tempPath();
+			authenticate.mockResolvedValue([{ id: 'user', isSuspended: false }, null, null]);
+			const { client, result, isSettled } = open(headers);
+			client.write(credential + `--b${CRLF}Content-Disposition: form-data; name="file"; filename="a.txt"${CRLF}${CRLF}first`);
+			await until(() => redisEval().mock.calls.length === 2 && createTemp.mock.calls.length === 1);
+			await vi.advanceTimersByTimeAsync(110_000);
+			await new Promise(resolve => setImmediate(resolve));
+			expect(isSettled()).toBe(false);
+			client.end(`second${CRLF}--b--${CRLF}`);
+			expect(await result).toBe(200);
+			expect(authenticate).toHaveBeenCalledExactlyOnceWith('token');
+			expect(ep.exec).toHaveBeenCalledOnce();
+		});
 	});
 });

@@ -16,7 +16,7 @@ import type { Config } from '@/config.js';
 import type { MiDriveFile, DriveFilesRepository } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { createTemp } from '@/misc/create-temp.js';
-import { acquireResourceLease, MEDIA_DOWNLOAD_BUDGET, MEDIA_MAX_BYTES, MEDIA_MAX_PIXELS, MEDIA_PROCESSING_BUDGET, MEDIA_TIMEOUT_SECONDS } from '@/misc/resource-budget.js';
+import { acquireResourceLease, budgetActorFromIp, MEDIA_BITMAP_BUDGET, MEDIA_DOWNLOAD_BUDGET, MEDIA_MAX_BYTES, MEDIA_MAX_PIXELS, MEDIA_ORIGINAL_DOWNLOADS, MEDIA_PROCESSING_BUDGET, MEDIA_PROXY_DOWNLOAD_TIMEOUT, MEDIA_TIMEOUT_SECONDS, resourceDestination } from '@/misc/resource-budget.js';
 import { validateBitmap } from '@/misc/validate-bitmap.js';
 import { FILE_TYPE_BROWSERSAFE } from '@/const.js';
 import { StatusError } from '@/misc/status-error.js';
@@ -41,6 +41,8 @@ const _filename = fileURLToPath(import.meta.url);
 const _dirname = dirname(_filename);
 
 const assets = `${_dirname}/../../server/file/assets/`;
+
+const bitmapMimes = ['image/x-icon', 'image/vnd.microsoft.icon', 'image/x-bmp', 'image/bmp', 'image/x-ms-bmp'];
 
 @Injectable()
 export class FileServerService {
@@ -108,7 +110,7 @@ export class FileServerService {
 
 	private async withMediaBudget<T>(request: FastifyRequest, reply: FastifyReply, work: (signal: AbortSignal) => Promise<T>, admission = true): Promise<T> {
 		const lease = admission ? await acquireResourceLease(this.redisClient, {
-			...MEDIA_PROCESSING_BUDGET, actor: request.ip, bytes: 0, maxBytes: 0,
+			...MEDIA_PROCESSING_BUDGET, actor: budgetActorFromIp(request.ip), bytes: 0, maxBytes: 0,
 		}) : undefined;
 		const controller = new AbortController();
 		const signal = lease ? AbortSignal.any([controller.signal, lease.signal]) : controller.signal;
@@ -150,7 +152,7 @@ export class FileServerService {
 		// BMP/ICO are decoded in JavaScript before sharpBmp constructs Sharp.
 		// Inspect each embedded bitmap before decode-ico eagerly decodes every entry.
 		let source: string | Buffer = path;
-		if (['image/x-icon', 'image/vnd.microsoft.icon', 'image/x-bmp', 'image/bmp', 'image/x-ms-bmp'].includes(mime)) {
+		if (bitmapMimes.includes(mime)) {
 			if ((await fs.promises.stat(path)).size > MEDIA_MAX_BYTES) throw new StatusError('Bitmap exceeds the proxy limit', 413);
 			source = await fs.promises.readFile(path);
 			validateBitmap(source, mime === 'image/x-icon' || mime === 'image/vnd.microsoft.icon', MEDIA_MAX_PIXELS);
@@ -199,7 +201,7 @@ export class FileServerService {
 	@bindThis
 	private async sendDriveFile(request: FastifyRequest<{ Params: { key: string; } }>, reply: FastifyReply, signal: AbortSignal) {
 		const key = request.params.key;
-		const file = await this.getFileFromKey(key, request.ip, signal);
+		const file = await this.getFileFromKey(key, budgetActorFromIp(request.ip), signal);
 
 		if (file === '404') {
 			reply.code(404);
@@ -333,14 +335,18 @@ export class FileServerService {
 			);
 		}
 
-		if (!request.headers['user-agent']) {
+		// 旗鯖fork: 自分の名乗りは config の userAgent から取り、名乗りを変えても自分への再帰を断れるようにする。
+		// cherrypick/ は前の版の名乗り。misskey/ は、ほかのサーバーからの取得を今までどおり通すため断らない
+		const userAgent = request.headers['user-agent']?.toLowerCase();
+		const ownProduct = `${this.config.userAgent.split('/')[0].toLowerCase()}/`;
+		if (!userAgent) {
 			throw new StatusError('User-Agent is required', 400, 'User-Agent is required');
-		} else if (request.headers['user-agent'].toLowerCase().indexOf('cherrypick/') !== -1) {
+		} else if (userAgent.includes(ownProduct) || userAgent.includes('cherrypick/')) {
 			throw new StatusError('Refusing to proxy a request from another proxy', 403, 'Proxy is recursive');
 		}
 
 		// Create temp file
-		const file = await this.getStreamAndTypeFromUrl(url, request.ip, signal);
+		const file = await this.getStreamAndTypeFromUrl(url, budgetActorFromIp(request.ip), signal);
 		if (file === '404') {
 			reply.code(404);
 			reply.header('Cache-Control', 'max-age=86400');
@@ -512,12 +518,15 @@ export class FileServerService {
 	}
 
 	@bindThis
-	private async downloadAndDetectTypeFromUrl(url: string, actor: string, signal: AbortSignal, byteLimit = MEDIA_MAX_BYTES): Promise<
+	private async downloadAndDetectTypeFromUrl(url: string, actor: string, signal: AbortSignal, proxied = true): Promise<
 		{ state: 'remote'; mime: string; ext: string | null; path: string; cleanup: () => void; filename: string; }
 	> {
-		const maxBytes = Math.min(byteLimit, this.config.maxFileSize);
-		const lease = await acquireResourceLease(this.redisClient, {
-			...MEDIA_DOWNLOAD_BUDGET, actor, bytes: maxBytes, maxBytes: MEDIA_DOWNLOAD_BUDGET.concurrency * this.config.maxFileSize,
+		const maxBytes = proxied ? Math.min(MEDIA_MAX_BYTES, this.config.maxFileSize) : this.config.maxFileSize;
+		// 旗鯖fork: 元ファイルの分の容量とは別に、画像プロキシの分をいつも残す
+		const originalBytes = MEDIA_ORIGINAL_DOWNLOADS * this.config.maxFileSize;
+		let lease = await acquireResourceLease(this.redisClient, {
+			...MEDIA_DOWNLOAD_BUDGET, actor, destination: resourceDestination(url), bytes: maxBytes,
+			maxBytes: proxied ? originalBytes + MEDIA_DOWNLOAD_BUDGET.concurrency * maxBytes : originalBytes,
 		});
 		let remove: (() => void) | undefined;
 		let removed = false;
@@ -530,9 +539,22 @@ export class FileServerService {
 			const temporary = await createTemp();
 			const path = temporary[0];
 			remove = temporary[1];
-			const { filename } = await this.downloadService.downloadUrl(url, path, { maxBytes, signal: AbortSignal.any([signal, lease.signal]) });
+			const { filename } = await this.downloadService.downloadUrl(url, path, {
+				maxBytes, signal: AbortSignal.any([signal, lease.signal]),
+				operationTimeout: proxied ? MEDIA_PROXY_DOWNLOAD_TIMEOUT : undefined,
+			});
 
 			const { mime, ext } = await this.fileInfoService.detectType(path);
+
+			// 旗鯖fork: 画像プロキシの取得の枠は、応答を読み終えるまで持たずにここで返す。
+			// 一時ファイルの数は MEDIA_PROCESSING_BUDGET が抑える。その枠を通らない /files は、今までどおり最後まで持つ
+			if (proxied) {
+				const downloadLease = lease;
+				if (bitmapMimes.includes(mime)) {
+					lease = await acquireResourceLease(this.redisClient, { ...MEDIA_BITMAP_BUDGET, actor, bytes: 0, maxBytes: 0 });
+				}
+				await downloadLease.release();
+			}
 
 			return {
 				state: 'remote',
@@ -567,7 +589,7 @@ export class FileServerService {
 
 		if (!file.storedInternal) {
 			if (!(file.isLink && file.uri)) return '204';
-			const result = await this.downloadAndDetectTypeFromUrl(file.uri, actor, signal, maxBytes ?? this.config.maxFileSize);
+			const result = await this.downloadAndDetectTypeFromUrl(file.uri, actor, signal, maxBytes != null);
 			file.size = (await fs.promises.stat(result.path)).size;	// DB file.sizeは正確とは限らないので
 			return {
 				...result,

@@ -6,7 +6,7 @@
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import got from 'got';
 import { DI } from '@/di-symbols.js';
-import { acquireResourceLease } from '@/misc/resource-budget.js';
+import { acquireResourceLease, budgetActorFromIp, resourceDestination, URL_PREVIEW_BUDGET, URL_PREVIEW_MAX_BYTES } from '@/misc/resource-budget.js';
 import { previewRequestAgent, withPreviewRequestBudget } from '@/misc/preview-request-budget.js';
 import { StatusError } from '@/misc/status-error.js';
 import type { Config } from '@/config.js';
@@ -20,9 +20,15 @@ import { UtilityService } from '@/core/UtilityService.js';
 import { bindThis } from '@/decorators.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiMeta } from '@/models/Meta.js';
+import { UrlPreviewWorkerPool } from './UrlPreviewWorkerPool.js';
 import type { SummalyResult } from '@misskey-dev/summaly';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type * as Redis from 'ioredis';
+
+/** 混雑などで断ったもの。ページの側の失敗と違い、あとでもう一度試せる */
+function isCapacityError(error: unknown): error is StatusError {
+	return error instanceof StatusError && (error.statusCode === 429 || error.statusCode === 503);
+}
 
 @Injectable()
 export class UrlPreviewService implements OnApplicationShutdown {
@@ -30,6 +36,8 @@ export class UrlPreviewService implements OnApplicationShutdown {
 	private summaryCache: MemoryKVCache<SummalyResult>;
 	private failedCache = new MemoryKVCache<boolean>(30_000, 100);
 	private pending = new Map<string, Promise<SummalyResult | undefined>>();
+	// 旗鯖fork: 要約の処理でサーバー全体が止まらないように、別のスレッドで動かす
+	private workerPool: UrlPreviewWorkerPool;
 	// 旗鯖fork: 本家 2026.6.0 から取り込み: URLプレビューのデフォルトUAにサーバーURLを含める
 	private readonly summalyDefaultUserAgent: string;
 
@@ -47,18 +55,20 @@ export class UrlPreviewService implements OnApplicationShutdown {
 	) {
 		this.logger = this.loggerService.getLogger('url-preview');
 		this.summaryCache = new MemoryKVCache<SummalyResult>(1000 * 60 * 60, 100); // 1h, 100件
+		this.workerPool = new UrlPreviewWorkerPool(this.config);
 		// 旗鯖fork: 本家 2026.6.0 から取り込み: URLプレビューのデフォルトUAにサーバーURLを含める
 		this.summalyDefaultUserAgent = `SummalyBot (${this.config.url}; +https://github.com/misskey-dev/summaly/blob/master/README.md)`;
 	}
 
 	@bindThis
 	private wrap(url?: string | null): string | null {
-		return url != null
-			? `${this.config.mediaProxy}/preview.webp?${query({
-				url,
-				preview: '1',
-			})}`
-			: null;
+		if (url == null) return null;
+		// 旗鯖fork: 自サーバーの画像プロキシは自分からの取得を断るので、その URL は中の url を取り出してから包む（frontend の getProxiedImageUrl と同じ）
+		const proxied = [this.config.mediaProxy, `${this.config.url}/proxy`].some(proxy => url.startsWith(`${proxy}/`)) && URL.canParse(url);
+		return `${this.config.mediaProxy}/preview.webp?${query({
+			url: (proxied ? new URL(url).searchParams.get('url') : null) ?? url,
+			preview: '1',
+		})}`;
 	}
 
 	@bindThis
@@ -94,11 +104,14 @@ export class UrlPreviewService implements OnApplicationShutdown {
 			: `Getting preview of ${url}@${lang} ...`);
 
 		try {
-			const fetcher = async () => {
+			const actor = budgetActorFromIp(request.ip);
+			const fetcher = async (signal: AbortSignal) => {
 				const result = await (
 					this.meta.urlPreviewSummaryProxyUrl
-						? this.fetchSummaryFromProxy(url, lang)
-						: this.fetchSummary(url, lang)
+						? withPreviewRequestBudget({
+							maxBytes: this.previewMaxBytes, timeout: this.previewTimeout, signal,
+						}, () => this.fetchSummaryFromProxy(url, lang))
+						: this.fetchSummary(url, lang, actor, signal)
 				);
 
 				if (!result.url.startsWith('http://') && !result.url.startsWith('https://')) {
@@ -112,7 +125,7 @@ export class UrlPreviewService implements OnApplicationShutdown {
 				return result;
 			};
 
-			const summary = deepClone(await this.fetchBounded(`${url}@${lang ?? '_DEFAULT_'}`, request.ip, fetcher));
+			const summary = deepClone(await this.fetchBounded(`${url}@${lang ?? '_DEFAULT_'}`, url, actor, fetcher));
 
 			if (summary == null) {
 				throw new Error('Invalid summary');
@@ -132,7 +145,7 @@ export class UrlPreviewService implements OnApplicationShutdown {
 
 			return summary;
 		} catch (err) {
-			if (err instanceof StatusError && (err.statusCode === 429 || err.statusCode === 503)) {
+			if (isCapacityError(err)) {
 				reply.code(err.statusCode);
 				reply.header('Cache-Control', 'no-store');
 				reply.header('Retry-After', '5');
@@ -159,10 +172,12 @@ export class UrlPreviewService implements OnApplicationShutdown {
 
 	private get previewMaxBytes(): number {
 		const value = Number(this.meta.urlPreviewMaximumContentLength);
-		return Number.isFinite(value) && value > 0 ? Math.min(value, 10 * 1024 * 1024) : 10 * 1024 * 1024;
+		// 旗鯖fork: HTML をこのサーバーで読むときは、上限を小さくする
+		const limit = this.meta.urlPreviewSummaryProxyUrl ? 10 * 1024 * 1024 : URL_PREVIEW_MAX_BYTES;
+		return Number.isFinite(value) && value > 0 ? Math.min(value, limit) : limit;
 	}
 
-	private async fetchBounded(key: string, actor: string, fetcher: () => Promise<SummalyResult | undefined>): Promise<SummalyResult | undefined> {
+	private async fetchBounded(key: string, url: string, actor: string, fetcher: (signal: AbortSignal) => Promise<SummalyResult | undefined>): Promise<SummalyResult | undefined> {
 		const cached = this.summaryCache.get(key);
 		if (cached) return cached;
 		if (this.failedCache.get(key)) throw new Error('Preview recently failed');
@@ -172,19 +187,18 @@ export class UrlPreviewService implements OnApplicationShutdown {
 		if (this.pending.size >= 16) throw new StatusError('Preview capacity exceeded', 429);
 		const operation = (async () => {
 			const lease = await acquireResourceLease(this.redisClient, {
-				name: 'url-preview', actor, concurrency: 8, actorConcurrency: 2,
-				bytes: this.previewMaxBytes, maxBytes: 80 * 1024 * 1024, requestsPerMinute: 60,
+				...URL_PREVIEW_BUDGET, actor, destination: resourceDestination(url),
+				bytes: this.previewMaxBytes, maxBytes: URL_PREVIEW_BUDGET.concurrency * 10 * 1024 * 1024,
 			});
 			try {
 				if (lease.signal.aborted) throw new StatusError('Preview admission lost', 503);
-				const summary = await withPreviewRequestBudget({
-					maxBytes: this.previewMaxBytes, timeout: this.previewTimeout, signal: lease.signal,
-				}, fetcher);
+				const summary = await fetcher(lease.signal);
 				if (summary == null) throw new Error('Invalid summary');
 				this.summaryCache.set(key, summary);
 				return summary;
 			} catch (error) {
-				this.failedCache.set(key, true);
+				// 旗鯖fork: 混雑で断ったページは失敗と覚えない
+				if (!isCapacityError(error)) this.failedCache.set(key, true);
 				throw error;
 			} finally { await lease.release(); }
 		})();
@@ -192,25 +206,19 @@ export class UrlPreviewService implements OnApplicationShutdown {
 		try { return await operation; } finally { this.pending.delete(key); }
 	}
 
-	// 旗鯖fork: 本家1eac4ccf(SSRF対策)を取り込み — agent を proxy 設定有無に関わらず常に適用。
-	//   HttpRequestService 側でプライベートIP遮断を行うため、agent を渡さないと素のNode HTTPに落ちてしまう。
+	// 旗鯖fork: 取得と要約は url-preview-worker.ts で行う（プライベートIPの遮断もそちらの agent で効かせる）
 	@bindThis
-	private async fetchSummary(url: string, lang?: string): Promise<SummalyResult> {
-		const { summaly } = await import('@misskey-dev/summaly');
-
-		return summaly(url, {
+	private fetchSummary(url: string, lang: string | undefined, actor: string, signal: AbortSignal): Promise<SummalyResult> {
+		return this.workerPool.run({
+			url,
 			followRedirects: this.meta.urlPreviewAllowRedirect,
 			lang: lang ?? 'ja-JP',
-			agent: {
-				http: previewRequestAgent(this.httpRequestService.httpAgent),
-				https: previewRequestAgent(this.httpRequestService.httpsAgent),
-			},
 			// 旗鯖fork: 本家 2026.6.0 から取り込み: URLプレビューのデフォルトUAにサーバーURLを含める
 			userAgent: this.meta.urlPreviewUserAgent ?? this.summalyDefaultUserAgent,
-			operationTimeout: this.previewTimeout,
-			contentLengthLimit: this.previewMaxBytes,
+			timeout: this.previewTimeout,
+			maxBytes: this.previewMaxBytes,
 			contentLengthRequired: this.meta.urlPreviewRequireContentLength,
-		});
+		}, actor, signal);
 	}
 
 	@bindThis
@@ -246,10 +254,12 @@ export class UrlPreviewService implements OnApplicationShutdown {
 	public dispose(): void {
 		this.summaryCache.dispose();
 		this.failedCache.dispose();
+		void this.workerPool.close();
 	}
 
 	@bindThis
-	public onApplicationShutdown(): void {
+	public async onApplicationShutdown(): Promise<void> {
 		this.dispose();
+		await this.workerPool.close();
 	}
 }

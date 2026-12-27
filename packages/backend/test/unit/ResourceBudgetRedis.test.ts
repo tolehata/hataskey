@@ -18,7 +18,7 @@ async function fixture(overrides: Partial<Parameters<typeof acquireResourceLease
 	const second = new Redis({ path: socket!, maxRetriesPerRequest: 0 });
 	clients.push(first, second);
 	await Promise.all([first.ping(), second.ping()]);
-	const options = {
+	const options: Parameters<typeof acquireResourceLease>[1] = {
 		name: `security-test-${randomUUID()}`, actor: 'alice', concurrency: 2,
 		actorConcurrency: 1, bytes: 16, maxBytes: 32, requestsPerMinute: 10, ...overrides,
 	};
@@ -71,6 +71,26 @@ describe.skipIf(!socket)('resource budgets against isolated Redis', () => {
 		await f.first.zadd(key, 0, id);
 		await expect(f.acquire(f.second, { actor: 'bob' })).resolves.toBeDefined();
 		expect(await f.first.hlen(`resource-budget:{${f.options.name}}:bytes`)).toBe(1);
+	});
+
+	test('fairShare では、少人数が上限まで使っても、あとから来た人の分が残る', async () => {
+		const f = await fixture({ concurrency: 8, actorConcurrency: 4, bytes: 0, fairShare: true, requestsPerMinute: 100 });
+		// 1 人だけなら、上限まで使える
+		for (let i = 0; i < 4; i++) await f.acquire(f.first, { actor: 'alice' });
+		for (let i = 0; i < 2; i++) await f.acquire(f.second, { actor: 'bob' });
+		await expect(f.acquire(f.first, { actor: 'bob' })).rejects.toMatchObject({ statusCode: 429 });
+		await expect(f.acquire(f.first, { actor: 'alice' })).rejects.toMatchObject({ statusCode: 429 });
+		await expect(f.acquire(f.second, { actor: 'carol' })).resolves.toBeDefined();
+		await expect(f.acquire(f.second, { actor: 'dave' })).resolves.toBeDefined();
+	});
+
+	test('取得先ごとの同時の数を、利用者をまたいで数えて返す', async () => {
+		const f = await fixture({ concurrency: 8, actorConcurrency: 4, bytes: 0, destinationConcurrency: 1 });
+		const first = await f.acquire(f.first, { destination: 'slow.test' });
+		await expect(f.acquire(f.second, { actor: 'bob', destination: 'slow.test' })).rejects.toMatchObject({ statusCode: 429 });
+		await expect(f.acquire(f.second, { actor: 'bob', destination: 'other.test' })).resolves.toBeDefined();
+		await first.release();
+		await expect(f.acquire(f.second, { actor: 'bob', destination: 'slow.test' })).resolves.toBeDefined();
 	});
 
 	test('simultaneous claims cannot exceed the global reservation budget', async () => {

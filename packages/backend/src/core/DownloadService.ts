@@ -35,13 +35,14 @@ export class DownloadService {
 	}
 
 	@bindThis
-	public async downloadUrl(url: string, path: string, options: { maxBytes?: number; signal?: AbortSignal } = {}): Promise<{
+	public async downloadUrl(url: string, path: string, options: { maxBytes?: number; signal?: AbortSignal; operationTimeout?: number } = {}): Promise<{
 		filename: string;
 	}> {
 		this.logger.info(`Downloading ${chalk.cyan(url)} to ${chalk.cyanBright(path)} ...`);
 
 		const timeout = 30 * 1000;
-		const operationTimeout = 60 * 1000;
+		// 旗鯖fork: 画像プロキシは、返事の遅い相手に取得の枠を長く取られないように短くする
+		const operationTimeout = options.operationTimeout ?? 60 * 1000;
 		const maxSize = Math.min(this.config.maxFileSize, options.maxBytes ?? this.config.maxFileSize);
 		if (!Number.isFinite(maxSize) || maxSize <= 0) throw new StatusError('File size limit exceeded', 413);
 
