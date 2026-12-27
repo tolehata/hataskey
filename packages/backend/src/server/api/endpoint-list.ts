@@ -640,6 +640,7 @@ export * as 'hata/hatady/goals/create' from './endpoints/hata/hatady/goals/creat
 export * as 'hata/hatady/goals/update' from './endpoints/hata/hatady/goals/update.js';
 export * as 'hata/hatady/goals/delete' from './endpoints/hata/hatady/goals/delete.js';
 export * as 'hata/hatady/activities' from './endpoints/hata/hatady/activities.js';
+export * as 'hata/hatady/collection' from './endpoints/hata/hatady/collection.js';
 export * as 'hata/hatady/media/works/list' from './endpoints/hata/hatady/media/works/list.js';
 export * as 'hata/hatady/media/works/show' from './endpoints/hata/hatady/media/works/show.js';
 export * as 'hata/hatady/media/works/create' from './endpoints/hata/hatady/media/works/create.js';

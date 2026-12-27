@@ -120,12 +120,14 @@ import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import type { HatadyActivity, HatadyMediaWork } from '@/utility/hatady-media.js';
 import { normalizeMediaWorks, requireHatadyActivityPage } from '@/utility/hatady-media.js';
 import { collectWorkPages } from '@/utility/hatady-home.js';
+import { forgetHatadyHome, hatadyWriteCount, recallHatadyHome, rememberHatadyHome } from '@/utility/hatady-home-cache.js';
 import { HATADY_LOOK_GRASS_WEEKS, hatadyDoneRow, hatadyLookBookTrail, hatadyLookGrass, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';
 import type { HatadyLookBook, HatadyLookTodo } from '@/utility/hatady-look.js';
 import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { hatadyDuration } from '@/utility/hatady-ui.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+import { $i } from '@/i.js';
 import '@/components/hatafeed/hatafeed-look.css';
 const homeCopy = i18n.ts._hata._hatady._lookHome;
 const homeCopyX = i18n.tsx._hata._hatady._lookHome;
@@ -346,8 +348,43 @@ function applyPreview(preview: HatadyLookHomePreview): void {
 	loaded.value = true;
 }
 
+type HomeData = { stats: Stats; books: HatadyLookBook[]; works: HatadyMediaWork[]; goals: Goal[]; done: ReturnType<typeof requireHatadyActivityPage> };
+
+/** いま出している内容。覚えた内容が別の画面で読み直した物かを見分ける */
+let shown: HomeData | null = null;
+
+function applyHome(data: HomeData): void {
+	shown = data;
+	stats.value = data.stats;
+	books.value = data.books;
+	works.value = data.works;
+	goalRows.value = data.goals;
+	doneCursors.value = [null];
+	applyDonePage(0, data.done);
+	now.value = new Date();
+	error.value = '';
+	loaded.value = true;
+}
+
+/** ホームを開いた・戻ったとき。少し前に読んだ内容（別の画面で読んだ物も）があれば先に出し、古いときだけ読み直す */
+function resume(): void {
+	const known = $i && !props.preview ? recallHatadyHome<HomeData>($i.id, props.revision) : null;
+	if (known && known.data !== shown) {
+		// 前に始めた読み込みが後から届いても、上書きさせない
+		generation++;
+		doneGeneration++;
+		loading.value = false;
+		doneLoading.value = false;
+		applyHome(known.data);
+	}
+	if (known?.fresh) now.value = new Date();
+	else void load();
+}
+
 async function load(): Promise<void> {
 	if (props.preview) { applyPreview(props.preview); return; }
+	const revision = props.revision, writes = hatadyWriteCount();
+	forgetHatadyHome();
 	const request = ++generation;
 	doneGeneration++;
 	doneLoading.value = false;
@@ -361,15 +398,9 @@ async function load(): Promise<void> {
 			misskeyApi('hata/hatady/activities' as never, doneParams(null) as never),
 		]);
 		if (request !== generation) return;
-		stats.value = statsValue;
-		books.value = bookRows;
-		works.value = workRows;
-		goalRows.value = Array.isArray(goalList) ? goalList : [];
-		doneCursors.value = [null];
-		applyDonePage(0, requireHatadyActivityPage(page));
-		now.value = new Date();
-		error.value = '';
-		loaded.value = true;
+		const data: HomeData = { stats: statsValue, books: bookRows, works: workRows, goals: Array.isArray(goalList) ? goalList : [], done: requireHatadyActivityPage(page) };
+		applyHome(data);
+		if ($i) rememberHatadyHome($i.id, revision, writes, data);
 	} catch {
 		if (request !== generation) return;
 		error.value = i18n.ts._hata._hatady._homeDashboard.loadFailed;
@@ -381,8 +412,8 @@ async function load(): Promise<void> {
 
 watch(loaded, value => { if (value) emit('ready'); }, { flush: 'post' });
 watch(() => props.revision, () => { void load(); });
-watch(() => props.active, active => { if (active && loaded.value) void load(); });
-onMounted(() => { void load(); });
+watch(() => props.active, active => { if (active && loaded.value) resume(); });
+onMounted(resume);
 defineExpose({ reload: load });
 </script>
 

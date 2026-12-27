@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, expect, test, vi } from 'vitest';
-import { loadHatadyCollection } from './hatady-collection.js';
+import { loadHatadyCollection, loadHatadySharedCollectionPage } from './hatady-collection.js';
 import type { HatadyMediaAdvancedFilters } from './hatady-media.js';
 
 const fixture = vi.hoisted(() => ({ api: vi.fn() }));
@@ -92,4 +92,26 @@ test('the two collections start concurrently and an absent viewer never owns ret
 test('all rejects an unknown media category rather than silently omitting or mislabelling it', async () => {
 	fixture.api.mockImplementation(async endpoint => endpoint === booksApi ? [] : [work('unknown', 'unexpected')]);
 	await expect(loadHatadyCollection('all', 'mine', 'viewer', {})).rejects.toThrow('Invalid Hatady collection kind');
+});
+
+const shared = { kind: 'all' as const, scope: 'recent', status: '', favorites: false, recommended: false, query: '  ', sort: 'updatedAt', asc: false, lang: 'ja-JP', filters: {} };
+
+test('ほかの利用者の記録も入る範囲は、条件をサーバーに渡して 1 ページだけ読む', async () => {
+	fixture.api.mockResolvedValueOnce({ items: [work('mine'), work('theirs', 'work', 'other')], nextCursor: 'next', total: 250, statusCounts: { reading: 200, in_progress: 50 } });
+	const first = await loadHatadySharedCollectionPage(shared, 'viewer');
+	expect(fixture.api).toHaveBeenCalledExactlyOnceWith('hata/hatady/collection', { scope: 'recent', kind: 'all', sort: 'updatedAt', order: 'desc', lang: 'ja-JP', limit: 100 });
+	expect(first).toMatchObject({ nextCursor: 'next', total: 250, statusCounts: { reading: 200, in_progress: 50 } });
+	expect(first.works.map(row => [row.id, row.kind, row.mine])).toEqual([['mine', 'book', true], ['theirs', 'work', false]]);
+	fixture.api.mockReset().mockResolvedValueOnce({ items: [], nextCursor: null });
+	const last = await loadHatadySharedCollectionPage({ ...shared, kind: 'movie', scope: 'following', status: 'completed', favorites: true, recommended: true, query: ' 駅 ', sort: 'title', asc: true, filters }, 'viewer', 'next');
+	expect(fixture.api).toHaveBeenCalledExactlyOnceWith('hata/hatady/collection', {
+		scope: 'following', kind: 'movie', sort: 'title', order: 'asc', lang: 'ja-JP', limit: 100, status: 'completed', favorites: true, recommended: true, query: '駅',
+		origin: 'domestic', viewingMode: 'subtitled', isRecommended: false, minRecommendation: 8, cursor: 'next',
+	});
+	expect(last).toEqual({ works: [], nextCursor: null, total: undefined, statusCounts: undefined });
+});
+
+test('記録の中身での絞り込みは、当てられない範囲では黙って外さずに失敗にする', async () => {
+	await expect(loadHatadySharedCollectionPage({ ...shared, kind: 'game', filters }, 'viewer')).rejects.toThrow();
+	expect(fixture.api).not.toHaveBeenCalled();
 });

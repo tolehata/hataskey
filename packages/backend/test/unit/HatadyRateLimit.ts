@@ -22,6 +22,7 @@ import { meta as bookCreateMeta } from '@/server/api/endpoints/hata/hatady/books
 import { meta as bookDeleteMeta } from '@/server/api/endpoints/hata/hatady/books/delete.js';
 import { meta as bookShowMeta } from '@/server/api/endpoints/hata/hatady/books/show.js';
 import { meta as bookUpdateMeta } from '@/server/api/endpoints/hata/hatady/books/update.js';
+import { meta as collectionMeta } from '@/server/api/endpoints/hata/hatady/collection.js';
 import { meta as commentsMeta } from '@/server/api/endpoints/hata/hatady/comments.js';
 import { meta as commentCreateMeta } from '@/server/api/endpoints/hata/hatady/comments/create.js';
 import { meta as commentDeleteMeta } from '@/server/api/endpoints/hata/hatady/comments/delete.js';
@@ -98,6 +99,7 @@ const endpointGroups = [
 		profile: HATADY_RATE_LIMITS.read,
 		endpoints: [
 			['本棚一覧', booksMeta],
+			['コレクション', collectionMeta],
 			['コメント一覧', commentsMeta],
 			['目標一覧', goalsMeta],
 			['学習記録一覧', logsMeta],
@@ -199,7 +201,7 @@ describe('Hatady API のレート制限', () => {
 			// _ で始まるのは共有スキーマ等でエンドポイントではない(_schemas.ts / _shared.ts)。
 			.filter(path => typeof path === 'string' && path.endsWith('.ts') && !path.split('/').pop()!.startsWith('_'));
 
-		expect(endpoints).toHaveLength(70);
+		expect(endpoints).toHaveLength(71);
 		expect(endpointFiles).toHaveLength(endpoints.length);
 		for (const group of endpointGroups) {
 			for (const [name, meta] of group.endpoints) {

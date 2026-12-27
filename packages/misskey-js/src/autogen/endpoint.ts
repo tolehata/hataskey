@@ -620,6 +620,8 @@ import type {
 	HataHatadyBooksShowResponse,
 	HataHatadyBooksUpdateRequest,
 	HataHatadyBooksUpdateResponse,
+	HataHatadyCollectionRequest,
+	HataHatadyCollectionResponse,
 	HataHatadyCommentsRequest,
 	HataHatadyCommentsResponse,
 	HataHatadyCommentsCreateRequest,
@@ -1513,6 +1515,7 @@ export type Endpoints = {
 	'hata/hatady/books/delete': { req: HataHatadyBooksDeleteRequest; res: EmptyResponse };
 	'hata/hatady/books/show': { req: HataHatadyBooksShowRequest; res: HataHatadyBooksShowResponse };
 	'hata/hatady/books/update': { req: HataHatadyBooksUpdateRequest; res: HataHatadyBooksUpdateResponse };
+	'hata/hatady/collection': { req: HataHatadyCollectionRequest; res: HataHatadyCollectionResponse };
 	'hata/hatady/comments': { req: HataHatadyCommentsRequest; res: HataHatadyCommentsResponse };
 	'hata/hatady/comments/create': { req: HataHatadyCommentsCreateRequest; res: HataHatadyCommentsCreateResponse };
 	'hata/hatady/comments/delete': { req: HataHatadyCommentsDeleteRequest; res: HataHatadyCommentsDeleteResponse };

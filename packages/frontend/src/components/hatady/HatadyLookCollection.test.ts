@@ -152,6 +152,17 @@ describe('Hatady のスマホのコレクション', () => {
 		expect(events.at(-1)).toEqual(['pickStatus', ['book', 'finished']]);
 	});
 
+	test('スマホの状態のチップ：件数が分からない間は数字を出さない', async () => {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(HatadyLookCollectionMobileBar as never, { kinds: KINDS, kind: 'book', status: '', statuses: [{ value: 'reading', label: '読書中', n: null }], allCount: null, addLabel: '本を追加', ...CONTROLS }) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await settle();
+		const chips = [...target.querySelectorAll('[role="radio"]')].filter(item => ['すべて', '読書中'].includes(item.getAttribute('aria-label') ?? '')).slice(-2);
+		expect(chips.map(item => item.textContent)).toEqual(['すべて', '読書中']);
+	});
+
 	test('範囲・状態・検索と絞り込み・並び順を、スマホでも操作できる', async () => {
 		const target = window.document.createElement('div');
 		window.document.body.append(target);
@@ -222,5 +233,45 @@ describe('Hatady のスマホのコレクション', () => {
 		await settle();
 		expect(target.querySelector('article')?.textContent).not.toMatch(/^本/u);
 		expect(target.querySelector('article [data-kind-chip]')).toBeNull();
+	});
+});
+
+describe('100 件ずつ読む範囲', () => {
+	test.each(['desktop', 'mobile'] as const)('%s：件数はサーバーの総数だけを出し、「さらに読み込む」で続きを頼む', async layout => {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const events: [string, unknown[]][] = [];
+		const props = reactive({ works: [work({ id: 'b1', title: '統計' })], loading: false, error: '', scope: 'recent', scopeLabel: 'みんな', kind: 'all', status: '', favorites: false, recommended: false, filtered: false, layout,
+			total: null as number | null, hasMore: true, loadingMore: false, moreError: '', switching: false });
+		const app = createApp({ render: () => h(HatadyLookCollection, { ...props, ...listen(['loadMore'], events) }) });
+		app.component('MkAvatar', { render: () => h('img') });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await settle();
+		const heading = () => target.querySelector('[role="status"]')?.textContent;
+		const more = () => [...target.querySelectorAll('button')].find(item => item.textContent === 'さらに読み込む');
+		expect(heading()).toBe('みんな ・ すべて ・ …件');
+		props.total = 250;
+		await settle();
+		expect(heading()).toBe('みんな ・ すべて ・ 250件');
+		more()!.click();
+		expect(events).toEqual([['loadMore', []]]);
+		props.loadingMore = true;
+		await settle();
+		expect(more()!.disabled).toBe(true);
+		// 続きだけの失敗では、読めた一覧を残して知らせる
+		props.loadingMore = false;
+		props.moreError = '読み込めませんでした';
+		await settle();
+		expect(target.querySelector('[role="alert"]')?.textContent).toBe('読み込めませんでした');
+		expect(target.querySelectorAll('article')).toHaveLength(1);
+		expect(more()!.disabled).toBe(false);
+		props.switching = true;
+		await settle();
+		expect(target.querySelector('[data-switching]')?.getAttribute('aria-busy')).toBe('true');
+		expect(more()!.disabled).toBe(true);
+		Object.assign(props, { hasMore: false, switching: false, moreError: '' });
+		await settle();
+		expect(more()).toBeUndefined();
 	});
 });

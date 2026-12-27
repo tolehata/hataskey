@@ -125,21 +125,23 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 			<!-- 旗鯖fork(2026-11-27 段階8g): スマホのコレクション（キャンバス HatadyMobile の isCollection）。種類と＋、範囲・状態・絞り込みと並び順、種類を選ぶと状態（件数つき）、件数の文、表紙の3列 -->
 			<div v-else-if="activeTab === 'collection' && lookNarrow" class="hatafeed-look-scope" :class="$style.lookMobileStack">
 				<HatadyLookCollectionMobileBar
-					:kinds="collectionKinds" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :statuses="lookMobileStatuses" :allCount="collectionWorks.length" :addLabel="headerCreateLabel"
+					:kinds="collectionKinds" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :statuses="lookMobileStatuses" :allCount="collectionAllCount" :addLabel="headerCreateLabel"
 					:scope="collectionScope" :scopeOptions="scopeOptions" :favorites="favoritesOnly" :recommended="recommendedOnly" :sort="collectionSort" :asc="sortAsc" :query="collectionQuery" :filters="mediaFiltersDraft" :sessionKinds="lookSessionKinds"
 					@update:kind="setCollectionKind" @pickStatus="pickCollectionStatus" @add="addCollectionWork($event)"
 					@update:scope="setCollectionScope" @update:favorites="favoritesOnly = $event" @update:recommended="recommendedOnly = $event" @update:sort="collectionSort = $event" @update:asc="sortAsc = $event" @update:query="collectionQuery = $event" @update:filters="mediaFiltersDraft = $event" @applyFilters="applyMediaFilters" @resetFilters="resetMediaFilters"
 				/>
 				<HatadyLookCollection
 					layout="mobile" :works="filteredWorks" :loading="collectionLoading" :error="collectionError" :scope="collectionScope" :scopeLabel="scopeOptions.find(option => option.value === collectionScope)?.label ?? ''" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :favorites="favoritesOnly" :recommended="recommendedOnly" :filtered="!!collectionQuery.trim()" :dark="pageOnDark"
-					@open="openWork" @clear="clearCollectionFilter" @reload="loadCollection"
+					:total="collectionShared ? collectionTotal : undefined" :hasMore="collectionShared && !!collectionCursor" :loadingMore="collectionLoadingMore" :moreError="collectionMoreError" :switching="collectionSwitching"
+					@open="openWork" @clear="clearCollectionFilter" @reload="loadCollection" @loadMore="loadMoreCollection"
 				/>
 			</div>
 			<!-- 旗鯖fork(2026-11-26 段階8d): PC のコレクション（キャンバス HatadyPC の isCollection）。範囲・種類・状態・絞り込みと並び順はナビの2段目 -->
 			<div v-else-if="activeTab === 'collection' && lookWide" class="hatafeed-look-scope" :class="$style.lookTimelineWrap">
 				<HatadyLookCollection
 					:works="filteredWorks" :loading="collectionLoading" :error="collectionError" :scope="collectionScope" :scopeLabel="scopeOptions.find(option => option.value === collectionScope)?.label ?? ''" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :favorites="favoritesOnly" :recommended="recommendedOnly" :filtered="!!collectionQuery.trim()" :dark="pageOnDark"
-					@open="openWork" @clear="clearCollectionFilter" @reload="loadCollection"
+					:total="collectionShared ? collectionTotal : undefined" :hasMore="collectionShared && !!collectionCursor" :loadingMore="collectionLoadingMore" :moreError="collectionMoreError" :switching="collectionSwitching"
+					@open="openWork" @clear="clearCollectionFilter" @reload="loadCollection" @loadMore="loadMoreCollection"
 				/>
 			</div>
 			<HatadyProfile
@@ -214,7 +216,8 @@ import {
 	normalizeHatadyLogKinds,
 } from '@/utility/hatady-media.js';
 import { activityKind, localDateKey } from '@/utility/hatady-home.js';
-import { loadHatadyCollection } from '@/utility/hatady-collection.js';
+import { loadHatadyCollection, loadHatadySharedCollectionPage } from '@/utility/hatady-collection.js';
+import type { HatadySharedCollectionPage, HatadySharedCollectionQuery } from '@/utility/hatady-collection.js';
 import { useHatadyActivityActions } from '@/utility/hatady-activity-actions.js';
 import { openHatadyRecord } from '@/utility/hatady-record-launcher.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
@@ -404,6 +407,11 @@ let recordsRequest = 0,
 	motionRevision = 0,
 	recordsQuery = '',
 	collectionRequestQuery = '',
+	/** 最後に読みに行った条件・いま出している一覧の条件・続きを読むときの条件（ほかの利用者の記録も入る範囲だけ） */
+	collectionRequestedKey = '',
+	collectionShownKey = '',
+	collectionPageQuery: HatadySharedCollectionQuery | undefined,
+	collectionSearchTimer: number | undefined,
 	activeMotion: ReturnType<typeof captureHatadyPageSlide> | undefined,
 	listEntrance: ReturnType<typeof createHatadyListEntrance> | undefined;
 const scrollPositions = new Map<string, number>();
@@ -633,6 +641,21 @@ const collectionScope = ref('mine'),
 	collectionWorks = ref<HatadyHomeWork[]>([]),
 	collectionLoading = ref(false),
 	collectionError = ref('');
+// 旗鯖fork: ほかの利用者の記録も入る範囲は、サーバーで絞って並べた一覧を 100 件ずつ読む。件数もサーバーが全件を数えた値だけを出す
+const collectionShared = computed(() => collectionScope.value !== 'mine'),
+	collectionCursor = ref<string | null>(null),
+	collectionTotal = ref<number | null>(null),
+	collectionStatusCounts = ref<Record<string, number> | null>(null),
+	collectionSwitching = ref(false),
+	collectionLoadingMore = ref(false),
+	collectionMoreError = ref('');
+const collectionAllCount = computed(() => !collectionShared.value ? collectionWorks.value.length : collectionStatusCounts.value && Object.values(collectionStatusCounts.value).reduce((sum, count) => sum + count, 0));
+
+function collectionStatusCount(status: string): number | null {
+	if (!collectionShared.value) return collectionWorks.value.filter(work => work.status === status).length;
+	return collectionStatusCounts.value && (collectionStatusCounts.value[status] ?? 0);
+}
+
 const collectionQuery = ref(''),
 	collectionStatus = ref(''),
 	collectionSort = ref('updatedAt'),
@@ -649,8 +672,8 @@ function statusesFor(kind: string): string[] {
 	return kind === 'book' ? ['want', 'reading', 'finished', 'tsundoku'] : mediaStatusOptions(kind as HatadyMediaKind);
 }
 
-/** 旗鯖fork(2026-11-27 段階8g): スマホのコレクションの状態のチップ（種類を選んだときだけ。件数は読み込んだ一覧から数える） */
-const lookMobileStatuses = computed(() => collectionKind.value === 'all' ? [] : statusesFor(collectionKind.value).map(status => ({ value: status, label: statusLabel(status), n: collectionWorks.value.filter(work => work.status === status).length })));
+/** 旗鯖fork(2026-11-27 段階8g): スマホのコレクションの状態のチップ（種類を選んだときだけ） */
+const lookMobileStatuses = computed(() => collectionKind.value === 'all' ? [] : statusesFor(collectionKind.value).map(status => ({ value: status, label: statusLabel(status), n: collectionStatusCount(status) })));
 
 function statusLabel(status: string, kind = collectionKind.value): string {
 	if (kind === 'book') return String((copy as any)[`status_${status}`] || status);
@@ -662,6 +685,7 @@ function statusLabel(status: string, kind = collectionKind.value): string {
 
 const collator = new Intl.Collator(versatileLang, { usage: 'sort', sensitivity: 'base' });
 const filteredWorks = computed(() => {
+	if (collectionShared.value) return collectionWorks.value;
 	const query = collectionQuery.value.normalize('NFKC').toLowerCase(),
 		dir = sortAsc.value ? 1 : -1;
 	return collectionWorks.value
@@ -718,12 +742,12 @@ function resetMediaFilters(): void {
 	loadCollection();
 }
 
-function setCollectionKind(value: string): void {
+function setCollectionKind(value: string, status = ''): void {
 	if (value === collectionKind.value) return;
 	preparePageMotion(collectionKinds.findIndex(option => option.value === value) > collectionKinds.findIndex(option => option.value === collectionKind.value) ? 1 : -1);
 	collectionKind.value = value;
 	remember('hatadyCollectionKind', value);
-	collectionStatus.value = '';
+	collectionStatus.value = status;
 	collectionSort.value = 'updatedAt';
 	mediaFiltersDraft.value = emptyMediaFilters();
 	mediaFiltersApplied.value = emptyMediaFilters();
@@ -732,8 +756,8 @@ function setCollectionKind(value: string): void {
 
 /** 状態（キャンバス HatadyPC）：すべてのときに選ぶと、種類もその種類に切り替わる。空は「すべての状態」 */
 function pickCollectionStatus(kind: string, status: string): void {
-	if (status && kind !== collectionKind.value) setCollectionKind(kind);
-	collectionStatus.value = status ? collectionKind.value === 'all' ? `${kind}:${status}` : status : '';
+	if (status && kind !== collectionKind.value) setCollectionKind(kind, status);
+	else collectionStatus.value = status ? collectionKind.value === 'all' ? `${kind}:${status}` : status : '';
 }
 
 function clearCollectionFilter(filter: HatadyLookCollectionFilter): void {
@@ -758,9 +782,16 @@ async function loadCollection(): Promise<void> {
 	if (query !== collectionRequestQuery) {
 		collectionRequestQuery = query;
 		collectionWorks.value = [];
+		collectionShownKey = '';
+		collectionTotal.value = null;
+		collectionStatusCounts.value = null;
 	}
 	collectionLoading.value = true;
 	collectionError.value = '';
+	collectionLoadingMore.value = false;
+	collectionMoreError.value = '';
+	collectionSwitching.value = false;
+	if (collectionShared.value) return loadSharedCollection(request);
 	try {
 		const list = await loadHatadyCollection(kind as 'all' | HatadyHomeWork['kind'], collectionScope.value, $i?.id, mediaFiltersApplied.value);
 		if (request === collectionRequest) collectionWorks.value = list;
@@ -770,6 +801,87 @@ async function loadCollection(): Promise<void> {
 		if (request === collectionRequest) collectionLoading.value = false;
 	}
 }
+
+function sharedCollectionQuery(): HatadySharedCollectionQuery {
+	return {
+		kind: collectionKind.value as HatadySharedCollectionQuery['kind'], scope: collectionScope.value, status: collectionStatus.value,
+		favorites: favoritesOnly.value, recommended: recommendedOnly.value, query: collectionQuery.value.trim(), sort: collectionSort.value, asc: sortAsc.value,
+		lang: versatileLang, filters: mediaFiltersApplied.value,
+	};
+}
+
+async function loadSharedCollection(request: number): Promise<void> {
+	const query = sharedCollectionQuery(), key = JSON.stringify(query);
+	// 同じ条件の読み直し（記録を保存したあとなど）では、開いていた件数まで読んで、見ていた場所を保つ
+	const keep = key === collectionShownKey ? collectionWorks.value.length : 0;
+	collectionRequestedKey = key;
+	collectionSwitching.value = collectionWorks.value.length > 0 && key !== collectionShownKey;
+	try {
+		const first = await loadHatadySharedCollectionPage(query, $i?.id);
+		let works = first.works, page: HatadySharedCollectionPage = first;
+		while (request === collectionRequest && page.nextCursor && works.length < keep) {
+			page = await loadHatadySharedCollectionPage(query, $i?.id, page.nextCursor);
+			works = mergeCollectionWorks(works, page.works);
+		}
+		if (request !== collectionRequest) return;
+		collectionWorks.value = works;
+		collectionCursor.value = page.nextCursor;
+		collectionTotal.value = first.total ?? null;
+		collectionStatusCounts.value = first.statusCounts ?? null;
+		collectionShownKey = key;
+		collectionPageQuery = query;
+	} catch {
+		if (request !== collectionRequest) return;
+		collectionError.value = String(mediaCopy.loadFailed);
+		// 残していた一覧と件数は前の条件のもの。見せずに空にする
+		if (key !== collectionShownKey) {
+			collectionWorks.value = [];
+			collectionCursor.value = null;
+			collectionTotal.value = null;
+			collectionShownKey = '';
+		}
+	} finally {
+		if (request === collectionRequest) {
+			collectionLoading.value = false;
+			collectionSwitching.value = false;
+		}
+	}
+}
+
+function mergeCollectionWorks(current: HatadyHomeWork[], added: HatadyHomeWork[]): HatadyHomeWork[] {
+	return [...new Map([...current, ...added].map(work => [`${work.kind}:${work.id}`, work])).values()];
+}
+
+async function loadMoreCollection(): Promise<void> {
+	const cursor = collectionCursor.value, query = collectionPageQuery, request = collectionRequest;
+	if (!cursor || !query || collectionLoading.value || collectionLoadingMore.value) return;
+	collectionLoadingMore.value = true;
+	collectionMoreError.value = '';
+	try {
+		const page = await loadHatadySharedCollectionPage(query, $i?.id, cursor);
+		if (request !== collectionRequest) return;
+		collectionWorks.value = mergeCollectionWorks(collectionWorks.value, page.works);
+		collectionCursor.value = page.nextCursor;
+	} catch {
+		if (request === collectionRequest) collectionMoreError.value = String(mediaCopy.loadFailed);
+	} finally {
+		if (request === collectionRequest) collectionLoadingMore.value = false;
+	}
+}
+
+/** 条件が変わったら、サーバーに読みに行く（自分の記録は全件が手元にあるので、手元で絞って並べる） */
+function reloadChangedCollection(): void {
+	window.clearTimeout(collectionSearchTimer);
+	if (activeTab.value !== 'collection' || !collectionShared.value || JSON.stringify(sharedCollectionQuery()) === collectionRequestedKey) return;
+	void loadCollection();
+}
+
+watch([collectionStatus, favoritesOnly, recommendedOnly, collectionSort, sortAsc], reloadChangedCollection);
+watch(collectionQuery, () => {
+	window.clearTimeout(collectionSearchTimer);
+	if (collectionShared.value) collectionSearchTimer = window.setTimeout(reloadChangedCollection, 300);
+});
+onUnmounted(() => { window.clearTimeout(collectionSearchTimer); });
 
 async function refresh(): Promise<void> {
 	revision.value++;
@@ -854,6 +966,9 @@ function onActivityDeleted(activity: HatadyActivity): void {
 }
 
 function removeCollectionWork(id: string): void {
+	const removed = collectionShared.value ? collectionWorks.value.find(work => work.id === id) : undefined;
+	if (removed && collectionTotal.value != null) collectionTotal.value--;
+	if (removed && collectionStatusCounts.value?.[removed.status]) collectionStatusCounts.value[removed.status]--;
 	collectionWorks.value = collectionWorks.value.filter(work => work.id !== id);
 }
 

@@ -2578,6 +2578,8 @@ declare namespace entities {
         HataHatadyBooksShowResponse,
         HataHatadyBooksUpdateRequest,
         HataHatadyBooksUpdateResponse,
+        HataHatadyCollectionRequest,
+        HataHatadyCollectionResponse,
         HataHatadyCommentsRequest,
         HataHatadyCommentsResponse,
         HataHatadyCommentsCreateRequest,
@@ -4023,6 +4025,12 @@ type HataHatadyBooksUpdateRequest = operations['hata___hatady___books___update']
 
 // @public (undocumented)
 type HataHatadyBooksUpdateResponse = operations['hata___hatady___books___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataHatadyCollectionRequest = operations['hata___hatady___collection']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataHatadyCollectionResponse = operations['hata___hatady___collection']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataHatadyCommentsCreateRequest = operations['hata___hatady___comments___create']['requestBody']['content']['application/json'];

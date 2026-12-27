@@ -31,8 +31,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		/>
 	</section>
 	<div v-if="statuses.length" role="radiogroup" :aria-label="cBarCopyX.statusOf({ kindLabel })" :class="$style.statuses" data-status-chips>
-		<button type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="!status" :aria-label="cBarCopyX.allWithCount({ allCount })" @click="emit('pickStatus', kind, '')">{{ cBarCopy.all }}<span :class="$style.count">{{ allCount }}</span></button>
-		<button v-for="item in statuses" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="item.value === status" :aria-label="cBarCopyX.labelWithCount({ label: item.label, n: item.n })" @click="emit('pickStatus', kind, item.value)">{{ item.label }}<span :class="$style.count">{{ item.n }}</span></button>
+		<button type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="!status" :aria-label="allCount == null ? cBarCopy.all : cBarCopyX.allWithCount({ allCount })" @click="emit('pickStatus', kind, '')">{{ cBarCopy.all }}<span v-if="allCount != null" :class="$style.count">{{ allCount }}</span></button>
+		<button v-for="item in statuses" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="item.value === status" :aria-label="item.n == null ? item.label : cBarCopyX.labelWithCount({ label: item.label, n: item.n })" @click="emit('pickStatus', kind, item.value)">{{ item.label }}<span v-if="item.n != null" :class="$style.count">{{ item.n }}</span></button>
 	</div>
 </div>
 </template>
@@ -55,10 +55,10 @@ const props = defineProps<{
 	kind: string;
 	/** 選んでいる状態（'' はすべて） */
 	status: string;
-	/** 種類の状態と件数（すべてのときは空） */
-	statuses: readonly { value: string; label: string; n: number }[];
+	/** 種類の状態と件数（すべてのときは空。件数がまだ分からないときは null） */
+	statuses: readonly { value: string; label: string; n: number | null }[];
 	/** 種類の作品の数（状態の「すべて」の件数） */
-	allCount: number;
+	allCount: number | null;
 	addLabel: string;
 	scope: string;
 	scopeOptions: readonly { value: string; label: string }[];

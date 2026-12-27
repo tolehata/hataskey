@@ -35,6 +35,7 @@ import {
 } from '@/models/HatadyMediaSession.js';
 import { MiHatadyMediaComment } from '@/models/HatadyMediaComment.js';
 import { MiHatadyMediaReaction } from '@/models/HatadyMediaReaction.js';
+import { MiHatadyBook } from '@/models/HatadyBook.js';
 import { MiHatadyNotification } from '@/models/HatadyNotification.js';
 import { IdService } from '@/core/IdService.js';
 import { RoleService } from '@/core/RoleService.js';
@@ -46,6 +47,7 @@ import { HatadyEntityService } from '@/core/entities/HatadyEntityService.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 import { bindThis } from '@/decorators.js';
 import { mergeHatadyDetails, normalizeHatadyDuration, normalizeHatadyStartedAt, normalizeHatadyTags, packHatadyDetails } from '@/core/HatadyRecordData.js';
+import { buildHatadyCollectionQuery, decodeHatadyCollectionCursor, encodeHatadyCollectionCursor, hatadyTitleCollation, type HatadyCollectionOptions } from '@/misc/hatady-collection-query.js';
 
 const MOVIE_FIELDS = ['runtimeMinutes', 'genres', 'origin', 'viewingMode', 'primaryLanguage', 'highlights', 'highlightsSpoiler'] as const;
 const GAME_FIELDS = ['platforms', 'developer', 'publisher'] as const;
@@ -594,6 +596,77 @@ export class HatadyMediaService {
 		// SQL 側で絞った後にも中央認可を通し、将来の visibility 追加時の漏洩を防ぐ。
 		const allowed = await Promise.all(rows.map(work => this.canViewWork(work, viewerId, staffAccess)));
 		return rows.filter((_, index) => allowed[index]);
+	}
+
+	/** 題名を画面の言語の順に並べる照合順序。DB に無ければ既定に任せる */
+	private async titleCollation(lang: string | undefined): Promise<string | null> {
+		const name = hatadyTitleCollation(lang);
+		const rows: unknown[] = await this.db.query('SELECT 1 FROM pg_collation WHERE collname = $1 AND collnamespace = \'pg_catalog\'::regnamespace', [name]);
+		return rows.length > 0 ? name : null;
+	}
+
+	/**
+	 * 旗鯖fork: 本と作品をまとめた、ほかの利用者の記録も入る一覧。絞り込み・並べ替え・検索は全件に当て、limit 件ずつ返す。
+	 * total と statusCounts は、最初のページにだけ付ける。
+	 */
+	@bindThis
+	public async listCollection(viewerId: string, options: HatadyCollectionOptions & { cursor?: string; limit: number }) {
+		const staff = options.scope === 'all';
+		if (staff && !(await this.hatadyService.canModerate(viewerId))) throw new Error(HatadyMediaService.ERR_NOT_FOUND);
+		const after = options.cursor != null ? decodeHatadyCollectionCursor(options.cursor, options) : null;
+		const limit = Math.min(100, Math.max(1, options.limit));
+		const query = buildHatadyCollectionQuery(options, {
+			viewerId,
+			staff,
+			excludedUserIds: staff ? [] : [...await this.hatadyService.getTimelineExcludedUserIds(viewerId)],
+			activeOwner: hatadyActiveOwnerCondition,
+			collation: options.sort === 'title' ? await this.titleCollation(options.lang) : null,
+		});
+		const page = query.page(limit + 1, after);
+		const counts = after ? null : query.counts();
+		const [found, countRows] = await Promise.all([
+			this.db.query(page.sql, page.parameters) as Promise<{ id: string; kind: string; favorite: boolean; key: string | null }[]>,
+			counts ? this.db.query(counts.sql, counts.parameters) as Promise<{ status: string; count: number; matched: number }[]> : null,
+		]);
+		const rows = found.slice(0, limit);
+		const idsOf = (isBook: boolean) => rows.filter(row => (row.kind === 'book') === isBook).map(row => row.id);
+		const [bookIds, workIds] = [idsOf(true), idsOf(false)];
+		const [books, works] = await Promise.all([
+			bookIds.length > 0 ? this.db.getRepository(MiHatadyBook).findBy({ id: In(bookIds) }) : [],
+			workIds.length > 0 ? this.worksRepository.findBy({ id: In(workIds) }) : [],
+		]);
+		// SQL で絞った後にも中央の認可を通す。見られるかは持ち主と公開範囲で決まるので、同じ組の判定は繰り返さない。
+		const access = new Map<string, Promise<boolean>>();
+		const viewable = async <T extends MiHatadyBook | MiHatadyMediaWork>(items: T[], check: (item: T) => Promise<boolean>): Promise<T[]> => {
+			const allowed = await Promise.all(items.map(item => {
+				const key = `${item.userId}:${item.visibility}`;
+				const known = access.get(key) ?? check(item);
+				access.set(key, known);
+				return known;
+			}));
+			return items.filter((_, index) => allowed[index]);
+		};
+		const [visibleBooks, visibleWorks] = [
+			await viewable(books, book => this.hatadyService.canViewBook(book, viewerId, staff)),
+			await viewable(works, work => this.canViewWork(work, viewerId, staff)),
+		];
+		const [packedBooks, packedWorks] = await Promise.all([
+			this.hatadyEntityService.packBooks(visibleBooks, staff ? null : viewerId),
+			this.packWorks(visibleWorks, viewerId, staff),
+		]);
+		const packed = new Map<string, Record<string, unknown>>([
+			...packedBooks.map(book => [`book:${book.id}`, { ...book, kind: 'book' }] as const),
+			...packedWorks.map(work => [`${work.kind}:${work.id}`, work] as const),
+		]);
+		const last = rows.at(-1);
+		return {
+			items: rows.map(row => packed.get(`${row.kind}:${row.id}`)).filter(item => item != null),
+			nextCursor: found.length > limit && last ? encodeHatadyCollectionCursor(last, options) : null,
+			...(countRows ? {
+				total: countRows.reduce((sum, row) => sum + row.matched, 0),
+				statusCounts: Object.fromEntries(countRows.map(row => [row.status, row.count])),
+			} : {}),
+		};
 	}
 
 	@bindThis

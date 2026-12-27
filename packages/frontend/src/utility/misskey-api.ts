@@ -7,6 +7,8 @@ import * as Misskey from 'misskey-js';
 import { ref } from 'vue';
 import { apiUrl } from '@@/js/config.js';
 import { $i } from '@/i.js';
+// 旗鯖fork: Hatady の記録が変わったら、覚えたホームの内容を使わない
+import { noteHatadyWrite } from '@/utility/hatady-home-cache.js';
 export const pendingApiRequestsCount = ref(0);
 
 // Implements Misskey.api.ApiClient.request
@@ -26,6 +28,7 @@ export function misskeyApi<
 
 	const onFinally = () => {
 		pendingApiRequestsCount.value--;
+		noteHatadyWrite(endpoint); // 旗鯖fork: 待っている側より先に数える
 	};
 
 	const promise = new Promise<_ResT>((resolve, reject) => {

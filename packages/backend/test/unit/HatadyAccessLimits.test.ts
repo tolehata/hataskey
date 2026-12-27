@@ -11,6 +11,7 @@ import { HATADY_SUBJECT_TREND_MAX, HatadyService } from '@/core/HatadyService.js
 import { HatadyEntityService } from '@/core/entities/HatadyEntityService.js';
 import ActivitiesEndpoint from '@/server/api/endpoints/hata/hatady/activities.js';
 import BookShowEndpoint from '@/server/api/endpoints/hata/hatady/books/show.js';
+import CollectionEndpoint from '@/server/api/endpoints/hata/hatady/collection.js';
 import CommentsEndpoint from '@/server/api/endpoints/hata/hatady/comments.js';
 import LogShowEndpoint from '@/server/api/endpoints/hata/hatady/logs/show.js';
 import MediaCommentsEndpoint from '@/server/api/endpoints/hata/hatady/media/comments/list.js';
@@ -209,6 +210,16 @@ describe('スタッフの確認の経路は本人のログインだけ（AZ-08�
 		}
 		expect(list).toHaveBeenCalledTimes(2);
 		expect(listWorks).toHaveBeenCalledTimes(2);
+	});
+
+	test('まとめた一覧の scope: all も、アプリと Play のトークンでは読む前に断る', async () => {
+		const listCollection = vi.fn(async () => ({ items: [], nextCursor: null }));
+		const endpoint = new CollectionEndpoint({ listCollection } as never);
+		await expect(endpoint.exec({ scope: 'all' }, viewer, null, flashToken)).rejects.toMatchObject({ code: 'NO_SUCH_HATADY_MEDIA' });
+		await expect(endpoint.exec({ scope: 'all' }, viewer, appToken, null)).rejects.toMatchObject({ code: 'NO_SUCH_HATADY_MEDIA' });
+		expect(listCollection).not.toHaveBeenCalled();
+		await expect(endpoint.exec({ scope: 'recent' }, viewer, appToken, null)).resolves.toBeDefined();
+		await expect(endpoint.exec({ scope: 'all' }, viewer, null, null)).resolves.toBeDefined();
 	});
 });
 

@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="loading && !works.length && !error" :class="$style.loading"><HataAppLoading app="hatady" :size="32" :monochrome="dark" :label="collCopy.loading"/></div>
 	<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" @click="emit('reload')">{{ collCopy.reload }}</button></p>
 	<div v-else-if="!loading && !works.length" role="status" :class="$style.empty"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>{{ emptyText }}</span></div>
-	<div :class="$style.grid" :data-kind="kind">
+	<div :class="$style.grid" :data-kind="kind" :data-switching="switching || undefined" :aria-busy="switching || undefined">
 		<article v-for="work in works" :key="work.id" :class="[$style.item, work.kind === 'work' ? $style.workItem : $style.mediaItem]" :data-span="work.kind === 'work' && kind === 'all'">
 			<template v-if="work.kind === 'work'">
 				<p :class="$style.workHead"><MkAvatar v-if="work.raw.user" :class="$style.workAvatar" :user="work.raw.user" aria-hidden="true"/><span class="hfl-ell">{{ ownerName(work) }}</span><span role="img" :aria-label="visibilityOf(work).label" :title="visibilityOf(work).label" :class="$style.vis"><HatadyIcon :name="visibilityOf(work).icon" :size="14" :stroke="2"/></span><span :class="$style.status" :data-strong="strong(work.status)" style="margin-left: auto">{{ statusName(work.kind, work.status) }}</span></p>
@@ -44,6 +44,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 		</article>
 	</div>
+	<p v-if="moreError" role="alert" :class="$style.moreError">{{ moreError }}</p>
+	<button v-if="hasMore" type="button" class="hfl-press" :class="$style.more" :disabled="loadingMore || switching" @click="emit('loadMore')">{{ i18n.ts._hata._hatady._lookPage.loadMore }}</button>
 </section>
 </template>
 
@@ -79,11 +81,19 @@ const props = defineProps<{
 	dark?: boolean;
 	/** 旗鯖fork(2026-11-27 段階8g): スマホ（キャンバス HatadyMobile の isCollection）。表紙の3列・作者とジャンルは出さず状態だけ・状態の札は上の段のチップ */
 	layout?: 'desktop' | 'mobile';
+	/** 条件に合う総数。渡さないときは works が全件。null はまだ分からない */
+	total?: number | null;
+	/** 続きがあるか（100 件ずつ読む範囲だけ） */
+	hasMore?: boolean;
+	loadingMore?: boolean;
+	moreError?: string;
+	/** 条件を替えて新しい一覧を待っている間（前の一覧を薄くして残す） */
+	switching?: boolean;
 }>();
 const mobile = computed(() => props.layout === 'mobile');
 /** 表紙の幅。スマホは 320px の画面で3列に収まる 92px */
 const coverWidth = computed(() => mobile.value ? 92 : 112);
-const emit = defineEmits<{ open: [work: HatadyHomeWork]; clear: [filter: HatadyLookCollectionFilter]; reload: [] }>();
+const emit = defineEmits<{ open: [work: HatadyHomeWork]; clear: [filter: HatadyLookCollectionFilter]; reload: []; loadMore: [] }>();
 
 const KIND_LABELS: Record<string, string> = { all: collCopy.all, book: collCopy.books, movie: collCopy.movies, game: collCopy.games, work: collCopy.work };
 const KIND_ICONS: Record<string, HatadyIconName> = { book: 'book', movie: 'movie', game: 'game', work: 'briefcase' };
@@ -94,7 +104,7 @@ const active = computed(() => [
 	...(props.favorites ? [{ key: 'favorites' as const, label: collCopy.favorite, clearLabel: collCopy.clearFavoritesFilter }] : []),
 	...(props.recommended ? [{ key: 'recommended' as const, label: collCopy.recommended, clearLabel: collCopy.clearRecommendedFilter }] : []),
 ]);
-const heading = computed(() => collCopyX.heading({ scopeLabel: props.scopeLabel, p: KIND_LABELS[props.kind] ?? props.kind, worksCount: props.works.length }));
+const heading = computed(() => collCopyX.heading({ scopeLabel: props.scopeLabel, p: KIND_LABELS[props.kind] ?? props.kind, worksCount: props.total === undefined ? props.works.length : props.total ?? '…' }));
 const emptyText = computed(() => active.value.length || props.filtered ? collCopy.noTitlesMatchFilters : EMPTY[props.kind] ?? EMPTY.all);
 
 function mediaKind(work: HatadyHomeWork): 'movie' | 'game' { return work.kind === 'movie' ? 'movie' : 'game'; }
@@ -149,6 +159,10 @@ function workFoot(work: HatadyHomeWork): string {
 .error > button { height: 36px; padding: 0 14px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; cursor: pointer; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-flow: dense; align-items: stretch; gap: 14px; }
 .grid[data-kind='work'] { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.grid[data-switching] { opacity: .45; pointer-events: none; }
+.more { flex: none; min-height: 44px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 13px; cursor: pointer; }
+.more:disabled { opacity: .6; cursor: default; }
+.moreError { flex: none; margin: 0; text-align: center; font-size: 13px; color: var(--hl-muted); }
 .item { position: relative; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid var(--hl-line); border-radius: 20px; background: var(--hl-panel); color: var(--hl-text); transition: box-shadow .45s cubic-bezier(.2, .75, .2, 1), transform .45s cubic-bezier(.2, .75, .2, 1); }
 .item:is(:hover, :focus-within) { box-shadow: inset 0 0 0 1.5px var(--hl-line2); transform: translateY(-2px); }
 .mediaItem { padding: 14px 16px; }
@@ -201,7 +215,7 @@ function workFoot(work: HatadyHomeWork): string {
 .progress { margin-top: 8px; display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--hl-accent-soft); }
 .progress > span { display: block; height: 100%; border-radius: 999px; background: var(--hl-accent); }
 .rec { margin-top: 10px; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border: 1px solid var(--hl-line2); border-radius: 999px; color: var(--hl-sub); font-size: 11px; font-weight: 700; }
-:is(.active button, .error > button):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+:is(.active button, .error > button, .more):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 :global([data-motion='false']) .item { transition: none; }
 @media (prefers-reduced-motion: reduce) { .item { transition: none; } .item:is(:hover, :focus-within) { transform: none; } }
 /* 旗鯖fork(2026-11-27 段階8g): スマホ（キャンバス HatadyMobile の isCollection）。本文の入れ物（ページ）がスクロールするので自分ではしない。

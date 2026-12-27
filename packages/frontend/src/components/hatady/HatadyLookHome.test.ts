@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 
 const api = vi.hoisted(() => ({ call: vi.fn() }));
+const me = vi.hoisted(() => ({ id: 'me' }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api.call }));
+vi.mock('@/i.js', () => ({ $i: me }));
 vi.mock('@/utility/hatady-prefs.js', () => ({ hatadyTzOffset: () => -540 }));
 vi.mock('@@/js/locale.js', async () => {
 	const { readFileSync } = await import('node:fs');
@@ -13,6 +15,7 @@ vi.mock('@@/js/locale.js', async () => {
 });
 
 import HatadyLookHome from '@/components/hatady/HatadyLookHome.vue';
+import { forgetHatadyHome, noteHatadyWrite } from '@/utility/hatady-home-cache.js';
 
 const today = new Date();
 const daysAgo = (days: number) => { const date = new Date(today); date.setDate(date.getDate() - days); return date.toISOString(); };
@@ -33,7 +36,7 @@ function respond(values: { stats?: unknown; books?: unknown[]; works?: unknown[]
 
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); cleanup = undefined; });
-beforeEach(() => { api.call.mockReset(); });
+beforeEach(() => { api.call.mockReset(); forgetHatadyHome(); me.id = 'me'; });
 
 async function settle() { for (let i = 0; i < 8; i++) { await Promise.resolve(); await nextTick(); } }
 
@@ -248,5 +251,157 @@ describe('Hatady のホームの見本（preview）', () => {
 		expect(done.querySelectorAll('button.hfl-row')).toHaveLength(sample.home.activities.length);
 		expect(done.textContent).toContain('川沿いを散歩');
 		expect(done.querySelector('[aria-label="次のページ"]')).toBeNull();
+	});
+});
+
+describe('ホームに戻ったときの読み直し', () => {
+	beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 10, 12, 0, 0) }); });
+	afterEach(() => { vi.useRealTimers(); });
+
+	function open(props: { active: boolean; revision: number }) {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(HatadyLookHome, { ...props }) });
+		app.mount(target);
+		const close = () => { app.unmount(); target.remove(); };
+		cleanup = close;
+
+		return { target, close };
+	}
+
+	const reading = (title: string) => respond({ stats: { totalLogs: 4, recordedToday: true }, books: [{ id: 'b1', title, status: 'reading' }] });
+
+	test('1 分以内に戻ったときは読み直さず、過ぎていれば読み直す', async () => {
+		reading('前の本');
+		const props = reactive({ active: true, revision: 0 });
+		open(props);
+		await settle();
+		expect(api.call).toHaveBeenCalledTimes(5);
+		const back = async () => { api.call.mockClear(); props.active = false; await settle(); props.active = true; await settle(); };
+		vi.advanceTimersByTime(59_000);
+		await back();
+		expect(api.call).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1000);
+		await back();
+		expect(api.call).toHaveBeenCalledTimes(5);
+	});
+
+	test('部品を作り直しても、覚えた内容をすぐ出す。古いときは出してから読み直す', async () => {
+		reading('前の本');
+		const first = open({ active: true, revision: 0 });
+		await settle();
+		first.close();
+		api.call.mockClear();
+		reading('新しい本');
+		const second = open({ active: true, revision: 0 });
+		await nextTick();
+		expect(section(second.target, '記録状況').textContent).toContain('前の本');
+		await settle();
+		expect(api.call).not.toHaveBeenCalled();
+		second.close();
+		vi.advanceTimersByTime(60_000);
+		const third = open({ active: true, revision: 0 });
+		await nextTick();
+		expect(section(third.target, '記録状況').textContent).toContain('前の本');
+		await settle();
+		expect(section(third.target, '記録状況').textContent).toContain('新しい本');
+	});
+
+	test('別の画面で書き込んで読み直した内容を、戻ったときに API を呼ばずに出す。同じ内容ならページ送りを戻さない', async () => {
+		const activity = (id: string) => ({ id, type: 'study', occurredAt: daysAgo(1), visibility: 'public', isMine: true, study: { id: `l${id}`, kind: 'study', title: `記録 ${id}` } });
+		const read = (title: string) => {
+			reading(title);
+			const ok = api.call.getMockImplementation()!;
+			api.call.mockImplementation(async (endpoint: string, params: { cursor?: string }) => endpoint !== 'hata/hatady/activities' ? ok(endpoint, params)
+				: params.cursor ? { items: [activity('b')], nextCursor: null, hasMore: false } : { items: [activity('a')], nextCursor: 'c1', hasMore: true });
+		};
+		read('前の本');
+		const a = reactive({ active: true, revision: 0 });
+		const first = open(a);
+		await settle();
+		const closeFirst = first.close;
+		a.active = false;
+		await settle();
+		noteHatadyWrite('hata/hatady/books/update');
+		read('新しい本');
+		const second = open({ active: true, revision: 0 });
+		cleanup = () => { second.close(); closeFirst(); };
+		await settle();
+		expect(section(second.target, '記録状況').textContent).toContain('新しい本');
+		api.call.mockClear();
+		a.active = true;
+		await settle();
+		expect(section(first.target, '記録状況').textContent).toContain('新しい本');
+		expect(api.call).not.toHaveBeenCalled();
+		const done = section(first.target, 'やったこと');
+		done.querySelector<HTMLButtonElement>('button[aria-label="次のページ"]')!.click();
+		await settle();
+		a.active = false;
+		await settle();
+		a.active = true;
+		await settle();
+		expect(done.textContent).toContain('記録 b');
+	});
+
+	test('記録の編集・追加・削除のあとは、1 分以内でも前の内容を出さずに読み直す', async () => {
+		for (const endpoint of ['hata/hatady/books/update', 'hata/hatady/logs/create', 'hata/hatady/media/works/delete', 'hatask/recipes/cooked/create']) {
+			forgetHatadyHome();
+			reading('前の本');
+			const first = open({ active: true, revision: 0 });
+			await settle();
+			first.close();
+			noteHatadyWrite(endpoint);
+			reading('新しい本');
+			const second = open({ active: true, revision: 0 });
+			await nextTick();
+			expect(second.target.textContent).not.toContain('前の本');
+			await settle();
+			expect(section(second.target, '記録状況').textContent).toContain('新しい本');
+			second.close();
+		}
+	});
+
+	test('読むだけの API とほかの機能の API では、覚えた内容を捨てない', async () => {
+		reading('前の本');
+		const first = open({ active: true, revision: 0 });
+		await settle();
+		first.close();
+		for (const endpoint of ['hata/hatady/stats', 'hata/hatady/media/works/list', 'hata/hatady/collection', 'notes/create']) noteHatadyWrite(endpoint);
+		api.call.mockClear();
+		open({ active: true, revision: 0 });
+		await settle();
+		expect(api.call).not.toHaveBeenCalled();
+	});
+
+	test('revision が変わったときと、読んでいる間に書き込みがあったときは、必ず読み直す', async () => {
+		reading('前の本');
+		const props = reactive({ active: true, revision: 0 });
+		const first = open(props);
+		await settle();
+		api.call.mockClear();
+		props.revision++;
+		await nextTick();
+		noteHatadyWrite('hata/hatady/logs/update');
+		await settle();
+		expect(api.call).toHaveBeenCalledTimes(5);
+		first.close();
+		api.call.mockClear();
+		open({ active: true, revision: 1 });
+		await settle();
+		expect(api.call).toHaveBeenCalledTimes(5);
+	});
+
+	test('日付が変わったとき・ほかの人のとき・失敗したときは、覚えた内容を使わない', async () => {
+		reading('前の本');
+		const run = async () => { api.call.mockClear(); const page = open({ active: true, revision: 0 }); await settle(); page.close(); return api.call.mock.calls.length; };
+		vi.setSystemTime(new Date(2026, 8, 10, 23, 59, 50));
+		expect([await run(), await run()]).toEqual([5, 0]);
+		vi.setSystemTime(new Date(2026, 8, 11, 0, 0, 5));
+		expect([await run(), await run()]).toEqual([5, 0]);
+		me.id = 'other';
+		expect(await run()).toBe(5);
+		forgetHatadyHome();
+		api.call.mockRejectedValue(new Error('offline'));
+		expect([await run() > 0, await run() > 0]).toEqual([true, true]);
 	});
 });

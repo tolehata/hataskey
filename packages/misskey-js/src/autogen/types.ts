@@ -3578,6 +3578,15 @@ export type paths = {
          */
         post: operations['hata___hatady___books___update'];
     };
+    '/hata/hatady/collection': {
+        /**
+         * hata/hatady/collection
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['hata___hatady___collection'];
+    };
     '/hata/hatady/comments': {
         /**
          * hata/hatady/comments
@@ -39229,6 +39238,122 @@ export interface operations {
                 };
                 content: {
                     'application/json': Record<string, never>;
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    hata___hatady___collection: {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @enum {string} */
+                    scope: 'recent' | 'following' | 'all';
+                    /**
+                     * @default all
+                     * @enum {string}
+                     */
+                    kind?: 'all' | 'book' | 'movie' | 'game' | 'work';
+                    /** @enum {string} */
+                    status?: 'reading' | 'finished' | 'want' | 'tsundoku' | 'planned' | 'in_progress' | 'completed' | 'mastered' | 'on_hold' | 'dropped';
+                    /** @default false */
+                    favorites?: boolean;
+                    /** @default false */
+                    recommended?: boolean;
+                    query?: string;
+                    /**
+                     * @default updatedAt
+                     * @enum {string}
+                     */
+                    sort?: 'updatedAt' | 'title' | 'finishedAt' | 'releaseDate' | 'recommendationRating' | 'status';
+                    /**
+                     * @default desc
+                     * @enum {string}
+                     */
+                    order?: 'asc' | 'desc';
+                    lang?: string;
+                    /** @enum {string} */
+                    origin?: 'domestic' | 'foreign' | 'co_production' | 'other';
+                    /** @enum {string} */
+                    viewingMode?: 'dubbed' | 'subtitled' | 'original';
+                    isRecommended?: boolean;
+                    minRecommendation?: number;
+                    cursor?: string;
+                    /** @default 100 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                        nextCursor: string | null;
+                        total?: number;
+                        statusCounts?: {
+                            [key: string]: number;
+                        };
+                    };
                 };
             };
             /** @description Client error */
