@@ -294,7 +294,8 @@ onUnmounted(() => {
 		transition: background-color 0s;
 	}
 
-	&.scrollToTransparent {
+	// 旗鯖fork: ぼかさないときは、送ったあとも不透明のままにする（後ろの字が透けて重なるため）
+	&.scrollToTransparent:not(.reduceBlurEffect) {
 		background-color: transparent;
 	}
 }

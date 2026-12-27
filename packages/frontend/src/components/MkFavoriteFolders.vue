@@ -453,7 +453,7 @@ defineExpose({ reload, manageFolder });
 .root[data-deck="true"] .favorite { border-radius: 14px; }
 :global(html.hataGlassUi) .favorite { background: transparent; }
 :global(html[data-hk3-ui]) .favorite {
-	background: var(--hk3-glass-soft, var(--MI_THEME-panel));
+	background: color-mix(in srgb, var(--hk3-bg, var(--MI_THEME-panel)) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-soft, var(--MI_THEME-panel)));
 	border-color: color-mix(in srgb, var(--hk3-text, var(--MI_THEME-fg)) 12%, transparent);
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 6px 20px rgb(0 0 0 / 7%);
 }
@@ -461,7 +461,7 @@ defineExpose({ reload, manageFolder });
 :global(html[data-hk3-ui]) .capsule,
 :global(html[data-hk3-ui]) .iconButton,
 :global(html[data-hk3-ui]) .root[data-deck="true"] .controls {
-	background: var(--hk3-glass-soft, var(--MI_THEME-panel));
+	background: color-mix(in srgb, var(--hk3-bg, var(--MI_THEME-panel)) var(--hata-no-blur-opacity, 0%), var(--hk3-glass-soft, var(--MI_THEME-panel)));
 }
 :global(html[data-hk3-ui]) .sidebar,
 :global(html[data-hk3-ui]) .capsule,
@@ -474,8 +474,9 @@ defineExpose({ reload, manageFolder });
 :global(html[data-hk3-ui]) :global([data-glass]) .capsule,
 :global(html[data-hk3-ui]) :global([data-glass]) .iconButton,
 :global(html[data-hk3-ui]) :global([data-glass]) .root[data-deck="true"] .controls {
-	-webkit-backdrop-filter: blur(16px);
-	backdrop-filter: blur(16px);
+	/* 「UIにぼかし効果を使用」に従う。オフのときは、上の background で地の色を足して透けないようにしている */
+	-webkit-backdrop-filter: var(--MI-blur, blur(16px));
+	backdrop-filter: var(--MI-blur, blur(16px));
 }
 :global(html[data-hk3-ui]) :global([data-glass]) .noteActions .iconButton {
 	-webkit-backdrop-filter: none;

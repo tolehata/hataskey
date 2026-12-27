@@ -412,8 +412,9 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .blurLayer {
 	position: absolute;
 	inset: 0;
-	-webkit-backdrop-filter: blur(var(--hg-veil-blur, 14px));
-	backdrop-filter: blur(var(--hg-veil-blur, 14px));
+	// 「UIにぼかし効果を使用」に従う。オフのときは、代わりに .veil を濃くする
+	-webkit-backdrop-filter: var(--MI-blur, blur(var(--hg-veil-blur, 14px)));
+	backdrop-filter: var(--MI-blur, blur(var(--hg-veil-blur, 14px)));
 	pointer-events: none;
 }
 
@@ -423,11 +424,11 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	bottom: 0;
 	width: 70%;
 	height: 82%;
-	background: rgba(8, 10, 16, 0.5);
+	background: color-mix(in srgb, rgba(8, 10, 16, 0.72) var(--hata-no-blur-opacity, 0%), rgba(8, 10, 16, 0.5));
 	pointer-events: none;
 
 	// 旗鯖fork(2026-11-27): 草原の日は、文字の側の影（.meadowShade）と同じ深い緑に
-	&[data-backdrop='meadow'] { background: rgba(10, 34, 24, 0.56); }
+	&[data-backdrop='meadow'] { background: color-mix(in srgb, rgba(10, 34, 24, 0.72) var(--hata-no-blur-opacity, 0%), rgba(10, 34, 24, 0.56)); }
 
 	&[data-pos='left'] {
 		left: 0;
@@ -664,15 +665,15 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	padding: 0;
 	border: 0;
 	border-radius: 999px;
-	background: rgba(10, 12, 18, 0.45);
+	background: color-mix(in srgb, rgba(10, 12, 18, 0.72) var(--hata-no-blur-opacity, 0%), rgba(10, 12, 18, 0.45));
 	color: #FFFFFF;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-size: 18px;
 	cursor: pointer;
-	-webkit-backdrop-filter: blur(6px);
-	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: var(--MI-blur, blur(6px));
+	backdrop-filter: var(--MI-blur, blur(6px));
 
 	&:disabled { opacity: 0.35; cursor: default; }
 	&:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }

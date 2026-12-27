@@ -507,9 +507,10 @@ definePage(() => ({
 	display: flex;
 	justify-content: center;
 	padding: 12px 16px;
-	background: var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent));
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
+	/* 旗鯖fork: 「UIにぼかし効果を使用」に従い、オフのときは地の色を足して透けないようにする */
+	background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 0%), var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent)));
+	backdrop-filter: var(--MI-blur, blur(12px));
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
 	margin-bottom: 8px;
 }
 .htkPillTabsInner {
@@ -659,7 +660,8 @@ definePage(() => ({
 .footer {
 	-webkit-backdrop-filter: var(--MI-blur, blur(15px));
 	backdrop-filter: var(--MI-blur, blur(15px));
-	background: color(from var(--MI_THEME-bg) srgb r g b / 0.5);
+	/* 旗鯖fork: ぼかさないときは、上のタブと同じく地の色を足して不透明にする */
+	background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 0%), color(from var(--MI_THEME-bg) srgb r g b / 0.5));
 	border-top: solid 0.5px var(--MI_THEME-divider);
 	/* 旗鯖fork: friendly.vue前提の +70px はボトムナビと被らないための余白だが、
 	   Hataskey UIではボトムナビ構成が異なり過剰な空白になる。safe-area + 控えめな余白に。 */

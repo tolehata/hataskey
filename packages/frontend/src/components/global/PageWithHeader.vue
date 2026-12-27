@@ -118,7 +118,8 @@ defineExpose({
 }
 
 .footerTabs {
-	background: var(--MI-page-header-background, color(from var(--MI_THEME-pageHeaderBg) srgb r g b / 0.75));
+	// 旗鯖fork: ぼかさないときは、上の見出しと同じく地の色で不透明にする
+	background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 0%), var(--MI-page-header-background, color(from var(--MI_THEME-pageHeaderBg) srgb r g b / 0.75)));
 	-webkit-backdrop-filter: var(--MI-blur, blur(15px));
 	backdrop-filter: var(--MI-blur, blur(15px));
 	border-top: solid 0.5px var(--MI-page-header-divider, var(--MI_THEME-divider));

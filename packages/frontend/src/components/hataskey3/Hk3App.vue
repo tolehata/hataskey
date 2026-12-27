@@ -1108,8 +1108,9 @@ onBeforeUnmount(() => {
 			background: color-mix(in srgb, var(--hk3-bg) var(--hata-no-blur-opacity, var(--hk3-glass-overlay-alpha)), transparent);
 			-webkit-backdrop-filter: var(--MI-blur, blur(20px));
 			backdrop-filter: var(--MI-blur, blur(20px));
-			-webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.02) 8px, rgba(0, 0, 0, 0.1) 20px, rgba(0, 0, 0, 0.3) 36px, rgba(0, 0, 0, 0.55) 52px, rgba(0, 0, 0, 0.78) 68px, rgba(0, 0, 0, 0.94) 84px, #000 96px);
-			mask-image: linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.02) 8px, rgba(0, 0, 0, 0.1) 20px, rgba(0, 0, 0, 0.3) 36px, rgba(0, 0, 0, 0.55) 52px, rgba(0, 0, 0, 0.78) 68px, rgba(0, 0, 0, 0.94) 84px, #000 96px);
+			// ぼかさないときは背景が不透明なので、薄めると縁に背景の画像が帯になって見える。薄めずに敷く
+			-webkit-mask-image: var(--hata-no-blur-mask, linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.02) 8px, rgba(0, 0, 0, 0.1) 20px, rgba(0, 0, 0, 0.3) 36px, rgba(0, 0, 0, 0.55) 52px, rgba(0, 0, 0, 0.78) 68px, rgba(0, 0, 0, 0.94) 84px, #000 96px));
+			mask-image: var(--hata-no-blur-mask, linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.02) 8px, rgba(0, 0, 0, 0.1) 20px, rgba(0, 0, 0, 0.3) 36px, rgba(0, 0, 0, 0.55) 52px, rgba(0, 0, 0, 0.78) 68px, rgba(0, 0, 0, 0.94) 84px, #000 96px));
 		}
 	}
 }

@@ -115,8 +115,9 @@ defineExpose({ leave, toTop });
 	position: absolute;
 	inset: 0;
 	background: rgba(6, 8, 12, .46);
-	backdrop-filter: blur(3px);
-	-webkit-backdrop-filter: blur(3px);
+	/* 「UIにぼかし効果を使用」に従う（窓そのものは不透明なので、背景は濃くしなくてよい） */
+	backdrop-filter: var(--MI-blur, blur(3px));
+	-webkit-backdrop-filter: var(--MI-blur, blur(3px));
 	animation: hnFadeIn .35s var(--hn-ease) both;
 }
 

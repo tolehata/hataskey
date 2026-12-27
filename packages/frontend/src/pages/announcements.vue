@@ -661,14 +661,16 @@ definePage(() => ({
 /* 旗鯖fork: ピル型タブ (中央上部配置、Hataskey UI 統一デザイン) */
 .htkPillTabs {
 	position: sticky;
-	top: 0;
+	/* 旗鯖fork: ページの見出しの裏に隠れないように、見出しの下で止める */
+	top: var(--MI-stickyTop, 0px);
 	z-index: 50;
 	display: flex;
 	justify-content: center;
 	padding: 12px 16px;
-	background: var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent));
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
+	/* 旗鯖fork: 「UIにぼかし効果を使用」に従い、オフのときは地の色を足して透けないようにする */
+	background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 0%), var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent)));
+	backdrop-filter: var(--MI-blur, blur(12px));
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
 	margin-bottom: 8px;
 }
 

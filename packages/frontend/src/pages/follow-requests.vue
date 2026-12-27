@@ -117,9 +117,10 @@ definePage(() => ({
 	display: flex;
 	justify-content: center;
 	padding: 12px 16px;
-	background: var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent));
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
+	/* 旗鯖fork: 「UIにぼかし効果を使用」に従い、オフのときは地の色を足して透けないようにする */
+	background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 0%), var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent)));
+	backdrop-filter: var(--MI-blur, blur(12px));
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
 	margin-bottom: 8px;
 }
 
