@@ -4,7 +4,7 @@ import { LessThan } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import type { HataskEventsRepository, HataskRsvpsRepository, UsersRepository } from '@/models/_.js';
-import { packHataskEvent } from './_shared.js';
+import { packHataskEvents } from './_shared.js';
 
 export const meta = {
 	tags: ['hatask'],
@@ -41,12 +41,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				take: ps.limit,
 			});
 
-			return await Promise.all(events.map(event => packHataskEvent(
-				event,
-				me.id,
-				this.hataskRsvpsRepository,
-				this.usersRepository,
-			)));
+			return await packHataskEvents(events, me.id, this.hataskRsvpsRepository, this.usersRepository);
 		});
 	}
 }

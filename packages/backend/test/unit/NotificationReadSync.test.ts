@@ -126,7 +126,7 @@ describe('notification individual read ownership and source sync', () => {
 	test('a retained but hidden source cannot be read by an explicit standard ID', async () => {
 		const entry: [string, string[]] = ['1000-1', ['data', JSON.stringify({ id: 'n1', type: 'hatady', sourceNotificationId: 'h1', subtype: 'comment', targetType: 'comment', targetId: 'deleted', createdAt: '2026-09-30T00:00:00.000Z' })]];
 		const { service, hatadyNotificationsRepository, notificationEntityService, redisClient, globalEventService } = makeService([entry]);
-		notificationEntityService.packMany.mockResolvedValueOnce([]);
+		notificationEntityService.filterVisibleIds.mockResolvedValueOnce(new Set());
 		expect(await service.markNotificationsRead('owner', ['n1'])).toEqual([]);
 		expect(hatadyNotificationsRepository.update).not.toHaveBeenCalled();
 		expect(redisClient.hset).not.toHaveBeenCalled();
@@ -140,14 +140,14 @@ describe('notification individual read ownership and source sync', () => {
 		} as const;
 		const entry: [string, string[]] = ['1000-1', ['data', JSON.stringify(notification)]];
 		const { service, redisClient, hatadyNotificationsRepository, globalEventService, notificationEntityService } = makeService([entry]);
-		notificationEntityService.packMany.mockResolvedValueOnce([]);
+		notificationEntityService.filterVisibleIds.mockResolvedValueOnce(new Set());
 		await service.readAllNotification('owner');
 		expect(hatadyNotificationsRepository.update).not.toHaveBeenCalled();
 		const readState = service as unknown as { isRead: (userId: string, item: typeof notification, entryId: string, cursor: string) => Promise<boolean> };
 		expect(await readState.isRead('owner', notification, '1000-1', '1000-1')).toBe(false);
 		// After restore the same cursor is already at n1. A second explicit read-all
 		// must still notify clients because the source row has changed to read.
-		notificationEntityService.packMany.mockResolvedValueOnce([{ id: 'n1' }]);
+		notificationEntityService.filterVisibleIds.mockResolvedValueOnce(new Set(['n1']));
 		redisClient.eval.mockResolvedValueOnce(0);
 		hatadyNotificationsRepository.findOneBy.mockResolvedValue({ isRead: true, deletedAt: null });
 		hatadyNotificationsRepository.findBy.mockResolvedValue([{ id: 'h1', isRead: true, deletedAt: null }]);
@@ -161,19 +161,19 @@ describe('notification individual read ownership and source sync', () => {
 	test('read-all closes only snapshot IDs and reports a new arrival as unread', async () => {
 		const entries: [string, string[]][] = [['1000-1', ['data', JSON.stringify({ id: 'n1', type: 'test' })]]];
 		const { service, redisClient, notificationEntityService, globalEventService, pushNotificationService } = makeService(entries);
-		const packStarted = deferred<void>();
-		const releasePack = deferred<void>();
-		notificationEntityService.packMany.mockImplementationOnce(async notifications => {
-			packStarted.resolve();
-			await releasePack.promise;
-			return notifications;
+		const judgeStarted = deferred<void>();
+		const releaseJudge = deferred<void>();
+		notificationEntityService.filterVisibleIds.mockImplementationOnce(async notifications => {
+			judgeStarted.resolve();
+			await releaseJudge.promise;
+			return new Set(notifications.map(x => x.id));
 		});
 		vi.spyOn(service, 'getUnreadNotificationsCount').mockResolvedValue(1);
 		const readAll = service.readAllNotification('owner');
-		await packStarted.promise;
+		await judgeStarted.promise;
 		entries.push(['1000-2', ['data', JSON.stringify({ id: 'n2', type: 'test' })]]);
 		await redisClient.incr('notificationRevision:owner');
-		releasePack.resolve();
+		releaseJudge.resolve();
 		await readAll;
 		expect(globalEventService.publishMainStream).toHaveBeenCalledWith('owner', 'readAllNotifications', {
 			ids: ['n1'], unreadNotificationsCount: 1, revision: '2',

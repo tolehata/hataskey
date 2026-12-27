@@ -23,7 +23,7 @@ function fixture() {
 	const harvests = { query: vi.fn().mockResolvedValue([]) };
 	const flowers = { createQueryBuilder: vi.fn(() => qb), manager: harvests };
 	const rsvps = { find: vi.fn().mockResolvedValue([]) };
-	const users = { findOneBy: vi.fn().mockResolvedValue({ username: 'owner', avatarUrl: null }), existsBy: vi.fn().mockResolvedValue(true) };
+	const users = { find: vi.fn().mockResolvedValue([{ id: 'owner', username: 'owner', avatarUrl: null }]), existsBy: vi.fn().mockResolvedValue(true) };
 	const queryService = { generateMutedUserQueryForUsers: vi.fn(), generateBlockQueryForUsers: vi.fn() };
 	const userEntity = { packMany: vi.fn().mockResolvedValue([{ id: 'owner' }]) };
 	const recipeService = { showCookingRecord: vi.fn().mockResolvedValue(null) };

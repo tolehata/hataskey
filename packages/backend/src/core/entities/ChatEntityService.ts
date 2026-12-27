@@ -41,6 +41,15 @@ export class ChatEntityService {
 	) {
 	}
 
+	/** 旗鯖fork: 添付をまとめて組み立てる。JOIN していない添付は 1 本で引き、1 件ずつ pack したときと同じく持ち主を伏せる。 */
+	async #packFiles(messages: MiChatMessage[]): Promise<Map<MiChatMessage['fileId'], Packed<'DriveFile'>>> {
+		const [loaded, fetched] = await Promise.all([
+			this.driveFileEntityService.packMany(messages.map(m => m.file).filter(x => x != null)),
+			this.driveFileEntityService.packManyByIds([...new Set(messages.flatMap(m => m.file == null && m.fileId != null ? [m.fileId] : []))]),
+		]);
+		return new Map([...loaded, ...fetched.map(f => ({ ...f, userId: null }))].map(f => [f.id, f]));
+	}
+
 	@bindThis
 	public async packMessageDetailed(
 		src: MiChatMessage['id'] | MiChatMessage,
@@ -50,12 +59,14 @@ export class ChatEntityService {
 				packedFiles?: Map<MiChatMessage['fileId'], Packed<'DriveFile'> | null>;
 				packedUsers?: Map<MiChatMessage['id'], Packed<'UserLite'>>;
 				packedRooms?: Map<MiChatMessage['toRoomId'], Packed<'ChatRoom'> | null>;
+				loadedUsers?: Map<MiUser['id'], MiUser>;
 			};
 		},
 	): Promise<Packed<'ChatMessage'>> {
 		const packedUsers = options?._hint_?.packedUsers;
 		const packedFiles = options?._hint_?.packedFiles;
 		const packedRooms = options?._hint_?.packedRooms;
+		const loadedUsers = options?._hint_?.loadedUsers;
 
 		const message = typeof src === 'object' ? src : await this.chatMessagesRepository.findOneByOrFail({ id: src });
 
@@ -71,7 +82,7 @@ export class ChatEntityService {
 		}
 
 		// Get fromUser host for emoji URL resolution
-		const fromUser = message.fromUser ?? await this.usersRepository.findOneBy({ id: message.fromUserId });
+		const fromUser = message.fromUser ?? loadedUsers?.get(message.fromUserId) ?? await this.usersRepository.findOneBy({ id: message.fromUserId });
 		const fromUserHost = fromUser?.host ?? null;
 
 		// Populate emoji URLs - only for remote users, like notes do
@@ -86,7 +97,7 @@ export class ChatEntityService {
 			fromUserId: message.fromUserId,
 			fromUser: packedUsers?.get(message.fromUserId) ?? await this.userEntityService.pack(fromUser ?? message.fromUserId, me),
 			toUserId: message.toUserId,
-			toUser: message.toUserId ? (packedUsers?.get(message.toUserId) ?? await this.userEntityService.pack(message.toUser ?? message.toUserId, me)) : undefined,
+			toUser: message.toUserId ? (packedUsers?.get(message.toUserId) ?? await this.userEntityService.pack(message.toUser ?? loadedUsers?.get(message.toUserId) ?? message.toUserId, me)) : undefined,
 			toRoomId: message.toRoomId,
 			toRoom: message.toRoomId ? (packedRooms?.get(message.toRoomId) ?? await this.packRoom(message.toRoom ?? message.toRoomId, me)) : undefined,
 			fileId: message.fileId,
@@ -124,17 +135,23 @@ export class ChatEntityService {
 			}
 		}
 
+		// 旗鯖fork: 送り主と相手（packedUsers に入らない自分も含む）をまとめて引く
+		const userIds = [...new Set(messages.flatMap(m => [
+			...(m.fromUser == null ? [m.fromUserId] : []),
+			...(m.toUser == null && m.toUserId != null ? [m.toUserId] : []),
+		]))];
+		const loadedUsers = new Map(userIds.length === 0 ? [] : (await this.usersRepository.findBy({ id: In(userIds) })).map(u => [u.id, u]));
+
 		// TODO: packedUsersに削除されたユーザーもnullとして含める
 		const [packedUsers, packedFiles, packedRooms] = await Promise.all([
-			this.userEntityService.packMany(users, me)
+			this.userEntityService.packMany([...new Set(users)].map(x => typeof x === 'string' ? loadedUsers.get(x) ?? x : x), me)
 				.then(users => new Map(users.map(u => [u.id, u]))),
-			this.driveFileEntityService.packMany(messages.map(m => m.file).filter(x => x != null))
-				.then(files => new Map(files.map(f => [f.id, f]))),
+			this.#packFiles(messages),
 			this.packRooms(messages.map(m => m.toRoom ?? m.toRoomId).filter(x => x != null), me)
 				.then(rooms => new Map(rooms.map(r => [r.id, r]))),
 		]);
 
-		return Promise.all(messages.map(message => this.packMessageDetailed(message, me, { _hint_: { packedUsers, packedFiles, packedRooms } })));
+		return Promise.all(messages.map(message => this.packMessageDetailed(message, me, { _hint_: { packedUsers, packedFiles, packedRooms, loadedUsers } })));
 	}
 
 	@bindThis
@@ -143,6 +160,7 @@ export class ChatEntityService {
 		options?: {
 			_hint_?: {
 				packedFiles: Map<MiChatMessage['fileId'], Packed<'DriveFile'> | null>;
+				fromUserHosts?: Map<MiUser['id'], MiUser['host']>;
 			};
 		},
 	): Promise<Packed<'ChatMessageLiteFor1on1'>> {
@@ -160,8 +178,10 @@ export class ChatEntityService {
 		}
 
 		// Get fromUser host for emoji URL resolution
-		const fromUser = message.fromUser ?? await this.usersRepository.findOneBy({ id: message.fromUserId });
-		const fromUserHost = fromUser?.host ?? null;
+		const fromUserHosts = options?._hint_?.fromUserHosts;
+		const fromUserHost = fromUserHosts?.has(message.fromUserId)
+			? fromUserHosts.get(message.fromUserId) ?? null
+			: (message.fromUser ?? await this.usersRepository.findOneBy({ id: message.fromUserId }))?.host ?? null;
 
 		// Populate emoji URLs - only for remote users, like notes do
 		const emojis = fromUserHost != null
@@ -187,12 +207,16 @@ export class ChatEntityService {
 	) {
 		if (messages.length === 0) return [];
 
-		const [packedFiles] = await Promise.all([
-			this.driveFileEntityService.packMany(messages.map(m => m.file).filter(x => x != null))
-				.then(files => new Map(files.map(f => [f.id, f]))),
+		// 旗鯖fork: 送り主の host と添付をまとめて引く
+		const [packedFiles, fromUserHosts] = await Promise.all([
+			this.#packFiles(messages),
+			this.usersRepository.find({
+				where: { id: In([...new Set(messages.map(m => m.fromUserId))]) },
+				select: { id: true, host: true },
+			}).then(users => new Map(users.map(u => [u.id, u.host]))),
 		]);
 
-		return Promise.all(messages.map(message => this.packMessageLiteFor1on1(message, { _hint_: { packedFiles } })));
+		return Promise.all(messages.map(message => this.packMessageLiteFor1on1(message, { _hint_: { packedFiles, fromUserHosts } })));
 	}
 
 	@bindThis

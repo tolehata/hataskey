@@ -19,7 +19,7 @@ describe('grouped notification read boundary', () => {
 			packGroupedMany: vi.fn(async (items: Array<{ type: string; reactions?: Array<{ userId: string; reaction: string }> }>) => items.map(item => item.type === 'reaction:grouped'
 				? { ...item, reactions: item.reactions?.map(reaction => ({ user: { id: reaction.userId }, reaction: reaction.reaction })) }
 				: item)),
-			packMany: vi.fn(async (items: unknown[]) => items),
+			filterVisibleIds: vi.fn(async (items: { id: string }[]) => new Set(items.map(x => x.id))),
 		};
 		const endpoint = new GroupedNotificationsEndpoint({ gen: vi.fn() } as never, entityService as never, notificationService as never);
 		const result = await endpoint.exec({ limit: 1, markAsRead: true }, { id: 'owner' } as never, null, null);
@@ -41,7 +41,7 @@ describe('grouped notification read boundary', () => {
 		};
 		const entityService = {
 			packGroupedMany: vi.fn(async (groups: Array<{ id: string }>) => groups.map(group => ({ id: group.id, type: 'reaction:grouped', reactions: [{ user: { id: 'userA' }, reaction: ':a:' }] }))),
-			packMany: vi.fn().mockResolvedValue([{ id: 'r3' }, { id: 'r2' }]),
+			filterVisibleIds: vi.fn().mockResolvedValue(new Set(['r3', 'r2'])),
 		};
 		const endpoint = new GroupedNotificationsEndpoint({ gen: vi.fn() } as never, entityService as never, notificationService as never);
 		const result = await endpoint.exec({ limit: 1, markAsRead: true }, { id: 'owner' } as never, null, null);

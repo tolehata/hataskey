@@ -50,7 +50,7 @@ function event(overrides: Record<string, unknown> = {}) {
 }
 
 // 渡された ID の人を全員、ブロック関係の無い人として返す（ブロックと凍結は HataskEventRelations.test.ts で確かめる）
-const findBy = async ({ id }: { id: FindOperator<string> }) => ((id.value as unknown as FindOperator<string>[])[0].value as unknown as string[]).map(userId => ({ id: userId, username: userId, avatarUrl: null }));
+const findUsers = async ({ where: { id } }: { where: { id: FindOperator<string> } }) => ((id.value as unknown as FindOperator<string>[])[0].value as unknown as string[]).map(userId => ({ id: userId, username: userId, avatarUrl: null }));
 
 function database(repository: Record<string, unknown>) {
 	return { transaction: async (callback: (manager: { getRepository: () => Record<string, unknown>; query: () => Promise<unknown[]> }) => unknown) => await callback({ getRepository: () => repository, query: async () => [] }) };
@@ -178,13 +178,13 @@ describe('Hatask event safety endpoints', () => {
 		const endpoint = new UpdateHataskEventEndpoint(
 			database({ findOne: vi.fn().mockResolvedValue(storedEvent), update }) as never,
 			{ find: findRsvps } as never,
-			{ findOneBy: vi.fn(async ({ id }) => ({ id, username: id === 'ownera' ? 'owner' : 'guest', avatarUrl: null })), findBy } as never,
+			{ find: findUsers } as never,
 		);
 
 		const result = await endpoint.exec({ eventId: 'eventa', expectedRevision: hashHataskEvent(storedEvent as never), title: '更新済み', color: '#123456' }, { id: 'ownera' } as never, null, null);
 
 		expect(update).toHaveBeenCalledWith('eventa', { title: '更新済み', color: '#123456' });
-		expect(findRsvps).toHaveBeenCalledWith({ where: { eventId: 'eventa' } });
+		expect(findRsvps).toHaveBeenCalledExactlyOnceWith({ where: { eventId: expect.objectContaining({ value: ['eventa'] }) }, order: { respondedAt: 'ASC', id: 'ASC' } });
 		expect(result).toMatchObject({
 			id: 'eventa', title: '更新済み', color: '#123456', isOwner: true,
 			rsvpResponses: [{ userId: 'guesta', status: 'going' }],
@@ -278,10 +278,7 @@ describe('Hatask event safety endpoints', () => {
 		await endpoint.exec({ eventId: 'eventa', status: 'going' }, { id: 'other' } as never, null, null);
 		for (const status of ['going', 'going', 'maybe', 'maybe', 'declined', 'declined', 'going'] as const) {
 			await endpoint.exec({ eventId: 'eventa', status }, { id: 'guesta' } as never, null, null);
-			const packed = await packHataskEvent(storedEvent as never, 'ownera', repository as never, {
-				findOneBy: async ({ id: userId }: { id: string }) => ({ username: userId, name: userId }),
-				findBy,
-			} as never);
+			const packed = await packHataskEvent(storedEvent as never, 'ownera', repository as never, { find: findUsers } as never);
 			expect(packed.rsvpResponses).toHaveLength(2);
 			expect(packed.rsvpResponses.filter(row => row.userId === 'guesta')).toMatchObject([{ status }]);
 			for (const choice of ['going', 'maybe', 'declined']) {
@@ -297,7 +294,7 @@ describe('Hatask event safety endpoints', () => {
 		const endpoint = new ListHataskEventsEndpoint(
 			{ find } as never,
 			{ find: vi.fn().mockResolvedValue([]) } as never,
-			{ findOneBy: vi.fn().mockResolvedValue({ username: 'owner', avatarUrl: null }) } as never,
+			{ find: findUsers } as never,
 		);
 
 		const result = await endpoint.exec({ limit: 10, includeExpired: false }, { id: 'ownera' } as never, null, null);
@@ -316,7 +313,7 @@ describe('Hatask event safety endpoints', () => {
 		const endpoint = new OwnedHataskEventsEndpoint(
 			{ find } as never,
 			{ find: vi.fn().mockResolvedValue([]) } as never,
-			{ findOneBy: vi.fn().mockResolvedValue({ username: 'owner', avatarUrl: null }) } as never,
+			{ find: findUsers } as never,
 		);
 
 		const result = await endpoint.exec({ limit: 25, untilId: 'zzzz' }, { id: 'ownera' } as never, null, null);

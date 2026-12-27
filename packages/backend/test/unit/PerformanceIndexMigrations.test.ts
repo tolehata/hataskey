@@ -18,6 +18,7 @@ import { RenoteMutingIndex1798000400000 } from '../../migration/1798000400000-re
 import { HataskHatadyIndexes1798000500000 } from '../../migration/1798000500000-hatask-hatady-indexes.js';
 import { ChatMessageUriIndex1798000600000 } from '../../migration/1798000600000-chat-message-uri-index.js';
 import { DropReplacedIndexes1798200000000 } from '../../migration/1798200000000-drop-replaced-indexes.js';
+import { HashtagNamePatternIndex1798300300000 } from '../../migration/1798300300000-hashtag-name-pattern-index.js';
 
 // build していない環境でも移行のファイルを読めるようにする（索引の移行は設定ファイルの中身を使わない）
 vi.mock('../../built/config.js', () => ({ path: '' }));
@@ -35,6 +36,7 @@ const migrations = [
 	HataskHatadyIndexes1798000500000,
 	ChatMessageUriIndex1798000600000,
 	DropReplacedIndexes1798200000000,
+	HashtagNamePatternIndex1798300300000,
 ];
 
 // 移行の前の表と、関わる索引だけを本番と同じ名前で用意する
@@ -45,6 +47,8 @@ const BEFORE = `
 	CREATE INDEX "IDX_13761f64257f40c5636d0ff95e" ON "note_reaction" ("userId");
 	CREATE TABLE "user" ("id" varchar(32) PRIMARY KEY, "usernameLower" varchar(128) NOT NULL);
 	CREATE INDEX "IDX_a27b942a0d6dcff90e3ee9b5e8" ON "user" ("usernameLower");
+	CREATE TABLE "hashtag" ("id" varchar(32) PRIMARY KEY, "name" varchar(128) NOT NULL);
+	CREATE UNIQUE INDEX "IDX_347fec870eafea7b26c8a73bac" ON "hashtag" ("name");
 	CREATE TABLE "renote_muting" ("id" varchar(32) PRIMARY KEY, "muterId" varchar(32) NOT NULL, "muteeId" varchar(32) NOT NULL);
 	CREATE TABLE "muting" ("id" varchar(32) PRIMARY KEY, "muterId" varchar(32) NOT NULL, "muteeId" varchar(32) NOT NULL);
 	CREATE INDEX "IDX_93060675b4a79a577f31d260c6" ON "muting" ("muterId");
@@ -141,6 +145,7 @@ describe('高速化の索引の移行', () => {
 		expect([...before.keys()].filter(name => !after.has(name)).sort()).toEqual(['IDX_13761f64257f40c5636d0ff95e', 'IDX_renote_muting_muteeId', 'IDX_renote_muting_muterId']);
 		expect([...after.keys()].filter(name => !before.has(name)).sort()).toEqual([
 			'IDX_hata_chat_message_uri',
+			'IDX_hata_hashtag_name_pattern',
 			'IDX_hata_note_channelId_id',
 			'IDX_hata_note_reaction_userId_id',
 			'IDX_hata_renote_muting_muterId_muteeId',
@@ -226,6 +231,7 @@ describe('高速化の索引の移行', () => {
 				[`SELECT * FROM "note" WHERE "channelId" = 'c1' AND "id" < 'n9' ORDER BY "id" DESC LIMIT 10`, 'IDX_hata_note_channelId_id'],
 				[`SELECT * FROM "note_reaction" WHERE "userId" = 'u1' ORDER BY "id" DESC LIMIT 10`, 'IDX_hata_note_reaction_userId_id'],
 				[`SELECT * FROM "user" WHERE "usernameLower" LIKE 'ab\\_c%'`, 'IDX_hata_user_usernameLower_pattern'],
+				[`SELECT * FROM "hashtag" WHERE "name" LIKE 'ab\\_c%'`, 'IDX_hata_hashtag_name_pattern'],
 				[`SELECT "muteeId" FROM "renote_muting" WHERE "muterId" = 'u1'`, 'IDX_hata_renote_muting_muterId_muteeId'],
 				[`SELECT * FROM "chat_message" WHERE "uri" = 'https://remote.example/notes/8' LIMIT 1`, 'IDX_hata_chat_message_uri'],
 				[`SELECT * FROM "hatask_flower_notice" WHERE "sentAt" IS NULL AND "type" = ANY('{a,b}'::varchar[]) LIMIT 1000`, 'IDX_hatask_flower_notice_pending'],

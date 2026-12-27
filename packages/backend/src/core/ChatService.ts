@@ -493,43 +493,30 @@ export class ChatService {
 
 	@bindThis
 	public async userHistory(meId: MiUser['id'], limit: number): Promise<MiChatMessage[]> {
-		const history: MiChatMessage[] = [];
-
 		const mutingQuery = this.mutingsRepository.createQueryBuilder('muting')
 			.select('muting.muteeId')
 			.where('muting.muterId = :muterId', { muterId: meId });
 
-		for (let i = 0; i < limit; i++) {
-			const found = history.map(m => (m.fromUserId === meId) ? m.toUserId! : m.fromUserId!);
+		// 旗鯖fork: 自分の行を先に集め、相手ごとの最新を 1 本で求める。
+		// MATERIALIZED にしないと、id の索引を新しい方から逆にたどって表を端まで読む計画になることがある
+		const myMessagesQuery = this.chatMessagesRepository.createQueryBuilder('mine')
+			.select('mine.id', 'id')
+			.addSelect('CASE WHEN mine.fromUserId = :meId THEN mine.toUserId ELSE mine.fromUserId END', 'otherId')
+			.where(new Brackets(qb => {
+				qb
+					.where('mine.fromUserId = :meId')
+					.orWhere('mine.toUserId = :meId');
+			}))
+			.andWhere('mine.toRoomId IS NULL')
+			.andWhere(`mine.fromUserId NOT IN (${ mutingQuery.getQuery() })`)
+			.andWhere(`mine.toUserId NOT IN (${ mutingQuery.getQuery() })`);
 
-			const query = this.chatMessagesRepository.createQueryBuilder('message')
-				.orderBy('message.id', 'DESC')
-				.where(new Brackets(qb => {
-					qb
-						.where('message.fromUserId = :meId', { meId: meId })
-						.orWhere('message.toUserId = :meId', { meId: meId });
-				}))
-				.andWhere('message.toRoomId IS NULL')
-				.andWhere(`message.fromUserId NOT IN (${ mutingQuery.getQuery() })`)
-				.andWhere(`message.toUserId NOT IN (${ mutingQuery.getQuery() })`);
-
-			if (found.length > 0) {
-				query.andWhere('message.fromUserId NOT IN (:...found)', { found: found });
-				query.andWhere('message.toUserId NOT IN (:...found)', { found: found });
-			}
-
-			query.setParameters(mutingQuery.getParameters());
-
-			const message = await query.limit(1).getOne();
-
-			if (message) {
-				history.push(message);
-			} else {
-				break;
-			}
-		}
-
-		return history;
+		return await this.chatMessagesRepository.createQueryBuilder('message')
+			.addCommonTableExpression(myMessagesQuery.getQuery(), 'mine', { materialized: true })
+			.where('message.id IN (SELECT MAX("mine"."id") FROM "mine" GROUP BY "mine"."otherId" ORDER BY 1 DESC LIMIT :limit)')
+			.orderBy('message.id', 'DESC')
+			.setParameters({ ...mutingQuery.getParameters(), meId, limit })
+			.getMany();
 	}
 
 	@bindThis

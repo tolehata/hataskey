@@ -250,15 +250,16 @@ export class NotificationService implements OnApplicationShutdown {
 
 		const snapshot = await this.redisClient.xrange(`notificationTimeline:${userId}`, '-', latestNotificationId);
 		const snapshotNotifications = snapshot.map(([, fields]) => this.parseEntry(fields)).filter((x): x is MiNotification => x != null);
-		const visible = await this.notificationEntityService.packMany(snapshotNotifications, userId);
-		const visibleIds = new Set(visible.map(x => x.id));
-		const linkedChanged = await this.markLinkedSourcesRead(userId, snapshotNotifications.filter(x => visibleIds.has(x.id)));
+		// 旗鯖fork: id しか使わないので、pack せずに見えるかどうかだけを確かめる
+		const visibleIds = await this.notificationEntityService.filterVisibleIds(snapshotNotifications, userId);
+		const visible = snapshotNotifications.filter(x => visibleIds.has(x.id));
+		const linkedChanged = await this.markLinkedSourcesRead(userId, visible);
 		const advanced = await this.redisClient.eval(advanceReadCursorScript, 1, `latestReadNotification:${userId}`, latestNotificationId) as number;
 		await this.cleanupIndividualReads(userId, latestNotificationId);
 		if (force || advanced === 1 || linkedChanged) {
 			await this.bumpRevision(userId);
 			const state = await this.getCurrentUnreadState(userId);
-			this.postReadAllNotifications(userId, [...visibleIds], state);
+			this.postReadAllNotifications(userId, visible.map(x => x.id), state);
 		}
 	}
 
@@ -326,8 +327,8 @@ export class NotificationService implements OnApplicationShutdown {
 	@bindThis
 	public async markNotificationsRead(userId: string, notificationIds: string[]): Promise<string[]> {
 		const retained = await this.findNotificationsByIds(userId, notificationIds);
-		const packed = await this.notificationEntityService.packMany(retained, userId);
-		const visibleIds = new Set(packed.map(notification => notification.id));
+		// 旗鯖fork: id しか使わないので、pack せずに見えるかどうかだけを確かめる
+		const visibleIds = await this.notificationEntityService.filterVisibleIds(retained, userId);
 		const notifications = retained.filter(notification => visibleIds.has(notification.id));
 		if (notifications.length === 0) return [];
 		await this.markLinkedSourcesRead(userId, notifications);
@@ -839,8 +840,8 @@ export class NotificationService implements OnApplicationShutdown {
 				}
 			}
 
-			const visible = await this.notificationEntityService.packMany(notifications, userId);
-			const visibleIds = new Set(visible.map(x => x.id));
+			// 旗鯖fork: 返すのは元の通知なので、pack せずに見えるかどうかだけを確かめる
+			const visibleIds = await this.notificationEntityService.filterVisibleIds(notifications, userId);
 			accepted.push(...notifications.filter(x => visibleIds.has(x.id)).slice(0, limit - accepted.length));
 			if (accepted.length >= limit) break;
 

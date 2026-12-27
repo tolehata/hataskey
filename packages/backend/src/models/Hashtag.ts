@@ -13,6 +13,8 @@ export class MiHashtag {
 	public id: string;
 
 	@Index({ unique: true })
+	// 旗鯖fork: 前方一致の LIKE 用（text_pattern_ops）。演算子クラスはここに書けないので、移行だけで作る
+	@Index('IDX_hata_hashtag_name_pattern', { synchronize: false })
 	@Column('varchar', {
 		length: 128,
 	})

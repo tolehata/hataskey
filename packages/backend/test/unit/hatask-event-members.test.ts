@@ -20,7 +20,7 @@ function event(overrides: Partial<MiHataskEvent> = {}): MiHataskEvent {
 
 const me = (id: string) => ({ id }) as never;
 // 渡された ID の人を全員、ブロック関係の無い人として返す（ブロックと凍結は HataskEventRelations.test.ts で確かめる）
-const findBy = async ({ id }: { id: FindOperator<string> }) => ((id.value as unknown as FindOperator<string>[])[0].value as unknown as string[]).map(userId => ({ id: userId, username: 'user' }));
+const findUsers = async ({ where: { id } }: { where: { id: FindOperator<string> } }) => ((id.value as unknown as FindOperator<string>[])[0].value as unknown as string[]).map(userId => ({ id: userId, username: 'user' }));
 
 describe('Hatask selected member access', () => {
 	test.each(['owner', 'member', 'outsider'])('%s has only the granted view and RSVP rights', async id => {
@@ -36,13 +36,13 @@ describe('Hatask selected member access', () => {
 	});
 	test('packing rejects outsiders before reading response or profile data', async () => {
 		const read = vi.fn();
-		await expect(packHataskEvent(event(), 'outsider', { find: read } as never, { findOneBy: read } as never)).rejects.toThrow();
+		await expect(packHataskEvent(event(), 'outsider', { find: read } as never, { find: read } as never)).rejects.toThrow();
 		expect(read).not.toHaveBeenCalled();
 	});
 	test('a removed member loses RSVP access even when they responded previously', async () => {
 		const stored = event({ visibleUserIds: ['replacement'] });
-		const find = vi.fn().mockResolvedValue([{ userId: 'member', status: 'going', respondedAt: new Date() }, { userId: 'replacement', status: 'maybe', respondedAt: new Date() }]);
-		const packed = await packHataskEvent(stored, 'replacement', { find } as never, { findOneBy: vi.fn().mockResolvedValue({ username: 'user' }), findBy } as never);
+		const find = vi.fn().mockResolvedValue([{ eventId: 'eventa', userId: 'member', status: 'going', respondedAt: new Date() }, { eventId: 'eventa', userId: 'replacement', status: 'maybe', respondedAt: new Date() }]);
+		const packed = await packHataskEvent(stored, 'replacement', { find } as never, { find: findUsers } as never);
 		expect(packed.rsvpResponses.map(row => row.userId)).toEqual(['replacement']);
 		expect(packed.visibleUserIds).toEqual(['replacement']);
 		expect(canViewHataskEvent(stored, 'member')).toBe(false);
@@ -80,7 +80,7 @@ describe('Hatask selected member access', () => {
 			return value === filter;
 		});
 		const find = vi.fn(async ({ where, take }: { where: Record<string, unknown>[]; take: number }) => records.filter(row => where.some(filter => matches(row, filter))).slice(0, take));
-		const endpoint = new ListEndpoint({ find } as never, { find: vi.fn().mockResolvedValue([]) } as never, { findOneBy: vi.fn().mockResolvedValue({ username: 'user' }) } as never);
+		const endpoint = new ListEndpoint({ find } as never, { find: vi.fn().mockResolvedValue([]) } as never, { find: findUsers } as never);
 		const outsider = await endpoint.exec({ includeExpired, limit: 1 }, me('outsider'), null, null);
 		expect(outsider.map(row => row.id)).toEqual(['public']);
 		const member = await endpoint.exec({ includeExpired, limit: 1 }, me('member'), null, null);
@@ -90,7 +90,7 @@ describe('Hatask selected member access', () => {
 		const stored = event();
 		const update = vi.fn();
 		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ query: async () => [], getRepository: () => ({ findOne: vi.fn().mockResolvedValue(stored), update }) }) };
-		const endpoint = new UpdateEndpoint(db as never, { find: vi.fn().mockResolvedValue([]) } as never, { findOneBy: vi.fn().mockResolvedValue({ username: 'owner' }), countBy: vi.fn().mockResolvedValue(1) } as never);
+		const endpoint = new UpdateEndpoint(db as never, { find: vi.fn().mockResolvedValue([]) } as never, { find: findUsers, countBy: vi.fn().mockResolvedValue(1) } as never);
 		await expect(endpoint.exec({ eventId: stored.id, expectedRevision: hashHataskEvent(stored), visibleUserIds: ['replacement'] }, me('member'), null, null)).rejects.toMatchObject({ code: 'NOT_OWNER' });
 		await expect(endpoint.exec({ eventId: stored.id, expectedRevision: hashHataskEvent(stored), visibleUserIds: ['outsider'] }, me('outsider'), null, null)).rejects.toMatchObject({ code: 'NO_SUCH_EVENT' });
 		expect(update).not.toHaveBeenCalled();

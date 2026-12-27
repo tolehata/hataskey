@@ -121,7 +121,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					})))
 					// id と userId/clientFlowerId は競合時に絶対更新しない。既存行の安定 ID を保持する。
 					// 収穫の日時も最初に受け取った値のままにし、並びと順位を後から動かせないようにする。
-					.orUpdate(['emoji', 'name', 'hanakotoba'], ['userId', 'clientFlowerId'])
+					// 画面を開くたびに同じ花が届くので、値が変わらない行は書かない。
+					.orUpdate(['emoji', 'name', 'hanakotoba'], ['userId', 'clientFlowerId'], { skipUpdateIfNoValuesChanged: true })
 					.execute();
 
 				return { synced: flowers.length };

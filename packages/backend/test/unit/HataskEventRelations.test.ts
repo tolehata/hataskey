@@ -36,11 +36,12 @@ function visibleUsers(viewerId: string): string[] {
 }
 
 const usersRepository = {
-	findOneBy: async ({ id }: { id: string }) => ({ id, username: id, avatarUrl: null }),
-	findBy: vi.fn(async ({ id }: { id: FindOperator<string> }) => {
-		const [ids, relation] = id.value as unknown as [FindOperator<string>, FindOperator<string>];
+	find: vi.fn(async ({ where: { id } }: { where: { id: FindOperator<string> } }) => {
+		const [ids, relation] = id.value as unknown as [FindOperator<string>, FindOperator<string> | undefined];
+		const users = (ids.value as unknown as string[]).map(userId => ({ id: userId, username: userId, avatarUrl: null }));
+		if (relation == null) return users; // 作成者の名前には条件を付けない
 		const visible = visibleUsers((relation.objectLiteralParameters as { eventViewerId: string }).eventViewerId);
-		return (ids.value as unknown as string[]).filter(userId => visible.includes(userId)).map(userId => ({ id: userId, username: userId, avatarUrl: null }));
+		return users.filter(user => visible.includes(user.id));
 	}),
 	existsBy: async (where: { id: FindOperator<string> }) => {
 		const [author, relation] = where.id.value as unknown as [FindOperator<string>, FindOperator<string>];
@@ -51,7 +52,7 @@ const usersRepository = {
 describe('予定とブロック・凍結', () => {
 	const db = new DataSource({ type: 'postgres', entities });
 	beforeAll(async () => { await (db as unknown as { buildMetadatas: () => Promise<void> }).buildMetadatas(); });
-	beforeEach(() => { usersRepository.findBy.mockClear(); });
+	beforeEach(() => { usersRepository.find.mockClear(); });
 
 	test('ブロックは両方向で効き、凍結・削除された人も除く。ほかの人どうしのブロックは関係しない', () => {
 		expect(visibleUsers('owner')).toEqual(['friend', 'owner', 'stranger']);
@@ -103,11 +104,11 @@ describe('予定とブロック・凍結', () => {
 	});
 
 	test('回答者の一覧から、見る人とブロック関係にある人と凍結された人を除き、並びは保つ', async () => {
-		const responses = ['stranger', 'blocked', 'suspended', 'friend', 'blocker', 'deleted'].map(userId => ({ userId, status: 'going', respondedAt: new Date() }));
+		const responses = ['stranger', 'blocked', 'suspended', 'friend', 'blocker', 'deleted'].map(userId => ({ eventId: 'event', userId, status: 'going', respondedAt: new Date() }));
 		const rsvps = { find: async () => responses } as never;
 		const ids = async (viewerId: string) => (await packHataskEvent(event(), viewerId, rsvps, usersRepository as never)).rsvpResponses.map(row => row.userId);
 		expect(await ids('owner')).toEqual(['stranger', 'friend']);
 		expect(await ids('blocked')).toEqual(['stranger', 'blocked', 'friend', 'blocker']);
-		expect(usersRepository.findBy).toHaveBeenCalledTimes(2);
+		expect(usersRepository.find).toHaveBeenCalledTimes(4);
 	});
 });

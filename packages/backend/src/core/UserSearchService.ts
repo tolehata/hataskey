@@ -228,9 +228,13 @@ export class UserSearchService {
 			.select('muting.muteeId')
 			.where('muting.muterId = :muterId', { muterId: meId });
 
+		// 旗鯖fork: 漢字とかなだけの語は大文字・小文字の区別が無く、LIKE でも ILIKE と同じ人が当たる。
+		// 全部の行を読む検索なので、1 行ごとに小文字へ直す ILIKE を避ける
+		const like = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(query) ? 'LIKE' : 'ILIKE';
+
 		const nameQuery = this.usersRepository.createQueryBuilder('user')
 			.where(new Brackets(qb => {
-				qb.where('user.name ILIKE :query', { query: '%' + sqlLikeEscape(query) + '%' });
+				qb.where(`user.name ${like} :query`, { query: '%' + sqlLikeEscape(query) + '%' });
 
 				if (isUsername) {
 					qb.orWhere('user.usernameLower LIKE :username', { username: sqlLikeEscape(query.replace('@', '').toLowerCase()) + '%' });
@@ -265,7 +269,7 @@ export class UserSearchService {
 		if (users.length < (options.limit ?? 30)) {
 			const profQuery = this.userProfilesRepository.createQueryBuilder('prof')
 				.select('prof.userId')
-				.where('prof.description ILIKE :query', { query: '%' + sqlLikeEscape(query) + '%' });
+				.where(`prof.description ${like} :query`, { query: '%' + sqlLikeEscape(query) + '%' });
 
 			if (mutingQuery) {
 				profQuery.andWhere(`prof.userId NOT IN (${mutingQuery.getQuery()})`);

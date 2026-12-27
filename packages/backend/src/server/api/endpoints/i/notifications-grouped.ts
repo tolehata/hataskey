@@ -294,7 +294,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				return ids;
 			};
 			const current = await this.notificationService.findNotificationsByIds(me.id, selectedIds);
-			const visible = new Set((await this.notificationEntityService.packMany(current, me.id)).map(item => item.id));
+			// 旗鯖fork: 組み立てている間に見えなくなった通知を外すための確認。id しか使わないので pack しない
+			const visible = await this.notificationEntityService.filterVisibleIds(current, me.id);
 			const result = packed.map(group => ({ ...group, notificationIds: firstPassIds(group, selected.get(group.id) ?? []).filter(id => visible.has(id)) }))
 				.filter(group => group.notificationIds.length > 0);
 			if (ps.markAsRead) await this.notificationService.markNotificationsRead(me.id, result.flatMap(group => group.notificationIds));

@@ -29,7 +29,7 @@ function fixture(notifications: MiNotification[]) {
 			if (group.type === 'reaction:groupedByUser') return { ...group, reactions: group.reactions.map(item => ({ note: { id: item.noteId }, reaction: item.reaction })) };
 			return group;
 		})),
-		packMany: vi.fn(async (items: MiNotification[]) => items),
+		filterVisibleIds: vi.fn(async (items: MiNotification[]) => new Set(items.map(x => x.id))),
 	};
 	return {
 		endpoint: new GroupedNotificationsEndpoint({ gen: vi.fn() } as never, entityService as never, notificationService as never),

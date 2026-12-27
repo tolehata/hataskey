@@ -18,6 +18,7 @@ describe('Play のトークンで、アカウントとトークンを操作さ�
 			{ signup } as never, { isAdministrator: async (user: unknown) => user != null } as never);
 		return { endpoint, signup };
 	}
+
 	const params = { username: 'newuser', password: 'password' };
 
 	test.each([['admin1'], [null]])('管理者の Play からはアカウントを作れない（rootUserId: %s）', async rootUserId => {

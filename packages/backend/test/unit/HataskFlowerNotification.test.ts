@@ -222,7 +222,7 @@ describe('standard flower notifications', () => {
 		const redis = { xrevrange: vi.fn().mockResolvedValue([
 			['2000-0', ['data', JSON.stringify(flowerNotice)]], ['1000-0', ['data', JSON.stringify(appNotice)]],
 		]) };
-		const entity = { packMany: vi.fn(async (notifications: unknown[]) => notifications) };
+		const entity = { filterVisibleIds: vi.fn(async (notifications: { id: string }[]) => new Set(notifications.map(x => x.id))) };
 		const service = new NotificationService({} as never, redis as never, {} as never, {} as never, {} as never, entity as never, {} as never, {} as never, {} as never, {} as never, {} as never);
 		expect(await service.getNotifications('alice', { includeTypes: ['hataskFlowerReady'], excludeBots: true })).toEqual([flowerNotice]);
 		expect(await service.getNotifications('alice', { excludeTypes: ['hataskFlowerReady'] })).toEqual([appNotice]);

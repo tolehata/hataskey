@@ -70,6 +70,7 @@ const props = () => page.OAuthPage.mock.lastCall![0];
 const post = (url: string, body: Record<string, string>) => server.inject({ method: 'POST', url, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: new URLSearchParams(body).toString() });
 const decide = () => post('/oauth/decision', { transaction_id: props().transactionId, login_token: user.token });
 const exchange = (code: string) => post('/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: REDIRECT, code, code_verifier: VERIFIER });
+
 async function getCode(): Promise<string> {
 	await authorize();
 	return new URL((await decide()).headers.location!).searchParams.get('code')!;
