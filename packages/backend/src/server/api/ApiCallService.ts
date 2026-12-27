@@ -437,7 +437,8 @@ export class ApiCallService implements OnApplicationShutdown {
 			// koa will automatically load the `X-Forwarded-For` header if `proxy: true` is configured in the app.
 			let limitActor: string;
 			if (user) {
-				limitActor = user.id;
+				// 旗鯖fork: perIp の制限は、同じ利用者でも接続元ごとに数える
+				limitActor = ep.meta.limit.perIp ? `${user.id}:${getIpHash(request.ip)}` : user.id;
 			} else {
 				limitActor = getIpHash(request.ip);
 			}

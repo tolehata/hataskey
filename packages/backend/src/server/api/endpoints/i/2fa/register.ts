@@ -14,6 +14,7 @@ import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { ApiError } from '@/server/api/error.js';
 import { UserAuthService } from '@/core/UserAuthService.js';
+import { verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
 import { identityCheckLimit } from '@/server/api/identity-check-limit.js';
 
 export const meta = {
@@ -29,6 +30,13 @@ export const meta = {
 			message: 'Incorrect password.',
 			code: 'INCORRECT_PASSWORD',
 			id: '78d6c839-20c9-4c66-b90a-fc0542168b48',
+		},
+
+		// 旗鯖fork: 確認コードの誤りを、サーバー内部のエラーではなく理由の分かる形で返す
+		incorrectTotp: {
+			message: 'Incorrect two-factor authentication code.',
+			code: 'INCORRECT_TOTP',
+			id: '12a9bb6d-e4a3-47f2-be0e-508a917856dc',
 		},
 	},
 
@@ -71,14 +79,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const profile = await this.userProfilesRepository.findOneByOrFail({ userId: me.id });
 
 			if (profile.twoFactorEnabled) {
-				if (token == null) {
-					throw new Error('authentication failed');
-				}
-
-				try {
-					await this.userAuthService.twoFactorAuthenticate(profile, token);
-				} catch (e) {
-					throw new Error('authentication failed');
+				// 旗鯖fork: 照合の途中の Redis・DB の失敗は、コード違いにせず、内部のエラーとして外へ出す
+				if (token == null || !await verifyTotp(this.userAuthService, profile, token)) {
+					throw new ApiError(meta.errors.incorrectTotp);
 				}
 			}
 

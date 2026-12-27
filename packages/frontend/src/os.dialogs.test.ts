@@ -105,3 +105,19 @@ test('API internal-error actions and promise fallback errors retain the supplied
 	expect(launch.mock.calls[3][1]).toMatchObject({ type: 'error', text: failure });
 	expect(os.popups.value).toHaveLength(0);
 });
+
+// 旗鯖fork: パスワードと確認コードの打ち間違いは、サーバーの英語の文と id ではなく、訳した文で知らせる
+test.each([
+	{ code: 'INCORRECT_PASSWORD', key: 'incorrectPassword' as const },
+	{ code: 'INCORRECT_TOTP', key: 'incorrectTotp' as const },
+])('API error $code shows the translated reason', async ({ code, key }) => {
+	const launch = vi.fn<typeof os.popup>(() => ({ dispose: vi.fn() }));
+	const failure = { code, id: 'some-id', message: 'Incorrect.' };
+	vi.mocked(misskeyApi).mockRejectedValueOnce(failure);
+	const pending = os.apiWithDialog('i/change-password', { currentPassword: 'a', newPassword: 'b' }, undefined, undefined, { launch });
+	await expect(pending).rejects.toBe(failure);
+	await Promise.resolve();
+	const { i18n } = await import('@/i18n.js');
+	expect(launch.mock.calls[1][1]).toMatchObject({ type: 'error', title: i18n.ts.somethingHappened, text: i18n.ts[key] });
+	expect(i18n.ts[key]).toBeTruthy();
+});

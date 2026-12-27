@@ -96,6 +96,13 @@ export const apiWithDialog = (<
 		} else if (customErrors && customErrors[err.id] != null) {
 			title = customErrors[err.id].title;
 			text = customErrors[err.id].text;
+		} else if (err.code === 'INCORRECT_PASSWORD') {
+			// 旗鯖fork: パスワードと確認コードの打ち間違いは、表示の言語で知らせる（settings/alert-api-error.ts と同じ文）
+			title = i18n.ts.somethingHappened;
+			text = i18n.ts.incorrectPassword;
+		} else if (err.code === 'INCORRECT_TOTP') {
+			title = i18n.ts.somethingHappened;
+			text = i18n.ts.incorrectTotp;
 		}
 		alert({
 			type: 'error',

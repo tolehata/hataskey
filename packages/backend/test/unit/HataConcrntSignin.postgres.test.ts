@@ -652,7 +652,7 @@ describe.skipIf(!url)('登録申請での連携（本物の migration を全部�
 		await service.receivePost({ id_token: app.approve(signin.postUri, claims) });
 		expect(await post('status', { pollToken: signin.pollToken })).toMatchObject({ status: 'signed-in', signinResponse: { id: user.id } });
 
-		await expect(changePassword.exec({ currentPassword: 'wrong-password', newPassword: 'x' }, user as never, null, null)).rejects.toThrow('incorrect password');
+		await expect(changePassword.exec({ currentPassword: 'wrong-password', newPassword: 'x' }, user as never, null, null)).rejects.toMatchObject({ code: 'INCORRECT_PASSWORD' });
 		await changePassword.exec({ currentPassword: PASSWORD, newPassword: 'next-password' }, user as never, null, null);
 		expect(await signinWithPassword('newcomer', 'next-password')).toEqual({ status: 200, id: user.id });
 	});

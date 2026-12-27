@@ -13,7 +13,7 @@ import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { DI } from '@/di-symbols.js';
 import { UserAuthService } from '@/core/UserAuthService.js';
 import { verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
-import { identityCheckLimit } from '@/server/api/identity-check-limit.js';
+import { accountRecoveryLimit } from '@/server/api/identity-check-limit.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -21,8 +21,8 @@ export const meta = {
 
 	secure: true,
 
-	// 旗鯖fork: パスワードと確認コードの照合を続けて試せないようにする
-	limit: identityCheckLimit,
+	// 旗鯖fork: パスワードと確認コードの照合を続けて試せないようにする。ほかの本人確認とは枠を分ける
+	limit: accountRecoveryLimit,
 
 	// 旗鯖fork: 本人確認の誤りを、サーバー内部のエラーではなく理由の分かる形で返す
 	errors: {

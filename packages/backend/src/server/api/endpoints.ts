@@ -74,6 +74,11 @@ interface IEndpointMetaBase {
 		 * 最低でもどれくらいの間隔を開けてリクエストしなければならないか(ms)
 		 */
 		readonly minInterval?: number;
+
+		/**
+		 * 旗鯖fork: ログイン中の利用者の回数を、接続元の IP ごとに分けて数えるか否か
+		 */
+		readonly perIp?: boolean;
 	};
 
 	/**
