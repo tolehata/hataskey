@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { isDisguisedExternalPath, tryParseUrl } from '@@/js/url.js';
+import { isDisguisedExternalPath, maybeMakeRelative, tryParseUrl } from '@@/js/url.js';
 
 describe('tryParseUrl', () => {
 	test('parses an absolute URL', () => {
@@ -33,5 +33,24 @@ describe('isDisguisedExternalPath', () => {
 
 	test('does not treat a plain external URL as disguised', () => {
 		expect(isDisguisedExternalPath('https://other.example/notes/a', base)).toBe(false);
+	});
+});
+
+describe('maybeMakeRelative', () => {
+	const base = 'https://hata.example';
+
+	test('makes a URL of the same origin relative', () => {
+		expect(maybeMakeRelative('https://hata.example/notes/a?b=1#c', base)).toBe('/notes/a?b=1#c');
+		expect(maybeMakeRelative('https://hata.example', base)).toBe('/');
+	});
+
+	test.each(['https://hata.example//other.example/x', 'https://hata.example/\\other.example', 'https://hata.example/\t/other.example', 'https://hata.example/.//other.example'])('keeps %j absolute, because its path would point to another site', url => {
+		const result = maybeMakeRelative(url, base);
+		expect(result).toBe(url);
+		expect(new URL(result, base).origin).toBe(base);
+	});
+
+	test('keeps an external URL as is', () => {
+		expect(maybeMakeRelative('https://other.example/a', base)).toBe('https://other.example/a');
 	});
 });

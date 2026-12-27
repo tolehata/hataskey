@@ -56,7 +56,9 @@ export function maybeMakeRelative(urlStr: string, baseStr: string): string {
 		 * relative URL will always have the whole path from the urlStr
 		*/
 		if (urlObj.origin === baseObj.origin) {
-			return urlObj.pathname + urlObj.search + urlObj.hash;
+			const relative = urlObj.pathname + urlObj.search + urlObj.hash;
+			// 旗鯖fork: 道筋が // で始まる URL（https://自サーバー//other.example）は、相対にすると別のサイトを指すので、元の URL のまま返す
+			return isDisguisedExternalPath(relative, baseStr) ? urlStr : relative;
 		}
 		return urlStr;
 	} catch {
