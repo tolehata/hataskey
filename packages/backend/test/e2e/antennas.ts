@@ -445,14 +445,6 @@ describe('アンテナ', () => {
 				],
 			},
 			{
-				label: '削除ユーザーのノートも含まれる',
-				parameters: () => ({}),
-				posts: [
-					{ note: (): Promise<Note> => post(userDeletedBySelf, { text: `${keyword}` }), included: true },
-					{ note: (): Promise<Note> => post(userDeletedByAdmin, { text: `${keyword}` }), included: true },
-				],
-			},
-			{
 				label: 'ユーザー指定で',
 				parameters: () => ({ src: 'users', users: [`@${bob.username}`, `@${carol.username}`] }),
 				posts: [
@@ -637,6 +629,17 @@ describe('アンテナ', () => {
 				response.map(({ userId, id, text }) => ({ userId, id, text })),
 				expected.map(({ userId, id, text }) => ({ userId, id, text })));
 			assert.deepStrictEqual(response, expected);
+		});
+
+		// 旗鯖fork: 削除の途中のアカウントは投稿できず、アンテナにも入らない
+		test('に削除の途中のユーザーが投稿できないこと', async () => {
+			for (const user of [userDeletedBySelf, userDeletedByAdmin]) {
+				await failedApiCall({ endpoint: 'notes/create', parameters: { text: keyword }, user }, {
+					status: 403,
+					code: 'YOUR_ACCOUNT_DELETED',
+					id: 'e5b3b9f0-2b8f-4b9f-9c1f-8c5c1b2e1b1a',
+				});
+			}
 		});
 
 		test('が取得できること（センシティブチャンネルのノートを除く）', async () => {

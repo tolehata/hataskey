@@ -37,6 +37,7 @@ vi.mock('ws', async importOriginal => {
 });
 
 import { StreamingApiServerService } from '@/server/api/StreamingApiServerService.js';
+import { AuthenticationError } from '@/server/api/AuthenticateService.js';
 
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -57,8 +58,15 @@ function fixture() {
 		userBlockedCache: { fetch: async () => new Set() },
 		renoteMutingsCache: { fetch: async () => new Set() },
 	};
+	// 'app:<token id>' はそのアプリのトークン、ほかは本体のトークン（alice か bob）
+	const appTokens = new Map([['app:one', { id: 'one', permission: ['read:account'] }], ['app:two', { id: 'two', permission: ['read:account'] }]]);
+	const authenticate = vi.fn(async (token: string | null) => {
+		if (!token?.startsWith('app:')) return [token ? snapshots.get(token) : null, null, null];
+		if (!appTokens.has(token)) throw new AuthenticationError('invalid signature');
+		return [snapshots.get('alice'), appTokens.get(token), null];
+	});
 	const service = new StreamingApiServerService(redis as never, repository as never, cache as never,
-		{ authenticate: async (token: string | null) => [token ? snapshots.get(token) : null, null, null] } as never,
+		{ authenticate } as never,
 		{} as never, {} as never, { markNotificationRead } as never,
 		{ updateLastActiveDate: vi.fn() } as never, { userFollowingChannelsCache: { fetch: async () => new Set() } } as never);
 	const streams: Connection[] = [];
@@ -80,7 +88,10 @@ function fixture() {
 	const revoke = (type = 'userChangeSuspendedState', id = 'alice', value = true) => {
 		redis.emit('message', 'redis', JSON.stringify({ channel: 'internal', message: { type, body: { id, [type === 'userChangeSuspendedState' ? 'isSuspended' : 'isDeleted']: value } } }));
 	};
-	return { service, redis, users, repository, cache, markNotificationRead, upgrade, revoke, streams, sockets };
+	const publish = (type: string, body: object) => {
+		redis.emit('message', 'redis', JSON.stringify({ channel: 'internal', message: { type, body } }));
+	};
+	return { service, redis, users, snapshots, appTokens, repository, cache, markNotificationRead, upgrade, revoke, publish, streams, sockets };
 }
 
 async function flushInbound(stream: Connection): Promise<void> {
@@ -146,6 +157,41 @@ describe('streaming account revocation', () => {
 		f.revoke();
 		pending.resolve({ ...f.users.get('alice')! });
 		const socket = await upgrading;
+		expect(socket.write).toHaveBeenCalledWith('HTTP/1.1 403 Forbidden\r\n\r\n');
+		expect(f.streams).toHaveLength(0);
+	});
+
+	test('revoking an app token closes only the connections made with that token', async () => {
+		const f = fixture();
+		for (const token of ['app:one', 'app:two', 'alice', 'bob']) await f.upgrade(token);
+		f.publish('accessTokenRevoked', { id: 'one', userId: 'alice' });
+		for (const stream of f.streams) stream.sendMessageToWs('after', {});
+		expect(f.sockets.map(s => s.terminate.mock.calls.length)).toEqual([1, 0, 0, 0]);
+		expect(f.sockets.map(s => s.send.mock.calls.length)).toEqual([0, 1, 1, 1]);
+	});
+
+	test('regenerating the native token stops only the connections made with the old one, then closes them', async () => {
+		const f = fixture();
+		for (const token of ['alice', 'app:one', 'bob']) await f.upgrade(token);
+		vi.useFakeTimers();
+		try {
+			f.publish('userTokenRegenerated', { id: 'alice', oldToken: 'alice', newToken: 'new' });
+			for (const stream of f.streams) stream.sendMessageToWs('after', {});
+			expect(f.sockets.map(s => s.send.mock.calls.length)).toEqual([0, 1, 1]);
+			expect(f.sockets[0].terminate).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(10_000);
+			expect(f.sockets.map(s => s.terminate.mock.calls.length)).toEqual([1, 0, 0]);
+		} finally { vi.useRealTimers(); }
+	});
+
+	test.each(['native', 'app'])('rejects a %s token that was revoked while the connection was being prepared', async kind => {
+		const f = fixture();
+		if (kind === 'native') Object.assign(f.snapshots.get('alice')!, { token: 'alice' });
+		f.repository.findOneBy.mockImplementationOnce(async () => {
+			f.appTokens.delete('app:one');
+			return { ...f.users.get('alice')!, token: 'new' };
+		});
+		const socket = await f.upgrade(kind === 'native' ? 'alice' : 'app:one');
 		expect(socket.write).toHaveBeenCalledWith('HTTP/1.1 403 Forbidden\r\n\r\n');
 		expect(f.streams).toHaveLength(0);
 	});

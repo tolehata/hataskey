@@ -18,7 +18,8 @@ export const meta = {
 
 	requireCredential: true,
 
-	kind: 'read:drive',
+	// 旗鯖fork: チャットの本文を返すので、ドライブではなくチャットを読む権限を求める
+	kind: 'read:chat',
 
 	res: {
 		type: 'array',

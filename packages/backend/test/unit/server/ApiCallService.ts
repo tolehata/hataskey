@@ -95,6 +95,25 @@ describe('HataGoes native Registry search authorization', () => {
 	});
 });
 
+describe('削除の途中のアカウント', () => {
+	test.each([
+		['認証の要る API', { requireCredential: true }],
+		['認証の要らない API', { requireCredential: false }],
+	])('%s を、専用のエラーで断る', async (_name, meta) => {
+		const { service, authenticateService } = createService();
+		try {
+			authenticateService.authenticate.mockResolvedValue([{ id: 'owner', isSuspended: false, isDeleted: true }, null, null]);
+			const endpoint = { name: 'i', meta, params: {}, exec: vi.fn().mockResolvedValue({}) };
+			const reply = createReply();
+			await service.handleRequest(endpoint as never, { method: 'POST', body: { i: 'credential' }, query: {}, headers: {}, ip: '127.0.0.1' } as never, reply as never);
+			expect(endpoint.exec).not.toHaveBeenCalled();
+			expect(reply.code).toHaveBeenCalledWith(403);
+			// 画面（accounts.ts）が見る id
+			expect(reply.send).toHaveBeenCalledWith({ error: expect.objectContaining({ id: 'e5b3b9f0-2b8f-4b9f-9c1f-8c5c1b2e1b1a' }) });
+		} finally { service.dispose(); }
+	});
+});
+
 describe('ApiCallService structured error logging', () => {
 	test('removes API credentials and serializes the endpoint error', async () => {
 		const write = vi.fn<LogBackend['write']>();

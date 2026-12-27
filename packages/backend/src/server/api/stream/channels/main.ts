@@ -129,6 +129,14 @@ class MainChannel extends Channel {
 				if (note != null) this.send(data.type, note);
 				return;
 			}
+			case 'meUpdated': {
+				// 旗鯖fork: /api/i と同じく、アプリと Play のトークンには本人だけの項目を渡さない。
+				// data.body はほかの接続と共有なので、書き換えずに写しを作る
+				if (this.connection.hasPermission(null)) break;
+				const { email: _email, emailVerified: _emailVerified, securityKeysList: _securityKeysList, ...body } = data.body;
+				this.send(data.type, body);
+				return;
+			}
 		}
 
 		this.send(data.type, data.body);

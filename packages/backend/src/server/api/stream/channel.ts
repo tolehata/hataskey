@@ -128,6 +128,6 @@ export default abstract class Channel {
 export type MiChannelService<T extends boolean> = {
 	shouldShare: boolean;
 	requireCredential: T;
-	kind: T extends true ? string : string | null | undefined;
+	kind: string | null | undefined; // 旗鯖fork: 本体のログインだけに限るチャンネル（requireCredential で kind が無い）も書けるようにする
 	create: (id: string, connection: Connection) => Channel;
 };

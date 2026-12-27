@@ -46,6 +46,8 @@ const ERRORS = {
 	totp: { status: 403, code: 'INCORRECT_TOTP', id: 'cdf1235b-ac71-46d4-a3a6-84ccce48df6f' },
 	invalidParam: { status: 400, code: 'INVALID_PARAM', id: '3d81ceae-475f-4600-b2a8-2bc116157532' },
 	accessDenied: { status: 400, code: 'ACCESS_DENIED', id: '56f35758-7dd5-468b-8439-5d6fb8ec9b8e' },
+	// 削除の途中のアカウントは、ApiCallService が入口で断る
+	accountDeleted: { status: 403, code: 'YOUR_ACCOUNT_DELETED', id: 'e5b3b9f0-2b8f-4b9f-9c1f-8c5c1b2e1b1a' },
 	suspended: { status: 403, code: 'YOUR_ACCOUNT_SUSPENDED', id: 'a8c724b3-6e9c-4b46-b1a8-bc3ed6258370' },
 	internal: { status: 500, code: 'INTERNAL_ERROR', id: '5d37dbcb-891e-41ca-a3d6-e690c97775ac' },
 };
@@ -258,7 +260,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			expect(exec).not.toHaveBeenCalled();
 			Object.assign(users.get('alice')!, { isSuspended: false, isDeleted: true });
 			// 削除の受け付けから実際に消えるまでの間も、新しい連携は作らせない
-			if (path !== 'show' && path !== 'unlink') fails(await call(path, params), 'accessDenied');
+			fails(await call(path, params), 'accountDeleted');
 			expect(owners()).toEqual([]);
 			expect(redis.dump()).toEqual({});
 		});
@@ -617,7 +619,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			users.get('alice')!.isSuspended = true;
 			fails(await call('link-confirm', { proofToken }), 'suspended');
 			Object.assign(users.get('alice')!, { isSuspended: false, isDeleted: true });
-			fails(await call('link-confirm', { proofToken }), 'accessDenied');
+			fails(await call('link-confirm', { proofToken }), 'accountDeleted');
 			expect(owners()).toEqual([]);
 		});
 

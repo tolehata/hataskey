@@ -38,7 +38,9 @@ class HataUiVPresenceChannel extends Channel {
 	public readonly chName = 'hataUiVPresence';
 	public static shouldShare = false;
 	public static requireCredential = true as const;
-	public static kind = 'read:account';
+	// kind は付けない（本体のログインだけに限る）。ほかの人に見える「いる」と手を振る操作があり、使うのは UI V の画面だけなので、
+	// アプリや Play のトークンは Connection が断る
+	public static kind = null;
 
 	// join・wave・ping・dispose の leave は、この順で 1 つずつ行う（leave が join を追い越さない）
 	private queue = promiseLimit<void>(1);

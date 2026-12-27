@@ -8,6 +8,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import type { AccessTokensRepository } from '@/models/_.js';
 import type { MiAccessToken } from '@/models/AccessToken.js';
 import { DI } from '@/di-symbols.js';
+import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -57,10 +58,17 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.accessTokensRepository)
 		private accessTokensRepository: AccessTokensRepository,
+
+		private globalEventService: GlobalEventService,
 	) {
-		super(meta, paramDef, async (ps, me, token) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
 			if (me == null) {
 				throw new ApiError(meta.errors.credentialRequired);
+			}
+
+			// 旗鯖fork: Play のトークンは token が null で届く。本人のほかのアプリのトークンを、Play から失効させない
+			if (flashToken != null) {
+				throw new ApiError(meta.errors.permissionDenied);
 			}
 
 			let target: MiAccessToken | null = null;
@@ -79,6 +87,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			await this.accessTokensRepository.delete({ id: target.id });
+
+			// 旗鯖fork: つないだままのストリームも切る
+			this.globalEventService.publishInternalEvent('accessTokenRevoked', { id: target.id, userId: me.id });
 		});
 	}
 }

@@ -260,6 +260,7 @@ export class ApiCallService implements OnApplicationShutdown {
 			timer.unref();
 		};
 		try {
+			// 旗鯖fork: IPv6 は /64 で 1 人と数え、混んできたら 1 人の上限を下げて、少人数で受け口を埋められないようにする
 			ingress = await acquireResourceLease(this.redisClient, {
 				name: 'multipart-ingress', actor: budgetActorFromIp(request.ip), concurrency: 16, actorConcurrency: 4,
 				bytes: 0, maxBytes: 0, requestsPerMinute: 60, fairShare: true,
@@ -416,6 +417,16 @@ export class ApiCallService implements OnApplicationShutdown {
 		flashToken: FlashToken | null | undefined,
 		request: FastifyRequest,
 	) {
+		// 旗鯖fork: 削除の途中のアカウントは、消し終わるのを待たずに断る。id は画面（accounts.ts）が削除済みの案内を出すもの
+		if (user?.isDeleted) {
+			throw new ApiError({
+				message: 'Your account has been deleted.',
+				code: 'YOUR_ACCOUNT_DELETED',
+				kind: 'permission',
+				id: 'e5b3b9f0-2b8f-4b9f-9c1f-8c5c1b2e1b1a',
+			});
+		}
+
 		const isSecure = user != null && token == null && flashToken == null;
 
 		if (ep.meta.secure && !isSecure) {

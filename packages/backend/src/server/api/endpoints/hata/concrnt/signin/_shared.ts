@@ -63,7 +63,7 @@ export async function runConcrntSigninApi<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * 新しい連携を作る・変える API の入口で、何よりも先に見る。解除と表示は、許可が切でも動かすので呼ばない。
- * ApiCallService は凍結中の人を断るが、削除を受け付けた人は実際に消えるまで通すので、ここで断る
+ * 削除を受け付けた人は ApiCallService の入口でも断るが、念のためここでも見る
  */
 export function assertCanLink(service: HataConcrntSigninService, me: MiLocalUser): void {
 	if (me.isDeleted) throw new ApiError(accessDenied);

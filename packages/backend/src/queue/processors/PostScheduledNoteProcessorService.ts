@@ -36,6 +36,23 @@ export class PostScheduledNoteProcessorService {
 			return;
 		}
 
+		// 旗鯖fork: 予約のあとに凍結・移行・削除されたアカウントでは投稿しない（ほかの API と同じ扱い）
+		if (draft.user.isDeleted) return;
+		if (draft.user.isSuspended || draft.user.movedToUri != null) {
+			// 下書きは残して予約だけを外す。凍結が解けたら、本人が予約し直せる
+			const { affected } = await this.noteDraftsRepository.update({
+				id: draft.id,
+				scheduledAt: draft.scheduledAt,
+				isActuallyScheduled: true,
+			}, { isActuallyScheduled: false });
+			if (affected !== 0) {
+				this.notificationService.createNotification(draft.userId, 'scheduledNotePostFailed', {
+					noteDraftId: draft.id,
+				});
+			}
+			return;
+		}
+
 		try {
 			// 旗鯖fork: ノートのイベントの廃止で、イベントだけを付けていた予約は何も残らない。空のノートを投稿せず、失敗として知らせる
 			if (!draft.text && draft.fileIds.length === 0 && !draft.hasPoll && draft.renoteId == null) throw new Error('Scheduled note is empty');

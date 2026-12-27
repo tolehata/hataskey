@@ -13,6 +13,7 @@ import { MAX_NOTE_TEXT_LENGTH } from '@/const.js';
 import { NoteDraftEntityService } from '@/core/entities/NoteDraftEntityService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { ApiError } from '../../../error.js';
+import { canScheduleNote, schedulePermissionDenied } from './_shared.js';
 
 export const meta = {
 	tags: ['notes', 'drafts'],
@@ -37,6 +38,7 @@ export const meta = {
 
 	errors: {
 		...aiUsageErrors,
+		schedulePermissionDenied,
 		noSuchRenoteTarget: {
 			message: 'No such renote target.',
 			code: 'NO_SUCH_RENOTE_TARGET',
@@ -272,7 +274,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private noteDraftService: NoteDraftService,
 		private noteDraftEntityService: NoteDraftEntityService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token, flashToken) => {
+			// 旗鯖fork: 予約は投稿と同じなので、アプリには投稿の権限を求める。予約済みの下書きの書き換えも、予約を外すとき以外は同じ
+			if (ps.isActuallyScheduled !== false && !canScheduleNote(token, flashToken)) {
+				if (ps.isActuallyScheduled || (await this.noteDraftService.get(me, ps.draftId))?.isActuallyScheduled) {
+					throw new ApiError(meta.errors.schedulePermissionDenied);
+				}
+			}
+
 			const draft = await this.noteDraftService.update(me, ps.draftId, {
 				fileIds: ps.fileIds,
 				pollChoices: ps.poll?.choices,

@@ -119,7 +119,8 @@ describe('アクセストークン自身の失効', () => {
 			findOneBy: vi.fn(async (where: any) => tokens.find(token => Object.entries(where).every(([key, value]) => (token as any)[key] === value)) ?? null),
 			delete: vi.fn(async () => undefined),
 		};
-		return { subject: new RevokeToken(repository as any), repository, current: tokens[0] as any, owner: { id: 'owner' } as any };
+		const events = { publishInternalEvent: vi.fn() };
+		return { subject: new RevokeToken(repository as any, events as any), repository, events, current: tokens[0] as any, owner: { id: 'owner' } as any };
 	}
 
 	test('匿名要求を認証エラーにする', async () => {
@@ -141,15 +142,18 @@ describe('アクセストークン自身の失効', () => {
 	});
 
 	test('他人のトークンは本人のセッションからも失効できない', async () => {
-		const { subject, repository, owner } = setup();
+		const { subject, repository, events, owner } = setup();
 		await subject.exec({ tokenId: 'foreign' }, owner, null, null);
 		expect(repository.delete).not.toHaveBeenCalled();
+		expect(events.publishInternalEvent).not.toHaveBeenCalled();
 	});
 
 	test('本人のセッションは自身の別トークンを失効できる', async () => {
-		const { subject, repository, owner } = setup();
+		const { subject, repository, events, owner } = setup();
 		await subject.exec({ tokenId: 'second' }, owner, null, null);
 		expect(repository.delete).toHaveBeenCalledWith({ id: 'second' });
+		// つないだままのストリームを切らせる知らせ
+		expect(events.publishInternalEvent).toHaveBeenCalledExactlyOnceWith('accessTokenRevoked', { id: 'second', userId: 'owner' });
 	});
 });
 

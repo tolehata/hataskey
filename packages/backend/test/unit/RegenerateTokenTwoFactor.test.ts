@@ -57,6 +57,8 @@ describe('i/regenerate-token', () => {
 		expect(user.token).not.toBe(OLD_TOKEN);
 		expect(events.publishInternalEvent).toHaveBeenCalledWith('userTokenRegenerated', { id: 'alice', oldToken: OLD_TOKEN, newToken: user.token });
 		expect(events.publishMainStream).toHaveBeenCalledWith('alice', 'myTokenRegenerated');
+		// 内部の知らせで古いトークンのストリームが止まるので、画面への知らせが先
+		expect(events.publishMainStream.mock.invocationCallOrder[0]).toBeLessThan(events.publishInternalEvent.mock.invocationCallOrder[0]);
 	};
 	const expectUnchanged = () => {
 		expect(user.token).toBe(OLD_TOKEN);

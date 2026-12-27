@@ -67,6 +67,19 @@ test('is a credentialed, unshared channel', () => {
 	expect(s.shouldShare).toBe(false);
 });
 
+test.each(['native', 'app', 'flash'])('only a native session may subscribe: %s', async kind => {
+	const { f } = setup();
+	const channelService = new HataUiVPresenceChannelService(f.service, {} as never, { gen: () => 'conn' } as never);
+	const permissions = ['read:account', 'write:account'];
+	const connection = new Connection({ getChannelService: () => channelService } as never, {} as never, {} as never, {} as never, user('a') as never,
+		kind === 'app' ? { permission: permissions } as never : null, {} as never, kind === 'flash' ? { permissions } as never : null);
+	open.push(connection);
+	const subscriber = new EventEmitter();
+	await connection.listen(subscriber, Object.assign(new EventEmitter(), { readyState: 1, send: vi.fn(), bufferedAmount: 0 }) as never);
+	await connection.connectChannel('id', undefined, 'hataUiVPresence');
+	expect(subscriber.listenerCount('hataUiVUser:a')).toBe(kind === 'native' ? 1 : 0);
+});
+
 test('join answers with room (members include the joiner)', async () => {
 	const { connect } = setup();
 	const a = await connect('a');

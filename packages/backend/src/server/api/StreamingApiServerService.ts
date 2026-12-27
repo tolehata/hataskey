@@ -28,7 +28,18 @@ type StreamingSession = {
 	stream: MainStreamConnection;
 	connection?: WebSocket.WebSocket;
 	revoked: boolean;
+	// 旗鯖fork: 失効した券の接続だけを切るため、何でつないだかを覚えておく
+	/** 本体のログインでつないだときの、そのトークン */
+	nativeToken: string | null;
+	/** アプリのトークンでつないだときの、その id */
+	accessTokenId: MiAccessToken['id'] | null;
 };
+
+/**
+ * 旗鯖fork: 本体のトークンを作り直したとき、古いトークンの接続を閉じるまでの猶予（ミリ秒）。
+ * 配信と受信はすぐに止める。すぐ閉じると、作り直した画面がログアウトを終える前に「切断されました」の案内を出しうる。
+ */
+const REGENERATED_SOCKET_CLOSE_DELAY = 1000 * 10;
 
 @Injectable()
 export class StreamingApiServerService {
@@ -66,15 +77,45 @@ export class StreamingApiServerService {
 			if ((type === 'userChangeSuspendedState' && body.isSuspended)
 				|| (type === 'userChangeDeletedState' && body.isDeleted)) {
 				for (const session of this.#userSessions.get(body.id) ?? []) {
-					session.revoked = true;
-					// Dispose first: queued inbound work and outbound sends must stop
-					// before the socket's asynchronous close callback runs.
-					session.stream.dispose();
+					this.revokeSession(session);
 					session.connection?.terminate();
+				}
+			}
+			// 旗鯖fork: 失効したアプリのトークンと、作り直す前の本体のトークンの接続も切る
+			if (type === 'accessTokenRevoked') {
+				for (const session of this.#userSessions.get(body.userId) ?? []) {
+					if (session.accessTokenId !== body.id) continue;
+					this.revokeSession(session);
+					session.connection?.terminate();
+				}
+			}
+			if (type === 'userTokenRegenerated') {
+				for (const session of this.#userSessions.get(body.id) ?? []) {
+					if (session.nativeToken !== body.oldToken) continue;
+					this.revokeSession(session);
+					setTimeout(() => session.connection?.terminate(), REGENERATED_SOCKET_CLOSE_DELAY).unref();
 				}
 			}
 		}
 		this.#fanout.dispatch(parsed.channel, parsed.message);
+	}
+
+	private revokeSession(session: StreamingSession): void {
+		session.revoked = true;
+		// Dispose first: queued inbound work and outbound sends must stop
+		// before the socket's asynchronous close callback runs.
+		session.stream.dispose();
+	}
+
+	/** 旗鯖fork: つなぐ準備の間に、使ったアプリのトークンが失効していないか */
+	private async isAccessTokenAlive(token: string | null, app: MiAccessToken): Promise<boolean> {
+		try {
+			const [, current] = await this.authenticateService.authenticate(token);
+			return current?.id === app.id;
+		} catch (e) {
+			if (e instanceof AuthenticationError) return false;
+			throw e;
+		}
 	}
 
 	private removeSession(userId: string, session: StreamingSession): void {
@@ -146,7 +187,12 @@ export class StreamingApiServerService {
 				flashToken,
 			);
 
-			const session: StreamingSession = { stream, revoked: false };
+			const session: StreamingSession = {
+				stream,
+				revoked: false,
+				nativeToken: user != null && app == null && flashToken == null ? token : null,
+				accessTokenId: app?.id ?? null,
+			};
 			if (user) {
 				const sessions = this.#userSessions.get(user.id) ?? new Set<StreamingSession>();
 				sessions.add(session);
@@ -162,7 +208,10 @@ export class StreamingApiServerService {
 				// Register before this lookup so a revocation racing with initialization
 				// is remembered even if the lookup itself returns an earlier snapshot.
 				const currentUser = user ? await this.usersRepository.findOneBy({ id: user.id }) : null;
-				if (session.revoked || (user && (currentUser == null || currentUser.isSuspended || currentUser.isDeleted))) {
+				// 旗鯖fork: 準備の間に作り直された・失効したトークンも、つながせない
+				const isStaleToken = (session.nativeToken != null && currentUser?.token !== user?.token)
+					|| (app != null && !await this.isAccessTokenAlive(token, app));
+				if (session.revoked || isStaleToken || (user && (currentUser == null || currentUser.isSuspended || currentUser.isDeleted))) {
 					socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
 					socket.destroy();
 					cleanup();

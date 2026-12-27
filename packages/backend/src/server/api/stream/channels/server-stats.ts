@@ -17,7 +17,9 @@ class ServerStatsChannel extends Channel {
 	private readonly logRequests = new StatsLogRequests(ev, 'serverStatsLog', 'requestServerStatsLog', log => this.send('statsLog', log));
 	public readonly chName = 'serverStats';
 	public static shouldShare = true;
-	public static requireCredential = false as const;
+	// 旗鯖fork: 未ログインには出さない。ウィジェットで使うので、ログインしていればだれでも見られる
+	public static requireCredential = true as const;
+	public static kind = 'read:account';
 
 	constructor(id: string, connection: Channel['connection']) {
 		super(id, connection);
@@ -54,7 +56,7 @@ class ServerStatsChannel extends Channel {
 }
 
 @Injectable()
-export class ServerStatsChannelService implements MiChannelService<false> {
+export class ServerStatsChannelService implements MiChannelService<true> {
 	public readonly shouldShare = ServerStatsChannel.shouldShare;
 	public readonly requireCredential = ServerStatsChannel.requireCredential;
 	public readonly kind = ServerStatsChannel.kind;

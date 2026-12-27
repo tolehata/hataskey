@@ -33,10 +33,23 @@ import { LoggerService } from '@/core/LoggerService.js';
 import Logger from '@/logger.js';
 import { StatusError } from '@/misc/status-error.js';
 import { parseUntrustedHtml, UNTRUSTED_HTML_MAX_LENGTH } from '@/misc/parse-untrusted-html.js';
+import { getIpHash } from '@/misc/get-ip-hash.js';
+import { GlobalEventService } from '@/core/GlobalEventService.js';
+import { RateLimiterService } from '@/server/api/RateLimiterService.js';
 import { HtmlTemplateService } from '@/server/web/HtmlTemplateService.js';
 import { OAuthPage } from '@/server/web/views/oauth.js';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type * as htmlParser from 'node-html-parser';
+
+// 旗鯖fork: 認可の画面を開くだけでサーバーのメモリを増やせないようにする上限（値は上流 2026.12.1 と同じ）
+/** 1 つの IP から認可の画面を開ける回数 */
+const AUTHORIZE_RATE_LIMIT = { key: 'oauth-authorize', duration: 1000 * 60 * 10, max: 30 };
+/** 決定を待つ認可の件数 */
+const MAX_AUTHORIZATION_TRANSACTIONS = 10000;
+/** アプリの名前の長さ（超えた分は切る） */
+const MAX_CLIENT_NAME_LENGTH = 256;
+/** アプリのロゴの URL の長さ（超えたらロゴを出さない） */
+const MAX_CLIENT_LOGO_LENGTH = 2048;
 
 // TODO: Consider migrating to @node-oauth/oauth2-server once
 // https://github.com/node-oauth/node-oauth2-server/issues/180 is figured out.
@@ -127,7 +140,7 @@ interface AuthorizationRequestSeed {
 }
 
 interface AuthorizationTransaction {
-	client: ClientInformation;
+	client: Pick<ClientInformation, 'id' | 'name' | 'logo'>;
 	request: AuthorizationRequest;
 }
 
@@ -137,7 +150,7 @@ interface AuthorizationCodeGrant {
 	redirectUri: string;
 	codeChallenge: string;
 	scopes: string[];
-	grantedToken?: string;
+	grantedTokenId?: string;
 	revoked?: boolean;
 	used?: boolean;
 }
@@ -166,6 +179,11 @@ function parseMicroformats(doc: htmlParser.HTMLElement, baseUrl: string, id: str
 	}
 
 	return { name, logo };
+}
+
+/** 長さの上限で切り、新しい文字列に写す。slice だけだと、切り出した元のページ全体がメモリに残る */
+function copyWithinLimit(value: string, maxLength: number): string {
+	return Buffer.from(value.slice(0, maxLength), 'utf8').toString('utf8');
 }
 
 async function discoverClientInformation(logger: Logger, httpRequestService: HttpRequestService, id: string): Promise<ClientInformation> {
@@ -258,8 +276,8 @@ async function discoverClientInformation(logger: Logger, httpRequestService: Htt
 		return {
 			id,
 			redirectUris: redirectUris.map(uri => new URL(uri, res.url).toString()),
-			name: typeof name === 'string' ? name : id,
-			logo,
+			name: copyWithinLimit(typeof name === 'string' ? name : id, MAX_CLIENT_NAME_LENGTH),
+			logo: logo != null && logo.length <= MAX_CLIENT_LOGO_LENGTH ? logo : null,
 		};
 	} catch (err) {
 		logger.error('Error while fetching client information', { err });
@@ -332,6 +350,13 @@ function createUnsupportedResponseTypeError(): OAuthProviderError {
 	const error = new UnsupportedResponseTypeError();
 	error.status = 501;
 	error.statusCode = 501;
+	return error;
+}
+
+function createTooManyRequestsError(): OAuthProviderError {
+	const error = new OAuthProviderError('temporarily_unavailable', 'Too many requests. Please try again later.');
+	error.status = 429;
+	error.statusCode = 429;
 	return error;
 }
 
@@ -418,8 +443,10 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		private cacheService: CacheService,
 		private htmlTemplateService: HtmlTemplateService,
 		loggerService: LoggerService,
+		private rateLimiterService: RateLimiterService,
+		private globalEventService: GlobalEventService,
 	) {
-		this.#authorizationTransactionCache = new MemoryKVCache<AuthorizationTransaction>(1000 * 60 * 5);
+		this.#authorizationTransactionCache = new MemoryKVCache<AuthorizationTransaction>(1000 * 60 * 5, MAX_AUTHORIZATION_TRANSACTIONS);
 		this.#grantCodeCache = new MemoryKVCache<AuthorizationCodeGrant>(1000 * 60 * 5);
 		this.#logger = loggerService.getLogger('oauth');
 	}
@@ -505,7 +532,8 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 	async #findUserByLoginToken(loginToken: string): Promise<MiLocalUser> {
 		const user = await this.cacheService.localUserByNativeTokenCache.fetch(loginToken,
 			() => this.usersRepository.findOneBy({ token: loginToken }) as Promise<MiLocalUser | null>);
-		if (!user) {
+		// 旗鯖fork: 削除の途中・凍結中のアカウントでは許可できない
+		if (!user || user.isDeleted || user.isSuspended) {
 			throw new InvalidRequestError('No such user');
 		}
 
@@ -516,8 +544,10 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		this.#logger.info(`Detected multiple code use from ${granted.clientId} for user ${granted.userId}. Revoking the code.`);
 		this.#grantCodeCache.delete(code);
 		granted.revoked = true;
-		if (granted.grantedToken) {
-			await this.accessTokensRepository.delete({ token: granted.grantedToken });
+		if (granted.grantedTokenId) {
+			await this.accessTokensRepository.delete({ id: granted.grantedTokenId });
+			// 旗鯖fork: つないだままのストリームも切る
+			this.globalEventService.publishInternalEvent('accessTokenRevoked', { id: granted.grantedTokenId, userId: granted.userId });
 		}
 	}
 
@@ -553,6 +583,13 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 			let state: string | undefined;
 
 			try {
+				// 旗鯖fork: アプリのページを取りに行く前に、回数を数える
+				const limited = await this.rateLimiterService.limit(AUTHORIZE_RATE_LIMIT, getIpHash(request.ip));
+				if (limited != null) {
+					reply.header('Retry-After', Math.max(Math.ceil((limited.info.resetMs - Date.now()) / 1000), 0).toString());
+					throw createTooManyRequestsError();
+				}
+
 				const seed = await this.#resolveAuthorizationRequest(request.query as OAuthRequestParameters);
 				const { clientInfo } = seed;
 				validatedRedirectUri = seed.redirectUri;
@@ -561,7 +598,8 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 
 				const transactionId = secureRndstr(128);
 				this.#authorizationTransactionCache.set(transactionId, {
-					client: clientInfo,
+					// 旗鯖fork: redirectUris は照合を終えていて要らず、大きくもなるので残さない
+					client: { id: clientInfo.id, name: clientInfo.name, logo: clientInfo.logo },
 					request: authorizationRequest,
 				});
 
@@ -712,12 +750,19 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 					throw new InvalidGrantError('grant request is invalid');
 				}
 
+				// 旗鯖fork: 許可したあとに、削除・凍結されていないかをもう一度見る
+				const user = await this.usersRepository.findOneBy({ id: granted.userId });
+				if (user == null || user.isDeleted || user.isSuspended) {
+					throw new InvalidGrantError('grant request is invalid');
+				}
+
 				const accessToken = secureRndstr(128);
 				const now = new Date();
+				const accessTokenId = this.idService.gen(now.getTime());
 
 				// NOTE: we don't have a setup for automatic token expiration
 				await this.accessTokensRepository.insert({
-					id: this.idService.gen(now.getTime()),
+					id: accessTokenId,
 					lastUsedAt: now,
 					userId: granted.userId,
 					token: accessToken,
@@ -732,7 +777,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 					throw new InvalidGrantError('grant request is invalid');
 				}
 
-				granted.grantedToken = accessToken;
+				granted.grantedTokenId = accessTokenId;
 				this.#logger.info(`Generated access token for ${granted.clientId} for user ${granted.userId}, with scope: [${granted.scopes}]`);
 
 				reply.send({

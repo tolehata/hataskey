@@ -4,6 +4,9 @@ import { describe, expect, test, vi } from 'vitest';
 import Connection from '@/server/api/stream/Connection.js';
 import { MainChannelService } from '@/server/api/stream/channels/main.js';
 import { DriveChannelService } from '@/server/api/stream/channels/drive.js';
+import { AdminChannelService } from '@/server/api/stream/channels/admin.js';
+import { QueueStatsChannelService } from '@/server/api/stream/channels/queue-stats.js';
+import { ServerStatsChannelService } from '@/server/api/stream/channels/server-stats.js';
 import { StreamingApiServerService } from '@/server/api/StreamingApiServerService.js';
 import { WebSocketServer } from 'ws';
 
@@ -90,6 +93,40 @@ describe('stream credentials and event permissions', () => {
 			current.subscriber.emit('mainStream:owner', { type: 'registryUpdated', body: { value: 'native-private' } });
 			expect(current.socket.send).toHaveBeenCalledTimes(kind === 'native' ? 5 : 4);
 		} finally { current.connection.dispose(); }
+	});
+
+	test.each(['native', 'app', 'flash'] as const)('%s receives the owner-only fields of meUpdated only in a native session', async kind => {
+		const current = await setup(kind);
+		try {
+			const body = { id: 'owner', name: 'new name', email: 'owner@example.invalid', emailVerified: true, securityKeysList: [{ id: 'key', name: 'key' }] };
+			const original = structuredClone(body);
+			current.subscriber.emit('mainStream:owner', { type: 'meUpdated', body });
+			await new Promise(resolve => setImmediate(resolve));
+			const sent = JSON.parse(current.socket.send.mock.calls[0][0]).body;
+			expect(sent.type).toBe('meUpdated');
+			expect(sent.body).toEqual(kind === 'native' ? original : { id: 'owner', name: 'new name' });
+			// The payload is shared with the other connections of the same process.
+			expect(body).toEqual(original);
+		} finally { current.connection.dispose(); }
+	});
+
+	test.each([
+		['serverStats', 'anonymous', false], ['serverStats', 'native', true], ['serverStats', 'app', true],
+		['queueStats', 'anonymous', false], ['queueStats', 'native', true], ['queueStats', 'app', true],
+		['admin', 'anonymous', false], ['admin', 'native', false], ['admin', 'moderator', true],
+		['admin', 'app', false], ['admin', 'moderator app', true],
+	])('%s channel for %s: %s', async (name, actor, allowed) => {
+		const roles = { isModerator: async () => actor.startsWith('moderator') };
+		const service = name === 'admin' ? new AdminChannelService(roles as never) : name === 'serverStats' ? new ServerStatsChannelService() : new QueueStatsChannelService();
+		const permission = actor === 'moderator app' || name === 'admin' ? ['read:account', 'read:admin:stream'] : ['read:account'];
+		const connection = new Connection({ getChannelService: () => service } as never, {} as never, {} as never, {} as never,
+			actor === 'anonymous' ? null : { id: 'owner' } as never, actor.endsWith('app') ? { permission } as never : null, {} as never);
+		const socket = Object.assign(new EventEmitter(), { readyState: 1, send: vi.fn(), bufferedAmount: 0 });
+		await connection.listen(new EventEmitter(), socket as never);
+		try {
+			await connection.connectChannel('id', {}, name, true);
+			expect(socket.send).toHaveBeenCalledTimes(allowed ? 1 : 0);
+		} finally { connection.dispose(); }
 	});
 
 	test('a Play token without read:account cannot subscribe to main', async () => {
