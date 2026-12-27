@@ -47,7 +47,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</template>
 	</template>
 
-	<Teleport v-if="modal" to="body">
+	<!-- 窓は body に出すので、ほかの画面へ移ったら（KeepAlive）一緒に消す。戻ると、同意の窓はもう一度出る -->
+	<Teleport v-if="modal && visible" to="body">
 		<div :style="themeVars" :class="$style.modalTheme">
 			<MkModalWindow :key="modalKey" ref="dialog" :width="modal === 'examples' ? 676 : 460" :height="modal === 'examples' ? 734 : 625" :panelClass="$style.panel" fitContent fitDrawer @close="close" @esc="close" @closed="modal = null">
 				<template #header>
@@ -220,7 +221,11 @@ const activityRows = computed(() => activity.entries.filter(row => row.scope ===
 useChatWelcome(activity, () => visible.value && consent.value && !loading.value && !modal.value ? 'hatabo' : undefined);
 watch(activityRows, redraw);
 onActivated(() => { visible.value = true; });
-onDeactivated(() => { visible.value = false; });
+onDeactivated(() => {
+	visible.value = false;
+	// 戻ったときにもう一度出すのは、まだ済んでいない同意の窓だけ
+	if (modal.value !== 'welcome' || consent.value) modal.value = null;
+});
 if (!session) {
 	watch(visible, (activePage, _, onCleanup) => {
 		if (!activePage || welcomeBackSink()) return;
@@ -292,7 +297,8 @@ function openModal(page: ModalPage) {
 }
 
 function close() {
-	dialog.value?.close();
+	if (dialog.value) dialog.value.close();
+	else modal.value = null; // 画面を離れていて、窓を描いていない
 }
 
 function exit() {

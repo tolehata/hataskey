@@ -6,7 +6,7 @@
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from '../../../../locales/index.js';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 import Hatabo from './hatabo.vue';
 import AnswerCard from '@/hatabo/AnswerCard.vue';
 import { setActiveUi } from '@/utility/active-ui.js';
@@ -184,6 +184,66 @@ describe('HATaboのページでの操作', () => {
 		expect(window.document.querySelector('dialog')).toBeNull();
 		expect(root.textContent).toContain(copy.notAI);
 		expect(root.textContent).toContain(copy.warning);
+	});
+	describe('ほかの画面へ移ったとき', () => {
+		const shown = ref(true);
+		const dialog = () => window.document.querySelector('dialog');
+
+		async function mountKeptAlive(accepted: boolean) {
+			agreed = accepted;
+			shown.value = true;
+			// eslint-disable-next-line vue/one-component-per-file -- KeepAlive で画面を離れて戻る動きを試す
+			app = createApp({ render: () => h(KeepAlive, null, { default: () => shown.value ? h(Hatabo) : null }) });
+			mountTestApp();
+			await vi.waitFor(() => expect(window.document.querySelector(accepted ? 'textarea' : 'dialog')).not.toBeNull(), { interval: 5 });
+		}
+
+		async function show(value: boolean) {
+			shown.value = value;
+			await nextTick();
+			await nextTick();
+		}
+
+		it('同意の窓を残さず、戻るともう一度出して、同意できる', async () => {
+			await mountKeptAlive(false);
+			await show(false);
+			expect(dialog()).toBeNull();
+			await show(true);
+			expect(dialog()?.textContent).toContain(copy.agree);
+			findButton(copy.agree)!.click();
+			await vi.waitFor(() => expect(root.querySelector('textarea')).not.toBeNull(), { interval: 5 });
+			expect(dialog()).toBeNull();
+		});
+
+		it('離れている間に同意の記録が済んだら、戻っても窓を出さない', async () => {
+			await mountKeptAlive(false);
+			const respond = api.getMockImplementation()!;
+			let finish!: () => void;
+			api.mockImplementation(async (path: string, data) => {
+				if (path === 'hata/consent/update') await new Promise<void>(resolve => { finish = resolve; });
+				return respond(path, data);
+			});
+			findButton(copy.agree)!.click();
+			await vi.waitFor(() => expect(finish).toBeTypeOf('function'), { interval: 5 });
+			await show(false);
+			finish();
+			await vi.waitFor(() => expect(agreed).toBe(true), { interval: 5 });
+			await new Promise(resolve => window.setTimeout(resolve, 20));
+			await show(true);
+			await vi.waitFor(() => expect(root.querySelector('textarea')).not.toBeNull(), { interval: 5 });
+			expect(dialog()).toBeNull();
+		});
+
+		it('同意が済んだあとに開いた窓は、離れると閉じたままにする', async () => {
+			await mountKeptAlive(true);
+			modeButton()!.click();
+			await nextTick();
+			expect(dialog()).not.toBeNull();
+			await show(false);
+			expect(dialog()).toBeNull();
+			await show(true);
+			expect(dialog()).toBeNull();
+		});
 	});
 	it('送信ボタンを押し、randomUUID のない環境でも依頼と返答を表示する', async () => {
 		await mount();
