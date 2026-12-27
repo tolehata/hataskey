@@ -37,17 +37,68 @@ import { definePage } from '@/page.js';
 import MkPolkadots from '@/components/MkPolkadots.vue';
 import HataSlidingPill from '@/components/HataSlidingPill.vue';
 import HataPillLabel from '@/components/HataPillLabel.vue';
-import { globalEvents } from '@/events.js';
 import { $i } from '@/i.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { useRouter } from '@/router.js';
+import * as os from '@/os.js';
+
+const router = useRouter();
 
 const tab = ref('home');
+
+// 旗鯖fork: ＋のメニューはどのタブでも開くので、ホームのタブ（home.home.vue）ではなくここに置く
+function start(ev: MouseEvent) {
+	os.popupMenu([{
+		text: i18n.ts._chat.individualChat,
+		caption: i18n.ts._chat.individualChat_description,
+		icon: 'ti ti-user',
+		action: () => { startUser(); },
+	}, { type: 'divider' }, {
+		type: 'parent',
+		text: i18n.ts._chat.roomChat,
+		caption: i18n.ts._chat.roomChat_description,
+		icon: 'ti ti-users-group',
+		children: [{
+			text: i18n.ts._chat.createRoom,
+			icon: 'ti ti-plus',
+			action: () => { createRoom(); },
+		}],
+	}], ev.currentTarget ?? ev.target);
+}
+
+async function startUser() {
+	// TODO: localOnly は連合に対応したら消す
+	os.selectUser({ localOnly: false }).then(user => {
+		router.push('/chat/user/:userId', {
+			params: {
+				userId: user.id,
+			},
+		});
+	});
+}
+
+async function createRoom() {
+	const { canceled, result } = await os.inputText({
+		title: i18n.ts.name,
+		minLength: 1,
+	});
+	if (canceled) return;
+
+	const room = await misskeyApi('chat/rooms/create', {
+		name: result,
+	});
+
+	router.push('/chat/room/:roomId', {
+		params: {
+			roomId: room.id,
+		},
+	});
+}
 
 const headerActions = computed<PageHeaderItem[]>(() => $i?.policies.chatAvailability === 'available' ? [{
 	icon: 'ti ti-plus',
 	text: i18n.ts.startChat,
-	handler: (ev) => {
-		globalEvents.emit('createChat', ev);
-	},
+	handler: start,
 }] : []);
 
 const headerTabs = computed(() => [{
@@ -83,9 +134,10 @@ definePage(() => ({
 	display: flex;
 	justify-content: center;
 	padding: 12px 16px;
-	background: var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent));
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
+	/* 旗鯖fork: 「UIにぼかし効果を使用」に従い、オフのときは地の色を足して透けないようにする */
+	background: color-mix(in srgb, var(--MI_THEME-bg) var(--hata-no-blur-opacity, 0%), var(--MI-page-controls-background, color-mix(in srgb, var(--MI_THEME-bg) 80%, transparent)));
+	backdrop-filter: var(--MI-blur, blur(12px));
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
 	margin-bottom: 8px;
 }
 

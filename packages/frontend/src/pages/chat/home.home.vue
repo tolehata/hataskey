@@ -49,15 +49,12 @@ import MkButton from '@/components/MkButton.vue';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { ensureSignin } from '@/i.js';
-import { useRouter } from '@/router.js';
-import * as os from '@/os.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import MkInput from '@/components/MkInput.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkChatHistories from '@/components/MkChatHistories.vue';
 import { deviceKind } from '@/utility/device-kind.js';
-import { useGlobalEvent } from '@/events.js';
 
 const MOBILE_THRESHOLD = 500;
 
@@ -70,59 +67,9 @@ window.addEventListener('resize', handleResize);
 
 const $i = ensureSignin();
 
-const router = useRouter();
-
 const searchQuery = ref('');
 const searched = ref(false);
 const searchResults = ref<Misskey.entities.ChatMessage[]>([]);
-
-function start(ev: MouseEvent) {
-	os.popupMenu([{
-		text: i18n.ts._chat.individualChat,
-		caption: i18n.ts._chat.individualChat_description,
-		icon: 'ti ti-user',
-		action: () => { startUser(); },
-	}, { type: 'divider' }, {
-		type: 'parent',
-		text: i18n.ts._chat.roomChat,
-		caption: i18n.ts._chat.roomChat_description,
-		icon: 'ti ti-users-group',
-		children: [{
-			text: i18n.ts._chat.createRoom,
-			icon: 'ti ti-plus',
-			action: () => { createRoom(); },
-		}],
-	}], ev.currentTarget ?? ev.target);
-}
-
-async function startUser() {
-	// TODO: localOnly は連合に対応したら消す
-	os.selectUser({ localOnly: false }).then(user => {
-		router.push('/chat/user/:userId', {
-			params: {
-				userId: user.id,
-			},
-		});
-	});
-}
-
-async function createRoom() {
-	const { canceled, result } = await os.inputText({
-		title: i18n.ts.name,
-		minLength: 1,
-	});
-	if (canceled) return;
-
-	const room = await misskeyApi('chat/rooms/create', {
-		name: result,
-	});
-
-	router.push('/chat/room/:roomId', {
-		params: {
-			roomId: room.id,
-		},
-	});
-}
 
 async function search() {
 	const res = await misskeyApi('chat/messages/search', {
@@ -136,9 +83,6 @@ async function search() {
 onMounted(() => {
 	updateCurrentAccount({ hasUnreadChatMessages: false });
 });
-
-// 旗鯖fork: タブを行き来しても受け口が重ならないよう、閉じるときに外す
-useGlobalEvent('createChat', start);
 
 onUnmounted(() => {
 	window.removeEventListener('resize', handleResize);
