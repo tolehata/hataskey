@@ -36,6 +36,7 @@ import { OAuth2ProviderService } from './oauth/OAuth2ProviderService.js';
 import { HataConcrntCallbackService } from './HataConcrntCallbackService.js';
 import { registerHttpAccessLog } from './http-access-log.js';
 import { registerEmojiImageRoute } from './emoji-image-route.js';
+import { resolveTrustProxy } from './trust-proxy.js';
 
 const _dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -82,7 +83,8 @@ export class ServerService implements OnApplicationShutdown {
 	@bindThis
 	public async launch(): Promise<void> {
 		const fastify = Fastify({
-			trustProxy: this.config.trustProxy ?? true,
+			// 旗鯖fork: 既定を「すべて信頼」にしない（上流 2025.12 と同じ範囲。UNIX ソケットで待ち受けるときは trust-proxy.ts で分ける）
+			trustProxy: resolveTrustProxy(this.config),
 			logger: false,
 		});
 		this.#fastify = fastify;

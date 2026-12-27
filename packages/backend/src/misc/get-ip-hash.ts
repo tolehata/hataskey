@@ -6,6 +6,8 @@
 import IPCIDR from 'ip-cidr';
 
 export function getIpHash(ip: string): string {
+	// 旗鯖fork: IPv4 射影アドレス（::ffff:192.0.2.1）は IPv4 として扱う。/64 にまとめると、IPv4 の全員が同じ鍵になるため
+	ip = ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+(?::\d+)?$)/i, '');
 	try {
 		// because a single person may control many IPv6 addresses,
 		// only a /64 subnet prefix of any IP will be taken into account.
