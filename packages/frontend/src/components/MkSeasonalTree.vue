@@ -70,6 +70,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue';
 import type { SeasonalTreeSeason, SeasonalTreeTimeOfDay } from '@/utility/seasonal-tree.js';
 import type { SeasonalTreeParticle } from '@/utility/seasonal-tree-geometry.js';
+import { useMotionRest } from '@/composables/use-motion-rest.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { getSeasonalTreeClock, getSeasonalTreePalette } from '@/utility/seasonal-tree.js';
@@ -133,37 +134,8 @@ function particleStyle(particle: SeasonalTreeParticle) {
 	};
 }
 
-// SVG の動きは毎フレームの描き直しになるので、操作が無いまましばらくたったらその場で止め、操作があれば続きから動かす
-const REST_AFTER_MS = 15_000;
-const WAKE_EVENTS = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const;
-const WAKE_OPTIONS = { capture: true, passive: true } as const;
-const resting = ref(false);
-let restTimer: number | undefined;
-let lastInputAt = 0;
-
-function checkRest() {
-	const left = lastInputAt + REST_AFTER_MS - performance.now();
-	resting.value = left <= 0;
-	restTimer = left > 0 ? window.setTimeout(checkRest, left) : undefined;
-}
-
-function wake() {
-	lastInputAt = performance.now();
-	if (restTimer === undefined) checkRest();
-}
-
-function stopRestTimer() {
-	window.clearTimeout(restTimer);
-	restTimer = undefined;
-	for (const type of WAKE_EVENTS) window.removeEventListener(type, wake, WAKE_OPTIONS);
-}
-
-watch(moving, value => {
-	stopRestTimer();
-	if (!value) return;
-	wake();
-	for (const type of WAKE_EVENTS) window.addEventListener(type, wake, WAKE_OPTIONS);
-});
+// 操作が無いまましばらくたったらその場で止め、操作があれば続きから動かす
+const resting = useMotionRest(moving);
 
 let timer: number | undefined;
 let observer: IntersectionObserver | undefined;
@@ -216,7 +188,6 @@ onDeactivated(() => { active.value = false; stopTimer(); });
 onUnmounted(() => {
 	mounted.value = false;
 	stopTimer();
-	stopRestTimer();
 	observer?.disconnect();
 	window.document.removeEventListener('visibilitychange', onVisibilityChange);
 	window.removeEventListener('pagehide', onPageHide);
