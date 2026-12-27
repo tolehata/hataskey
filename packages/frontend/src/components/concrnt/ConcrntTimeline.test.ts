@@ -57,7 +57,7 @@ async function flush() {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
 }
 
-async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean; listUri?: string; communityUri?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
+async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean; listUri?: string; communityUri?: string; glassBg?: boolean; hataskeyUi?: boolean } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
 	const props = reactive({ active: true, embedded: true, hataskeyUi: true, ...initial });
 	// The shells scroll their content element; the timeline measures "at the top" against it.
 	const target = window.document.createElement('main');
@@ -109,7 +109,7 @@ describe('CTL timeline', () => {
 		expect(calls.client.getTimeline).not.toHaveBeenCalled();
 		props.active = true;
 		await flush();
-		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined, expect.anything());
 		expect(target.textContent).toContain('テスト投稿');
 	});
 
@@ -390,11 +390,11 @@ describe('CTL realtime', () => {
 		await exposed.value!.selectList('list-other');
 		await flush();
 		expect(calls.saveSelection).toHaveBeenCalledWith('list-other');
-		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined, expect.anything());
 		await exposed.value!.selectList('');
 		await flush();
 		expect(calls.saveSelection).toHaveBeenLastCalledWith(null);
-		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined, expect.anything());
 	});
 
 	describe('a column that owns its list (deck CTL column: listUri)', () => {
@@ -407,7 +407,7 @@ describe('CTL realtime', () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			calls.loadSelection.mockResolvedValue('list-main');
 			const { target } = await mountTimeline({ listUri: 'list-other' });
-			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined, expect.anything());
 			expect(calls.saveSelection).not.toHaveBeenCalled();
 			// 列の頭がリストを受け持つので、リスト選びと道具の列は出さない。
 			expect(target.querySelector('.list-trigger')).toBeNull();
@@ -418,14 +418,14 @@ describe('CTL realtime', () => {
 		test('the empty string is home, and changing the prop retargets and reloads this timeline only', async () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			const { props } = await mountTimeline({ listUri: '' });
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined, expect.anything());
 			props.listUri = 'list-other';
 			await flush();
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined, expect.anything());
 			expect(calls.streams[0].setTimelines).toHaveBeenCalledWith([]);
 			props.listUri = '';
 			await flush();
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined, expect.anything());
 			expect(calls.saveSelection).not.toHaveBeenCalled();
 		});
 
@@ -459,19 +459,19 @@ describe('CTL realtime', () => {
 			props.active = true;
 			await flush();
 			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
-			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined, expect.anything());
 		});
 
 		test('when the list being read is deleted (lists re-read without it), the column reloads as home without saving', async () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			await mountTimeline({ listUri: 'list-other' });
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined, expect.anything());
 			calls.client.getTimeline.mockClear();
 			calls.client.getLists.mockResolvedValue([twoLists[0]]);
 			await refreshConcrntLists();
 			await flush();
 			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined, expect.anything());
 			expect(calls.saveSelection).not.toHaveBeenCalled();
 		});
 
@@ -499,11 +499,11 @@ describe('CTL realtime', () => {
 			let finish: (page: unknown) => void = () => {};
 			calls.client.getTimeline.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
 			const { target } = await mountTimeline({ listUri: 'list-other' });
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined, expect.anything());
 			calls.client.getLists.mockResolvedValue([twoLists[0]]);
 			await refreshConcrntLists();
 			await flush();
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined, expect.anything());
 			finish({ items: [{ ...message, uri: 'cckv://con1author/concrnt.world/profiles/main/posts/old', key: 'old', body: '消えたリストの投稿' }], next: null, unavailable: 0, timelines: ['two'] });
 			await flush();
 			expect(target.textContent).toContain('テスト投稿');
@@ -526,14 +526,14 @@ describe('CTL realtime', () => {
 			props.active = true;
 			await flush();
 			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
-			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined, expect.anything());
 			expect(target.textContent).toContain('テスト投稿');
 		});
 
 		test('a list that no longer exists shows home without an error', async () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			const { target } = await mountTimeline({ listUri: 'gone-list' });
-			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined, expect.anything());
 			expect(target.textContent).not.toContain('選択したリストが見つかりません');
 			expect(target.textContent).toContain('テスト投稿');
 		});
@@ -548,7 +548,7 @@ describe('CTL realtime', () => {
 	test('with the lists in the navbar, a saved list that no longer exists shows home without rewriting the saved choice', async () => {
 		calls.loadSelection.mockResolvedValue('gone-list');
 		const { target } = await mountTimeline({ listsInNavbar: true });
-		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined, expect.anything());
 		expect(target.textContent).not.toContain('選択したリストが見つかりません');
 		expect(target.textContent).toContain('テスト投稿');
 		expect(calls.saveSelection).not.toHaveBeenCalled();
@@ -638,7 +638,7 @@ describe('CTL：探すから開いたコミュニティの TL', () => {
 
 	test('そのコミュニティの TL だけを読み、頭にコミュニティの頭を置き、同じ所を聞く', async () => {
 		const { target } = await mountTimeline({ listsInNavbar: true, communityUri: STARS });
-		expect(calls.client.getCommunityTimeline).toHaveBeenCalledWith(STARS, undefined);
+		expect(calls.client.getCommunityTimeline).toHaveBeenCalledWith(STARS, undefined, expect.anything());
 		expect(calls.client.getTimeline).not.toHaveBeenCalled();
 		expect(target.querySelector('[data-concrnt-community-head]')!.textContent).toContain('夜空と星');
 		expect(calls.streams.at(-1)!.options.timelines).toEqual([STARS]);
@@ -648,7 +648,7 @@ describe('CTL：探すから開いたコミュニティの TL', () => {
 		const { props } = await mountTimeline({ listsInNavbar: true, communityUri: STARS });
 		(props as { communityUri?: string }).communityUri = undefined;
 		await flush();
-		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined, expect.anything());
 	});
 
 	test('コミュニティの TL のカードの返信・投稿のボタンは、そのコミュニティに送る（ナビバーの隠れた選びには送らない）', async () => {
@@ -687,4 +687,247 @@ describe('CTL timeline when Concrnt is unreachable', () => {
 		expect(target.querySelector('[role="alert"]')).toBeNull();
 		expect(target.textContent).toContain('テスト投稿');
 	});
+});
+
+describe('CTL の読み方', () => {
+	const page = (items: ConcrntMessage[], extra: object = {}) => ({ items, next: null, unavailable: 0, timelines: ['tl-home', 'one'], ...extra });
+
+	/** 読めた分を途中で渡せて、終わりを自分で決められる getTimeline */
+	function heldPage() {
+		const held = { onItems: undefined as undefined | ((items: ConcrntMessage[]) => void), finish: (_page: unknown) => {} };
+		calls.client.getTimeline.mockImplementationOnce((_profile: string, _list: unknown, _cursor: unknown, options: { onItems?: (items: ConcrntMessage[]) => void }) => new Promise(resolve => {
+			held.onItems = options.onItems;
+			held.finish = resolve;
+		}));
+		return held;
+	}
+
+	const ids = (target: HTMLElement) => bodies(target).map(text => text.match(/新着 [\w-]+|テスト投稿/)?.[0]);
+
+	test('初めのページは、全部読み終えるのを待たずに、読めた分から並びのまま出す', async () => {
+		const held = heldPage();
+		const { target } = await mountTimeline();
+		expect(target.textContent).toContain('読み込み中');
+		held.onItems!([fresh('a')]);
+		await flush();
+		expect(ids(target)).toEqual(['新着 a']);
+		expect(target.textContent).toContain('読み込み中');
+		held.onItems!([fresh('b'), fresh('c')]);
+		await flush();
+		expect(ids(target)).toEqual(['新着 a', '新着 b', '新着 c']);
+		held.finish(page([fresh('a'), fresh('b'), fresh('c')]));
+		await flush();
+		expect(ids(target)).toEqual(['新着 a', '新着 b', '新着 c']);
+		expect(target.textContent).not.toContain('読み込み中');
+	});
+
+	test('続きは、出ている一覧の下に読めた分から足す', async () => {
+		calls.client.getTimeline.mockResolvedValueOnce(page([message], { next: 'cursor-1' }));
+		const { target } = await mountTimeline();
+		const held = heldPage();
+		[...target.querySelectorAll('button')].find(button => button.textContent?.includes('もっと見る'))!.click();
+		await flush();
+		held.onItems!([fresh('older')]);
+		await flush();
+		expect(ids(target)).toEqual(['テスト投稿', '新着 older']);
+		held.finish(page([fresh('older'), fresh('oldest')]));
+		await flush();
+		expect(ids(target)).toEqual(['テスト投稿', '新着 older', '新着 oldest']);
+	});
+
+	test('読んでいる間にリアクションした投稿を、読み終えたときに前の中身へ戻さない', async () => {
+		const held = heldPage();
+		const { target } = await mountTimeline();
+		held.onItems!([message]);
+		await flush();
+		target.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')!.click();
+		await flush();
+		held.finish(page([message]));
+		await flush();
+		expect(target.querySelector('button[aria-pressed="true"]')?.textContent).toContain('3');
+	});
+
+	test('中身のある一覧の読み直しは、並びが動かないよう全部読めてから入れ替える', async () => {
+		const exposed = { value: null as unknown };
+		const { target } = await mountTimeline({}, () => {}, exposed);
+		const held = heldPage();
+		void (exposed.value as { reloadTimeline: () => Promise<void> }).reloadTimeline();
+		await flush();
+		expect(held.onItems).toBeUndefined();
+		expect(ids(target)).toEqual(['テスト投稿']);
+		held.finish(page([fresh('new'), message]));
+		await flush();
+		expect(ids(target)).toEqual(['新着 new', 'テスト投稿']);
+	});
+
+	test('途中まで出して離れたら、戻ったときに初めから読み直す', async () => {
+		const held = heldPage();
+		const { target, props } = await mountTimeline();
+		held.onItems!([fresh('a')]);
+		await flush();
+		props.active = false;
+		await flush();
+		held.onItems!([fresh('late')]);
+		props.active = true;
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(2);
+		expect(ids(target)).toEqual(['テスト投稿']);
+	});
+
+	test('初めのページの途中で読み直しが重なっても、読み直した分を初めから順に出す', async () => {
+		const first = heldPage();
+		const { target } = await mountTimeline();
+		first.onItems!([fresh('a')]);
+		await flush();
+		const second = heldPage();
+		concrntPostedRevision.value++;
+		await flush();
+		first.onItems!([fresh('late')]);
+		second.onItems!([fresh('b')]);
+		await flush();
+		expect(ids(target)).toEqual(['新着 b']);
+		second.finish(page([fresh('b'), fresh('a')]));
+		await flush();
+		expect(ids(target)).toEqual(['新着 b', '新着 a']);
+	});
+
+	test('引用先と返信先は、ページを読み終えてから読む。同じページにある投稿は読み直さない', async () => {
+		const held = heldPage();
+		const { target } = await mountTimeline();
+		const parent = fresh('parent', { authorName: '返信先の人' });
+		held.onItems!([fresh('reply', { kind: 'reply', targetUri: parent.uri }), fresh('reroute', { kind: 'reroute', body: '', targetUri: fresh('outside').uri })]);
+		await flush();
+		expect(calls.client.getMessage).not.toHaveBeenCalled();
+		held.onItems!([parent]);
+		held.finish(page([]));
+		await flush();
+		expect(calls.client.getMessage.mock.calls.map(([uri]) => uri)).toEqual([fresh('outside').uri]);
+		expect(target.textContent).toContain('返信先の人');
+	});
+
+	test('読み終えたリストを渡し、続きでもリストを読み直さない', async () => {
+		calls.loadSelection.mockResolvedValue('list-main');
+		const { selectConcrntList } = await import('@/utility/concrnt/composer.js');
+		calls.client.getTimeline.mockResolvedValue(page([message], { next: 'cursor-1' }));
+		const { target } = await mountTimeline();
+		await selectConcrntList('list-main');
+		calls.client.getTimeline.mockClear();
+		concrntPostedRevision.value++;
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-main', undefined, expect.objectContaining({ list: expect.objectContaining({ uri: 'list-main', timelines: ['one'], excludeSelf: false }) }));
+		calls.client.getLists.mockClear();
+		[...target.querySelectorAll('button')].find(button => button.textContent?.includes('もっと見る'))!.click();
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-main', 'cursor-1', expect.objectContaining({ list: expect.objectContaining({ uri: 'list-main' }) }));
+		expect(calls.client.getLists).not.toHaveBeenCalled();
+		await selectConcrntList('');
+	});
+});
+
+describe('溜めておく新着の上限', () => {
+	const uris = (from: number, count: number) => Array.from({ length: count }, (_, index) => fresh(`n${from + index}`).uri);
+
+	async function readingDown() {
+		const mounted = await mountTimeline();
+		mounted.target.scrollTop = 600;
+		calls.client.getMessage.mockImplementation(async (uri: string) => {
+			const id = uri.split('/').at(-1)!;
+			return fresh(id, { createdAt: new Date(Date.UTC(2026, 9, 21) + Number(id.slice(1)) * 1000).toISOString() });
+		});
+		const { onNew } = calls.streams[0].options;
+		// socket と同じく 1 件ずつ届く
+		const arrive = async (list: string[]) => { for (const uri of list) { onNew([uri]); await flush(); } };
+		return { ...mounted, arrive };
+	}
+
+	const banner = (target: HTMLElement) => [...target.querySelectorAll('button')].find(button => button.textContent?.includes('件の新しい投稿'));
+	const top = (target: HTMLElement, count: number) => bodies(target).slice(0, count).map(text => text.match(/新着 \w+|テスト投稿/)?.[0]);
+
+	test('100 件を超えた分は中身を読まずに控え、件数には数え、上に戻ったときに間を空けずに出す', async () => {
+		const { target, arrive } = await readingDown();
+		await arrive(uris(0, 130));
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(100);
+		expect(banner(target)?.textContent).toContain('130件');
+		expect(bodies(target)).toHaveLength(1);
+		target.scrollTop = 0;
+		banner(target)!.click();
+		await flush(); await flush(); await flush(); await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(130);
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+		expect(bodies(target)).toHaveLength(131);
+		expect(top(target, 2)).toEqual(['新着 n129', '新着 n128']);
+		expect(banner(target)).toBeUndefined();
+	});
+
+	test('控えた分が 1 ページより多ければ、1 件ずつ読まずに先頭から読み直す', async () => {
+		const { target, arrive } = await readingDown();
+		await arrive(uris(0, 160));
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(100);
+		calls.client.getTimeline.mockResolvedValueOnce({ items: [fresh('n159'), fresh('n158')], next: 'older', unavailable: 0, timelines: ['one'] });
+		target.scrollTop = 0;
+		banner(target)!.click();
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(100);
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(2);
+		expect(top(target, 3)).toEqual(['新着 n159', '新着 n158']);
+		// 古い側は続きから読み直せる
+		expect(target.textContent).toContain('もっと見る');
+		expect(banner(target)).toBeUndefined();
+	});
+
+	test('読み直す間に下へ読み進めたら、一覧を入れ替えず、読んでいる位置を保つ', async () => {
+		const { target, arrive } = await readingDown();
+		await arrive(uris(0, 160));
+		let finish!: (page: unknown) => void;
+		calls.client.getTimeline.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+		target.scrollTop = 0;
+		banner(target)!.click();
+		await flush();
+		expect(bodies(target)).toHaveLength(101);
+		target.scrollTop = 900;
+		finish({ items: [fresh('n159')], next: 'older', unavailable: 0, timelines: ['one'] });
+		await flush();
+		expect(bodies(target)).toHaveLength(101);
+		// 控えは残り、もう一度上に戻れば読み直す
+		expect(banner(target)?.textContent).toContain('60件');
+		target.scrollTop = 0;
+		target.dispatchEvent(new Event('scroll'));
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(3);
+	});
+
+	test('読み直しに失敗したら、スクロールでは繰り返さず、帯のボタンでだけやり直す。成功すれば自動の読み直しに戻る', async () => {
+		const { target, arrive } = await readingDown();
+		await arrive(uris(0, 160));
+		const scrollAtTop = async () => { target.scrollTop = 0; target.dispatchEvent(new Event('scroll')); await flush(); };
+		calls.client.getTimeline.mockRejectedValue(new Error('unavailable'));
+		const lists = calls.client.getLists.mock.calls.length;
+		for (let i = 0; i < 10; i++) await scrollAtTop();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(2);
+		expect(calls.client.getLists).toHaveBeenCalledTimes(lists + 1);
+		expect(banner(target)?.textContent).toContain('60件');
+		calls.client.getTimeline.mockResolvedValue({ items: [fresh('n159')], next: 'older', unavailable: 0, timelines: ['one'] });
+		banner(target)!.click();
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(3);
+		expect(banner(target)).toBeUndefined();
+		target.scrollTop = 600;
+		await arrive(uris(200, 160));
+		await scrollAtTop();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(4);
+	});
+});
+
+test('画面の外のカードの描画は、設定が入っているときの Hataskey UI のカードだけ省く', async () => {
+	const skips = (target: HTMLElement) => target.querySelector('[class*="skipRender"]') != null;
+	const { target: off } = await mountTimeline();
+	expect(skips(off)).toBe(false);
+	(prefer.s as unknown as { skipNoteRender: boolean }).skipNoteRender = true;
+	try {
+		expect(skips((await mountTimeline()).target)).toBe(true);
+		expect(skips((await mountTimeline({ glassBg: true })).target)).toBe(true);
+		expect(skips((await mountTimeline({ hataskeyUi: false })).target)).toBe(false);
+	} finally {
+		(prefer.s as unknown as { skipNoteRender: boolean }).skipNoteRender = false;
+	}
 });

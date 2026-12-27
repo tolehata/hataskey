@@ -32,34 +32,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</transition>
 
-		<component
-			:is="prefer.s.animation ? TransitionGroup : 'div'"
+		<div
+			ref="listEl"
 			:class="[$style.notes, { [$style.noGap]: noGap, '_gaps': !noGap }]"
 			:data-external-timeline-ui="props.hataskeyUi ? 'hataskey' : undefined"
 			:data-external-timeline-mode="props.hataskeyUi ? visualMode : undefined"
 			:data-external-timeline-glass="props.hataskeyUi && props.glassBg ? 'on' : undefined"
 			:data-external-timeline-spacing="props.hataskeyUi ? noteSpacingValue : undefined"
-			:enterActiveClass="$style.transition_x_enterActive"
-			:leaveActiveClass="$style.transition_x_leaveActive"
-			:enterFromClass="$style.transition_x_enterFrom"
-			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="$style.transition_x_move"
-			tag="div"
 		>
 			<MkExternalNote
 				v-for="note in displayedNotes"
 				:key="note.id"
-				:class="$style.note"
+				:class="[$style.note, { [$style.skipRender]: skipRender }]"
 				:note="note"
 				:host="host"
 				:token="token"
 				:visualMode="visualMode"
 				:glassBg="props.hataskeyUi && props.glassBg"
 				:data-scroll-anchor="note.id"
+				:data-note-removal-id="note.id"
 				@reactionChanged="onNoteReactionChanged"
 				@noteDeleted="onNoteDeleted"
 			/>
-		</component>
+		</div>
 
 		<button v-show="canFetchOlder" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? fetchOlder : null" :disabled="fetchingOlder" class="_button" :class="$style.more" @click="fetchOlder">
 			<div v-if="!fetchingOlder">{{ i18n.ts.loadMore }}</div>
@@ -72,7 +67,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, inject, onMounted, onUnmounted, onActivated, onDeactivated, TransitionGroup, shallowRef } from 'vue';
+import { ref, computed, inject, onBeforeUnmount, onMounted, onUnmounted, onActivated, onDeactivated, shallowRef, watch } from 'vue';
+import { getScrollContainer, scrollToTop } from '@@/js/scroll.js';
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
 import { navbarPullRefreshKey } from '@/utility/navbar-pull-refresh.js';
 import MkExternalNote from '@/components/MkExternalNote.vue';
@@ -85,6 +81,8 @@ import { preloadExternalEmojiMap, callExternalApi, getExternalAccount, getExtern
 import { rebuildExternalNotePath, resolveExternalNotePresentation } from '@/utility/external-note-presentation.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
+import { useNoteRemoval } from '@/composables/use-note-removal.js';
+import { createTimelineEnterMotion } from '@/utility/timeline-enter-motion.js';
 
 type ExternalTimelineVisualMode = 'legacy' | 'hataskey-normal' | 'hataskey-deck';
 type ExternalTimelineNoteSpacing = 'compact' | 'moderate' | 'wide';
@@ -114,6 +112,8 @@ const noteSpacingValue = computed<ExternalTimelineNoteSpacing>(() => {
 	const spacing = prefer.r['simpleUi.noteSpacing']?.value ?? 'moderate';
 	return visualMode.value === 'hataskey-normal' && spacing === 'compact' ? 'moderate' : spacing;
 });
+// 旗鯖fork: 画面の外のノートの描画を省く。Hataskey UI のカードは、背景ぼかしの上でも省いて見た目が変わらない（影の分は CSS の overflow-clip-margin で残す）
+const skipRender = computed(() => prefer.s.skipNoteRender && props.hataskeyUi);
 const copy = i18n.ts._hata._externalTimeline._timeline;
 const copyx = i18n.tsx._hata._externalTimeline._timeline;
 const numberFormatter = new Intl.NumberFormat(versatileLang);
@@ -123,6 +123,8 @@ const formatCount = (value: number): string => numberFormatter.format(value);
 const notes = shallowRef<any[]>([]);
 const navbarPull = inject(navbarPullRefreshKey, null);
 const queuedNotes = shallowRef<any[]>([]);
+const rootEl = ref<HTMLElement | null>(null);
+const listEl = ref<HTMLElement | null>(null);
 const fetching = ref(true);
 const fetchingOlder = ref(false);
 const isActive = ref(true); // KeepAlive対応: コンポーネントがアクティブかどうか
@@ -173,7 +175,6 @@ let disposed = false;
 const requests = new AbortController();
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempts = 0;
-let pollingTimer: ReturnType<typeof setInterval> | null = null;
 
 // ===== ノートキャプチャ（リアクション等のリアルタイム更新）=====
 const capturedNoteIds = new Set<string>();
@@ -197,6 +198,19 @@ function uncaptureNote(noteId: string) {
 		type: 'unsubNote',
 		body: { id: noteId },
 	}));
+}
+
+/** 出さなくなったノートの購読を外す。残っているノートが指しているもの（リノートの元など）は外さない */
+function uncaptureDropped(dropped: any[]) {
+	const kept = new Set(notes.value.flatMap(capturedIdsOf));
+	for (const id of new Set(dropped.flatMap(capturedIdsOf))) {
+		if (!kept.has(id) && capturedNoteIds.has(id)) uncaptureNote(id);
+	}
+}
+
+function capturedIdsOf(note: any): string[] {
+	const path = getExternalTimelineNotePath(note);
+	return [note.id, path[path.length - 1].id];
 }
 
 function getExternalTimelineNotePath(note: any): any[] {
@@ -302,7 +316,7 @@ function onNoteReactionChanged(noteId: string, reaction: string | null, oldReact
 }
 
 function onNoteDeleted(noteId: string) {
-	notes.value = notes.value.filter(n => n.id !== noteId);
+	removal.remove(noteId, () => { notes.value = notes.value.filter(n => n.id !== noteId); });
 	uncaptureNote(noteId);
 }
 
@@ -371,8 +385,7 @@ function handleNoteEvent(noteId: string, type: string, body: any) {
 		}
 		case 'deleted': {
 			// ノート削除
-			notes.value = notes.value.filter(n => n.id !== noteId);
-			uncaptureNote(noteId);
+			onNoteDeleted(noteId);
 			break;
 		}
 		case 'pollVoted': {
@@ -380,6 +393,48 @@ function handleNoteEvent(noteId: string, type: string, body: any) {
 			break;
 		}
 	}
+}
+
+// ===== 一覧の長さと、新着が入るときの動き =====
+/** 先頭を見ている間に残す件数。切った分は「もっと見る」で読み直せる */
+const MAX_NOTES = 50;
+const MAX_QUEUED_NOTES = 100;
+/** 待ちの列が上限を超えて間が抜けたとき、その間の下にある（出ている一覧の頭の）ノート */
+let noteBelowGap: string | null = null;
+
+const removal = useNoteRemoval(() => listEl.value);
+// 旗鯖fork: TransitionGroup は描き直すたびに全部のノートの位置を測るので、ほかの TL と同じく新着が入ったときだけ動かす
+const enterMotion = createTimelineEnterMotion({
+	list: () => listEl.value,
+	viewport: () => getScrollContainer(rootEl.value),
+	enabled: () => prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+	direction: () => 'top',
+});
+watch(notes, () => enterMotion.capture(), { flush: 'pre' });
+watch(notes, () => enterMotion.play(), { flush: 'post' });
+onBeforeUnmount(() => enterMotion.cancel());
+
+/** 一覧の頭が見えているか。隠れている一覧は、戻ったときの位置がずれないよう見えていないものとして扱う */
+function isHeadShown(): boolean {
+	const el = rootEl.value;
+	if (!isActive.value || !el || el.getClientRects().length === 0) return false;
+	return el.getBoundingClientRect().top >= (getScrollContainer(el)?.getBoundingClientRect().top ?? 0) - 1;
+}
+
+function trimNotes() {
+	// 続きを読んでいる途中に切ると、読めた分との間が抜ける
+	if (notes.value.length <= MAX_NOTES || fetchingOlder.value || !isHeadShown()) return;
+	const dropped = notes.value.slice(MAX_NOTES);
+	notes.value = notes.value.slice(0, MAX_NOTES);
+	canFetchOlder.value = true;
+	uncaptureDropped(dropped);
+}
+
+function queueNotes(incoming: any[]) {
+	if (queuedNotes.value.length === 0) noteBelowGap = null;
+	const next = [...incoming, ...queuedNotes.value];
+	if (next.length > MAX_QUEUED_NOTES) noteBelowGap ??= notes.value[0]?.id ?? null;
+	queuedNotes.value = next.slice(0, MAX_QUEUED_NOTES);
 }
 
 async function init() {
@@ -463,7 +518,7 @@ async function pollNewNotes() {
 		// 新しい順にソート
 		newNotes.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-		queuedNotes.value = [...newNotes, ...queuedNotes.value];
+		queueNotes(newNotes);
 
 		if (props.sound && newNotes.length > 0) {
 			sound.playMisskeySfx('note');
@@ -474,17 +529,60 @@ async function pollNewNotes() {
 	}
 }
 
-function startPolling(interval: number) {
-	stopPolling();
-	pollingTimer = setInterval(() => {
-		pollNewNotes();
-	}, interval);
+/** つながっている間の問い合わせは、届かなくなったときの保険だけなので間を空ける */
+const CONNECTED_POLL_MS = 5 * 60000;
+/** 戻ったとき、前の問い合わせからこれだけたっていればすぐ取り直す */
+const RETURN_POLL_MS = 60000;
+
+/** isPaused の間は止まり、戻ったときに期限を過ぎていればすぐ 1 回だけ取る定期取得 */
+function createPoller(run: () => void, isPaused: () => boolean) {
+	let interval = 0;
+	let dueAt: number | null = null;
+	let lastRunAt = Date.now();
+	let timer: number | null = null;
+
+	function arm() {
+		if (timer != null) window.clearTimeout(timer);
+		timer = null;
+		if (dueAt == null || isPaused()) return;
+		timer = window.setTimeout(() => {
+			lastRunAt = Date.now();
+			dueAt = lastRunAt + interval;
+			arm();
+			run();
+		}, Math.max(0, dueAt - Date.now()));
+	}
+
+	return {
+		schedule(nextInterval: number, first = nextInterval) {
+			interval = nextInterval;
+			dueAt = Date.now() + first;
+			arm();
+		},
+		pause: arm,
+		resume() {
+			if (dueAt != null) dueAt = Math.min(dueAt, lastRunAt + Math.min(interval, RETURN_POLL_MS));
+			arm();
+		},
+		stop() {
+			dueAt = null;
+			arm();
+		},
+	};
 }
 
-function stopPolling() {
-	if (pollingTimer) {
-		clearInterval(pollingTimer);
-		pollingTimer = null;
+const isHidden = () => window.document.visibilityState === 'hidden';
+const notesPoller = createPoller(() => { void pollNewNotes(); }, () => isHidden() || !isActive.value);
+// 件数はほかのタブを見ている間も Simple UI の印が使うので、この TL を離れていても続ける
+const notifCountPoller = createPoller(() => fetchExtNotifCountGuarded(), isHidden);
+
+function onVisibilityChange() {
+	if (isHidden()) {
+		notesPoller.pause();
+		notifCountPoller.pause();
+	} else {
+		notesPoller.resume();
+		notifCountPoller.resume();
 	}
 }
 
@@ -515,11 +613,22 @@ async function reload(preserveIncoming = false) {
 
 function releaseQueue() {
 	const released = queuedNotes.value;
-	notes.value = [...released, ...notes.value];
+	const previous = notes.value;
+	const replaces = noteBelowGap != null && previous.some(note => note.id === noteBelowGap);
+	noteBelowGap = null;
+	enterMotion.arm();
+	notes.value = replaces ? released : [...released, ...previous];
 	queuedNotes.value = [];
+	if (replaces) {
+		// 間が抜けたまま並べず、下は「もっと見る」で続きから読む
+		canFetchOlder.value = true;
+		uncaptureDropped(previous);
+		if (rootEl.value) scrollToTop(rootEl.value);
+	}
+	trimNotes();
 
 	// 新しいノートもキャプチャ
-	for (const note of released) {
+	for (const note of notes.value.slice(0, released.length)) {
 		captureTimelineNote(note);
 	}
 }
@@ -567,8 +676,8 @@ function connectStream() {
 			// ストリーム接続後に表示中ノートを再キャプチャ
 			captureDisplayedNotes();
 
-			// ストリーム接続時はポーリング間隔を長くする（60秒）
-			startPolling(60000);
+			// つながるまでの間に届いた分を 1 度だけ補い、あとは間を空ける
+			notesPoller.schedule(CONNECTED_POLL_MS, RETURN_POLL_MS);
 		};
 
 		streamConnection.onmessage = (event) => {
@@ -586,10 +695,12 @@ function connectStream() {
 
 						// ナビバーを引いている間でなければ、リアルタイムでTLに追加
 						if (!navbarPull?.active.value) {
+							enterMotion.arm();
 							notes.value = [note, ...notes.value];
+							trimNotes();
 							captureTimelineNote(note);
 						} else {
-							queuedNotes.value = [note, ...queuedNotes.value];
+							queueNotes([note]);
 						}
 
 						if (props.sound) {
@@ -616,7 +727,7 @@ function connectStream() {
 			console.log('[ExternalTL] Stream disconnected');
 
 			// 切断時はポーリング頻度を上げる（15秒）
-			startPolling(15000);
+			notesPoller.schedule(15000);
 
 			// 指数バックオフで再接続（最大60秒）
 			const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
@@ -629,7 +740,7 @@ function connectStream() {
 		};
 	} catch (err) {
 		console.error('[ExternalTL] Stream connection error:', err);
-		startPolling(15000);
+		notesPoller.schedule(15000);
 	}
 }
 
@@ -684,12 +795,13 @@ onMounted(async () => {
 	init();
 	connectStream();
 	// 初期ポーリング開始（30秒間隔、ストリーム接続後に調整される）
-	startPolling(30000);
-	// 外部通知ポーリング開始（既読直後はスキップ）
-	fetchExtNotifCountGuarded();
-	extNotifPollTimer = setInterval(fetchExtNotifCountGuarded, 60000);
+	notesPoller.schedule(30000);
+	window.document.addEventListener('visibilitychange', onVisibilityChange);
 	// Simple UI からのイベントリスナー（KeepAlive時はonActivated/onDeactivatedで管理）
 	if (props.simpleUi) {
+		// 外部通知の件数は Simple UI の印だけが使う（既読直後はスキップ）
+		fetchExtNotifCountGuarded();
+		notifCountPoller.schedule(60000);
 		window.addEventListener('ext-tl-open-notif', onExtTlOpenNotif);
 		window.addEventListener('ext-tl-post', onExtTlPost);
 	}
@@ -699,9 +811,10 @@ onUnmounted(() => {
 	disposed = true;
 	requests.abort();
 	disconnectStream();
-	stopPolling();
+	window.document.removeEventListener('visibilitychange', onVisibilityChange);
+	notesPoller.stop();
+	notifCountPoller.stop();
 	capturedNoteIds.clear();
-	if (extNotifPollTimer) { clearInterval(extNotifPollTimer); extNotifPollTimer = null; }
 	isActive.value = false;
 	// 通知パネル除去
 	removeNotifPanel();
@@ -717,8 +830,12 @@ onUnmounted(() => {
 // KeepAlive対応: タブ切り替え時のアクティブ/非アクティブ制御
 onActivated(() => {
 	isActive.value = true;
+	notesPoller.resume();
 	// 直近既読時はガード関数経由で fetch スキップ → バッジ復活防止
-	fetchExtNotifCountGuarded();
+	if (props.simpleUi) {
+		fetchExtNotifCountGuarded();
+		notifCountPoller.schedule(60000);
+	}
 	// KeepAlive再活性化時にイベントリスナーを再登録（二重防止のため先にremove）
 	if (props.simpleUi) {
 		window.removeEventListener('ext-tl-open-notif', onExtTlOpenNotif);
@@ -730,6 +847,7 @@ onActivated(() => {
 
 onDeactivated(() => {
 	isActive.value = false;
+	notesPoller.pause();
 	showExtNotifPanel.value = false;
 	// 通知パネル除去
 	removeNotifPanel();
@@ -747,7 +865,6 @@ const showExtNotifPanel = ref(false);
 const extNotifications = ref<any[]>([]);
 const extNotifLoading = ref(false);
 const extNotifUnread = ref(0);
-let extNotifPollTimer: ReturnType<typeof setInterval> | null = null;
 
 async function fetchExtNotifCount() {
 	try {
@@ -986,25 +1103,19 @@ defineExpose({
 	transform: translateY(-64px);
 }
 
-.transition_x_move {
-	transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1);
+/* カードの影を残せる（overflow-clip-margin が使える）ブラウザーでだけ省く */
+@supports (overflow-clip-margin: 20px) {
+	.skipRender {
+		content-visibility: auto;
+		overflow-clip-margin: 20px;
+		/* 一度描いたノートは、その高さを覚えて使う（読み戻すときに位置がずれない） */
+		contain-intrinsic-size: auto 0 auto 150px;
+	}
 }
 
-.transition_x_enterActive {
-	transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.7s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.transition_x_leaveActive {
-	transition: height 0.2s cubic-bezier(0,.5,.5,1), opacity 0.2s cubic-bezier(0,.5,.5,1);
-}
-
-.transition_x_enterFrom {
-	opacity: 0;
-	transform: translateY(max(-64px, -100%));
-}
-
-.transition_x_leaveTo {
-	opacity: 0;
+/* 入ったばかりの新着は、測る前に描く（timeline-enter-motion.ts） */
+.note:global([data-tl-entering]) {
+	content-visibility: visible !important;
 }
 
 .notes {

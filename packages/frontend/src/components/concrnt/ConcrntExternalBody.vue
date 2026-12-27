@@ -44,7 +44,7 @@ AP・Bluesky から来た投稿の中身。コンカレのサーバーで元の�
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
 import ConcrntMediaList from '@/components/concrnt/ConcrntMediaList.vue';
@@ -52,6 +52,7 @@ import MkUrlPreview from '@/components/MkUrlPreview.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import { resolveConcrntExternal } from '@/utility/concrnt/external.js';
 import { runConcrntAction } from '@/utility/concrnt/runtime.js';
+import { concrntPageReadKey } from '@/utility/concrnt/page-read.js';
 import { concrntContentParts, concrntDriveFiles, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmNodes, concrntMfmAuthor, concrntOriginIcon, concrntExternalUrl, safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
@@ -70,6 +71,8 @@ const emit = defineEmits<{ resolved: [post: ConcrntExternalPost | null] }>();
 const post = ref<ConcrntExternalPost | null>(null);
 const loading = ref(true);
 const showContent = ref(prefer.s.alwaysShowCw);
+/** TL が読んでいる途中のページは、読み終えてから読む（同時の要求を増やさない）。 */
+const waitPageRead = inject(concrntPageReadKey, null);
 let alive = true;
 let previousKey = '';
 
@@ -113,6 +116,8 @@ async function load(keep: boolean): Promise<void> {
 	let found: ConcrntExternalPost | null = null;
 	if (target) {
 		try {
+			if (waitPageRead) await waitPageRead();
+			if (!alive || externalKey.value !== key) return;
 			found = await runConcrntAction(client => resolveConcrntExternal(client, target));
 		} catch { /* つながらないときも「読めませんでした」と元へのリンクを出す */ }
 	}

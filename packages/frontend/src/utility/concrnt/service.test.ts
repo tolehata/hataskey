@@ -151,6 +151,66 @@ describe('コンカレントの読み取り', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
+	test('読み終えたリストを渡せば、リストを読み直さずに同じ TL を読む。別のリストなら読み直す', async () => {
+		const { api, service } = setup();
+		const parent = `${concrntProfileUri(self, 'main')}/lists`;
+		const listUris = ['a', 'b', 'c', 'd', 'e'].map(id => `${parent}/${id}`);
+		const source = concrntTimelineUri(other, 'work', 'home');
+		api.getDocument.mockRejectedValue(new ConcrntProtocolError('network', 404));
+		api.queryAll.mockImplementation(async query => {
+			const q = query as { parent?: string; prefix?: string };
+			return q.parent === parent ? listUris.map(uri => signed(record(uri, schemas.list, { name: 'リスト' })))
+				: listUris.some(uri => q.prefix === `${uri}/`) ? [signed(record(`${q.prefix}ref`, schemas.reference, { href: source }))] : [];
+		});
+		const requests = () => api.getDocument.mock.calls.length + api.queryAll.mock.calls.length;
+		const lists = await service.getLists('main');
+		expect(requests()).toBe(7);
+		const given = await service.getTimeline('main', listUris[0], undefined, { list: lists[0] });
+		expect(requests()).toBe(7);
+		expect(given.timelines).toEqual([concrntTimelineUri(self, 'main', 'home'), source]);
+		expect((await service.getTimeline('main', listUris[1], undefined, { list: lists[0] })).timelines).toEqual(given.timelines);
+		expect(requests()).toBe(14);
+	});
+
+	test('TL は頭から途切れずに読めた分ずつ渡し、同時の読み込みと読む数は増やさない', async () => {
+		const { api, service } = setup();
+		const uris = Array.from({ length: 10 }, (_, index) => `${concrntProfileUri(other, 'work')}/posts/p${index}`);
+		api.getTimelineRanged.mockResolvedValue(uris.map(href => ({ href, timestamp: date.toISOString() })) as never);
+		const waiting = new Map<string, () => void>();
+		let running = 0;
+		let most = 0;
+		const read = vi.spyOn(service, 'getMessage').mockImplementation(async uri => {
+			most = Math.max(most, ++running);
+			await new Promise<void>(resolve => { waiting.set(uri, resolve); });
+			running--;
+			if (uri === uris[2]) throw new ConcrntProtocolError('network', 403);
+			// 3 と 4 は同じ投稿を指す
+			return { uri: uri === uris[4] ? uris[3] : uri } as never;
+		});
+		const batches: string[][] = [];
+		const result = service.getTimeline('main', undefined, undefined, { onItems: items => { batches.push(items.map(item => item.uri)); } });
+		const finish = async (index: number) => {
+			await vi.waitFor(() => expect(waiting.has(uris[index])).toBe(true));
+			waiting.get(uris[index])!();
+			for (let tick = 0; tick < 5; tick++) await Promise.resolve();
+		};
+		await finish(1);
+		expect(batches).toEqual([]);
+		await finish(0);
+		expect(batches).toEqual([[uris[0], uris[1]]]);
+		await finish(3);
+		await finish(4);
+		expect(batches).toHaveLength(1);
+		await finish(2);
+		expect(batches).toEqual([[uris[0], uris[1]], [uris[3]]]);
+		for (const index of [5, 6, 7, 8, 9]) await finish(index);
+		const page = await result;
+		expect(batches.flat()).toEqual(page.items.map(item => item.uri));
+		expect(page.unavailable).toBe(1);
+		expect(read).toHaveBeenCalledTimes(10);
+		expect(most).toBe(6);
+	});
+
 	// 旗鯖fork: 本物のサーバーで、公式アプリで作った古いリストが parent と schema の絞り込みに出なかった（parent だけなら出る。V6・裁定 34）。
 	test('リストは parent だけで読んで schema で手元で絞り、ピンにだけある自分のリストは 1 件ずつ読んで足す', async () => {
 		const { api, docs, service } = setup();

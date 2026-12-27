@@ -47,9 +47,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-concrnt-timeline-glass="hataskeyUi && glassBg ? 'on' : undefined"
 			:data-concrnt-timeline-spacing="hataskeyUi ? spacing : undefined"
 		>
-			<ConcrntNote v-for="message in messages" :key="message.uri" :class="$style.note" :message="message" :visualMode="visualMode" :glassBg="hataskeyUi && glassBg" @update="replace"/>
+			<ConcrntNote v-for="message in messages" :key="message.uri" :class="[$style.note, { [$style.skipRender]: skipRender }]" :message="message" :visualMode="visualMode" :glassBg="hataskeyUi && glassBg" @update="replace"/>
 		</div>
-		<button v-if="next && messages.length" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" class="_button" :class="$style.more" :disabled="loading" @click="loadMore">
+		<!-- 初めのページを読めた分から出している間の、続きの印 -->
+		<MkLoading v-if="filling && messages.length"/>
+		<button v-if="next && messages.length" ref="moreEl" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" class="_button" :class="$style.more" :disabled="loading" @click="loadMore">
 			<MkLoading v-if="loading" :inline="true"/><span v-else>{{ timelineCopy.more }}</span>
 		</button>
 	</template>
@@ -84,6 +86,7 @@ import { concrntQueueBadgeCount } from '@/utility/concrnt/crosspost-queue.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntListState as lists, concrntPostCommunityKey, concrntPostListKey, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
+import { concrntPageReadKey } from '@/utility/concrnt/page-read.js';
 import { CONCRNT_POLL_INTERVAL_MS, createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
 import { versatileLang } from '@/utility/intl-const.js';
@@ -136,6 +139,8 @@ const spacing = computed(() => {
 	const value = prefer.r['simpleUi.noteSpacing']?.value ?? 'moderate';
 	return visualMode.value === 'hataskey-normal' && value === 'compact' ? 'moderate' : value;
 });
+// 旗鯖fork: 画面の外のカードの描画を省く。Hataskey UI のカードは、背景ぼかしの上でも省いて見た目が変わらない（影の分は CSS の overflow-clip-margin で残す）
+const skipRender = computed(() => prefer.s.skipNoteRender && props.hataskeyUi);
 const messages = ref<ConcrntMessage[]>([]);
 const next = ref<string | null>(null);
 const unavailable = ref(0);
@@ -147,11 +152,41 @@ let alive = true;
 
 function report(failure: unknown): void { error.value = isConcrntOffline(failure) ? timelineCopy.offline : failure instanceof Error ? failure.message : timelineCopy.failed; }
 
-async function load(more: boolean): Promise<void> {
+/** 初めのページを、読めた分から出している途中か */
+const filling = ref(false);
+let pageRead: Promise<void> | null = null;
+provide(concrntPageReadKey, async () => { while (pageRead) await pageRead; });
+
+const moreEl = ref<HTMLElement | null>(null);
+/** 続きを読んでいる間に、一覧の終わりまで来たか */
+let reachedEndWhileLoading = false;
+
+/** 出ている一覧の下に足す（もう出ている投稿は、その場で新しい中身にする）。 */
+function append(items: ConcrntMessage[]): void {
+	for (const item of items) storeConcrntMessage(item);
+	messages.value = [...new Map([...messages.value, ...items].map(message => [message.uri, message])).values()];
+}
+
+/** catchUp は、溜めきれなかった新着を読むための読み直し。読む間に下へ読み進めていたら、一覧を入れ替えない。 */
+async function load(more: boolean, catchUp = false): Promise<void> {
 	if (!props.active) return;
 	const id = ++request;
 	loading.value = true;
 	error.value = '';
+	reachedEndWhileLoading = false;
+	// 途中まで出した初めのページは、続きの位置が分からないまま残さず、初めから出し直す。
+	if (filling.value) messages.value = [];
+	// 読めた分から出すのは、下に足すだけのとき（初めのページと続き）。中身のある一覧の読み直しは、並びが動かないよう全部読めてから入れ替える。
+	const progressive = more || !messages.value.length;
+	filling.value = progressive && !more;
+	let pageArrived = false;
+	let finishRead: (() => void) | null = null;
+	const reported = new Set<string>();
+	const onItems = (items: ConcrntMessage[]) => {
+		if (!alive || request !== id) return;
+		for (const item of items) reported.add(item.uri);
+		append(items);
+	};
 	try {
 		// コミュニティの TL はリストを読まないので、リストが読めなくても止めない（頭の ＋ の印に使うだけ）。
 		if (!more && !await refreshConcrntLists() && !props.communityUri) {
@@ -169,26 +204,53 @@ async function load(more: boolean): Promise<void> {
 		const community = props.communityUri;
 		const cursor = more ? next.value ?? undefined : undefined;
 		let client: ConcrntService | undefined;
-		const page = await runConcrntAction(current => { client = current; return community ? current.getCommunityTimeline(community, cursor) : current.getTimeline(state.settings.profile, listUri, cursor); });
+		const options = progressive ? { onItems } : {};
+		// 読み終えているリストを渡して、同じリストの読み直しを省く。
+		const list = lists.items.find(item => item.uri === listUri);
+		if (progressive) {
+			const read = new Promise<void>(resolve => { finishRead = resolve; });
+			pageRead = read;
+			void read.then(() => { if (pageRead === read) pageRead = null; });
+		}
+		const page = await runConcrntAction(current => { client = current; return community ? current.getCommunityTimeline(community, cursor, options) : current.getTimeline(state.settings.profile, listUri, cursor, { ...options, list }); });
 		if (!alive || request !== id) return;
-		for (const item of page.items) storeConcrntMessage(item);
-		messages.value = more ? [...new Map([...messages.value, ...page.items].map(message => [message.uri, message])).values()] : page.items;
+		pageArrived = true;
+		if (catchUp && !atTop()) return;
+		if (progressive) append(page.items.filter(item => !reported.has(item.uri)));
+		else {
+			for (const item of page.items) storeConcrntMessage(item);
+			messages.value = page.items;
+		}
 		next.value = page.next;
 		unavailable.value = page.unavailable;
 		if (!more && client) {
 			// 読み直した先頭に、溜めていた新着も入っている。
 			queued.value = [];
+			skipped.value.clear();
 			listen(client, page.timelines);
 		}
 	} catch (failure) {
 		if (alive && request === id) report(failure);
 	} finally {
-		if (alive && request === id) loading.value = false;
+		(finishRead as (() => void) | null)?.();
+		if (alive && request === id) {
+			loading.value = false;
+			filling.value = false;
+			if (!more) reloadFailed = !pageArrived;
+			if (more && reachedEndWhileLoading) void nextTick(continueAtEnd);
+		}
 	}
 }
 
 function loadMore(): void {
-	if (!loading.value && next.value) void load(true);
+	if (loading.value) { reachedEndWhileLoading = true; return; }
+	if (next.value) void load(true);
+}
+
+/** 続きを読めた分から足すので、読み終える前に終わりまで来ることがある。まだ終わりが見えていれば、その分を続けて読む。 */
+function continueAtEnd(): void {
+	const rect = moreEl.value?.getBoundingClientRect();
+	if (alive && rect && rect.top < window.innerHeight && rect.bottom >= 0) loadMore();
 }
 
 function replace(message: ConcrntMessage): void {
@@ -246,6 +308,7 @@ watch(() => [lists.ready ? lists.items.map(list => list.uri) : null, wantedList.
 	listSeen = null;
 	request++;
 	loading.value = false;
+	filling.value = false;
 	retarget();
 	messages.value = []; next.value = null; unavailable.value = 0;
 	if (!props.active) return;
@@ -257,13 +320,23 @@ watch(() => [lists.ready ? lists.items.map(list => list.uri) : null, wantedList.
 function clear(): void {
 	request++;
 	loading.value = false;
+	filling.value = false;
 	stopListening();
-	messages.value = []; queued.value = []; next.value = null; unavailable.value = 0; error.value = '';
+	reloadFailed = false;
+	messages.value = []; queued.value = []; skipped.value.clear(); next.value = null; unavailable.value = 0; error.value = '';
 }
 
 // ===== リアルタイムの新着 =====
 const rootEl = ref<HTMLElement | null>(null);
 const queued = ref<ConcrntMessage[]>([]);
+/** 読み進めている間に、中身まで読んで溜めておく新着の件数。超えた分は URI だけを skipped に控え、上に戻ったときに読む。 */
+const MAX_QUEUED = 100;
+/** 控えた分がこれより多ければ、1 件ずつ読まずに先頭のページを読み直す（1 ページの件数と同じ）。 */
+const MAX_SKIPPED_READ = 40;
+const skipped = ref(new Set<string>());
+/** 先頭の読み直しに失敗したか。失敗したあとは、スクロールでは読み直さず、ボタンを押したときだけやり直す（不調のサーバーに要求を続けない） */
+let reloadFailed = false;
+const waitingCount = computed(() => queued.value.length + skipped.value.size);
 const visibility = useDocumentVisibility();
 /** タブが隠れている間・CTL を出していない間は聞かない。 */
 // 旗鯖fork: Hataskey の TL の「リアルタイム」を切っている間は、socket をつながず、MkStreamingNotesTimeline と同じ間隔で新着を取りに行く（点は出さない）。
@@ -283,12 +356,12 @@ function pollingMs(): number {
 
 const numberFormatter = new Intl.NumberFormat(versatileLang);
 const newPostsBehavior = computed(() => prefer.r.newNoteReceivedNotificationBehavior.value);
-const showsNewPosts = computed(() => props.active && queued.value.length > 0 && ['default', 'count'].includes(newPostsBehavior.value));
-const newPostsText = computed(() => timelineCopyX.newPosts({ n: numberFormatter.format(queued.value.length) }));
+const showsNewPosts = computed(() => props.active && waitingCount.value > 0 && ['default', 'count'].includes(newPostsBehavior.value));
+const newPostsText = computed(() => timelineCopyX.newPosts({ n: numberFormatter.format(waitingCount.value) }));
 const newNotesInNavbar = useHataskeyTimelineNewNotes(() => props.newNotesNavbarKey, () => !showsNewPosts.value ? null : {
 	text: newPostsText.value,
 	icon: 'ti ti-arrow-up',
-	count: queued.value.length,
+	count: waitingCount.value,
 	avatars: queued.value.slice(0, 3).flatMap(message => { const url = concrntAvatarUrl(message.authorAvatarUrl); return url ? [{ id: message.uri, url }] : []; }),
 	show: releaseQueue,
 });
@@ -345,7 +418,9 @@ function retarget(): void {
 	resolving.clear();
 	deletedWhileResolving.clear();
 	refreshing.clear();
+	reloadFailed = false;
 	queued.value = [];
+	skipped.value.clear();
 	stream?.setTimelines([]);
 	if (streamSource) streamSource = { ...streamSource, timelines: [] };
 }
@@ -371,8 +446,12 @@ function publishRealtime(value: ConcrntRealtimeState | null): void {
 async function receive(uris: string[]): Promise<void> {
 	const generation = realtimeGeneration;
 	const known = new Set([...messages.value, ...queued.value].map(message => message.uri));
-	const wanted = [...new Set(uris)].filter(uri => !known.has(uri) && !resolving.has(uri));
+	const wanted = [...new Set(uris)].filter(uri => !known.has(uri) && !resolving.has(uri) && !skipped.value.has(uri));
 	if (!wanted.length) return;
+	if (queued.value.length >= MAX_QUEUED && !atTop()) {
+		for (const uri of wanted) skipped.value.add(uri);
+		return;
+	}
 	for (const uri of wanted) resolving.add(uri);
 	const results: PromiseSettledResult<ConcrntMessage>[] = [];
 	for (let index = 0; index < wanted.length; index += RESOLVE_CONCURRENCY) {
@@ -395,6 +474,7 @@ async function receive(uris: string[]): Promise<void> {
 
 function remove(uri: string): void {
 	if (resolving.has(uri)) deletedWhileResolving.add(uri);
+	skipped.value.delete(uri);
 	messages.value = messages.value.filter(message => message.uri !== uri);
 	queued.value = queued.value.filter(message => message.uri !== uri);
 }
@@ -419,19 +499,27 @@ async function refresh(uri: string): Promise<void> {
 	}
 }
 
+/** scroll は、帯のボタンで出すとき。false は、上に戻ったときの自動の分。 */
 function releaseQueue(scroll = true): void {
-	if (!queued.value.length) return;
+	if (!waitingCount.value) return;
 	const released = queued.value;
 	const known = new Set(released.map(message => message.uri));
 	messages.value = [...released, ...messages.value.filter(message => !known.has(message.uri))];
 	queued.value = [];
 	if (scroll && rootEl.value) scrollToTop(rootEl.value);
+	if (skipped.value.size > MAX_SKIPPED_READ) {
+		if (!loading.value && (scroll || !reloadFailed)) void load(false, true);
+	} else if (skipped.value.size) {
+		const uris = [...skipped.value];
+		skipped.value.clear();
+		void receive(uris);
+	}
 }
 
 let scrollContainer: HTMLElement | null = null;
 
 function onScrollContainerScroll(): void {
-	if (queued.value.length && atTop()) releaseQueue(false);
+	if (waitingCount.value && atTop()) releaseQueue(false);
 }
 
 watch(rootEl, el => {
@@ -450,7 +538,12 @@ watch(realtimeOn, on => {
 watch(() => state.revision, clear);
 watch(() => [state.status, state.busy] as const, ([status, connecting]) => { if (status === 'connected' && !connecting) void load(false); });
 watch(() => props.active, active => {
-	if (!active) { request++; loading.value = false; } else if (state.status === 'connected' && !messages.value.length && !retargetedInTick) void load(false);
+	if (!active) {
+		request++;
+		loading.value = false;
+		// 途中まで出した初めのページは捨て、戻ったときに読み直す（続きの位置がまだ分からないので）。
+		if (filling.value) { filling.value = false; messages.value = []; }
+	} else if (state.status === 'connected' && !messages.value.length && !retargetedInTick) void load(false);
 });
 watch(concrntPostedRevision, () => { if (props.active && state.status === 'connected') void load(false); });
 onMounted(async () => {
@@ -624,6 +717,16 @@ defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(fa
 	> .note {
 		border-radius: var(--MI-radius);
 		background: var(--MI_THEME-panel);
+	}
+}
+
+/* 吹き出しの影を残せる（overflow-clip-margin が使える）ブラウザーでだけ省く */
+@supports (overflow-clip-margin: 20px) {
+	.notes > .skipRender {
+		content-visibility: auto;
+		overflow-clip-margin: 20px;
+		/* 一度描いたカードは、その高さを覚えて使う（読み戻すときに位置がずれない） */
+		contain-intrinsic-size: auto 0 auto 150px;
 	}
 }
 

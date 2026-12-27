@@ -157,6 +157,7 @@ import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
+import { concrntPageReadKey } from '@/utility/concrnt/page-read.js';
 import { concrntPostCommunityKey, concrntPostListKey, openConcrntDocument, openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
 import { DI } from '@/di.js';
 import { CONCRNT_DETAIL_PAGE } from '@/utility/concrnt/detail.js';
@@ -240,11 +241,16 @@ const replyLabel = ref(noteCopy.reply);
 const target = ref<ConcrntMessage | null>(null);
 const targetLoading = ref(false);
 
+/** TL が読んでいる途中のページは、読み終えてから読む（同時の要求を増やさず、同じページにある投稿を重ねて読まない）。 */
+const waitPageRead = inject(concrntPageReadKey, null);
+
 async function loadTarget(): Promise<void> {
 	const uri = isReroute.value ? props.message.targetUri : quoteUri.value;
 	if (!uri || props.depth >= 2) return;
 	targetLoading.value = true;
 	try {
+		if (waitPageRead) await waitPageRead();
+		if (!alive) return;
 		const found = await fetchConcrntMessage(uri);
 		if (alive) target.value = found;
 	} catch { /* The fallback offers opening the post explicitly. */ } finally {
@@ -255,6 +261,8 @@ async function loadTarget(): Promise<void> {
 async function loadReplyLabel(): Promise<void> {
 	if (props.message.kind !== 'reply' || !props.message.targetUri || props.embedded) return;
 	try {
+		if (waitPageRead) await waitPageRead();
+		if (!alive) return;
 		const parent = await fetchConcrntMessage(props.message.targetUri);
 		if (alive) replyLabel.value = noteCopyX.replyTo({ p: concrntDisplayName(parent.authorName) });
 	} catch { /* Keep the generic label. */ }

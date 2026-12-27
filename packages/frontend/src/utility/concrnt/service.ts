@@ -75,6 +75,11 @@ interface ConcrntTarget {
 	profile: string;
 }
 
+export interface ConcrntTimelineReadOptions {
+	/** 読み終えた投稿を、TL の並びのまま、読めた分ずつ渡す。最後に返す items と同じものを同じ順で渡す。 */
+	onItems?: (items: ConcrntMessage[]) => void;
+}
+
 export interface ConcrntServiceOptions {
 	/** Must have separate transport, cache and in-flight requests, with no credentials. */
 	anonymousApi?: Api;
@@ -312,13 +317,14 @@ function countUnavailable(results: PromiseSettledResult<unknown>[]): number {
 }
 
 /** Bounded parallelism so one timeline page does not open hundreds of requests at once. */
-async function settleLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+async function settleLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>, onSettled?: (results: (PromiseSettledResult<R> | undefined)[]) => void): Promise<PromiseSettledResult<R>[]> {
 	const results: PromiseSettledResult<R>[] = new Array(items.length);
 	let next = 0;
 	const worker = async () => {
 		while (next < items.length) {
 			const index = next++;
 			try { results[index] = { status: 'fulfilled', value: await work(items[index]) }; } catch (reason) { results[index] = { status: 'rejected', reason }; }
+			onSettled?.(results);
 		}
 	};
 	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
@@ -1197,24 +1203,27 @@ export class ConcrntService {
 		return [...new Set(rows.flatMap(row => row.href ? [row.href] : []))];
 	}
 
-	/** `timelines` is what was read, so the realtime stream listens to exactly the same set. */
-	async getTimeline(profile: string, listUri?: string, cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
+	/**
+	 * `timelines` is what was read, so the realtime stream listens to exactly the same set.
+	 * options.list は、呼ぶ側が getLists で読み終えている listUri のリスト。渡せば、リストを読み直さない。
+	 */
+	async getTimeline(profile: string, listUri?: string, cursor?: string, options: ConcrntTimelineReadOptions & { list?: ConcrntList } = {}): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
 		this.check();
 		// 旗鯖fork: リストを選んでいないときは自分のホームの TL だけを読む（2 段目の「ホーム」。設計書 6.2）。
-		const list = listUri ? (await this.getLists(profile)).find(item => item.uri === listUri) : undefined;
+		const list = !listUri ? undefined : options.list?.uri === listUri ? options.list : (await this.getLists(profile)).find(item => item.uri === listUri);
 		if (listUri && !list) throw new Error(serviceCopy.listNotFound);
 		const timelines = [...new Set([...(list?.excludeSelf ? [] : [concrntTimelineUri(this.ccid, profile, 'home')]), ...(list?.timelines ?? [])])];
-		return this.readTimelines(timelines, cursor);
+		return this.readTimelines(timelines, cursor, options);
 	}
 
 	/** 旗鯖fork: 探すから開いたコミュニティの TL（設計書 6.10）。リストも自分のホームも混ぜず、その TL だけを読む。 */
-	async getCommunityTimeline(uri: string, cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
+	async getCommunityTimeline(uri: string, cursor?: string, options: ConcrntTimelineReadOptions = {}): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
 		this.check();
 		resourceUri(uri);
-		return this.readTimelines([uri], cursor);
+		return this.readTimelines([uri], cursor, options);
 	}
 
-	private async readTimelines(timelines: string[], cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
+	private async readTimelines(timelines: string[], cursor?: string, { onItems }: ConcrntTimelineReadOptions = {}): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
 		if (!timelines.length) return { items: [], next: null, unavailable: 0, timelines };
 		const before = cursor ? valueOf(JSON.parse(cursor)) : {};
 		const seen = new Set(stringsOf(before.seen));
@@ -1223,11 +1232,20 @@ export class ConcrntService {
 		this.check();
 		const fresh = rows.filter(row => row.href && !seen.has(row.href));
 		if (rows.length >= limit && fresh.length === 0) throw new Error(serviceCopy.tooManySameTime);
-		const resolved = await settleLimited([...new Set(fresh.map(row => row.href!))], READ_CONCURRENCY, uri => this.getMessage(uri));
-		this.check();
 		// 別の項目が同じ投稿を指すことがある（項目の鍵は投稿の本当の uri に読み替わる）。本当の uri で重ねを除き、先に出たほうを残す（裁定 38）。
 		const shown = new Set<string>();
-		const items = resolved.flatMap(result => result.status === 'fulfilled' && !shown.has(result.value.uri) && shown.add(result.value.uri) ? [result.value] : []);
+		const items: ConcrntMessage[] = [];
+		let settled = 0;
+		const resolved = await settleLimited([...new Set(fresh.map(row => row.href!))], READ_CONCURRENCY, uri => this.getMessage(uri), results => {
+			// 頭から途切れずに読み終えた所までを足す。あとから間に挟まる投稿が無いので、出したものの並びは動かない。
+			const added: ConcrntMessage[] = [];
+			for (let result = results[settled]; result; result = results[++settled]) {
+				if (result.status === 'fulfilled' && !shown.has(result.value.uri) && shown.add(result.value.uri)) added.push(result.value);
+			}
+			items.push(...added);
+			if (added.length) onItems?.(added);
+		});
+		this.check();
 		const unavailable = countUnavailable(resolved);
 		const oldest = rows.length ? Math.min(...rows.map(row => new Date(row.timestamp).getTime())) : NaN;
 		const boundary = rows.filter(row => new Date(row.timestamp).getTime() === oldest).flatMap(row => row.href ? [row.href] : []);
