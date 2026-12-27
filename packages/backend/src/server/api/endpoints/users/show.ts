@@ -17,6 +17,11 @@ import { ApiError } from '../../error.js';
 import { ApiLoggerService } from '../../ApiLoggerService.js';
 import type { FindOptionsWhere } from 'typeorm';
 
+// 旗鯖fork: 1 回で引ける利用者の数。画面がまとめて引く数（リストのメンバーや、管理画面の最大 500 人）を下回らない値にする
+export const MAX_USER_IDS = 500;
+// 旗鯖fork: 未ログインのときの上限。まとめて引く画面のうち未ログインで開けるのは公開リストだけで、500 人分は要らない
+export const MAX_USER_IDS_FOR_VISITOR = 100;
+
 export const meta = {
 	tags: ['users'],
 
@@ -55,6 +60,12 @@ export const meta = {
 			id: '4362f8dc-731f-4ad8-a694-be5a88922a24',
 			httpStatusCode: 404,
 		},
+
+		tooManyUserIds: {
+			message: 'Too many user IDs.',
+			code: 'TOO_MANY_USER_IDS',
+			id: '5e0c8a0c-0b5e-4c0b-8f43-0a3d5f1c7b92',
+		},
 	},
 } as const;
 
@@ -72,7 +83,7 @@ export const paramDef = {
 				{
 					type: 'object',
 					properties: {
-						userIds: { type: 'array', uniqueItems: true, items: {
+						userIds: { type: 'array', maxItems: MAX_USER_IDS, uniqueItems: true, items: {
 							type: 'string', format: 'misskey:id',
 						} },
 					},
@@ -129,6 +140,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			if ('userIds' in ps) {
+				// 旗鯖fork: anyOf のほかの枝で schema を通った userIds は確かめられていないので、ここでも見る
+				if (!Array.isArray(ps.userIds) || ps.userIds.length > (me == null ? MAX_USER_IDS_FOR_VISITOR : MAX_USER_IDS)) {
+					throw new ApiError(meta.errors.tooManyUserIds);
+				}
+
 				if (ps.userIds.length === 0) {
 					return [];
 				}
@@ -143,9 +159,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 				// リクエストされた通りに並べ替え
 				// 順番は保持されるけど数は減ってる可能性がある
+				const usersById = new Map(users.map(x => [x.id, x]));
 				const _users: MiUser[] = [];
 				for (const id of ps.userIds) {
-					const user = users.find(x => x.id === id);
+					const user = usersById.get(id);
 					if (user != null) _users.push(user);
 				}
 

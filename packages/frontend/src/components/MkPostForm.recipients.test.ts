@@ -69,6 +69,7 @@ function setup() {
 	const selectUser = vi.fn();
 	const context = {
 		...values, ref, shallowRef, computed, createPostFormRecipients, misskeyApi: api,
+		showUsers: (userIds: string[]) => api('users/show', { userIds }),
 		props: { mock: false, instant: false }, $i: { id: 'me' },
 		// 書いた下書きの印（MkPostForm の draftStamp。2026-12-07 UI V）
 		draftStamp: null,

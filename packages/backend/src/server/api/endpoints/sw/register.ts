@@ -4,11 +4,13 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import ms from 'ms';
+import { LessThan } from 'typeorm';
 import { IdService } from '@/core/IdService.js';
 import type { MiMeta, SwSubscriptionsRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
-import { PushNotificationService } from '@/core/PushNotificationService.js';
+import { MAX_PUSH_SUBSCRIPTIONS, PushNotificationService } from '@/core/PushNotificationService.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -16,6 +18,12 @@ export const meta = {
 
 	requireCredential: true,
 	secure: true,
+
+	// 旗鯖fork: 端末ごとに 1 度しか呼ばない
+	limit: {
+		duration: ms('1hour'),
+		max: 60,
+	},
 
 	description: 'Register to receive push notifications.',
 
@@ -110,6 +118,17 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				publickey: ps.publickey,
 				sendReadMessage: ps.sendReadMessage,
 			});
+
+			// 旗鯖fork: 上限を超えたら、古い購読から消す
+			const kept = await this.swSubscriptionsRepository.find({
+				where: { userId: me.id },
+				select: { id: true },
+				order: { id: 'DESC' },
+				take: MAX_PUSH_SUBSCRIPTIONS,
+			});
+			if (kept.length === MAX_PUSH_SUBSCRIPTIONS) {
+				await this.swSubscriptionsRepository.delete({ userId: me.id, id: LessThan(kept[kept.length - 1].id) });
+			}
 
 			this.pushNotificationService.refreshCache(me.id);
 

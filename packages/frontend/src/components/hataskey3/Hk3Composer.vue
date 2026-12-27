@@ -200,6 +200,7 @@ import { markPostLongPressTipSeen, postLongPressTipSeen, postMenuByLongPress, us
 import { hataPostErrorDialog } from '@/utility/hata-post-error.js';
 import { store } from '@/store.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js';
 import { editAutoRenote, registerPostedAutoRenote, autoRenoteSummary } from '@/utility/auto-renote.js';
 import { canComposeAutoRenote, parseAutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import type { AutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
@@ -931,7 +932,7 @@ function restoreFromNote(init: Misskey.entities.Note, channel: Channel | null, u
 	reactionAcceptance.value = init.reactionAcceptance;
 	visibleUsers.value = [];
 	if (init.visibility === 'specified' && init.visibleUserIds?.length) {
-		void misskeyApi('users/show', { userIds: init.visibleUserIds }).then(users => {
+		void showUsers(init.visibleUserIds).then(users => {
 			if (generation === draftGeneration) visibleUsers.value = users;
 		}).catch(error => {
 			if (generation !== draftGeneration) return;

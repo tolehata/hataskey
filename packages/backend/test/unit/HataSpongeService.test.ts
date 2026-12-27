@@ -5,7 +5,7 @@
 
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { HataSpongeService } from '@/core/HataSpongeService.js';
+import { HataSpongeService, SPONGE_DAILY_PUBLISH_MAX, SPONGE_WORK_MAX } from '@/core/HataSpongeService.js';
 import type { RoleService } from '@/core/RoleService.js';
 import type { IdService } from '@/core/IdService.js';
 import type { MiLocalUser } from '@/models/User.js';
@@ -29,12 +29,16 @@ const denied = { code: 'SPONGE_FORBIDDEN' }, missing = { code: 'SPONGE_NOT_FOUND
 const invalid = { code: 'SPONGE_INVALID' }, conflict = { code: 'SPONGE_CONFLICT' };
 
 let sql: DatabaseSync;
+let locks: string[];
 let service: HataSpongeService;
 const roles = { isModerator: vi.fn(async ({ id }: { id: string }) => ['admin', 'staff'].includes(id)) };
 
 // 実際の migration とサービスの SQL をメモリで実行する。行ロックの直列化は PostgreSQL の結合試験で扱う。
 beforeEach(async () => {
 	sql = new DatabaseSync(':memory:');
+	sql.function('hashtext', key => key);
+	sql.function('pg_advisory_xact_lock', key => { locks.push(String(key)); return null; });
+	locks = [];
 	sql.exec(`
 		CREATE TABLE "user" (id TEXT PRIMARY KEY, username TEXT, name TEXT, host TEXT, "movedToUri" TEXT, "isDeleted" boolean DEFAULT false, "isSuspended" boolean DEFAULT false);
 		INSERT INTO "user" (id, username, name) VALUES ('author','author','あわ'), ('reader','reader',NULL), ('admin','admin','管理者'), ('staff','staff',NULL);
@@ -194,6 +198,41 @@ describe('スポンジ工房での公開と閲覧', () => {
 			await expect(service.moderate(staff, { id, reason, action: 'delete', expectedRevision: 0 }, null, null)).rejects.toMatchObject(invalid);
 		}
 		await service.report(reader, { id, reason: '字'.repeat(400) }, null, null);
+	});
+});
+
+describe('公開できる数の上限', () => {
+	// 前からある作品を、中身を最小にして直接入れる
+	function add(count: number, createdAt: string, status = 'public', authorId = 'author') {
+		const insert = sql.prepare('INSERT INTO hata_sponge_work (id,"authorId","createdAt",title,status,thumbnail,frame) VALUES (?,?,?,?,?,?,?)');
+		const body = ['public', 'hidden'].includes(status) ? '{}' : null;
+		for (let i = 0; i < count; i++) insert.run(`${status}${createdAt}${authorId}${i}`, authorId, createdAt, '作品', status, body, body);
+	}
+
+	const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+
+	test('公開中と非表示の合計が上限なら断り、取り下げれば公開できる', async () => {
+		add(SPONGE_WORK_MAX - 2, ago(100));
+		add(1, ago(100), 'hidden');
+		add(30, ago(100), 'withdrawn');
+		add(30, ago(100), 'deleted');
+		add(40, ago(100), 'public', 'reader');
+		const work = await service.publish(author, input, null, null);
+		await expect(service.publish(author, input, null, null)).rejects.toMatchObject({ code: 'SPONGE_TOO_MANY_WORKS' });
+		await expect(service.publish(reader, input, null, null)).resolves.toBeDefined();
+		await service.withdraw(author, work, null, null);
+		await expect(service.publish(author, input, null, null)).resolves.toBeDefined();
+		expect(new Set(locks)).toEqual(new Set(['hata-sponge:author', 'hata-sponge:reader']));
+	});
+
+	test('24 時間の数には取り下げた作品も入れ、いちばん古い公開から 24 時間たてば空く', async () => {
+		add(20, ago(25));
+		add(SPONGE_DAILY_PUBLISH_MAX - 1, ago(23));
+		await service.withdraw(author, await service.publish(author, input, null, null), null, null);
+		const error = await service.publish(author, input, null, null).catch(err => err);
+		expect(error).toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', httpStatusCode: 429 });
+		expect(Math.round((error.info.resetMs - Date.now()) / 60_000)).toBe(60);
+		await expect(service.publish(reader, input, null, null)).resolves.toBeDefined();
 	});
 });
 

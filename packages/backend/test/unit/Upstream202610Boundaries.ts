@@ -10,7 +10,7 @@ import UnreactEndpoint from '@/server/api/endpoints/chat/messages/unreact.js';
 import RegisterEndpoint from '@/server/api/endpoints/sw/register.js';
 import UnregisterEndpoint from '@/server/api/endpoints/sw/unregister.js';
 
-const webPush = vi.hoisted(() => ({ setVapidDetails: vi.fn(), sendNotification: vi.fn(async () => undefined) }));
+const webPush = vi.hoisted(() => ({ setVapidDetails: vi.fn(), generateRequestDetails: vi.fn() }));
 vi.mock('web-push', () => ({ default: webPush }));
 afterEach(() => vi.clearAllMocks());
 
@@ -71,6 +71,8 @@ describe('push endpoint and shared browser subscription', () => {
 			subscriptionsCache: { fetch: vi.fn(async () => subscriptions), refresh: vi.fn() },
 			swSubscriptionsRepository: repository,
 			httpRequestService: { getAgentForHttps: vi.fn(() => agent) },
+			// 送る所（宛先の確かめ・時間切れ・本文の扱い）は PushSubscriptionLimits.test.ts で見る
+			postToEndpoint: vi.fn(async () => 201),
 		});
 		return { service, repository, agent };
 	}
@@ -82,32 +84,30 @@ describe('push endpoint and shared browser subscription', () => {
 		await expect(api.exec({ ...keys, endpoint }, { id: 'owner' } as never, null, null)).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' });
 		await f.service.pushNotification('owner', 'notification', { id: 'source', type: 'hatady', subtype: 'comment' });
 		expect(repository.findOneBy).not.toHaveBeenCalled();
-		expect(webPush.sendNotification).not.toHaveBeenCalled();
+		expect(f.service.postToEndpoint).not.toHaveBeenCalled();
 	});
 
-	test('delivery uses the checked HTTPS agent and preserves the private Hatady payload', async () => {
+	test('delivery preserves the private Hatady payload', async () => {
 		const f = setup();
 		const body = { id: 'source', type: 'hatady', subtype: 'comment' };
 		await f.service.pushNotification('owner', 'notification', body);
-		expect(f.service.httpRequestService.getAgentForHttps).toHaveBeenCalledWith(new URL(keys.endpoint));
-		expect(webPush.sendNotification).toHaveBeenCalledWith(expect.anything(), expect.any(String), { agent: f.agent });
-		const payload = JSON.parse((webPush.sendNotification.mock.calls as unknown[][])[0][1] as string);
+		expect(f.service.postToEndpoint).toHaveBeenCalledWith({ endpoint: keys.endpoint, keys: { auth: 'auth', p256dh: 'key' } }, expect.any(String));
+		const payload = JSON.parse(f.service.postToEndpoint.mock.calls[0][1]);
 		expect(payload.body).toEqual(body);
 	});
 
 	test.each(['readAllNotifications', 'readNotification', 'notificationChanged'])('%s honors sendReadMessage', async type => {
 		const f = setup([{ ...keys, id: 'one', userId: 'owner', sendReadMessage: false }]);
 		await f.service.pushNotification('owner', type, { ids: ['notification'] });
-		expect(webPush.sendNotification).not.toHaveBeenCalled();
+		expect(f.service.postToEndpoint).not.toHaveBeenCalled();
 	});
 
 	test('410 only removes the expired account/key tuple and refreshes its cache', async () => {
 		const f = setup();
-		webPush.sendNotification.mockRejectedValueOnce({ statusCode: 410 });
+		f.service.postToEndpoint.mockResolvedValueOnce(410);
 		await f.service.pushNotification('owner', 'notification', { id: 'source', type: 'hatady', subtype: 'comment' });
-		await Promise.resolve();
+		await vi.waitFor(() => expect(f.service.subscriptionsCache.refresh).toHaveBeenCalledWith('owner'));
 		expect(f.repository.delete).toHaveBeenCalledWith({ ...keys, userId: 'owner' });
-		expect(f.service.subscriptionsCache.refresh).toHaveBeenCalledWith('owner');
 	});
 
 	test.each([null, { id: 'owner' }])('unregister removes precisely the proven subscription, account=%j', async user => {

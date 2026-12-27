@@ -15,6 +15,14 @@ import { SPONGE_ACCESS, SPONGE_ACTIONS, spongeErrors } from './hata-sponge.js';
 import type { SpongeAccess, SpongeAction, SpongeEvent, SpongeMold, SpongeStatus } from './hata-sponge.js';
 import type { DataSource, EntityManager } from 'typeorm';
 
+/** 1 人が公開できる数。1 件が数 MB になりうるので、公開中・非表示の合計と、24 時間以内の数（取り下げた物も含む）で限る。 */
+export const SPONGE_WORK_MAX = 300;
+export const SPONGE_DAILY_PUBLISH_MAX = 50;
+const day = 24 * 60 * 60 * 1000;
+export const spongeTooManyWorks = { id: 'b1f0c7de-0a53-4c39-9d3f-5e8f6a4c2d17', code: 'SPONGE_TOO_MANY_WORKS', message: 'Too many published works.' } as const;
+// 待てばまた公開できるので、回数の制限と同じ code にして、画面の「しばらく待って」の案内をそのまま使う。
+const tooManyToday = { id: '7c2e9a46-61bd-4f0e-8a75-d3b9e1f4a820', code: 'RATE_LIMIT_EXCEEDED', message: 'Too many works published in 24 hours.', httpStatusCode: 429 } as const;
+
 type Page = { limit?: number; untilId?: string };
 type Target = { id: string };
 type Publish = SpongeMold & { title: string; access?: SpongeAccess; isSensitive?: boolean };
@@ -97,12 +105,22 @@ export class HataSpongeService {
 		if (!SPONGE_ACCESS.includes(access) || typeof isSensitive !== 'boolean') throw new ApiError(spongeErrors.invalid);
 		const mold = { width, height, data };
 		const { thumbnail, frame } = bakeSponge(mold, access);
-		const id = this.ids.gen(), createdAt = new Date().toISOString();
-		// 生成中の退会・凍結・引っ越しも公開直前に確認する。鑑賞用は型を永続化しない。
-		const rows = await this.db.query(`INSERT INTO hata_sponge_work
-			(id, "authorId", "createdAt", title, access, "isSensitive", thumbnail, frame, mold)
-			SELECT $1, u.id, $3, $4, $5, $6, $7, $8, $9 FROM "user" u WHERE u.id = $2 AND ${active('u')} AND u."movedToUri" IS NULL
-			RETURNING id`, [id, author.id, createdAt, title, access, isSensitive, JSON.stringify(thumbnail), JSON.stringify(frame), access === 'play' ? JSON.stringify(mold) : null]);
+		const id = this.ids.gen(), now = new Date(), createdAt = now.toISOString();
+		const rows = await this.db.transaction(async manager => {
+			// 同じ人の公開を順番に処理し、同時に送っても上限を超えないようにする。
+			await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['hata-sponge:' + author.id]);
+			const [count] = await manager.query(`SELECT COUNT(*) FILTER (WHERE status IN ('public', 'hidden')) AS works,
+				COUNT(*) FILTER (WHERE "createdAt" > $2) AS recent,
+				MIN("createdAt") FILTER (WHERE "createdAt" > $2) AS oldest FROM hata_sponge_work WHERE "authorId" = $1`,
+			[author.id, new Date(now.getTime() - day)]);
+			if (Number(count.works) >= SPONGE_WORK_MAX) throw new ApiError(spongeTooManyWorks);
+			if (Number(count.recent) >= SPONGE_DAILY_PUBLISH_MAX) throw new ApiError(tooManyToday, { resetMs: new Date(count.oldest).getTime() + day });
+			// 生成中の退会・凍結・引っ越しも公開直前に確認する。鑑賞用は型を永続化しない。
+			return manager.query(`INSERT INTO hata_sponge_work
+				(id, "authorId", "createdAt", title, access, "isSensitive", thumbnail, frame, mold)
+				SELECT $1, u.id, $3, $4, $5, $6, $7, $8, $9 FROM "user" u WHERE u.id = $2 AND ${active('u')} AND u."movedToUri" IS NULL
+				RETURNING id`, [id, author.id, createdAt, title, access, isSensitive, JSON.stringify(thumbnail), JSON.stringify(frame), access === 'play' ? JSON.stringify(mold) : null]);
+		});
 		if (!rows.length) throw new ApiError(spongeErrors.forbidden);
 		return { id, title, access, isSensitive, createdAt, author, thumbnail };
 	}

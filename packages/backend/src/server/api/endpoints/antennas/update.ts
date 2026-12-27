@@ -9,6 +9,7 @@ import type { AntennasRepository, UserListsRepository } from '@/models/_.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { AntennaEntityService } from '@/core/entities/AntennaEntityService.js';
 import { DI } from '@/di-symbols.js';
+import { antennaKeywordsParam, antennaUsersParam } from '@/misc/antenna-limits.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -55,19 +56,10 @@ export const paramDef = {
 		// 旗鯖fork: CherryPick のユーザーグループは廃止した（'group' と userGroupId は無い）
 		src: { type: 'string', enum: ['home', 'all', 'users', 'list', 'users_blacklist'] },
 		userListId: { type: 'string', format: 'misskey:id', nullable: true },
-		keywords: { type: 'array', items: {
-			type: 'array', items: {
-				type: 'string',
-			},
-		} },
-		excludeKeywords: { type: 'array', items: {
-			type: 'array', items: {
-				type: 'string',
-			},
-		} },
-		users: { type: 'array', items: {
-			type: 'string',
-		} },
+		// 旗鯖fork: 件数と長さの上限は antenna-limits.ts
+		keywords: antennaKeywordsParam,
+		excludeKeywords: antennaKeywordsParam,
+		users: antennaUsersParam,
 		caseSensitive: { type: 'boolean' },
 		localOnly: { type: 'boolean' },
 		excludeBots: { type: 'boolean' },

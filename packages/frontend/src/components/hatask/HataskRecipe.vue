@@ -354,6 +354,7 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopupMenu } from '@/utility/hatagoes-popup.js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js';
 import { selectFile } from '@/utility/drive.js';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';
@@ -943,7 +944,7 @@ watch(() => [...editor.visibleUserIds, ...record.visibleUserIds], async ids => {
 	const missing = ids.filter(id => !memberNames[id]);
 	if (!missing.length) return;
 	try {
-		for (const user of await misskeyApi('users/show', { userIds: missing })) memberNames[user.id] = user.name ? `${user.name} (@${user.username})` : `@${user.username}`;
+		for (const user of await showUsers(missing)) memberNames[user.id] = user.name ? `${user.name} (@${user.username})` : `@${user.username}`;
 	} catch { /* Keep IDs removable even if a member can no longer be resolved. */ }
 });
 

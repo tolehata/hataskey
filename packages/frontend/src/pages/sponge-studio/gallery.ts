@@ -46,6 +46,7 @@ function knownMessage(error: unknown) {
 		case 'SPONGE_INVALID_MOLD': return copy.moldRejected;
 		case 'SPONGE_INVALID':
 		case 'INVALID_PARAM': return copy.workInvalid;
+		case 'SPONGE_TOO_MANY_WORKS': return copy.workLimit;
 		case 'RATE_LIMIT_EXCEEDED': return copy.galleryWait;
 		default: return undefined;
 	}

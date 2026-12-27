@@ -193,6 +193,20 @@ describe('アンテナの照合（WS-08）', () => {
 	});
 });
 
+describe('照合に使う件数の上限', () => {
+	const filler = (n: number) => Array.from({ length: n }, (_, i) => [`none${i}`]);
+
+	test('保存の上限を超えた前からの設定も、照合の上限までは今までどおり働く', async () => {
+		expect(await fixture([antenna({ keywords: [...filler(999), ['hello']] })]).match()).toEqual(['a1']);
+		expect(await fixture([antenna({ excludeKeywords: [...filler(999), ['hello']] })]).match()).toEqual([]);
+	});
+
+	test('照合の上限より後ろの語は見ない。語が無い扱いにもしない', async () => {
+		expect(await fixture([antenna({ keywords: [...filler(1000), ['hello']] })]).match()).toEqual([]);
+		expect(await fixture([antenna({ keywords: [Array(90000).fill('none')] })]).match()).toEqual([]);
+	});
+});
+
 describe('アンテナの最初の読み込み（WS-08）', () => {
 	test('並んだ要求は 1 回の読み込みを共有し、その間の作成・更新・削除を落とさない', async () => {
 		const f = fixture();

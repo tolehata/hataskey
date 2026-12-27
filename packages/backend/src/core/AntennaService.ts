@@ -13,6 +13,7 @@ import { UtilityService } from '@/core/UtilityService.js';
 import { bindThis } from '@/decorators.js';
 import { DI } from '@/di-symbols.js';
 import * as Acct from '@/misc/acct.js';
+import { ANTENNA_MATCH_MAX_KEYWORD_GROUPS, ANTENNA_MATCH_MAX_KEYWORDS_PER_GROUP, ANTENNA_MATCH_MAX_USERS, ANTENNA_MAX_USERS } from '@/misc/antenna-limits.js';
 import type { Packed } from '@/misc/json-schema.js';
 import type { AntennasRepository, UserListMembershipsRepository } from '@/models/_.js';
 import type { MiAntenna } from '@/models/Antenna.js';
@@ -198,7 +199,7 @@ export class AntennaService implements OnApplicationShutdown {
 			// リストに入っているかは filterHitAntennas でまとめて調べる
 			if (antenna.userListId == null) return false;
 		} else if (antenna.src === 'users' || antenna.src === 'users_blacklist') {
-			matcher.accts ??= new Set(antenna.users.map(x => {
+			matcher.accts ??= new Set(antenna.users.slice(0, ANTENNA_MATCH_MAX_USERS).map(x => {
 				const { username, host } = Acct.parse(x);
 				return this.utilityService.getFullApAccount(username, host).toLowerCase();
 			}));
@@ -237,6 +238,9 @@ export class AntennaService implements OnApplicationShutdown {
 			// Clean up
 			.map(xs => xs.filter(x => x !== ''))
 			.filter(xs => xs.length > 0)
+			// 旗鯖fork: ノートごとに照合するので、極端に多い設定は先頭だけを使う
+			.slice(0, ANTENNA_MATCH_MAX_KEYWORD_GROUPS)
+			.map(xs => xs.slice(0, ANTENNA_MATCH_MAX_KEYWORDS_PER_GROUP))
 			.map(xs => caseSensitive ? xs : xs.map(x => x.toLowerCase()));
 	}
 
@@ -295,6 +299,8 @@ export class AntennaService implements OnApplicationShutdown {
 				users: () => 'array_append(antenna.users, :dstUserAcct)',
 			})
 			.where('antenna.id IN (:...antennaIds)', { antennaIds })
+			// 旗鯖fork: 保存できる件数を超えて足さない
+			.andWhere('cardinality(antenna.users) < :maxUsers', { maxUsers: ANTENNA_MAX_USERS })
 			.setParameters({ dstUserAcct })
 			.execute();
 

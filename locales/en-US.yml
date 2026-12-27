@@ -4900,6 +4900,7 @@ _hata:
       workForbidden: "You don’t have permission to do that."
       workInvalid: "Check the text and length of the title or reason."
       moldRejected: "The shape loses detail when resized. Thicken narrow parts or simplify the outline."
+      workLimit: "You can publish up to 300 works. Withdraw a published work before publishing a new one."
       galleryWait: "Please wait a little and try again."
     _index:
       pageTitle: "Hataskey Games"

@@ -179,6 +179,7 @@ import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 import { editAutoRenote, registerPostedAutoRenote, autoRenoteSummary } from '@/utility/auto-renote.js';
 import { canComposeAutoRenote, parseAutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import type { AutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
@@ -463,9 +464,7 @@ if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTa
 
 	if (visibility.value === 'specified') {
 		if (replyTargetNote.value.visibleUserIds) {
-			misskeyApi('users/show', {
-				userIds: replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId),
-			}).then(users => {
+			showUsers(replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId)).then(users => {
 				users.forEach(u => pushVisibleUser(u));
 			});
 		}
@@ -1509,7 +1508,7 @@ async function openAccountMenu(ev: MouseEvent) {
 				}
 				visibleUsers.value = [];
 				if (draft.visibleUserIds != null && draft.visibleUserIds.length > 0) {
-					misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
+					showUsers(draft.visibleUserIds).then(users => {
 						users.forEach(u => pushVisibleUser(u));
 					});
 				}
@@ -1698,7 +1697,7 @@ onMounted(() => {
 					poll.value = draft.data.poll;
 				}
 				if (draft.data.visibleUserIds) {
-					misskeyApi('users/show', { userIds: draft.data.visibleUserIds }).then(users => {
+					showUsers(draft.data.visibleUserIds).then(users => {
 						users.forEach(u => pushVisibleUser(u));
 					});
 				}
@@ -1731,7 +1730,7 @@ onMounted(() => {
 				};
 			}
 			if (init.visibleUserIds) {
-				misskeyApi('users/show', { userIds: init.visibleUserIds }).then(users => {
+				showUsers(init.visibleUserIds).then(users => {
 					users.forEach(u => pushVisibleUser(u));
 				});
 			}

@@ -4,7 +4,7 @@
  */
 
 import { Injectable } from '@nestjs/common';
-import { HataSpongeService } from '@/core/HataSpongeService.js';
+import { HataSpongeService, spongeTooManyWorks } from '@/core/HataSpongeService.js';
 import { SPONGE_ACCESS, spongeErrors } from '@/core/hata-sponge.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { mold, preview } from './_schema.js';
@@ -20,6 +20,7 @@ export const meta = {
 		invalid: spongeErrors.invalid,
 		forbidden: spongeErrors.forbidden,
 		mold: spongeErrors.mold,
+		tooManyWorks: spongeTooManyWorks,
 	},
 	res: preview,
 } as const;

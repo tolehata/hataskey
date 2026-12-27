@@ -12318,6 +12318,7 @@ _hata:
       workForbidden: "沒有權限執行這項操作。"
       workInvalid: "請檢查作品名稱或原因的內容與長度。"
       moldRejected: "縮小後形狀會失真，請加寬較細的部分或簡化輪廓。"
+      workLimit: "最多可公開 300 件作品。如需公開新作品，請先撤回已公開的作品。"
       galleryWait: "請稍後再試。"
     _index:
       pageTitle: "Hataskey 遊戲"

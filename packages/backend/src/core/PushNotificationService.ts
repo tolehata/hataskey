@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import https from 'node:https';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import push from 'web-push';
 import * as Redis from 'ioredis';
@@ -14,6 +15,14 @@ import type { MiMeta, MiSwSubscription, SwSubscriptionsRepository } from '@/mode
 import { bindThis } from '@/decorators.js';
 import { RedisKVCache } from '@/misc/cache.js';
 import { HttpRequestService } from '@/core/HttpRequestService.js';
+
+// 旗鯖fork: 通知 1 件ごとに購読の全部へ送るので、数と時間に上限を置く
+/** 1 人が持てる購読（端末・ブラウザ）の数 */
+export const MAX_PUSH_SUBSCRIPTIONS = 32;
+/** 送り始めてから、応答を受け取り終えるまでの上限 */
+const PUSH_TIMEOUT_MS = 10 * 1000;
+/** 応答の本文は使わない。これを超えて送ってくる相手とは切る */
+const PUSH_MAX_RESPONSE_BYTES = 64 * 1024;
 
 // Defined also packages/sw/types.ts#L13
 type PushNotificationsTypes = {
@@ -71,7 +80,12 @@ export class PushNotificationService implements OnApplicationShutdown {
 		this.subscriptionsCache = new RedisKVCache<MiSwSubscription[]>(this.redisClient, 'userSwSubscriptions', {
 			lifetime: 1000 * 60 * 60 * 1, // 1h
 			memoryCacheLifetime: 1000 * 60 * 3, // 3m
-			fetcher: (key) => this.swSubscriptionsRepository.findBy({ userId: key }),
+			// 旗鯖fork: 上限を設ける前からの購読が多くても、新しい物だけに送る
+			fetcher: (key) => this.swSubscriptionsRepository.find({
+				where: { userId: key },
+				order: { id: 'DESC' },
+				take: MAX_PUSH_SUBSCRIPTIONS,
+			}),
 			toRedisConverter: (value) => JSON.stringify(value),
 			fromRedisConverter: (value) => JSON.parse(value),
 		});
@@ -118,30 +132,50 @@ export class PushNotificationService implements OnApplicationShutdown {
 				},
 			};
 
-			push.sendNotification(pushSubscription, JSON.stringify({
+			// 旗鯖fork: web-push の sendNotification は応答の本文を上限なしで貯めるので、組み立てだけを任せて自分で送る
+			this.postToEndpoint(pushSubscription, JSON.stringify({
 				type,
 				body: (type === 'notification' || type === 'unreadAntennaNote') ? truncateBody(type, body) : body,
 				userId,
 				dateTime: Date.now(),
-			}), {
-				agent: this.httpRequestService.getAgentForHttps(new URL(subscription.endpoint)),
-			}).catch((err: any) => {
-				//swLogger.info(err.statusCode);
-				//swLogger.info(err.headers);
-				//swLogger.info(err.body);
-
-				if (err.statusCode === 410 || err.statusCode === 404) {
-					this.swSubscriptionsRepository.delete({
+			})).then(async statusCode => {
+				if (statusCode === 410 || statusCode === 404) {
+					await this.swSubscriptionsRepository.delete({
 						userId: userId,
 						endpoint: subscription.endpoint,
 						auth: subscription.auth,
 						publickey: subscription.publickey,
-					}).then(() => {
-						this.refreshCache(userId);
 					});
+					this.refreshCache(userId);
 				}
+			}).catch(() => {
+				// 届かなかった通知は送り直さない
 			});
 		}
+	}
+
+	/** 旗鯖fork: 購読の宛先へ 1 度だけ送り、状態コードを返す。本文は読み捨てる */
+	@bindThis
+	private async postToEndpoint(subscription: push.PushSubscription, payload: string): Promise<number> {
+		const details = push.generateRequestDetails(subscription, payload);
+		const agent = this.httpRequestService.getAgentForHttps(new URL(details.endpoint));
+
+		return await new Promise<number>((resolve, reject) => {
+			const req = https.request(details.endpoint, { method: details.method, headers: details.headers, agent }, res => {
+				resolve(res.statusCode ?? 0);
+				let received = 0;
+				res.on('data', (chunk: Buffer) => {
+					received += chunk.length;
+					if (received > PUSH_MAX_RESPONSE_BYTES) req.destroy();
+				});
+				// 状態コードは受け取り済みなので、本文の途中で切れても構わない
+				res.on('error', () => {});
+			});
+			const timer = setTimeout(() => req.destroy(new Error('Push request timed out')), PUSH_TIMEOUT_MS);
+			req.on('close', () => clearTimeout(timer));
+			req.on('error', reject);
+			req.end(details.body);
+		});
 	}
 
 	@bindThis

@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { onMounted, ref } from 'vue';
 import * as Misskey from 'misskey-js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 
 const props = withDefaults(defineProps<{
 	userIds: string[];
@@ -29,8 +29,6 @@ const props = withDefaults(defineProps<{
 const users = ref<Misskey.entities.UserLite[]>([]);
 
 onMounted(async () => {
-	users.value = await misskeyApi('users/show', {
-		userIds: props.userIds,
-	});
+	users.value = await showUsers(props.userIds);
 });
 </script>

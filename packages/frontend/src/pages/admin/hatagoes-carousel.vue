@@ -209,6 +209,7 @@ import MkButton from '@/components/MkButton.vue';
 import HatagoesTodayWindow from '@/components/hatagoes/HatagoesTodayWindow.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import {
 	HATA_CAROUSEL_AUDIENCE_NAMES, HATA_CAROUSEL_AUDIENCES, HATA_CAROUSEL_LIMITS, HATA_CAROUSEL_MAX_SLIDES, HATA_CAROUSEL_MAX_USERS, HATA_CAROUSEL_SWATCHES,
@@ -379,7 +380,7 @@ async function loadAudienceUsers(config: HataCarouselConfig): Promise<void> {
 	const unknown = [...new Set(config.slides.flatMap(s => s.userIds))].filter(id => !(id in audienceUsers.value));
 	if (unknown.length === 0) return;
 	try {
-		const users = await misskeyApi('users/show', { userIds: unknown });
+		const users = await showUsers(unknown);
 		audienceUsers.value = { ...audienceUsers.value, ...Object.fromEntries(users.map(user => [user.id, `@${user.username}`])) };
 	} catch {
 		// 名前を引けなくても、ID のまま出して編集は続けられる

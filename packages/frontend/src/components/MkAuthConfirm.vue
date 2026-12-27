@@ -123,7 +123,7 @@ import { getAccounts, getAccountWithSigninDialog, getAccountWithSignupDialog } f
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 
 const props = defineProps<{
 	name?: string;
@@ -160,9 +160,7 @@ async function init() {
 	const accountIdsToFetch = accounts.map(a => a.id).filter(id => !users.value.has(id));
 
 	if (accountIdsToFetch.length > 0) {
-		const usersRes = await misskeyApi('users/show', {
-			userIds: accountIdsToFetch,
-		});
+		const usersRes = await showUsers(accountIdsToFetch);
 
 		for (const user of usersRes) {
 			if (users.value.has(user.id)) continue;

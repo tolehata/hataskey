@@ -31,6 +31,7 @@ import { watch, computed, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 import { userPage } from '@/filters/user.js';
 import { i18n } from '@/i18n.js';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
@@ -52,9 +53,7 @@ function fetchList(): void {
 	}).then(_list => {
 		list.value = _list;
 		if (_list.userIds == null || _list.userIds.length === 0) return;
-		misskeyApi('users/show', {
-			userIds: _list.userIds,
-		}).then(_users => {
+		showUsers(_list.userIds).then(_users => {
 			users.value = _users;
 		});
 	}).catch(err => {

@@ -217,6 +217,7 @@ import { extractMentions } from '@/utility/extract-mentions.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 import { editAutoRenote, registerPostedAutoRenote, autoRenoteSummary } from '@/utility/auto-renote.js';
 import { canComposeAutoRenote, parseAutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
 import type { AutoRenoteOptions } from '@/utility/auto-renote-schedule.js';
@@ -318,7 +319,7 @@ watch(showAddMfmFunction, () => prefer.commit('enableQuickAddMfmFunction', showA
 const cw = ref<string | null>(props.initialCw ?? null);
 const localOnly = ref(props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly));
 const visibility = ref(props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility));
-const visibleRecipients = createPostFormRecipients(userIds => misskeyApi('users/show', { userIds }));
+const visibleRecipients = createPostFormRecipients(userIds => showUsers(userIds));
 const visibleUsers = visibleRecipients.users;
 // 旗鯖fork(2026-11-26): 「公開範囲のコピー」で当てた公開範囲を、1回投稿したら写す前へ戻す（埋め込みの投稿欄）
 // プロップの visibilityCopy（要求の印）と名前がぶつからないよう Session を付ける

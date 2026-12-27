@@ -33,6 +33,7 @@ import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
 import MkContainer from '@/components/MkContainer.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 import { i18n } from '@/i18n.js';
 import MkButton from '@/components/MkButton.vue';
 
@@ -91,9 +92,7 @@ const fetch = () => {
 		listId: widgetProps.listId,
 	}).then(_list => {
 		list.value = _list;
-		misskeyApi('users/show', {
-			userIds: list.value.userIds ?? [],
-		}).then(_users => {
+		showUsers(list.value.userIds ?? []).then(_users => {
 			users.value = _users;
 			fetching.value = false;
 		});

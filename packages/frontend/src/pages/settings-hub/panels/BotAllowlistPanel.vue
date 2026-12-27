@@ -36,7 +36,7 @@ import * as os from '@/os.js';
 import { settingDefs } from '@/settings/catalog.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { isSame } from '@/settings/same.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js';
 
 const copy = i18n.ts._hata._customSettings._general;
 const changer = inject(settingChangerKey)!;
@@ -52,7 +52,7 @@ async function load(): Promise<void> {
 	loading.value = true;
 	failed.value = false;
 	try {
-		const found = asked.length === 0 ? [] : await misskeyApi('users/show', { userIds: asked });
+		const found = asked.length === 0 ? [] : await showUsers(asked);
 		for (const user of found) if (user.isBot) users.set(user.id, user);
 		// Bot でなくなった物と、消えたアカウントは、保存した一覧からも外す。待っている間に変わっていたら、次の読み込みに任せる
 		const valid = asked.filter(id => users.has(id));

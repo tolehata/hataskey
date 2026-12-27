@@ -26,7 +26,7 @@ import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import { computed, ref, watch } from 'vue';
 import type { HataskPlannerTemplate } from '@/utility/hatask-planner-storage.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js';
 import { i18n } from '@/i18n.js';
 
 const pickers = useHataGoesPickers();
@@ -49,7 +49,7 @@ watch(model, async ids => {
 	const missing = ids.filter(id => !names.value[id]);
 	if (!missing.length) return;
 	try {
-		const users = await misskeyApi('users/show', { userIds: missing });
+		const users = await showUsers(missing);
 		for (const user of users) names.value[user.id] = user.name ? `${user.name} (@${user.username})` : `@${user.username}`;
 	} catch { /* Keep IDs removable even if a member can no longer be resolved. */ }
 }, { immediate: true, deep: true });

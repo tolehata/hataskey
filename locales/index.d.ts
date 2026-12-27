@@ -19004,6 +19004,10 @@ export interface Locale extends ILocale {
                  */
                 "moldRejected": string;
                 /**
+                 * 公開できる作品は300点までです。新しく公開するには、公開中の作品を取り下げてください。
+                 */
+                "workLimit": string;
+                /**
                  * しばらく待ってから、もう一度お試しください。
                  */
                 "galleryWait": string;

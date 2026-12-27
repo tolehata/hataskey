@@ -133,6 +133,7 @@ import { $i } from '@/i.js';
 import { selectFile } from '@/utility/drive.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { showUsers } from '@/utility/show-users.js'; // 旗鯖fork: users/show に渡せる件数に上限があるので、分けて取得する
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { definePage } from '@/page.js';
 import { i18n } from '@/i18n.js';
@@ -212,7 +213,7 @@ async function fetchChannel() {
 		}
 	}
 	if (result.moderatorUserIds && result.moderatorUserIds.length > 0) {
-		moderatorUsers.value = await misskeyApi('users/show', { userIds: result.moderatorUserIds });
+		moderatorUsers.value = await showUsers(result.moderatorUserIds);
 	}
 
 	channel.value = result;

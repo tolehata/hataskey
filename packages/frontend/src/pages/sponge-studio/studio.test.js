@@ -1077,7 +1077,7 @@ test.each(['timeout', 'offline'])('公開の成否が不明なら開いていた
 	}
 });
 
-test.each(['SPONGE_INVALID', 'INVALID_PARAM', 'SPONGE_INVALID_MOLD', 'RATE_LIMIT_EXCEEDED'])('公開の明確な拒否では入力と見本を保持する（%s）', async code => {
+test.each(['SPONGE_INVALID', 'INVALID_PARAM', 'SPONGE_INVALID_MOLD', 'SPONGE_TOO_MANY_WORKS', 'RATE_LIMIT_EXCEEDED'])('公開の明確な拒否では入力と見本を保持する（%s）', async code => {
 	const { click, el } = await preparedGallery();
 	await click('.exhibitPublish');
 	await fill(el('input.exhibitName'), '水滴');

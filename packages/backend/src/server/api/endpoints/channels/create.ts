@@ -16,6 +16,7 @@ import { NotificationService } from '@/core/NotificationService.js';
 import { DI } from '@/di-symbols.js';
 import { secureRndstr } from '@/misc/secure-rndstr.js';
 import { ApiError } from '../../error.js';
+import { channelColorParam } from './_shared.js';
 
 export const meta = {
 	tags: ['channels'],
@@ -58,7 +59,8 @@ export const paramDef = {
 		name: { type: 'string', minLength: 1, maxLength: 128 },
 		description: { type: 'string', nullable: true, minLength: 1, maxLength: 2048 },
 		bannerId: { type: 'string', format: 'misskey:id', nullable: true },
-		color: { type: 'string', minLength: 1, maxLength: 16 },
+		// 旗鯖fork: 画面の style に入るので、色コードと色の名前だけを通す（_shared.ts）
+		color: channelColorParam,
 		isSensitive: { type: 'boolean', nullable: true },
 		allowRenoteToExternal: { type: 'boolean', nullable: true },
 		// 旗鯖fork: プライベートチャンネル

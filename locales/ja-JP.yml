@@ -5049,6 +5049,7 @@ _hata:
       workForbidden: "この操作を行う権限がありません。"
       workInvalid: "作品名や理由の長さと内容を確認してください。"
       moldRejected: "公開用に縮小すると形が崩れます。細い部分を太くするか、輪郭を簡単にしてください。"
+      workLimit: "公開できる作品は300点までです。新しく公開するには、公開中の作品を取り下げてください。"
       galleryWait: "しばらく待ってから、もう一度お試しください。"
     _index:
       pageTitle: "Hataskey Games"

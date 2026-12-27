@@ -14,6 +14,7 @@ import { NotificationService } from '@/core/NotificationService.js';
 import { secureRndstr } from '@/misc/secure-rndstr.js';
 import { MAX_CHANNEL_PINNED_NOTES } from '@/const.js';
 import { ApiError } from '../../error.js';
+import { channelColorParam } from './_shared.js';
 
 export const meta = {
 	tags: ['channels'],
@@ -71,7 +72,8 @@ export const paramDef = {
 				type: 'string', format: 'misskey:id',
 			},
 		},
-		color: { type: 'string', minLength: 1, maxLength: 16 },
+		// 旗鯖fork: 画面の style に入るので、色コードと色の名前だけを通す（_shared.ts）
+		color: channelColorParam,
 		isSensitive: { type: 'boolean', nullable: true },
 		allowRenoteToExternal: { type: 'boolean', nullable: true },
 		// 旗鯖fork: プライベートチャンネル
