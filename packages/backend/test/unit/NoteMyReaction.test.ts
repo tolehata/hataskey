@@ -250,3 +250,48 @@ describe.each([false, true])('packManyの本人リアクション（buffering=%s
 		expect(f.reactions.findOneBy).not.toHaveBeenCalled();
 	});
 });
+
+describe('リノート・引用をたどって組み立てる深さの上限', () => {
+	const chain = (length: number, overrides: (i: number) => Partial<MiNote> = () => ({})) => {
+		let current: MiNote | null = null;
+		for (let i = length - 1; i >= 0; i--) current = note(`n${i}`, { renote: current, ...overrides(i) });
+		return current!;
+	};
+
+	test.each([true, false])('長くつながった引用は、3 段先までで止まる（JOIN 済み=%s）', async joined => {
+		const f = fixture();
+		const root = chain(50);
+		if (!joined) {
+			for (let current: MiNote | null = root; current;) {
+				const next: MiNote | null = current.renote;
+				f.loadedNotes.set(current.id, current);
+				Object.assign(current, { renote: undefined });
+				current = next;
+			}
+		}
+		const packUser = vi.spyOn(Reflect.get(f.service, 'userEntityService'), 'pack');
+		const packed = await f.service.pack(root, { id: 'viewer' });
+		// リノート → 引用 → 引用された投稿までは、これまでどおり詳しい
+		expect(packed.renote?.renote).toMatchObject({ id: 'n2', clippedCount: 0 });
+		expect(packed.renote?.renote?.renote).toMatchObject({ id: 'n3', text: 'body', renoteId: 'n4' });
+		expect(packed.renote?.renote?.renote).not.toHaveProperty('renote');
+		expect(packed.renote?.renote?.renote).not.toHaveProperty('clippedCount');
+		expect(packUser).toHaveBeenCalledTimes(4);
+	});
+
+	test('返信先と引用の両方でつながっていても、組み立てる数は増え続けない', async () => {
+		const f = fixture();
+		const root = chain(12, i => ({ reply: note(`r${i}`, { renote: chain(12, j => ({ id: `r${i}-${j}` })) }) }));
+		const packUser = vi.spyOn(Reflect.get(f.service, 'userEntityService'), 'pack');
+		await f.service.pack(root, { id: 'viewer' });
+		expect(packUser.mock.calls.length).toBeLessThanOrEqual(22);
+	});
+
+	test('上限で返信先を省いた投稿も、自分への返信かどうかで見え方が変わらない', async () => {
+		const f = fixture();
+		const shouldHide = vi.spyOn(f.service, 'shouldHideNote');
+		await f.service.pack(chain(5, i => i === 3 ? { replyId: 'mine', replyUserId: 'viewer' } : {}), { id: 'viewer' });
+		const call = shouldHide.mock.calls.find(([packed]) => packed.id === 'n3');
+		expect(call?.[2]?.omittedReply).toEqual({ userId: 'viewer' });
+	});
+});

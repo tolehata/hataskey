@@ -73,7 +73,8 @@ export class InboxProcessorService implements OnApplicationShutdown {
 			this.logger.debug(JSON.stringify(info, null, 2));
 		}
 
-		const host = this.utilityService.toPuny(new URL(signature.keyId).hostname);
+		// 旗鯖fork: ポート付きで登録した遮断にも当たるように、ポートを含むホストで見る（ポートの無い登録にも当たる）
+		const host = this.utilityService.extractDbHost(signature.keyId);
 
 		if (!this.utilityService.isFederationAllowedHost(host)) {
 			return `Blocked request: ${host}`;
@@ -209,14 +210,15 @@ export class InboxProcessorService implements OnApplicationShutdown {
 				if (authUser.user.uri !== getApId(activity.actor)) {
 					throw new Bull.UnrecoverableError(`skip: LD-Signature user(${authUser.user.uri}) !== activity.actor(${getApId(activity.actor)})`);
 				}
-
-				const ldHost = this.utilityService.extractDbHost(authUser.user.uri);
-				if (!this.utilityService.isFederationAllowedHost(ldHost)) {
-					throw new Bull.UnrecoverableError(`Blocked request: ${ldHost}`);
-				}
 			} else {
 				throw new Bull.UnrecoverableError(`skip: http-signature verification failed and no LD-Signature. keyId=${signature.keyId}`);
 			}
+		}
+
+		// 旗鯖fork: keyId のホストと署名者のホストは違うことがあるので、HTTP 署名でも LD 署名でも、確かめた署名者のホストで連合してよい相手かを見る
+		const authenticatedHost = this.utilityService.extractDbHost(authUser.user.uri!);
+		if (!this.utilityService.isFederationAllowedHost(authenticatedHost)) {
+			throw new Bull.UnrecoverableError(`Blocked request: ${authenticatedHost}`);
 		}
 
 		// activity.idがあればホストが署名者のホストであることを確認する

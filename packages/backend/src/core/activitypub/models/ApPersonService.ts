@@ -4,7 +4,6 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import promiseLimit from 'promise-limit';
 import { DataSource } from 'typeorm';
 import { ModuleRef } from '@nestjs/core';
 import { DI } from '@/di-symbols.js';
@@ -57,6 +56,8 @@ const summaryLength = 2048;
 const MAX_REMOTE_PROFILE_FIELDS = 16;
 // 旗鯖fork: ピン留めの項目を順に取りに行く時間の上限（ミリ秒）
 const FEATURED_RESOLVE_TIMEOUT = 1000 * 30;
+// 旗鯖fork: ピン留めとして取り込むノートの最大数
+const MAX_FEATURED_NOTES = 5;
 const MAX_REMOTE_PROFILE_FIELD_VALUE_HTML_LENGTH = 8192;
 
 type Field = Record<'name' | 'value', string>;
@@ -207,6 +208,15 @@ export class ApPersonService implements OnModuleInit {
 			}
 		}
 
+		// 旗鯖fork: ピン留めの一覧は本人と同じホストの物だけを使う。違うときも、利用者そのものは取り込む（上流 2026.12.1 と同じ）
+		if (x.featured != null) {
+			const featuredUri = typeof x.featured === 'string' ? x.featured : x.featured.id;
+			if (!this.isSameHost(featuredUri, expectHost)) {
+				this.logger.warn(`invalid Actor: ignoring featured with different host, expected host: ${expectHost}, actual URL: ${featuredUri}`);
+				x.featured = undefined;
+			}
+		}
+
 		if (!(typeof x.preferredUsername === 'string' && x.preferredUsername.length > 0 && x.preferredUsername.length <= 128 && /^\w([\w-.]*\w)?$/.test(x.preferredUsername))) {
 			throw new Error('invalid Actor: wrong username');
 		}
@@ -247,6 +257,10 @@ export class ApPersonService implements OnModuleInit {
 		}
 
 		return x;
+	}
+
+	private isSameHost(url: unknown, expectHost: string): boolean {
+		return typeof url === 'string' && URL.canParse(url) && this.utilityService.punyHost(url) === expectHost;
 	}
 
 	/**
@@ -861,6 +875,13 @@ export class ApPersonService implements OnModuleInit {
 		if (!this.userEntityService.isRemoteUser(user)) return;
 		if (!user.featured) return;
 
+		// 旗鯖fork: 確かめる前に保存した featured もあるので、使う前にもホストを見る
+		const actorHost = this.utilityService.punyHost(user.uri);
+		if (!this.isSameHost(user.featured, actorHost)) {
+			this.logger.warn(`Skipping the featured with different host: ${user.featured} (actor: ${user.uri})`);
+			return;
+		}
+
 		this.logger.info(`Updating the featured: ${user.uri}`);
 
 		const _resolver = resolver ?? this.apResolverService.createResolver();
@@ -873,10 +894,11 @@ export class ApPersonService implements OnModuleInit {
 		const unresolvedItems = isCollection(collection) ? collection.items : collection.orderedItems;
 		// 旗鯖fork: 使うのは先頭の Note 5 件だけなので、前から 5 件ずつ取り、そろったら残りは取りに行かない。
 		// 途中の 1 件でも取れなければ、これまでと同じく全体をやめて前のピン留めを残す
-		const listed = toArray(unresolvedItems);
+		// 本人と同じホストに無い項目は、本人のノートではないので取りに行かない
+		const listed = toArray(unresolvedItems).filter(x => this.isSameHost(typeof x === 'string' ? x : x?.id, actorHost));
 		const items: IObject[] = [];
 		const startedAt = Date.now();
-		for (let i = 0; i < listed.length && items.length < 5; i += 5) {
+		for (let i = 0; i < listed.length && items.length < MAX_FEATURED_NOTES; i += 5) {
 			// Note 以外が並ぶ応答の遅い相手で、受信や表示を長く待たせない
 			if (Date.now() - startedAt > FEATURED_RESOLVE_TIMEOUT) throw new Error('Timed out while resolving featured items');
 			const resolved = await Promise.all(listed.slice(i, i + 5).map(x => _resolver.resolve(x)));
@@ -884,19 +906,28 @@ export class ApPersonService implements OnModuleInit {
 		}
 
 		// Resolve and regist Notes
-		const limit = promiseLimit<MiNote | null>(2);
-		const featuredNotes = await Promise.all(items.slice(0, 5)
-			.map(item => limit(() => this.apNoteService.resolveNote(item, {
+		const featuredItems = items.slice(0, MAX_FEATURED_NOTES);
+		const featuredNotes = new Map<IObject, MiNote | null>();
+		// 旗鯖fork: ピン留めどうしの引用・返信では、相手が先に登録されていないと同じ resolver で取り直せない。
+		// 参照されるのは古い方なので、古い順に登録する（並び順は下で元に戻す）。
+		// 同時に登録すると、同じ知らない人の投稿を引用した 2 件目が、その人の登録を待てずに引用を失うので、1 件ずつにする
+		const publishedAt = (item: IObject) => (item.published && Date.parse(item.published)) || 0;
+		for (const item of featuredItems.toSorted((a, b) => publishedAt(a) - publishedAt(b))) {
+			featuredNotes.set(item, await this.apNoteService.resolveNote(item, {
 				resolver: _resolver,
 				sentFrom: new URL(user.uri),
-			}))));
+			}));
+		}
 
 		await this.db.transaction(async transactionalEntityManager => {
 			await transactionalEntityManager.delete(MiUserNotePining, { userId: user.id });
 
 			// とりあえずidを別の時間で生成して順番を維持
 			let td = 0;
-			for (const note of featuredNotes.filter(x => x != null)) {
+			for (const item of featuredItems) {
+				const note = featuredNotes.get(item);
+				// 旗鯖fork: 同じサーバーのほかの人のノートも、本人のピン留めにはしない
+				if (note == null || note.userId !== user.id) continue;
 				td -= 1000;
 				transactionalEntityManager.insert(MiUserNotePining, {
 					id: this.idService.gen(Date.now() + td),

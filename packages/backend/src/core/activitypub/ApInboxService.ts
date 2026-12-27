@@ -490,6 +490,11 @@ export class ApInboxService {
 				return 'skip: invalid actor for this activity';
 			}
 
+			// 旗鯖fork: 引用でないリノートは、もう一度リノートできない（上流 2026.12.1 と同じ。ローカルの API と同じ決まり）
+			if (isRenote(renote) && !isQuote(renote)) {
+				return 'skip: cannot renote pure renote';
+			}
+
 			if (!await this.noteEntityService.isVisibleForMe(renote, actor.id)) {
 				return 'skip: invalid actor for this activity';
 			}
@@ -597,10 +602,10 @@ export class ApInboxService {
 							// This handles cases where the reply is to a previous reply that was saved as a chat message
 							const inReplyToId = inReplyToUri.split('/').pop();
 							if (inReplyToId) {
-								const chatMessage = await this.chatMessagesRepository.findOneBy({ uri: inReplyToUri });
-								if (chatMessage) {
-									isReplyToChatMessage = true;
-								}
+								// 旗鯖fork: uri のサーバーの人が送ったメッセージだけをチャットとみなす。ほかのサーバーの URL を名乗る行は数えない
+								isReplyToChatMessage = await this.chatMessagesRepository.exists({
+									where: { uri: inReplyToUri, fromUser: { host: this.utilityService.punyHost(inReplyToUri) } },
+								});
 							}
 						}
 					} catch (e) {
@@ -661,12 +666,28 @@ export class ApInboxService {
 		this.logger.info('Receiving chat message from remote');
 
 		if (typeof object !== 'object') return 'skip: object is not an object';
-		if (!object.id) return 'skip: object has no id';
 
-		// Check if this message already exists (by URI)
-		// Note: Cannot use fetchNote because chat messages are not in the notes table
-		// For now, let ChatService handle duplicates
-		this.logger.info(`Processing chat message: ${object.id}`);
+		// 旗鯖fork: createNote と同じく、送り主本人のサーバーの id を持つ、本人のメッセージだけを受け取る
+		if (typeof object.id !== 'string' || !URL.canParse(object.id)) return 'skip: object.id is not a valid URL';
+		if (actor.uri !== object.attributedTo) return 'skip: actor.uri !== object.attributedTo';
+		if (this.utilityService.punyHost(actor.uri) !== this.utilityService.punyHost(object.id)) return 'skip: host in actor.uri !== object.id';
+
+		const unlock = await this.appLockService.getApLock(object.id);
+
+		try {
+			// 旗鯖fork: 同じメッセージの再送は飛ばす（チャットは notes に無いので fetchNote では調べられない）
+			if (await this.chatMessagesRepository.exists({ where: { uri: object.id, fromUserId: actor.id } })) return 'skip: chat message exists';
+
+			return await this.storeChatMessage(resolver, actor, object, object.id);
+		} finally {
+			unlock();
+		}
+	}
+
+	/** 旗鯖fork: 送り主と id を確かめ終えたチャットのメッセージを保存する */
+	@bindThis
+	private async storeChatMessage(resolver: Resolver, actor: MiRemoteUser, object: IPost, messageUri: string): Promise<string> {
+		this.logger.info(`Processing chat message: ${messageUri}`);
 
 		// Get recipients from the 'to' field
 		const toUris = getApIds(object.to);
@@ -697,7 +718,7 @@ export class ApInboxService {
 			// Chat messages have no retained quote relationship; keep their fallback links.
 			text = this.apMfmService.htmlToMfm(object.content, { tag: object.tag });
 		}
-		const uri = object.id;
+		const uri = messageUri;
 
 		// Handle file attachments
 		let file = null;

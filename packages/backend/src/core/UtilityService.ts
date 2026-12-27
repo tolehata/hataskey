@@ -48,22 +48,35 @@ export class UtilityService {
 		return regexp.test(email);
 	}
 
+	/**
+	 * 旗鯖fork: 一覧のホスト（そのサブドメインを含む）に当たるかを見る。
+	 * ポート付きのホストと、末尾に点の付いたホスト（remote.test.）は、それを除いた名前でも比べる（書き方を変えた URL で遮断をすり抜けさせない）
+	 */
+	private isListedHost(hosts: string[], host: string): boolean {
+		return this.hostSpellings(host).some(h => hosts.some(x => `.${h}`.endsWith(`.${x}`)));
+	}
+
+	private hostSpellings(host: string): string[] {
+		const withPort = host.toLowerCase().replace(/\.(:\d+)?$/, '$1');
+		return [withPort, withPort.replace(/:\d+$/, '')];
+	}
+
 	@bindThis
 	public isBlockedHost(blockedHosts: string[], host: string | null): boolean {
 		if (host == null) return false;
-		return blockedHosts.some(x => `.${host.toLowerCase()}`.endsWith(`.${x}`));
+		return this.isListedHost(blockedHosts, host);
 	}
 
 	@bindThis
 	public isSilencedHost(silencedHosts: string[] | undefined, host: string | null): boolean {
 		if (!silencedHosts || host == null) return false;
-		return silencedHosts.some(x => `.${host.toLowerCase()}`.endsWith(`.${x}`));
+		return this.isListedHost(silencedHosts, host);
 	}
 
 	@bindThis
 	public isMediaSilencedHost(silencedHosts: string[] | undefined, host: string | null): boolean {
 		if (!silencedHosts || host == null) return false;
-		return silencedHosts.some(x => host.toLowerCase() === x);
+		return this.hostSpellings(host).some(h => silencedHosts.includes(h));
 	}
 
 	@bindThis
@@ -108,8 +121,9 @@ export class UtilityService {
 
 	@bindThis
 	public extractDbHost(uri: string): string {
-		const url = new URL(uri);
-		return this.toPuny(url.host);
+		// 旗鯖fork: domainToASCII はポート付きのホストを空文字にするので、ポートを分けて変換する。
+		// 空文字のままだと、遮断の一覧に当たらず、ポート付きの別々のサーバーが同じホストに見える
+		return this.punyHost(uri);
 	}
 
 	@bindThis
@@ -133,7 +147,7 @@ export class UtilityService {
 	@bindThis
 	public isFederationAllowedHost(host: string): boolean {
 		if (this.meta.federation === 'none') return false;
-		if (this.meta.federation === 'specified' && !this.meta.federationHosts.some(x => `.${host.toLowerCase()}`.endsWith(`.${x}`))) return false;
+		if (this.meta.federation === 'specified' && !this.isListedHost(this.meta.federationHosts, host)) return false;
 		if (this.isBlockedHost(this.meta.blockedHosts, host)) return false;
 
 		return true;

@@ -16,6 +16,7 @@ import { LoggerService } from '@/core/LoggerService.js';
 import type Logger from '@/logger.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
+import { StatusError } from '@/misc/status-error.js';
 import { isCollectionOrOrderedCollection } from './type.js';
 import { ApDbResolverService } from './ApDbResolverService.js';
 import { ApRendererService } from './ApRendererService.js';
@@ -25,6 +26,8 @@ import type { IObject, ICollection, IOrderedCollection } from './type.js';
 
 export class Resolver {
 	private history: Set<string>;
+	/** 旗鯖fork: 取得が一時的に失敗した URL */
+	private temporaryFailures = new Set<string>();
 	private user?: MiLocalUser;
 	private logger: Logger;
 
@@ -86,6 +89,10 @@ export class Resolver {
 		}
 
 		if (this.history.has(value)) {
+			// 旗鯖fork: 一時の失敗は、処理をやり直せば取れるかもしれないので、取得済みと区別する（ここでは取り直さない）
+			if (this.temporaryFailures.has(value)) {
+				throw new IdentifiableError('779aa113-a1f6-4784-8bfe-2fdd73bccd6d', 'previous attempt to resolve failed temporarily');
+			}
 			throw new IdentifiableError('0dc86cf6-7cd6-4e56-b1e6-5903d62d7ea5', 'cannot resolve already resolved one');
 		}
 
@@ -108,9 +115,15 @@ export class Resolver {
 			this.user = await this.systemAccountService.fetch('actor');
 		}
 
-		const object = (this.user
-			? await this.apRequestService.signedGet(value, this.user, allowSoftfail) as IObject
-			: await this.httpRequestService.getActivityJson(value, undefined, allowSoftfail)) as IObject;
+		let object: IObject;
+		try {
+			object = (this.user
+				? await this.apRequestService.signedGet(value, this.user, allowSoftfail) as IObject
+				: await this.httpRequestService.getActivityJson(value, undefined, allowSoftfail)) as IObject;
+		} catch (err) {
+			if (!(err instanceof StatusError) || err.isRetryable) this.temporaryFailures.add(value);
+			throw err;
+		}
 
 		if (
 			Array.isArray(object['@context']) ?

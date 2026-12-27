@@ -90,6 +90,12 @@ async function loadShared<T>(shared: SharedLoad<T> | undefined, load: () => Prom
 	return await promise;
 }
 
+/**
+ * 旗鯖fork: リノート・引用の先を詳しく（detail: true で）組み立てる深さの上限（上流 2026.12.1 と同じ）。
+ * 画面に出すのは、リノート → その引用 → 引用された投稿まで。その先は 1 段だけ、投票や参照先を省いた形で載せる
+ */
+const MAX_RENOTE_DETAIL_DEPTH = 2;
+
 const VIEWER_BATCH_MAX = 1000;
 
 /**
@@ -775,6 +781,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 			_ancestorNoteIds?: Set<MiNote['id']>;
 			// 旗鯖fork: 返信先として組み立てる印。そのまた返信先（reply）だけを省く。
 			_omitReply?: boolean;
+			// 旗鯖fork: 根から数えた、リノート・引用をたどった段数。
+			_renoteDepth?: number;
 			_hint_?: {
 				bufferedReactions: Map<MiNote['id'], { deltas: Record<string, number>; pairs: ([MiUser['id'], string])[] }> | null;
 				myReactions: Map<MiNote['id'], string | null>;
@@ -803,6 +811,7 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		if (!opts.skipHide && !opts._channelVisibilityChecked && (await this.filterChannelVisibleNotesWithContext([note], meId, visibilityContext)).length === 0) {
 			throw new PrivateChannelNoteVisibilityError();
 		}
+		const renoteDepth = opts._renoteDepth ?? 0;
 		const ancestorNoteIds = new Set(opts._ancestorNoteIds);
 		ancestorNoteIds.add(note.id);
 		const host = note.userHost;
@@ -912,12 +921,15 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 					_channelVisibilityContext: visibilityContext,
 					_ancestorNoteIds: ancestorNoteIds,
 					_omitReply: true,
+					// 返信先の引用からも同じ上限で止める
+					_renoteDepth: renoteDepth,
 					_hint_: options?._hint_,
 				})) : undefined,
 
 				// そもそもJOINしていない場合はundefined、JOINしたけど存在していなかった場合はnullで区別される
 				renote: (note.renoteId && (note.renote === null || ancestorNoteIds.has(note.renoteId))) ? null : note.renoteId ? nullIfEntityNotFound(this.pack(note.renote ?? note.renoteId, me, {
-					detail: true,
+					detail: renoteDepth < MAX_RENOTE_DETAIL_DEPTH,
+					_renoteDepth: renoteDepth + 1,
 					skipHide: opts.skipHide,
 					withReactionAndUserPairCache: opts.withReactionAndUserPairCache,
 					_channelVisibilityChecked: true,
@@ -952,7 +964,8 @@ export class NoteEntityService implements OnModuleInit, OnApplicationShutdown {
 		this.treatVisibility(packed, meIsAdmin);
 
 		if (!opts.skipHide) {
-			const omittedReply = opts._omitReply ? { userId: note.reply?.userId ?? note.replyUserId } : undefined;
+			// 深さの上限で reply を省いたときも、「自分への返信なら見せる」を同じに判定する
+			const omittedReply = opts._omitReply || renoteDepth > MAX_RENOTE_DETAIL_DEPTH ? { userId: note.reply?.userId ?? note.replyUserId } : undefined;
 			if (await this.shouldHideNote(packed, meId, { ...opts._hint_, channelVisibilityChecked: true, omittedReply })) this.hideNote(packed);
 		}
 

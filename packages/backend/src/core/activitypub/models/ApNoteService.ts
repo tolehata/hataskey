@@ -43,6 +43,12 @@ import { ApImageService } from './ApImageService.js';
 import type { Resolver } from '../ApResolverService.js';
 import type { IObject, IPost } from '../type.js';
 
+// 旗鯖fork: Resolver が投げる、同じ処理の中では何度試しても取れない失敗
+const RESOLVER_EXHAUSTED_ERROR_IDS = [
+	'd592da9f-822f-4d91-83d7-4ceefabcf3d2', // hit recursion limit
+	'0dc86cf6-7cd6-4e56-b1e6-5903d62d7ea5', // cannot resolve already resolved one
+];
+
 @Injectable()
 export class ApNoteService {
 	private logger: Logger;
@@ -284,14 +290,19 @@ export class ApNoteService {
 			> => {
 				if (!/^https?:/.test(uri)) return { status: 'permerror' };
 				try {
-					const res = await this.resolveNote(uri);
+					// 旗鯖fork: 返信と同じ resolver を渡し、引用をたどって取りに行く数も 1 回の処理の上限に含める（上流 2026.12.1 と同じ）
+					const res = await this.resolveNote(uri, { resolver });
 					if (res == null) return { status: 'permerror' };
 					// 上流 2026.11.1: localOnly のローカルノートはリモートから引用させない
 					if (res.userHost === null && res.localOnly) return { status: 'permerror' };
 					return { status: 'ok', res, uri };
 				} catch (e) {
+					// 旗鯖fork: 取りに行く数の上限に達したときと、同じ処理で取得済みのときは、やり直しても結果が変わらない。
+					// 一時の失敗にすると受信のやり直しのたびに上限まで取り直すので、引用なしで保存する。
+					// 同じ処理の中で前の取得が一時的に失敗していたときは、Resolver が別の id で知らせるので、やり直しに回る
+					const isResolverExhausted = e instanceof IdentifiableError && RESOLVER_EXHAUSTED_ERROR_IDS.includes(e.id);
 					return {
-						status: (e instanceof StatusError && !e.isRetryable) ? 'permerror' : 'temperror',
+						status: isResolverExhausted || (e instanceof StatusError && !e.isRetryable) ? 'permerror' : 'temperror',
 					};
 				}
 			};

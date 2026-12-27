@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { sign } from 'node:crypto';
 import httpSignature from '@peertube/http-signature';
 import { UnrecoverableError, type Job } from 'bullmq';
 import jsonld, { type Options } from 'jsonld';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { HttpRequestService } from '@/core/HttpRequestService.js';
 import { JsonLdService } from '@/core/activitypub/JsonLdService.js';
+import { UtilityService } from '@/core/UtilityService.js';
 import type { IActivity } from '@/core/activitypub/type.js';
 import { genRsaKeyPair } from '@/misc/gen-key-pair.js';
 import type { InboxJobData } from '@/queue/types.js';
@@ -103,5 +105,100 @@ describe('Inbox LD signature verification', () => {
 		normalize.mockRestore();
 		await expect(inbox.process(createJob())).resolves.toBe('ok');
 		expect(performActivity).toHaveBeenCalledTimes(1);
+	});
+});
+
+// 旗鯖fork: keyId のホストではなく、署名を確かめた送り主のホストで遮断を判定する
+describe('Federation policy is applied to the authenticated signer', () => {
+	const signer = 'https://sender.example/users/alice';
+	const jsonLdService = new JsonLdService({
+		send: vi.fn().mockRejectedValue(new Error('Unexpected remote context')),
+	} as unknown as HttpRequestService);
+	let keys: { publicKey: string; privateKey: string };
+	let otherKeys: { publicKey: string; privateKey: string };
+
+	beforeAll(async () => {
+		// 前の describe が差し替えた verifySignature を戻し、本物の署名で確かめる
+		vi.restoreAllMocks();
+		[keys, otherKeys] = await Promise.all([genRsaKeyPair(), genRsaKeyPair()]);
+	});
+
+	async function run(options: { keyId: string; meta?: object; ld?: boolean; actor?: string; id?: string }) {
+		const actor = options.actor ?? signer;
+		const performActivity = vi.fn();
+		const authUser = { user: { uri: actor, host: new URL(actor).host }, key: { keyPem: keys.publicKey } };
+		const relayUser = { user: { uri: 'https://relay.example/actor', host: 'relay.example' }, key: { keyPem: otherKeys.publicKey } };
+		const meta = { federation: 'all', federationHosts: [], blockedHosts: [], enableStatsForFederatedInstances: false, ...options.meta };
+		const inbox = new InboxProcessorService(...[
+			meta,
+			new UtilityService({ host: 'local.example', url: 'https://local.example' } as never, meta as never),
+			{ performActivity },
+			{ fetch: vi.fn().mockResolvedValue(null) },
+			{},
+			jsonLdService,
+			{ resolvePerson: vi.fn().mockResolvedValue(null) },
+			{
+				getAuthUserFromKeyId: async (keyId: string) => keyId === `${actor}#main-key` ? authUser : keyId === 'https://relay.example/actor#main-key' ? relayUser : null,
+				getAuthUserFromApId: async () => authUser,
+			},
+			{},
+			{ inbox: vi.fn() },
+			{ inbox: vi.fn() },
+			{ logger: { createSubLogger: () => ({ debug: vi.fn(), warn: vi.fn(), isLevelEnabled: () => false }) } },
+		] as unknown as ConstructorParameters<typeof InboxProcessorService>);
+
+		let activity = {
+			'@context': 'https://www.w3.org/ns/activitystreams', type: 'Follow', id: options.id ?? `${new URL(actor).origin}/follows/1`, actor, object: 'https://local.example/users/bob',
+		} as unknown as IActivity;
+		if (options.ld) activity = await jsonLdService.use().signRsaSignature2017(activity, keys.privateKey, `${actor}#main-key`);
+
+		const date = new Date().toUTCString();
+		const signingString = `(request-target): post /inbox\nhost: local.example\ndate: ${date}`;
+		const value = sign('sha256', Buffer.from(signingString), options.ld ? otherKeys.privateKey : keys.privateKey).toString('base64');
+		const signature = httpSignature.parseRequest({
+			method: 'POST', url: '/inbox', httpVersion: '1.1',
+			headers: { host: 'local.example', date, signature: `keyId="${options.keyId}",algorithm="rsa-sha256",headers="(request-target) host date",signature="${value}"` },
+		} as never, { headers: ['(request-target)', 'host', 'date'], authorizationHeaderName: 'signature' });
+		const result = await inbox.process({ data: { activity, signature } } as unknown as Job<InboxJobData>)
+			.catch(err => { expect(err).toBeInstanceOf(UnrecoverableError); return err.message as string; });
+		return { result, performed: performActivity.mock.calls.length };
+	}
+
+	const relayKeyId = 'https://relay.example/actor#main-key';
+	const otherKeyId = 'https://other.example/key';
+
+	test.each([
+		['a normal key id', { keyId: `${signer}#main-key` }],
+		['a key id on another host', { keyId: otherKeyId }],
+		['a relayed activity with an LD signature', { keyId: relayKeyId, ld: true }],
+		['an allowed sender with a port', { keyId: 'https://sender.example:8443/users/alice#main-key', actor: 'https://sender.example:8443/users/alice', meta: { federation: 'specified', federationHosts: ['sender.example'] } }],
+	])('accepts %s', async (_, options) => {
+		expect(await run(options)).toEqual({ result: 'ok', performed: 1 });
+	});
+
+	test.each([
+		['a normal key id', { keyId: `${signer}#main-key` }],
+		['a key id on another host', { keyId: otherKeyId }],
+		['an LD signature sent by an allowed relay', { keyId: relayKeyId, ld: true }],
+	])('rejects a blocked signer using %s without retrying', async (_, options) => {
+		expect(await run({ ...options, meta: { blockedHosts: ['sender.example'] } })).toEqual({ result: 'Blocked request: sender.example', performed: 0 });
+	});
+
+	// 旗鯖fork: ポートの無い登録でも、ポート付きの登録でも、ポート付きの送り主を断る
+	test.each([['sender.example'], ['sender.example:8443']])('rejects a sender with a port when %s is blocked', async blocked => {
+		const actor = 'https://sender.example:8443/users/alice';
+		for (const keyId of [otherKeyId, `${actor}#main-key`]) {
+			expect(await run({ keyId, actor, meta: { blockedHosts: [blocked] } })).toEqual({ result: 'Blocked request: sender.example:8443', performed: 0 });
+		}
+	});
+
+	test('rejects an activity id on another host even if both hosts have a port', async () => {
+		const actor = 'https://sender.example:8443/users/alice';
+		expect(await run({ keyId: `${actor}#main-key`, actor, id: 'https://victim.example:9443/follows/1' })).toMatchObject({ result: expect.stringContaining('!== activity.id host(victim.example:9443'), performed: 0 });
+	});
+
+	test('rejects a signer outside the allow list even if the key id host is on it', async () => {
+		const meta = { federation: 'specified', federationHosts: ['other.example'] };
+		expect(await run({ keyId: otherKeyId, meta })).toEqual({ result: 'Blocked request: sender.example', performed: 0 });
 	});
 });
