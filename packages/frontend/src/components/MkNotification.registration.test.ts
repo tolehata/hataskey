@@ -28,7 +28,7 @@ describe('registration application standard notification', () => {
 	});
 
 	test('既存app本文の管理リンクを使い、新しい通知typeや操作を追加しない', () => {
-		expect(source).toContain('<MkA v-if="notification.link" :to="notification.link" :class="$style.appLink">');
+		expect(source).toContain('<MkA v-if="notificationLink" :to="notificationLink" :class="$style.appLink" data-notification-body-link>');
 		expect(source).toContain("notification.type === 'app' || notification.type === 'hataFeed'");
 		expect(iconElement![1]).not.toContain('header');
 		expect(iconElement![2]).not.toContain('<button');

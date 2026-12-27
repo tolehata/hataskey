@@ -7,7 +7,7 @@
 
 import { onBeforeUnmount, onMounted, shallowRef } from 'vue';
 import { EventEmitter } from 'eventemitter3';
-import { safeURIDecode } from '@@/js/url.js';
+import { isDisguisedExternalPath, safeURIDecode } from '@@/js/url.js';
 import type { Component, ShallowRef } from 'vue';
 
 interface RouteDefBase {
@@ -440,6 +440,11 @@ export class Nirax<DEF extends RouteDef[]> extends EventEmitter<RouterEvents> {
 
 	/** どうしても必要な場合に使用（パスが確定している場合は `Nirax.push` を使用すること） */
 	public pushByPath(fullPath: string, flag?: RouterFlag | null) {
+		// 旗鯖fork: 道筋に見せかけた外部サイトの URL（保存済みの通知のリンクなど）では、警告なしに外へ移らない
+		if (isDisguisedExternalPath(fullPath, window.location.href)) {
+			console.warn('Blocked navigation to an external URL disguised as a path');
+			return;
+		}
 		const beforeFullPath = this.currentFullPath;
 		if (fullPath === beforeFullPath) {
 			this.emit('same');

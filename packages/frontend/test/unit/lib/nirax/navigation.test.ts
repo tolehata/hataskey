@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { assert, describe, test } from 'vitest';
+import { assert, describe, test, vi } from 'vitest';
 import { createRouter } from './fixture.js';
 
 describe('[NIRAX] ナビゲーションイベント', () => {
@@ -101,5 +101,34 @@ describe('[NIRAX] ナビゲーションイベント', () => {
 		assert.deepStrictEqual(navHookCalls, ['/posts/456']);
 		assert.strictEqual(pushCount, 0);
 		assert.strictEqual(router.getCurrentFullPath(), '/posts/123');
+	});
+
+	test('道筋に見せかけた外部サイトの URL では、移動もイベントの発火もしない', () => {
+		const location = { href: 'https://hata.example/' };
+		vi.stubGlobal('location', location);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const router = createRouter('/');
+			const events: string[] = [];
+			router.addListener('push', ctx => { events.push(ctx.fullPath); });
+			router.addListener('change', ctx => { events.push(ctx.fullPath); });
+			router.init();
+
+			for (const path of ['/\\other.example/x', '/\t/other.example/x', '//other.example/x']) router.pushByPath(path);
+
+			assert.strictEqual(location.href, 'https://hata.example/');
+			assert.strictEqual(router.getCurrentFullPath(), '/');
+			assert.deepStrictEqual(events, []);
+
+			// 見たままの外部リンク（外部アカウントのノートなど）と、アプリの外の道筋は今までどおり開く
+			router.pushByPath('https://other.example/notes/a');
+			assert.strictEqual(location.href, 'https://other.example/notes/a');
+			location.href = 'https://hata.example/';
+			router.pushByPath('/queue');
+			assert.strictEqual(location.href, '/queue');
+		} finally {
+			warn.mockRestore();
+			vi.unstubAllGlobals();
+		}
 	});
 });

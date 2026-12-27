@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { tryParseUrl } from '@@/js/url.js';
+import { isDisguisedExternalPath, tryParseUrl } from '@@/js/url.js';
 
 describe('tryParseUrl', () => {
 	test('parses an absolute URL', () => {
@@ -17,5 +17,21 @@ describe('tryParseUrl', () => {
 
 	test('returns null for an invalid URL', () => {
 		expect(tryParseUrl('https://[invalid')).toBeNull();
+	});
+});
+
+describe('isDisguisedExternalPath', () => {
+	const base = 'https://hata.example/timeline?x=1';
+
+	test.each(['/\\other.example/x', '/\t/other.example/x', '//other.example/x', ' //other.example/x', '\\\\other.example', '/\n\\other.example'])('detects %j', path => {
+		expect(isDisguisedExternalPath(path, base)).toBe(true);
+	});
+
+	test.each(['/', '/hatask?tab=todo&notice=todo#a', '/notes/abc', '/@user@other.example', '?a=1', '#a', '//hata.example/notes/a', '/search?q=\\\\other.example'])('allows the local path %j', path => {
+		expect(isDisguisedExternalPath(path, base)).toBe(false);
+	});
+
+	test('does not treat a plain external URL as disguised', () => {
+		expect(isDisguisedExternalPath('https://other.example/notes/a', base)).toBe(false);
 	});
 });

@@ -37,6 +37,16 @@ export function tryParseUrl(url: string | URL, base?: string | URL): URL | null 
 	}
 }
 
+/**
+ * 旗鯖fork: 道筋（/foo）のように見えて、ブラウザでは別のサイトの URL として読まれる文字列か。
+ * 頭が「/」かどうかだけでは見分けられないので、ブラウザと同じ URL の解釈で確かめる。
+ * はじめから https:// などで書かれた URL は、見たままの外部リンクなので false を返す。
+ */
+export function isDisguisedExternalPath(path: string, base: string): boolean {
+	if (/^[a-z][a-z0-9+.-]*:/i.test(path)) return false;
+	return tryParseUrl(path, base)?.origin !== tryParseUrl(base)?.origin;
+}
+
 export function maybeMakeRelative(urlStr: string, baseStr: string): string {
 	try {
 		const baseObj = new URL(baseStr);

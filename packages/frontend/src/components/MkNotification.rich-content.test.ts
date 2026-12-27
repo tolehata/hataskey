@@ -124,6 +124,17 @@ describe('notification custom emoji and avatar decorations', () => {
 		expect(link?.querySelector('span')?.style.whiteSpace).toBe(toast ? 'pre-wrap' : 'pre');
 	});
 
+	it('links an app notification to a local path only', async () => {
+		const app = (link: string) => mount(MkNotification, { type: 'app', id: 'notice', body: 'body', header: 'header', icon: null, link });
+		const local = await app('/hatask?tab=todo');
+		expect(local.querySelector('[data-notification-body] a')?.getAttribute('href')).toBe('/hatask?tab=todo');
+		for (const link of ['/\\other.test/x', '/\t/other.test/x']) {
+			const disguised = await app(link);
+			expect(disguised.querySelector('[data-notification-body]')?.textContent).toContain('body');
+			expect(disguised.querySelector('[data-notification-body] a')).toBeNull();
+		}
+	});
+
 	it('leaves a missing renote target empty, keeping the notification link', async () => {
 		const root = await mount(MkNotification, { type: 'renote', id: 'notice', user: user(), note: { ...note(), renote: null } });
 		const link = root.querySelector('a[href="/notes/n1"]');

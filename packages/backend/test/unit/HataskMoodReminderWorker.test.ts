@@ -221,7 +221,7 @@ describe('server-side Hatask mood reminders', () => {
 describe('old Hatask client reminder compatibility', () => {
 	function fixtureEndpoint() {
 		const notifications = { createNotification: vi.fn() };
-		const endpoint = new CreateNotificationEndpoint(notifications as never);
+		const endpoint = new CreateNotificationEndpoint(notifications as never, { url: 'https://local.test' } as never);
 		return { notifications, exec: (link: string, token: unknown = null) => endpoint.exec({ body: 'old client', link }, { id: 'alice' } as never, token as never, null) };
 	}
 

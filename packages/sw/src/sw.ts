@@ -203,7 +203,7 @@ globalThis.addEventListener('notificationclick', (ev: ServiceWorkerGlobalScopeEv
 							case 'earthquake':
 							case 'addedToPrivateChannel':
 							case 'removedFromPrivateChannel':
-								// customLink は backend で「/」始まりの相対パスだけに検証済み。
+								// 旗鯖fork: link は backend でも自サーバーの道筋に限るが、以前に保存された通知もあるので openClient でも確かめる。
 								if (data.body.link) client = await swos.openClient('push', data.body.link, loginId);
 								break;
 							default:

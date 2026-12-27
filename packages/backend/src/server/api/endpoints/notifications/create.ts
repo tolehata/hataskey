@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NotificationService } from '@/core/NotificationService.js';
+import type { Config } from '@/config.js';
+import { DI } from '@/di-symbols.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -29,6 +31,19 @@ export const meta = {
 	},
 } as const;
 
+/**
+ * 旗鯖fork: 通知の link を、自サーバーの画面を指す道筋にそろえる。自サーバーの外を指すものと、解釈できないものは null。
+ * 「/\evil.example」や「/（タブ）/evil.example」も外のサイトになるので、文字ではなくブラウザと同じ URL の解釈で見る
+ */
+function normalizeLink(link: string, serverUrl: string): string | null {
+	if (!link.startsWith('/') || !URL.canParse(link, serverUrl)) return null;
+	const url = new URL(link, serverUrl);
+	if (url.origin !== new URL(serverUrl).origin) return null;
+	const path = url.pathname + url.search + url.hash;
+	// 「/.//evil.example」は、そろえると「//evil.example」になる
+	return path.startsWith('//') ? null : path;
+}
+
 export const paramDef = {
 	type: 'object',
 	properties: {
@@ -45,6 +60,8 @@ export const paramDef = {
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
 		private notificationService: NotificationService,
+		@Inject(DI.config)
+		private config: Config,
 	) {
 		super(meta, paramDef, async (ps, user, token) => {
 			// 旗鯖fork: link の validation
@@ -52,14 +69,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			// 外部アプリが悪意あるリンク (フィッシング先) を通知に仕込むのを防ぐため。
 			let validLink: string | null = null;
 			if (ps.link != null && ps.link !== '') {
-				if (!ps.link.startsWith('/')) {
-					throw new ApiError(meta.errors.invalidLink);
-				}
-				// 念のため protocol-relative URL (//evil.com/...) も拒否
-				if (ps.link.startsWith('//')) {
-					throw new ApiError(meta.errors.invalidLink);
-				}
-				validLink = ps.link;
+				validLink = normalizeLink(ps.link, this.config.url);
+				if (validLink == null) throw new ApiError(meta.errors.invalidLink);
 			}
 
 			// Old native Hatask tabs can retain their browser timers after an upgrade.

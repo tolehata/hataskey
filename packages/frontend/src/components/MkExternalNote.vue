@@ -171,6 +171,7 @@ import { getExternalEmojiUrlMap, getExternalAccount, addExternalRecentReaction, 
 import { externalTextEmojiUrls, isSafeExternalHost } from '@/utility/external-text-emoji.js';
 import type { ExternalEmojiUrls } from '@/utility/external-text-emoji.js';
 import { resolveExternalNotePresentation } from '@/utility/external-note-presentation.js';
+import { isHttpUrl } from '@/utility/media-url.js';
 import Hk3VisibilityRail from '@/components/hataskey3/Hk3VisibilityRail.vue';
 import { ui } from '@@/js/config.js';
 
@@ -377,7 +378,8 @@ const totalReactionCount = computed(() => {
 // ===== 外部ファイルをMkMediaList用に正規化 =====
 const normalizedFiles = computed(() => {
 	if (!appearNote.value.files || !Array.isArray(appearNote.value.files)) return [];
-	return appearNote.value.files.map((file: any) => ({
+	// SECURITY: 連携先から届いた URL は種類を確かめ、http(s) 以外のファイルは一覧に入れない
+	return appearNote.value.files.filter((file: any) => isHttpUrl(file?.url)).map((file: any) => ({
 		id: file.id ?? file.url,
 		createdAt: file.createdAt ?? appearNote.value.createdAt,
 		name: file.name ?? 'unknown',
@@ -385,7 +387,7 @@ const normalizedFiles = computed(() => {
 		size: file.size ?? 0,
 		md5: file.md5 ?? '',
 		url: file.url,
-		thumbnailUrl: file.thumbnailUrl ?? null,
+		thumbnailUrl: isHttpUrl(file.thumbnailUrl) ? file.thumbnailUrl : null,
 		blurhash: file.blurhash ?? null,
 		comment: file.comment ?? null,
 		isSensitive: file.isSensitive ?? false,

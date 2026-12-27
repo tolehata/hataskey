@@ -47,6 +47,8 @@ afterEach(() => {
 	cleanups.splice(0).forEach(cleanup => cleanup());
 	mocks.popup.mockReset();
 	mocks.prefer.s.mediaListWithOneImageAppearance = '1_1';
+	mocks.prefer.s.imageNewTab = false;
+	vi.restoreAllMocks();
 });
 
 describe('MkMediaList single image fit', () => {
@@ -111,5 +113,13 @@ describe('MkMediaList single image fit', () => {
 			contents: [{ id: 'clicked', sourceElement: host.querySelector('[data-image]') }],
 		});
 		expect(JSON.stringify(files)).toBe(before);
+	});
+
+	it('opens a file in a new tab without giving it access to this window', async () => {
+		mocks.prefer.s.imageNewTab = true;
+		const open = vi.spyOn(window, 'open').mockReturnValue(null);
+		const { host } = await mount([file('tab', 'image/png', 400, 800)]);
+		host.querySelector<HTMLButtonElement>('[data-image]')!.click();
+		expect(open).toHaveBeenCalledExactlyOnceWith('/files/tab', '_blank', 'noopener');
 	});
 });

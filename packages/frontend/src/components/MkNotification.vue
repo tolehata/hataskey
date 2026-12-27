@@ -224,7 +224,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="notification.type === 'test'" :class="$style.text"><MkNotificationText :text="i18n.ts._notification.notificationWillBeDisplayedLikeThis" :wrap="toast"/></span>
 			<span v-else-if="notification.type === 'app' || notification.type === 'hataFeed' || notification.type === 'hataskFlowerReady' || notification.type === 'hataskFlowerBloomed' || notification.type === 'hataskZukanUpdated' || notification.type === 'hataskFestivalBloomed' || notification.type === 'hataskDecorationUnlocked' || notification.type === 'earthquake' || notification.type === 'addedToPrivateChannel' || notification.type === 'removedFromPrivateChannel'" :class="$style.text" data-notification-body>
 				<!-- 旗鯖fork: notification.link があればクリックで該当画面に遷移 (hatask/HataFeed 等の旗鯖独自機能向け) -->
-				<MkA v-if="notification.link" :to="notification.link" :class="$style.appLink" data-notification-body-link>
+				<MkA v-if="notificationLink" :to="notificationLink" :class="$style.appLink" data-notification-body-link>
 					<HataFeedNotificationBody v-if="isHataFeedNotification(notification)" :punctuationWrap="toast" :text="customNotificationBody(notification)"/>
 					<Mfm v-else :punctuationWrap="toast" :text="customNotificationBody(notification)" :nowrap="false"/>
 				</MkA>
@@ -290,6 +290,7 @@ import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { store } from '@/store.js';
 import { getNoteSummary } from '@/utility/get-note-summary.js';
 import { notePage } from '@@/js/note.js';
+import { isDisguisedExternalPath } from '@@/js/url.js';
 import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
 import { concrntMovedNotificationCopy } from '@@/js/concrnt-signin-notification.js';
 import { userPage } from '@/filters/user.js';
@@ -329,6 +330,11 @@ const props = withDefaults(defineProps<{
 
 type HatadyNotification = Extract<Misskey.entities.Notification, { type: 'hatady' }>;
 const brand = computed(() => notificationBrand(props.notification));
+// 旗鯖fork: 連携アプリが付けたリンクのうち、道筋に見せかけた外部サイトの URL（以前に保存された通知に残りうる）はリンクにしない
+const notificationLink = computed(() => {
+	const link = 'link' in props.notification ? props.notification.link : null;
+	return link && !isDisguisedExternalPath(link, window.location.href) ? link : null;
+});
 
 function getNotificationSummary(note?: Misskey.entities.Note | null): string {
 	return getNoteSummary(note, { hideReferencesUnderCw: true });

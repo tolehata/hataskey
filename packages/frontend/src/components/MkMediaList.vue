@@ -129,7 +129,7 @@ onUnmounted(() => {
 
 function onMediaClick(file: Misskey.entities.DriveFile) {
 	if (prefer.s.imageNewTab) {
-		window.open(file.url, '_blank');
+		window.open(file.url, '_blank', 'noopener'); // 旗鯖fork: 開いた側からこの画面を触れないようにする
 		return;
 	}
 	openGallery(file.id);

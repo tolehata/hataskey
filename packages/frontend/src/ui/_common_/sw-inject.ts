@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { isDisguisedExternalPath } from '@@/js/url.js';
 import { post } from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
@@ -18,6 +19,9 @@ export function swInject() {
 		}
 
 		if (ev.data.type !== 'order') return;
+
+		// 旗鯖fork: アカウントの切り替えを伴うときは url へ直接移るので、道筋に見せかけた外部サイトの URL をここで断る
+		if (typeof ev.data.url === 'string' && isDisguisedExternalPath(ev.data.url, window.location.href)) return;
 
 		if (ev.data.loginId && ev.data.loginId !== $i?.id) {
 			return getAccountFromId(ev.data.loginId).then(account => {

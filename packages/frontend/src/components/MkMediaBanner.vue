@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<a
 		v-else :class="$style.download"
-		:href="media.url"
+		:href="safeMediaHref(media.url)"
 		:title="media.name"
 		:download="media.name"
 	>
@@ -26,6 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
+import { safeMediaHref } from '@/utility/media-url.js'; // 旗鯖fork: 開いてよい種類の URL だけをリンクにする
 import { shouldHideFileByDefault, canRevealFile } from '@/utility/sensitive-file.js';
 
 const props = defineProps<{
