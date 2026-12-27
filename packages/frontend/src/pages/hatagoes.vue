@@ -1742,6 +1742,9 @@ onActivated(() => {
 });
 onDeactivated(() => { keptHidden = true; deactivateShell(); });
 onBeforeUnmount(() => { reducedMedia?.removeEventListener?.('change', onReducedChange); window.removeEventListener('focus', onFocus); window.removeEventListener('resize', syncShellSize); shellSizeObserver?.disconnect(); noticeOutlineObserver?.disconnect(); window.clearTimeout(noticeGlowTimer); releaseFeedNotice(); releaseNoticeReceiver(); deactivateShell(); });
+// 旗鯖fork: 画面そのものが狭ければ殻も必ず狭いので、描く前にスマホの並びにしておく（PC の並びで一度作ってから作り直すと、ホームの欄が同じ読み取りを 2 回する）。
+// narrowShell を見る計算が下の定義も使うので、定義が出そろうここで決める。本当の幅は、描いたあと syncShellSize が合わせる
+if (!inWindow && window.innerWidth <= 850) narrowShell.value = true;
 applyLocation(router.getCurrentFullPath());
 // Hatask 統合: HataGoes の画面は Hatask の名前とロゴで出す（デッキの窓の題名もこれ）。
 definePage(() => ({ title: brandLabel.value, icon: 'ti ti-sparkles', hataApp: brandApp.value === 'hatagoes' ? 'hatask' : brandApp.value, hideHeader: true }));

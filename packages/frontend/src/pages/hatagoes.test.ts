@@ -2150,6 +2150,35 @@ describe('HataGoes common create', () => {
 		}
 	});
 
+	// 旗鯖fork: PC の並びで一度描いてから作り直すと、Hatask のホームの欄が同じ読み取りを 2 回する。スマホでは最初の描画からスマホの並びにする
+	test.each([
+		{ name: 'a phone', viewport: 390, shell: 390, inWindow: false, first: 'true', settled: 'true' },
+		{ name: 'a PC', viewport: 1280, shell: 1280, inWindow: false, first: 'false', settled: 'false' },
+		{ name: 'a narrow column on a wide screen', viewport: 1280, shell: 400, inWindow: false, first: 'false', settled: 'true' },
+		{ name: 'a deck window on a phone', viewport: 390, shell: 390, inWindow: true, first: 'false', settled: 'false' },
+	])('the first render on $name already has the layout for the screen width', async ({ viewport, shell, inWindow, first, settled }) => {
+		const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(shell);
+		vi.stubGlobal('innerWidth', viewport);
+		fixture.initialPath = '/hatagoes';
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ setup: () => { if (inWindow) provide(DI.pageWindowClose, vi.fn()); return () => h(Hatagoes); } });
+		try {
+			app.mount(target);
+			cleanup = () => { app.unmount(); target.remove(); };
+			const root = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+			const pane = () => target.querySelector<HTMLElement>('[data-pane="hatask"]')!;
+			const layout = () => [root.dataset.narrow, pane().getAttribute('wide'), pane().dataset.active];
+			expect(layout()).toEqual([first, String(first === 'false'), 'true']);
+			await settle();
+			expect(layout()).toEqual([settled, String(settled === 'false'), 'true']);
+			expect(pane().style.display).not.toBe('none');
+		} finally {
+			width.mockRestore();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	// 段階①b：PC のホームは Hatask の小窓の「きょう」。スマホのホーム（HatagoesNewHome）は隠して読み込まない。
 	test('shows the Hatask pane as the PC home and opens a Hatask screen from it in place', async () => {
 		const target = await mount('/hatagoes');
