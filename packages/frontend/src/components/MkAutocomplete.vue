@@ -244,6 +244,8 @@ function exec() {
 			el.removeAttribute('data-selected');
 		}
 	}
+	// 旗鯖fork: 応答が届いたときに、頼んだときの語と比べる
+	const requestedQuery = props.q;
 	if (props.type === 'user') {
 		if (!props.q) {
 			users.value = [];
@@ -265,10 +267,12 @@ function exec() {
 				limit: 10,
 				detail: false,
 			}).then(searchedUsers => {
-				users.value = searchedUsers as any[];
-				fetching.value = false;
 				// キャッシュ
 				sessionStorage.setItem(cacheKey, JSON.stringify(searchedUsers));
+				// 旗鯖fork: 前の語の応答が後から届いても、いまの語の候補を置き換えない
+				if (props.type !== 'user' || props.q !== requestedQuery) return;
+				users.value = searchedUsers as any[];
+				fetching.value = false;
 			});
 		}
 	} else if (props.type === 'hashtag') {
@@ -287,10 +291,12 @@ function exec() {
 					query: props.q,
 					limit: 30,
 				}).then(searchedHashtags => {
-					hashtags.value = searchedHashtags as any[];
-					fetching.value = false;
 					// キャッシュ
 					sessionStorage.setItem(cacheKey, JSON.stringify(searchedHashtags));
+					// 旗鯖fork: 前の語の応答が後から届いても、いまの語の候補を置き換えない
+					if (props.type !== 'hashtag' || props.q !== requestedQuery) return;
+					hashtags.value = searchedHashtags as any[];
+					fetching.value = false;
 				});
 			}
 		}
