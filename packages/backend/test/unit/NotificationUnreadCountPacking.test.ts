@@ -115,6 +115,7 @@ function makeService(s: Scenario) {
 		{} as never,
 		{} as never,
 		{} as never,
+		{} as never,
 	);
 	return { service, notificationEntityService, hatadyNotificationsRepository, feedbackNotificationsRepository };
 }

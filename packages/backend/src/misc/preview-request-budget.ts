@@ -39,10 +39,16 @@ export function previewRequestAgent<T extends Agent>(agent: T): T {
 						budget.controller.abort(new Error('Preview response exceeds its resource budget'));
 						return;
 					}
-					response.on('data', (chunk: Buffer) => {
-						budget.remaining -= chunk.length;
-						if (budget.remaining < 0) budget.controller.abort(new Error('Preview response exceeds its resource budget'));
-					});
+					// Count at push(): a 'data' listener would start the flow before Summaly,
+					// which attaches its own reader later, and the body would be lost.
+					const push = response.push.bind(response);
+					response.push = (chunk: Buffer | null, encoding?: BufferEncoding) => {
+						if (chunk != null) {
+							budget.remaining -= chunk.length;
+							if (budget.remaining < 0) budget.controller.abort(new Error('Preview response exceeds its resource budget'));
+						}
+						return push(chunk, encoding);
+					};
 				});
 				const addRequest = Reflect.get(target, 'addRequest', target) as (request: ClientRequest, ...args: unknown[]) => void;
 				return Reflect.apply(addRequest, target, [request, ...args]);
@@ -71,7 +77,13 @@ export async function withPreviewRequestBudget<T>(options: {
 	try {
 		if (options.signal.aborted) cancel();
 		controller.signal.throwIfAborted();
-		const result = await context.run(budget, work);
+		// Summaly may keep waiting for a response that was destroyed before it started
+		// reading, so an exhausted budget has to end the operation by itself.
+		const aborted = new Promise<never>((_, reject) => {
+			controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+		});
+		aborted.catch(() => {});
+		const result = await Promise.race([context.run(budget, work), aborted]);
 		controller.signal.throwIfAborted();
 		return result;
 	} finally {

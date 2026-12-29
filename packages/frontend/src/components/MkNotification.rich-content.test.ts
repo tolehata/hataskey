@@ -24,7 +24,7 @@ vi.mock('@/router.js', () => ({ mainRouter: { push: vi.fn() }, useRouter: () => 
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 vi.mock('@/widgets/widget.js', () => ({ useWidgetPropsManager: () => ({ widgetProps: {}, configure: vi.fn() }) }));
 vi.mock('@/components/MkContainer.vue', () => ({ default: { template: '<div><slot/></div>' } }));
-vi.mock('@/i.js', () => ({ $i: { id: 'self', policies: { canSearchNotes: true, canSearchUsers: true } }, ensureSignin: () => ({ id: 'self', username: 'self', policies: { canSearchNotes: true, canSearchUsers: true }, avatarDecorations: [] }) }));
+vi.mock('@/i.js', () => ({ $i: { id: 'self', mutedWords: [], policies: { canSearchNotes: true, canSearchUsers: true } }, ensureSignin: () => ({ id: 'self', username: 'self', mutedWords: [['禁句']], policies: { canSearchNotes: true, canSearchUsers: true }, avatarDecorations: [] }) }));
 vi.mock('@/utility/hatady-activity-actions.js', () => ({ useHatadyActivityActions: () => ({ openProfile: vi.fn(), openConversation: vi.fn(), openSession: vi.fn(), openMediaDetailById: vi.fn() }) }));
 vi.mock('@/utility/hatady-record-delete.js', () => ({ confirmHatadyAction: vi.fn() }));
 vi.mock('@/utility/hatady-ui.js', () => ({ hatadyNotify: vi.fn() }));
@@ -159,6 +159,14 @@ describe('notification custom emoji and avatar decorations', () => {
 		] }, false);
 		expect(root.querySelector('a[href="/notes/n1"] img[data-host="reply.test"]')?.getAttribute('src')).toBe('https://reply.test/flower.webp');
 		expect(root.querySelector('a[href="/notes/second"] img[data-custom-emoji]')?.getAttribute('src')).toBe('https://second.test/flower.png');
+	});
+
+	it.each([true, false])('hides the text of soft-muted notes (toast=%s)', async toast => {
+		const mutedNote = { ...note(), userId: 'u1', user: { ...user('note.test'), name: 'あかり' }, text: 'これは禁句です' };
+		const root = await mount(MkNotification, { type: 'mention', id: 'notice', user: user(), note: mutedNote }, toast);
+		const link = root.querySelector('a[href="/notes/n1"]');
+		expect(link?.textContent).toContain('あかり');
+		expect(root.innerHTML).not.toContain('禁句');
 	});
 
 	it.each(['quote', 'renote', 'statusbar'])('keeps referenced content behind the outer warning in %s summaries', async view => {

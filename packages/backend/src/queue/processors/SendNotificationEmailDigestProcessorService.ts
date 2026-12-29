@@ -9,7 +9,7 @@ import { DI } from '@/di-symbols.js';
 import type { MiMeta, UserProfilesRepository } from '@/models/_.js';
 import { RoleService } from '@/core/RoleService.js';
 import { NotificationService } from '@/core/NotificationService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { toUnreadDigestSections } from '@/core/email/unread-digest-items.js';
 import {
 	NOTIFICATION_EMAIL_TYPES,

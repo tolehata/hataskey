@@ -6,12 +6,12 @@
 import * as fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
+import { dirname, join, parse } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
-import rename from 'rename';
 import sharp from 'sharp';
 import { sharpBmp } from '@misskey-dev/sharp-read-bmp';
-import probeImageSize from 'probe-image-size';
+// HTTP 用の依存を読み込まないようストリーム版を使う（FileInfoService と同じ）
+import probeImageSize from 'probe-image-size/stream.js';
 import type { Config } from '@/config.js';
 import type { MiDriveFile, DriveFilesRepository } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
@@ -282,10 +282,9 @@ export class FileServerService {
 			}
 
 			if (file.fileRole !== 'original') {
-				const filename = rename(file.filename, {
-					suffix: file.fileRole === 'thumbnail' ? '-thumb' : '-web',
-					extname: file.ext ? `.${file.ext}` : '.unknown',
-				}).toString();
+				const { dir, name } = parse(file.filename);
+				const suffix = file.fileRole === 'thumbnail' ? 'thumb' : 'web';
+				const filename = join(dir, `${name}-${suffix}.${file.ext || 'unknown'}`);
 
 				reply.header('Content-Type', FILE_TYPE_BROWSERSAFE.includes(file.mime) ? file.mime : 'application/octet-stream');
 				reply.header('Cache-Control', 'max-age=31536000, immutable');

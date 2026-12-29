@@ -38,6 +38,7 @@ function fixture(type: 'hatady' | 'follow' | 'receiveFollowRequest' = 'hatady') 
 		hatadyNotificationsRepository as never,
 		{} as never,
 		notificationEntityService as never,
+		{} as never,
 		{ gen: vi.fn().mockReturnValue('standard'), parseFull: vi.fn().mockReturnValue({ date: 1000, additional: 1n }) } as never,
 		globalEventService as never,
 		pushNotificationService as never,

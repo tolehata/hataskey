@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 
 function setup(meta: object, json: object) {
 	const send = vi.fn(async (_url: string, _options: object) => ({ json: async () => json }));

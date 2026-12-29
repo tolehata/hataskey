@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { generateKeyPairSync, sign, verify } from 'node:crypto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { UserKeypairService } from '@/core/UserKeypairService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { SigninWithPasskeyApiService } from '@/server/api/SigninWithPasskeyApiService.js';
 import { AdminChannelService } from '@/server/api/stream/channels/admin.js';
 import { DriveChannelService } from '@/server/api/stream/channels/drive.js';

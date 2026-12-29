@@ -9,7 +9,6 @@ import { dirname } from 'node:path';
 import * as os from 'node:os';
 import cluster from 'node:cluster';
 import chalk from 'chalk';
-import chalkTemplate from 'chalk-template';
 import Logger from '@/logger.js';
 import { loadConfig } from '@/config.js';
 import type { Config } from '@/config.js';
@@ -49,7 +48,7 @@ function greet() {
 		console.log(chalk.hex('#95e3e8').bold(' Hata') + chalk.hex('#9ec23f').bold('skey') + (' is an open-source decentralized microblogging platform based on') + (chalk.hex('#95e3e8').bold(' Cherry') + chalk.hex('#9ec23f').bold('Pick') + (' and') + chalk.hex('#9ec23f').bold(' Misskey') + ('.')));
 
 		console.log('');
-		console.log(chalkTemplate`--- ${os.hostname()} {gray (PID: ${process.pid.toString()})} ---`);
+		console.log(`--- ${os.hostname()} ${chalk.gray(`(PID: ${process.pid})`)} ---`);
 	}
 
 	bootLogger.info('Welcome to Hataskey!');

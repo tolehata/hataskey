@@ -128,34 +128,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</span>
 			<MkA v-if="notification.type === 'reaction' || notification.type === 'reaction:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
 			<MkA v-else-if="notification.type === 'renote' || notification.type === 'renote:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(renoteSummaryTarget)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<MkNoteSummary hideReferencesUnderCw :note="renoteSummaryTarget" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="renoteSummaryTarget" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
 			<MkA v-else-if="notification.type === 'reply'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 			</MkA>
 			<MkA v-else-if="notification.type === 'mention'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 			</MkA>
 			<MkA v-else-if="notification.type === 'quote'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 			</MkA>
 			<MkA v-else-if="notification.type === 'note'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 			</MkA>
 			<MkA v-else-if="notification.type === 'pollEnded'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
 			<MkA v-else-if="notification.type === 'scheduledNotePosted'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
 			<MkA v-else-if="notification.type === 'autoRenoteStopped'" :class="$style.text" to="/my/auto-renote" data-notification-body>
@@ -257,7 +257,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						/>
 					</div>
 					<span :class="$style.groupedByUserNoteSummary">
-						<MkNoteSummary hideReferencesUnderCw :note="reaction.note" :nowrap="!toast" :punctuationWrap="toast"/>
+						<MkNoteSummary hideReferencesUnderCw :isMuted="isSoftMuted" :note="reaction.note" :nowrap="!toast" :punctuationWrap="toast"/>
 					</span>
 				</MkA>
 			</div>
@@ -289,6 +289,7 @@ import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { store } from '@/store.js';
 import { getNoteSummary } from '@/utility/get-note-summary.js';
+import { checkWordMute } from '@/utility/check-word-mute.js';
 import { notePage } from '@@/js/note.js';
 import { isDisguisedExternalPath } from '@@/js/url.js';
 import { autoRenoteStoppedBody } from '@@/js/auto-renote-notification.js';
@@ -336,8 +337,14 @@ const notificationLink = computed(() => {
 	return link && !isDisguisedExternalPath(link, window.location.href) ? link : null;
 });
 
+// ソフトワードミュートに該当する他人のノート (リプライ先・Renote先を含む) は本文を表示しない
+// NOTE: ハードワードミュートに該当する場合はバックエンド側で通知が作成されない
+function isSoftMuted(note: Misskey.entities.Note | Misskey.entities.NoteDraft): boolean {
+	return checkWordMute(note, $i, $i.mutedWords) !== false;
+}
+
 function getNotificationSummary(note?: Misskey.entities.Note | null): string {
-	return getNoteSummary(note, { hideReferencesUnderCw: true });
+	return getNoteSummary(note, { hideReferencesUnderCw: true, isMuted: isSoftMuted });
 }
 
 const renoteSummaryTarget = computed(() => {

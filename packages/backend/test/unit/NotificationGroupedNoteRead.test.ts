@@ -72,7 +72,7 @@ function fixture(initial: MiNotification[]) {
 	const events = { publishMainStream: vi.fn() };
 	const service = new NotificationService(
 		{ perUserNotificationsMaxCount: 100 } as never, redis as never, usersRepository as never,
-		{} as never, {} as never, entity, idService as never, events as never,
+		{} as never, {} as never, entity, {} as never, idService as never, events as never,
 		{ pushNotification: vi.fn() } as never, cache as never, {} as never,
 	);
 	return {

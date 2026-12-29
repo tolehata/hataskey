@@ -23,6 +23,12 @@ vi.mock('@/preferences.js', () => ({
 	},
 }));
 
+// 自分（me）のソフトワードミュート。ほかの試しの投稿は自分の投稿なので、ミュートに当たらない
+vi.mock('@/i.js', async importOriginal => ({
+	...await importOriginal<typeof import('@/i.js')>(),
+	$i: { id: 'me', mutedWords: [['禁句']] },
+}));
+
 beforeEach(() => {
 	prefs.nicknameEnabled = false;
 	prefs.nicknameMap = {};
@@ -143,6 +149,22 @@ describe('notifyText：投稿のある通知の本文は、本物の通知の画
 
 	test.each(cases)('%s', (_label, n, body) => {
 		expect(notifyText(n).body).toBe(body);
+	});
+});
+
+describe('notifyText：ソフトワードミュートに当たる投稿は、本文の代わりに「〇〇が何かを言いました」にする', () => {
+	const muted = i18n.tsx.userSaysSomething({ name: 'あかり' });
+	const theirs = (text: string | null, extra: object = {}) => note(text, { userId: 'u1', ...extra });
+
+	test.each<[string, object, string]>([
+		['本文が当たる', theirs('これは禁句です'), muted],
+		['CW の字が当たる', theirs('本文', { cw: '禁句' }), muted],
+		['返信先だけが当たる', theirs('そうだね', { replyId: 'r1', reply: theirs('これは禁句です') }), `そうだね\n\nRE: ${muted}`],
+		['引用元だけが当たる', theirs('いいね', { renoteId: 'n0', renote: theirs('これは禁句です') }), `いいね\n\nRN: ${muted}`],
+		['自分の投稿は隠さない', note('これは禁句です'), 'これは禁句です'],
+		['当たらない投稿はそのまま', theirs('こんにちは'), 'こんにちは'],
+	])('%s', (_label, n, body) => {
+		expect(notifyText(notif({ type: 'mention', user: akari, userId: 'u1', note: n })).body).toBe(body);
 	});
 });
 

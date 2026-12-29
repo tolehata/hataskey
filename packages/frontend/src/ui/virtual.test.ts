@@ -132,7 +132,7 @@ class FakeStream extends EventEmitter<Misskey.StreamEvents> {
 	}
 }
 
-const ME: FakeMe = { id: 'me', policies: { canUseHatabonfireUpperFloor: false } };
+const ME: FakeMe = { id: 'me', mutedWords: [], policies: { canUseHatabonfireUpperFloor: false } };
 
 // 景色は描き手を立ち上げずに、知らせの入れ物だけを持つ偽物にする
 vi.mock('./virtual/world.js', async () => {

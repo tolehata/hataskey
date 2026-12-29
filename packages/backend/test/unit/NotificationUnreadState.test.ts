@@ -41,6 +41,7 @@ function makeService() {
 	const events = { publishMainStream: vi.fn() };
 	const service = new NotificationService(
 		{ perUserNotificationsMaxCount: 500 } as never, redis as never, {} as never, {} as never, {} as never, entity as never,
+		{} as never,
 		{ gen: () => `n${++sequence}`, parseFull: (id: string) => ({ date: 1000 + Number(id.slice(1)), additional: 0n }) } as never,
 		events as never, { pushNotification: vi.fn() } as never,
 		{ userProfileCache: { fetch: async () => ({ notificationRecieveConfig: {} }) } } as never, {} as never,

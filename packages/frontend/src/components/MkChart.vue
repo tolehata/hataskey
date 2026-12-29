@@ -258,7 +258,7 @@ const render = () => {
 					},
 					external: externalTooltipHandler,
 					callbacks: {
-						label: (item) => `${item.dataset.label}: ${chartData?.bytes ? bytes(item.parsed.y * 1000, 1) : item.parsed.y.toString()}`,
+						label: (item) => `${item.dataset.label}: ${chartData?.bytes ? bytes((item.parsed.y ?? 0) * 1000, 1) : (item.parsed.y ?? 0).toString()}`,
 					},
 				},
 				zoom: props.detailed ? {

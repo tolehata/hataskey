@@ -7,7 +7,7 @@ import { sign } from 'node:crypto';
 import httpSignature from '@peertube/http-signature';
 import { UnrecoverableError, type Job } from 'bullmq';
 import jsonld, { type Options } from 'jsonld';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { HttpRequestService } from '@/core/HttpRequestService.js';
 import { JsonLdService } from '@/core/activitypub/JsonLdService.js';
 import { UtilityService } from '@/core/UtilityService.js';
@@ -19,9 +19,8 @@ import { InboxProcessorService } from '@/queue/processors/InboxProcessorService.
 describe('Inbox LD signature verification', () => {
 	const actor = 'https://actor.example/users/alice';
 	const relay = 'https://relay.example/users/relay';
-	const jsonLdService = new JsonLdService({
-		send: vi.fn().mockRejectedValue(new Error('Unexpected remote context')),
-	} as unknown as HttpRequestService);
+	const send = vi.fn();
+	const jsonLdService = new JsonLdService({ send } as unknown as HttpRequestService);
 	let signedActivity: IActivity;
 	let publicKey: string;
 
@@ -35,6 +34,10 @@ describe('Inbox LD signature verification', () => {
 			actor,
 			object: 'https://actor.example/notes/1',
 		}, keyPair.privateKey, `${actor}#main-key`);
+	});
+
+	beforeEach(() => {
+		send.mockReset().mockRejectedValue(new Error('Unexpected remote context'));
 	});
 
 	function createInbox() {
@@ -74,6 +77,46 @@ describe('Inbox LD signature verification', () => {
 			},
 		} as Job<InboxJobData>;
 	}
+
+	// 旗鯖fork: 署名者自身のサーバーにある context だけを取りに行くので、URL は actor と同じホストにする
+	test.each([2, 3])('fails without retry when the shared deadline expires after the second of %i remote contexts', async count => {
+		const { inbox, performActivity } = createInbox();
+		const job = createJob();
+		job.data.activity['@context'] = [
+			'https://www.w3.org/ns/activitystreams',
+			...['https://actor.example/contexts/first', 'https://actor.example/contexts/second', 'https://actor.example/contexts/third'].slice(0, count),
+		];
+		let now = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		for (const elapsed of [3000, 5000]) {
+			send.mockResolvedValueOnce({
+				ok: true,
+				json: async () => {
+					now = elapsed;
+					return { '@context': {} };
+				},
+			});
+		}
+
+		await expect(inbox.process(job)).rejects.toThrow(UnrecoverableError);
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(send.mock.calls[1][1].timeout).toBe(2000);
+		expect(performActivity).not.toHaveBeenCalled();
+	});
+
+	test('accepts a relayed activity with a remote context resolved within the deadline', async () => {
+		const { inbox, performActivity } = createInbox();
+		const job = createJob();
+		job.data.activity['@context'] = 'https://actor.example/contexts/activitystreams';
+		send.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ '@context': 'https://www.w3.org/ns/activitystreams' }),
+		});
+
+		await expect(inbox.process(job)).resolves.toBe('ok');
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(performActivity).toHaveBeenCalledTimes(1);
+	});
 
 	test.each([
 		['signature options', 1],

@@ -37,6 +37,7 @@ function makeService() {
 		{ findBy: pick([{ id: 's3', isRead: true }]), findOneBy: vi.fn() } as never,
 		{ findBy: pick([{ id: 's2', isRead: false }]), findOneBy: vi.fn() } as never,
 		notificationEntityService as never,
+		{} as never,
 		{} as never, {} as never, {} as never, {} as never, {} as never,
 	);
 }

@@ -89,7 +89,7 @@ describe('preview child HTTP requests share the operation budget', () => {
 	});
 
 	test('refuses unexpected compressed bodies before decompression', async () => {
-		const wire = transport((_path, socket) => respond(socket, 'body', 'Content-Encoding: gzip\r\n'));
+		const wire = transport((_path, socket) => respond(socket, 'body', 'Content-Type: text/html\r\nContent-Encoding: gzip\r\n'));
 		await expect(preview(wire.agent)).rejects.toThrow('resource budget');
 	});
 

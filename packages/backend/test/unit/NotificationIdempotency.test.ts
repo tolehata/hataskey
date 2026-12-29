@@ -52,6 +52,7 @@ function fixture() {
 	const createService = () => {
 		const service = new NotificationService(
 			{ perUserNotificationsMaxCount: 50 } as never, redis as never, {} as never, {} as never, {} as never, entity as never,
+			{} as never,
 			id as never, stream as never, push as never,
 			{ userProfileCache: { fetch: vi.fn().mockResolvedValue(profile) } } as never, {} as never,
 		);

@@ -44,6 +44,7 @@ function makeService(entries: [string, string[]][]) {
 		hatadyNotificationsRepository as never,
 		feedbackNotificationsRepository as never,
 		notificationEntityService as never,
+		{} as never,
 		{ parseFull: vi.fn().mockReturnValue({ date: 1000, additional: 1n }) } as never,
 		globalEventService as never,
 		pushNotificationService as never,

@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 
 const smtp = vi.hoisted(() => ({
 	send: vi.fn(async (_message: Record<string, unknown>) => ({ messageId: 'preview' })),

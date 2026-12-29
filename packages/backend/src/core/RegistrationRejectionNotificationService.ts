@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { MiMeta, RegistrationApplicationsRepository } from '@/models/_.js';
 import type { MiRegistrationApplication, RegistrationRejectionNotificationStatus } from '@/models/RegistrationApplication.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 
 export const rejectionNotificationSchema = { type: 'string', nullable: true, enum: ['pending', 'sending', 'sent', 'failed'] } as const;
 export const rejectionDeliveryResponseSchema = {

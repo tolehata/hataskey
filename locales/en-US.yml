@@ -3862,6 +3862,7 @@ _imageEffector:
     hue: "Hue"
     brightness: "Brightness"
     saturation: "Saturation"
+    whiteBalance: "White balance"
     max: "Maximum"
     min: "Minimum"
     direction: "Direction"

@@ -7,7 +7,7 @@
 		"type": "git",
 		"url": "https://home.tolehata.net/changelog"
 	},
-	"packageManager": "pnpm@12.29.0",
+	"packageManager": "pnpm@12.30.0",
 	"workspaces": [
 		"packages/frontend-shared",
 		"packages/frontend",
@@ -60,22 +60,22 @@
 		"fast-glob": "3.3.3",
 		"glob": "13.0.6",
 		"ignore-walk": "9.0.1",
-		"js-yaml": "5.5.0",
+		"js-yaml": "5.6.0",
 		"postcss": "8.5.23",
-		"tar": "8.0.5",
+		"tar": "8.1.9",
 		"terser": "5.44.0",
 		"typescript": "6.0.2"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.3.1",
 		"@misskey-dev/eslint-plugin": "2.1.0",
-		"@types/node": "26.6.11",
-		"@typescript-eslint/eslint-plugin": "8.74.0",
-		"@typescript-eslint/parser": "8.74.0",
+		"@types/node": "26.6.12",
+		"@typescript-eslint/eslint-plugin": "8.76.0",
+		"@typescript-eslint/parser": "8.76.0",
 		"cross-env": "10.1.0",
 		"cypress": "15.4.0",
 		"eslint": "9.39.5",
-		"globals": "17.14.0",
+		"globals": "17.15.0",
 		"ncp": "2.0.0",
 		"start-server-and-test": "3.0.13"
 	}

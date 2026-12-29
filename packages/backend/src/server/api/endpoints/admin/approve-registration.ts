@@ -10,7 +10,7 @@ import { DI } from '@/di-symbols.js';
 import type { MiMeta } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import { SignupService } from '@/core/SignupService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { assertRegistrationApplicationsEnabled, registrationApplicationApprovalErrors, registrationApplicationsDisabledError } from '@/core/registration-application-policy.js';
 
 export const meta = {

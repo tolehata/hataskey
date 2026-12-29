@@ -279,30 +279,36 @@ export class AntennaService implements OnApplicationShutdown {
 
 		// Get MiAntenna[] from cache and filter to select antennas with the src user is in the users list
 		const srcUserAcct = this.utilityService.getFullApAccount(src.username, src.host).toLowerCase();
-		const antennasToMigrate = (await this.getAntennas()).filter(antenna => {
-			return antenna.users.some(user => {
+		const antennasToMigrate: { id: MiAntenna['id']; srcEntry: string }[] = [];
+		for (const antenna of await this.getAntennas()) {
+			const srcEntry = antenna.users.find(user => {
 				const { username, host } = Acct.parse(user);
 				return this.utilityService.getFullApAccount(username, host).toLowerCase() === srcUserAcct;
 			});
-		});
+			if (srcEntry != null) antennasToMigrate.push({ id: antenna.id, srcEntry });
+		}
 
 		if (antennasToMigrate.length === 0) return;
 
 		const antennaIds = antennasToMigrate.map(x => x.id);
 
-		// Update the antennas by appending dst users acct to the users list
 		const dstUserAcct = '@' + Acct.toString({ username: dst.username, host: dst.host });
 
-		await this.antennasRepository.createQueryBuilder('antenna')
-			.update()
-			.set({
-				users: () => 'array_append(antenna.users, :dstUserAcct)',
-			})
-			.where('antenna.id IN (:...antennaIds)', { antennaIds })
-			// 旗鯖fork: 保存できる件数を超えて足さない
-			.andWhere('cardinality(antenna.users) < :maxUsers', { maxUsers: ANTENNA_MAX_USERS })
-			.setParameters({ dstUserAcct })
-			.execute();
+		// 旗鯖fork: 上流 2026.12.1 に合わせ、移行先が既に入っていれば足さず、保存できる件数に達していれば移行元と置き換える
+		for (const { id, srcEntry } of antennasToMigrate) {
+			await this.antennasRepository.createQueryBuilder('antenna')
+				.update()
+				.set({
+					users: () => `CASE
+						WHEN :dstUserAcct = ANY(antenna.users) THEN antenna.users
+						WHEN cardinality(antenna.users) < :usersMax THEN array_append(antenna.users, :dstUserAcct)
+						ELSE array_replace(antenna.users, :srcEntry, :dstUserAcct)
+					END`,
+				})
+				.where('antenna.id = :id', { id })
+				.setParameters({ dstUserAcct, srcEntry, usersMax: ANTENNA_MAX_USERS })
+				.execute();
+		}
 
 		// announce update to event
 		for (const newAntenna of await this.antennasRepository.findBy({ id: In(antennaIds) })) {

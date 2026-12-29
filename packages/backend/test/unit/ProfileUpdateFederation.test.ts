@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { Readable } from 'node:stream';
 import { describe, expect, test, vi } from 'vitest';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
 import Update, { FEDERATED_PROFILE_UPDATE_RATE_LIMIT, meta } from '@/server/api/endpoints/i/update.js';
@@ -41,7 +42,7 @@ function fixture(options: Options = {}) {
 	const federation = { publishToFollowers: vi.fn(() => { sentAfterAccept.push(acceptSettled); }) };
 	const hashtags = { updateUsertags: vi.fn() };
 	const resolveUser = vi.fn(async () => ({ id: 'remote' }));
-	const getHtml = vi.fn(async () => '<html></html>');
+	const getPage = vi.fn(async () => ({ body: Readable.from(['<html></html>']) }));
 	const limit = vi.fn(async () => options.limited ? { code: 'x', info: { remaining: 0, resetMs: 1000, fullResetMs: 1000 } } : null);
 	const cacheSet = vi.fn();
 	const decorations = [{ id: 'deco1' }, { id: 'deco2' }];
@@ -59,7 +60,7 @@ function fixture(options: Options = {}) {
 		{ pack: async () => { if (options.packRejects) throw new Error('pack failed'); return {}; }, getUserUri: () => 'https://remote.test/users/a' } as never, {} as never, global as never,
 		{ acceptAllFollowRequests: acceptAll } as never, federation as never,
 		{ resolveUser } as never, { logger: { warn: vi.fn(), error: vi.fn() } } as never, hashtags as never, roles as never,
-		{ userProfileCache: { set: cacheSet } } as never, { getHtml } as never, avatarDecorationService as never,
+		{ userProfileCache: { set: cacheSet } } as never, { send: getPage } as never, avatarDecorationService as never,
 		{ isKeyWordIncluded: () => false } as never, { create: vi.fn() } as never,
 		{ limit } as never,
 	);
@@ -71,7 +72,7 @@ function fixture(options: Options = {}) {
 			return result;
 		},
 		published: () => federation.publishToFollowers.mock.calls.length,
-		verified: () => getHtml.mock.calls.length,
+		verified: () => getPage.mock.calls.length,
 	};
 }
 

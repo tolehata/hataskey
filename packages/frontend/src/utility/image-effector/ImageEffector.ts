@@ -107,6 +107,7 @@ export type ImageEffectorFx<ID extends string = string, PS extends ImageEffector
 		u: Record<US[number], WebGLUniformLocation>;
 		width: number;
 		height: number;
+		bindDataTexture: (location: WebGLUniformLocation, data: Float32Array<ArrayBuffer>) => void;
 		textures: Record<string, {
 			texture: WebGLTexture;
 			width: number;
@@ -133,6 +134,7 @@ export class ImageEffector<IEX extends ReadonlyArray<ImageEffectorFx<any, any, a
 	private originalImage: ImageData | ImageBitmap | HTMLImageElement | HTMLCanvasElement;
 	private layers: ImageEffectorLayer[] = [];
 	private originalImageTexture: WebGLTexture;
+	private dataTexture: WebGLTexture | null = null;
 	private shaderCache: Map<string, WebGLProgram> = new Map();
 	private perLayerResultTextures: Map<string, WebGLTexture> = new Map();
 	private perLayerResultFrameBuffers: Map<string, WebGLFramebuffer> = new Map();
@@ -208,6 +210,17 @@ export class ImageEffector<IEX extends ReadonlyArray<ImageEffectorFx<any, any, a
 		gl.enableVertexAttribArray(positionLocation);
 	}
 
+	private bindDataTexture(location: WebGLUniformLocation, data: Float32Array<ArrayBuffer>) {
+		const gl = this.gl;
+		gl.activeTexture(gl.TEXTURE1);
+		this.dataTexture ??= createTexture(gl);
+		gl.bindTexture(gl.TEXTURE_2D, this.dataTexture);
+		// Each RGBA32F texel holds four values. NEAREST sampling needs no float filtering extension.
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, data.length / 4, 1, 0, gl.RGBA, gl.FLOAT, data);
+		gl.uniform1i(location, 1);
+		gl.activeTexture(gl.TEXTURE0);
+	}
+
 	private renderLayer(layer: ImageEffectorLayer, preTexture: WebGLTexture, invert = false) {
 		const gl = this.gl;
 
@@ -253,6 +266,7 @@ export class ImageEffector<IEX extends ReadonlyArray<ImageEffectorFx<any, any, a
 			u: Object.fromEntries(fx.uniforms.map(u => [u, gl.getUniformLocation(shaderProgram, 'u_' + u)!])),
 			width: this.renderWidth,
 			height: this.renderHeight,
+			bindDataTexture: (location, data) => this.bindDataTexture(location, data),
 			textures: Object.fromEntries(
 				Object.entries(fx.params as ImageEffectorFxParamDefs).map(([k, v]) => {
 					if (v.type !== 'texture') return [k, null];
@@ -401,6 +415,7 @@ export class ImageEffector<IEX extends ReadonlyArray<ImageEffectorFx<any, any, a
 		}
 		this.paramTextures.clear();
 
+		this.gl.deleteTexture(this.dataTexture);
 		this.gl.deleteTexture(this.originalImageTexture);
 
 		if (disposeCanvas) {

@@ -118,11 +118,11 @@ describe('OAuth の認可の上限', () => {
 });
 
 describe('OAuth と、削除の途中・凍結中のアカウント', () => {
-	test.each(['isDeleted', 'isSuspended'] as const)('%s なら許可できない', async state => {
+	test.each([['isDeleted', 400], ['isSuspended', 403]] as const)('%s なら許可できない', async (state, status) => {
 		await authorize();
 		user[state] = true;
 		const res = await decide();
-		expect(res.statusCode).toBe(400);
+		expect(res.statusCode).toBe(status);
 		expect(res.headers.location).toBeUndefined();
 	});
 

@@ -4,7 +4,6 @@
  */
 
 import { Module } from '@nestjs/common';
-import { EndpointsModule } from '@/server/api/EndpointsModule.js';
 import { CoreModule } from '@/core/CoreModule.js';
 import { ApiCallService } from './api/ApiCallService.js';
 import { FileServerService } from './FileServerService.js';
@@ -19,6 +18,7 @@ import { ApiLoggerService } from './api/ApiLoggerService.js';
 import { ApiServerService } from './api/ApiServerService.js';
 import { AuthenticateService } from './api/AuthenticateService.js';
 import { RateLimiterService } from './api/RateLimiterService.js';
+import { ServerStatsService } from '@/daemons/ServerStatsService.js';
 import { SigninApiService } from './api/SigninApiService.js';
 import { SigninService } from './api/SigninService.js';
 import { SignupApiService } from './api/SignupApiService.js';
@@ -60,7 +60,6 @@ import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timel
 
 @Module({
 	imports: [
-		EndpointsModule,
 		CoreModule,
 	],
 	providers: [
@@ -82,6 +81,7 @@ import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timel
 		ApiServerService,
 		AuthenticateService,
 		RateLimiterService,
+		ServerStatsService, // 旗鯖fork: エンドポイント（admin/update-meta）が使う。endpoint はこの module の中で作られる
 		SigninApiService,
 		SigninWithPasskeyApiService,
 		// 旗鯖fork: コンカレントでのログイン

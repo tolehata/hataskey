@@ -223,7 +223,7 @@ describe('standard flower notifications', () => {
 			['2000-0', ['data', JSON.stringify(flowerNotice)]], ['1000-0', ['data', JSON.stringify(appNotice)]],
 		]) };
 		const entity = { filterVisibleIds: vi.fn(async (notifications: { id: string }[]) => new Set(notifications.map(x => x.id))) };
-		const service = new NotificationService({} as never, redis as never, {} as never, {} as never, {} as never, entity as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+		const service = new NotificationService({} as never, redis as never, {} as never, {} as never, {} as never, entity as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
 		expect(await service.getNotifications('alice', { includeTypes: ['hataskFlowerReady'], excludeBots: true })).toEqual([flowerNotice]);
 		expect(await service.getNotifications('alice', { excludeTypes: ['hataskFlowerReady'] })).toEqual([appNotice]);
 		expect(redis.xrevrange).toHaveBeenCalledWith('notificationTimeline:alice', '+', '-', 'COUNT', 20);
@@ -237,6 +237,7 @@ describe('standard flower notifications', () => {
 		const stream = { publishMainStream: vi.fn() };
 		const service = new NotificationService(
 			{ perUserNotificationsMaxCount: 50 } as never, redis as never, {} as never, {} as never, {} as never, entity,
+			{} as never,
 			{ gen: () => 'notice', parseFull: () => ({ date: 1000, additional: 0n }) } as never,
 			stream as never, { pushNotification: vi.fn() } as never,
 			cache as never, {} as never,

@@ -14928,6 +14928,10 @@ export interface Locale extends ILocale {
              */
             "saturation": string;
             /**
+             * ホワイトバランス
+             */
+            "whiteBalance": string;
+            /**
              * 最大値
              */
             "max": string;

@@ -887,8 +887,8 @@ describe('ユーザー', () => {
 		{ label: '削除済(byAdmin)ユーザーが含まれる', user: () => userDeletedByAdmin },
 	] as const)('をハッシュタグ指定で取得することができ、結果に$label', async ({ user, excluded }) => {
 		const hashtag = `user_test${user().username}`;
-		if (user() !== userSuspended && user() !== userDeletedBySelf && user() !== userDeletedByAdmin) {
-			// サスペンドユーザーと削除の途中のユーザーはupdateできない。
+		if (![userSuspended, userDeletedBySelf, userDeletedByAdmin].includes(user())) {
+			// サスペンドユーザーと削除済ユーザーはupdateできないので、beforeAllで事前に設定している。
 			await successfulApiCall({ endpoint: 'i/update', parameters: { description: `#${hashtag}` }, user: user() });
 		}
 		const parameters = { tag: hashtag, limit: 100, sort: '-follower' } as const;

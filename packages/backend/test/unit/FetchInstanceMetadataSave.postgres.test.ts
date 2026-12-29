@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { Readable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import * as Redis from 'ioredis';
 import type { DataSource } from 'typeorm';
@@ -110,8 +111,11 @@ async function setup(remote: Remote, stored: Partial<MiInstance> = before) {
 			if (url.endsWith('/.well-known/nodeinfo')) return { links: [{ rel: 'http://nodeinfo.diaspora.software/ns/schema/2.1', href: `https://${HOST}/nodeinfo/2.1` }] };
 			return reply(url.endsWith('/nodeinfo/2.1') ? remote.nodeinfo : remote.manifest);
 		},
-		getHtml: async (url: string, ...rest: unknown[]) => { requests.push(`GET ${url} ${JSON.stringify(rest)}`); return reply(remote.html); },
-		send: async (url: string, ...rest: unknown[]) => { requests.push(`SEND ${url} ${JSON.stringify(rest)}`); return { ok: remote.faviconIco ?? false }; },
+		send: async (url: string, args: { method: string }, ...rest: unknown[]) => {
+			requests.push(`${args.method} ${url} ${JSON.stringify([args, ...rest])}`);
+			if (args.method === 'GET') return { ok: true, body: Readable.from([reply(remote.html)]) };
+			return { ok: remote.faviconIco ?? false };
+		},
 	};
 	const instances = new FederatedInstanceService(redis, db.getRepository(MiInstance).extend(miRepository as never) as never, new UtilityService({} as never, {} as never), {} as never);
 	federated.push(instances);

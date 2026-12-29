@@ -67,7 +67,7 @@ function fixture(initial: MiNotification[] = []) {
 	const push = { pushNotification: vi.fn() };
 	const service = new NotificationService(
 		{ perUserNotificationsMaxCount: 50 } as never, redis as never,
-		{} as never, {} as never, {} as never, entity, id as never, stream as never, push as never, cache as never, {} as never,
+		{} as never, {} as never, {} as never, entity, {} as never, id as never, stream as never, push as never, cache as never, {} as never,
 	);
 	vi.spyOn(service, 'getUnreadNotificationsCount').mockResolvedValue(1);
 	return { service, entity, id, profile, redis, entries, stream, push, read: () => { latestRead = '1001-0'; } };

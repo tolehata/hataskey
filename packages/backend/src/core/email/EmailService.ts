@@ -14,8 +14,8 @@ import type { MiMeta, UserProfilesRepository } from '@/models/_.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { bindThis } from '@/decorators.js';
 import { HttpRequestService } from '@/core/HttpRequestService.js';
-import { createHataskeyEmail, type HataskeyEmailInput } from '@/core/email/hataskey-email-content.js';
-import { renderHataskeyEmail, type EmailBrand } from '@/core/email/render-hataskey-email.js';
+import { createHataskeyEmail, type HataskeyEmailInput } from './hataskey-email-content.js';
+import { renderHataskeyEmail, type EmailBrand } from './render-hataskey-email.js';
 
 @Injectable()
 export class EmailService {

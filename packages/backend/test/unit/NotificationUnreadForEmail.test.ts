@@ -36,6 +36,7 @@ function makeService(rows: Row[], options: { cursor?: string | null; hidden?: st
 		{} as never,
 		{} as never,
 		{} as never,
+		{} as never,
 	);
 	return { service, notificationEntityService };
 }

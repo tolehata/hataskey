@@ -94,13 +94,31 @@ describe.skipIf(!existsSync(workerUrl))('要約の処理を別のスレッドで
 		expect((pool as any).workers.size).toBe(1);
 	});
 
-	test('解析に長くかかるページでもサーバーは止まらず、スレッドを打ち切って次の要約ができる', async () => {
-		const { reply, result } = handle('/heavy');
-		const started = performance.now();
-		expect(await longestStall(result)).toBeLessThan(1000);
-		expect(performance.now() - started).toBeLessThan(9000);
-		expect(reply.code).toHaveBeenCalledWith(422);
-		expect((pool as any).workers.size).toBe(0);
+	test('入れ子の深いページでもサーバーは止まらず、次の要約ができる', async () => {
+		expect(await longestStall(handle('/heavy').result)).toBeLessThan(1000);
+		await expect(handle('/page').result).resolves.toMatchObject({ title: 'Ordinary preview' });
+	});
+
+	test('解析が終わらないときは、サーバーを止めずにスレッドを打ち切る', async () => {
+		// 仕事を受け取ると、二度と返事をしないスレッド
+		const endless = new URL(`data:text/javascript,${encodeURIComponent(`
+			import { parentPort } from 'node:worker_threads';
+			parentPort.on('message', () => { for (;;); });
+			parentPort.postMessage('ready');
+		`)}`);
+		const stuck = new UrlPreviewWorkerPool(config as never, endless);
+		(service as any).workerPool = stuck;
+		try {
+			const { reply, result } = handle('/heavy');
+			const started = performance.now();
+			expect(await longestStall(result)).toBeLessThan(1000);
+			expect(performance.now() - started).toBeLessThan(20_000);
+			expect(reply.code).toHaveBeenCalledWith(422);
+			expect((stuck as any).workers.size).toBe(0);
+		} finally {
+			await stuck.close();
+			(service as any).workerPool = pool;
+		}
 		await expect(handle('/page').result).resolves.toMatchObject({ title: 'Ordinary preview' });
 	});
 

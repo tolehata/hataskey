@@ -1,6 +1,7 @@
 ---
 pixelatedZoom: "픽셀 아트 확대 모드"
 cannotPreview: "미리 볼 수 없음"
+driveFileSelectionLimitReached: "한 번에 선택 가능한 파일은 {max}개까지입니다"
 _lang_: "한국어"
 compareContent: "내용 비교하기"
 editHistory: "편집 기록"

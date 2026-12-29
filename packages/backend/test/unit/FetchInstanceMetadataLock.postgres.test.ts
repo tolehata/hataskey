@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { Readable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import * as Redis from 'ioredis';
 import type { DataSource } from 'typeorm';
@@ -76,8 +77,7 @@ async function setup(host: string, stored: Date | null) {
 			if (url.endsWith('/nodeinfo/2.1')) return { software: { name: 'Misskey', version: '1' }, openRegistrations: true, metadata: { nodeName: 'remote' } };
 			return { name: 'manifest' };
 		},
-		getHtml: async (url: string) => { requests.push(`GET ${url}`); return '<html></html>'; },
-		send: async (url: string, args: { method: string }) => { requests.push(`${args.method} ${url}`); return { ok: true }; },
+		send: async (url: string, args: { method: string }) => { requests.push(`${args.method} ${url}`); return { ok: true, body: Readable.from(['<html></html>']) }; },
 	};
 	const instances = new FederatedInstanceService(
 		redis, db.getRepository(MiInstance).extend(miRepository as never) as never,

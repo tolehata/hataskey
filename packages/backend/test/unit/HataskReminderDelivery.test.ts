@@ -209,7 +209,7 @@ describe.skipIf(!enabled)('本物の PostgreSQL と Redis', () => {
 		await redis.flushdb();
 		notification = new NotificationService(
 			{ perUserNotificationsMaxCount: 500 } as never, redis, {} as never, {} as never, {} as never,
-			{ pack: async (value: unknown) => value } as never, idService, events as never, { pushNotification: vi.fn() } as never,
+			{ pack: async (value: unknown) => value } as never, {} as never, idService, events as never, { pushNotification: vi.fn() } as never,
 			{ userProfileCache: { fetch: async (id: string) => ({ notificationRecieveConfig: muted.has(id) ? { app: { type: 'never' } } : {} }) } } as never, {} as never,
 		);
 		// 移行前からいる人

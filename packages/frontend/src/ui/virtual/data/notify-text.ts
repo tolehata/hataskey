@@ -18,7 +18,9 @@ import { concrntMovedNotificationCopy } from '@@/js/concrnt-signin-notification.
 import { getCustomEmojiImagePath, isCustomEmojiImagePath, normalizeCustomEmojiName } from '@@/js/emoji-name.js';
 import type * as Misskey from 'misskey-js';
 import { acct, userName } from '@/filters/user.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { checkWordMute } from '@/utility/check-word-mute.js';
 import { notificationCopyI18n } from '@/utility/notification-copy-i18n.js';
 import { getNoteSummary } from '@/utility/get-note-summary.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
@@ -62,8 +64,11 @@ export function reactionBadge(reaction: string, reactionEmojis?: Record<string, 
 	return { kind: 'image', urls: [...new Set(shown)], alt: reactionText(reaction) };
 }
 
-/** 投稿の要約（本物の通知の画面と同じ。CW 付きなら CW の字だけで、返信先・引用元も出さない） */
-const summaryOf = (note: Misskey.entities.Note | null | undefined) => getNoteSummary(note, { hideReferencesUnderCw: true });
+/** 投稿の要約（本物の通知の画面と同じ。CW 付きなら CW の字だけで、返信先・引用元も出さない。ソフトワードミュートに当たる投稿は本文を出さない） */
+const summaryOf = (note: Misskey.entities.Note | null | undefined) => getNoteSummary(note, {
+	hideReferencesUnderCw: true,
+	isMuted: n => $i != null && checkWordMute(n, $i, $i.mutedWords) !== false,
+});
 
 /** リノートの通知で要約する投稿（MkNotification の renoteSummaryTarget：隠れた・消えた・CW 付きならリノートそのもの、ほかはリノートした投稿） */
 const renoteSummaryTarget = (note: Misskey.entities.Note) => (note.isHidden || note.deletedAt || note.cw != null ? note : note.renote);

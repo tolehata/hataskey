@@ -26,6 +26,10 @@ type SummaryOptions = {
 	showRenote?: boolean;
 	/** Keep referenced text and images behind a CW in notification and status bar previews. */
 	hideReferencesUnderCw?: boolean;
+	/**
+	 * ミュートしているかどうかを判定する関数。ミュートしている投稿 (リプライ先・Renote先を含む) は本文の代わりに「〇〇が何かを言いました」と表示する
+	 */
+	isMuted?: (note: SummaryNote) => boolean;
 };
 
 type SummaryPart = { note: SummaryNote; text: string };
@@ -34,6 +38,7 @@ export function getNoteSummaryParts(note?: SummaryNote | null, opts?: SummaryOpt
 	if (note == null) return [];
 	if ('deletedAt' in note && note.deletedAt) return [{ note, text: `(${i18n.ts.deletedNote})` }];
 	if ('isHidden' in note && note.isHidden) return [{ note, text: `(${i18n.ts.invisibleNote})` }];
+	if (opts?.isMuted?.(note)) return [{ note, text: i18n.tsx.userSaysSomething({ name: note.user.name ?? note.user.username }) }];
 
 	const { showFiles, showPoll, showReply, showRenote } = { showFiles: true, showPoll: true, showReply: true, showRenote: true, ...opts };
 
@@ -54,7 +59,7 @@ export function getNoteSummaryParts(note?: SummaryNote | null, opts?: SummaryOpt
 
 	function appendReference(prefix: string, target: entities.Note | null | undefined) {
 		parts[parts.length - 1].text += prefix;
-		if (target) parts.push(...getNoteSummaryParts(target, { hideReferencesUnderCw: opts?.hideReferencesUnderCw }));
+		if (target) parts.push(...getNoteSummaryParts(target, { hideReferencesUnderCw: opts?.hideReferencesUnderCw, isMuted: opts?.isMuted }));
 		else parts[parts.length - 1].text += '...';
 	}
 

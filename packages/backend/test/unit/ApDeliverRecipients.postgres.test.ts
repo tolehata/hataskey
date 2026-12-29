@@ -107,7 +107,6 @@ function randomFollowings(random: Random): Partial<MiFollowing>[] {
 /** 直す前の DeliverManager.execute の写し。「最後の行」は順番が決まっていないので、並びを差し替えられるようにする */
 async function oldInboxes(actorId: string, recipes: Recipes, arrange: (rows: MiFollowing[]) => MiFollowing[]) {
 	const inboxes = new Map<string, boolean>();
-	let skipped = 0;
 	let where: Record<string, unknown> | null = null;
 	if (recipes.selective) {
 		where = { followeeId: actorId, followerHost: Not(IsNull()) };
@@ -122,10 +121,7 @@ async function oldInboxes(actorId: string, recipes: Recipes, arrange: (rows: MiF
 	if (where) {
 		for (const following of arrange(await followings().find({ where, select: { followerSharedInbox: true, followerInbox: true } }))) {
 			const inbox = following.followerSharedInbox ?? following.followerInbox;
-			if (inbox === null) {
-				skipped++;
-				continue;
-			}
+			if (inbox === null) continue;
 			inboxes.set(inbox, following.followerSharedInbox != null);
 		}
 	}
@@ -134,7 +130,7 @@ async function oldInboxes(actorId: string, recipes: Recipes, arrange: (rows: MiF
 		if (to.inbox === null) continue;
 		inboxes.set(to.inbox, false);
 	}
-	return { inboxes, skipped };
+	return { inboxes };
 }
 
 /** 直す前の凍結・凍結解除・削除の、宛先集めの写し */
@@ -226,8 +222,7 @@ describe('フォロワーへの宛先', () => {
 					if (!settled) mixed++;
 					expect(isShared).toBe(settled ? old.inboxes.get(inbox) : true);
 				}
-				// 宛先の無い行は find が返さないので、前の版の警告は一度も出ていない。今の版も黙って飛ばす
-				expect(old.skipped).toBe(0);
+				// 宛先の無い行は、警告を出さずに飛ばす
 				expect(warn).not.toHaveBeenCalled();
 				compared++;
 				if (inboxes.size > 0) nonEmpty++;

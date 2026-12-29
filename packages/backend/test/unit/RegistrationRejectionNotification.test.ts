@@ -4,7 +4,7 @@ import { RegistrationRejectionNotificationService, rejectionNotificationRetryAva
 import { createHataskeyEmail } from '@/core/email/hataskey-email-content.js';
 import ResendEndpoint from '@/server/api/endpoints/admin/resend-registration-rejection.js';
 
-vi.mock('@/core/EmailService.js', () => ({ EmailService: class {} }));
+vi.mock('@/core/email/EmailService.js', () => ({ EmailService: class {} }));
 vi.mock('@/core/RegistrationApplicationReviewService.js', () => ({ RegistrationApplicationReviewService: class {} }));
 
 function fixture() {

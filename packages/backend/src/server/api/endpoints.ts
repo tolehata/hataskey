@@ -6,8 +6,6 @@
 import { permissions } from 'misskey-js';
 import type { KeyOf, Schema } from '@/misc/json-schema.js';
 
-import * as endpointsObject from './endpoint-list.js';
-
 interface IEndpointMetaBase {
 	readonly stability?: 'deprecated' | 'experimental' | 'stable';
 
@@ -141,17 +139,7 @@ export interface IEndpoint {
 	params: Schema;
 }
 
-const endpoints: IEndpoint[] = Object.entries(endpointsObject).map(([name, ep]) => {
-	return {
-		name: name,
-		get meta() {
-			return ep.meta ?? {};
-		},
-		get params() {
-			return ep.paramDef;
-		},
-	};
-});
-
-// eslint-disable-next-line import/no-default-export
-export default endpoints;
+// 旗鯖fork: endpoint-registry → endpoint-list → endpoints/endpoints → このファイル、と読み込みが一周する。
+// 上流は Rolldown のビルドで一覧を静的に作るので起きないが、こちらは swc でそのまま動かすため、
+// ここで値を取り出すと初期化の前に触れて起動できない。参照のまま渡す
+export { endpointRegistry as default } from './endpoint-registry.js';

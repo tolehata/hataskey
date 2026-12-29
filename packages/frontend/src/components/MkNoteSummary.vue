@@ -17,7 +17,8 @@ const props = withDefaults(defineProps<{
 	nyaize?: 'respect' | boolean;
 	punctuationWrap?: boolean;
 	hideReferencesUnderCw?: boolean;
+	isMuted?: (note: entities.Note | entities.NoteDraft) => boolean;
 }>(), { nowrap: true });
-const parts = computed(() => getNoteSummaryParts(props.note, { hideReferencesUnderCw: props.hideReferencesUnderCw }));
+const parts = computed(() => getNoteSummaryParts(props.note, { hideReferencesUnderCw: props.hideReferencesUnderCw, isMuted: props.isMuted }));
 </script>
 
