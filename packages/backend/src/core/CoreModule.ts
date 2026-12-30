@@ -122,6 +122,9 @@ import { HataConcrntCopyService } from './HataConcrntCopyService.js'; // 旗鯖f
 import { HataConcrntSigninService } from './HataConcrntSigninService.js'; // 旗鯖fork: コンカレントでの本人確認と連携
 import { HataConcrntSigninNotificationService } from './HataConcrntSigninNotificationService.js'; // 旗鯖fork: コンカレントでの本人確認と連携
 import { HataUiVPresenceService } from './HataUiVPresenceService.js';
+import { HataTowerRecordService } from './HataTowerRecordService.js'; // 旗鯖fork: つみつみハタキュ
+import { HataTowerRoomService } from './HataTowerRoomService.js';
+import { HATA_TOWER_ROOM_STORE, RedisRoomStore } from './hata-tower/room-store.js';
 import { HATA_UI_V_PRESENCE_STORE, RedisPresenceStore } from './hata-ui-v/presence-store.js';
 import { PageService } from './PageService.js';
 import { ActivityPubAccessControlService } from './ActivityPubAccessControlService.js';
@@ -305,6 +308,10 @@ const $HataConcrntSigninNotificationService: Provider = { provide: 'HataConcrntS
 // 旗鯖fork: Hataskey UI V の同じ火を囲む人の居場所。保存は Redis
 const $HataUiVPresenceService: Provider = { provide: 'HataUiVPresenceService', useExisting: HataUiVPresenceService };
 const $HataUiVPresenceStore: Provider = { provide: HATA_UI_V_PRESENCE_STORE, useFactory: (redis: Redis.Redis) => new RedisPresenceStore(redis), inject: [DI.redis] };
+// 旗鯖fork: つみつみハタキュ。部屋の保存は Redis
+const $HataTowerRecordService: Provider = { provide: 'HataTowerRecordService', useExisting: HataTowerRecordService };
+const $HataTowerRoomService: Provider = { provide: 'HataTowerRoomService', useExisting: HataTowerRoomService };
+const $HataTowerRoomStore: Provider = { provide: HATA_TOWER_ROOM_STORE, useFactory: (redis: Redis.Redis) => new RedisRoomStore(redis), inject: [DI.redis] };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
 const $ActivityPubAccessControlService: Provider = { provide: 'ActivityPubAccessControlService', useExisting: ActivityPubAccessControlService };
 
@@ -501,6 +508,8 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		HataConcrntSigninService,
 		HataConcrntSigninNotificationService,
 		HataUiVPresenceService,
+		HataTowerRecordService,
+		HataTowerRoomService,
 		PageService,
 		NoteHistorySerivce,
 		ActivityPubAccessControlService,
@@ -677,7 +686,10 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$HataConcrntSigninService,
 		$HataConcrntSigninNotificationService,
 		$HataUiVPresenceService,
+		$HataTowerRecordService,
+		$HataTowerRoomService,
 		$HataUiVPresenceStore,
+		$HataTowerRoomStore,
 		$PageService,
 		$ActivityPubAccessControlService,
 
@@ -871,6 +883,8 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		HataConcrntSigninService,
 		HataConcrntSigninNotificationService,
 		HataUiVPresenceService,
+		HataTowerRecordService,
+		HataTowerRoomService,
 		PageService,
 		NoteHistorySerivce,
 		ActivityPubAccessControlService,
@@ -1038,6 +1052,8 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$HataConcrntSigninService,
 		$HataConcrntSigninNotificationService,
 		$HataUiVPresenceService,
+		$HataTowerRecordService,
+		$HataTowerRoomService,
 		$PageService,
 		$ActivityPubAccessControlService,
 

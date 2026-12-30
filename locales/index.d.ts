@@ -19042,6 +19042,345 @@ export interface Locale extends ILocale {
                  */
                 "galleryWait": string;
             };
+            "_tower": {
+                /**
+                 * つみつみハタキュ
+                 */
+                "title": string;
+                /**
+                 * 上から落ちてくるハタキュを、
+                 * 倒れないように高く積み上げましょう。
+                 */
+                "lead": string;
+                /**
+                 * 一人で遊ぶ
+                 */
+                "solo": string;
+                /**
+                 * みんなで遊ぶ
+                 */
+                "multi": string;
+                /**
+                 * 最高記録
+                 */
+                "best": string;
+                /**
+                 * 最高 {height}
+                 */
+                "bestIs": ParameterizedString<"height">;
+                /**
+                 * まだありません
+                 */
+                "noBest": string;
+                /**
+                 * {n} cm
+                 */
+                "cm": ParameterizedString<"n">;
+                /**
+                 * {n} 匹
+                 */
+                "pieces": ParameterizedString<"n">;
+                /**
+                 * サウンド
+                 */
+                "sound": string;
+                /**
+                 * ランキング
+                 */
+                "ranking": string;
+                /**
+                 * {n} 位
+                 */
+                "rank": ParameterizedString<"n">;
+                /**
+                 * 自分の順位
+                 */
+                "yourRank": string;
+                /**
+                 * まだ記録がありません
+                 */
+                "noRanking": string;
+                /**
+                 * ランキングを読み込めませんでした
+                 */
+                "rankingFailed": string;
+                /**
+                 * ログインすると、記録がランキングに登録されます。
+                 */
+                "guestNote": string;
+                /**
+                 * ハタキュの塔
+                 */
+                "board": string;
+                /**
+                 * 次
+                 */
+                "next": string;
+                /**
+                 * 左に回転
+                 */
+                "rotateLeft": string;
+                /**
+                 * 右に回転
+                 */
+                "rotateRight": string;
+                /**
+                 * 落とす
+                 */
+                "drop": string;
+                /**
+                 * ゲームをやめる
+                 */
+                "quit": string;
+                /**
+                 * ゲームをやめますか？
+                 */
+                "quitConfirm": string;
+                /**
+                 * 途中でやめると、今回の記録は残りません。
+                 */
+                "quitConfirmText": string;
+                /**
+                 * ランキング {n} 位
+                 */
+                "rankIs": ParameterizedString<"n">;
+                /**
+                 * あと {n} 匹落とすと終了
+                 */
+                "livesLeft": ParameterizedString<"n">;
+                /**
+                 * {n} 匹落ちました
+                 */
+                "lost": ParameterizedString<"n">;
+                /**
+                 * 最高記録を更新
+                 */
+                "newBest": string;
+                /**
+                 * 今回の記録
+                 */
+                "result": string;
+                /**
+                 * {n} 匹を積み、最高記録は {height} です
+                 */
+                "used": ParameterizedString<"n" | "height">;
+                /**
+                 * {n} 匹を積みました
+                 */
+                "usedNewBest": ParameterizedString<"n">;
+                /**
+                 * 記録を送信しています
+                 */
+                "sending": string;
+                /**
+                 * 記録を送信できませんでした
+                 */
+                "sendFailed": string;
+                /**
+                 * 再送信
+                 */
+                "resend": string;
+                /**
+                 * もう一度遊ぶ
+                 */
+                "again": string;
+                /**
+                 * ノートに投稿
+                 */
+                "share": string;
+                /**
+                 * つみつみハタキュで {height} まで積み上げました
+                 */
+                "shareText": ParameterizedString<"height">;
+                /**
+                 * 最初に戻る
+                 */
+                "backToTop": string;
+                /**
+                 * 部屋
+                 */
+                "room": string;
+                /**
+                 * 順番に 1 匹ずつ積みます。自分の番でハタキュを台から落とした人が脱落し、最後まで残った人の勝ちです。持ち時間は 20 秒で、2 回続けて時間切れになった人も脱落します。
+                 */
+                "rules": string;
+                /**
+                 * 部屋を作成
+                 */
+                "createRoom": string;
+                /**
+                 * 一覧に表示
+                 */
+                "listed": string;
+                /**
+                 * オフにすると、番号かリンクを知っている人だけが参加できます。
+                 */
+                "listedCaption": string;
+                /**
+                 * 番号で参加
+                 */
+                "joinByCode": string;
+                /**
+                 * 部屋の番号
+                 */
+                "code": string;
+                /**
+                 * 6 桁の番号
+                 */
+                "codePlaceholder": string;
+                /**
+                 * 参加
+                 */
+                "join": string;
+                /**
+                 * 公開中の部屋
+                 */
+                "openRooms": string;
+                /**
+                 * 公開中の部屋はありません
+                 */
+                "noRooms": string;
+                /**
+                 * 部屋の一覧を読み込めませんでした
+                 */
+                "roomsFailed": string;
+                /**
+                 * 部屋の一覧を更新
+                 */
+                "roomsReload": string;
+                /**
+                 * {name} さんの部屋
+                 */
+                "roomOf": ParameterizedString<"name">;
+                /**
+                 * {n}/{max} 人
+                 */
+                "players": ParameterizedString<"n" | "max">;
+                /**
+                 * ゲーム中
+                 */
+                "statusPlaying": string;
+                /**
+                 * 終了
+                 */
+                "statusEnded": string;
+                /**
+                 * リンクをコピー
+                 */
+                "copyLink": string;
+                /**
+                 * 部屋の作成者
+                 */
+                "host": string;
+                /**
+                 * 準備完了
+                 */
+                "ready": string;
+                /**
+                 * 準備中
+                 */
+                "notReady": string;
+                /**
+                 * 準備完了を取り消す
+                 */
+                "cancelReady": string;
+                /**
+                 * ゲームを開始
+                 */
+                "start": string;
+                /**
+                 * 2 人以上で開始できます。
+                 */
+                "needPlayers": string;
+                /**
+                 * 全員の準備が完了すると開始できます。
+                 */
+                "needReady": string;
+                /**
+                 * 部屋の作成者が開始するまでお待ちください。
+                 */
+                "waitHost": string;
+                /**
+                 * あなたの番です
+                 */
+                "yourTurn": string;
+                /**
+                 * {name} さんの番です
+                 */
+                "turnOf": ParameterizedString<"name">;
+                /**
+                 * 残り {n} 秒
+                 */
+                "secondsLeft": ParameterizedString<"n">;
+                /**
+                 * {name} さんが脱落しました
+                 */
+                "outFell": ParameterizedString<"name">;
+                /**
+                 * {name} さんが時間切れで脱落しました
+                 */
+                "outTimeout": ParameterizedString<"name">;
+                /**
+                 * {name} さんが退出しました
+                 */
+                "outLeft": ParameterizedString<"name">;
+                /**
+                 * あなたの勝ち
+                 */
+                "youWin": string;
+                /**
+                 * {name} さんの勝ち
+                 */
+                "winnerIs": ParameterizedString<"name">;
+                /**
+                 * {n} 匹、{height} まで積み上がりました
+                 */
+                "roomResult": ParameterizedString<"n" | "height">;
+                /**
+                 * 部屋から退出
+                 */
+                "leaveRoom": string;
+                /**
+                 * 部屋から退出しますか？
+                 */
+                "leaveConfirm": string;
+                /**
+                 * ゲーム中に退出すると脱落になります。
+                 */
+                "leaveConfirmText": string;
+                /**
+                 * 接続しています
+                 */
+                "connecting": string;
+                /**
+                 * 部屋が閉じられました
+                 */
+                "closed": string;
+                /**
+                 * 部屋が見つかりません
+                 */
+                "noSuchRoom": string;
+                /**
+                 * この部屋は満員です
+                 */
+                "roomIsFull": string;
+                /**
+                 * ゲームがすでに始まっています
+                 */
+                "alreadyPlaying": string;
+                /**
+                 * この部屋には参加できません
+                 */
+                "cannotJoin": string;
+                /**
+                 * 現在、これ以上部屋を作成できません。しばらくしてからお試しください。
+                 */
+                "tooManyRooms": string;
+                /**
+                 * 部屋に接続できませんでした
+                 */
+                "joinFailed": string;
+            };
             "_index": {
                 /**
                  * Hataskey Games

@@ -63,6 +63,7 @@ import { packedAdSchema } from '@/models/json-schema/ad.js';
 import { packedReversiGameDetailedSchema, packedReversiGameLiteSchema } from '@/models/json-schema/reversi-game.js';
 import { packedHataigoChatMessageSchema } from '@/models/json-schema/hataigo-chat-message.js';
 import { packedHataigoGameDetailedSchema } from '@/models/json-schema/hataigo-game.js';
+import { packedHataTowerRankingEntrySchema, packedHataTowerRoomSchema } from '@/models/json-schema/hata-tower.js';
 import {
 	packedMetaDetailedOnlySchema,
 	packedMetaDetailedSchema,
@@ -139,6 +140,8 @@ export const refs = {
 	ReversiGameDetailed: packedReversiGameDetailedSchema,
 	HataigoGameDetailed: packedHataigoGameDetailedSchema,
 	HataigoChatMessage: packedHataigoChatMessageSchema,
+	HataTowerRoom: packedHataTowerRoomSchema,
+	HataTowerRankingEntry: packedHataTowerRankingEntrySchema,
 	MetaLite: packedMetaLiteSchema,
 	MetaDetailedOnly: packedMetaDetailedOnlySchema,
 	MetaDetailed: packedMetaDetailedSchema,

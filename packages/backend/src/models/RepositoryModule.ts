@@ -19,6 +19,7 @@ import {
 	MiAvatarDecoration,
 	MiBlocking,
 	MiBubbleGameRecord,
+	MiHataTowerBest,
 	MiChannel,
 	MiChannelFavorite,
 	MiChannelFollowing,
@@ -591,6 +592,13 @@ const $bubbleGameRecordsRepository: Provider = {
 	inject: [DI.db],
 };
 
+// 旗鯖fork: つみつみハタキュの自己最高
+const $hataTowerBestsRepository: Provider = {
+	provide: DI.hataTowerBestsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiHataTowerBest).extend(miRepository as MiRepository<MiHataTowerBest>),
+	inject: [DI.db],
+};
+
 const $reversiGamesRepository: Provider = {
 	provide: DI.reversiGamesRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiReversiGame).extend(miRepository as MiRepository<MiReversiGame>),
@@ -913,6 +921,7 @@ const $feedbackProjectsRepository: Provider = {
 		$chatRoomInvitationsRepository,
 		$chatApprovalsRepository,
 		$bubbleGameRecordsRepository,
+		$hataTowerBestsRepository,
 		$reversiGamesRepository,
 		$hataigoGamesRepository,
 		$hataigoChatMessagesRepository,
@@ -1032,6 +1041,7 @@ const $feedbackProjectsRepository: Provider = {
 		$chatRoomInvitationsRepository,
 		$chatApprovalsRepository,
 		$bubbleGameRecordsRepository,
+		$hataTowerBestsRepository,
 		$reversiGamesRepository,
 		$hataigoGamesRepository,
 		$hataigoChatMessagesRepository,

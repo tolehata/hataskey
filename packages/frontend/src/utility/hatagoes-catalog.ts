@@ -74,6 +74,7 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatask.games', app: 'hatask', get label() { return catalogCopy().games; }, icon: 'ti ti-device-gamepad', path: '/games' },
 	{ id: 'hatask.bubble-game', app: 'hatask', get label() { return catalogCopy().bubbleGame; }, icon: 'ti ti-bubble', path: '/bubble-game' },
 	{ id: 'hatask.reversi', app: 'hatask', get label() { return catalogCopy().reversi; }, icon: 'ti ti-grid-dots', path: '/reversi' },
+	{ id: 'hatask.hatakyu-tower', app: 'hatask', get label() { return i18n.ts._hata._games._tower.title; }, icon: 'ti ti-stack-2', path: '/hatakyu-tower' },
 	{ id: 'hatask.clicker', app: 'hatask', get label() { return catalogCopy().clicker; }, icon: 'ti ti-pointer', path: '/clicker' },
 	{ id: 'hatask.qr', app: 'hatask', get label() { return catalogCopy().qrCode; }, icon: 'ti ti-qrcode', path: '/qr' },
 	{ id: 'hatask.scratchpad', app: 'hatask', get label() { return catalogCopy().scratchpad; }, icon: 'ti ti-pencil', path: '/scratchpad' },
@@ -92,14 +93,14 @@ export type HatagoesCatalogGroup = 'hatask' | 'hataskey' | 'developer' | 'games'
 // for legacy navigation and saved preferences, but omit them from its selectors.
 const hiddenHataGoesIds = new Set<string>([
 	'hatask.scratchpad', 'hatask.api-console', 'hatask.reversi',
-	'hatask.clicker', 'hatask.bubble-game', 'hatask.play', 'hatask.gallery',
+	'hatask.clicker', 'hatask.bubble-game', 'hatask.hatakyu-tower', 'hatask.play', 'hatask.gallery',
 	'hatask.games', 'hatask.qr', 'hatask.pages', 'hatask.settings', 'hatask.support-admin', 'hatafeed.settings',
 ]);
 export function isHatagoesVisibleScreen(screen: HatagoesCatalogEntry): boolean {
 	return !hiddenHataGoesIds.has(screen.id);
 }
 const developerIds = new Set<string>(['hatask.scratchpad', 'hatask.api-console']);
-const gameIds = new Set<string>(['hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.clicker']);
+const gameIds = new Set<string>(['hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.hatakyu-tower', 'hatask.clicker']);
 const contentIds = new Set<string>(['hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new']);
 const hataskeyIds = new Set<string>(['hatask.tools', 'hatask.hatabo', 'hatask.emotion-analysis', 'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.qr', 'hatask.settings', 'hatask.support-admin']);
 

@@ -58,6 +58,15 @@ services:
         source: ../../misskey-reversi/package.json
         target: /cherrypick/packages/misskey-reversi/package.json
         read_only: true
+      # 旗鯖fork: つみつみハタキュの計算を backend でも使う
+      - type: bind
+        source: ../../misskey-bubble-game/built
+        target: /cherrypick/packages/misskey-bubble-game/built
+        read_only: true
+      - type: bind
+        source: ../../misskey-bubble-game/package.json
+        target: /cherrypick/packages/misskey-bubble-game/package.json
+        read_only: true
       - type: bind
         source: ../../../healthcheck.sh
         target: /cherrypick/healthcheck.sh

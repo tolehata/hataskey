@@ -1,0 +1,492 @@
+{
+  "title": "つみつみハタキュの音",
+  "license": "MIT",
+  "format": {
+    "container": "WAV",
+    "encoding": "PCM signed little-endian",
+    "sampleRateHz": 48000,
+    "bitsPerSample": 16,
+    "channels": 1
+  },
+  "tools": [
+    "Python 3.9.6",
+    "math",
+    "random",
+    "struct",
+    "io",
+    "wave",
+    "hashlib",
+    "json",
+    "pathlib"
+  ],
+  "synthesis": {
+    "単位": "各行の時刻はミリ秒、周波数は Hz。振幅は正規化前の相対値。各層は開始時刻からファイルの末尾まで加算し、時間 t は開始からのミリ秒とする。",
+    "modes": "[開始, 初期周波数 f0, 終端周波数 f1, 変化の時定数 s, 立ち上がり a, 減衰 d, 振幅 g]。位相は 2π × (f1 × t + (f0 − f1) × s × (1 − exp(−t/s))) / 1000。正弦波に g × (1 − exp(−t/a)) × exp(−t/d) を掛ける。",
+    "fabric": "[乱数シード, 開始, 下限, 上限, 立ち上がり a, 減衰 d, 振幅 g]。random.Random(シード).uniform(−1,1) に上限の一次ローパスを2回適用し、その出力から下限の一次ローパスを通した成分を引く。各段の初期値は0、係数は 1 − exp(−2πf/48000)。層全体の実効値を1にそろえて modes と同じ振幅包絡を掛ける。",
+    "notes": "[開始, 基音, 振幅, 減衰]。partials の各行で指定した倍音を加える。",
+    "partials": "[周波数比, 振幅比, 減衰時間比, 立ち上がり]。notes の最初の3つの音響パラメーターに順に比を掛け、周波数固定の modes として合成する。",
+    "仕上げ": "各層の開始位置は round(開始 × 48) サンプル。末尾の fadeMs × 48 サンプルには最後からの距離 i に応じて sin(πi/(2 × fadeMs × 48)) の二乗を掛ける。絶対値の最大を 32768 × 10^(peakDbfs/20) に合わせ、整数に丸める。"
+  },
+  "files": [
+    {
+      "file": "drop.wav",
+      "created": "2026-12-28",
+      "sha256": "4e41c4b4c69eccc9e5c232091ba76af56cacf270d0baa662f02581ae1eec201f",
+      "method": "Python 3.9.6 の標準ライブラリによる波形合成。録音・生成モデルの使用なし。",
+      "durationMs": 218,
+      "peakDbfs": -15.4,
+      "fadeMs": 48,
+      "modes": [
+        [
+          0,
+          314,
+          381,
+          13,
+          2.1,
+          23,
+          0.91
+        ],
+        [
+          0.4,
+          516,
+          569,
+          10,
+          1.9,
+          12,
+          0.21
+        ],
+        [
+          0,
+          225,
+          189,
+          7,
+          1,
+          14,
+          0.32
+        ]
+      ],
+      "fabric": [
+        [
+          747,
+          0,
+          520,
+          1580,
+          2.8,
+          17,
+          0.055
+        ],
+        [
+          748,
+          5,
+          290,
+          1060,
+          8,
+          37,
+          0.062
+        ],
+        [
+          749,
+          0,
+          920,
+          2350,
+          1.5,
+          9,
+          0.028
+        ]
+      ]
+    },
+    {
+      "file": "land.wav",
+      "created": "2026-12-28",
+      "sha256": "9dda73f1641c1101c1875c92b46f2ae087b4fb9ab26a71ce2dd20cd8c9ba2aee",
+      "method": "Python 3.9.6 の標準ライブラリによる波形合成。録音・生成モデルの使用なし。",
+      "durationMs": 308,
+      "peakDbfs": -12.6,
+      "fadeMs": 60,
+      "modes": [
+        [
+          0,
+          241,
+          137,
+          11,
+          1.45,
+          22,
+          0.98
+        ],
+        [
+          0.3,
+          395,
+          275,
+          8,
+          1.1,
+          14,
+          0.6
+        ],
+        [
+          0.1,
+          578,
+          490,
+          6,
+          1.2,
+          9,
+          0.29
+        ],
+        [
+          9,
+          187,
+          121,
+          18,
+          4,
+          22,
+          0.35
+        ]
+      ],
+      "fabric": [
+        [
+          572,
+          0,
+          220,
+          750,
+          2.1,
+          24,
+          0.112
+        ],
+        [
+          573,
+          4,
+          570,
+          1400,
+          7,
+          31,
+          0.085
+        ],
+        [
+          574,
+          15,
+          310,
+          960,
+          11,
+          40,
+          0.106
+        ],
+        [
+          575,
+          1,
+          980,
+          2100,
+          1.4,
+          11,
+          0.023
+        ]
+      ]
+    },
+    {
+      "file": "over.wav",
+      "created": "2026-12-28",
+      "sha256": "d173262385c3f3263f27b1d25c091730754dbe831a5e4af92b78fb545159a979",
+      "method": "Python 3.9.6 の標準ライブラリによる波形合成。録音・生成モデルの使用なし。",
+      "durationMs": 1170,
+      "peakDbfs": -12.9,
+      "fadeMs": 145,
+      "modes": [
+        [
+          0,
+          240,
+          153,
+          10,
+          1.9,
+          19,
+          0.154
+        ],
+        [
+          197,
+          240,
+          153,
+          10,
+          1.9,
+          19,
+          0.1247
+        ],
+        [
+          461,
+          240,
+          153,
+          10,
+          1.9,
+          19,
+          0.1417
+        ],
+        [
+          461,
+          196,
+          196,
+          1,
+          7,
+          123,
+          0.23
+        ],
+        [
+          461,
+          588,
+          588,
+          1,
+          8,
+          98,
+          0.11
+        ]
+      ],
+      "fabric": [
+        [
+          867,
+          0,
+          360,
+          1330,
+          3,
+          22,
+          0.037
+        ],
+        [
+          868,
+          197,
+          360,
+          1330,
+          3,
+          22,
+          0.03
+        ],
+        [
+          869,
+          461,
+          360,
+          1330,
+          3,
+          22,
+          0.034
+        ]
+      ],
+      "notes": [
+        [
+          0,
+          392,
+          1,
+          106
+        ],
+        [
+          197,
+          490,
+          0.81,
+          115
+        ],
+        [
+          461,
+          392,
+          0.92,
+          159
+        ]
+      ],
+      "partials": [
+        [
+          1,
+          1,
+          1,
+          4.1
+        ],
+        [
+          2,
+          0.21,
+          0.6,
+          3
+        ],
+        [
+          3,
+          0.048,
+          0.5,
+          3
+        ],
+        [
+          4,
+          0.129,
+          0.24,
+          2.6
+        ]
+      ]
+    }
+  ],
+  "bgm": {
+    "title": "わたぐものワルツ",
+    "file": "wata-gumo.m4a",
+    "created": "2026-12-28",
+    "sha256": "52e1bb36365eb8f14f37affcc9524785b5a9e41ff5555c59878d324701808e7b",
+    "license": "MIT",
+    "tools": [
+      "OpenAI Sound",
+      "Python 3.9.6 標準ライブラリ",
+      "afconvert"
+    ],
+    "format": "AAC-LC / 48000 Hz / stereo / 128 kbps",
+    "loopStartSec": 0.5,
+    "loopEndSec": 36.5,
+    "encoding": "元の WAV の前に末尾の 0.5 秒、後ろに先頭の 0.5 秒を足してから圧縮。",
+    "process": "生成素材の16小節後の演奏を冒頭に重ね、拍を合わせてクロスフェード。実効値を約−22 dBFSに調整。ループの終了位置は最終フレームの次。",
+    "source": {
+      "file": "wata-gumo.wav",
+      "sha256": "91e8af4cb71feebf12bccfa682c292c6a41de6f2e1119268898de9d1a7d934c6",
+      "sourceSha256": "7641c7ea0f1cb3262410da453b4b0ddfc3bffcf870ab82af6e2fabe4644d7b08",
+      "prompt": "Original looping instrumental underscore for a quiet, cute physics puzzle where plush creatures are stacked on a wooden platform. A sun-warmed room full of cotton, soft unhurried 3/4 waltz at exactly 80 BPM, G major. Start immediately on beat one with a simple rounded felt marimba motif answered by a very soft felt piano, a gently pulsing warm pizzicato upright bass and occasional muted nylon harmonics. The little motif rises by steps then rests for a whole bar, let it breathe. G6 | D/F# | Em7 | C6 | Am7 | G/B | C6 | Dsus4 to D, repeat with variation. Even quiet dynamics, warm short midrange tones, roomy stereo but intimate, very sparse. No percussion, voices, vocals, game effects, bells, sharp transients, soundscape or noise. Keep the same musical texture and tempo across the loop. 16 bars returning to the opening, followed by the first two bars again as an editing handle. No intro, no ending, no ritardando or fade.",
+      "bpm": 80,
+      "meter": "3/4",
+      "loopStartFrame": 0,
+      "loopEndFrame": 1728000,
+      "durationMs": 36000,
+      "crossfadeMs": [
+        320,
+        640
+      ],
+      "peakDbfs": -6.0,
+      "rmsDbfs": -22.04,
+      "arrangement": "木琴の短い応答を正弦波と倍音で追加。各行は拍位置、MIDIノート番号、強さ。",
+      "notes": [
+        [
+          1.99,
+          71,
+          0.69
+        ],
+        [
+          2.49,
+          74,
+          0.51
+        ],
+        [
+          4.04,
+          69,
+          0.57
+        ],
+        [
+          7,
+          67,
+          0.53
+        ],
+        [
+          7.99,
+          71,
+          0.61
+        ],
+        [
+          8.5,
+          69,
+          0.46
+        ],
+        [
+          10.09,
+          67,
+          0.5
+        ],
+        [
+          14.0,
+          72,
+          0.58
+        ],
+        [
+          14.5,
+          69,
+          0.44
+        ],
+        [
+          16.1,
+          67,
+          0.48
+        ],
+        [
+          19.97,
+          69,
+          0.55
+        ],
+        [
+          20.5,
+          67,
+          0.39
+        ],
+        [
+          24.99,
+          71,
+          0.35
+        ],
+        [
+          26.04,
+          74,
+          0.65
+        ],
+        [
+          26.52,
+          71,
+          0.48
+        ],
+        [
+          28.02,
+          69,
+          0.49
+        ],
+        [
+          29.03,
+          66,
+          0.43
+        ],
+        [
+          31.02,
+          67,
+          0.45
+        ],
+        [
+          32.0,
+          71,
+          0.52
+        ],
+        [
+          32.5,
+          74,
+          0.45
+        ],
+        [
+          34.07,
+          72,
+          0.55
+        ],
+        [
+          35,
+          69,
+          0.44
+        ],
+        [
+          38.02,
+          72,
+          0.6
+        ],
+        [
+          38.5,
+          76,
+          0.35
+        ],
+        [
+          40,
+          71,
+          0.54
+        ],
+        [
+          41,
+          67,
+          0.52
+        ],
+        [
+          44.03,
+          69,
+          0.47
+        ],
+        [
+          46.06,
+          69,
+          0.4
+        ]
+      ]
+    }
+  }
+}

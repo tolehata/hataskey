@@ -11,6 +11,7 @@ import {
 	UserDetailed,
 	UserDetailedNotMe,
 	UserLite,
+	HataTowerRoom,
 } from './autogen/models.js';
 import {
 	AnnouncementCreated,
@@ -341,6 +342,41 @@ export type Channels = {
 			join: { floor: 1 | 2 | 3; hidden: boolean };
 			wave: null;
 			ping: null;
+		};
+	};
+	// 旗鯖fork: つみつみハタキュの部屋
+	hataTowerRoom: {
+		params: {
+			code: string;
+		};
+		events: {
+			room: (p: HataTowerRoom) => void;
+			aim: (p: { userId: string; x: number; angle: number }) => void;
+			dropped: (p: {
+				userId: string;
+				cause: 'player' | 'timeout';
+				shape: string;
+				drop: {
+					pieceId: number;
+					lost: number;
+					height: number;
+					durationMs: number;
+					frames: { t: number; moved: [id: number, x: number, y: number, angle: number][]; removed: number[] }[];
+				};
+				revision: number;
+			}) => void;
+			turn: (p: { userId: string; remainingMs: number; revision: number }) => void;
+			out: (p: { userId: string; reason: 'fell' | 'timeout' | 'left' }) => void;
+			ended: (p: { winnerId: string; height: number }) => void;
+			closed: () => void;
+		};
+		receives: {
+			ready: boolean;
+			start: null;
+			aim: { x: number; angle: number };
+			drop: { x: number; angle: number };
+			claimTimeIsUp: null;
+			again: null;
 		};
 	};
 	chatRoom: {

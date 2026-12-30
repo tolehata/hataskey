@@ -132,6 +132,7 @@ import { MiChatRoom } from '@/models/ChatRoom.js';
 import { MiChatRoomMembership } from '@/models/ChatRoomMembership.js';
 import { MiChatRoomInvitation } from '@/models/ChatRoomInvitation.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
+import { MiHataTowerBest } from '@/models/HataTowerBest.js'; // 旗鯖fork: つみつみハタキュの自己最高
 import { MiReversiGame } from '@/models/ReversiGame.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
@@ -371,6 +372,7 @@ export const entities = [
 	MiChatRoomInvitation,
 	MiChatApproval,
 	MiBubbleGameRecord,
+	MiHataTowerBest,
 	MiReversiGame,
 	MiHataigoGame,
 	MiHataigoChatMessage,

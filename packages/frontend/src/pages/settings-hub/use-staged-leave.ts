@@ -6,49 +6,14 @@
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue';
 import { isHubPath, isPreviousSettingsPath } from './hub-route.js';
 import { hasLeaveBlockers, leaveBlockersFor } from './leave-blockers.js';
-import type { SettingsSurfaceLeaveGuardRouter } from '@/pages/settings-redesign/settings-surface-leave-guard.js';
 import type { Router } from '@/router.js';
 import { createSettingsSurfaceLeaveGuard } from '@/pages/settings-redesign/settings-surface-leave-guard.js';
 import { mainRouter } from '@/router.js';
 import { serverSaving } from '@/settings/server-stores.js';
 import { settleStaged } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
+import { guardedRouter } from '@/utility/guarded-router.js';
 import { holdPopstate } from '@/utility/popstate-hold.js';
-
-type NavHook = NonNullable<Router['navHook']>;
-
-/**
- * 離れるときの関門に渡すルーター。関門はブラウザーの「戻る」でも、前からある navHook を呼ぶ。
- * デッキの navHook は、移る代わりにウィンドウを開くので、「戻る」のときは呼ばせない
- */
-function guardedRouter(router: Router, catchesBack: () => boolean): SettingsSurfaceLeaveGuardRouter {
-	const originals = new WeakMap<NavHook, NavHook>();
-	let installed: NavHook | null = null;
-	let goingBack = false;
-	return {
-		get navHook() {
-			const hook = router.navHook;
-			if (hook == null || hook === installed) return hook;
-			const pushOnly: NavHook = (fullPath, flag) => !goingBack && hook(fullPath, flag);
-			originals.set(pushOnly, hook);
-			return pushOnly;
-		},
-		set navHook(hook) {
-			installed = hook;
-			router.navHook = hook == null ? null : originals.get(hook) ?? hook;
-		},
-		// 関門は「戻る」のときだけこれを読み、アドレスと違えば、続けて navHook を呼ぶ。
-		// 止めなくてよいときは、アドレスをそのまま返して外す。ウィンドウの中のルーターも、アドレスと関係が無いので外す
-		getCurrentFullPath() {
-			if (!catchesBack()) return window.location.pathname + window.location.search + window.location.hash;
-			goingBack = true;
-			queueMicrotask(() => { goingBack = false; });
-			return router.getCurrentFullPath();
-		},
-		// 聞いたあとのやり直し。デッキがウィンドウで開く物は、聞く前に開いているので、ここへは来ない
-		pushByPath: (fullPath, flag) => router.pushByPath(fullPath, flag ?? 'forcePage'),
-	};
-}
 
 /**
  * 反映を待つ変更があるまま設定を離れるときに、どうするかを聞く。

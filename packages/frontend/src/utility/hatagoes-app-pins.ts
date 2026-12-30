@@ -13,7 +13,7 @@ const HATASK_APP_IDS = [
 const HATASKEY_APP_IDS = [
 	'hatask.hatabo', 'hatask.emotion-analysis',
 	'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.games',
-	'hatask.bubble-game', 'hatask.reversi',
+	'hatask.bubble-game', 'hatask.reversi', 'hatask.hatakyu-tower',
 	'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
 	'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new',
 ] as const satisfies readonly HatagoesScreenId[];

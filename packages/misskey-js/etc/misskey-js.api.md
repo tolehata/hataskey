@@ -1256,6 +1256,64 @@ export type Channels = {
             ping: null;
         };
     };
+    hataTowerRoom: {
+        params: {
+            code: string;
+        };
+        events: {
+            room: (p: HataTowerRoom) => void;
+            aim: (p: {
+                userId: string;
+                x: number;
+                angle: number;
+            }) => void;
+            dropped: (p: {
+                userId: string;
+                cause: 'player' | 'timeout';
+                shape: string;
+                drop: {
+                    pieceId: number;
+                    lost: number;
+                    height: number;
+                    durationMs: number;
+                    frames: {
+                        t: number;
+                        moved: [id: number, x: number, y: number, angle: number][];
+                        removed: number[];
+                    }[];
+                };
+                revision: number;
+            }) => void;
+            turn: (p: {
+                userId: string;
+                remainingMs: number;
+                revision: number;
+            }) => void;
+            out: (p: {
+                userId: string;
+                reason: 'fell' | 'timeout' | 'left';
+            }) => void;
+            ended: (p: {
+                winnerId: string;
+                height: number;
+            }) => void;
+            closed: () => void;
+        };
+        receives: {
+            ready: boolean;
+            start: null;
+            aim: {
+                x: number;
+                angle: number;
+            };
+            drop: {
+                x: number;
+                angle: number;
+            };
+            claimTimeIsUp: null;
+            again: null;
+        };
+    };
     chatRoom: {
         params: {
             roomId: string;
@@ -2712,6 +2770,18 @@ declare namespace entities {
         HataSpongeShowRequest,
         HataSpongeShowResponse,
         HataSpongeWithdrawRequest,
+        HataTowerCreateRoomRequest,
+        HataTowerCreateRoomResponse,
+        HataTowerJoinRoomRequest,
+        HataTowerJoinRoomResponse,
+        HataTowerLeaveRoomRequest,
+        HataTowerRankingRequest,
+        HataTowerRankingResponse,
+        HataTowerRegisterRequest,
+        HataTowerRegisterResponse,
+        HataTowerRoomsResponse,
+        HataTowerStartRequest,
+        HataTowerStartResponse,
         HataUiCGetResponse,
         HataUiCSaveRequest,
         HataUiCSaveResponse,
@@ -3142,6 +3212,8 @@ declare namespace entities {
         ReversiGameDetailed,
         HataigoGameDetailed,
         HataigoChatMessage,
+        HataTowerRoom,
+        HataTowerRankingEntry,
         MetaLite,
         MetaDetailedOnly,
         MetaDetailed,
@@ -4625,6 +4697,48 @@ type HataSpongeShowResponse = operations['hata___sponge___show']['responses']['2
 
 // @public (undocumented)
 type HataSpongeWithdrawRequest = operations['hata___sponge___withdraw']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerCreateRoomRequest = operations['hata___tower___create-room']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerCreateRoomResponse = operations['hata___tower___create-room']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerJoinRoomRequest = operations['hata___tower___join-room']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerJoinRoomResponse = operations['hata___tower___join-room']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerLeaveRoomRequest = operations['hata___tower___leave-room']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerRankingEntry = components['schemas']['HataTowerRankingEntry'];
+
+// @public (undocumented)
+type HataTowerRankingRequest = operations['hata___tower___ranking']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerRankingResponse = operations['hata___tower___ranking']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerRegisterRequest = operations['hata___tower___register']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerRegisterResponse = operations['hata___tower___register']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerRoom = components['schemas']['HataTowerRoom'];
+
+// @public (undocumented)
+type HataTowerRoomsResponse = operations['hata___tower___rooms']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerStartRequest = operations['hata___tower___start']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerStartResponse = operations['hata___tower___start']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataUiCGetResponse = operations['hata___ui-c___get']['responses']['200']['content']['application/json'];
@@ -6246,8 +6360,8 @@ type VerifyEmailRequest = operations['verify-email']['requestBody']['content']['
 //
 // src/entities.ts:57:2 - (ae-forgotten-export) The symbol "ModerationLogPayloads" needs to be exported by the entry point index.d.ts
 // src/streaming.ts:57:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:290:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:301:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:291:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:302:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

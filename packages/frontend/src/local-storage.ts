@@ -118,6 +118,8 @@ export type Keys = (
 	| `hataskAkatsukiUsage:${string}` // 暁ホームのツール利用頻度（端末・アカウント別）
 	| `hatagoes:${'state' | 'create' | 'scroll'}:${string}` // HataGoes の端末・アカウント別画面キャッシュ
 	| `hataUiV:${string}` // Hataskey UI V が端末に覚える値（ui/virtual/data/prefs.ts の vStorage が頭を付ける）
+	| `hataTowerBest:${string}` // 旗鯖fork: つみつみハタキュの自己最高（モードとアカウントごと）
+	| 'hataTowerSound' // 旗鯖fork: つみつみハタキュのサウンドのオン・オフ
 	| `hataUiCHighlight:${string}` // この端末で表示した機能ごとの開始時刻
 );
 

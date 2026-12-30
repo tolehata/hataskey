@@ -38,10 +38,10 @@ function button(target: ParentNode, label: string): HTMLButtonElement {
 
 describe('K22 App pin editor', () => {
 	test('keeps saved legacy pins while hiding apps outside the mock directory', () => {
-		const ids = ['hatask.scratchpad', 'hatask.reversi', 'hatask.bubble-game', 'hatask.play', 'hatask.gallery'];
+		const ids = ['hatask.scratchpad', 'hatask.reversi', 'hatask.bubble-game', 'hatask.hatakyu-tower', 'hatask.play', 'hatask.gallery'];
 		expect(normalizeHatagoesAppPins(ids)).toEqual(ids);
 		const groups = new Map(getHatagoesAppPinCandidates().map(item => [item.id, item.group]));
-		expect(ids.map(id => groups.get(id))).toEqual([undefined, undefined, undefined, undefined, undefined]);
+		expect(ids.map(id => groups.get(id))).toEqual(ids.map(() => undefined));
 		expect(groups.get('hatask.recipe')).toBe('hatask');
 		expect(groups.get('hatask.emotion-analysis')).toBe('hataskey');
 	});

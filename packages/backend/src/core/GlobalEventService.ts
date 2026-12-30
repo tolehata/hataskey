@@ -23,6 +23,7 @@ import type { MiWebhook } from '@/models/Webhook.js';
 import type { MiSystemWebhook } from '@/models/SystemWebhook.js';
 import type { MiMeta } from '@/models/Meta.js';
 import { MiAvatarDecoration, MiChatMessage, MiChatRoom, MiReversiGame, MiRole, MiRoleAssignment } from '@/models/_.js';
+import type { HataTowerDrop } from 'misskey-bubble-game';
 import type { Packed } from '@/misc/json-schema.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
@@ -269,6 +270,18 @@ export interface ReversiGameEventTypes {
 	};
 }
 
+// 旗鯖fork: つみつみハタキュの部屋への知らせ（HataTowerRoomService が送る）。
+export interface HataTowerRoomEventTypes {
+	// サーバーの内側だけの形。チャンネルが、これを受けて部屋の全体を読み、クライアントに送る
+	room: { revision: number };
+	aim: { userId: MiUser['id']; x: number; angle: number };
+	dropped: { userId: MiUser['id']; cause: 'player' | 'timeout'; shape: string; drop: Omit<HataTowerDrop, 'state'>; revision: number };
+	turn: { userId: MiUser['id']; remainingMs: number; revision: number };
+	out: { userId: MiUser['id']; reason: 'fell' | 'timeout' | 'left' };
+	ended: { winnerId: MiUser['id']; height: number };
+	closed: null;
+}
+
 // 旗鯖fork: Hataskey UI V で同じ火を囲む人の集まりへの知らせ（HataUiVPresenceService が送る）。
 export interface HataUiVRoomEventTypes {
 	joined: {
@@ -429,6 +442,10 @@ export type GlobalEvents = {
 		name: `reversiGameStream:${MiReversiGame['id']}`;
 		payload: EventTypesToEventPayload<ReversiGameEventTypes>;
 	};
+	hataTowerRoom: {
+		name: `hataTowerRoomStream:${string}`;
+		payload: EventTypesToEventPayload<HataTowerRoomEventTypes>;
+	};
 	hataUiVRoom: {
 		name: `hataUiVRoom:${string}`;
 		payload: EventTypesToEventPayload<HataUiVRoomEventTypes>;
@@ -571,6 +588,12 @@ export class GlobalEventService {
 
 	public publishReversiGameStream<K extends keyof ReversiGameEventTypes>(gameId: MiReversiGame['id'], type: K, value?: ReversiGameEventTypes[K]): void {
 		this.publish(`reversiGameStream:${gameId}`, type, typeof value === 'undefined' ? null : value);
+	}
+
+	// 旗鯖fork: つみつみハタキュの部屋への知らせ
+	@bindThis
+	public publishHataTowerRoomStream<K extends keyof HataTowerRoomEventTypes>(code: string, type: K, value: HataTowerRoomEventTypes[K]): void {
+		this.publish(`hataTowerRoomStream:${code}`, type, value);
 	}
 
 	// 旗鯖fork: Hataskey UI V の集まりへの知らせ。送り終わるまで待てるように Promise を返す

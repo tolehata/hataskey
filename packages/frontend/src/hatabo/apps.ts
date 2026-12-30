@@ -49,7 +49,7 @@ const appGuides: Record<string, Guide[]> = {
 const directories: Record<string, string[]> = {
 	'hatady.home': ['hatady.records', 'hatady.collection', 'hatady.profile', 'hatady.settings', 'hatady.moderation'],
 	'hatafeed.home': ['hatafeed.issues', 'hatafeed.roadmap', 'hatafeed.emoji', 'hatafeed.beta', 'hatafeed.display-settings'],
-	'hatask.games': ['hatask.reversi', 'hatask.bubble-game', 'hatask.clicker'],
+	'hatask.games': ['hatask.reversi', 'hatask.bubble-game', 'hatask.hatakyu-tower', 'hatask.clicker'],
 };
 const matchers: [RegExp, string][] = [
 	[/^(?:hataskey|はたすきー)(?:独自の?|の)?(?:app|アプリ)(?:一覧)?$/, 'hatask.tools'],
@@ -68,6 +68,7 @@ const matchers: [RegExp, string][] = [
 	[/^(?:お花|花|ガーデン|お?花図鑑|お花のお世話)$/, 'hatask.garden'], [/^(?:レシピ|献立)$/, 'hatask.recipe'],
 	[/^(?:支援(?:のご案内|情報)?|サポート|寄付)$/, 'hatask.support'], [/^(?:地震|地震情報|地震・津波情報)$/, 'hatask.earthquake'],
 	[/^(?:マスコット|はたマス)$/, 'hatask.mascot'], [/^(?:リバーシ|オセロ)$/, 'hatask.reversi'],
+	[/^(?:つみつみハタキュ|ハタキュタワー)$/, 'hatask.hatakyu-tower'],
 	[/^(?:ゲーム|ゲーム一覧)$/, 'hatask.games'], [/^(?:バブルゲーム|bubblegame)$/, 'hatask.bubble-game'],
 	[/^(?:クリッカー|clicker)$/, 'hatask.clicker'], [/^(?:サイドスタジオ|サイドメニューの編集|hatasidestudio)$/, 'hatask.side-studio'],
 	[/^ランキング$/, 'hatask.ranking'], [/^(?:hatalyze|感情分析)$/, 'hatask.emotion-analysis'],

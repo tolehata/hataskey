@@ -24,7 +24,7 @@ describe('Hataskey Games の戻る導線', () => {
 	test('保管した花常への入口を外し、ほかのゲームへの導線は維持する', () => {
 		expect(gamesSource).not.toContain('/hanaawase');
 		expect(routerSource).not.toContain('/hanaawase');
-		for (const route of ['/games', '/bubble-game', '/reversi']) {
+		for (const route of ['/games', '/bubble-game', '/reversi', '/hatakyu-tower']) {
 			expect(routerSource).toContain(`path: '${route}'`);
 			if (route !== '/games') expect(gamesSource).toContain(`to="${route}"`);
 		}
@@ -37,9 +37,9 @@ describe('Hataskey Games の戻る導線', () => {
 		}
 	});
 
-	test('HataGoes 内では対象外のバブルとリバーシだけを隠す', () => {
+	test('HataGoes 内では対象外のゲームを隠す', () => {
 		expect(gamesSource).toContain("inject(HATA_GOES_HOST, null) != null");
-		for (const route of ['/bubble-game', '/reversi']) {
+		for (const route of ['/bubble-game', '/reversi', '/hatakyu-tower']) {
 			expect(gamesSource).toMatch(new RegExp(`<div v-if="!inHataGoes" class="_panel" :class="\\$style.link">\\s*<MkA to="${route}"`));
 		}
 	});

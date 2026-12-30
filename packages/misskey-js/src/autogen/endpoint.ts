@@ -754,6 +754,18 @@ import type {
 	HataSpongeShowRequest,
 	HataSpongeShowResponse,
 	HataSpongeWithdrawRequest,
+	HataTowerCreateRoomRequest,
+	HataTowerCreateRoomResponse,
+	HataTowerJoinRoomRequest,
+	HataTowerJoinRoomResponse,
+	HataTowerLeaveRoomRequest,
+	HataTowerRankingRequest,
+	HataTowerRankingResponse,
+	HataTowerRegisterRequest,
+	HataTowerRegisterResponse,
+	HataTowerRoomsResponse,
+	HataTowerStartRequest,
+	HataTowerStartResponse,
 	HataUiCGetResponse,
 	HataUiCSaveRequest,
 	HataUiCSaveResponse,
@@ -1599,6 +1611,13 @@ export type Endpoints = {
 	'hata/sponge/report': { req: HataSpongeReportRequest; res: EmptyResponse };
 	'hata/sponge/show': { req: HataSpongeShowRequest; res: HataSpongeShowResponse };
 	'hata/sponge/withdraw': { req: HataSpongeWithdrawRequest; res: EmptyResponse };
+	'hata/tower/create-room': { req: HataTowerCreateRoomRequest; res: HataTowerCreateRoomResponse };
+	'hata/tower/join-room': { req: HataTowerJoinRoomRequest; res: HataTowerJoinRoomResponse };
+	'hata/tower/leave-room': { req: HataTowerLeaveRoomRequest; res: EmptyResponse };
+	'hata/tower/ranking': { req: HataTowerRankingRequest; res: HataTowerRankingResponse };
+	'hata/tower/register': { req: HataTowerRegisterRequest; res: HataTowerRegisterResponse };
+	'hata/tower/rooms': { req: EmptyRequest; res: HataTowerRoomsResponse };
+	'hata/tower/start': { req: HataTowerStartRequest; res: HataTowerStartResponse };
 	'hata/ui-c/get': { req: EmptyRequest; res: HataUiCGetResponse };
 	'hata/ui-c/save': { req: HataUiCSaveRequest; res: HataUiCSaveResponse };
 	'hata/ui-s-announcement/claim': { req: EmptyRequest; res: HataUiSAnnouncementClaimResponse };

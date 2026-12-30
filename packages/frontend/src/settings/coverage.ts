@@ -248,6 +248,7 @@ export const localKeyOwners: Readonly<Record<StaticLocalKey, LocalKeyOwner>> = {
 	'hataskeyUi3Tab': { excluded: 'Screen state, changed by the screen itself' },
 	'hataskeyUi3PaneTab': { excluded: 'Screen state, changed by the screen itself' },
 	'ui_temp': { excluded: 'Screen state, changed by the screen itself' },
+	'hataTowerSound': { excluded: 'Changed on the game page itself' }, // 旗鯖fork: つみつみハタキュ
 	'ui_setup_completed': { excluded: 'Screen state, changed by the screen itself' },
 	'hataSideStudio': { excluded: 'Edited in the side studio, which the sideStudio action opens' },
 	'hataSideStudioUiS': { excluded: 'Edited in the side studio, which the sideStudio action opens' },

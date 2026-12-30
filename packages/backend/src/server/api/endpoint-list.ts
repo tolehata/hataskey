@@ -495,6 +495,14 @@ export * as 'chat/read-all' from './endpoints/chat/read-all.js';
 export * as 'v2/admin/emoji/list' from './endpoints/v2/admin/emoji/list.js';
 export * as 'hata/login-ranking' from './endpoints/hata/login-ranking.js';
 export * as 'hata/ui-v/online-users' from './endpoints/hata/ui-v/online-users.js';
+// 旗鯖fork: つみつみハタキュ
+export * as 'hata/tower/start' from './endpoints/hata/tower/start.js';
+export * as 'hata/tower/register' from './endpoints/hata/tower/register.js';
+export * as 'hata/tower/ranking' from './endpoints/hata/tower/ranking.js';
+export * as 'hata/tower/rooms' from './endpoints/hata/tower/rooms.js';
+export * as 'hata/tower/create-room' from './endpoints/hata/tower/create-room.js';
+export * as 'hata/tower/join-room' from './endpoints/hata/tower/join-room.js';
+export * as 'hata/tower/leave-room' from './endpoints/hata/tower/leave-room.js';
 export * as 'hata/concrnt/copies/create' from './endpoints/hata/concrnt/copies/create.js';
 export * as 'hata/concrnt/copies/show' from './endpoints/hata/concrnt/copies/show.js';
 export * as 'hata/concrnt/copies/request-delete' from './endpoints/hata/concrnt/copies/request-delete.js';

@@ -15,8 +15,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<div :class="$style.main">
-		<!-- 旗鯖fork: 工房では操作ボタンに重ならないよう、見出しにホームを置く。 -->
-		<button v-if="!isRoot && !isSponge" type="button" :class="$style.homeButton" class="_button" :aria-label="i18n.ts.home" @click="goHome">
+		<!-- 旗鯖fork: 工房とつみつみハタキュでは操作ボタンに重ならないよう、見出しにホームを置く。 -->
+		<button v-if="!isRoot && !isGame" type="button" :class="$style.homeButton" class="_button" :aria-label="i18n.ts.home" @click="goHome">
 			<i class="ti ti-home" aria-hidden="true"></i>
 		</button>
 		<div :class="$style.content">
@@ -62,11 +62,11 @@ provideMetadataReceiver((metadataGetter) => {
 provideReactiveMetadata(pageMetadata);
 
 const isDesktop = ref(window.innerWidth >= DESKTOP_THRESHOLD);
-// 旗鯖fork: ゲーム一覧と工房は、開いたままウィンドウを縮めた場合もサイドで操作面を塞がない。
-const isSponge = computed(() => mainRouter.currentRoute.value.path === '/sponge-studio');
+// 旗鯖fork: ゲーム一覧・工房・つみつみハタキュは、開いたままウィンドウを縮めた場合もサイドで操作面を塞がない。
+const isGame = computed(() => ['/sponge-studio', '/hatakyu-tower'].includes(mainRouter.currentRoute.value.path));
 const initialNarrow = window.innerWidth < 1280;
 const gameNarrow = ref(initialNarrow);
-const narrow = computed(() => isSponge.value || mainRouter.currentRoute.value.path === '/games' ? gameNarrow.value : initialNarrow);
+const narrow = computed(() => isGame.value || mainRouter.currentRoute.value.path === '/games' ? gameNarrow.value : initialNarrow);
 
 function goHome() {
 	mainRouter.push('/');

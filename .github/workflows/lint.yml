@@ -113,4 +113,7 @@ jobs:
       if: ${{ matrix.workspace == 'backend' || matrix.workspace == 'sw' }}
     - run: pnpm --filter misskey-reversi run build
       if: ${{ matrix.workspace == 'backend' }}
+    # 旗鯖fork: つみつみハタキュの塔の計算を backend でも使う
+    - run: pnpm --filter misskey-bubble-game run build
+      if: ${{ matrix.workspace == 'backend' }}
     - run: pnpm --filter ${{ matrix.workspace }} run typecheck

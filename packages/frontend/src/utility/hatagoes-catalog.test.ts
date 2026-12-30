@@ -69,6 +69,7 @@ describe('HataGoes screen catalog', () => {
 			// 廃止前に保存したピンは枠を消費せずに読み飛ばす
 			expect(normalizeHatagoesPins([id, 'hatask.todo'])).toEqual(['hatask.todo']);
 		}
+		expect(getHatagoesScreen('hatask.hatakyu-tower')).toMatchObject({ label: 'つみつみハタキュ', icon: 'ti ti-stack-2', path: '/hatakyu-tower' });
 		expect(getHatagoesScreen('hatask.settings')?.label).toBe('Hataskey 全体の設定');
 		expect(getHatagoesScreen('hatask.support')?.label).toBe('支援情報');
 		expect(getHatagoesScreen('hatask.emotion-analysis')?.icon).toBe('ti ti-scan');
@@ -77,7 +78,7 @@ describe('HataGoes screen catalog', () => {
 	test('groups legacy destinations by purpose while retaining their route identity', () => {
 		for (const [id, group] of [
 			['hatask.scratchpad', 'developer'], ['hatask.api-console', 'developer'],
-			['hatask.reversi', 'games'], ['hatask.clicker', 'games'], ['hatask.bubble-game', 'games'],
+			['hatask.reversi', 'games'], ['hatask.clicker', 'games'], ['hatask.bubble-game', 'games'], ['hatask.hatakyu-tower', 'games'],
 			['hatask.play', 'contents'], ['hatask.gallery', 'contents'],
 			['hatask.hatabo', 'hataskey'], ['hatask.side-studio', 'hataskey'], ['hatask.emotion-analysis', 'hataskey'], ['hatask.recipe', 'hatask'],
 		] as const) expect(getHatagoesCatalogGroup(getHatagoesScreen(id)!)).toBe(group);
@@ -87,7 +88,7 @@ describe('HataGoes screen catalog', () => {
 		const hidden = HATAGOES_CATALOG.filter(screen => !isHatagoesVisibleScreen(screen)).map(screen => screen.id);
 		expect(hidden).toEqual([
 			'hatafeed.settings', 'hatask.games', 'hatask.bubble-game',
-			'hatask.reversi', 'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
+			'hatask.reversi', 'hatask.hatakyu-tower', 'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
 			'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.settings', 'hatask.support-admin',
 		]);
 		expect(normalizeHatagoesPins(['hatask.reversi'])).toEqual(['hatask.reversi']);

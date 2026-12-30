@@ -80,6 +80,7 @@
 		"bullmq": "6.7.15",
 		"cacheable-lookup": "7.0.0",
 		"chalk": "6.0.1",
+		"misskey-bubble-game": "workspace:*",
 		"misskey-js": "workspace:*",
 		"chokidar": "5.0.0",
 		"cli-highlight": "2.1.11",

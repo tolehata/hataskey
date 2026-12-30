@@ -51,6 +51,7 @@ import { ChatRoomChannelService } from './api/stream/channels/chat-room.js';
 import { ReversiChannelService } from './api/stream/channels/reversi.js';
 import { ReversiGameChannelService } from './api/stream/channels/reversi-game.js';
 import { HataUiVPresenceChannelService } from './api/stream/channels/hata-ui-v-presence.js';
+import { HataTowerRoomChannelService } from './api/stream/channels/hata-tower-room.js';
 import { SigninWithPasskeyApiService } from './api/SigninWithPasskeyApiService.js';
 // 旗鯖fork: コンカレントでのログインの API と、アプリからの受け口
 import { SigninWithConcrntApiService } from './api/SigninWithConcrntApiService.js';
@@ -104,6 +105,7 @@ import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timel
 		ReversiChannelService,
 		ReversiGameChannelService,
 		HataUiVPresenceChannelService,
+		HataTowerRoomChannelService,
 		HomeTimelineChannelService,
 		HybridTimelineChannelService,
 		LocalTimelineChannelService,

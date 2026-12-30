@@ -55,11 +55,12 @@ function mountGames(embedded = false) {
 	app.mount(host);
 }
 
-test('未ログインでも既存の2作の次に工房の名前を表示し、選んでから工房を読み込む', async () => {
+test('未ログインでも既存の2作とつみつみハタキュの次に工房の名前を表示し、選んでから工房を読み込む', async () => {
 	mountGames();
 	const links = Array.from(host.querySelectorAll('a'));
-	expect(links.map(link => link.getAttribute('href'))).toEqual(['/bubble-game', '/reversi', '/sponge-studio']);
-	const banner = links[2];
+	expect(links.map(link => link.getAttribute('href'))).toEqual(['/bubble-game', '/reversi', '/hatakyu-tower', '/sponge-studio']);
+	expect(links[2].textContent?.trim()).toBe(i18n.ts._hata._games._tower.title);
+	const banner = links[3];
 	expect(banner.textContent?.trim()).toBe(i18n.ts._hata._games._sponge.title);
 	expect(banner.tabIndex).toBe(0);
 	banner.focus();

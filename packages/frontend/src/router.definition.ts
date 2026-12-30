@@ -755,6 +755,15 @@ const routes = [{
 	component: page(() => import('@/pages/sponge-studio/index.vue')),
 	loginRequired: false,
 }, {
+	// 旗鯖fork: つみつみハタキュ。一人用は未ログインでも遊べる。
+	path: '/hatakyu-tower',
+	component: page(() => import('@/pages/hatakyu-tower/index.vue')),
+	loginRequired: false,
+}, {
+	path: '/hatakyu-tower/room/:code',
+	component: page(() => import('@/pages/hatakyu-tower/room.vue')),
+	loginRequired: true,
+}, {
 	path: '/qr',
 	component: page(() => import('@/pages/qr.vue')),
 	loginRequired: true,

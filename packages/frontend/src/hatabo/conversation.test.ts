@@ -848,6 +848,7 @@ describe('アプリを開く依頼', () => {
 		['ドライブに移動して', '/my/drive'], ['カレンダーに移動して', '/hatask?tab=cal'],
 		['チャンネルをひらいて', '/channels'], ['ドライブを開いてください', '/my/drive'],
 		['HataSideStudioを開いて', '/hata-side-studio'], ['リバーシを開いて', '/reversi'],
+		['つみつみハタキュを開いて', '/hatakyu-tower'], ['ハタキュタワーを起動して', '/hatakyu-tower'],
 	])('一意に特定できた画面だけを開く %s', async (message, path) => {
 		const vm = mount();
 		await vm.send(message);

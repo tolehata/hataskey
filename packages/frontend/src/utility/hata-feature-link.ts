@@ -15,7 +15,7 @@ export function canFeed() {
 }
 
 export function visible(screen: HatagoesCatalogEntry) {
-	if (!isHatagoesVisibleScreen(screen) && !['hatask.qr', 'hatask.scratchpad', 'hatask.api-console', 'hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.clicker', 'hatask.play', 'hatask.gallery', 'hatask.pages', 'hatask.settings'].includes(screen.id)) return false;
+	if (!isHatagoesVisibleScreen(screen) && !['hatask.qr', 'hatask.scratchpad', 'hatask.api-console', 'hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.hatakyu-tower', 'hatask.clicker', 'hatask.play', 'hatask.gallery', 'hatask.pages', 'hatask.settings'].includes(screen.id)) return false;
 	if (screen.app === 'hatafeed' && !canFeed()) return false;
 	switch (screen.access) {
 		case 'admin': return $i?.isAdmin;

@@ -22,6 +22,10 @@ HataIgo の独自アイコン・ロゴ、盤・石の図形と質感（SVG・CSS
 
 リアクションの 👏（`1f44f.svg`）・😮（`1f62e.svg`）・🤔（`1f914.svg`）・😂（`1f602.svg`）・🔥（`1f525.svg`）・🙏（`1f64f.svg`）は、既存依存 `@discordapp/twemoji 16.0.1` の `dist/svg/` に含まれる [Twemoji](https://github.com/discord/twemoji) の原本です。Twemoji graphics © Twitter, Inc. and other contributors（Jason Sofonia & Justine De Caires を含む）。画像は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[法文・免責事項](https://creativecommons.org/licenses/by/4.0/legalcode.en)）、プログラムコードは MIT ライセンスです。SVG 原本は変更せず、表示サイズのみ CSS で調整します。制作者や管理者による Hataskey の公認・推奨を意味しません。
 
+## つみつみハタキュの音
+
+効果音と BGM「わたぐものワルツ」は、このゲームのために作りました。効果音は Python による合成、BGM は OpenAI Sound で生成した演奏に、合成した旋律を加えたものです。作り方とライセンスは [音の README](./sounds/hatakyu-tower/README.md) を参照してください。
+
 ## スポンジ工房
 
 Hataskey Games の `sponge-studio/banner-wide.webp` と `sponge-studio/banner-compact.webp` は、[スポンジ工房](../src/pages/sponge-studio/scene.js)で水を含ませたスポンジを絞り、左右に引き離した瞬間を、画面の幅に合わせて別々の構図で書き出したものです。タイトルは画面上で表示します。
