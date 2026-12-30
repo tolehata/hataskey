@@ -180,3 +180,19 @@ export function shapeFromIslands(labels: Int32Array, size: number, ids: number[]
 	}
 	return { outlines, parts };
 }
+
+/** 塗られた所の形。いちばん大きいかたまりの minIslandRatio 以上の大きさのかたまりを、体に含める */
+export function shapeFromMask(mask: Uint8Array, size: number, opts: { minIslandRatio?: number; maxParts?: number } = {}): { outlines: HataTowerPoint[][]; parts: HataTowerPoint[][]; area: number } {
+	const { minIslandRatio = 0.05, maxParts = Infinity } = opts;
+	const { labels, islands } = findIslands(mask, size);
+	const body = islands.filter(i => i.pixels >= islands[0].pixels * minIslandRatio);
+	const ids = body.map(i => i.id);
+	let tolerance = 1.7;
+	let shape = shapeFromIslands(labels, size, ids, tolerance);
+	// 部品が多いほど塔の計算が重い。収まるまで粗くする
+	while (shape.parts.length > maxParts && tolerance < size / 8) {
+		tolerance *= 1.4;
+		shape = shapeFromIslands(labels, size, ids, tolerance);
+	}
+	return { ...shape, area: body.reduce((sum, i) => sum + i.pixels, 0) / (size * size) };
+}

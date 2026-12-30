@@ -5,6 +5,7 @@
 
 import { HATA_TOWER, HATA_TOWER_SHAPES, hataTowerImageOffset } from 'misskey-bubble-game';
 import type { HataTowerPiece, HataTowerShape } from 'misskey-bubble-game';
+import { findMaterial } from './materials.js';
 
 const { CM, SIZE, BASE_W } = HATA_TOWER;
 const BASE_H = 58;
@@ -35,7 +36,7 @@ export type TowerView = {
 const shapes = new Map(HATA_TOWER_SHAPES.map(shape => [shape.name, shape]));
 
 export function findShape(name: string): HataTowerShape | undefined {
-	return shapes.get(name);
+	return shapes.get(name) ?? findMaterial(name)?.shape;
 }
 
 // 高さで空の色が変わる。塗りは 1 色だけ

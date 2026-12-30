@@ -12,7 +12,7 @@ const user = (id: string) => ({ id, username: id }) as HataTowerRoom['players'][
 const base: HataTowerRoom = {
 	code: '123456', isPublic: false, mode: 'hatakyu', phase: 'playing', hostId: 'a',
 	players: ['a', 'b', 'c'].map(id => ({ user: user(id), ready: true, out: false })),
-	turnUserId: 'a', remainingMs: 20000, winnerId: null, revision: 5,
+	turnUserId: 'a', remainingMs: 20000, winnerId: null, poolId: null, revision: 5,
 	tower: { pieces: [{ id: 1, shape: 'bored', x: 0, y: -40, angle: 0 }], queue: ['waving', 'bored', 'sleeping', 'chatting'], nextId: 2, height: 30, best: 30, placed: 1, fallen: 0 },
 };
 const dropped = (revision = 6, pieceId = 2, height = 62) => ({

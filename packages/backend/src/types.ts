@@ -110,6 +110,7 @@ export const moderationLogTypes = [
 	'warnHatadyUser',
 	'warnHataskUser',
 	'updateHataTerms', // 旗鯖fork: 規約の編集
+	'moderateHataTowerMaterial', // 旗鯖fork: つみつみハタキュの素材
 	'voteRegistrationApplication',
 	'approveRegistrationApplication',
 	'rejectRegistrationApplication',
@@ -176,6 +177,7 @@ export type ModerationLogPayloads = {
 	warnHatadyUser: import('@/misc/record-moderation.js').RecordModerationInfo;
 	warnHataskUser: import('@/misc/record-moderation.js').RecordModerationInfo;
 	updateHataTerms: { kind: 'noteCharm' | 'towerMaterial'; revision: number; before: string | null; after: string | null; reconsent: boolean; cleared: number };
+	moderateHataTowerMaterial: { action: 'hide' | 'show' | 'delete'; reason: string; materialId: string; title: string; userId: string; userUsername: string | null };
 	voteRegistrationApplication: { applicationId: string; choice: 'agree' | 'oppose' };
 	approveRegistrationApplication: { applicationId: string };
 	rejectRegistrationApplication: { applicationId: string };

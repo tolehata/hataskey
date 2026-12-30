@@ -3,18 +3,20 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import promiseLimit from 'promise-limit';
 import { HataTower, simulateHataTowerDrop } from 'misskey-bubble-game';
-import type { HataTowerDrop } from 'misskey-bubble-game';
+import type { HataTowerDrop, HataTowerMode } from 'misskey-bubble-game';
 import type { MiUser } from '@/models/User.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { CacheService } from '@/core/CacheService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { bindThis } from '@/decorators.js';
-import { applyDrop, assertTurn, createRoom, findMember, HATA_TOWER_TURN_MS, joinRoom, leaveRoom, resetRoom, roomMembers, RoomRuleError, setReady, startRoom } from './hata-tower/room.js';
+import { HataTowerMaterialService } from './HataTowerMaterialService.js';
+import type { HataTowerPool } from './HataTowerMaterialService.js';
+import { applyDrop, assertCanStart, assertTurn, createRoom, findMember, HATA_TOWER_TURN_MS, joinRoom, leaveRoom, resetRoom, roomMembers, RoomRuleError, setReady, startRoom } from './hata-tower/room.js';
 import type { HataTowerRoom } from './hata-tower/room.js';
 import { HATA_TOWER_ROOM_STORE } from './hata-tower/room-store.js';
 import type { HataTowerRoomStore } from './hata-tower/room-store.js';
@@ -58,15 +60,16 @@ export class HataTowerRoomService {
 
 		private cacheService: CacheService,
 		private userEntityService: UserEntityService,
+		private materialService: HataTowerMaterialService,
 		private globalEventService: GlobalEventService,
 	) {
 	}
 
 	@bindThis
-	public async create(me: MiUser, isPublic: boolean): Promise<Packed<'HataTowerRoom'>> {
+	public async create(me: MiUser, isPublic: boolean, mode: HataTowerMode): Promise<Packed<'HataTowerRoom'>> {
 		return await this.enter(me, async () => {
 			for (let i = 0; i < CODE_TRIES; i++) {
-				const room = createRoom(String(randomInt(100000, 1000000)), me.id, isPublic, 'hatakyu');
+				const room = createRoom(String(randomInt(100000, 1000000)), me.id, isPublic, mode);
 				const result = await this.store.create(room);
 				if (result === 'ok') return room;
 				if (result === 'tooMany') break;
@@ -174,6 +177,13 @@ export class HataTowerRoomService {
 		return await this.pack(await this.getAsMember(me, code));
 	}
 
+	/** 今の回に使う素材。重いので、部屋の知らせには入れない */
+	@bindThis
+	public async pool(me: MiUser, code: string): Promise<HataTowerPool | null> {
+		await this.getAsMember(me, code);
+		return await this.store.getPool(code);
+	}
+
 	private async getAsMember(me: MiUser, code: string): Promise<HataTowerRoom> {
 		const room = await this.store.get(code);
 		if (room == null) throw new HataTowerRoomError('notFound');
@@ -194,8 +204,12 @@ export class HataTowerRoomService {
 	@bindThis
 	public async start(me: MiUser, code: string): Promise<void> {
 		await this.change(code, async room => {
+			assertCanStart(room, me.id);
+			// 素材は回ごとに選び直して預ける。遊んでいる間に消された素材も、この回では使い続ける
+			const pool = room.mode === 'materials' ? await this.materialService.pool(roomMembers(room).map(p => p.userId)) : null;
+			if (pool != null) await this.store.setPool(code, pool);
 			const now = Date.now();
-			const next = startRoom(room, me.id, new HataTower({ random }).serialize(), shuffle, now);
+			const next = startRoom(room, me.id, new HataTower({ random, shapes: pool?.shapes }).serialize(), shuffle, now, pool == null ? null : randomUUID());
 			await this.store.setAim(code, null);
 			await this.store.save(next);
 			this.publishTurn(next, now);
@@ -254,7 +268,8 @@ export class HataTowerRoomService {
 		const { code } = room;
 		const userId = room.players[room.turn].userId;
 		const tower = room.tower!;
-		const result = await this.simulate(() => simulateHataTowerDrop(tower, x, angle, { random }));
+		const pool = room.mode === 'materials' ? await this.store.getPool(code) : null;
+		const result = await this.simulate(() => simulateHataTowerDrop(tower, x, angle, { random, shapes: pool?.shapes }));
 		const now = Date.now();
 		const { room: next, out } = applyDrop(room, userId, result, cause, now);
 		await this.store.setAim(code, null);
@@ -321,6 +336,7 @@ export class HataTowerRoomService {
 			turnUserId: room.phase === 'playing' ? room.players[room.turn].userId : null,
 			remainingMs: room.deadline == null ? null : Math.max(0, room.deadline - Date.now()),
 			tower,
+			poolId: room.poolId ?? null,
 			winnerId: room.winnerId,
 			revision: room.revision,
 		};

@@ -55,6 +55,7 @@ export type RolePolicies = {
 	mascotMaxCharacters: number;
 	// 旗鯖fork: HataSideStudio に端末ローカル保存できるレイアウトプロファイル数。
 	hataSideStudioProfileLimit: number;
+	hataTowerMaterialLimit: number; // 旗鯖fork: つみつみハタキュに追加できる素材の数
 	// 旗鯖fork: マスコット機能そのものの利用可否(デフォルト不許可。許可ロールでのみ利用可)
 	canUseMascot: boolean;
 	/** Hataskey UI V の 2F（静かな書斎）に移れるか。どれかのロールが許せば true */
@@ -140,6 +141,7 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	mascotMaxPhrases: 10,
 	mascotMaxCharacters: 3,
 	hataSideStudioProfileLimit: 3,
+	hataTowerMaterialLimit: 5,
 	canUseMascot: false,
 	canUseHatabonfireUpperFloor: false,
 	canUseHatalyze: false,
@@ -536,6 +538,7 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			mascotMaxPhrases: calc('mascotMaxPhrases', vs => Math.max(...vs)),
 			mascotMaxCharacters: calc('mascotMaxCharacters', vs => Math.max(...vs)),
 			hataSideStudioProfileLimit: calc('hataSideStudioProfileLimit', vs => Math.max(...vs)),
+			hataTowerMaterialLimit: calc('hataTowerMaterialLimit', vs => Math.min(100, Math.max(0, ...vs))),
 			canUseMascot: calc('canUseMascot', vs => vs.some(v => v === true)),
 			canUseHatabonfireUpperFloor: calc('canUseHatabonfireUpperFloor', vs => vs.some(v => v === true)),
 			canUseHatalyze: calc('canUseHatalyze', vs => vs.some(v => v === true)),

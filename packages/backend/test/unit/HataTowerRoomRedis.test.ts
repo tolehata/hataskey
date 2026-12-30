@@ -34,6 +34,17 @@ describe.each(stores)('つみつみハタキュの部屋の保存（%s）', (_, 
 		expect(await store.listPublic()).toEqual([]);
 	});
 
+	test('選んだ素材を預かり、部屋といっしょに消す', async () => {
+		const store = make();
+		const pool = { shapes: [], images: { 'm:x': { url: 'u', title: 't', author: { id: 'a', username: 'a', name: null } } } };
+		await store.create(createRoom(code(1), 'a', true, 'materials'));
+		expect(await store.getPool(code(1))).toBeNull();
+		await store.setPool(code(1), pool);
+		expect(await store.getPool(code(1))).toEqual(pool);
+		await store.remove(code(1));
+		expect(await store.getPool(code(1))).toBeNull();
+	});
+
 	test('同じ番号は作れず、非公開の部屋は一覧に出ない', async () => {
 		const store = make();
 		expect(await store.create(createRoom(code(1), 'a', false, 'hatakyu'))).toBe('ok');
@@ -94,4 +105,15 @@ test.skipIf(!redis)('Redis の鍵はどれも 30 分で消える', async () => {
 		expect(ttl, key).toBeGreaterThan(1790);
 		expect(ttl, key).toBeLessThanOrEqual(1800);
 	}
+});
+
+test.runIf(redis != null)('素材は、部屋を書くたびに部屋と同じだけ長く残る', async () => {
+	const prefix = `t${randomUUID()}`;
+	const store = new RedisRoomStore(redis!, prefix);
+	const room = createRoom(code(1), 'a', true, 'materials');
+	await store.create(room);
+	await store.setPool(code(1), { shapes: [], images: {} });
+	await redis!.expire(`${prefix}:pool:${code(1)}`, 5);
+	await store.save(room);
+	expect(await redis!.ttl(`${prefix}:pool:${code(1)}`)).toBeGreaterThan(1000);
 });

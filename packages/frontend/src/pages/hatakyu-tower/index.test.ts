@@ -24,8 +24,8 @@ vi.mock('@/utility/hata-tower/sprites.js', () => ({ getSprite: () => null, loadS
 const playUrl = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/utility/sound.js', () => ({ playUrl, isMute: () => false }));
 vi.mock('@/filters/user.js', () => ({ userPage: () => '/@a' }));
-vi.mock('./solo.vue', () => ({ default: { props: ['best'], setup: (props: { best: number }) => () => h('p', { id: 'solo' }, String(props.best)) } }));
-vi.mock('./lobby.vue', () => ({ default: { render: () => h('p', { id: 'lobby' }) } }));
+vi.mock('./solo.vue', () => ({ default: { props: ['best', 'mode'], setup: (props: { best: number; mode: string }) => () => h('p', { id: 'solo', 'data-mode': props.mode }, String(props.best)) } }));
+vi.mock('./lobby.vue', () => ({ default: { props: ['mode'], setup: (props: { mode: string }) => () => h('p', { id: 'lobby', 'data-mode': props.mode }) } }));
 
 const host = window.document.createElement('div');
 let app: ReturnType<typeof createApp>;
@@ -116,4 +116,34 @@ test('順位を読み込めなければ、そのことを出して読み込み�
 	await flush();
 	expect(api).toHaveBeenCalledTimes(2);
 	expect(host.textContent).toContain('まだ記録がありません');
+});
+
+test('モードを選ぶと、そのモードの記録と順位に替わり、選んだまま遊べる', async () => {
+	me.$i = { id: 'me' };
+	window.localStorage.setItem('hataTowerBest:hatakyu:me', '80');
+	window.localStorage.setItem('hataTowerBest:materials:me', '30');
+	await mount();
+	expect(host.textContent).toContain('最高記録80 cm');
+	expect(host.textContent).not.toContain('自分の素材');
+	const radio = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(input => input.value === 'materials')!;
+	radio.click();
+	await flush();
+	expect(api).toHaveBeenLastCalledWith('hata/tower/ranking', { mode: 'materials' });
+	expect(host.textContent).toContain('最高記録30 cm');
+	expect(host.textContent).toContain('みんなが追加した素材を');
+	expect(host.textContent).toContain('自分の素材');
+	button('一人で遊ぶ').click();
+	await flush();
+	expect(host.querySelector<HTMLElement>('#solo')?.dataset.mode).toBe('materials');
+});
+
+test('先に選んだモードの順位があとから届いても、今のモードの順位を上書きしない', async () => {
+	let answer = (_: unknown) => {};
+	api.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+	await mount();
+	[...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(input => input.value === 'materials')!.click();
+	await flush();
+	answer({ entries: [{ rank: 1, user: { id: 'a' }, height: 999, placed: 9 }], mine: null });
+	await flush();
+	expect(host.textContent).not.toContain('999 cm');
 });

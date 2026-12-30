@@ -17,6 +17,7 @@ import { SearchService } from '@/core/SearchService.js';
 import { PageService } from '@/core/PageService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { HataigoWithdrawalService } from '@/core/HataigoWithdrawalService.js';
+import { HataTowerMaterialService } from '@/core/HataTowerMaterialService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
@@ -50,6 +51,7 @@ export class DeleteAccountProcessorService {
 		private searchService: SearchService,
 		private globalEventService: GlobalEventService,
 		private hataigoWithdrawalService: HataigoWithdrawalService,
+		private hataTowerMaterialService: HataTowerMaterialService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('delete-account');
 	}
@@ -123,6 +125,9 @@ export class DeleteAccountProcessorService {
 					await this.driveService.deleteFileSync(file, undefined, isRemote);
 				}
 			}
+
+			// 旗鯖fork: 素材の絵は持ち主のないファイルなので、上では消えない
+			await this.hataTowerMaterialService.deleteImagesOf(user.id);
 
 			this.logger.succ(`All of files deleted: ${job.data.user.id}`);
 		}

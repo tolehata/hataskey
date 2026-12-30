@@ -124,6 +124,7 @@ import { HataConcrntSigninNotificationService } from './HataConcrntSigninNotific
 import { HataUiVPresenceService } from './HataUiVPresenceService.js';
 import { HataTowerRecordService } from './HataTowerRecordService.js'; // 旗鯖fork: つみつみハタキュ
 import { HataTowerRoomService } from './HataTowerRoomService.js';
+import { HataTowerMaterialService } from './HataTowerMaterialService.js';
 import { HataTermsService } from './HataTermsService.js'; // 旗鯖fork: 規約の版と同意の記録
 import { HATA_TOWER_ROOM_STORE, RedisRoomStore } from './hata-tower/room-store.js';
 import { HATA_UI_V_PRESENCE_STORE, RedisPresenceStore } from './hata-ui-v/presence-store.js';
@@ -312,6 +313,7 @@ const $HataUiVPresenceStore: Provider = { provide: HATA_UI_V_PRESENCE_STORE, use
 // 旗鯖fork: つみつみハタキュ。部屋の保存は Redis
 const $HataTowerRecordService: Provider = { provide: 'HataTowerRecordService', useExisting: HataTowerRecordService };
 const $HataTowerRoomService: Provider = { provide: 'HataTowerRoomService', useExisting: HataTowerRoomService };
+const $HataTowerMaterialService: Provider = { provide: 'HataTowerMaterialService', useExisting: HataTowerMaterialService };
 const $HataTermsService: Provider = { provide: 'HataTermsService', useExisting: HataTermsService };
 const $HataTowerRoomStore: Provider = { provide: HATA_TOWER_ROOM_STORE, useFactory: (redis: Redis.Redis) => new RedisRoomStore(redis), inject: [DI.redis] };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
@@ -512,6 +514,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		HataUiVPresenceService,
 		HataTowerRecordService,
 		HataTowerRoomService,
+		HataTowerMaterialService,
 		HataTermsService,
 		PageService,
 		NoteHistorySerivce,
@@ -691,6 +694,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$HataUiVPresenceService,
 		$HataTowerRecordService,
 		$HataTowerRoomService,
+		$HataTowerMaterialService,
 		$HataTermsService,
 		$HataUiVPresenceStore,
 		$HataTowerRoomStore,
@@ -889,6 +893,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		HataUiVPresenceService,
 		HataTowerRecordService,
 		HataTowerRoomService,
+		HataTowerMaterialService,
 		HataTermsService,
 		PageService,
 		NoteHistorySerivce,
@@ -1059,6 +1064,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$HataUiVPresenceService,
 		$HataTowerRecordService,
 		$HataTowerRoomService,
+		$HataTowerMaterialService,
 		$HataTermsService,
 		$PageService,
 		$ActivityPubAccessControlService,

@@ -20,6 +20,8 @@ import {
 	MiBlocking,
 	MiBubbleGameRecord,
 	MiHataTowerBest,
+	MiHataTowerMaterial,
+	MiHataTowerMaterialReport,
 	MiHataTermsRevision,
 	MiHataConsentRecord,
 	MiChannel,
@@ -601,6 +603,18 @@ const $hataTowerBestsRepository: Provider = {
 	inject: [DI.db],
 };
 
+const $hataTowerMaterialsRepository: Provider = {
+	provide: DI.hataTowerMaterialsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiHataTowerMaterial).extend(miRepository as MiRepository<MiHataTowerMaterial>),
+	inject: [DI.db],
+};
+
+const $hataTowerMaterialReportsRepository: Provider = {
+	provide: DI.hataTowerMaterialReportsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiHataTowerMaterialReport).extend(miRepository as MiRepository<MiHataTowerMaterialReport>),
+	inject: [DI.db],
+};
+
 const $hataTermsRevisionsRepository: Provider = {
 	provide: DI.hataTermsRevisionsRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiHataTermsRevision).extend(miRepository as MiRepository<MiHataTermsRevision>),
@@ -936,6 +950,8 @@ const $feedbackProjectsRepository: Provider = {
 		$chatApprovalsRepository,
 		$bubbleGameRecordsRepository,
 		$hataTowerBestsRepository,
+		$hataTowerMaterialsRepository,
+		$hataTowerMaterialReportsRepository,
 		$hataTermsRevisionsRepository,
 		$hataConsentRecordsRepository,
 		$reversiGamesRepository,
@@ -1058,6 +1074,8 @@ const $feedbackProjectsRepository: Provider = {
 		$chatApprovalsRepository,
 		$bubbleGameRecordsRepository,
 		$hataTowerBestsRepository,
+		$hataTowerMaterialsRepository,
+		$hataTowerMaterialReportsRepository,
 		$hataTermsRevisionsRepository,
 		$hataConsentRecordsRepository,
 		$reversiGamesRepository,

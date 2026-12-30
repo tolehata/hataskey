@@ -22,6 +22,8 @@ import { MiAvatarDecoration } from '@/models/AvatarDecoration.js';
 import { MiBlocking } from '@/models/Blocking.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiHataTowerBest } from '@/models/HataTowerBest.js'; // 旗鯖fork: つみつみハタキュの自己最高
+import { MiHataTowerMaterial } from '@/models/HataTowerMaterial.js'; // 旗鯖fork: つみつみハタキュの素材
+import { MiHataTowerMaterialReport } from '@/models/HataTowerMaterialReport.js';
 import { MiHataTermsRevision } from '@/models/HataTermsRevision.js'; // 旗鯖fork: 規約の版
 import { MiHataConsentRecord } from '@/models/HataConsentRecord.js'; // 旗鯖fork: 同意の履歴
 import { MiChannel } from '@/models/Channel.js';
@@ -245,6 +247,8 @@ export {
 	MiChatApproval,
 	MiBubbleGameRecord,
 	MiHataTowerBest,
+	MiHataTowerMaterial,
+	MiHataTowerMaterialReport,
 	MiHataTermsRevision,
 	MiHataConsentRecord,
 	MiReversiGame,
@@ -369,6 +373,8 @@ export type ChatRoomInvitationsRepository = Repository<MiChatRoomInvitation> & M
 export type ChatApprovalsRepository = Repository<MiChatApproval> & MiRepository<MiChatApproval>;
 export type BubbleGameRecordsRepository = Repository<MiBubbleGameRecord> & MiRepository<MiBubbleGameRecord>;
 export type HataTowerBestsRepository = Repository<MiHataTowerBest> & MiRepository<MiHataTowerBest>;
+export type HataTowerMaterialsRepository = Repository<MiHataTowerMaterial> & MiRepository<MiHataTowerMaterial>;
+export type HataTowerMaterialReportsRepository = Repository<MiHataTowerMaterialReport> & MiRepository<MiHataTowerMaterialReport>;
 export type HataTermsRevisionsRepository = Repository<MiHataTermsRevision> & MiRepository<MiHataTermsRevision>;
 export type HataConsentRecordsRepository = Repository<MiHataConsentRecord> & MiRepository<MiHataConsentRecord>;
 export type ReversiGamesRepository = Repository<MiReversiGame> & MiRepository<MiReversiGame>;

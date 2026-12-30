@@ -23,17 +23,17 @@ const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve();
 const button = (text: string) => [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === text)!;
 
 async function type(text: string) {
-	const input = host.querySelector('input')!;
+	const input = host.querySelector<HTMLInputElement>('input:not([type="radio"])')!;
 	input.value = text;
 	input.dispatchEvent(new Event('input'));
 	await flush();
 }
 
 beforeEach(async () => {
-	rooms = [{ code: '111111', phase: 'waiting', hostId: 'b', players: [{ user: { id: 'b', username: 'b', name: '名前b' } }] }];
+	rooms = [{ code: '111111', mode: 'materials', phase: 'waiting', hostId: 'b', players: [{ user: { id: 'b', username: 'b', name: '名前b' } }] }];
 	api.mockImplementation(async (name: string) => name === 'hata/tower/rooms' ? rooms : { code: '222222' });
 	window.document.body.append(host);
-	app = createApp(Lobby);
+	app = createApp(Lobby, { mode: 'materials' });
 	for (const name of ['MkAvatar', 'MkLoading']) app.component(name, defineComponent({ render: () => null }));
 	app.mount(host);
 	await flush();
@@ -49,7 +49,7 @@ test('一覧に出すかどうかを選んで、部屋を作れる', async () =>
 	await flush();
 	button('部屋を作成').click();
 	await flush();
-	expect(api).toHaveBeenCalledWith('hata/tower/create-room', { isPublic: false });
+	expect(api).toHaveBeenCalledWith('hata/tower/create-room', { isPublic: false, mode: 'materials' });
 	expect(push).toHaveBeenCalledWith('/hatakyu-tower/room/222222');
 });
 
@@ -64,6 +64,7 @@ test('6 桁の番号がそろうと参加でき、空白と全角の数字は直
 test('公開中の部屋を選ぶと参加する', () => {
 	expect(host.textContent).toContain('名前b さんの部屋');
 	expect(host.textContent).toContain('1/4 人');
+	expect([...host.querySelectorAll('li')][0].textContent).toContain('みんなの素材');
 	[...host.querySelectorAll('button')].find(b => b.textContent?.includes('名前b'))!.click();
 	expect(push).toHaveBeenCalledWith('/hatakyu-tower/room/111111');
 });

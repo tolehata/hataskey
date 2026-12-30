@@ -94,6 +94,8 @@ export const DI = {
 	chatRoomInvitationsRepository: Symbol('chatRoomInvitationsRepository'),
 	bubbleGameRecordsRepository: Symbol('bubbleGameRecordsRepository'),
 	hataTowerBestsRepository: Symbol('hataTowerBestsRepository'), // 旗鯖fork: つみつみハタキュの自己最高
+	hataTowerMaterialsRepository: Symbol('hataTowerMaterialsRepository'), // 旗鯖fork: つみつみハタキュの素材
+	hataTowerMaterialReportsRepository: Symbol('hataTowerMaterialReportsRepository'),
 	hataTermsRevisionsRepository: Symbol('hataTermsRevisionsRepository'), // 旗鯖fork: 規約の版
 	hataConsentRecordsRepository: Symbol('hataConsentRecordsRepository'), // 旗鯖fork: 同意の履歴
 	reversiGamesRepository: Symbol('reversiGamesRepository'),

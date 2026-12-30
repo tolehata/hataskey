@@ -7,7 +7,7 @@ import ms from 'ms';
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { HataTowerRoomService } from '@/core/HataTowerRoomService.js';
-import { roomErrors, roomRes, toApiError } from './_shared.js';
+import { modeParam, roomErrors, roomRes, toApiError } from './_shared.js';
 
 export const meta = {
 	tags: ['hata'],
@@ -27,7 +27,7 @@ export const meta = {
 
 export const paramDef = {
 	type: 'object',
-	properties: { isPublic: { type: 'boolean' } },
+	properties: { isPublic: { type: 'boolean' }, mode: modeParam },
 	required: ['isPublic'],
 } as const;
 
@@ -38,7 +38,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			try {
-				return await this.roomService.create(me, ps.isPublic);
+				return await this.roomService.create(me, ps.isPublic, ps.mode);
 			} catch (err) {
 				throw toApiError(err);
 			}

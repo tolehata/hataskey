@@ -12,7 +12,7 @@ import { In, IsNull } from 'typeorm';
 import type { PutObjectCommandInput } from '@aws-sdk/client-s3';
 import { DI } from '@/di-symbols.js';
 import { acquireResourceLease, LOCAL_DRIVE_UPLOAD_BUDGET, REMOTE_DRIVE_INGEST_BUDGET } from '@/misc/resource-budget.js';
-import type { DriveFilesRepository, UsersRepository, DriveFoldersRepository, UserProfilesRepository, MiMeta } from '@/models/_.js';
+import type { DriveFilesRepository, UsersRepository, DriveFoldersRepository, UserProfilesRepository, MiMeta, HataTowerMaterialsRepository } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import Logger from '@/logger.js';
 import type { MiRemoteUser, MiUser } from '@/models/User.js';
@@ -133,6 +133,7 @@ export class DriveService {
 		private instanceChart: InstanceChart,
 		private utilityService: UtilityService,
 		@Inject(DI.redis) private redisClient?: Redis.Redis,
+		@Inject(DI.hataTowerMaterialsRepository) private hataTowerMaterialsRepository?: HataTowerMaterialsRepository, // 旗鯖fork
 	) {
 		const logger = new Logger('drive', 'blue');
 		this.registerLogger = logger.createSubLogger('register', 'yellow');
@@ -567,6 +568,7 @@ export class DriveService {
 					// Therefore, update the file to sensitive.
 					await this.driveFilesRepository.update({ id: matched.id }, { isSensitive: true });
 					matched.isSensitive = true;
+					await this.hideHataTowerMaterials(matched.id);
 				}
 				return matched;
 			}
@@ -722,6 +724,11 @@ export class DriveService {
 		return file;
 	}
 
+	/** 旗鯖fork: センシティブになった画像から作った、つみつみハタキュの素材を出さないようにする */
+	private async hideHataTowerMaterials(sourceFileId: MiDriveFile['id']): Promise<void> {
+		await this.hataTowerMaterialsRepository?.update({ sourceFileId, status: 'public' }, { status: 'hidden' });
+	}
+
 	@bindThis
 	public async updateFile(file: MiDriveFile, values: Partial<MiDriveFile>, updater: MiUser) {
 		const alwaysMarkNsfw = (await this.roleService.getUserPolicies(file.userId)).alwaysMarkNsfw;
@@ -746,6 +753,7 @@ export class DriveService {
 		}
 
 		await this.driveFilesRepository.update(file.id, values);
+		if (values.isSensitive) await this.hideHataTowerMaterials(file.id);
 
 		const fileObj = await this.driveFileEntityService.pack(file.id, { self: true });
 

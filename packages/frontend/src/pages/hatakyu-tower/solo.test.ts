@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import Solo from './solo.vue';
 
 type Settled = { lost: number; height: number };
-const game = vi.hoisted(() => ({ results: [] as { lost: number; height: number }[], board: null as null | { frame: (now: number) => unknown; canPlay: boolean; onDrop: (x: number, angle: number) => void } }));
+const game = vi.hoisted(() => ({ results: [] as { lost: number; height: number }[], shapes: [] as unknown[], board: null as null | { frame: (now: number) => unknown; canPlay: boolean; onDrop: (x: number, angle: number) => void } }));
 const api = vi.hoisted(() => vi.fn());
 const me = vi.hoisted(() => ({ $i: { id: 'me' } as { id: string } | null }));
 const os = vi.hoisted(() => ({ post: vi.fn(), confirm: vi.fn(), promiseDialog: vi.fn() }));
@@ -21,12 +21,13 @@ vi.mock('@/preferences.js', () => ({ prefer: { s: { animation: false, uploadFold
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 vi.mock('@/utility/sound.js', () => ({ playUrl: async () => {}, loadAudio: async () => undefined, isMute: () => false }));
 vi.mock('@/utility/drive.js', () => ({ uploadFile: upload }));
-vi.mock('@/utility/hata-tower/sprites.js', () => ({ getSprite: () => null }));
+vi.mock('@/utility/hata-tower/sprites.js', () => ({ getSprite: () => null, preloadMaterials: async () => {} }));
 vi.mock('@/utility/hata-tower/share-image.js', () => ({ createShareImage: async () => new Blob(['x']) }));
 vi.mock('@/components/hatakyu-tower/HataTowerBoard.vue', () => ({ default: { inheritAttrs: false, setup: (_: unknown, { attrs, slots }: any) => () => { game.board = attrs; return h('div', [slots.start?.(), slots.meter?.(), slots.default?.()]); } } }));
 vi.mock('misskey-bubble-game', async original => ({
 	...await original<object>(),
 	HataTower: class {
+		constructor(opts?: { shapes?: unknown }) { game.shapes.push(opts?.shapes); }
 		queue = ['waving', 'bored', 'sleeping', 'chatting'];
 		pieces = [];
 		height = 0;
@@ -65,18 +66,21 @@ async function play(...results: Settled[]) {
 	}
 }
 
-async function mount(best = 0) {
+async function mount(best = 0, mode: 'hatakyu' | 'materials' = 'hatakyu') {
 	window.document.body.append(host);
-	app = createApp({ render: () => h(Solo, { best }) });
+	app = createApp({ render: () => h(Solo, { best, mode }) });
 	app.component('MkA', {});
 	app.mount(host);
-	game.board!.frame(now += 20);
+	await flush();
+	game.board?.frame(now += 20);
 	await flush();
 }
 
 beforeEach(() => {
 	me.$i = { id: 'me' };
 	game.results = [];
+	game.shapes = [];
+	game.board = null;
 	window.localStorage.clear();
 	api.mockImplementation(async (name: string) => name === 'hata/tower/start' ? { ticket: 't1' } : { best: 100, isNewBest: true, rank: 3 });
 });
@@ -184,7 +188,7 @@ test.each([true, false])('ノートに投稿は、投稿画面を開くだけ（
 test('途中でやめるときだけ、記録が残らないことを確かめる', async () => {
 	const quit = vi.fn();
 	window.document.body.append(host);
-	app = createApp({ render: () => h(Solo, { best: 0, onQuit: quit }) });
+	app = createApp({ render: () => h(Solo, { best: 0, mode: 'hatakyu', onQuit: quit }) });
 	app.component('MkA', {});
 	app.mount(host);
 	await flush();
@@ -197,4 +201,44 @@ test('途中でやめるときだけ、記録が残らないことを確かめ�
 	await flush();
 	expect(os.confirm).toHaveBeenCalledOnce();
 	expect(quit).toHaveBeenCalledOnce();
+});
+
+describe('みんなの素材', () => {
+	const pool = { shapes: [{ name: 'm:x' }], images: {} };
+	const serve = () => api.mockImplementation(async (name: string) => {
+		if (name === 'hata/tower/materials/pool') return pool;
+		return name === 'hata/tower/start' ? { ticket: 't1' } : { best: 100, isNewBest: true, rank: 3 };
+	});
+
+	test('素材を受け取ってから始め、もう一度遊ぶと選び直す。記録は素材の方に残る', async () => {
+		serve();
+		await mount(0, 'materials');
+		expect(game.shapes).toEqual([pool.shapes]);
+		expect(calls('hata/tower/start')).toEqual([['hata/tower/start', { mode: 'materials' }]]);
+		await play({ lost: 3, height: 55 });
+		expect(window.localStorage.getItem('hataTowerBest:materials:me')).toBe('55');
+		expect(window.localStorage.getItem(bestKey())).toBeNull();
+		button('もう一度遊ぶ').click();
+		await flush();
+		expect(calls('hata/tower/materials/pool')).toHaveLength(2);
+		expect(game.shapes).toHaveLength(2);
+	});
+
+	test('素材を読み込めなければ始めず、読み込み直せる', async () => {
+		api.mockRejectedValue(new Error('offline'));
+		await mount(0, 'materials');
+		expect(host.querySelector('[role="alert"]')?.textContent).toContain('素材を読み込めませんでした');
+		expect(game.shapes).toEqual([]);
+		expect(calls('hata/tower/start')).toEqual([]);
+		serve();
+		button('再試行').click();
+		await flush();
+		expect(game.shapes).toEqual([pool.shapes]);
+	});
+
+	test('ハタキュで遊ぶときは、素材を読み込まない', async () => {
+		await mount();
+		expect(calls('hata/tower/materials/pool')).toEqual([]);
+		expect(game.shapes).toEqual([undefined]);
+	});
 });

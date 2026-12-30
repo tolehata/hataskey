@@ -503,6 +503,12 @@ export * as 'hata/tower/rooms' from './endpoints/hata/tower/rooms.js';
 export * as 'hata/tower/create-room' from './endpoints/hata/tower/create-room.js';
 export * as 'hata/tower/join-room' from './endpoints/hata/tower/join-room.js';
 export * as 'hata/tower/leave-room' from './endpoints/hata/tower/leave-room.js';
+export * as 'hata/tower/materials/preview' from './endpoints/hata/tower/materials/preview.js';
+export * as 'hata/tower/materials/create' from './endpoints/hata/tower/materials/create.js';
+export * as 'hata/tower/materials/list-mine' from './endpoints/hata/tower/materials/list-mine.js';
+export * as 'hata/tower/materials/delete' from './endpoints/hata/tower/materials/delete.js';
+export * as 'hata/tower/materials/pool' from './endpoints/hata/tower/materials/pool.js';
+export * as 'hata/tower/materials/report' from './endpoints/hata/tower/materials/report.js';
 export * as 'hata/concrnt/copies/create' from './endpoints/hata/concrnt/copies/create.js';
 export * as 'hata/concrnt/copies/show' from './endpoints/hata/concrnt/copies/show.js';
 export * as 'hata/concrnt/copies/request-delete' from './endpoints/hata/concrnt/copies/request-delete.js';
@@ -670,6 +676,8 @@ export * as 'hata/hatady/media/reactions/list' from './endpoints/hata/hatady/med
 export * as 'admin/hata/consent-list' from './endpoints/admin/hata/consent-list.js';
 export * as 'admin/hata/terms/show' from './endpoints/admin/hata/terms/show.js';
 export * as 'admin/hata/terms/update' from './endpoints/admin/hata/terms/update.js';
+export * as 'admin/hata/tower/materials/list' from './endpoints/admin/hata/tower/materials/list.js';
+export * as 'admin/hata/tower/materials/moderate' from './endpoints/admin/hata/tower/materials/moderate.js';
 
 export * as 'registration/apply' from './endpoints/registration/apply.js';
 export * as 'admin/registration-applications' from './endpoints/admin/registration-applications.js';

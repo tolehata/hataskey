@@ -6,6 +6,7 @@
 // つみつみハタキュの部屋の進行。保存はメモリ、塔は本物の計算で確かめる。
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HATA_TOWER_SHAPES } from 'misskey-bubble-game';
 import { HataTowerRoomService } from '@/core/HataTowerRoomService.js';
 import { MemoryRoomStore } from '@/core/hata-tower/room-store.js';
 import type { MiUser } from '@/models/User.js';
@@ -20,6 +21,7 @@ function fixture() {
 	const deleted: string[] = [];
 	const blocks: [string, string][] = []; // [ブロックした人, された人]
 	const published: { code: string; type: string; body: any }[] = [];
+	const pool = vi.fn(async (_viewerIds: string[]) => ({ shapes: HATA_TOWER_SHAPES.slice(0, 10).map((shape, i) => ({ ...shape, name: `m:${pool.mock.calls.length}-${i}` })), images: {} }));
 	const service = new HataTowerRoomService(
 		store,
 		{
@@ -27,13 +29,14 @@ function fixture() {
 			userBlockedCache: { fetch: async (id: string) => new Set(blocks.filter(([, y]) => y === id).map(([x]) => x)) },
 		} as never,
 		{ packMany: async (ids: string[]) => ids.filter(id => !deleted.includes(id)).map(id => ({ id, username: id })).reverse() } as never,
+		{ pool } as never,
 		{ publishHataTowerRoomStream: (code: string, type: string, body: unknown) => { published.push({ code, type, body }); } } as never,
 	);
 	const of = (type: string) => published.filter(p => p.type === type).map(p => p.body);
 
 	/** 部屋を作って始め、番の人を返せるようにする */
 	async function playing(...others: MiUser[]) {
-		const { code } = await service.create(a, true);
+		const { code } = await service.create(a, true, 'hatakyu');
 		for (const u of others) {
 			await service.join(u, code);
 			await service.ready(u, code, true);
@@ -52,7 +55,7 @@ function fixture() {
 		return { code, turn, room: async () => (await store.get(code))! };
 	}
 
-	return { store, deleted, blocks, published, service, of, playing };
+	return { store, deleted, blocks, published, service, of, playing, pool };
 }
 
 /** 前の動きが終わり、次の人が落とせる時刻まで進める */
@@ -66,7 +69,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe('つみつみハタキュの部屋の出入り', () => {
 	test('6 桁の番号の部屋ができ、入ると全員に知らせる', async () => {
 		const f = fixture();
-		const room = await f.service.create(a, true);
+		const room = await f.service.create(a, true, 'hatakyu');
 		expect(room.code).toMatch(/^[1-9][0-9]{5}$/);
 		const joined = await f.service.join(b, room.code);
 		expect(joined.players.map(p => p.user.id)).toEqual(['a', 'b']);
@@ -75,14 +78,14 @@ describe('つみつみハタキュの部屋の出入り', () => {
 
 	test('無い部屋と、参加していない部屋は見られない', async () => {
 		const f = fixture();
-		const { code } = await f.service.create(a, true);
+		const { code } = await f.service.create(a, true, 'hatakyu');
 		await expect(f.service.join(b, '000000')).rejects.toMatchObject({ reason: 'notFound' });
 		await expect(f.service.show(b, code)).rejects.toMatchObject({ reason: 'notMember' });
 	});
 
 	test.each([['している', ['b', 'a']], ['されている', ['a', 'b']]] as [string, [string, string]][])('ブロック%s相手がいる部屋には入れず、一覧にも出ない', async (_, pair) => {
 		const f = fixture();
-		const { code } = await f.service.create(a, true);
+		const { code } = await f.service.create(a, true, 'hatakyu');
 		f.blocks.push(pair);
 		await expect(f.service.join(b, code)).rejects.toMatchObject({ reason: 'forbidden' });
 		expect(await f.service.list(b)).toEqual([]);
@@ -91,18 +94,18 @@ describe('つみつみハタキュの部屋の出入り', () => {
 
 	test('別の部屋に入ると、前の部屋からは抜ける。入れなければ、前の部屋に残る', async () => {
 		const f = fixture();
-		const first = await f.service.create(a, true);
+		const first = await f.service.create(a, true, 'hatakyu');
 		await f.service.join(b, first.code);
 		await expect(f.service.join(b, '000000')).rejects.toMatchObject({ reason: 'notFound' });
 		expect((await f.store.get(first.code))?.players).toHaveLength(2);
-		const second = await f.service.create(b, true);
+		const second = await f.service.create(b, true, 'hatakyu');
 		expect((await f.store.get(first.code))?.players.map(p => p.userId)).toEqual(['a']);
 		expect(await f.store.getUserRoom('b')).toBe(second.code);
 	});
 
 	test('同時に 2 つの部屋へ入っても、残るのは 1 つ', async () => {
 		const f = fixture();
-		const [x, y] = [await f.service.create(a, true), await f.service.create(c, true)];
+		const [x, y] = [await f.service.create(a, true, 'hatakyu'), await f.service.create(c, true, 'hatakyu')];
 		await Promise.all([f.service.join(b, x.code), f.service.join(b, y.code)]);
 		const rooms = await Promise.all([x, y].map(r => f.store.get(r.code)));
 		expect(rooms.filter(r => r!.players.some(p => p.userId === 'b'))).toHaveLength(1);
@@ -110,7 +113,7 @@ describe('つみつみハタキュの部屋の出入り', () => {
 
 	test('待っている間に 60 秒いない人は外れ、主なら交代する。ゲーム中は外さない', async () => {
 		const f = fixture();
-		const { code } = await f.service.create(a, true);
+		const { code } = await f.service.create(a, true, 'hatakyu');
 		await f.service.present(a, code);
 		await f.service.join(b, code);
 		vi.setSystemTime(T0 + 59000);
@@ -132,7 +135,7 @@ describe('つみつみハタキュの部屋の出入り', () => {
 
 	test('無い部屋・参加していない部屋への在席は断る。無い部屋から抜けるのは断らない', async () => {
 		const f = fixture();
-		const { code } = await f.service.create(a, true);
+		const { code } = await f.service.create(a, true, 'hatakyu');
 		await expect(f.service.present(b, code)).rejects.toMatchObject({ reason: 'notMember' });
 		await expect(f.service.present(a, '999999')).rejects.toMatchObject({ reason: 'notFound' });
 		await expect(f.service.ready(a, '999999', true)).rejects.toMatchObject({ reason: 'notFound' });
@@ -141,7 +144,7 @@ describe('つみつみハタキュの部屋の出入り', () => {
 
 	test('準備の状態が変わらなければ、書きも知らせもしない', async () => {
 		const f = fixture();
-		const { code, revision } = await f.service.create(a, true);
+		const { code, revision } = await f.service.create(a, true, 'hatakyu');
 		await f.service.ready(a, code, false);
 		expect((await f.store.get(code))?.revision).toBe(revision);
 		expect(f.of('room')).toEqual([]);
@@ -158,7 +161,7 @@ describe('つみつみハタキュの部屋の出入り', () => {
 
 	test('全員が抜けると部屋が消え、閉じたことを知らせる', async () => {
 		const f = fixture();
-		const { code } = await f.service.create(a, true);
+		const { code } = await f.service.create(a, true, 'hatakyu');
 		await f.service.leave(a, code);
 		await f.service.leave(a, code);
 		expect(await f.store.get(code)).toBeNull();
@@ -280,5 +283,56 @@ describe('つみつみハタキュの部屋の進行', () => {
 		const now = await other.turn();
 		await g.service.leave([a, b, c].find(u => u !== now)!, other.code);
 		expect(g.published.map(p => p.type)).toEqual(['out', 'room']);
+	});
+});
+
+describe('みんなの素材の部屋', () => {
+	async function materialsRoom() {
+		const f = fixture();
+		const { code } = await f.service.create(a, true, 'materials');
+		await f.service.join(b, code);
+		await f.service.start(a, code);
+		expect(f.pool).not.toHaveBeenCalled();
+		await f.service.ready(b, code, true);
+		await f.service.start(a, code);
+		return { ...f, code, room: async () => (await f.store.get(code))! };
+	}
+
+	test('ハタキュの部屋では素材を選ばない', async () => {
+		const f = fixture();
+		const { code } = await f.playing(b);
+		expect(f.pool).not.toHaveBeenCalled();
+		expect(await f.service.show(a, code)).toMatchObject({ mode: 'hatakyu', poolId: null });
+		expect(await f.service.pool(a, code)).toBeNull();
+	});
+
+	test('始めるときに参加者全員の分で 1 回だけ選び、参加者は同じ素材を受け取る', async () => {
+		const f = await materialsRoom();
+		expect(f.pool.mock.calls.map(([ids]) => ids.toSorted())).toEqual([['a', 'b']]);
+		const shown = await f.service.show(a, f.code);
+		expect(shown.mode).toBe('materials');
+		expect(shown.poolId).toEqual(expect.any(String));
+		expect(shown.tower!.queue.every(name => name.startsWith('m:1-'))).toBe(true);
+		const pool = await f.service.pool(a, f.code);
+		expect(pool!.shapes).toHaveLength(10);
+		expect(await f.service.pool(b, f.code)).toEqual(pool);
+		await expect(f.service.pool(c, f.code)).rejects.toMatchObject({ reason: 'notMember' });
+	});
+
+	test('遊んでいる間は同じ形で計算し、もう一度遊ぶと選び直す', async () => {
+		const f = await materialsRoom();
+		const before = (await f.service.show(a, f.code)).poolId;
+		const turn = (await f.room()).players[0].userId === 'a' ? a : b;
+		await f.service.drop(turn, f.code, OUTSIDE * 3, 0);
+		expect(f.of('dropped')[0].shape).toMatch(/^m:1-/);
+		expect(f.pool).toHaveBeenCalledTimes(1);
+		expect((await f.room()).phase).toBe('ended');
+		await f.service.again(a, f.code);
+		await f.service.ready(b, f.code, true);
+		await f.service.start(a, f.code);
+		expect(f.pool).toHaveBeenCalledTimes(2);
+		const after = await f.service.show(a, f.code);
+		expect(after.poolId).not.toBe(before);
+		expect(after.tower!.queue[0]).toMatch(/^m:2-/);
 	});
 });

@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type * as Redis from 'ioredis';
+import type { HataTowerPool } from '../HataTowerMaterialService.js';
 import { roomMembers } from './room.js';
 import type { HataTowerRoom } from './room.js';
 
@@ -37,6 +38,9 @@ export interface HataTowerRoomStore {
 	/** 番の人が狙っている位置。時間切れのとき、ここに落とす */
 	setAim(code: string, aim: HataTowerAim | null): Promise<void>;
 	getAim(code: string): Promise<HataTowerAim | null>;
+	/** 今の回に使う素材。部屋といっしょに消える */
+	setPool(code: string, pool: HataTowerPool): Promise<void>;
+	getPool(code: string): Promise<HataTowerPool | null>;
 	/** 部屋の画面を開いている知らせ */
 	markPresent(code: string, userId: string): Promise<void>;
 	/** 渡した人のうち、しばらく知らせの無い人 */
@@ -50,6 +54,7 @@ export class MemoryRoomStore implements HataTowerRoomStore {
 	private rooms = new Map<string, HataTowerRoom>();
 	private users = new Map<string, string>();
 	private aims = new Map<string, HataTowerAim>();
+	private pools = new Map<string, HataTowerPool>();
 	private presentUntil = new Map<string, number>();
 
 	public withLock<T>(code: string, fn: () => Promise<T>): Promise<T> {
@@ -76,6 +81,7 @@ export class MemoryRoomStore implements HataTowerRoomStore {
 	public async remove(code: string) {
 		this.rooms.delete(code);
 		this.aims.delete(code);
+		this.pools.delete(code);
 	}
 
 	public async listPublic() {
@@ -98,6 +104,14 @@ export class MemoryRoomStore implements HataTowerRoomStore {
 
 	public async getAim(code: string) {
 		return this.aims.get(code) ?? null;
+	}
+
+	public async setPool(code: string, pool: HataTowerPool) {
+		this.pools.set(code, structuredClone(pool));
+	}
+
+	public async getPool(code: string) {
+		return structuredClone(this.pools.get(code) ?? null);
 	}
 
 	public async markPresent(code: string, userId: string) {
@@ -127,7 +141,7 @@ export class RedisRoomStore implements HataTowerRoomStore {
 	) {
 	}
 
-	private key(kind: 'room' | 'user' | 'aim' | 'lock' | 'present', id: string) {
+	private key(kind: 'room' | 'user' | 'aim' | 'pool' | 'lock' | 'present', id: string) {
 		return `${this.prefix}:${kind}:${id}`;
 	}
 
@@ -163,13 +177,14 @@ export class RedisRoomStore implements HataTowerRoomStore {
 	public async save(room: HataTowerRoom) {
 		const tx = this.redis.multi()
 			.set(this.key('room', room.code), JSON.stringify(room), 'EX', ROOM_TTL_SEC)
-			.zadd(this.listKey, Date.now() + ROOM_TTL_SEC * 1000, room.code);
+			.zadd(this.listKey, Date.now() + ROOM_TTL_SEC * 1000, room.code)
+			.expire(this.key('pool', room.code), ROOM_TTL_SEC);
 		for (const { userId } of roomMembers(room)) tx.expire(this.key('user', userId), ROOM_TTL_SEC);
 		await tx.exec();
 	}
 
 	public async remove(code: string) {
-		await this.redis.multi().del(this.key('room', code), this.key('aim', code)).zrem(this.listKey, code).exec();
+		await this.redis.multi().del(this.key('room', code), this.key('aim', code), this.key('pool', code)).zrem(this.listKey, code).exec();
 	}
 
 	public async listPublic(): Promise<HataTowerRoom[]> {
@@ -195,6 +210,15 @@ export class RedisRoomStore implements HataTowerRoomStore {
 
 	public async getAim(code: string): Promise<HataTowerAim | null> {
 		const json = await this.redis.get(this.key('aim', code));
+		return json == null ? null : JSON.parse(json);
+	}
+
+	public async setPool(code: string, pool: HataTowerPool) {
+		await this.redis.set(this.key('pool', code), JSON.stringify(pool), 'EX', ROOM_TTL_SEC);
+	}
+
+	public async getPool(code: string): Promise<HataTowerPool | null> {
+		const json = await this.redis.get(this.key('pool', code));
 		return json == null ? null : JSON.parse(json);
 	}
 

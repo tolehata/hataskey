@@ -967,6 +967,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<MkFolder v-if="matchQuery([roleCopy.towerMaterialLimitName, 'hataTowerMaterialLimit'])">
+				<template #label>{{ roleCopy.towerMaterialLimitName }}</template>
+				<template #suffix>
+					<span v-if="role.policies.hataTowerMaterialLimit.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.hataTowerMaterialLimit.value }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.hataTowerMaterialLimit)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.hataTowerMaterialLimit.useDefault" :readonly="readonly"><template #label>{{ i18n.ts._role.useBaseValue }}</template></MkSwitch>
+					<MkInput v-model="role.policies.hataTowerMaterialLimit.value" :disabled="role.policies.hataTowerMaterialLimit.useDefault" type="number" :min="0" :max="100" :readonly="readonly"><template #caption>{{ roleCopy.towerMaterialLimitEditorCaption }}</template></MkInput>
+					<MkRange v-model="role.policies.hataTowerMaterialLimit.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''"><template #label>{{ i18n.ts._role.priority }}</template></MkRange>
+				</div>
+			</MkFolder>
+
 			<MkFolder v-if="matchQuery([i18n.ts._role._options.maxFileSize, 'maxFileSizeMb'])">
 				<template #label>{{ i18n.ts._role._options.maxFileSize }}</template>
 				<template #suffix>
@@ -1576,6 +1590,7 @@ const HATA_FORK_POLICY_DEFAULTS: Record<string, boolean | number> = {
 	canRequestRemoteEmoji: false,
 	emojiRequestLimit: 10,
 	hataSideStudioProfileLimit: 3,
+	hataTowerMaterialLimit: 5,
 };
 for (const [key, def] of Object.entries(HATA_FORK_POLICY_DEFAULTS)) {
 	if ((role.value.policies as any)[key] == null) {

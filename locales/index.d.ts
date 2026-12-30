@@ -13383,6 +13383,10 @@ export interface Locale extends ILocale {
          * 規約の更新
          */
         "updateHataTerms": string;
+        /**
+         * つみつみハタキュの素材の管理
+         */
+        "moderateHataTowerMaterial": string;
     };
     "_fileViewer": {
         /**
@@ -19384,6 +19388,197 @@ export interface Locale extends ILocale {
                  * 部屋に接続できませんでした
                  */
                 "joinFailed": string;
+                /**
+                 * モード
+                 */
+                "mode": string;
+                /**
+                 * ハタキュ
+                 */
+                "modeHatakyu": string;
+                /**
+                 * みんなの素材
+                 */
+                "modeMaterials": string;
+                /**
+                 * みんなが追加した素材を、
+                 * 倒れないように高く積み上げましょう。
+                 */
+                "leadMaterials": string;
+                /**
+                 * 順番に 1 個ずつ積みます。自分の番で素材を台から落とした人が脱落し、最後まで残った人の勝ちです。持ち時間は 20 秒で、2 回続けて時間切れになった人も脱落します。素材が少ないときは、ハタキュも落ちてきます。
+                 */
+                "rulesMaterials": string;
+                /**
+                 * つみつみハタキュ（みんなの素材）で {height} まで積み上げました
+                 */
+                "shareTextMaterials": ParameterizedString<"height">;
+                "_materials": {
+                    /**
+                     * 自分の素材
+                     */
+                    "title": string;
+                    /**
+                     * {limit} 個中 {used} 個を追加済み
+                     */
+                    "used": ParameterizedString<"limit" | "used">;
+                    /**
+                     * 素材を追加
+                     */
+                    "add": string;
+                    /**
+                     * 追加できる上限に達しました。素材を削除すると、新しく追加できます。
+                     */
+                    "limitReached": string;
+                    /**
+                     * 現在のロールでは素材を追加できません。
+                     */
+                    "cannotAdd": string;
+                    /**
+                     * 追加した素材はありません
+                     */
+                    "none": string;
+                    /**
+                     * 素材を読み込めませんでした
+                     */
+                    "loadFailed": string;
+                    /**
+                     * 公開中
+                     */
+                    "statusPublic": string;
+                    /**
+                     * 非表示
+                     */
+                    "statusHidden": string;
+                    /**
+                     * 運営により削除
+                     */
+                    "statusRemoved": string;
+                    /**
+                     * 運営の判断、または元の画像がセンシティブに設定されたため、ゲームに表示されません。
+                     */
+                    "hiddenNote": string;
+                    /**
+                     * 画像は削除しました。運営の確認が終わるまで、素材の数に含まれます。
+                     */
+                    "withdrawnNote": string;
+                    /**
+                     * 「{title}」を削除
+                     */
+                    "delete": ParameterizedString<"title">;
+                    /**
+                     * 「{title}」を削除しますか？
+                     */
+                    "deleteConfirm": ParameterizedString<"title">;
+                    /**
+                     * 削除した素材は元に戻せません。
+                     */
+                    "deleteConfirmText": string;
+                    /**
+                     * 素材の追加にあたって
+                     */
+                    "termsTitle": string;
+                    /**
+                     * 追加する前に、次の内容を確認してください。
+                     */
+                    "termsLead": string;
+                    /**
+                     * 同意して続ける
+                     */
+                    "agree": string;
+                    /**
+                     * 規約を読み込めませんでした
+                     */
+                    "termsFailed": string;
+                    /**
+                     * 同意を記録できませんでした
+                     */
+                    "agreeFailed": string;
+                    /**
+                     * 画像を選択
+                     */
+                    "choose": string;
+                    /**
+                     * 画像を変更
+                     */
+                    "change": string;
+                    /**
+                     * 5 MB までの PNG・JPEG・WebP の画像を使用できます。背景が透明か単色の画像は、絵の形に合わせて縁取りします。それ以外の画像は、角の丸い札になります。
+                     */
+                    "requirements": string;
+                    /**
+                     * 縁取りしています
+                     */
+                    "processing": string;
+                    /**
+                     * 絵の形に合わせて縁取りしました
+                     */
+                    "kindCutout": string;
+                    /**
+                     * 背景を取り除いて縁取りしました
+                     */
+                    "kindBackground": string;
+                    /**
+                     * 角の丸い札にしました
+                     */
+                    "kindCard": string;
+                    /**
+                     * 仕上がりの見本
+                     */
+                    "preview": string;
+                    /**
+                     * 名前
+                     */
+                    "name": string;
+                    /**
+                     * 追加
+                     */
+                    "submit": string;
+                    /**
+                     * 追加すると、すぐに他の利用者のゲームにも表示されます。
+                     */
+                    "submitNote": string;
+                    /**
+                     * 素材を追加しました
+                     */
+                    "added": string;
+                    /**
+                     * この画像は使用できません。形式、サイズ、センシティブの設定を確認してください。
+                     */
+                    "invalidFile": string;
+                    /**
+                     * 絵が小さすぎるか、細すぎます。別の画像を選択してください。
+                     */
+                    "tooSmall": string;
+                    /**
+                     * 短時間に多くの画像を処理しました。しばらくしてからお試しください。
+                     */
+                    "tooMany": string;
+                    /**
+                     * 処理できませんでした。しばらくしてからお試しください。
+                     */
+                    "failed": string;
+                    /**
+                     * 使った素材
+                     */
+                    "usedPieces": string;
+                    /**
+                     * 「{title}」を通報
+                     */
+                    "report": ParameterizedString<"title">;
+                    /**
+                     * 通報済み
+                     */
+                    "reported": string;
+                    /**
+                     * 通報の理由
+                     */
+                    "reportReason": string;
+                    /**
+                     * 通報できませんでした
+                     */
+                    "reportFailed": string;
+                };
             };
             "_index": {
                 /**
@@ -19849,6 +20044,18 @@ export interface Locale extends ILocale {
              * HataSideStudioのプロファイル上限
              */
             "sideStudioProfileLimitName": string;
+            /**
+             * つみつみハタキュの素材の上限
+             */
+            "towerMaterialLimitName": string;
+            /**
+             * 1 人が追加できる素材の数（0〜100、既定: 5）。0 にすると追加できません。
+             */
+            "towerMaterialLimitBaseCaption": string;
+            /**
+             * 1 人が追加できる素材の数です（0〜100）。0 にすると追加できません。上限を下げても、追加済みの素材は残ります。
+             */
+            "towerMaterialLimitEditorCaption": string;
         };
         "_drawingTool": {
             /**
@@ -69187,6 +69394,78 @@ export interface Locale extends ILocale {
             "sampleUser": string;
         };
         "_admin": {
+            "_towerMaterials": {
+                /**
+                 * つみつみハタキュの素材
+                 */
+                "title": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 通報あり
+                 */
+                "reported": string;
+                /**
+                 * 非表示
+                 */
+                "hidden": string;
+                /**
+                 * {n} 件
+                 */
+                "total": ParameterizedString<"n">;
+                /**
+                 * 該当する素材はありません
+                 */
+                "none": string;
+                /**
+                 * 通報 {n} 件
+                 */
+                "reportCount": ParameterizedString<"n">;
+                /**
+                 * 「{title}」を非表示にする
+                 */
+                "hide": ParameterizedString<"title">;
+                /**
+                 * 「{title}」を再公開
+                 */
+                "show": ParameterizedString<"title">;
+                /**
+                 * 「{title}」を削除
+                 */
+                "delete": ParameterizedString<"title">;
+                /**
+                 * 理由（任意）
+                 */
+                "reason": string;
+                /**
+                 * 「{title}」を削除しますか？
+                 */
+                "deleteConfirm": ParameterizedString<"title">;
+                /**
+                 * 素材の画像も削除され、元に戻せません。
+                 */
+                "deleteConfirmText": string;
+                /**
+                 * 操作を完了できませんでした
+                 */
+                "failed": string;
+                "_log": {
+                    /**
+                     * 非表示
+                     */
+                    "hide": string;
+                    /**
+                     * 再公開
+                     */
+                    "show": string;
+                    /**
+                     * 削除
+                     */
+                    "delete": string;
+                };
+            };
             "_hataskRecap": {
                 /**
                  * Recap（1 年のふり返り）

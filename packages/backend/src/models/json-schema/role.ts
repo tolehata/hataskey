@@ -240,6 +240,10 @@ export const packedRolePoliciesSchema = {
 			type: 'integer',
 			optional: false, nullable: false,
 		},
+		hataTowerMaterialLimit: {
+			type: 'integer',
+			optional: false, nullable: false,
+		},
 		canUseMascot: {
 			type: 'boolean',
 			optional: false, nullable: false,

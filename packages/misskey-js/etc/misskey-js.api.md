@@ -420,6 +420,15 @@ type AdminHataTermsUpdateRequest = operations['admin___hata___terms___update']['
 type AdminHataTermsUpdateResponse = operations['admin___hata___terms___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type AdminHataTowerMaterialsListRequest = operations['admin___hata___tower___materials___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataTowerMaterialsListResponse = operations['admin___hata___tower___materials___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataTowerMaterialsModerateRequest = operations['admin___hata___tower___materials___moderate']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
 type AdminInviteCreateRequest = operations['admin___invite___create']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -1273,6 +1282,7 @@ export type Channels = {
             code: string;
         };
         events: {
+            pool: (p: HataTowerPool) => void;
             room: (p: HataTowerRoom) => void;
             aim: (p: {
                 userId: string;
@@ -2127,6 +2137,9 @@ declare namespace entities {
         AdminHataTermsShowResponse,
         AdminHataTermsUpdateRequest,
         AdminHataTermsUpdateResponse,
+        AdminHataTowerMaterialsListRequest,
+        AdminHataTowerMaterialsListResponse,
+        AdminHataTowerMaterialsModerateRequest,
         AdminHatagoesCarouselShowResponse,
         AdminHatagoesCarouselUpdateRequest,
         AdminHatagoesCarouselUpdateResponse,
@@ -2793,6 +2806,14 @@ declare namespace entities {
         HataTowerJoinRoomRequest,
         HataTowerJoinRoomResponse,
         HataTowerLeaveRoomRequest,
+        HataTowerMaterialsCreateRequest,
+        HataTowerMaterialsCreateResponse,
+        HataTowerMaterialsDeleteRequest,
+        HataTowerMaterialsListMineResponse,
+        HataTowerMaterialsPoolResponse,
+        HataTowerMaterialsPreviewRequest,
+        HataTowerMaterialsPreviewResponse,
+        HataTowerMaterialsReportRequest,
         HataTowerRankingRequest,
         HataTowerRankingResponse,
         HataTowerRegisterRequest,
@@ -3232,6 +3253,8 @@ declare namespace entities {
         HataigoChatMessage,
         HataTowerRoom,
         HataTowerRankingEntry,
+        HataTowerMaterial,
+        HataTowerPool,
         MetaLite,
         MetaDetailedOnly,
         MetaDetailed,
@@ -4738,6 +4761,36 @@ type HataTowerJoinRoomResponse = operations['hata___tower___join-room']['respons
 type HataTowerLeaveRoomRequest = operations['hata___tower___leave-room']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type HataTowerMaterial = components['schemas']['HataTowerMaterial'];
+
+// @public (undocumented)
+type HataTowerMaterialsCreateRequest = operations['hata___tower___materials___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsCreateResponse = operations['hata___tower___materials___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsDeleteRequest = operations['hata___tower___materials___delete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsListMineResponse = operations['hata___tower___materials___list-mine']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsPoolResponse = operations['hata___tower___materials___pool']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsPreviewRequest = operations['hata___tower___materials___preview']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsPreviewResponse = operations['hata___tower___materials___preview']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerMaterialsReportRequest = operations['hata___tower___materials___report']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTowerPool = components['schemas']['HataTowerPool'];
+
+// @public (undocumented)
 type HataTowerRankingEntry = components['schemas']['HataTowerRankingEntry'];
 
 // @public (undocumented)
@@ -5157,6 +5210,9 @@ type ModerationLog = {
     type: 'updateHataTerms';
     info: ModerationLogPayloads['updateHataTerms'];
 } | {
+    type: 'moderateHataTowerMaterial';
+    info: ModerationLogPayloads['moderateHataTowerMaterial'];
+} | {
     type: 'approveRegistrationApplication';
     info: ModerationLogPayloads['approveRegistrationApplication'];
 } | {
@@ -5324,7 +5380,7 @@ type ModerationLog = {
 });
 
 // @public (undocumented)
-export const moderationLogTypes: readonly ["deleteHatadyRecord", "deleteHataskRecord", "warnHatadyUser", "warnHataskUser", "updateHataTerms", "voteRegistrationApplication", "approveRegistrationApplication", "rejectRegistrationApplication", "updateServerSettings", "suspend", "unsuspend", "updateUserNote", "addCustomEmoji", "updateCustomEmoji", "deleteCustomEmoji", "assignRole", "unassignRole", "createRole", "updateRole", "deleteRole", "clearQueue", "promoteQueue", "deleteDriveFile", "deleteNote", "createGlobalAnnouncement", "createUserAnnouncement", "updateGlobalAnnouncement", "updateUserAnnouncement", "deleteGlobalAnnouncement", "deleteUserAnnouncement", "resetPassword", "suspendRemoteInstance", "unsuspendRemoteInstance", "updateRemoteInstanceNote", "markSensitiveDriveFile", "unmarkSensitiveDriveFile", "resolveAbuseReport", "forwardAbuseReport", "updateAbuseReportNote", "createInvitation", "createAd", "updateAd", "deleteAd", "createAvatarDecoration", "updateAvatarDecoration", "deleteAvatarDecoration", "unsetMfa", "unsetUserAvatar", "unsetUserBanner", "createSystemWebhook", "updateSystemWebhook", "deleteSystemWebhook", "createAbuseReportNotificationRecipient", "updateAbuseReportNotificationRecipient", "deleteAbuseReportNotificationRecipient", "deleteAccount", "deletePage", "deleteFlash", "deleteGalleryPost", "deleteChatRoom", "updateProxyAccountDescription"];
+export const moderationLogTypes: readonly ["deleteHatadyRecord", "deleteHataskRecord", "warnHatadyUser", "warnHataskUser", "updateHataTerms", "moderateHataTowerMaterial", "voteRegistrationApplication", "approveRegistrationApplication", "rejectRegistrationApplication", "updateServerSettings", "suspend", "unsuspend", "updateUserNote", "addCustomEmoji", "updateCustomEmoji", "deleteCustomEmoji", "assignRole", "unassignRole", "createRole", "updateRole", "deleteRole", "clearQueue", "promoteQueue", "deleteDriveFile", "deleteNote", "createGlobalAnnouncement", "createUserAnnouncement", "updateGlobalAnnouncement", "updateUserAnnouncement", "deleteGlobalAnnouncement", "deleteUserAnnouncement", "resetPassword", "suspendRemoteInstance", "unsuspendRemoteInstance", "updateRemoteInstanceNote", "markSensitiveDriveFile", "unmarkSensitiveDriveFile", "resolveAbuseReport", "forwardAbuseReport", "updateAbuseReportNote", "createInvitation", "createAd", "updateAd", "deleteAd", "createAvatarDecoration", "updateAvatarDecoration", "deleteAvatarDecoration", "unsetMfa", "unsetUserAvatar", "unsetUserBanner", "createSystemWebhook", "updateSystemWebhook", "deleteSystemWebhook", "createAbuseReportNotificationRecipient", "updateAbuseReportNotificationRecipient", "deleteAbuseReportNotificationRecipient", "deleteAccount", "deletePage", "deleteFlash", "deleteGalleryPost", "deleteChatRoom", "updateProxyAccountDescription"];
 
 // @public (undocumented)
 type MuteCreateRequest = operations['mute___create']['requestBody']['content']['application/json'];
@@ -5896,7 +5952,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseAiUsage", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canUseUiC", "canUseHatabo", "hataboLimit", "hataboWindow", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "emailNotifyMention", "emailNotifyReply", "emailNotifyQuote", "emailNotifyFollow", "emailNotifyFollowRequest", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "hataTowerMaterialLimit", "canUseAiUsage", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canUseUiC", "canUseHatabo", "hataboLimit", "hataboWindow", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "emailNotifyMention", "emailNotifyReply", "emailNotifyQuote", "emailNotifyFollow", "emailNotifyFollowRequest", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];
@@ -6387,8 +6443,8 @@ type VerifyEmailRequest = operations['verify-email']['requestBody']['content']['
 //
 // src/entities.ts:57:2 - (ae-forgotten-export) The symbol "ModerationLogPayloads" needs to be exported by the entry point index.d.ts
 // src/streaming.ts:57:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:291:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:302:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:292:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:303:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

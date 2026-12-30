@@ -6,10 +6,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 import Room from './room.vue';
+import { findShape } from '@/utility/hata-tower/draw.js';
 import type { HataTowerRoom } from '@/utility/hata-tower/room-session.js';
 
 const api = vi.hoisted(() => vi.fn());
-const os = vi.hoisted(() => ({ confirm: vi.fn(), toast: vi.fn() }));
+const os = vi.hoisted(() => ({ confirm: vi.fn(), toast: vi.fn(), popup: vi.fn((..._: any[]) => ({ dispose: () => {} })) }));
 const router = vi.hoisted(() => ({ push: vi.fn(), navHook: null as null | ((path: string) => boolean), getCurrentFullPath: () => '/hatakyu-tower/room/123456', pushByPath: vi.fn() }));
 const stream = vi.hoisted(() => ({ handlers: new Map<string, () => void>(), useChannel: vi.fn() }));
 const board = vi.hoisted(() => ({ attrs: null as any }));
@@ -24,7 +25,7 @@ vi.mock('@/stream.js', () => ({ useStream: () => ({ useChannel: stream.useChanne
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 vi.mock('@/utility/sound.js', () => ({ playUrl: async () => {}, loadAudio: async () => undefined, isMute: () => false }));
 vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: vi.fn() }));
-vi.mock('@/utility/hata-tower/sprites.js', () => ({ getSprite: () => null, loadSprite: async () => null }));
+vi.mock('@/utility/hata-tower/sprites.js', () => ({ getSprite: () => null, loadSprite: async () => null, preloadMaterials: async () => {} }));
 vi.mock('@/components/MkButton.vue', () => ({ default: { props: ['disabled'], setup: (props: any, { slots }: any) => () => h('button', { disabled: props.disabled }, slots.default?.()) } }));
 vi.mock('@/components/hatakyu-tower/HataTowerBoard.vue', () => ({ default: { inheritAttrs: false, setup: (_: unknown, { attrs, slots }: any) => () => { board.attrs = attrs; return h('div', { id: 'board' }, [slots.start?.(), slots.default?.()]); } } }));
 
@@ -32,7 +33,7 @@ const handlers = new Map<string, (body: any) => void>();
 const connection = { on: (type: string, fn: (body: any) => void) => handlers.set(type, fn), send: vi.fn(), dispose: vi.fn() };
 const user = (id: string) => ({ id, username: id, name: `名前${id}` }) as HataTowerRoom['players'][number]['user'];
 const waiting: HataTowerRoom = {
-	code: '123456', isPublic: true, mode: 'hatakyu', phase: 'waiting', hostId: 'a', turnUserId: null, remainingMs: null, winnerId: null, revision: 1, tower: null,
+	code: '123456', isPublic: true, mode: 'hatakyu', phase: 'waiting', hostId: 'a', turnUserId: null, poolId: null, remainingMs: null, winnerId: null, revision: 1, tower: null,
 	players: [{ user: user('a'), ready: false, out: false }, { user: user('b'), ready: true, out: false }],
 };
 const playing: HataTowerRoom = {
@@ -187,4 +188,21 @@ test('部屋が閉じられたら、入口に戻れる', async () => {
 	handlers.get('closed')!(null);
 	await flush();
 	expect(host.textContent).toContain('部屋が閉じられました');
+});
+
+test('素材の部屋では、届いた素材を覚え、終わると使った素材を開ける', async () => {
+	const shape = { name: 'm:x', w: 1, h: 1, card: false, hasDeco: false, area: 1, outlines: [], parts: [] };
+	const image = { url: 'https://example.invalid/x.webp', title: '赤い丸', author: { id: 'b', username: 'b', name: null } };
+	await mount({ ...waiting, mode: 'materials' });
+	expect(host.textContent).toContain('みんなの素材');
+	handlers.get('pool')!({ shapes: [shape], images: { 'm:x': image } });
+	handlers.get('room')!({ ...playing, mode: 'materials', poolId: 'p1', tower: { ...playing.tower!, pieces: [{ id: 1, shape: 'm:x', x: 0, y: 0, angle: 0 }, { id: 2, shape: 'waving', x: 0, y: 0, angle: 0 }] } });
+	await flush();
+	expect(findShape('m:x')).toEqual(shape);
+	expect(button('使った素材')).toBeUndefined();
+	handlers.get('ended')!({ winnerId: 'a', height: 10 });
+	await flush();
+	button('使った素材').click();
+	await flush();
+	expect(os.popup.mock.calls[0][1]).toEqual({ materials: [{ id: 'x', ...image }] });
 });

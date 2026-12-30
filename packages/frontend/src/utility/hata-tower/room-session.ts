@@ -6,6 +6,8 @@
 import { reactive } from 'vue';
 import type * as Misskey from 'misskey-js';
 import type { HataTowerPiece } from 'misskey-bubble-game';
+import { setTowerMaterials } from './materials.js';
+import { preloadMaterials } from './sprites.js';
 import { DropPlayback } from './playback.js';
 
 type Channel = Misskey.Channels['hataTowerRoom'];
@@ -45,6 +47,8 @@ export function createRoomSession(opts: { meId: string; send: Send }) {
 	let pieces: HataTowerPiece[] = [];
 	let highest: HataTowerPiece[] = [];
 	let playback: { player: DropPlayback; event: Bodies['dropped'] } | null = null;
+	/** この回に塔へ載った駒の名前。落ちた駒も含む */
+	let used = new Set<string>();
 	const pending: RoomEvent[] = [];
 	let revision = -1;
 	let deadline: number | null = null;
@@ -81,6 +85,10 @@ export function createRoomSession(opts: { meId: string; send: Send }) {
 	function apply({ type, body, at }: RoomEvent, now: number) {
 		const room = state.room;
 		switch (type) {
+			case 'pool':
+				setTowerMaterials(body);
+				void preloadMaterials();
+				break;
 			case 'room': {
 				const isNewTurn = room?.turnUserId !== body.turnUserId || room?.phase !== body.phase || body.tower?.placed !== state.placed;
 				state.room = { ...body, players: body.players.map(player => ({ ...player })) }; // 知らせに合わせて書き換えるので、写しを持つ
@@ -90,11 +98,13 @@ export function createRoomSession(opts: { meId: string; send: Send }) {
 				if (body.phase === 'waiting') {
 					state.notice = null;
 					highest = [];
+					used = new Set();
 				}
 				state.best = body.tower?.best ?? 0;
 				state.queue = body.tower?.queue ?? [];
 				state.placed = body.tower?.placed ?? 0;
 				pieces = body.tower?.pieces ?? [];
+				for (const piece of pieces) used.add(piece.shape);
 				if (highest.length === 0) highest = pieces;
 				setHeight(body.tower?.height ?? 0);
 				break;
@@ -105,6 +115,7 @@ export function createRoomSession(opts: { meId: string; send: Send }) {
 			case 'dropped':
 				// 画面を隠していた間の手は、届いた時刻から数えて、再生を飛ばす
 				playback = { player: new DropPlayback(pieces, body, now - at > 1500 ? at : now), event: body };
+				used.add(body.shape);
 				droppedAt = null;
 				nextAim = null;
 				deadline = null;
@@ -197,5 +208,6 @@ export function createRoomSession(opts: { meId: string; send: Send }) {
 		},
 		/** いちばん高かったときの塔（結果の絵に使う） */
 		highest: () => highest,
+		used: (): ReadonlySet<string> => used,
 	};
 }

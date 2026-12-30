@@ -10,11 +10,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" :class="$style.round" :aria-label="copy.backToTop" :title="copy.backToTop" @click="emit('back')"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<h1>{{ copy.multi }}</h1>
 		</div>
-		<p :class="$style.rules">{{ copy.rules }}</p>
+		<p :class="$style.rules">{{ mode === 'materials' ? copy.rulesMaterials : copy.rules }}</p>
 		<div v-if="error != null" :class="$style.error" role="alert">{{ error }}</div>
 
 		<section :class="$style.section">
 			<h2>{{ copy.createRoom }}</h2>
+			<HataTowerModeSelect v-model="mode"/>
 			<MkSwitch v-model="listed">
 				<template #label>{{ copy.listed }}</template>
 				<template #caption>{{ copy.listedCaption }}</template>
@@ -43,6 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" class="_button" :class="$style.room" :disabled="!isOpen(room)" @click="join(room.code)">
 						<MkAvatar :user="hostOf(room)" :class="$style.avatar"/>
 						<span :class="$style.name">{{ copyx.roomOf({ name: hostOf(room).name || hostOf(room).username }) }}</span>
+						<span v-if="room.mode === 'materials'" :class="$style.count">{{ copy.modeMaterials }}</span>
 						<span v-if="room.phase !== 'waiting'" :class="$style.count">{{ room.phase === 'playing' ? copy.statusPlaying : copy.statusEnded }}</span>
 						<span :class="$style.count">{{ copyx.players({ n: number(room.players.length), max: number(PLAYERS_MAX) }) }}</span>
 						<i v-if="isOpen(room)" class="ti ti-chevron-right" aria-hidden="true"></i>
@@ -57,7 +59,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref, shallowRef } from 'vue';
 import type * as Misskey from 'misskey-js';
+import type { HataTowerMode } from 'misskey-bubble-game';
 import type { HataTowerRoom } from '@/utility/hata-tower/room-session.js';
+import HataTowerModeSelect from '@/components/hatakyu-tower/HataTowerModeSelect.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
@@ -69,12 +73,14 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 
 const PLAYERS_MAX = 4;
 
+const props = defineProps<{ mode: HataTowerMode }>();
 const emit = defineEmits<{ (ev: 'back'): void }>();
 
 const copy = i18n.ts._hata._games._tower;
 const copyx = i18n.tsx._hata._games._tower;
 const router = useRouter();
 
+const mode = ref(props.mode);
 const listed = ref(true);
 const creating = ref(false);
 const input = ref('');
@@ -110,7 +116,7 @@ async function create() {
 	creating.value = true;
 	error.value = null;
 	try {
-		join((await misskeyApi('hata/tower/create-room', { isPublic: listed.value })).code);
+		join((await misskeyApi('hata/tower/create-room', { isPublic: listed.value, mode: mode.value })).code);
 	} catch (err) {
 		error.value = roomErrorText(err);
 	} finally {

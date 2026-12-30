@@ -99,6 +99,9 @@ import type {
 	AdminHataTermsShowResponse,
 	AdminHataTermsUpdateRequest,
 	AdminHataTermsUpdateResponse,
+	AdminHataTowerMaterialsListRequest,
+	AdminHataTowerMaterialsListResponse,
+	AdminHataTowerMaterialsModerateRequest,
 	AdminHatagoesCarouselShowResponse,
 	AdminHatagoesCarouselUpdateRequest,
 	AdminHatagoesCarouselUpdateResponse,
@@ -765,6 +768,14 @@ import type {
 	HataTowerJoinRoomRequest,
 	HataTowerJoinRoomResponse,
 	HataTowerLeaveRoomRequest,
+	HataTowerMaterialsCreateRequest,
+	HataTowerMaterialsCreateResponse,
+	HataTowerMaterialsDeleteRequest,
+	HataTowerMaterialsListMineResponse,
+	HataTowerMaterialsPoolResponse,
+	HataTowerMaterialsPreviewRequest,
+	HataTowerMaterialsPreviewResponse,
+	HataTowerMaterialsReportRequest,
 	HataTowerRankingRequest,
 	HataTowerRankingResponse,
 	HataTowerRegisterRequest,
@@ -1212,6 +1223,8 @@ export type Endpoints = {
 	'admin/hata/hatabo-logs': { req: AdminHataHataboLogsRequest; res: AdminHataHataboLogsResponse };
 	'admin/hata/terms/show': { req: AdminHataTermsShowRequest; res: AdminHataTermsShowResponse };
 	'admin/hata/terms/update': { req: AdminHataTermsUpdateRequest; res: AdminHataTermsUpdateResponse };
+	'admin/hata/tower/materials/list': { req: AdminHataTowerMaterialsListRequest; res: AdminHataTowerMaterialsListResponse };
+	'admin/hata/tower/materials/moderate': { req: AdminHataTowerMaterialsModerateRequest; res: EmptyResponse };
 	'admin/hatagoes/carousel/show': { req: EmptyRequest; res: AdminHatagoesCarouselShowResponse };
 	'admin/hatagoes/carousel/update': { req: AdminHatagoesCarouselUpdateRequest; res: AdminHatagoesCarouselUpdateResponse };
 	'admin/hatask/flowers/festival/show': { req: EmptyRequest; res: AdminHataskFlowersFestivalShowResponse };
@@ -1623,6 +1636,12 @@ export type Endpoints = {
 	'hata/tower/create-room': { req: HataTowerCreateRoomRequest; res: HataTowerCreateRoomResponse };
 	'hata/tower/join-room': { req: HataTowerJoinRoomRequest; res: HataTowerJoinRoomResponse };
 	'hata/tower/leave-room': { req: HataTowerLeaveRoomRequest; res: EmptyResponse };
+	'hata/tower/materials/create': { req: HataTowerMaterialsCreateRequest; res: HataTowerMaterialsCreateResponse };
+	'hata/tower/materials/delete': { req: HataTowerMaterialsDeleteRequest; res: EmptyResponse };
+	'hata/tower/materials/list-mine': { req: EmptyRequest; res: HataTowerMaterialsListMineResponse };
+	'hata/tower/materials/pool': { req: EmptyRequest; res: HataTowerMaterialsPoolResponse };
+	'hata/tower/materials/preview': { req: HataTowerMaterialsPreviewRequest; res: HataTowerMaterialsPreviewResponse };
+	'hata/tower/materials/report': { req: HataTowerMaterialsReportRequest; res: EmptyResponse };
 	'hata/tower/ranking': { req: HataTowerRankingRequest; res: HataTowerRankingResponse };
 	'hata/tower/register': { req: HataTowerRegisterRequest; res: HataTowerRegisterResponse };
 	'hata/tower/rooms': { req: EmptyRequest; res: HataTowerRoomsResponse };

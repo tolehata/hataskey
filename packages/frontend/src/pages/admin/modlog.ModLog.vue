@@ -86,6 +86,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="log.type === 'deleteFlash'">: @{{ log.info.flashUserUsername }}</span>
 			<span v-else-if="log.type === 'deleteGalleryPost'">: @{{ log.info.postUserUsername }}</span>
 			<span v-else-if="log.type === 'updateHataTerms'">: {{ i18n.ts._hata._consentManager._terms[log.info.kind] }} ({{ i18n.tsx._hata._consentManager._terms.revision({ n: String(log.info.revision) }) }})</span>
+			<span v-else-if="log.type === 'moderateHataTowerMaterial'">: {{ i18n.ts._hata._admin._towerMaterials._log[log.info.action] }} ({{ log.info.title }})</span>
 			<span v-else-if="log.type === 'deleteChatRoom'">: @{{ log.info.room.name }}</span>
 		</template>
 	</template>
@@ -93,6 +94,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i v-if="log.type === 'updateServerSettings'" class="ti ti-settings"></i>
 		<i v-else-if="log.type === 'updateUserNote'" class="ti ti-pencil"></i>
 		<i v-else-if="log.type === 'updateHataTerms'" class="ti ti-file-text"></i>
+		<i v-else-if="log.type === 'moderateHataTowerMaterial'" class="ti ti-photo"></i>
 		<i v-else-if="log.type === 'suspend'" class="ti ti-user-x"></i>
 		<i v-else-if="log.type === 'unsuspend'" class="ti ti-user-check"></i>
 		<i v-else-if="log.type === 'resetPassword'" class="ti ti-key"></i>
@@ -242,6 +244,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<CodeDiff :context="5" :hideHeader="true" :oldString="log.info.before ?? i18n.ts._hata._consentManager._terms.defaultText" :newString="log.info.after ?? i18n.ts._hata._consentManager._terms.defaultText" maxHeight="300px"/>
 			</div>
 			<div v-if="log.info.reconsent">{{ i18n.ts._hata._consentManager._terms.reconsentRequested }}: {{ log.info.cleared }}</div>
+		</template>
+		<!-- 旗鯖fork: つみつみハタキュのみんなの素材 -->
+		<template v-else-if="log.type === 'moderateHataTowerMaterial'">
+			<div>{{ i18n.ts.user }}: <MkA :to="`/admin/user/${log.info.userId}`" class="_link">@{{ log.info.userUsername ?? log.info.userId }}</MkA></div>
+			<div v-if="log.info.reason">{{ i18n.ts._hata._admin._towerMaterials.reason }}: {{ log.info.reason }}</div>
 		</template>
 		<template v-else-if="log.type === 'updateProxyAccountDescription'">
 			<div :class="$style.diff">

@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<b>{{ room.code }}</b>
 				<MkButton rounded small @click="copyToClipboard(`${url}/hatakyu-tower/room/${room.code}`)"><i class="ti ti-link" aria-hidden="true"></i> {{ copy.copyLink }}</MkButton>
 			</div>
+			<div :class="$style.mode">{{ copy.mode }}: {{ isMaterials ? copy.modeMaterials : copy.modeHatakyu }}</div>
 			<ul :class="$style.people">
 				<li v-for="player in room.players" :key="player.user.id">
 					<MkAvatar :user="player.user" :class="$style.avatar"/>
@@ -27,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span>{{ player.user.id === room.hostId ? copy.host : player.ready ? copy.ready : copy.notReady }}</span>
 				</li>
 			</ul>
-			<p :class="$style.rules">{{ copy.rules }}</p>
+			<p :class="$style.rules">{{ isMaterials ? copy.rulesMaterials : copy.rules }}</p>
 			<template v-if="isHost">
 				<MkButton primary rounded full large :disabled="startHint != null" @click="send('start', null)"><i class="ti ti-player-play" aria-hidden="true"></i> {{ copy.start }}</MkButton>
 				<p v-if="startHint != null" :class="$style.hint">{{ startHint }}</p>
@@ -64,7 +65,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</HataTowerBoard>
 		<HataTowerResult v-if="room.phase === 'ended'" :title="winnerText" :pieces="session.highest()">
-			<template #detail>{{ copyx.roomResult({ n: number(state.placed), height: formatHeight(state.best) }) }}</template>
+			<template #detail>
+				<span>{{ copyx.roomResult({ n: number(state.placed), height: formatHeight(state.best) }) }}</span>
+				<button v-if="materials.length > 0" type="button" class="_textButton" @click="showUsedMaterials(materials)"><i class="ti ti-photo" aria-hidden="true"></i> {{ copy._materials.usedPieces }}</button>
+			</template>
 			<template #actions>
 				<MkButton primary rounded full @click="send('again', null)"><i class="ti ti-refresh" aria-hidden="true"></i> {{ copy.again }}</MkButton>
 				<MkButton rounded full @click="router.push('/hatakyu-tower')"><i class="ti ti-door-exit" aria-hidden="true"></i> {{ copy.leaveRoom }}</MkButton>
@@ -93,7 +97,9 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { formatHeight } from '@/utility/hata-tower/format.js';
 import { useLeaveConfirm } from '@/utility/hata-tower/leave-confirm.js';
 import { roomErrorText } from '@/utility/hata-tower/room-error.js';
+import { usedMaterials } from '@/utility/hata-tower/materials.js';
 import { createRoomSession } from '@/utility/hata-tower/room-session.js';
+import { showUsedMaterials } from '@/utility/hata-tower/show-used-materials.js';
 import { playTowerSound, useTowerBgm } from '@/utility/hata-tower/sound.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
@@ -119,6 +125,8 @@ const state = session.state;
 
 const room = computed(() => state.room);
 const me = computed(() => room.value?.players.find(player => player.user.id === $i!.id));
+const isMaterials = computed(() => room.value?.mode === 'materials');
+const materials = computed(() => room.value?.phase === 'ended' ? usedMaterials(session.used()) : []);
 const isHost = computed(() => room.value?.hostId === $i!.id);
 const nameOf = (userId: string | null) => {
 	const user = room.value?.players.find(player => player.user.id === userId)?.user;
@@ -172,6 +180,7 @@ function connect(code: string) {
 	connection?.dispose();
 	const channel = connection = stream.useChannel('hataTowerRoom', { code });
 	channel.on('room', body => session.receive('room', body, clock()));
+	channel.on('pool', body => session.receive('pool', body, clock()));
 	channel.on('aim', body => session.receive('aim', body, clock()));
 	channel.on('dropped', body => session.receive('dropped', body, clock()));
 	channel.on('turn', body => session.receive('turn', body, clock()));
@@ -266,6 +275,11 @@ definePage(() => ({ title: copy.title, icon: 'ti ti-stack-2' }));
 		text-indent: 0.2em;
 		font-variant-numeric: tabular-nums;
 	}
+}
+
+.mode {
+	font-weight: 700;
+	text-align: center;
 }
 
 .people {

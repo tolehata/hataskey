@@ -6,19 +6,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <PageWithHeader backPath="/games" :actions="guestActions">
 	<div v-if="view === 'solo'" :class="$style.play">
-		<XSolo :best="best" @best="height => best = Math.max(best, height)" @quit="leaveSolo"/>
+		<XSolo :mode="mode" :best="best" @best="height => best = Math.max(best, height)" @quit="leaveSolo"/>
 	</div>
-	<XLobby v-else-if="view === 'lobby'" @back="view = 'home'"/>
+	<XLobby v-else-if="view === 'lobby'" :mode="mode" @back="view = 'home'"/>
 	<div v-else class="_spacer" style="--MI_SPACER-w: 560px;">
 		<div :class="$style.home">
 			<HataTowerPile/>
 			<h1 :class="$style.title">{{ copy.title }}</h1>
-			<p :class="$style.lead" style="white-space: pre-line;">{{ copy.lead }}</p>
+			<p :class="$style.lead" style="white-space: pre-line;">{{ mode === 'materials' ? copy.leadMaterials : copy.lead }}</p>
+			<HataTowerModeSelect v-model="mode"/>
 			<div :class="$style.best"><i class="ti ti-trophy" aria-hidden="true"></i><span>{{ copy.best }}</span><span>{{ best > 0 ? formatHeight(best) : copy.noBest }}</span></div>
 			<div :class="$style.buttons">
 				<MkButton primary rounded full large @click="view = 'solo'"><i class="ti ti-user" aria-hidden="true"></i> {{ copy.solo }}</MkButton>
 				<MkButton rounded full large @click="openLobby"><i class="ti ti-users" aria-hidden="true"></i> {{ copy.multi }}</MkButton>
 			</div>
+			<MkButton v-if="$i != null && mode === 'materials'" link to="/hatakyu-tower/materials" rounded :class="$style.materials"><i class="ti ti-photo" aria-hidden="true"></i> {{ copy._materials.title }}</MkButton>
 			<p v-if="$i == null" :class="$style.note">{{ copy.guestNote }}</p>
 			<MkButton rounded role="switch" :aria-label="copy.sound" :aria-checked="towerSound" :class="$style.sound" @click="towerSound = !towerSound">
 				<i :class="towerSound ? 'ti ti-volume' : 'ti ti-volume-off'" aria-hidden="true"></i> {{ copy.sound }} {{ towerSound ? i18n.ts.on : i18n.ts.off }}
@@ -55,10 +57,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, shallowRef } from 'vue';
+import { ref, shallowRef, watch } from 'vue';
 import type * as Misskey from 'misskey-js';
+import type { HataTowerMode } from 'misskey-bubble-game';
 import XLobby from './lobby.vue';
 import XSolo from './solo.vue';
+import HataTowerModeSelect from '@/components/hatakyu-tower/HataTowerModeSelect.vue';
 import HataTowerPile from '@/components/hatakyu-tower/HataTowerPile.vue';
 import MkButton from '@/components/MkButton.vue';
 import number from '@/filters/number.js';
@@ -78,21 +82,30 @@ const copyx = i18n.tsx._hata._games._tower;
 const guestActions = $i ? undefined : [{ icon: 'ti ti-home', text: i18n.ts.home, handler: () => mainRouter.push('/') }];
 
 const view = ref<'home' | 'solo' | 'lobby'>('home');
-const best = ref(loadLocalBest('hatakyu'));
+const mode = ref<HataTowerMode>('hatakyu');
+const best = ref(loadLocalBest(mode.value));
 const ranking = shallowRef<Misskey.entities.HataTowerRankingResponse | null>(null);
 const rankingState = ref<'loading' | 'done' | 'failed'>('loading');
 
 async function loadRanking() {
+	const target = mode.value;
 	rankingState.value = 'loading';
 	try {
-		const res = await misskeyApi('hata/tower/ranking', { mode: 'hatakyu' });
+		const res = await misskeyApi('hata/tower/ranking', { mode: target });
+		if (mode.value !== target) return;
 		ranking.value = res;
 		best.value = Math.max(best.value, res.mine?.height ?? 0);
 		rankingState.value = 'done';
 	} catch {
-		rankingState.value = 'failed';
+		if (mode.value === target) rankingState.value = 'failed';
 	}
 }
+
+watch(mode, () => {
+	best.value = loadLocalBest(mode.value);
+	ranking.value = null;
+	loadRanking();
+});
 
 function leaveSolo() {
 	view.value = 'home';
@@ -160,6 +173,7 @@ definePage(() => ({ title: copy.title, icon: 'ti ti-stack-2' }));
 	margin: 0 auto;
 }
 
+.materials,
 .sound {
 	justify-self: center;
 }

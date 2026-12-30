@@ -401,6 +401,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkInput v-model="policies.hataSideStudioProfileLimit" type="number" :min="1" :max="20"><template #caption>{{ roleCopy.sideStudioProfileLimitBaseCaption }}</template></MkInput>
 					</MkFolder>
 
+					<MkFolder v-if="matchQuery([roleCopy.towerMaterialLimitName, 'hataTowerMaterialLimit'])">
+						<template #label>{{ roleCopy.towerMaterialLimitName }}</template>
+						<template #suffix>{{ policies.hataTowerMaterialLimit }}</template>
+						<MkInput v-model="policies.hataTowerMaterialLimit" type="number" :min="0" :max="100"><template #caption>{{ roleCopy.towerMaterialLimitBaseCaption }}</template></MkInput>
+					</MkFolder>
+
 					<MkFolder v-if="matchQuery([i18n.ts._role._options.maxFileSize, 'maxFileSizeMb'])">
 						<template #label>{{ i18n.ts._role._options.maxFileSize }}</template>
 						<template #suffix>{{ policies.maxFileSizeMb }}MB</template>

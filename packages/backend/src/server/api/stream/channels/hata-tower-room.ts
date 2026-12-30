@@ -39,6 +39,7 @@ class HataTowerRoomChannel extends Channel {
 	// 部屋を読んでいる間に届いた変化は、読み終わったあとに 1 回だけ読み直す
 	private refreshing = false;
 	private refreshAgain = false;
+	private sentPoolId: string | null = null;
 	private aimTimes: number[] = [];
 	private operationTimes: number[] = [];
 	private operating = false;
@@ -96,6 +97,13 @@ class HataTowerRoomChannel extends Channel {
 				this.refreshAgain = false;
 				const room = await this.roomService.show(this.user!, this.code!);
 				if (this.closed) return;
+				// 素材は重いので、選び直されたときだけ、使う前に送る
+				if (room.poolId != null && room.poolId !== this.sentPoolId) {
+					const pool = await this.roomService.pool(this.user!, this.code!);
+					if (this.closed) return;
+					this.send('pool', pool as unknown as JsonValue);
+					this.sentPoolId = room.poolId;
+				}
 				this.send('room', room as unknown as JsonValue);
 			} while (this.refreshAgain);
 		} catch (err) {

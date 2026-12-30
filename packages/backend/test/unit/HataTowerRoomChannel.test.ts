@@ -17,13 +17,14 @@ const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 
 function service() {
 	const members = new Set(['a']);
-	const state = { revision: 1 };
+	const state: { revision: number; poolId?: string } = { revision: 1 };
 	return {
 		members, state,
 		show: vi.fn(async (me: { id: string }, code: string) => {
 			if (!members.has(me.id)) throw new HataTowerRoomError('notMember');
-			return { code, revision: state.revision };
+			return { code, ...state };
 		}),
+		pool: vi.fn(async () => ({ shapes: [], images: {}, of: state.poolId })),
 		ready: vi.fn(async () => {}), start: vi.fn(async () => {}), aim: vi.fn(async () => {}), drop: vi.fn(async () => {}),
 		present: vi.fn(async (me: { id: string }) => { if (!members.has(me.id)) throw new HataTowerRoomError('notMember'); }), removeAbsent: vi.fn(async () => {}),
 		claimTimeIsUp: vi.fn(async () => {}), again: vi.fn(async () => {}), leave: vi.fn(async () => {}),
@@ -85,6 +86,23 @@ describe('つみつみハタキュの部屋のチャンネル', () => {
 			{ type: 'turn', body: { userId: 'a', remainingMs: 1, revision: 2 } },
 			{ type: 'room', body: { code: CODE, revision: 2 } },
 		]);
+	});
+
+	test('素材は、変わったときだけ部屋の前に送る。つなぎ直すともう一度送る', async () => {
+		const s = service();
+		const c = await open(s);
+		const change = async (poolId?: string) => {
+			s.state.revision++;
+			if (poolId != null) s.state.poolId = poolId;
+			c.subscriber.emit(STREAM, { type: 'room', body: { revision: s.state.revision } });
+			await flush();
+		};
+		await change('p1');
+		await change();
+		await change('p2');
+		expect(c.received().map(m => m.type)).toEqual(['room', 'pool', 'room', 'room', 'pool', 'room']);
+		expect(c.received()[4].body).toMatchObject({ of: 'p2' });
+		expect((await open(s)).received().map(m => m.type)).toEqual(['pool', 'room']);
 	});
 
 	test('読んでいる間に届いた変化は、まとめて 1 回読み直す', async () => {

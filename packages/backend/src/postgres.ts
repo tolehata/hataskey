@@ -133,6 +133,8 @@ import { MiChatRoomMembership } from '@/models/ChatRoomMembership.js';
 import { MiChatRoomInvitation } from '@/models/ChatRoomInvitation.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiHataTowerBest } from '@/models/HataTowerBest.js'; // 旗鯖fork: つみつみハタキュの自己最高
+import { MiHataTowerMaterial } from '@/models/HataTowerMaterial.js'; // 旗鯖fork: つみつみハタキュの素材
+import { MiHataTowerMaterialReport } from '@/models/HataTowerMaterialReport.js';
 import { MiHataTermsRevision } from '@/models/HataTermsRevision.js'; // 旗鯖fork: 規約の版
 import { MiHataConsentRecord } from '@/models/HataConsentRecord.js'; // 旗鯖fork: 同意の履歴
 import { MiReversiGame } from '@/models/ReversiGame.js';
@@ -375,6 +377,8 @@ export const entities = [
 	MiChatApproval,
 	MiBubbleGameRecord,
 	MiHataTowerBest,
+	MiHataTowerMaterial,
+	MiHataTowerMaterialReport,
 	MiHataTermsRevision,
 	MiHataConsentRecord,
 	MiReversiGame,

@@ -291,6 +291,12 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts._hata._adminCommon.consentManagement,
 		to: '/admin/consent-manager',
 		active: currentPage.value?.route.name === 'consent-manager',
+	}, {
+		// 旗鯖fork: つみつみハタキュのみんなの素材
+		icon: 'ti ti-photo',
+		text: i18n.ts._hata._admin._towerMaterials.title,
+		to: '/admin/hata-tower-materials',
+		active: currentPage.value?.route.name === 'hata-tower-materials',
 	}, ...(iAmAdmin ? [{
 		icon: 'ti ti-heart-handshake',
 		text: i18n.ts._hata._admin._support.title,

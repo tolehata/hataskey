@@ -62,6 +62,9 @@ export type ModerationLog = {
 	type: 'updateHataTerms';
 	info: ModerationLogPayloads['updateHataTerms'];
 } | {
+	type: 'moderateHataTowerMaterial';
+	info: ModerationLogPayloads['moderateHataTowerMaterial'];
+} | {
 	type: 'approveRegistrationApplication';
 	info: ModerationLogPayloads['approveRegistrationApplication'];
 } | {

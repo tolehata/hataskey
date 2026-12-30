@@ -33,6 +33,8 @@ export type HataTowerRoom = {
 	/** 番の人が落とせる終わりの時刻 */
 	deadline: number | null;
 	tower: HataTowerState | null;
+	/** 今の回に使う素材（ストアに預けた物）の印。始めるたびに変わる。ハタキュだけで遊ぶ部屋では null */
+	poolId: string | null;
 	winnerId: string | null;
 	/** 変わるたびに増える。画面が古い知らせを捨てるのに使う */
 	revision: number;
@@ -66,7 +68,7 @@ function edit(room: HataTowerRoom, fn: (draft: HataTowerRoom) => void): HataTowe
 }
 
 export function createRoom(code: string, hostId: string, isPublic: boolean, mode: HataTowerMode): HataTowerRoom {
-	return { code, hostId, isPublic, mode, phase: 'waiting', players: [newPlayer(hostId)], turn: 0, deadline: null, tower: null, winnerId: null, revision: 1 };
+	return { code, hostId, isPublic, mode, phase: 'waiting', players: [newPlayer(hostId)], turn: 0, deadline: null, tower: null, poolId: null, winnerId: null, revision: 1 };
 }
 
 export function joinRoom(room: HataTowerRoom, userId: string): HataTowerRoom {
@@ -118,17 +120,23 @@ export function setReady(room: HataTowerRoom, userId: string, ready: boolean): H
 	return edit(room, r => { findMember(r, userId).ready = ready; });
 }
 
-export function startRoom(room: HataTowerRoom, userId: string, tower: HataTowerState, shuffle: (players: HataTowerPlayer[]) => HataTowerPlayer[], now: number): HataTowerRoom {
+/** この人が今、始められるか。塔と素材を用意する前に確かめる */
+export function assertCanStart(room: HataTowerRoom, userId: string) {
 	findMember(room, userId);
 	if (room.phase !== 'waiting') throw new RoomRuleError('playing');
 	if (room.hostId !== userId) throw new RoomRuleError('notHost');
 	// 始める操作をする主には、準備完了を求めない
 	if (room.players.length < 2 || room.players.some(p => !p.ready && p.userId !== room.hostId)) throw new RoomRuleError('notReady');
+}
+
+export function startRoom(room: HataTowerRoom, userId: string, tower: HataTowerState, shuffle: (players: HataTowerPlayer[]) => HataTowerPlayer[], now: number, poolId: string | null = null): HataTowerRoom {
+	assertCanStart(room, userId);
 	return edit(room, r => {
 		r.players = shuffle(r.players);
 		r.phase = 'playing';
 		r.turn = 0;
 		r.tower = tower;
+		r.poolId = poolId;
 		r.deadline = now + HATA_TOWER_TURN_MS;
 	});
 }

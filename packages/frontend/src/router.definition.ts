@@ -626,6 +626,11 @@ const routes = [{
 		name: 'consent-manager',
 		component: page(() => import('@/pages/admin/consent-manager.vue')),
 	}, {
+		// 旗鯖fork: つみつみハタキュのみんなの素材
+		path: '/hata-tower-materials',
+		name: 'hata-tower-materials',
+		component: page(() => import('@/pages/admin/hata-tower-materials.vue')),
+	}, {
 		path: '/support',
 		name: 'support',
 		component: iAmAdmin ? page(() => import('@/pages/admin/support.vue')) : page(() => import('@/pages/not-found.vue')),
@@ -759,6 +764,10 @@ const routes = [{
 	path: '/hatakyu-tower',
 	component: page(() => import('@/pages/hatakyu-tower/index.vue')),
 	loginRequired: false,
+}, {
+	path: '/hatakyu-tower/materials',
+	component: page(() => import('@/pages/hatakyu-tower/materials.vue')),
+	loginRequired: true,
 }, {
 	path: '/hatakyu-tower/room/:code',
 	component: page(() => import('@/pages/hatakyu-tower/room.vue')),

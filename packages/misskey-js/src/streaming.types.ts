@@ -11,6 +11,7 @@ import {
 	UserDetailed,
 	UserDetailedNotMe,
 	UserLite,
+	HataTowerPool,
 	HataTowerRoom,
 } from './autogen/models.js';
 import {
@@ -350,6 +351,8 @@ export type Channels = {
 			code: string;
 		};
 		events: {
+			/** この回に使う素材。選び直されたとき、room の前に届く */
+			pool: (p: HataTowerPool) => void;
 			room: (p: HataTowerRoom) => void;
 			aim: (p: { userId: string; x: number; angle: number }) => void;
 			dropped: (p: {

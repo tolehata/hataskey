@@ -21,7 +21,7 @@ import { DI } from '@/di-symbols.js';
 import { genAidx } from '@/misc/id/aidx.js';
 import { MiBlocking, MiUser } from '@/models/_.js';
 
-const NAMES = ['start', 'register', 'ranking', 'rooms', 'create-room', 'join-room', 'leave-room'];
+const NAMES = ['start', 'register', 'ranking', 'rooms', 'create-room', 'join-room', 'leave-room', ...['preview', 'create', 'list-mine', 'delete', 'pool', 'report'].map(n => `materials/${n}`)];
 let app: TestingModule;
 let db: DataSource;
 
@@ -52,10 +52,10 @@ test('チャンネルを取り出せ、本体のログインだけに限って�
 	expect(service).toMatchObject({ shouldShare: false, requireCredential: true, kind: null });
 });
 
-test('7 つの API があり、順位だけログイン不要', () => {
+test('13 の API があり、順位と素材の抽選だけログイン不要', () => {
 	const found = Object.entries(endpoints).filter(([name]) => name.startsWith('hata/tower/'));
 	expect(found.map(([name]) => name).sort()).toEqual(NAMES.map(n => `hata/tower/${n}`).sort());
-	expect(found.filter(([, e]) => !e.meta.requireCredential).map(([name]) => name)).toEqual(['hata/tower/ranking']);
+	expect(found.filter(([, e]) => !e.meta.requireCredential).map(([name]) => name)).toEqual(['hata/tower/ranking', 'hata/tower/materials/pool']);
 });
 
 test('一人用：札を受け取り、記録を送ると順位に載る', async () => {
@@ -82,4 +82,17 @@ test('部屋：作る・一覧・入る・抜けるが通り、入れない理�
 	await call('leave-room', { code: room.code }, guest);
 	await call('leave-room', { code: room.code }, host);
 	expect((await call('rooms', {}, guest)).map((r: any) => r.code)).not.toContain(room.code);
+});
+
+test('素材の部屋と、素材の一人用の順位を選べる', async () => {
+	const host = await createUser();
+	const room = await call('create-room', { isPublic: false, mode: 'materials' }, host);
+	expect(room).toMatchObject({ mode: 'materials', poolId: null });
+	await call('leave-room', { code: room.code }, host);
+	expect((await call('create-room', { isPublic: false }, host)).mode).toBe('hatakyu');
+
+	expect(await call('start', { mode: 'materials' }, host)).toMatchObject({ ticket: expect.any(String) });
+	await db.query('INSERT INTO hata_tower_best ("userId", mode, height, placed, "achievedAt") VALUES ($1, \'materials\', 300, 8, now())', [host.id]);
+	expect((await call('ranking', { mode: 'materials' }, host)).mine).toMatchObject({ height: 300 });
+	expect((await call('ranking', { mode: 'hatakyu' }, host)).mine).toBeNull();
 });

@@ -6,7 +6,7 @@
 import { HataTowerRoomError } from '@/core/HataTowerRoomService.js';
 import { ApiError } from '../../../error.js';
 
-export const modeParam = { type: 'string', enum: ['hatakyu'], default: 'hatakyu' } as const;
+export const modeParam = { type: 'string', enum: ['hatakyu', 'materials'], default: 'hatakyu' } as const;
 export const codeParam = { type: 'string', pattern: '^[0-9]{6}$' } as const;
 export const roomRes = { type: 'object', optional: false, nullable: false, ref: 'HataTowerRoom' } as const;
 
