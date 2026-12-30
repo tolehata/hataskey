@@ -26,7 +26,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i class="ti ti-repeat" style="margin-right: 4px;"></i>
 		<span :class="$style.renoteText">
 			<I18n :src="i18n.ts.renotedBy" tag="span">
-				<!-- @vue-expect-error 旗鯖fork(G9): I18nはgeneric SFCのためGlobalComponents経由/相互参照時にslot名の型推論が効かない(実行時は問題なし) -->
 				<template #user>
 					<MkUserName :class="$style.renoteName" :user="note.user"/>
 				</template>
@@ -47,7 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-if="note.localOnly" style="margin-right: 0.5em;"><i v-tooltip="i18n.ts._visibility['disableFederation']" class="ti ti-rocket-off"></i></span>
 			<span
 				v-if="note.deliveryTargets && (note.deliveryTargets.mode === 'include' || note.deliveryTargets.hosts?.length)"
-				v-tooltip="i18n.ts._deliveryTargetControl[note.deliveryTargets.mode === 'include' ? 'deliveryTargetsInclude' : 'deliveryTargetsExclude'] + ':' + (note.deliveryTargets.hosts?.length ? '\n' + note.deliveryTargets.hosts.map((h, i) => note.deliveryTargets.names?.[i] ? `${note.deliveryTargets.names[i]} (${h})` : h).join('\n') : '\n' + i18n.ts.none)"
+				v-tooltip="deliveryTargetsTooltip(note.deliveryTargets)"
 				style="margin-right: 0.5em;"
 			>
 				<i :class="note.deliveryTargets.mode === 'include' ? 'ti ti-truck' : 'ti ti-truck-filled'"></i>
@@ -61,7 +60,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 	<template v-if="appearNote.reply && appearNote.reply.replyId"><MkNoteSub v-for="note in conversation" :key="note.id" :class="[$style.replyToMore, { [$style.showReplyTargetNoteInSemiTransparent]: prefer.s.showReplyTargetNoteInSemiTransparent }]" :note="note"/></template>
-	<MkNoteSub v-if="appearNote.replyId" :note="appearNote.reply" :class="[$style.replyTo, { [$style.showReplyTargetNoteInSemiTransparent]: prefer.s.showReplyTargetNoteInSemiTransparent }]"/>
+	<!-- 旗鯖fork: 返信元が届いていないとき（undefined）も、MkNoteSub が受ける null にそろえる -->
+	<MkNoteSub v-if="appearNote.replyId" :note="appearNote.reply ?? null" :class="[$style.replyTo, { [$style.showReplyTargetNoteInSemiTransparent]: prefer.s.showReplyTargetNoteInSemiTransparent }]"/>
 	<article :class="$style.note" :data-note-charm-frame="noteCharm ? 'on' : null" :style="{ paddingTop: prefer.s.showSubNoteFooterButton && appearNote.reply ? '14px' : '' }" @contextmenu.stop="onContextmenu">
 		<header :class="$style.noteHeader">
 			<MkAvatar v-if="!prefer.s.hideAvatarsInNote" :class="$style.noteHeaderAvatar" :user="appearNote.user" indicator link preview/>
@@ -99,7 +99,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkAiUsageMark v-if="appearNote.aiUsage" :usage="appearNote.aiUsage" :fileIds="appearNote.fileIds"/>
 						<span
 							v-if="appearNote.deliveryTargets && (appearNote.deliveryTargets.mode === 'include' || appearNote.deliveryTargets.hosts?.length)"
-							v-tooltip="i18n.ts._deliveryTargetControl[appearNote.deliveryTargets.mode === 'include' ? 'deliveryTargetsInclude' : 'deliveryTargetsExclude'] + ':' + (appearNote.deliveryTargets.hosts?.length ? '\n' + appearNote.deliveryTargets.hosts.map((h, i) => appearNote.deliveryTargets.names?.[i] ? `${appearNote.deliveryTargets.names[i]} (${h})` : h).join('\n') : '\n' + i18n.ts.none)"
+							v-tooltip="deliveryTargetsTooltip(appearNote.deliveryTargets)"
 							style="margin-right: 0.5em;"
 						>
 							<i :class="appearNote.deliveryTargets.mode === 'include' ? 'ti ti-truck' : 'ti ti-truck-filled'"></i>
@@ -122,7 +122,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.noteContent">
 			<MkInfo v-if="appearNote.deleteAt != null" warn :class="$style.deleteAt">
 				<I18n :src="i18n.ts.scheduledToDeleteOnX" tag="span">
-					<!-- @vue-expect-error 旗鯖fork(G9): I18nはgeneric SFCのためGlobalComponents経由/相互参照時にslot名の型推論が効かない(実行時は問題なし) -->
 					<template #x>
 						<MkTime :time="appearNote.deleteAt" :mode="'detail'" style="font-weight: bold;"/>
 					</template>
@@ -198,6 +197,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span style="margin-left: 0.3em;">{{ i18n.ts._visibility[appearNote.visibility] }}</span>
 				</span>
 			</div>
+			<!-- 旗鯖fork: mockUpdateMyReaction は見本表示（mock）のときだけ出る。この部品に mock は無いので受けない -->
 			<MkReactionsViewer
 				v-if="appearNote.reactionAcceptance !== 'likeOnly'"
 				style="margin-top: 6px;"
@@ -208,7 +208,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:note="appearNote"
 				:maxNumber="16"
 				:detailed="true"
-				@mockUpdateMyReaction="emitUpdReaction"
 			/>
 			<template v-if="prefer.s.showReplyButtonInNoteFooter">
 				<button v-if="!note.isHidden" v-tooltip="i18n.ts.reply" class="_button" :class="$style.noteFooterButton" @click="reply()">
@@ -329,7 +328,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <div v-else-if="muted" class="_panel" :class="$style.muted" @click="muted = false">
 	<I18n :src="i18n.ts.userSaysSomething" tag="small">
-		<!-- @vue-expect-error 旗鯖fork(G9): I18nはgeneric SFCのためGlobalComponents経由/相互参照時にslot名の型推論が効かない(実行時は問題なし) -->
 		<template #name>
 			<MkA v-user-preview="appearNote.userId" :to="userPage(appearNote.user)">
 				<MkUserName :user="appearNote.user"/>
@@ -410,6 +408,17 @@ import MkSwitch from '@/components/MkSwitch.vue';
 
 const MOBILE_THRESHOLD = 500;
 const isMobile = ref(deviceKind === 'smartphone' || window.innerWidth <= MOBILE_THRESHOLD);
+
+// 旗鯖fork: MkNote.vue と同じ形。template の矢印関数の中では null でない判定が効かないため、関数に出す
+function deliveryTargetsTooltip(targets: Misskey.entities.Note['deliveryTargets']): string {
+	if (!targets) return '';
+	const title = i18n.ts._deliveryTargetControl[targets.mode === 'include' ? 'deliveryTargetsInclude' : 'deliveryTargetsExclude'];
+	const hosts = targets.hosts ?? [];
+	const details = hosts.length > 0
+		? hosts.map((hostName, index) => targets.names?.[index] ? `${targets.names[index]} (${hostName})` : hostName).join('\n')
+		: i18n.ts.none;
+	return `${title}:\n${details}`;
+}
 
 const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note;
