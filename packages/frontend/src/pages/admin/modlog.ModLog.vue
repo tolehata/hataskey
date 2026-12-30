@@ -85,12 +85,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="log.type === 'deletePage'">: @{{ log.info.pageUserUsername }}</span>
 			<span v-else-if="log.type === 'deleteFlash'">: @{{ log.info.flashUserUsername }}</span>
 			<span v-else-if="log.type === 'deleteGalleryPost'">: @{{ log.info.postUserUsername }}</span>
+			<span v-else-if="log.type === 'updateHataTerms'">: {{ i18n.ts._hata._consentManager._terms[log.info.kind] }} ({{ i18n.tsx._hata._consentManager._terms.revision({ n: String(log.info.revision) }) }})</span>
 			<span v-else-if="log.type === 'deleteChatRoom'">: @{{ log.info.room.name }}</span>
 		</template>
 	</template>
 	<template #icon>
 		<i v-if="log.type === 'updateServerSettings'" class="ti ti-settings"></i>
 		<i v-else-if="log.type === 'updateUserNote'" class="ti ti-pencil"></i>
+		<i v-else-if="log.type === 'updateHataTerms'" class="ti ti-file-text"></i>
 		<i v-else-if="log.type === 'suspend'" class="ti ti-user-x"></i>
 		<i v-else-if="log.type === 'unsuspend'" class="ti ti-user-check"></i>
 		<i v-else-if="log.type === 'resetPassword'" class="ti ti-key"></i>
@@ -233,6 +235,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.diff">
 				<CodeDiff :context="5" :hideHeader="true" :oldString="log.info.before ?? ''" :newString="log.info.after ?? ''" maxHeight="300px"/>
 			</div>
+		</template>
+		<!-- 旗鯖fork: 規約の編集。null は初期の文章 -->
+		<template v-else-if="log.type === 'updateHataTerms'">
+			<div :class="$style.diff">
+				<CodeDiff :context="5" :hideHeader="true" :oldString="log.info.before ?? i18n.ts._hata._consentManager._terms.defaultText" :newString="log.info.after ?? i18n.ts._hata._consentManager._terms.defaultText" maxHeight="300px"/>
+			</div>
+			<div v-if="log.info.reconsent">{{ i18n.ts._hata._consentManager._terms.reconsentRequested }}: {{ log.info.cleared }}</div>
 		</template>
 		<template v-else-if="log.type === 'updateProxyAccountDescription'">
 			<div :class="$style.diff">

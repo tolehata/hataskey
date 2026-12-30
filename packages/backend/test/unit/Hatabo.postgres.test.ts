@@ -330,7 +330,7 @@ describe.skipIf(!url)('UI C と HATabo（PostgreSQL）', () => {
 
 	test.each(['前の版', null])('記録済みの版が %s でも、本人の再同意で更新し、同じ版での日時は変えない', async version => {
 		const profiles = db.getRepository(MiUserProfile) as UserProfilesRepository;
-		const consent = new Consent(profiles, roles);
+		const consent = new Consent(profiles, roles, {} as import('@/core/HataTermsService.js').HataTermsService);
 		const first = new Date('2025-12-01T00:00:00.000Z');
 		await profiles.update(alice.id, { hataConsentHataboDate: first, hataConsentHataboVersion: version });
 		const read = () => profiles.findOneOrFail({

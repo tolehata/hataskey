@@ -27,22 +27,19 @@ describe('note charm account consent', () => {
 	test.each([false, true])('reads the authenticated owner consent separately from drawing (agreed=%s)', async (agreed) => {
 		const profiles = mockDeep<UserProfilesRepository>();
 		const agreedAt = agreed ? new Date('2026-10-27T00:00:00Z') : null;
-		profiles.findOneByOrFail.mockResolvedValue({ hataConsentDrawing: !agreed, hataConsentDrawingDate: new Date('2026-09-09T00:00:00Z'), hataConsentDrawingVersion: 'old', hataConsentNoteCharm: agreed, hataConsentNoteCharmDate: agreedAt } as unknown as MiUserProfile);
+		profiles.findOneByOrFail.mockResolvedValue({ hataConsentDrawing: !agreed, hataConsentDrawingDate: new Date('2026-09-09T00:00:00Z'), hataConsentDrawingVersion: 'old', hataConsentNoteCharm: agreed, hataConsentNoteCharmDate: agreedAt, hataConsentNoteCharmVersion: agreed ? 0 : null } as unknown as MiUserProfile);
 		const result = await new ConsentGet(profiles).exec({ type: 'noteCharm', userId: 'other' }, user, null, null);
 		expect(profiles.findOneByOrFail).toHaveBeenCalledExactlyOnceWith({ userId: user.id });
-		expect(result).toEqual({ agreed, agreedAt: agreedAt?.toISOString() ?? null, version: null });
+		expect(result).toEqual({ agreed, agreedAt: agreedAt?.toISOString() ?? null, version: agreed ? '0' : null });
 	});
 
-	test('records server time for the authenticated account and clears only the charm consent on revocation', async () => {
-		vi.useFakeTimers();
-		const now = new Date('2026-10-27T00:00:00Z');
-		vi.setSystemTime(now);
-		const profiles = mockDeep<UserProfilesRepository>();
-		const endpoint = new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService);
-		await endpoint.exec({ type: 'noteCharm', agree: true, userId: 'other', agreedAt: '2000-01-01', version: 'forged' }, user, null, null);
-		expect(profiles.update).toHaveBeenNthCalledWith(1, user.id, { hataConsentNoteCharm: true, hataConsentNoteCharmDate: now });
+	test('uses only the authenticated account, passes the displayed revision and revokes only the charm consent', async () => {
+		const terms = { agree: vi.fn(async () => {}), revoke: vi.fn(async () => {}) };
+		const endpoint = new ConsentUpdate(mockDeep<UserProfilesRepository>(), {} as import('@/core/RoleService.js').RoleService, terms as unknown as import('@/core/HataTermsService.js').HataTermsService);
+		await endpoint.exec({ type: 'noteCharm', agree: true, userId: 'other', agreedAt: '2000-01-01', version: '3' }, user, null, null);
+		expect(terms.agree).toHaveBeenCalledExactlyOnceWith(user.id, 'noteCharm', 3);
 		await endpoint.exec({ type: 'noteCharm', agree: false }, user, null, null);
-		expect(profiles.update).toHaveBeenNthCalledWith(2, user.id, { hataConsentNoteCharm: false, hataConsentNoteCharmDate: null });
+		expect(terms.revoke).toHaveBeenCalledExactlyOnceWith(user.id, 'noteCharm');
 	});
 
 	test.each([

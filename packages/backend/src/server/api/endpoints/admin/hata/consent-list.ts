@@ -37,6 +37,10 @@ export const meta = {
 						hataConsentMascotDate: { type: 'string', format: 'date-time', nullable: true },
 						hataConsentNoteCharm: { type: 'boolean' },
 						hataConsentNoteCharmDate: { type: 'string', format: 'date-time', nullable: true },
+						hataConsentNoteCharmVersion: { type: 'integer', nullable: true },
+						hataConsentTowerMaterial: { type: 'boolean' },
+						hataConsentTowerMaterialDate: { type: 'string', format: 'date-time', nullable: true },
+						hataConsentTowerMaterialVersion: { type: 'integer', nullable: true },
 						hataConsentHataboDate: { type: 'string', format: 'date-time', nullable: true },
 						hataConsentHataboVersion: { type: 'string', nullable: true },
 						hataConsentDrawing: { type: 'boolean' },
@@ -48,7 +52,8 @@ export const meta = {
 						'hataConsentExternalTl', 'hataConsentExternalTlDate',
 						'hataConsentCustomFont', 'hataConsentCustomFontDate',
 						'hataConsentMascot', 'hataConsentMascotDate',
-						'hataConsentNoteCharm', 'hataConsentNoteCharmDate',
+						'hataConsentNoteCharm', 'hataConsentNoteCharmDate', 'hataConsentNoteCharmVersion',
+						'hataConsentTowerMaterial', 'hataConsentTowerMaterialDate', 'hataConsentTowerMaterialVersion',
 						'hataConsentHataboDate', 'hataConsentHataboVersion',
 						'hataConsentDrawing', 'hataConsentDrawingDate', 'hataConsentDrawingVersion',
 					],
@@ -67,7 +72,7 @@ export const paramDef = {
 		offset: { type: 'integer', default: 0 },
 		filter: {
 			type: 'string',
-			enum: ['all', 'externalTl', 'customFont', 'mascot', 'noteCharm', 'noteCharmPending', 'drawing', 'drawingPending', 'hatabo', 'hataboPending'],
+			enum: ['all', 'externalTl', 'customFont', 'mascot', 'noteCharm', 'noteCharmPending', 'towerMaterial', 'towerMaterialPending', 'drawing', 'drawingPending', 'hatabo', 'hataboPending'],
 			default: 'all',
 		},
 		username: { type: 'string', nullable: true, default: null },
@@ -118,6 +123,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				profileQuery.andWhere('profile."hataConsentNoteCharm" = true');
 			} else if (ps.filter === 'noteCharmPending') {
 				profileQuery.andWhere('profile."hataConsentNoteCharm" = false');
+			} else if (ps.filter === 'towerMaterial') {
+				profileQuery.andWhere('profile."hataConsentTowerMaterial" = true');
+			} else if (ps.filter === 'towerMaterialPending') {
+				profileQuery.andWhere('profile."hataConsentTowerMaterial" = false');
 			} else if (ps.filter === 'hatabo' || ps.filter === 'hataboPending') {
 				profileQuery.andWhere(ps.filter === 'hatabo' ? 'profile."hataConsentHataboDate" IS NOT NULL' : 'profile."hataConsentHataboDate" IS NULL');
 			} else if (ps.filter === 'drawing') {
@@ -156,6 +165,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						hataConsentMascotDate: p?.hataConsentMascotDate?.toISOString() ?? null,
 						hataConsentNoteCharm: p?.hataConsentNoteCharm ?? false,
 						hataConsentNoteCharmDate: p?.hataConsentNoteCharmDate?.toISOString() ?? null,
+						hataConsentNoteCharmVersion: p?.hataConsentNoteCharmVersion ?? null,
+						hataConsentTowerMaterial: p?.hataConsentTowerMaterial ?? false,
+						hataConsentTowerMaterialDate: p?.hataConsentTowerMaterialDate?.toISOString() ?? null,
+						hataConsentTowerMaterialVersion: p?.hataConsentTowerMaterialVersion ?? null,
 						hataConsentHataboDate: p?.hataConsentHataboDate?.toISOString() ?? null,
 						hataConsentHataboVersion: p?.hataConsentHataboVersion ?? null,
 						hataConsentDrawing: p?.hataConsentDrawing ?? false,

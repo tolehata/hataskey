@@ -371,6 +371,30 @@ export class MiUserProfile {
 	})
 	public hataConsentNoteCharmDate: Date | null;
 
+	@Column('integer', {
+		nullable: true,
+		comment: '同意したノートチャームの規約の版',
+	})
+	public hataConsentNoteCharmVersion: number | null;
+
+	@Column('boolean', {
+		default: false,
+		comment: 'つみつみハタキュの素材追加の規約への同意フラグ',
+	})
+	public hataConsentTowerMaterial: boolean;
+
+	@Column('timestamp with time zone', {
+		nullable: true,
+		comment: '素材追加の規約への同意日時',
+	})
+	public hataConsentTowerMaterialDate: Date | null;
+
+	@Column('integer', {
+		nullable: true,
+		comment: '同意した素材追加の規約の版',
+	})
+	public hataConsentTowerMaterialVersion: number | null;
+
 	@Column('boolean', {
 		default: false,
 		comment: 'Hatadint投稿・ドライブ保存の利用規約同意フラグ',

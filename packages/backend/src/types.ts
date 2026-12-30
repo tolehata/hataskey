@@ -109,6 +109,7 @@ export const moderationLogTypes = [
 	'deleteHataskRecord',
 	'warnHatadyUser',
 	'warnHataskUser',
+	'updateHataTerms', // 旗鯖fork: 規約の編集
 	'voteRegistrationApplication',
 	'approveRegistrationApplication',
 	'rejectRegistrationApplication',
@@ -174,6 +175,7 @@ export type ModerationLogPayloads = {
 	deleteHataskRecord: import('@/misc/record-moderation.js').RecordModerationInfo;
 	warnHatadyUser: import('@/misc/record-moderation.js').RecordModerationInfo;
 	warnHataskUser: import('@/misc/record-moderation.js').RecordModerationInfo;
+	updateHataTerms: { kind: 'noteCharm' | 'towerMaterial'; revision: number; before: string | null; after: string | null; reconsent: boolean; cleared: number };
 	voteRegistrationApplication: { applicationId: string; choice: 'agree' | 'oppose' };
 	approveRegistrationApplication: { applicationId: string };
 	rejectRegistrationApplication: { applicationId: string };

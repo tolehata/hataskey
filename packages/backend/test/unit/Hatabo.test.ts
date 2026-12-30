@@ -40,7 +40,7 @@ describe('HATabo の利用条件', () => {
 	test('現行の同意文を本人が承認したときだけ記録し、同じ版への再同意で初回日時を上書きしない', async () => {
 		const repo = mockDeep<UserProfilesRepository>();
 		const roles = mockDeep<RoleService>();
-		const endpoint = new Consent(repo, roles);
+		const endpoint = new Consent(repo, roles, {} as import('@/core/HataTermsService.js').HataTermsService);
 		const agree = (version: string, value = true) => endpoint.exec({ type: 'hatabo', version, agree: value, userId: 'other' }, me, null, null);
 		roles.getUserPolicies.mockResolvedValue({ canUseHatabo: false } as never);
 		await expect(agree(HATABO_CONSENT)).rejects.toMatchObject({ code: 'HATABO_FORBIDDEN' });

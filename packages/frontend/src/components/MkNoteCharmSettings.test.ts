@@ -5,9 +5,9 @@
 import { computed, createApp, h, nextTick, reactive, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const fixtures = vi.hoisted(() => ({ api: vi.fn(), consent: vi.fn(), choose: vi.fn(), update: vi.fn(), me: null as any, available: null as any, display: null as any }));
+const fixtures = vi.hoisted(() => ({ api: vi.fn(), consent: vi.fn(), terms: vi.fn(), choose: vi.fn(), update: vi.fn(), me: null as any, available: null as any, display: null as any }));
 vi.mock('@/i.js', () => ({ ensureSignin: () => fixtures.me }));
-vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (endpoint: string, payload: unknown) => endpoint.startsWith('hata/consent/') ? fixtures.consent(endpoint, payload) : fixtures.api(endpoint, payload) }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (endpoint: string, payload: unknown) => endpoint.startsWith('hata/consent/') ? fixtures.consent(endpoint, payload) : endpoint === 'hata/terms/show' ? fixtures.terms(payload) : fixtures.api(endpoint, payload) }));
 vi.mock('@/utility/drive.js', () => ({ chooseDriveFile: fixtures.choose }));
 vi.mock('@/accounts.js', () => ({ updateCurrentAccount: (value: object) => { fixtures.update(value); Object.assign(fixtures.me, value); } }));
 vi.mock('@/os.js', () => ({ claimZIndex: () => 10000 }));
@@ -20,7 +20,7 @@ vi.mock('@/composables/use-note-charm-context.js', async importOriginal => {
 	} };
 });
 vi.mock('@/utility/hatasaba-device-prefs.js', () => ({ get noteCharmDisplay() { return fixtures.display; }, setNoteCharmDisplay: (patch: object) => { fixtures.display.value = { ...fixtures.display.value, ...patch }; } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { close: '閉じる', retry: '再試行', loading: '読み込み中', _noteCharm: {
+vi.mock('@/i18n.js', () => ({ i18n: { ts: { close: '閉じる', retry: '再試行', loading: '読み込み中', _hataTerms: { changed: '規約が更新されました' }, _noteCharm: {
 	consentTitle: 'チャームの利用にあたって', consentBody: '利用前に次の内容をご確認ください。', consentImageRights: '画像の権利を確認してください。', consentProhibitedImages: '成人向け画像は使えません。', consentDisplay: '画像は加工して表示されます。', consentRecord: '同意日時を記録します。', consentAgree: '同意して使う', consentLoadFailed: '同意状況を読み込めません', consentRecordFailed: '同意を記録できません', consentRequired: 'チャームの利用には同意が必要です', consentTerms: 'チャームの利用条件', consentAgreed: '同意済み', stepImage: '画像を選ぶ', stepStyle: '見た目を調整', stepSave: '保存',
 	smartphoneUnavailable: 'スマートフォンとモバイル表示ではノートチャームを利用できません。',
 	title: 'ノートチャーム', enabled: '全ノートに飾る', image: 'キャラクター', chooseImage: '画像を選ぶ', replaceImage: '差し替える', removeImage: '画像を外す', width: 'チャームの幅', pattern: '柄', color: '色', save: '保存', info: '情報', conditions: '利用条件を確認', saved: '保存した飾りつけを確認', accountScope: 'アカウント共通', roleUnavailable: 'ロールで許可されていません', uiUnavailable: 'このUIでは利用できません', bothUnavailable: 'ロールとUIが利用条件を満たしていません', noSaved: '未設定', fileRequirements: 'PNG・WebP・JPEG · 5 MBまで', invalidFile: '使えない画像', saveFailed: '保存に失敗', savedSuccessfully: '保存しました', imageLoadFailed: '画像を読み込めません', preview: 'プレビュー', slotCount: '1体まで', show: 'チャームを表示', showOthers: '他のユーザーのチャームを表示', motion: 'スクロールに合わせて揺らす', wind: '風で揺らす', patterns: { cutout: '切り抜き', clear: 'クリア', dots: '水玉', stripes: 'ストライプ', check: 'チェック' },
@@ -57,6 +57,7 @@ beforeEach(() => {
 	vi.stubGlobal('innerWidth', 1400);
 	vi.stubGlobal('navigator', { userAgent: 'desktop', maxTouchPoints: 0 });
 	fixtures.consent.mockReset().mockResolvedValue({ agreed: true, agreedAt: '2026-10-27T00:00:00.000Z', version: null });
+	fixtures.terms.mockReset().mockResolvedValue({ kind: 'noteCharm', revision: 0, body: null, updatedAt: null });
 	fixtures.api.mockReset().mockImplementation(async (endpoint, payload) => endpoint === 'drive/files/show' ? file(payload.fileId) : { ...fixtures.me, noteCharmSettings: payload.noteCharm });
 	fixtures.choose.mockReset(); fixtures.update.mockReset();
 });
@@ -116,7 +117,7 @@ describe('ノートチャーム設定', () => {
 		if (success) resolveConsent({ ok: true }); else rejectConsent(new Error('offline'));
 		await flush();
 		expect(panel.querySelector('[role="status"]')?.textContent?.trim() ?? null).toBe(success ? '同意済み' : null);
-		expect(fixtures.consent.mock.calls.filter(([endpoint]) => endpoint === 'hata/consent/update')).toEqual([['hata/consent/update', { type: 'noteCharm', agree: true }]]);
+		expect(fixtures.consent.mock.calls.filter(([endpoint]) => endpoint === 'hata/consent/update')).toEqual([['hata/consent/update', { type: 'noteCharm', agree: true, version: '0' }]]);
 	});
 	test('PCの幅を狭めると編集・表示切替・プレビューを隠し、広げると未保存の編集を復元する', async () => {
 		const target = mount(); await flush();
@@ -185,7 +186,7 @@ describe('ノートチャーム設定', () => {
 		let rejectConsent!: (error: Error) => void;
 		fixtures.consent.mockImplementationOnce(() => new Promise((_, reject) => { rejectConsent = reject; }));
 		const agree = button(target, '同意して使う'); agree.focus(); agree.click(); agree.click(); await flush();
-		expect(fixtures.consent.mock.calls.filter(([endpoint]) => endpoint === 'hata/consent/update')).toEqual([['hata/consent/update', { type: 'noteCharm', agree: true }]]);
+		expect(fixtures.consent.mock.calls.filter(([endpoint]) => endpoint === 'hata/consent/update')).toEqual([['hata/consent/update', { type: 'noteCharm', agree: true, version: '0' }]]);
 		expect(agree.disabled).toBe(true); expect(button(target, '差し替える')).toBeUndefined();
 		rejectConsent(new Error('offline')); await flush();
 		expect(target.querySelector('[role=alert]')?.textContent).toContain('同意を記録できません');
@@ -277,6 +278,59 @@ describe('ノートチャーム設定', () => {
 		expect(fixtures.update).not.toHaveBeenCalled();
 		expect(fixtures.api.mock.calls).toEqual([['drive/files/show', { fileId: 'saved' }]]);
 		expect(fixtures.consent.mock.calls).toEqual([['hata/consent/get', { type: 'noteCharm' }]]);
+	});
+
+	test('管理者が編集した規約を表示し、見ていた版への同意を送る', async () => {
+		fixtures.consent.mockResolvedValueOnce({ agreed: false, agreedAt: null, version: null });
+		fixtures.terms.mockResolvedValue({ kind: 'noteCharm', revision: 3, body: '編集した規約\n<b>二行目</b>', updatedAt: null });
+		const target = mount(); await flush();
+		expect(target.textContent).toContain('編集した規約\n<b>二行目</b>');
+		expect(target.textContent).not.toContain('画像の権利を確認してください。');
+		fixtures.consent.mockResolvedValueOnce({ ok: true }); button(target, '同意して使う').click(); await flush();
+		expect(fixtures.consent).toHaveBeenLastCalledWith('hata/consent/update', { type: 'noteCharm', agree: true, version: '3' });
+	});
+
+	test('読んでいる間に規約が変わったら同意済みにせず、新しい文章を表示する', async () => {
+		fixtures.consent.mockResolvedValueOnce({ agreed: false, agreedAt: null, version: null });
+		const target = mount(); await flush();
+		fixtures.consent.mockRejectedValueOnce({ code: 'TERMS_CHANGED' });
+		fixtures.terms.mockResolvedValueOnce({ kind: 'noteCharm', revision: 1, body: '新しい規約', updatedAt: null });
+		button(target, '同意して使う').click(); await flush();
+		expect(target.textContent).toContain('新しい規約');
+		expect(target.querySelector('[role=alert]')?.textContent).toContain('規約が更新されました');
+		expect(button(target, '差し替える')).toBeUndefined();
+		fixtures.consent.mockResolvedValueOnce({ ok: true }); button(target, '同意して使う').click(); await flush();
+		expect(fixtures.consent).toHaveBeenLastCalledWith('hata/consent/update', { type: 'noteCharm', agree: true, version: '1' });
+		expect(button(target, '差し替える')).toBeDefined();
+	});
+
+	test('規約を読み込めなければ同意のボタンを出さず、再試行で読み直す', async () => {
+		fixtures.consent.mockResolvedValue({ agreed: false, agreedAt: null, version: null });
+		fixtures.terms.mockRejectedValueOnce(new Error('offline'));
+		const target = mount(); await flush();
+		expect(button(target, '同意して使う')).toBeUndefined();
+		button(target, '再試行').click(); await flush();
+		expect(button(target, '同意して使う')).toBeDefined();
+	});
+
+	test('規約の変更後に新しい文章を読み込めなければ、同意のボタンを隠す', async () => {
+		fixtures.consent.mockResolvedValueOnce({ agreed: false, agreedAt: null, version: null });
+		const target = mount(); await flush();
+		fixtures.consent.mockRejectedValueOnce({ code: 'TERMS_CHANGED' });
+		fixtures.terms.mockRejectedValueOnce(new Error('offline'));
+		button(target, '同意して使う').click(); await flush();
+		expect(button(target, '同意して使う')).toBeUndefined();
+		expect(button(target, '再試行')).toBeDefined();
+	});
+
+	test('保存時に再同意が必要になったら、最新の規約を読み直して表示する', async () => {
+		const target = mount(); await flush();
+		const range = target.querySelector<HTMLInputElement>('input[type=range]')!; range.value = '55'; range.dispatchEvent(new Event('input')); await flush();
+		fixtures.api.mockRejectedValueOnce({ code: 'NOTE_CHARM_NOT_CONSENTED' });
+		fixtures.terms.mockResolvedValueOnce({ kind: 'noteCharm', revision: 2, body: '再同意が必要な規約', updatedAt: null });
+		button(target, '保存').click(); await flush();
+		expect(target.textContent).toContain('再同意が必要な規約');
+		expect(button(target, '同意して使う')).toBeDefined();
 	});
 
 	test('同意後も情報欄で同じ利用条件を読み直せる', async () => {

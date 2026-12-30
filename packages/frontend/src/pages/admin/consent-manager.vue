@@ -3,10 +3,15 @@ SPDX-FileCopyrightText: Tolehata
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
+<!-- 横スワイプが有効だと、タブを替えるたびに中身が作り直され、書きかけの規約が消える -->
 <template>
-<PageWithHeader :actions="headerActions" :tabs="headerTabs">
+<PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="false">
 	<div class="_spacer" style="--MI_SPACER-w: 900px; --MI_SPACER-min: 16px; --MI_SPACER-max: 32px;">
-		<div class="_gaps_m">
+		<!-- 書きかけの文章を失わないよう、一度開いたら記録のタブに戻っても残す -->
+		<div v-if="termsOpened" v-show="tab === 'terms'" class="_gaps_m">
+			<Terms v-for="kind in hataTermsKinds" :key="kind" :kind="kind"/>
+		</div>
+		<div v-show="tab === 'records'" class="_gaps_m">
 
 			<!-- 検索フィルタ -->
 			<div :class="$style.filterBar">
@@ -20,6 +25,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'mascot'" @click="setFilter('mascot')">{{ copy.mascotConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'noteCharm'" @click="setFilter('noteCharm')">{{ copy.noteCharmConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'noteCharmPending'" @click="setFilter('noteCharmPending')">{{ copy.noteCharmNotConsented }}</button>
+					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'towerMaterial'" @click="setFilter('towerMaterial')">{{ copy.towerMaterialConsented }}</button>
+					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'towerMaterialPending'" @click="setFilter('towerMaterialPending')">{{ copy.towerMaterialNotConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'drawing'" @click="setFilter('drawing')">{{ copy.drawingConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'drawingPending'" @click="setFilter('drawingPending')">{{ copy.drawingNotConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'hatabo'" @click="setFilter('hatabo')">{{ copy.hataboConsented }}</button>
@@ -75,9 +82,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span v-if="u.hataConsentNoteCharm" :class="[$style.badge, $style.badgePurple]">
 								<i class="ti ti-diamond" aria-hidden="true"></i> {{ copy.noteCharmConsented }}
 								<time v-if="u.hataConsentNoteCharmDate" :datetime="u.hataConsentNoteCharmDate" :class="$style.badgeDate">{{ copy.noteCharmAgreedAt }}: {{ formatDate(u.hataConsentNoteCharmDate, true) }}</time>
+								<span v-if="u.hataConsentNoteCharmVersion != null" :class="$style.badgeDate">{{ copy.drawingVersion }}: {{ u.hataConsentNoteCharmVersion }}</span>
 							</span>
 							<span v-else :class="[$style.badge, $style.badgeGray]">
 								<i class="ti ti-diamond" aria-hidden="true"></i> {{ copy.noteCharmNotConsented }}
+							</span>
+							<span v-if="u.hataConsentTowerMaterial" :class="[$style.badge, $style.badgePurple]">
+								<i class="ti ti-photo-plus" aria-hidden="true"></i> {{ copy.towerMaterialConsented }}
+								<time v-if="u.hataConsentTowerMaterialDate" :datetime="u.hataConsentTowerMaterialDate" :class="$style.badgeDate">{{ copy.noteCharmAgreedAt }}: {{ formatDate(u.hataConsentTowerMaterialDate, true) }}</time>
+								<span v-if="u.hataConsentTowerMaterialVersion != null" :class="$style.badgeDate">{{ copy.drawingVersion }}: {{ u.hataConsentTowerMaterialVersion }}</span>
+							</span>
+							<span v-else :class="[$style.badge, $style.badgeGray]">
+								<i class="ti ti-photo-plus" aria-hidden="true"></i> {{ copy.towerMaterialNotConsented }}
 							</span>
 							<button v-if="u.hataConsentHataboDate" type="button" :class="['_button', $style.badge, $style.badgeBlue]" @click="selected = u">
 								<i class="ti ti-message-circle" aria-hidden="true"></i> {{ copy.hataboConsented }}
@@ -109,10 +125,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import MkInput from '@/components/MkInput.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
+import { iAmAdmin } from '@/i.js';
+import { hataTermsKinds } from '@/utility/hata-terms.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 
@@ -121,11 +139,16 @@ const copy = i18n.ts._hata._consentManager;
 const HataboLogDialog = defineAsyncComponent(() => import('./HataboLogDialog.vue'));
 const selected = ref<ConsentUser | null>(null);
 
+const Terms = defineAsyncComponent(() => import('./consent-manager.terms.vue'));
+const tab = ref('records');
+const termsOpened = ref(false);
+watch(tab, value => { if (value === 'terms') termsOpened.value = true; });
+
 const PAGE_SIZE = 50;
 
 const loading = ref(true);
 const searchQuery = ref('');
-type ConsentFilter = 'all' | 'externalTl' | 'customFont' | 'mascot' | 'noteCharm' | 'noteCharmPending' | 'drawing' | 'drawingPending' | 'hatabo' | 'hataboPending';
+type ConsentFilter = 'all' | 'externalTl' | 'customFont' | 'mascot' | 'noteCharm' | 'noteCharmPending' | 'towerMaterial' | 'towerMaterialPending' | 'drawing' | 'drawingPending' | 'hatabo' | 'hataboPending';
 const filterMode = ref<ConsentFilter>('all');
 
 interface ConsentUser {
@@ -141,6 +164,10 @@ interface ConsentUser {
 	hataConsentMascotDate: string | null;
 	hataConsentNoteCharm: boolean;
 	hataConsentNoteCharmDate: string | null;
+	hataConsentNoteCharmVersion: number | null;
+	hataConsentTowerMaterial: boolean;
+	hataConsentTowerMaterialDate: string | null;
+	hataConsentTowerMaterialVersion: number | null;
 	hataConsentDrawing: boolean;
 	hataConsentDrawingDate: string | null;
 	hataConsentDrawingVersion: string | null;
@@ -208,13 +235,17 @@ onUnmounted(() => {
 	if (searchTimer) window.clearTimeout(searchTimer);
 });
 
-const headerActions = computed(() => [{
+const headerActions = computed(() => tab.value === 'terms' ? [] : [{
 	icon: 'ti ti-refresh',
 	text: copy.refresh,
 	handler: () => fetchUsers(true),
 }]);
 
-const headerTabs = computed(() => []);
+// 規約を編集できるのは管理者だけ（API も同じ）
+const headerTabs = computed(() => iAmAdmin ? [
+	{ key: 'records', title: copy.tabRecords, icon: 'ti ti-list-check' },
+	{ key: 'terms', title: copy.tabTerms, icon: 'ti ti-file-text' },
+] : []);
 
 definePage({
 	title: copy.title,

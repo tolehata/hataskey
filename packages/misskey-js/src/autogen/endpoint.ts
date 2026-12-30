@@ -95,6 +95,10 @@ import type {
 	AdminHataConsentListResponse,
 	AdminHataHataboLogsRequest,
 	AdminHataHataboLogsResponse,
+	AdminHataTermsShowRequest,
+	AdminHataTermsShowResponse,
+	AdminHataTermsUpdateRequest,
+	AdminHataTermsUpdateResponse,
 	AdminHatagoesCarouselShowResponse,
 	AdminHatagoesCarouselUpdateRequest,
 	AdminHatagoesCarouselUpdateResponse,
@@ -754,6 +758,8 @@ import type {
 	HataSpongeShowRequest,
 	HataSpongeShowResponse,
 	HataSpongeWithdrawRequest,
+	HataTermsShowRequest,
+	HataTermsShowResponse,
 	HataTowerCreateRoomRequest,
 	HataTowerCreateRoomResponse,
 	HataTowerJoinRoomRequest,
@@ -1204,6 +1210,8 @@ export type Endpoints = {
 	'admin/get-user-ips': { req: AdminGetUserIpsRequest; res: AdminGetUserIpsResponse };
 	'admin/hata/consent-list': { req: AdminHataConsentListRequest; res: AdminHataConsentListResponse };
 	'admin/hata/hatabo-logs': { req: AdminHataHataboLogsRequest; res: AdminHataHataboLogsResponse };
+	'admin/hata/terms/show': { req: AdminHataTermsShowRequest; res: AdminHataTermsShowResponse };
+	'admin/hata/terms/update': { req: AdminHataTermsUpdateRequest; res: AdminHataTermsUpdateResponse };
 	'admin/hatagoes/carousel/show': { req: EmptyRequest; res: AdminHatagoesCarouselShowResponse };
 	'admin/hatagoes/carousel/update': { req: AdminHatagoesCarouselUpdateRequest; res: AdminHatagoesCarouselUpdateResponse };
 	'admin/hatask/flowers/festival/show': { req: EmptyRequest; res: AdminHataskFlowersFestivalShowResponse };
@@ -1611,6 +1619,7 @@ export type Endpoints = {
 	'hata/sponge/report': { req: HataSpongeReportRequest; res: EmptyResponse };
 	'hata/sponge/show': { req: HataSpongeShowRequest; res: HataSpongeShowResponse };
 	'hata/sponge/withdraw': { req: HataSpongeWithdrawRequest; res: EmptyResponse };
+	'hata/terms/show': { req: HataTermsShowRequest; res: HataTermsShowResponse };
 	'hata/tower/create-room': { req: HataTowerCreateRoomRequest; res: HataTowerCreateRoomResponse };
 	'hata/tower/join-room': { req: HataTowerJoinRoomRequest; res: HataTowerJoinRoomResponse };
 	'hata/tower/leave-room': { req: HataTowerLeaveRoomRequest; res: EmptyResponse };

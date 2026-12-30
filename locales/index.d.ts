@@ -13379,6 +13379,10 @@ export interface Locale extends ILocale {
          * プロキシアカウントの説明を更新
          */
         "updateProxyAccountDescription": string;
+        /**
+         * 規約の更新
+         */
+        "updateHataTerms": string;
     };
     "_fileViewer": {
         /**
@@ -51245,6 +51249,116 @@ export interface Locale extends ILocale {
              * 更新
              */
             "refresh": string;
+            /**
+             * 素材追加同意済み
+             */
+            "towerMaterialConsented": string;
+            /**
+             * 素材追加未同意
+             */
+            "towerMaterialNotConsented": string;
+            /**
+             * 同意の記録
+             */
+            "tabRecords": string;
+            /**
+             * 規約の編集
+             */
+            "tabTerms": string;
+            "_terms": {
+                /**
+                 * ノートチャーム
+                 */
+                "noteCharm": string;
+                /**
+                 * つみつみハタキュの素材追加
+                 */
+                "towerMaterial": string;
+                /**
+                 * 規約の文章
+                 */
+                "body": string;
+                /**
+                 * 5000文字まで入力できます。改行は反映されますが、HTMLやMFMは使用できません。編集した文章は、すべての言語で同じ内容が表示されます。
+                 */
+                "bodyCaption": string;
+                /**
+                 * 現在の版: {n}
+                 */
+                "currentRevision": ParameterizedString<"n">;
+                /**
+                 * 初期の文章を使用中
+                 */
+                "usingDefault": string;
+                /**
+                 * 全員に再同意を求める
+                 */
+                "reconsent": string;
+                /**
+                 * 同意し直すまで、全員のチャームが表示されません。チャームの設定は保持され、同意すると再び表示されます。
+                 */
+                "reconsentNoteCharm": string;
+                /**
+                 * 追加済みの素材は引き続き表示されます。新しく素材を追加するときに、再同意が必要になります。
+                 */
+                "reconsentTowerMaterial": string;
+                /**
+                 * 全員に再同意を求めますか？
+                 */
+                "reconsentConfirm": string;
+                /**
+                 * 初期の文章に戻す
+                 */
+                "resetToDefault": string;
+                /**
+                 * 規約を初期の文章に戻しますか？
+                 */
+                "resetConfirm": string;
+                /**
+                 * ほかの管理者が規約を更新したため、保存できませんでした。入力した文章は残っています。最新の版を確認してから、もう一度保存してください。
+                 */
+                "conflict": string;
+                /**
+                 * 最新の版を確認
+                 */
+                "loadLatest": string;
+                /**
+                 * 規約を読み込めませんでした。
+                 */
+                "loadFailed": string;
+                /**
+                 * 保存できませんでした。もう一度お試しください。
+                 */
+                "saveFailed": string;
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+                /**
+                 * 保存しました（再同意が必要: {n}人）
+                 */
+                "savedReconsent": ParameterizedString<"n">;
+                /**
+                 * 変更の履歴
+                 */
+                "history": string;
+                /**
+                 * 変更の履歴はありません
+                 */
+                "noHistory": string;
+                /**
+                 * 版 {n}
+                 */
+                "revision": ParameterizedString<"n">;
+                /**
+                 * 初期の文章
+                 */
+                "defaultText": string;
+                /**
+                 * 再同意を要求
+                 */
+                "reconsentRequested": string;
+            };
         };
         "_profileTip": {
             /**
@@ -71366,6 +71480,32 @@ export interface Locale extends ILocale {
          * アイコンデコを読み込めませんでした
          */
         "loadFailed": string;
+    };
+    "_hataTerms": {
+        /**
+         * 規約が更新されました。新しい内容を確認してから、もう一度同意してください。
+         */
+        "changed": string;
+        /**
+         * 自作の画像、または加工・公開の許諾を得た画像を追加します。
+         */
+        "materialRights": string;
+        /**
+         * 他者の権利を侵害する画像や、サーバーの利用規約に反する画像は追加しません。
+         */
+        "materialProhibited": string;
+        /**
+         * 画像は縁取りなどの加工をして、追加した人の名前とともに、ゲームで他の利用者に表示されます。
+         */
+        "materialDisplay": string;
+        /**
+         * 運営の判断で、素材を非表示または削除することがあります。
+         */
+        "materialModeration": string;
+        /**
+         * 同意した日時と規約の版を記録し、サーバー管理者が確認できます。
+         */
+        "materialRecord": string;
     };
     "_noteCharm": {
         /**

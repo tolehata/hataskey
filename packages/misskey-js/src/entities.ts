@@ -59,6 +59,9 @@ export type ModerationLog = {
 	type: 'deleteHatadyRecord' | 'deleteHataskRecord' | 'warnHatadyUser' | 'warnHataskUser';
 	info: ModerationLogPayloads['deleteHatadyRecord'];
 } | {
+	type: 'updateHataTerms';
+	info: ModerationLogPayloads['updateHataTerms'];
+} | {
 	type: 'approveRegistrationApplication';
 	info: ModerationLogPayloads['approveRegistrationApplication'];
 } | {

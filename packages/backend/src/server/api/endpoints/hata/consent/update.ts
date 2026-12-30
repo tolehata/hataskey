@@ -6,6 +6,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IsNull, Not } from 'typeorm';
 import { RoleService } from '@/core/RoleService.js';
+import { HataTermsError, HataTermsService } from '@/core/HataTermsService.js';
 import { HATABO_CONSENT, hataboErrors } from '@/core/hatabo.js';
 import ms from 'ms';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -33,6 +34,11 @@ export const meta = {
 	errors: {
 		hataboForbidden: hataboErrors.forbidden,
 		hataboConsentRequired: hataboErrors.consent,
+		termsChanged: {
+			message: 'The terms have been updated.',
+			code: 'TERMS_CHANGED',
+			id: 'e35e29f5-df13-405c-8527-a8e7def056ab',
+		},
 	},
 
 	res: {
@@ -49,7 +55,7 @@ export const paramDef = {
 	properties: {
 		type: {
 			type: 'string',
-			enum: ['externalTl', 'customFont', 'mascot', 'noteCharm', 'hatabo'],
+			enum: ['externalTl', 'customFont', 'mascot', 'noteCharm', 'towerMaterial', 'hatabo'],
 		},
 		version: { type: 'string', maxLength: 32 },
 		agree: { type: 'boolean' },
@@ -63,6 +69,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
 		private roleService: RoleService,
+		private hataTermsService: HataTermsService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const now = new Date();
@@ -95,11 +102,19 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					hataConsentMascotDate: ps.agree ? now : null,
 				});
 			} else {
-				// ここに来るのは noteCharm だけ（type は paramDef の enum で確かめ済み）
-				await this.userProfilesRepository.update(me.id, {
-					hataConsentNoteCharm: ps.agree,
-					hataConsentNoteCharmDate: ps.agree ? now : null,
-				});
+				// ここに来るのは、管理者が文章を編集できる noteCharm と towerMaterial（type は paramDef の enum で確かめ済み）
+				if (!ps.agree) {
+					await this.hataTermsService.revoke(me.id, ps.type);
+				} else {
+					// 版を送らないのは、文章を編集できるようになる前の画面。初期の文章（版 0）への同意として扱う
+					const version = ps.version ?? '0';
+					try {
+						await this.hataTermsService.agree(me.id, ps.type, /^\d{1,9}$/.test(version) ? Number(version) : -1);
+					} catch (err) {
+						if (err instanceof HataTermsError && err.reason === 'changed') throw new ApiError(meta.errors.termsChanged);
+						throw err;
+					}
+				}
 			}
 
 			return { ok: true };

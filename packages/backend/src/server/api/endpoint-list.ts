@@ -538,6 +538,7 @@ export * as 'hata/sponge/admin/moderate' from './endpoints/hata/sponge/admin/mod
 export * as 'hata/ui-c/get' from './endpoints/hata/ui-c/get.js';
 export * as 'hata/ui-c/save' from './endpoints/hata/ui-c/save.js';
 export * as 'hata/consent/get' from './endpoints/hata/consent/get.js';
+export * as 'hata/terms/show' from './endpoints/hata/terms/show.js';
 export * as 'hata/mascot/get' from './endpoints/hata/mascot/get.js';
 export * as 'hata/mascot/update' from './endpoints/hata/mascot/update.js';
 export * as 'hata/earthquake/history' from './endpoints/hata/earthquake/history.js';
@@ -667,6 +668,8 @@ export * as 'hata/hatady/media/reactions/create' from './endpoints/hata/hatady/m
 export * as 'hata/hatady/media/reactions/delete' from './endpoints/hata/hatady/media/reactions/delete.js';
 export * as 'hata/hatady/media/reactions/list' from './endpoints/hata/hatady/media/reactions/list.js';
 export * as 'admin/hata/consent-list' from './endpoints/admin/hata/consent-list.js';
+export * as 'admin/hata/terms/show' from './endpoints/admin/hata/terms/show.js';
+export * as 'admin/hata/terms/update' from './endpoints/admin/hata/terms/update.js';
 
 export * as 'registration/apply' from './endpoints/registration/apply.js';
 export * as 'admin/registration-applications' from './endpoints/admin/registration-applications.js';

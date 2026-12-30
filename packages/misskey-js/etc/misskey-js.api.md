@@ -408,6 +408,18 @@ type AdminHataskSupportUpdateResponse = operations['admin___hatask___support___u
 type AdminHataskUpdateDecorationRequest = operations['admin___hatask___update-decoration']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type AdminHataTermsShowRequest = operations['admin___hata___terms___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataTermsShowResponse = operations['admin___hata___terms___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataTermsUpdateRequest = operations['admin___hata___terms___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataTermsUpdateResponse = operations['admin___hata___terms___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type AdminInviteCreateRequest = operations['admin___invite___create']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -2111,6 +2123,10 @@ declare namespace entities {
         AdminHataConsentListResponse,
         AdminHataHataboLogsRequest,
         AdminHataHataboLogsResponse,
+        AdminHataTermsShowRequest,
+        AdminHataTermsShowResponse,
+        AdminHataTermsUpdateRequest,
+        AdminHataTermsUpdateResponse,
         AdminHatagoesCarouselShowResponse,
         AdminHatagoesCarouselUpdateRequest,
         AdminHatagoesCarouselUpdateResponse,
@@ -2770,6 +2786,8 @@ declare namespace entities {
         HataSpongeShowRequest,
         HataSpongeShowResponse,
         HataSpongeWithdrawRequest,
+        HataTermsShowRequest,
+        HataTermsShowResponse,
         HataTowerCreateRoomRequest,
         HataTowerCreateRoomResponse,
         HataTowerJoinRoomRequest,
@@ -4699,6 +4717,12 @@ type HataSpongeShowResponse = operations['hata___sponge___show']['responses']['2
 type HataSpongeWithdrawRequest = operations['hata___sponge___withdraw']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type HataTermsShowRequest = operations['hata___terms___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataTermsShowResponse = operations['hata___terms___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type HataTowerCreateRoomRequest = operations['hata___tower___create-room']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -5130,6 +5154,9 @@ type ModerationLog = {
     type: 'deleteHatadyRecord' | 'deleteHataskRecord' | 'warnHatadyUser' | 'warnHataskUser';
     info: ModerationLogPayloads['deleteHatadyRecord'];
 } | {
+    type: 'updateHataTerms';
+    info: ModerationLogPayloads['updateHataTerms'];
+} | {
     type: 'approveRegistrationApplication';
     info: ModerationLogPayloads['approveRegistrationApplication'];
 } | {
@@ -5297,7 +5324,7 @@ type ModerationLog = {
 });
 
 // @public (undocumented)
-export const moderationLogTypes: readonly ["deleteHatadyRecord", "deleteHataskRecord", "warnHatadyUser", "warnHataskUser", "voteRegistrationApplication", "approveRegistrationApplication", "rejectRegistrationApplication", "updateServerSettings", "suspend", "unsuspend", "updateUserNote", "addCustomEmoji", "updateCustomEmoji", "deleteCustomEmoji", "assignRole", "unassignRole", "createRole", "updateRole", "deleteRole", "clearQueue", "promoteQueue", "deleteDriveFile", "deleteNote", "createGlobalAnnouncement", "createUserAnnouncement", "updateGlobalAnnouncement", "updateUserAnnouncement", "deleteGlobalAnnouncement", "deleteUserAnnouncement", "resetPassword", "suspendRemoteInstance", "unsuspendRemoteInstance", "updateRemoteInstanceNote", "markSensitiveDriveFile", "unmarkSensitiveDriveFile", "resolveAbuseReport", "forwardAbuseReport", "updateAbuseReportNote", "createInvitation", "createAd", "updateAd", "deleteAd", "createAvatarDecoration", "updateAvatarDecoration", "deleteAvatarDecoration", "unsetMfa", "unsetUserAvatar", "unsetUserBanner", "createSystemWebhook", "updateSystemWebhook", "deleteSystemWebhook", "createAbuseReportNotificationRecipient", "updateAbuseReportNotificationRecipient", "deleteAbuseReportNotificationRecipient", "deleteAccount", "deletePage", "deleteFlash", "deleteGalleryPost", "deleteChatRoom", "updateProxyAccountDescription"];
+export const moderationLogTypes: readonly ["deleteHatadyRecord", "deleteHataskRecord", "warnHatadyUser", "warnHataskUser", "updateHataTerms", "voteRegistrationApplication", "approveRegistrationApplication", "rejectRegistrationApplication", "updateServerSettings", "suspend", "unsuspend", "updateUserNote", "addCustomEmoji", "updateCustomEmoji", "deleteCustomEmoji", "assignRole", "unassignRole", "createRole", "updateRole", "deleteRole", "clearQueue", "promoteQueue", "deleteDriveFile", "deleteNote", "createGlobalAnnouncement", "createUserAnnouncement", "updateGlobalAnnouncement", "updateUserAnnouncement", "deleteGlobalAnnouncement", "deleteUserAnnouncement", "resetPassword", "suspendRemoteInstance", "unsuspendRemoteInstance", "updateRemoteInstanceNote", "markSensitiveDriveFile", "unmarkSensitiveDriveFile", "resolveAbuseReport", "forwardAbuseReport", "updateAbuseReportNote", "createInvitation", "createAd", "updateAd", "deleteAd", "createAvatarDecoration", "updateAvatarDecoration", "deleteAvatarDecoration", "unsetMfa", "unsetUserAvatar", "unsetUserBanner", "createSystemWebhook", "updateSystemWebhook", "deleteSystemWebhook", "createAbuseReportNotificationRecipient", "updateAbuseReportNotificationRecipient", "deleteAbuseReportNotificationRecipient", "deleteAccount", "deletePage", "deleteFlash", "deleteGalleryPost", "deleteChatRoom", "updateProxyAccountDescription"];
 
 // @public (undocumented)
 type MuteCreateRequest = operations['mute___create']['requestBody']['content']['application/json'];

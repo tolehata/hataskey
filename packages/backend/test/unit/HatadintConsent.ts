@@ -39,14 +39,14 @@ describe('アカウント同意', () => {
 	test.each([{}, { type: 'drawing' }])('廃止したお絵描きの同意は、種類を省いた取得も含めて受け付けない（%j）', async (params) => {
 		const profiles = mockDeep<UserProfilesRepository>();
 		await expect(new ConsentGet(profiles).exec({ ...params }, user, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
-		await expect(new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService).exec({ ...params, agree: true }, user, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
+		await expect(new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService, {} as import('@/core/HataTermsService.js').HataTermsService).exec({ ...params, agree: true }, user, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
 		expect(profiles.findOneByOrFail).not.toHaveBeenCalled();
 		expect(profiles.update).not.toHaveBeenCalled();
 	});
 
 	test.each(['externalTl', 'customFont', 'mascot'])('既存の%sの取り消し処理を維持する', async (type) => {
 		const profiles = mockDeep<UserProfilesRepository>();
-		await new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService).exec({ type, agree: false }, user, null, null);
+		await new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService, {} as import('@/core/HataTermsService.js').HataTermsService).exec({ type, agree: false }, user, null, null);
 		const prefix = `hataConsent${type[0].toUpperCase()}${type.slice(1)}`;
 		expect(profiles.update).toHaveBeenCalledWith(user.id, { [prefix]: false, [`${prefix}Date`]: null });
 	});

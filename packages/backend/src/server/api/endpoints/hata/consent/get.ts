@@ -28,7 +28,7 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		// 廃止した drawing が既定だった。省略した呼び出しに別の同意を返さないよう、既定を持たせず必須にする
-		type: { type: 'string', enum: ['noteCharm', 'hatabo'] },
+		type: { type: 'string', enum: ['noteCharm', 'towerMaterial', 'hatabo'] },
 	},
 	required: ['type'],
 } as const;
@@ -48,10 +48,17 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					version: profile.hataConsentHataboVersion,
 				};
 			}
+			if (ps.type === 'towerMaterial') {
+				return {
+					agreed: profile.hataConsentTowerMaterial === true,
+					agreedAt: profile.hataConsentTowerMaterialDate?.toISOString() ?? null,
+					version: profile.hataConsentTowerMaterialVersion?.toString() ?? null,
+				};
+			}
 			return {
 				agreed: profile.hataConsentNoteCharm === true,
 				agreedAt: profile.hataConsentNoteCharmDate?.toISOString() ?? null,
-				version: null,
+				version: profile.hataConsentNoteCharmVersion?.toString() ?? null,
 			};
 		});
 	}

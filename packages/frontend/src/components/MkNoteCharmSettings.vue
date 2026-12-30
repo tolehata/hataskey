@@ -28,7 +28,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<h4>{{ i18n.ts._noteCharm.consentTerms }}</h4>
 							<span v-if="consented && !consentLoading && !consentLoadFailed" role="status" :class="$style.consentStatus"><i class="ti ti-check" aria-hidden="true"></i>{{ i18n.ts._noteCharm.consentAgreed }}</span>
 						</div>
-						<ul><li v-for="term in consentTerms" :key="term">{{ term }}</li></ul>
+						<HataTermsBody v-if="terms" kind="noteCharm" :body="terms.body"/>
+						<p v-else>{{ consentLoadFailed ? i18n.ts._noteCharm.consentLoadFailed : i18n.ts.loading }}</p>
 					</section>
 					<section :class="$style.saved">
 						<h4>{{ i18n.ts._noteCharm.saved }}</h4>
@@ -57,7 +58,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-else-if="!consented" ref="consentPanel" class="_gaps_m" :class="$style.consent" :aria-busy="consentSaving">
 		<h4>{{ i18n.ts._noteCharm.consentTitle }}</h4>
 		<p>{{ i18n.ts._noteCharm.consentBody }}</p>
-		<ul><li v-for="term in consentTerms" :key="term">{{ term }}</li></ul>
+		<HataTermsBody v-if="terms" kind="noteCharm" :body="terms.body"/>
 		<p v-if="consentError" ref="consentErrorElement" role="alert" tabindex="-1" :class="$style.error">{{ consentError }}</p>
 		<div class="_buttonsCenter"><MkButton primary :wait="consentSaving" @click="agree">{{ i18n.ts._noteCharm.consentAgree }}</MkButton></div>
 	</div>
@@ -120,6 +121,7 @@ import MkModal from '@/components/MkModal.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkRange from '@/components/MkRange.vue';
 import MkColorInput from '@/components/MkColorInput.vue';
+import HataTermsBody from '@/components/HataTermsBody.vue';
 import MkNoteCharmPreview from '@/components/MkNoteCharmPreview.vue';
 import { useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
 import { useNoteCharmMobileDisplay } from '@/utility/note-charm-device.js';
@@ -147,12 +149,8 @@ const consentPanel = useTemplateRef('consentPanel');
 const consentErrorElement = useTemplateRef('consentErrorElement');
 const editor = useTemplateRef('editor');
 const canEdit = computed(() => canUse.value && consented.value && !consentLoading.value);
-const consentTerms = [
-	i18n.ts._noteCharm.consentImageRights,
-	i18n.ts._noteCharm.consentProhibitedImages,
-	i18n.ts._noteCharm.consentDisplay,
-	i18n.ts._noteCharm.consentRecord,
-];
+// 管理者が編集できるので、同意するときは画面に出している版を一緒に送る
+const terms = ref<Misskey.entities.HataTermsShowResponse | null>(null);
 // Old account caches can contain a larger size; normalize the view without saving it.
 const savedSettings = computed<Settings | null>(() => {
 	const settings = $i.noteCharmSettings;
@@ -180,8 +178,12 @@ async function loadConsent() {
 	consentLoading.value = true;
 	consentLoadFailed.value = false;
 	try {
-		const result = await misskeyApi('hata/consent/get', { type: 'noteCharm' });
+		const [result, latest] = await Promise.all([
+			misskeyApi('hata/consent/get', { type: 'noteCharm' }),
+			misskeyApi('hata/terms/show', { kind: 'noteCharm' }),
+		]);
 		if (disposed || current !== consentRequest) return;
+		terms.value = latest;
 		consented.value = result.agreed === true;
 	} catch {
 		if (!disposed && current === consentRequest) {
@@ -199,22 +201,37 @@ async function loadConsent() {
 	}
 }
 
+/** 同意の途中で規約が変わったときに、新しい文章へ差し替える。読めなければ同意のボタンを隠して再試行を出す */
+async function refreshTerms() {
+	try {
+		const latest = await misskeyApi('hata/terms/show', { kind: 'noteCharm' });
+		if (!disposed) terms.value = latest;
+	} catch {
+		if (!disposed) consentLoadFailed.value = true;
+	}
+}
+
 async function agree() {
-	if (!canUse.value || disposed || consented.value || consentLoading.value || consentLoadFailed.value || consentSaving.value) return;
+	if (!canUse.value || disposed || terms.value == null || consented.value || consentLoading.value || consentLoadFailed.value || consentSaving.value) return;
 	const focused = window.document.activeElement;
 	const restoreFocus = consentPanel.value?.contains(focused) ?? false;
 	consentSaving.value = true;
 	consentError.value = '';
 	try {
-		await misskeyApi('hata/consent/update', { type: 'noteCharm', agree: true });
+		await misskeyApi('hata/consent/update', { type: 'noteCharm', agree: true, version: String(terms.value.revision) });
 		if (disposed) return;
 		consented.value = true;
 		await nextTick();
 		if (!disposed && restoreFocus && (window.document.activeElement === focused || window.document.activeElement === window.document.body)) {
 			editor.value?.querySelector('button')?.focus({ preventScroll: true });
 		}
-	} catch {
-		if (!disposed) consentError.value = i18n.ts._noteCharm.consentRecordFailed;
+	} catch (err) {
+		if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'TERMS_CHANGED') {
+			await refreshTerms();
+			if (!disposed) consentError.value = i18n.ts._hataTerms.changed;
+		} else if (!disposed) {
+			consentError.value = i18n.ts._noteCharm.consentRecordFailed;
+		}
 	} finally {
 		if (!disposed) consentSaving.value = false;
 	}
@@ -300,6 +317,7 @@ async function save() {
 			consented.value = false;
 			pickerGeneration++;
 			consentError.value = i18n.ts._noteCharm.consentRequired;
+			await refreshTerms();
 			await nextTick();
 			if (!disposed && restoreFocus && (window.document.activeElement === focused || window.document.activeElement === window.document.body)) {
 				consentErrorElement.value?.focus({ preventScroll: true });
