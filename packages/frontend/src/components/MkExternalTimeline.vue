@@ -5,7 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :refresher="reload">
+	<!-- 旗鯖fork: 連携先のアカウントが凍結されているときの案内。読めているノートは下に残す -->
+	<ExternalAccountSuspendedNotice v-if="suspended" :host="host" :token="token"/>
+
 	<MkLoading v-if="fetching"/>
+
+	<template v-else-if="suspended && (error || notes.length === 0)"></template>
 
 	<MkError v-else-if="error" @retry="init()"/>
 
@@ -72,12 +77,14 @@ import { getScrollContainer, scrollToTop } from '@@/js/scroll.js';
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
 import { navbarPullRefreshKey } from '@/utility/navbar-pull-refresh.js';
 import MkExternalNote from '@/components/MkExternalNote.vue';
+import ExternalAccountSuspendedNotice from '@/components/external-account/ExternalAccountSuspendedNotice.vue';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import * as sound from '@/utility/sound.js';
 import * as os from '@/os.js';
 import { preloadExternalEmojiMap, callExternalApi, getExternalAccount, getExternalEmojiUrlMapForHost } from '@/utility/external-api.js';
+import { isExternalAccountSuspended, noteExternalFailure, noteExternalSuccess, probeExternalAccount } from '@/utility/external-account-suspension.js';
 import { rebuildExternalNotePath, resolveExternalNotePresentation } from '@/utility/external-note-presentation.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
@@ -576,6 +583,39 @@ const notesPoller = createPoller(() => { void pollNewNotes(); }, () => isHidden(
 // 件数はほかのタブを見ている間も Simple UI の印が使うので、この TL を離れていても続ける
 const notifCountPoller = createPoller(() => fetchExtNotifCountGuarded(), isHidden);
 
+// ===== 旗鯖fork: 連携先のアカウントの凍結 =====
+/** 凍結中でも、ローカルは誰でも読めるので間を空けて取りに行く */
+const SUSPENDED_POLL_MS = 60000;
+const suspended = computed(() => isExternalAccountSuspended(props.host, props.token));
+
+function scheduleNotesPolling() {
+	if (!suspended.value) notesPoller.schedule(30000);
+	else if (props.src === 'oltl') notesPoller.schedule(SUSPENDED_POLL_MS);
+	else notesPoller.stop();
+}
+
+function startNotifCountPolling() {
+	if (!props.simpleUi || suspended.value) return;
+	// 外部通知の件数は Simple UI の印だけが使う（既読直後はスキップ）
+	fetchExtNotifCountGuarded();
+	notifCountPoller.schedule(60000);
+}
+
+// 必ず断られる再接続と問い合わせは止め、解除が分かったら元に戻す
+watch(suspended, isSuspended => {
+	if (disposed) return;
+	disconnectStream();
+	scheduleNotesPolling();
+	if (isSuspended) {
+		notifCountPoller.stop();
+		return;
+	}
+	reconnectAttempts = 0;
+	connectStream();
+	startNotifCountPolling();
+	if (!fetching.value && (error.value || notes.value.length === 0)) void init();
+}, { flush: 'sync' });
+
 function onVisibilityChange() {
 	if (isHidden()) {
 		notesPoller.pause();
@@ -646,15 +686,17 @@ async function fetchFromExternal(endpoint: string, params: Record<string, any> =
 		}),
 	});
 
+	const account = { host: props.host, token: props.token };
 	if (!res.ok) {
-		throw new Error(`External API error: ${res.status}`);
+		throw noteExternalFailure(account, await res.text()) ?? new Error(`External API error: ${res.status}`);
 	}
+	noteExternalSuccess(account, endpoint);
 
 	return res.json();
 }
 
 function connectStream() {
-	if (disposed || !props.host || !props.token) return;
+	if (disposed || suspended.value || !props.host || !props.token) return;
 
 	const channel = props.src === 'ohtl' ? 'homeTimeline' : 'localTimeline';
 
@@ -737,6 +779,9 @@ function connectStream() {
 			reconnectTimer = setTimeout(() => {
 				connectStream();
 			}, delay);
+
+			// 旗鯖fork: 切れた理由は WebSocket では分からないので、凍結かどうかを API で確かめる
+			void probeExternalAccount({ host: props.host, token: props.token });
 		};
 	} catch (err) {
 		console.error('[ExternalTL] Stream connection error:', err);
@@ -795,13 +840,11 @@ onMounted(async () => {
 	init();
 	connectStream();
 	// 初期ポーリング開始（30秒間隔、ストリーム接続後に調整される）
-	notesPoller.schedule(30000);
+	scheduleNotesPolling();
 	window.document.addEventListener('visibilitychange', onVisibilityChange);
 	// Simple UI からのイベントリスナー（KeepAlive時はonActivated/onDeactivatedで管理）
 	if (props.simpleUi) {
-		// 外部通知の件数は Simple UI の印だけが使う（既読直後はスキップ）
-		fetchExtNotifCountGuarded();
-		notifCountPoller.schedule(60000);
+		startNotifCountPolling();
 		window.addEventListener('ext-tl-open-notif', onExtTlOpenNotif);
 		window.addEventListener('ext-tl-post', onExtTlPost);
 	}
@@ -832,10 +875,7 @@ onActivated(() => {
 	isActive.value = true;
 	notesPoller.resume();
 	// 直近既読時はガード関数経由で fetch スキップ → バッジ復活防止
-	if (props.simpleUi) {
-		fetchExtNotifCountGuarded();
-		notifCountPoller.schedule(60000);
-	}
+	startNotifCountPolling();
 	// KeepAlive再活性化時にイベントリスナーを再登録（二重防止のため先にremove）
 	if (props.simpleUi) {
 		window.removeEventListener('ext-tl-open-notif', onExtTlOpenNotif);
@@ -995,7 +1035,7 @@ async function renderNotifPanel(body: HTMLElement) {
 		if (extNotifications.value.length === 0) {
 			const empty = document.createElement('div');
 			empty.className = 'ext-notif-empty';
-			empty.textContent = copy.noNotifications;
+			empty.textContent = suspended.value ? i18n.ts._hata._externalAccount.suspendedTitle : copy.noNotifications;
 			body.appendChild(empty);
 			return;
 		}

@@ -49539,6 +49539,34 @@ export interface Locale extends ILocale {
              * 外部アカウント（Misskey）の連携は、バックアップや書き出したファイルに含まれません。この端末の現在の連携状態は変わりません。
              */
             "notInBackup": string;
+            /**
+             * 凍結中
+             */
+            "statusSuspended": string;
+            /**
+             * 連携先のアカウントが凍結されています
+             */
+            "suspendedTitle": string;
+            /**
+             * 連携先のサーバーで凍結されているため、ホームタイムライン・通知・投稿などを利用できません。連携は解除されていません。詳しくは、連携先のサーバーにお問い合わせください。
+             */
+            "suspendedDescription": string;
+            /**
+             * 状態を確認
+             */
+            "recheck": string;
+            /**
+             * 現在も凍結されています
+             */
+            "stillSuspended": string;
+            /**
+             * 状態を確認できませんでした
+             */
+            "recheckFailed": string;
+            /**
+             * 連携先のアカウントが凍結されているため、この操作はできません
+             */
+            "suspendedAction": string;
         };
         "_externalNotifications": {
             /**
@@ -51684,6 +51712,12 @@ export interface Locale extends ILocale {
              * ファイルのアップロードに失敗しました。ファイルなしで投稿しますか？
              */
             "externalFileUploadFailed": string;
+            /**
+             * 現在の連携には、ファイルを添付する権限がありません。設定の「外部アカウント連携」で連携を解除してから連携し直すと、添付できるようになります。
+             *
+             * 今回はファイルなしで投稿しますか？
+             */
+            "externalFilePermissionMissing": string;
             /**
              * リプライしました（外部）
              */

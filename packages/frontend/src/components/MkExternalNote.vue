@@ -168,6 +168,7 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { getExternalEmojiUrlMap, getExternalAccount, addExternalRecentReaction, lookupExternalEmojiUrl } from '@/utility/external-api.js';
+import { ExternalAccountSuspendedError, noteExternalFailure, noteExternalSuccess } from '@/utility/external-account-suspension.js';
 import { externalTextEmojiUrls, isSafeExternalHost } from '@/utility/external-text-emoji.js';
 import type { ExternalEmojiUrls } from '@/utility/external-text-emoji.js';
 import { resolveExternalNotePresentation } from '@/utility/external-note-presentation.js';
@@ -404,9 +405,16 @@ async function callExternalApi(endpoint: string, params: Record<string, any> = {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ i: props.token, ...params }),
 	});
-	if (!res.ok) throw new Error(`External API error: ${res.status}`);
+	const account = { host: props.host, token: props.token };
+	if (!res.ok) throw noteExternalFailure(account, await res.text()) ?? new Error(`External API error: ${res.status}`);
+	noteExternalSuccess(account, endpoint);
 	const text = await res.text();
 	return text ? JSON.parse(text) : null;
+}
+
+/** 旗鯖fork: 連携先のアカウントが凍結されていれば、そのことを伝える */
+function failureText(err: unknown, fallback: string): string {
+	return err instanceof ExternalAccountSuspendedError ? i18n.ts._hata._externalAccount.suspendedAction : fallback;
 }
 
 // ===== リプライ =====
@@ -443,7 +451,7 @@ async function renote() {
 		os.success();
 	} catch (err) {
 		console.error('Renote error:', err);
-		os.alert({ type: 'error', text: copy.renoteFailed });
+		os.alert({ type: 'error', text: failureText(err, copy.renoteFailed) });
 	}
 }
 
@@ -543,7 +551,7 @@ async function applyReaction(reaction: string, emojiUrl?: string) {
 		}
 	} catch (err) {
 		console.error('Reaction error:', err);
-		os.alert({ type: 'error', text: copy.reactionFailed });
+		os.alert({ type: 'error', text: failureText(err, copy.reactionFailed) });
 	} finally {
 		reactionProcessing = false;
 	}
@@ -575,6 +583,7 @@ async function toggleReaction(reaction: string) {
 			emit('reactionChanged', appearNote.value.id, null, old);
 		} catch (err) {
 			console.error('Unreaction error:', err);
+			if (err instanceof ExternalAccountSuspendedError) os.alert({ type: 'error', text: i18n.ts._hata._externalAccount.suspendedAction });
 		} finally {
 			reactionProcessing = false;
 		}
@@ -764,7 +773,7 @@ async function deleteNote() {
 		emit('noteDeleted', props.note.id);
 	} catch (err) {
 		console.error('[MkExternalNote] Delete error:', err);
-		os.alert({ type: 'error', text: copy.deleteFailed });
+		os.alert({ type: 'error', text: failureText(err, copy.deleteFailed) });
 	}
 }
 

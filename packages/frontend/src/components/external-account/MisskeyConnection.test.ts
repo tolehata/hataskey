@@ -8,6 +8,7 @@ import MisskeyConnection from './MisskeyConnection.vue';
 import type { ConnectionTab } from './connection-tabs.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
+import { clearExternalAccountSuspension } from '@/utility/external-account-suspension.js';
 
 const calls = vi.hoisted(() => ({ commit: vi.fn(), restart: vi.fn(), confirm: vi.fn(), clearCache: vi.fn(), getFavorites: vi.fn(), setFavorites: vi.fn(), removeFavorite: vi.fn(), api: vi.fn(), actions: vi.fn(), alert: vi.fn(), openAccount: vi.fn() }));
 vi.mock('@/preferences.js', async () => {
@@ -56,6 +57,7 @@ async function mountCard(section: ConnectionTab = 'account', props: Record<strin
 }
 
 beforeEach(() => {
+	clearExternalAccountSuspension();
 	Object.values(calls).forEach(call => call.mockReset());
 	calls.confirm.mockResolvedValue({ canceled: false });
 	calls.api.mockResolvedValue(undefined);
@@ -114,6 +116,16 @@ describe('Misskey connection card', () => {
 		expect(calls.commit).toHaveBeenCalledWith('external.token', null);
 		expect(calls.commit).toHaveBeenCalledWith('external.userId', null);
 		expect(prefer.s['external.host']).toBe('social.example');
+	});
+	test('a suspended account is shown as suspended but stays linked and can be unlinked', async () => {
+		prefer.s['external.token'] = 'suspended-token';
+		vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/api/i/notifications') ? new Response(JSON.stringify({ error: { code: 'YOUR_ACCOUNT_SUSPENDED' } }), { status: 403 }) : new Response('{}', { status: 500 })));
+		const target = await mountCard('account'); await flush();
+		expect(target.querySelector('.connection-status')?.textContent).toContain(copy.statusSuspended);
+		expect(target.textContent).toContain(copy.suspendedTitle);
+		expect(button(target, copy.unlink)).toBeDefined();
+		expect(prefer.s['external.token']).toBe('suspended-token');
+		expect(calls.commit).not.toHaveBeenCalled();
 	});
 	test('an enabled but unlinked account offers linking without changing the preference', async () => {
 		unlink();

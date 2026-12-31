@@ -18,12 +18,15 @@
  * ページ再表示時に history fetch しても、同じ通知が二度トーストされないよう排除。
  */
 
+import { watch } from 'vue';
 import { prefer } from '@/preferences.js';
 import { isAllowedExternalHost } from '@/utility/external-api.js';
+import { isExternalAccountSuspended, probeExternalAccount } from '@/utility/external-account-suspension.js';
 
 let connection: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let isStarted = false;
+let stopWatchingSuspension: (() => void) | null = null;
 const seenNotificationIds = new Set<string>();
 const SEEN_IDS_MAX = 500; // メモリ膨張防止: 古いIDから捨てる
 const RECONNECT_DELAY_MS = 5000;
@@ -34,6 +37,8 @@ function isExternalConnected(): boolean {
 	// 旗鯖fork: トースト通知無効化トグルがONならWS接続を行わない
 	// (トーストもバッジ更新も全部止まる、ユーザー意思の尊重)
 	if (prefer.s['external.disableNotificationToast'] === true) return false;
+	// 旗鯖fork: 連携先のアカウントが凍結されている間は、必ず断られるのでつなぎに行かない
+	if (isExternalAccountSuspended(host, token)) return false;
 	return token != null && isAllowedExternalHost(host);
 }
 
@@ -104,6 +109,8 @@ function connect() {
 		// visible 状態かつ連携中なら再接続を試みる
 		if (document.visibilityState === 'visible' && isExternalConnected() && isStarted) {
 			scheduleReconnect();
+			// 旗鯖fork: 切れた理由は WebSocket では分からないので、凍結かどうかを API で確かめる
+			void probeExternalAccount({ host, token });
 		}
 	});
 
@@ -161,6 +168,8 @@ export function startExternalNotificationStream() {
 	if (isStarted) return;
 	isStarted = true;
 	document.addEventListener('visibilitychange', onVisibilityChange);
+	// 旗鯖fork: 凍結が分かったら切り、解除が分かったらつなぎ直す
+	stopWatchingSuspension = watch(() => isExternalAccountSuspended(prefer.s['external.host'], prefer.s['external.token']), () => restartExternalNotificationStream(), { flush: 'sync' });
 	// 初回接続
 	if (document.visibilityState === 'visible' && isExternalConnected()) {
 		connect();
@@ -174,6 +183,8 @@ export function stopExternalNotificationStream() {
 	if (!isStarted) return;
 	isStarted = false;
 	document.removeEventListener('visibilitychange', onVisibilityChange);
+	stopWatchingSuspension?.();
+	stopWatchingSuspension = null;
 	disconnect();
 }
 

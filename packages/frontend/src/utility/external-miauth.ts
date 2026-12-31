@@ -20,7 +20,8 @@ export const MIAUTH_CALLBACK_DEFAULT = '/settings/external-account';
 
 const SESSION_KEY = 'miauth_session';
 const HOST_KEY = 'miauth_host';
-const PERMISSIONS = ['read:account', 'read:following', 'write:notes', 'write:reactions', 'read:notifications'];
+// 投稿への添付には write:drive、通知をすべて既読にするには write:notifications が要る。増やしても、連携済みの人の権限は連携し直すまで変わらない
+const PERMISSIONS = ['read:account', 'read:following', 'write:notes', 'write:reactions', 'read:notifications', 'write:notifications', 'write:drive'];
 
 /** 接続先ごとの免責を見せる。進めるなら true */
 async function agree(host: string): Promise<boolean> {

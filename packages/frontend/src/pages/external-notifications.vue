@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="loading" :class="$style.loading">
 			<MkLoading/>
 		</div>
+		<ExternalAccountSuspendedNotice v-else-if="suspended" :host="prefer.s['external.host'] ?? ''" :token="prefer.s['external.token'] ?? ''"/>
 		<div v-else-if="notifications.length === 0" :class="$style.empty">
 			<i class="ti ti-bell-off" :class="$style.emptyIcon"></i>
 			<div :class="$style.emptyText">{{ notificationCopy.empty }}</div>
@@ -52,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { prefer } from '@/preferences.js';
 import { useRouter } from '@/router.js';
 import { callExternalApi } from '@/utility/external-api.js';
@@ -61,6 +62,8 @@ import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { definePage } from '@/page.js';
 import MkLoading from '@/components/global/MkLoading.vue';
+import ExternalAccountSuspendedNotice from '@/components/external-account/ExternalAccountSuspendedNotice.vue';
+import { isExternalAccountSuspended } from '@/utility/external-account-suspension.js';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import MkExternalNotificationText from '@/components/MkExternalNotificationText.vue';
 import { externalNotificationPreview } from '@/utility/external-notification-preview.js';
@@ -94,6 +97,10 @@ async function fetchNotifications() {
 		loading.value = false;
 	}
 }
+
+// 旗鯖fork: 連携先のアカウントが凍結されている間は案内を出し、解除が分かったら取り直す
+const suspended = computed(() => isExternalAccountSuspended(prefer.s['external.host'], prefer.s['external.token']));
+watch(suspended, isSuspended => { if (!isSuspended && !loading.value) void fetchNotifications(); }, { flush: 'sync' });
 
 async function markAllAsRead() {
 	// 旗鯖fork: ローカルのバッジ消去はリモートAPIの成否と切り離す。

@@ -177,7 +177,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { getExternalAccount, isExternalAccountLinked, callExternalApi, uploadDriveFilesToExternal } from '@/utility/external-api.js';
+import { getExternalAccount, isExternalAccountLinked, callExternalApi, uploadDriveFilesToExternal, ExternalPermissionError } from '@/utility/external-api.js';
+import { ExternalAccountSuspendedError } from '@/utility/external-account-suspension.js';
 import { inject, watch, nextTick, onMounted, defineAsyncComponent, provide, shallowRef, ref, computed, useTemplateRef, onUnmounted } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
@@ -1490,10 +1491,13 @@ async function post(ev?: MouseEvent) {
 				try {
 					externalFileIds = await uploadDriveFilesToExternal(files.value);
 				} catch (uploadErr) {
+					// 旗鯖fork: 凍結されていれば、ファイルを外しても投稿できない
+					if (uploadErr instanceof ExternalAccountSuspendedError) throw uploadErr;
 					console.error('External file upload error:', uploadErr);
 					const { canceled } = await os.confirm({
 						type: 'warning',
-						text: i18n.ts._hata._postFormCustom.externalFileUploadFailed,
+						// 旗鯖fork: 以前の権限のまま連携している人には、連携し直せば添付できることを伝える
+						text: uploadErr instanceof ExternalPermissionError ? i18n.ts._hata._postFormCustom.externalFilePermissionMissing : i18n.ts._hata._postFormCustom.externalFileUploadFailed,
 					});
 					if (canceled) {
 						posting.value = false;
@@ -1543,7 +1547,7 @@ async function post(ev?: MouseEvent) {
 			await waitForSubmitMotion(980);
 			await os.alert({
 				type: 'error',
-				text: i18n.ts._hata._postFormCustom.externalPostFailed,
+				text: err instanceof ExternalAccountSuspendedError ? i18n.ts._hata._externalAccount.suspendedAction : i18n.ts._hata._postFormCustom.externalPostFailed,
 			});
 			posting.value = false;
 			submitMotionState.value = 'idle';

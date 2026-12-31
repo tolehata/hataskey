@@ -5,6 +5,7 @@
 
 import { prefer } from '@/preferences.js';
 import { isRetiredExternalHost } from '@/utility/external-account-policy.js';
+import { noteExternalFailure, noteExternalSuccess } from '@/utility/external-account-suspension.js';
 
 export interface ExternalAccount {
 	host: string;
@@ -183,8 +184,9 @@ export async function callExternalApi<T = any>(
 
 	if (!res.ok) {
 		const errorText = await res.text();
-		throw new Error(`External API error: ${res.status} - ${sanitizeErrorPayload(errorText)}`);
+		throw noteExternalFailure(acc, errorText) ?? new Error(`External API error: ${res.status} - ${sanitizeErrorPayload(errorText)}`);
 	}
+	noteExternalSuccess(acc, endpoint);
 
 	const text = await res.text();
 	return (text ? JSON.parse(text) : null) as T;
@@ -400,6 +402,22 @@ export function clearExternalEmojiCache(): void {
 	} catch { /* ignore */ }
 }
 
+/** 旗鯖fork: 連携したときに許可された権限が足りない。連携し直すと直る */
+export class ExternalPermissionError extends Error {
+	constructor() {
+		super('External account lacks the required permission');
+		this.name = 'ExternalPermissionError';
+	}
+}
+
+function isPermissionDenied(body: string): boolean {
+	try {
+		return JSON.parse(body)?.error?.code === 'PERMISSION_DENIED';
+	} catch {
+		return false;
+	}
+}
+
 /**
  * 外部サーバーにファイルをアップロード（multipart/form-data）
  */
@@ -441,8 +459,10 @@ export async function uploadFileToExternal(
 
 	if (!res.ok) {
 		const errorText = await res.text();
-		throw new Error(`External file upload error: ${res.status} - ${sanitizeErrorPayload(errorText)}`);
+		if (isPermissionDenied(errorText)) throw new ExternalPermissionError();
+		throw noteExternalFailure(acc, errorText) ?? new Error(`External file upload error: ${res.status} - ${sanitizeErrorPayload(errorText)}`);
 	}
+	noteExternalSuccess(acc, 'drive/files/create');
 
 	return res.json();
 }

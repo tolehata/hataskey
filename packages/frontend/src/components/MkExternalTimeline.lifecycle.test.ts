@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 import MkExternalTimeline from './MkExternalTimeline.vue';
+import { clearExternalAccountSuspension, checkExternalAccount } from '@/utility/external-account-suspension.js';
 
 const { preload, notifications } = vi.hoisted(() => ({ preload: vi.fn(), notifications: vi.fn() }));
 vi.mock('@/components/MkPullToRefresh.vue', () => ({ default: {} }));
@@ -15,7 +16,7 @@ vi.mock('@/components/MkExternalNote.vue', async () => {
 });
 vi.mock('@/preferences.js', () => ({ prefer: { r: {}, s: { 'hataConsent.externalTl': true } } }));
 vi.mock('@/i18n.js', () => {
-	const strings = { _hata: { _externalTimeline: { _timeline: {} } } };
+	const strings = { _hata: { _externalTimeline: { _timeline: {} }, _externalAccount: { suspendedTitle: 'SUSPENDED' } } };
 	return { i18n: { ts: strings, tsx: strings } };
 });
 vi.mock('@/utility/external-api.js', () => ({ preloadExternalEmojiMap: preload, callExternalApi: notifications }));
@@ -55,6 +56,7 @@ function leave() {
 }
 
 beforeEach(() => {
+	clearExternalAccountSuspension();
 	vi.useFakeTimers();
 	vi.stubGlobal('WebSocket', Socket);
 	vi.stubGlobal('fetch', request);
@@ -260,5 +262,67 @@ describe('外部タイムラインの一覧の長さ', () => {
 		const removed = sent('unsubNote');
 		expect(removed).toContain('n82');
 		expect(removed).not.toContain('n81');
+	});
+});
+
+describe('連携先のアカウントが凍結されているとき', () => {
+	const account = { host: 'linked.example.test', token: 'fixture' };
+	const refused = () => new Response(JSON.stringify({ error: { code: 'YOUR_ACCOUNT_SUSPENDED' } }), { status: 403 });
+	const isPublic = (url: string) => url.endsWith('/notes/local-timeline');
+	let isAccountSuspended = true;
+	beforeEach(() => {
+		isAccountSuspended = true;
+		request.mockImplementation(async (url: string, options: { body: string }) => {
+			if (isAccountSuspended && !isPublic(url)) return refused();
+			return { ok: true, json: async () => 'sinceId' in JSON.parse(options.body) ? [] : notes(1, 20), text: async () => '[]' };
+		});
+	});
+	afterEach(() => { vi.restoreAllMocks(); });
+
+	it('ホームは案内を出し、再接続と定期の取得をやめる', async () => {
+		const { host } = await mountKept({ simpleUi: true });
+		expect(host.textContent).toContain('SUSPENDED');
+		notifications.mockClear();
+		request.mockClear();
+		await vi.advanceTimersByTimeAsync(60 * 60_000);
+		expect(sockets).toHaveLength(1);
+		expect(sockets[0].close).toHaveBeenCalledOnce();
+		expect(request).not.toHaveBeenCalled();
+		expect(notifications).not.toHaveBeenCalled();
+	});
+
+	it('解除が分かったら、ホームを取り直してつなぎ直す', async () => {
+		const { host, ids } = await mountKept();
+		isAccountSuspended = false;
+		await checkExternalAccount(account);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(host.textContent).not.toContain('SUSPENDED');
+		expect(ids()).toHaveLength(20);
+		expect(sockets).toHaveLength(2);
+	});
+
+	it('見ている間に凍結されても、読めているノートは残す', async () => {
+		isAccountSuspended = false;
+		const { host, ids } = await mountKept();
+		sockets[0].onopen!();
+		isAccountSuspended = true;
+		sockets[0].onclose!();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(host.textContent).toContain('SUSPENDED');
+		expect(ids()).toHaveLength(20);
+		await vi.advanceTimersByTimeAsync(60 * 60_000);
+		expect(sockets).toHaveLength(1);
+	});
+
+	it('ローカルは読めるまま、つなぎ直さずに 1 分ごとに取りに行く', async () => {
+		const { host, ids } = await mountKept({ src: 'oltl' });
+		sockets[0].onclose!();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(host.textContent).toContain('SUSPENDED');
+		expect(ids()).toHaveLength(20);
+		request.mockClear();
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		expect(request).toHaveBeenCalledTimes(10);
+		expect(sockets).toHaveLength(1);
 	});
 });

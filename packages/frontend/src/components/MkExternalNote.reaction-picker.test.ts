@@ -7,11 +7,11 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import MkExternalNote from './MkExternalNote.vue';
 
-const { popup } = vi.hoisted(() => ({ popup: vi.fn(() => ({ dispose: vi.fn() })) }));
-vi.mock('@/os.js', () => ({ popup }));
+const { popup, alert, confirm } = vi.hoisted(() => ({ popup: vi.fn((..._args: any[]) => ({ dispose: vi.fn() })), alert: vi.fn(), confirm: vi.fn(async () => ({ canceled: false })) }));
+vi.mock('@/os.js', () => ({ popup, alert, confirm }));
 vi.mock('@@/js/config.js', () => ({ ui: 'default' }));
 vi.mock('@/i18n.js', () => ({ i18n: {
-	ts: { reaction: 'Reaction', reply: 'Reply', renote: 'Renote', _hata: { _externalTimeline: { _note: { menu: 'Menu' } } } },
+	ts: { reaction: 'Reaction', reply: 'Reply', renote: 'Renote', _hata: { _externalTimeline: { _note: { menu: 'Menu', reactionFailed: 'Reaction failed' } }, _externalAccount: { suspendedAction: 'Suspended' } } },
 	tsx: { _hata: { _externalTimeline: { _note: {} } } },
 } }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'en-US' }));
@@ -26,7 +26,7 @@ vi.mock('@/components/MkMediaList.vue', () => ({ default: defineComponent(() => 
 vi.mock('@/components/hataskey3/Hk3VisibilityRail.vue', () => ({ default: defineComponent(() => () => null) }));
 
 const cleanup: (() => void)[] = [];
-afterEach(() => { cleanup.splice(0).forEach(run => run()); vi.clearAllMocks(); });
+afterEach(() => { cleanup.splice(0).forEach(run => run()); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 async function mountNote(visualMode: 'legacy' | 'hataskey-normal' | 'hataskey-deck', reactions: Record<string, number> = { '👍': 2 }) {
 	const container = window.document.createElement('div');
@@ -70,5 +70,24 @@ describe('external note reaction picker anchor', () => {
 		expect(container.querySelector('.ti-plus')).toBeNull();
 		footer.querySelector<HTMLElement>('i')!.click();
 		expect(popup).toHaveBeenLastCalledWith(expect.anything(), { anchorElement: footer }, expect.anything());
+	});
+});
+
+describe('external note failures', () => {
+	async function react(response: Response) {
+		vi.stubGlobal('fetch', vi.fn(async () => response));
+		const container = await mountNote('hataskey-normal');
+		container.querySelector<HTMLButtonElement>('button[title="Reaction"]')!.click();
+		await popup.mock.lastCall![2].done('👍');
+	}
+
+	test('tells the user when the linked account is suspended', async () => {
+		await react(new Response(JSON.stringify({ error: { code: 'YOUR_ACCOUNT_SUSPENDED' } }), { status: 403 }));
+		expect(alert).toHaveBeenCalledExactlyOnceWith({ type: 'error', text: 'Suspended' });
+	});
+
+	test('keeps the usual message for other failures', async () => {
+		await react(new Response('', { status: 503 }));
+		expect(alert).toHaveBeenCalledExactlyOnceWith({ type: 'error', text: 'Reaction failed' });
 	});
 });

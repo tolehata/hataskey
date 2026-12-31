@@ -56,7 +56,7 @@ describe('startMiAuth', () => {
 		const url = new URL(href);
 		expect(url.origin + url.pathname).toBe('https://misskey.hatachanoima.net/miauth/session-1');
 		expect(url.searchParams.get('callback')).toBe('http://localhost:3000/settings/link/external?miauth=session-1');
-		expect(url.searchParams.get('permission')).toBe('read:account,read:following,write:notes,write:reactions,read:notifications');
+		expect(url.searchParams.get('permission')).toBe('read:account,read:following,write:notes,write:reactions,read:notifications,write:notifications,write:drive');
 	});
 
 	test('戻り先を渡さなければ、以前の設定画面へ戻る', async () => {

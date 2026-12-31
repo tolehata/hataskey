@@ -16,6 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-else class="connection-avatar"><i class="ti ti-user" aria-hidden="true"></i></span>
 					<div class="connection-identity-text"><strong>@{{ externalUsername }}</strong><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
 				</div>
+				<ExternalAccountSuspendedNotice v-if="suspended" :host="externalHost ?? ''" :token="externalToken ?? ''"/>
 				<label class="connection-row">
 					<span><strong>{{ accountCopy.useConnection }}</strong><small>{{ accountCopy.enableNote }}</small></span>
 					<span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.useConnection" :checked="externalEnabled" @change="onEnabledChange"/></span>
@@ -96,8 +97,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref, computed, defineAsyncComponent, onMounted, reactive, useId, useTemplateRef, watch } from 'vue';
 import ConnectionServiceHead from './ConnectionServiceHead.vue';
+import ExternalAccountSuspendedNotice from './ExternalAccountSuspendedNotice.vue';
 import type { ConnectionTab } from './connection-tabs.js';
 import ConcrntServerIdentity from '@/components/concrnt/ConcrntServerIdentity.vue';
+import { isExternalAccountSuspended, probeExternalAccount } from '@/utility/external-account-suspension.js';
 import { fetchExternalServerInfo } from '@/utility/external-server-info.js';
 import type { ExternalServerInfo } from '@/utility/external-server-info.js';
 import { prefer } from '@/preferences.js';
@@ -173,14 +176,18 @@ const isLinked = computed(() => {
 	return externalToken.value != null && externalUserId.value != null;
 });
 
+// 旗鯖fork: 連携先のアカウントが凍結されているか。連携は残し、案内だけを出す
+const suspended = computed(() => isLinked.value && isExternalAccountSuspended(externalHost.value, externalToken.value));
+
 // 連携済みで、利用もオンのとき、表示・通知の項目を出す
 const usable = computed(() => isLinked.value && externalEnabled.value);
 
 const statusText = computed(() => {
 	if (!isLinked.value) return accountCopy.statusUnlinked;
+	if (suspended.value) return accountCopy.statusSuspended;
 	return externalEnabled.value ? accountCopy.statusLinked : accountCopy.paused;
 });
-const statusMuted = computed(() => !isLinked.value || !externalEnabled.value);
+const statusMuted = computed(() => !isLinked.value || !externalEnabled.value || suspended.value);
 
 const headSub = computed(() => {
 	if (props.section === 'account') return accountCopy.misskeySummary;
@@ -363,6 +370,8 @@ onMounted(async () => {
 	handleMiAuthCallback();
 	loadExtFavEmojis();
 	if (isLinked.value) {
+		// 旗鯖fork: 凍結されていないかを、アカウントのカードを開いたときに確かめる
+		if (props.section === 'account' && usable.value && externalHost.value && externalToken.value) void probeExternalAccount({ host: externalHost.value, token: externalToken.value });
 		// 既存ユーザー対策: 連携済みなのに同意フラグが立っていない場合は自動で記録
 		if (!prefer.s['hataConsent.externalTl']) {
 			prefer.commit('hataConsent.externalTl', true);
