@@ -10,8 +10,8 @@ export type HataWhatsNewGroup = {
 };
 export type HataWhatsNewStory = HataWhatsNewGroup & { id: string };
 export const HATA_WHATS_NEW = {
-	version: '2026.12.1-hata.14.2.2',
-	releaseNotes: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-1422',
+	version: '2026.12.1-hata.14.2.3',
+	releaseNotes: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-1423',
 } as const;
 /** 竹の案内（BambuWizard.vue）で紹介している版。案内は、メニューから開いた「更新内容」の中の入口から開ける */
 export const BAMBU_GUIDE_VERSION = 'hata-14.2-Bambu';
