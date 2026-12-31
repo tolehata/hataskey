@@ -27,7 +27,7 @@ vi.mock('@/preferences.js', async () => {
 });
 vi.mock('@/utility/hatady-prefs.js', async () => { const { ref } = await import('vue'); return { hatadyTheme: ref('light') }; });
 vi.mock('@/store.js', async () => { const { ref } = await import('vue'); return { store: { r: { darkMode: ref(false) } } }; });
-vi.mock('@/i.js', () => ({ $i: { id: 'actual-user' }, iAmModerator: false }));
+vi.mock('@/i.js', () => ({ $i: { id: 'actual-user', policies: { canUseHatabo: true } }, iAmModerator: false }));
 vi.mock('@/events.js', () => ({ globalEvents: { on: vi.fn(), off: vi.fn() } }));
 vi.mock('@/os.js', () => ({ toast: vi.fn(), popup: vi.fn(() => ({ dispose: vi.fn() })) }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
@@ -492,10 +492,14 @@ describe('production update introduction', () => {
 });
 
 describe('Bambu update guide', () => {
-	async function preview(releasedVersion?: string) {
-		app = createApp(MkHataWhatsNew, { releasedVersion, onClosed: closed });
+	// 竹の案内は、メニューから開いた「更新内容」の中の入口から開く
+	async function preview() {
+		app = createApp(MkHataWhatsNew, { onClosed: closed });
 		globals(app);
 		app.mount(host);
+		await flush();
+		const entry = [...host.querySelectorAll('button')].find(button => button.textContent === 'hata-14.2-Bambu の案内');
+		entry!.click();
 		await flush();
 	}
 
@@ -530,18 +534,6 @@ describe('Bambu update guide', () => {
 		}
 		expect(closed).toHaveBeenCalledTimes(1);
 		expect(misskeyApi).not.toHaveBeenCalled();
-	});
-
-	test('shows only the release notes link right after the update', async () => {
-		await preview(HATA_WHATS_NEW.version);
-		expect(requiredElement('[data-page]').dataset.page).toBe('end');
-		expect(requiredElement('h1').textContent).toBe('hata-14.2.1');
-		expect(requiredElement('a').getAttribute('href')).toBe(HATA_WHATS_NEW.releaseNotes);
-		expect(host.querySelector(contents)).toBeNull();
-		expect(host.querySelectorAll('footer button')).toHaveLength(1);
-		expect(requiredElement(forward).textContent).toContain('閉じる');
-		await press(forward);
-		expect(closed).toHaveBeenCalledTimes(1);
 	});
 
 	test('jumps to Concrnt sign-in, retries emoji matching and opens the AI usage summary', async () => {

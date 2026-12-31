@@ -50857,6 +50857,206 @@ export interface Locale extends ILocale {
                  */
                 "gotIt": string;
             };
+            "_box": {
+                /**
+                 * あけまして
+                 * おめでとう
+                 * ございます
+                 */
+                "newYear": string;
+                /**
+                 * 更新内容を見る
+                 */
+                "seeUpdates": string;
+                /**
+                 * {name}の詳細
+                 */
+                "detailsOf": ParameterizedString<"name">;
+                /**
+                 * {version} の案内
+                 */
+                "guideOf": ParameterizedString<"version">;
+                "_tower": {
+                    /**
+                     * つみつみハタキュ
+                     */
+                    "title": string;
+                    /**
+                     * 上から落ちてくるハタキュを積み上げる、新しいゲームです。
+                     */
+                    "text": string;
+                    /**
+                     * 位置と向きを決めて、1匹ずつ落とします。いちばん高く積み上がったときの高さが記録になります。
+                     */
+                    "lead": string;
+                    /**
+                     * 台から3匹落ちると終了です。遊べる回数に制限はありません。
+                     */
+                    "point1": string;
+                    /**
+                     * 「みんなで遊ぶ」では、集まった人と順番に積み上げます。
+                     */
+                    "point2": string;
+                    /**
+                     * 自分の画像を素材として追加できます。
+                     */
+                    "point3": string;
+                    /**
+                     * ゲームを開く
+                     */
+                    "open": string;
+                };
+                "_flowers": {
+                    /**
+                     * おはな図鑑が200種に
+                     */
+                    "title": string;
+                    /**
+                     * 春夏秋冬、それぞれ50種になりました。
+                     */
+                    "text": string;
+                    /**
+                     * サクラやスイレン、キク、ナンテンなど、152種の花が加わりました。
+                     */
+                    "lead": string;
+                    /**
+                     * 季節の図鑑がすべて埋まるまでは、まだ収穫していない花だけが咲きます。
+                     */
+                    "point1": string;
+                    /**
+                     * 達成済みの記録と特典は、そのまま残ります。
+                     */
+                    "point2": string;
+                    /**
+                     * 図鑑を開く
+                     */
+                    "open": string;
+                };
+                "_talk": {
+                    /**
+                     * HATabo としりとり
+                     */
+                    "title": string;
+                    /**
+                     * ちょっとした会話も楽しめます。
+                     */
+                    "text": string;
+                    /**
+                     * 「しりとり」と送ると、しりとりで遊べます。
+                     */
+                    "lead": string;
+                    /**
+                     * 「今何時？」「今日は何曜日？」や簡単な計算にも答えます。
+                     */
+                    "point1": string;
+                    /**
+                     * 「Hatady って何？」のように、用語の意味を聞けます。
+                     */
+                    "point2": string;
+                    /**
+                     * HATabo を開く
+                     */
+                    "open": string;
+                    /**
+                     * しりとり
+                     */
+                    "say1": string;
+                    /**
+                     * 今何時？
+                     */
+                    "say2": string;
+                };
+                "_speed": {
+                    /**
+                     * 表示がより速く
+                     */
+                    "title": string;
+                    /**
+                     * 最初のノートまでの時間が約半分になりました。
+                     */
+                    "text": string;
+                    /**
+                     * Hataskey UI で、最初のノートが出るまでの時間が約半分になりました。起動、スクロール、画面の切り替えも軽くなっています。
+                     */
+                    "lead": string;
+                    /**
+                     * ノートの詳細から戻ると、読んでいた位置から続けられます。
+                     */
+                    "point1": string;
+                    /**
+                     * 画面が隠れている間は、定期的な更新を止めます。
+                     */
+                    "point2": string;
+                    /**
+                     * これまで
+                     */
+                    "before": string;
+                    /**
+                     * 今回
+                     */
+                    "now": string;
+                };
+                "_sound": {
+                    /**
+                     * 新しい効果音「若葉」
+                     */
+                    "title": string;
+                    /**
+                     * 発車メロディ風の標準の効果音です。
+                     */
+                    "text": string;
+                    /**
+                     * 新着ノート、通知、リアクションなど、7種類の効果音が新しくなりました。
+                     */
+                    "lead": string;
+                    /**
+                     * 音量や、ほかの音を選んだ設定は変わりません。
+                     */
+                    "point1": string;
+                    /**
+                     * これまでの効果音は「Hataskey Old Sound」から選べます。
+                     */
+                    "point2": string;
+                    /**
+                     * サウンドの設定を開く
+                     */
+                    "open": string;
+                    /**
+                     * 「若葉」の通知音を再生
+                     */
+                    "play": string;
+                    /**
+                     * 再生を停止
+                     */
+                    "stop": string;
+                };
+                "_studio": {
+                    /**
+                     * HataSideStudio
+                     */
+                    "title": string;
+                    /**
+                     * 項目をつかんで並べ替えられます。
+                     */
+                    "text": string;
+                    /**
+                     * プレビューの中で、項目とグループをドラッグして移動できます。
+                     */
+                    "lead": string;
+                    /**
+                     * スマートフォンでは、長押しすると動かせます。
+                     */
+                    "point1": string;
+                    /**
+                     * 保存していない変更があるときは、画面を離れる前に確認を表示します。
+                     */
+                    "point2": string;
+                    /**
+                     * HataSideStudio を開く
+                     */
+                    "open": string;
+                };
+            };
             "_dialog": {
                 /**
                  * 更新内容の本文

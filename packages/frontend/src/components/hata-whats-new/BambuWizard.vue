@@ -108,8 +108,6 @@ import { prefer } from '@/preferences.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
 import '@/components/hatask/hatask-fonts.scss';
 
-// notesOnly: 最後のページ（リリースノートへのリンク）だけを出す
-const props = defineProps<{ notesOnly?: boolean }>();
 const emit = defineEmits<{ closed: [] }>();
 const version = getHataWhatsNewDisplayVersion(HATA_WHATS_NEW.version);
 const copy = i18n.ts._bambuWizard;
@@ -135,7 +133,7 @@ function story(id: string, label: string, title: string, text: string, sky: stri
 }
 
 // Each example uses local fixtures. No account data, API calls or settings writes.
-const guide = [
+const pages = [
 	story('start', '', 'Bambu', '', '#e5f2d2', '#146652'),
 	story('v', 'Hataskey UI V', copy.vTitle, copy.vBody, '#10203b', '#ffd994'),
 	story('c', 'Hataskey UI C', copy.cTitle, copy.cBody, '#e8e6fc', '#5544aa', [copy.timeline, copy.replies, copy.thread]),
@@ -157,7 +155,6 @@ const guide = [
 	story('recap', 'Hatask Recap', copy.recapTitle, copy.recapBody, '#2c1a53', '#ffdf92'),
 	story('end', '', version, copy.endBody, '#e3f3d6', '#126650'),
 ];
-const pages = props.notesOnly ? guide.slice(-1) : guide;
 const page = computed(() => pages[index.value]);
 const titleParts = computed(() => page.value.title.split('、'));
 const last = computed(() => index.value === pages.length - 1);

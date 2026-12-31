@@ -44,6 +44,7 @@ import { applyHataUpdate, clearHataUpdateCelebrate, readHataUpdateCelebrate } fr
 import { clearCache } from '@/utility/clear-cache.js';
 import { startHataPwaSuggest } from '@/utility/hata-pwa-suggest-boot.js';
 import { HATA_WHATS_NEW } from '@/utility/hata-whats-new.js';
+import { newYearToGreet } from '@/utility/hata-new-year.js';
 import { startHataskFlowerGrowthTracker } from '@/utility/hatask-flower-growth.js';
 import { acceptNotificationUnreadState } from '@/utility/notification-unread-state.js';
 import { migrateWelcomeBackToast } from '@/utility/welcome-back-toast-migration.js';
@@ -209,12 +210,19 @@ export async function mainBoot() {
 	}
 
 	// 旗鯖fork: 「今回の更新内容」。⚠️版が変わったときだけ・端末ごとに1回。
-	if ($i && miLocalStorage.getItem('hataWhatsNewShownVersion') !== HATA_WHATS_NEW.version) {
+	// 1 月 1 日〜7 日は、新年のあいさつを先に出す（端末ごとに年 1 回）。更新内容を見終えている人には、あいさつだけを出す。
+	const whatsNewUnread = miLocalStorage.getItem('hataWhatsNewShownVersion') !== HATA_WHATS_NEW.version;
+	const newYear = newYearToGreet(new Date(), miLocalStorage.getItem('hataNewYearGreeted'));
+	if ($i && (whatsNewUnread || newYear != null)) {
 		enqueueHataDialog(() => new Promise<void>(resolve => {
-			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkHataWhatsNew.vue')), { releasedVersion: HATA_WHATS_NEW.version }, {
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkHataWhatsNew.vue')), {
+				releasedVersion: HATA_WHATS_NEW.version,
+				newYear: newYear == null ? undefined : whatsNewUnread ? 'cover' : 'only',
+			}, {
 				closed: () => {
 					// ⚠️閉じられて初めて記録する（先に書くと、再読み込みで消えたとき二度と出ない）。
-					miLocalStorage.setItem('hataWhatsNewShownVersion', HATA_WHATS_NEW.version);
+					if (whatsNewUnread) miLocalStorage.setItem('hataWhatsNewShownVersion', HATA_WHATS_NEW.version);
+					if (newYear != null) miLocalStorage.setItem('hataNewYearGreeted', newYear);
 					dispose();
 					resolve();
 				},

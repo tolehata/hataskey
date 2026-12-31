@@ -1,0 +1,194 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * 旗鯖fork: 「今回の更新内容」と新年のあいさつ（WhatsNewBox.vue・WhatsNewArt.vue）。
+ * 角丸と影を使わず、1px の線で仕切った箱だけで組む。
+ */
+
+.stage {
+	--wn-paper: #fff;
+	--wn-ash: #eef0ef;
+	--wn-ink: #1f2423;
+	--wn-soft: #5b6562;
+	--wn-line: #c6ccca;
+	--wn-leaf: #5c7268;
+	--wn-red: #b5222f;
+	--wn-cord: #fff;
+	--wn-cord-edge: #aab2ae;
+	--wn-frame: #fff;
+	position: relative;
+	width: 100%;
+	height: 100%;
+	container-type: size;
+	color: var(--wn-ink);
+	word-break: auto-phrase;
+	line-break: strict;
+}
+
+.stage[data-mode='dark'] {
+	--wn-paper: #1b201e;
+	--wn-ash: #242a28;
+	--wn-ink: #eef1ef;
+	--wn-soft: #a9b3af;
+	--wn-line: #434b48;
+	--wn-leaf: #a3bbb0;
+	--wn-red: #d8404b;
+	--wn-cord: #eef1ef;
+	--wn-cord-edge: #eef1ef;
+	--wn-frame: #8d9894;
+}
+
+.stage :is(button, a) { font: inherit; color: inherit; touch-action: manipulation; }
+.stage button { margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+.stage :is(h2, h3, p) { margin: 0; }
+.stage :is(a, button):focus-visible { outline: 2px solid var(--wn-leaf); outline-offset: -4px; }
+.stage [tabindex='-1']:focus { outline: none; }
+
+.dialog {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: min(1040px, 100%);
+	height: min(664px, 100%);
+	background: var(--wn-paper);
+	display: flex;
+	flex-direction: column;
+	outline: 1px solid var(--wn-frame);
+	outline-offset: 7px;
+}
+
+.body { flex: 1; min-height: 0; position: relative; }
+.scroll { height: 100%; overflow: hidden auto; scrollbar-width: none; }
+.grid { min-height: max(100%, 600px); display: grid; grid-template: 1.28fr 1fr 1fr / 1.16fr 1fr 1fr; gap: 1px; background: var(--wn-line); }
+.stage[data-phase='cover'] .grid { background: var(--wn-paper); }
+
+.cell { position: relative; background: var(--wn-paper); padding: 22px 24px; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 0; }
+.cell h3, .detail h3 { font-size: 18px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.cell p { font-size: 13.5px; line-height: 1.75; color: var(--wn-soft); text-wrap: pretty; margin-top: 3px; }
+
+.stage .hit { position: absolute; inset: 0; z-index: 1; }
+.hit > i { position: absolute; right: 16px; top: 16px; font-size: 19px; color: var(--wn-soft); transition: rotate .35s, color .2s; }
+.hit:hover > i { color: var(--wn-ink); rotate: 90deg; }
+
+/* 題字は箱の線をまたいで書く */
+.title { grid-row: 1 / 3; padding: 30px; z-index: 3; pointer-events: none; }
+.title > svg { position: absolute; left: 17px; top: 40px; width: 352px; overflow: visible; fill: var(--wn-ink); }
+.title h2 { font-size: 20px; font-weight: 700; }
+.title p { font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }
+.stage .guide { padding: 0; font-size: 13px; text-align: start; text-decoration: underline; text-underline-offset: 3px; pointer-events: auto; }
+.guide:hover { color: var(--wn-ink); }
+
+/* 絵 */
+.cell[data-item='tower'] { grid-column: 2 / 4; background: var(--wn-ash); padding-left: 47%; }
+.stack { --wn-u: 1.1px; width: calc(200 * var(--wn-u)); height: calc(196 * var(--wn-u)); }
+.stack > img { position: absolute; display: block; }
+.stack::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: calc(12 * var(--wn-u)); height: 1px; background: var(--wn-ink); }
+.cell .stack { position: absolute; left: 52px; bottom: 8px; }
+.cell .flowers { position: absolute; left: 18px; right: 50px; top: 14px; bottom: calc(50% - 6px); display: flex; gap: 2px; }
+.flowers > img { height: 100%; min-width: 0; object-fit: contain; }
+.say { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.cell .say { position: absolute; left: 24px; top: 22px; }
+.say > span { border: 1px solid var(--wn-line); padding: 4px 11px; width: max-content; background: var(--wn-paper); }
+.say > span + span { margin-left: 22px; }
+.bars { display: grid; gap: 10px; font-size: 12px; color: var(--wn-soft); }
+.cell .bars { position: absolute; left: 24px; right: 64px; top: 24px; }
+.bars > div { display: grid; grid-template-columns: 4.8em 1fr; white-space: nowrap; align-items: center; }
+.bars i { height: 1px; background: var(--wn-soft); }
+.bars > div + div { color: var(--wn-ink); }
+.bars > div + div i { height: 5px; background: var(--wn-leaf); width: 50%; }
+.stage .play { width: 46px; height: 46px; border: 1px solid var(--wn-ink); display: grid; place-items: center; font-size: 19px; transition: background .2s, color .2s; }
+.cell .play { position: absolute; left: 24px; top: 20px; z-index: 2; }
+.stage .play:is(:hover, [data-playing='true']) { background: var(--wn-ink); color: var(--wn-paper); }
+.chips { display: flex; gap: 7px; }
+.cell .chips { position: absolute; left: 24px; top: 22px; }
+.chips > i { width: 42px; height: 42px; border: 1px solid var(--wn-line); display: grid; place-items: center; font-size: 19px; color: var(--wn-soft); }
+.chips > i:nth-child(2) { translate: 4px -7px; border-color: var(--wn-ink); color: var(--wn-ink); background: var(--wn-paper); }
+
+.footer { display: grid; grid-template-columns: 1fr 1fr; flex: none; height: 62px; border-top: 1px solid var(--wn-line); font-weight: 700; font-size: 15px; }
+.footer > * { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; transition: background .2s; }
+.footer > a { padding: 0 8px; text-align: center; }
+.footer > a:hover { background: var(--wn-ash); }
+.stage .ok { background: var(--wn-ink); color: var(--wn-paper); }
+.stage .ok:hover { background: color-mix(in srgb, var(--wn-ink) 86%, var(--wn-paper)); }
+.stage[data-phase='cover'] .footer { opacity: 0; }
+
+/* 開いた箱 */
+.detail { position: absolute; z-index: 4; inset: 0 0 0 calc((100% - 2px) * 1.16 / 3.16 + 1px); background: var(--wn-ash); padding: 44px 48px 44px 40px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; align-items: center; overflow: hidden auto; scrollbar-width: none; }
+.art { align-self: stretch; display: grid; place-items: center; }
+.art .stack { --wn-u: 1.2px; position: relative; }
+.art .flowers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.art .flowers > img { width: 100%; }
+.art .bars { width: 100%; gap: 22px; font-size: 14px; }
+.art .say { font-size: 16px; gap: 10px; }
+.art .play { width: 96px; height: 96px; font-size: 36px; }
+.art .chips > i { width: 62px; height: 62px; font-size: 26px; }
+.detail h3 { font-size: 25px; }
+.detail p { font-size: 15px; line-height: 1.9; margin-top: 10px; text-wrap: pretty; }
+.detail ul { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--wn-line); }
+.detail li { padding: 11px 0; border-bottom: 1px solid var(--wn-line); font-size: 14px; line-height: 1.75; text-wrap: pretty; }
+.stage .go { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; border: 1px solid var(--wn-ink); padding: 11px 20px; font-weight: 700; font-size: 14.5px; transition: background .2s, color .2s; }
+.stage .go:hover { background: var(--wn-ink); color: var(--wn-paper); }
+.stage .x { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; font-size: 22px; display: grid; place-items: center; z-index: 2; }
+
+/* 新年の表紙 */
+.sheet { position: absolute; inset: 0; z-index: 3; background: var(--wn-paper); pointer-events: none; }
+.cover { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; padding: 84px 24px 40px; }
+.cover .phrase { text-align: center; font: 700 56px/1.5 'Shippori Mincho B1', 'Songti SC', 'Songti TC', serif; letter-spacing: .03em; text-indent: .03em; }
+.phrase > span { display: inline-block; white-space: pre; }
+.phrase b { font-weight: inherit; display: inline-block; }
+.tie { flex: 1; min-height: 80px; width: 100%; }
+.stage .open { flex: none; display: inline-flex; align-items: center; gap: 9px; background: var(--wn-ink); color: var(--wn-paper); padding: 14px 26px; font-weight: 700; font-size: 15px; white-space: nowrap; opacity: 0; }
+.cord { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; fill: none; }
+.cord > path[data-kind='gap'] { stroke: var(--wn-paper); }
+.cord > path[data-kind='red'] { stroke: var(--wn-red); }
+.cord > path[data-kind='edge'] { stroke: var(--wn-cord-edge); }
+.cord > path[data-kind='white'] { stroke: var(--wn-cord); }
+
+/* 狭い画面（幅の値は WhatsNewBox.vue の NARROW と同じ） */
+@container (max-width: 900px) {
+	.dialog { width: min(520px, 100%); height: min(860px, 100%); outline-offset: 4px; }
+	.grid { min-height: 100%; grid-template: 156px 160px minmax(148px, 1fr) minmax(148px, 1fr) minmax(88px, .6fr) / 1fr 1fr; }
+	.cell { padding: 13px; }
+	.cell h3 { font-size: 15px; letter-spacing: -.02em; }
+	.cell p { font-size: 12px; line-height: 1.6; }
+	.hit > i { right: 10px; top: 10px; font-size: 18px; }
+	.title { grid-area: 1 / 1 / 2 / 3; padding: 16px 18px; }
+	.title > svg { left: 10px; top: 14px; width: 318px; max-width: calc(100% - 24px); }
+	.title h2 { font-size: 16px; }
+	.title p { font-size: 12.5px; margin: 0; }
+	.stage .guide { font-size: 12.5px; }
+	.cell[data-item='tower'] { grid-area: 2 / 1 / 3 / 3; padding-left: 45%; }
+	.cell .stack { --wn-u: .78px; left: 6px; bottom: 6px; }
+	.cell .flowers { left: 8px; right: 34px; top: 12px; bottom: auto; height: 44px; }
+	.cell .flowers > img:nth-child(4) { display: none; }
+	.cell .say { left: 12px; top: 12px; font-size: 11.5px; gap: 4px; }
+	.cell .say > span { padding: 2px 8px; }
+	.cell .say > span + span { margin-left: 12px; }
+	.cell .bars { left: 15px; right: 38px; top: 14px; font-size: 11px; gap: 5px; }
+	.cell .play { left: 15px; top: 13px; width: 38px; height: 38px; }
+	.cell[data-item='studio'] { grid-column: 1 / 3; }
+	.cell .chips { left: auto; right: 44px; top: 18px; }
+	.detail { inset: 0; padding: 22px 22px 26px; grid-template-columns: 1fr; grid-template-rows: minmax(max-content, 1fr) auto; gap: 18px; }
+	.art .stack { --wn-u: 1.15px; }
+	.art .flowers { width: 250px; }
+	.detail h3 { font-size: 21px; }
+	.detail p { font-size: 14px; line-height: 1.8; margin-top: 6px; }
+	.detail ul { margin-top: 12px; }
+	.detail li { font-size: 13px; line-height: 1.65; padding: 8px 0; }
+	.stage .go { margin-top: 16px; }
+	.footer { height: 56px; font-size: 14px; }
+	.footer > a { padding: 0 4px; gap: 6px; font-size: 13px; }
+	.cover { padding: 7cqh 16px 6.5cqh; }
+	.cover .phrase { font-size: min(50px, 12cqw, 6.6cqh); }
+	.phrase > span { display: block; }
+}
+
+/* 横向きのスマートフォンなど、低い画面 */
+@container (max-height: 520px) {
+	.cover { padding: 14px 16px; }
+	.cover .phrase { font-size: 27px; }
+	.phrase > span { display: inline-block; }
+	.stage .open { padding: 10px 22px; }
+	.art .stack { --wn-u: .8px; }
+}

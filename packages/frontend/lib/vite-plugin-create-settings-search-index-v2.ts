@@ -991,7 +991,7 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'HataGoesの画面復元・最近の作成・スクロール位置を保持する端末・アカウント別キャッシュ', ['src/utility/hatasaba-device-prefs.ts']);
 	add('local', [
 		'account', 'aiscriptSecure:' + dynamicKey, 'debug', 'hataNotificationFilterPolicyNoticeShown:' + dynamicKey,
-		'hataSideStudioTutorialDone', 'hataWhatsNewShownVersion', 'hata_muted_reactions_notice_shown', 'hatafeedIntroShown',
+		'hataSideStudioTutorialDone', 'hataWhatsNewShownVersion', 'hataNewYearGreeted', 'hata_muted_reactions_notice_shown', 'hatafeedIntroShown',
 		'hatalyzeNoticeAcceptedV1:' + dynamicKey, 'hatalyzeNoticeSyncedV1:' + dynamicKey,
 		'hidePreferencesRestoreSuggestion', 'isSafeMode', 'latestDonationInfoShownAt',
 		'modifiedVersionMustProminentlyOfferInAgplV3Section13Read', 'neverShowDonationInfo', 'neverShowLocalOnlyInfo',

@@ -13,7 +13,7 @@ export const HATA_WHATS_NEW = {
 	version: '2026.12.1-hata.14.2.1',
 	releaseNotes: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-1421',
 } as const;
-/** 竹の案内（BambuWizard.vue）で紹介している版。案内は「更新内容」から開ける */
+/** 竹の案内（BambuWizard.vue）で紹介している版。案内は、メニューから開いた「更新内容」の中の入口から開ける */
 export const BAMBU_GUIDE_VERSION = 'hata-14.2-Bambu';
 
 export const LEGACY_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = {
