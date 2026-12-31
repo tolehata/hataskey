@@ -10,12 +10,12 @@ describe('approved release stories', () => {
 	test('the displayed-version gate stays aligned with the package and release metadata', () => {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 		expect(HATA_WHATS_NEW.version).toBe(pkg.version);
-		expect(HATA_WHATS_NEW.version).toBe('2026.12.1-hata.14.2.1');
+		expect(HATA_WHATS_NEW.version).toBe('2026.12.1-hata.14.2.2');
 		const version = getHataWhatsNewDisplayVersion(pkg.version);
-		expect(version).toBe('hata-14.2.1');
+		expect(version).toBe('hata-14.2.2');
 		expect(pkg.basedMisskeyVersion).toBe('2026.12.1');
-		expect(HATA_WHATS_NEW.releaseNotes).toMatch(/#hata-1421$/);
-		expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toContain('[hata-14.2.1](./HATA-CHANGELOG.md#hata-1421)');
+		expect(HATA_WHATS_NEW.releaseNotes).toMatch(/#hata-1422$/);
+		expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toContain('[hata-14.2.2](./HATA-CHANGELOG.md#hata-1422)');
 		const changelog = fs.readFileSync(path.join(root, 'HATA-CHANGELOG.md'), 'utf8');
 		expect(changelog.indexOf('## hata-14.1\n')).toBeGreaterThan(0);
 		expect(changelog.indexOf('## hata-14.1\n')).toBeLessThan(changelog.indexOf('## hata-14.0\n'));
@@ -44,7 +44,7 @@ describe('approved release stories', () => {
 		const versions = Array.from(changelog.matchAll(/^## (hata-[\d.]+(?:-[A-Za-z0-9-]+)?)$/gmu), match => match[1]);
 		const current = versions.indexOf(version);
 		expect([0, 1]).toContain(current);
-		expect(versions.slice(current, current + 3)).toEqual([version, BAMBU_GUIDE_VERSION, getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version)]);
+		expect(versions.slice(current, current + 4)).toEqual([version, 'hata-14.2.1', BAMBU_GUIDE_VERSION, getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version)]);
 		expect(getHataWhatsNewDisplayVersion('development')).toBe('development');
 	});
 	test('新機能を使う場面を、詳しい変更点より先に紹介する', () => {
