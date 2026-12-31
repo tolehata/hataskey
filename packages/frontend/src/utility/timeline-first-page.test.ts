@@ -56,9 +56,9 @@ describe('控え', () => {
 		const pending = second.init();
 		expect(ids(second.items.value)).toEqual(['b', 'a']);
 		expect(second.fetching.value).toBe(false);
-		finish([item('c'), item('b')]);
+		finish([item('c'), item('b'), item('a')]);
 		await pending;
-		expect(ids(second.items.value)).toEqual(['c', 'b']);
+		expect(ids(second.items.value)).toEqual(['c', 'b', 'a']);
 		expect(onRefreshed).toHaveBeenCalledOnce();
 	});
 
@@ -69,6 +69,59 @@ describe('控え', () => {
 		await paginator.init();
 		paginator.keepFirstPage();
 	}
+
+	describe('取り直した 1 ページ目が、控えより手前までしか無いとき', () => {
+		/** 控え d〜a を出し、1 ページ目が d だけで届いたところまで進める */
+		async function short(onRefreshed = vi.fn()) {
+			const { open } = await load();
+			await keep(open, [item('d'), item('c'), item('b'), item('a')]);
+			let finish!: (items: Item[] | null) => void;
+			api.mockResolvedValueOnce([item('d', 1)]).mockReturnValueOnce(new Promise((resolve, reject) => { finish = items => items ? resolve(items) : reject(new Error('offline')); }));
+			const paginator = open({ onRefreshed });
+			await paginator.init();
+			return { open, paginator, finish, onRefreshed };
+		}
+
+		it('続きが届くまで消さずに見せ、届いたら同じオブジェクトのまま合わせる', async () => {
+			const { open, paginator, finish, onRefreshed } = await short();
+			expect(ids(paginator.items.value)).toEqual(['d', 'c', 'b', 'a']);
+			expect(api.mock.lastCall?.[1]).toMatchObject({ untilId: 'd' });
+			const shown = paginator.items.value.slice();
+			// b は消えていて、a より古い分もある
+			finish([item('c', 1), item('a', 1), item('0', 1)]);
+			await vi.waitFor(() => expect(paginator.fetchingOlder.value).toBe(false));
+			expect(ids(paginator.items.value)).toEqual(['d', 'c', 'a', '0']);
+			expect(paginator.items.value[1]).toBe(shown[1]);
+			expect(paginator.items.value[2]).toBe(shown[3]);
+			// 続きの分も、表示中のノートへ新しい値を渡し、次の控えに残す
+			expect(ids(onRefreshed.mock.lastCall![0])).toEqual(['c', 'a', '0']);
+			paginator.keepFirstPage();
+			api.mockReturnValueOnce(new Promise(() => {}));
+			const next = open();
+			void next.init();
+			expect(next.items.value).toEqual([item('d', 1), item('c', 1), item('a', 1), item('0', 1)]);
+		});
+
+		it('待つ間に流れてきたノートは残し、続きを二重に取らない', async () => {
+			const { paginator, finish } = await short();
+			paginator.prepend(item('e') as never);
+			const calls = api.mock.calls.length;
+			await paginator.fetchOlder();
+			expect(api).toHaveBeenCalledTimes(calls);
+			finish([item('c')]);
+			await vi.waitFor(() => expect(paginator.fetchingOlder.value).toBe(false));
+			expect(ids(paginator.items.value)).toEqual(['e', 'd', 'c']);
+		});
+
+		it('続きが取れないときは、確かめられない分を外して再試行できるようにする', async () => {
+			const { paginator, finish } = await short();
+			finish(null);
+			await vi.waitFor(() => expect(paginator.fetchingOlder.value).toBe(false));
+			expect(ids(paginator.items.value)).toEqual(['d']);
+			expect(paginator.fetchOlderFailed.value).toBe(true);
+			expect(paginator.canFetchOlder.value).toBe(true);
+		});
+	});
 
 	it('最新に合わせたあとの控えには、取り直した中身を残す', async () => {
 		const { open } = await load();

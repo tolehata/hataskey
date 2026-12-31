@@ -356,9 +356,45 @@ export class Paginator<
 		++this.requestGeneration;
 		this.fetchingOlder.value = false;
 		this.fetchingNewer.value = false;
-		this.items.value = mergeFirstPage(current, fresh, saved);
+		// サーバーは 1 ページ目を limit より少なく返すことがある（allowPartial）。fresh より古い分は、消えたのではなくまだ取っていないだけなので、
+		// 続きが届くまで見せておく（外すと、開くたびに一度消えてからまた出る）
+		const oldestFresh = fresh.map(x => x.id).sort().at(0);
+		const unchecked = oldestFresh == null ? [] : current.filter(x => x.id < oldestFresh);
+		this.items.value = [...mergeFirstPage(current, fresh, saved), ...unchecked];
 		this.canFetchOlder.value = fresh.length > 0;
-		if (olderRequested) void this.fetchOlder();
+		if (oldestFresh != null && (olderRequested || unchecked.length > 0)) void this.refreshOlder(oldestFresh);
+	}
+
+	/** 旗鯖fork: 控えのうち 1 ページ目に入らなかった分（untilId より古い分）を、取り直した続きに合わせる */
+	private async refreshOlder(untilId: string): Promise<void> {
+		const generation = this.requestGeneration;
+		this.fetchingOlder.value = true;
+		this.fetchOlderFailed.value = false;
+		const requestedAt = Date.now();
+		const apiRes = (await misskeyApi<E['res'], Endpoint, E['req']>(this.endpoint, {
+			...(typeof this.params === 'function' ? this.params() : this.params),
+			...(this.computedParams ? this.computedParams.value : {}),
+			limit: SECOND_FETCH_LIMIT,
+			untilId,
+		}).catch(() => null)) as T[] | null;
+		if (generation !== this.requestGeneration) return;
+
+		const current = this.items.value as T[];
+		const checked = current.filter(x => x.id >= untilId);
+		if (apiRes == null) {
+			// 確かめられない分は、消えたノートや抜けがあるかもしれないので残さない。「もっと見る」から取り直せる
+			this.items.value = checked;
+			this.fetchOlderFailed.value = true;
+			this.fetchingOlder.value = false;
+			return;
+		}
+		const shown = new Map(current.map(x => [x.id, x]));
+		const page = markTimelineAdPage(apiRes, 'older');
+		for (const item of page) this.firstPageFresh.set(item.id, item);
+		this.items.value = [...checked, ...page.map(x => shown.get(x.id) ?? x)];
+		this.canFetchOlder.value = page.length > 0;
+		this.fetchingOlder.value = false;
+		this.firstPage?.onRefreshed?.(apiRes, requestedAt);
 	}
 
 	/** 旗鯖fork: まだ持っていないノートを ID の順の位置に入れる。toQueue なら、一覧のどれよりも新しい分は待たせる */
