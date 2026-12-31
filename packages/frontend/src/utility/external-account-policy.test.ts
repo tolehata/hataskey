@@ -17,10 +17,12 @@ function createStorage(initial: Record<string, string>) {
 }
 
 describe('外部アカウント連携の撤去先', () => {
-	test('旗池3丁目とシュリンピアの表記揺れだけを撤去先として扱う', () => {
+	test('撤去したサーバーの表記揺れだけを撤去先として扱う', () => {
 		expect(isRetiredExternalHost('o.hata.blog')).toBe(true);
 		expect(isRetiredExternalHost('O.HATA.BLOG:443')).toBe(true);
 		expect(isRetiredExternalHost('mk.shrimpia.network.')).toBe(true);
+		expect(isRetiredExternalHost('XIAPOPISLAND.TOP:443')).toBe(true);
+		expect(isRetiredExternalHost('mk-juice.dev.')).toBe(true);
 		expect(isRetiredExternalHost('mi.les-requin.net')).toBe(false);
 		expect(isRetiredExternalHost('ddoskey.com')).toBe(false);
 		expect(isRetiredExternalHost('o.hata.blog.example.com')).toBe(false);

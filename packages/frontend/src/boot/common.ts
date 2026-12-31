@@ -429,7 +429,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	}
 	//#endregion
 
-	// 旗鯖fork(hata-12.0): 外部アカウント連携から撤去した旗池3丁目・シュリンピアについて、
+	// 旗鯖fork(hata-12.0): 外部アカウント連携から撤去した接続先（RETIRED_EXTERNAL_HOSTS）について、
 	// 設定同期の読込後にログイン情報と端末内キャッシュを削除する。
 	// 同期の返事は最後まで待つ。先に画面を出すと、古い端末の値で commit した物がクラウドの新しい値を上書きしてしまう。
 	// 廃止ホストは external-api 側でも拒否するため、移行途中に通信が再開することはない。

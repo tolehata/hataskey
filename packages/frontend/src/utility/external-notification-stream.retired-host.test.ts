@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe('撤去した接続先の外部通知ストリーム', () => {
-	test.each(['o.hata.blog', 'mk.shrimpia.network', 'O.HATA.BLOG'])('掃除の前に始まっても %s へつながない', host => {
+	test.each(['o.hata.blog', 'mk.shrimpia.network', 'xiapopisland.top', 'mk-juice.dev', 'O.HATA.BLOG'])('掃除の前に始まっても %s へつながない', host => {
 		link(host, 'old-token');
 		startExternalNotificationStream();
 		expect(opened).toEqual([]);

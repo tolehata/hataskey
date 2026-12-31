@@ -194,8 +194,6 @@ const HATACHI_2 = HATASABA_HOST;
 // 旗鯖fork: 外部サーバー(旗鯖以外。接続先の規約が適用される)
 const LES_REQUIN = 'mi.les-requin.net';
 const KIGOTEI = 'ddoskey.com';
-const BEARBEAR = 'xiapopisland.top';
-const JUICE_SERVER = 'mk-juice.dev';
 const YUUSKY = 'yugure.hata.blog';
 
 const hostOptions = computed(() => {
@@ -215,14 +213,6 @@ const hostOptions = computed(() => {
 	// 旗鯖fork: 㐂五亭（Sharkey。Misskey互換APIとMiAuthを利用）
 	if (currentHost !== KIGOTEI) {
 		options.push({ value: KIGOTEI, label: `㐂五亭 (${KIGOTEI})` });
-	}
-
-	if (currentHost !== BEARBEAR) {
-		options.push({ value: BEARBEAR, label: `BearBear (${BEARBEAR})` });
-	}
-
-	if (currentHost !== JUICE_SERVER) {
-		options.push({ value: JUICE_SERVER, label: `Juice Server (${JUICE_SERVER})` });
 	}
 
 	if (currentHost !== YUUSKY) {

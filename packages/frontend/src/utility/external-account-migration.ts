@@ -10,7 +10,8 @@ import { RETIRED_EXTERNAL_ACCOUNT_DEFAULTS, isRetiredExternalHost, purgeRetiredE
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 
-const CLOUD_MIGRATION_MARKER_PREFIX = 'hata_external_retired_hosts_v1_migrated:';
+// v2: hata-14.2.1 で BearBear・Juice Server を撤去先に足した
+const CLOUD_MIGRATION_MARKER_PREFIX = 'hata_external_retired_hosts_v2_migrated:';
 const BACKUP_DEVICE_ONLY_CLEANUP_MARKER_PREFIX = 'hata_backup_device_only_v1_cleaned:';
 const SYNC_SCOPE = ['client', 'preferences', 'sync'];
 const BACKUP_SCOPE = ['client', 'preferences', 'backups'];

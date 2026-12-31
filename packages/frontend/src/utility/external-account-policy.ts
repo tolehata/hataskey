@@ -3,10 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-/** hata-12.0 以降、外部アカウント連携から撤去した接続先。 */
+/**
+ * hata-12.0 以降、外部アカウント連携から撤去した接続先。
+ * 足したときは、清掃を終えた利用者のクラウドももう一度清掃するよう、
+ * external-account-migration.ts の CLOUD_MIGRATION_MARKER_PREFIX の番号を上げる。
+ */
 export const RETIRED_EXTERNAL_HOSTS = [
 	'o.hata.blog',
 	'mk.shrimpia.network',
+	// hata-14.2.1 で撤去（BearBear・Juice Server）
+	'xiapopisland.top',
+	'mk-juice.dev',
 ] as const;
 
 const HOST_SCOPED_CACHE_KEYS = [

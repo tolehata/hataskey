@@ -137,10 +137,10 @@ describe('Misskey connection card', () => {
 		expect(target.querySelectorAll('input[type="radio"]').length).toBe(0);
 		expect(fetcher).not.toHaveBeenCalled();
 		button(target, copy.link).click(); await flush();
-		expect(target.querySelectorAll('input[type="radio"]').length).toBe(6);
-		expect(fetcher).toHaveBeenCalledTimes(6);
+		expect(target.querySelectorAll('input[type="radio"]').length).toBe(4);
+		expect(fetcher).toHaveBeenCalledTimes(4);
 		const hosts = fetcher.mock.calls.map(call => String((call as unknown[])[0]));
-		for (const host of ['misskey.hatachanoima.net', 'mi.les-requin.net', 'ddoskey.com', 'xiapopisland.top', 'mk-juice.dev', 'yugure.hata.blog']) {
+		for (const host of ['misskey.hatachanoima.net', 'mi.les-requin.net', 'ddoskey.com', 'yugure.hata.blog']) {
 			expect(hosts).toContain(`https://${host}/api/meta`);
 		}
 		button(target, copy.cancel).click(); await flush();

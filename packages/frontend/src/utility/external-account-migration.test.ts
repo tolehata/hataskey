@@ -211,7 +211,7 @@ describe('撤去した外部アカウントの移行', () => {
 			[retiredScope, null, {}],
 			[allowedScope, 'allowed-token', {}],
 		]);
-		expect(localStorage.getItem('hata_external_retired_hosts_v1_migrated:local-user')).toBe('1');
+		expect(localStorage.getItem('hata_external_retired_hosts_v2_migrated:local-user')).toBe('1');
 	});
 
 	test('キー別同期が混在してもクラウド上の許可ホスト用トークンを上書きしない', async () => {
@@ -245,7 +245,39 @@ describe('撤去した外部アカウントの移行', () => {
 		expect(mocks.state['external.token']).toBeNull();
 		const preferences = (mocks.profile as { preferences: Record<string, unknown[][]> }).preferences;
 		expect(preferences['external.token'][0]).toEqual([{}, null, { sync: true }]);
-		expect(localStorage.getItem('hata_external_retired_hosts_v1_migrated:local-user')).toBe('1');
+		expect(localStorage.getItem('hata_external_retired_hosts_v2_migrated:local-user')).toBe('1');
+	});
+
+	test.each(['xiapopisland.top', 'mk-juice.dev'])('前回の撤去の清掃を終えた利用者でも、%s との連携を端末とクラウドの両方から解除する', async host => {
+		// 旗鯖fork: 前回（v1）の印が残っていても、撤去先が増えたのでクラウドをもう一度清掃する
+		localStorage.setItem('hata_external_retired_hosts_v1_migrated:local-user', '1');
+		mocks.state['external.host'] = host;
+		mocks.profile = {
+			id: 'profile',
+			preferences: {
+				'external.host': [[{}, host, {}]],
+				'external.token': [[{}, 'old-token', {}]],
+			},
+		};
+		mocks.api.mockImplementation(async (endpoint: string, params: { scope: string[] }) => {
+			if (endpoint === 'i/registry/get-all' && params.scope.at(-1) === 'sync') {
+				return { 'default:external.host': [[{}, host]], 'default:external.token': [[{}, 'old-token']] };
+			}
+			if (endpoint === 'i/registry/get-all') return {};
+			return null;
+		});
+
+		expect(await migrateRetiredExternalAccount()).toBe(true);
+
+		expect(mocks.state['external.enabled']).toBe(false);
+		expect(mocks.state['external.host']).toBe('');
+		expect(mocks.state['external.token']).toBeNull();
+		const preferences = (mocks.profile as { preferences: Record<string, unknown[][]> }).preferences;
+		expect(preferences['external.token'][0]).toEqual([{}, null, {}]);
+		const writes = Object.fromEntries(mocks.api.mock.calls
+			.filter(([endpoint]) => endpoint === 'i/registry/set')
+			.map(([, params]) => [params.key, params.value]));
+		expect(writes).toEqual({ 'default:external.host': [[{}, '']], 'default:external.token': [[{}, null]] });
 	});
 
 	test('クラウド清掃に失敗しても端末内の認証情報を消し、次回再試行できる', async () => {
@@ -258,7 +290,7 @@ describe('撤去した外部アカウントの移行', () => {
 		expect(mocks.commit).not.toHaveBeenCalled();
 		expect(mocks.state['external.host']).toBe('');
 		expect(mocks.state['external.token']).toBeNull();
-		expect(localStorage.getItem('hata_external_retired_hosts_v1_migrated:local-user')).toBeNull();
+		expect(localStorage.getItem('hata_external_retired_hosts_v2_migrated:local-user')).toBeNull();
 		expect(errorSpy).toHaveBeenCalledOnce();
 		errorSpy.mockRestore();
 	});

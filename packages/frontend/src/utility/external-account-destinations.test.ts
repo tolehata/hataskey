@@ -26,20 +26,9 @@ describe('外部アカウント連携の接続先', () => {
 		expect(settingsPage).toContain('currentHost !== KIGOTEI');
 	});
 
-	test('BearBearの表示名と接続先を登録し、自ホストでは候補から除外する', () => {
-		expect(settingsPage).toContain('const BEARBEAR = \'xiapopisland.top\'');
-		const selfHostGuard = /if \(currentHost !== BEARBEAR\) \{\s*options\.push\(\{ value: BEARBEAR, label: `BearBear \(\$\{BEARBEAR\}\)` \}\);\s*\}/u;
-		expect(selfHostGuard.test(settingsPage)).toBe(true);
-		// 条件が取り除かれた場合に検出できることも確かめる。
-		expect(selfHostGuard.test(settingsPage.replace('currentHost !== BEARBEAR', 'true'))).toBe(false);
-	});
-
-	test('Juice Serverの表示名と接続先を登録し、自ホストでは候補から除外する', () => {
-		expect(settingsPage).toContain('const JUICE_SERVER = \'mk-juice.dev\'');
-		const selfHostGuard = /if \(currentHost !== JUICE_SERVER\) \{\s*options\.push\(\{ value: JUICE_SERVER, label: `Juice Server \(\$\{JUICE_SERVER\}\)` \}\);\s*\}/u;
-		expect(selfHostGuard.test(settingsPage)).toBe(true);
-		// 条件が取り除かれた場合に検出できることも確かめる。
-		expect(selfHostGuard.test(settingsPage.replace('currentHost !== JUICE_SERVER', 'true'))).toBe(false);
+	test('撤去したBearBearとJuice Serverを候補に出さない', () => {
+		expect(settingsPage).not.toMatch(/BearBear|xiapopisland\.top/u);
+		expect(settingsPage).not.toMatch(/Juice Server|mk-juice\.dev/u);
 	});
 
 	test('追加した外部サーバーにも一般向けの免責と共通MiAuth処理を適用する', () => {
@@ -56,16 +45,16 @@ describe('外部アカウント連携の接続先', () => {
 		expect(redirect).toBeGreaterThan(agreed);
 		expect(authFlow).toContain('return !canceled && result !== \'cancel\'');
 		expect(authFlow).toContain('`https://${host}/miauth/${sessionId}?');
-		const hardcodedDestination = /https:\/\/(?:xiapopisland\.top|ddoskey\.com|mk-juice\.dev)\//u;
-		expect(hardcodedDestination.test('https://xiapopisland.top/miauth/example')).toBe(true);
-		expect(hardcodedDestination.test('https://mk-juice.dev/miauth/example')).toBe(true);
+		const hardcodedDestination = /https:\/\/(?:mi\.les-requin\.net|ddoskey\.com)\//u;
+		expect(hardcodedDestination.test('https://mi.les-requin.net/miauth/example')).toBe(true);
+		expect(hardcodedDestination.test('https://ddoskey.com/miauth/example')).toBe(true);
 		expect(hardcodedDestination.test(authFlow)).toBe(false);
 	});
 
 	test('追加先を許可しつつ不正な接続先や撤去済みホストは共通検証で拒否する', () => {
-		expect(isAllowedExternalHost('xiapopisland.top')).toBe(true);
-		expect(isAllowedExternalHost('mk-juice.dev')).toBe(true);
-		for (const host of ['https://mk-juice.dev', 'mk-juice.dev/miauth', 'mk-juice.dev@localhost', '127.0.0.1', 'o.hata.blog']) {
+		expect(isAllowedExternalHost('mi.les-requin.net')).toBe(true);
+		expect(isAllowedExternalHost('ddoskey.com')).toBe(true);
+		for (const host of ['https://ddoskey.com', 'ddoskey.com/miauth', 'ddoskey.com@localhost', '127.0.0.1', 'o.hata.blog', 'xiapopisland.top', 'mk-juice.dev']) {
 			expect(isAllowedExternalHost(host), host).toBe(false);
 		}
 	});
