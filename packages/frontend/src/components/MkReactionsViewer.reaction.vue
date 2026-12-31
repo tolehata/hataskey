@@ -67,6 +67,8 @@ const props = withDefaults(defineProps<{
 	myReaction: Misskey.entities.Note['myReaction'];
 	count: number;
 	isInitial: boolean;
+	/** 旗鯖fork: 取り直した値に合わせている間 true を返す。件数が増えても、新しく現れても演出を出さない */
+	isQuiet?: () => boolean;
 	note: Misskey.entities.Note;
 	/**
 	 * 旗鯖fork(#31): 詳細画面の ⓘ で「ミュートしたぶんも出す」に切り替えているか。
@@ -538,11 +540,11 @@ function chooseAlternative(ev) {
 }
 
 watch(() => props.count, (newCount, oldCount) => {
-	if (oldCount < newCount) anime();
+	if (oldCount < newCount && !props.isQuiet?.()) anime();
 });
 
 onMounted(() => {
-	if (!props.isInitial) anime();
+	if (!props.isInitial && !props.isQuiet?.()) anime();
 });
 
 async function loadReactionUsers(count: number, isCurrent: () => boolean): Promise<Misskey.entities.UserLite[] | null> {

@@ -135,6 +135,8 @@ export class Paginator<
 	private firstPageKey: string | null = null;
 	/** サーバーから 1 ページ目を受け取れたときの、控えの世代と、その中でいちばん新しい ID */
 	private firstPageReceived: { epoch: number; newestId: string | null } | null = null;
+	/** 取り直した 1 ページ目。表示中のノートは控えのオブジェクトのまま残すので、次の控えにはこちらの新しい中身を残す（残さないと、開くたびに古いリアクション数から始まる） */
+	private firstPageFresh = new Map<string, T>();
 
 	// 配列内の要素をどのような順序で並べるか
 	// newest: 新しいものが先頭 (default)
@@ -265,6 +267,7 @@ export class Paginator<
 		const booted = this.firstPageKey != null && !this.firstPageUsed ? takeBootRequest(this.endpoint, data) as Promise<E['res']> | null : null;
 		this.firstPageUsed = true;
 		this.firstPageReceived = null;
+		this.firstPageFresh.clear();
 		let epoch = firstPageEpoch();
 		let requestedAt = Date.now();
 		if (saved != null) {
@@ -298,7 +301,9 @@ export class Paginator<
 		this.firstPageReceived = { epoch, newestId: apiRes.map(x => x.id).sort().at(-1) ?? null };
 
 		if (saved != null) {
-			this.refreshFirstPage(markTimelineAdPage(apiRes, 'initial'), saved);
+			const fresh = markTimelineAdPage(apiRes, 'initial');
+			this.firstPageFresh = new Map(fresh.map(x => [x.id, x]));
+			this.refreshFirstPage(fresh, saved);
 			this.firstPage?.onRefreshed?.(apiRes, requestedAt);
 			return;
 		}
@@ -385,7 +390,8 @@ export class Paginator<
 		if (this.firstPageKey == null || this.initialId != null || this.initialDate != null || this.fetching.value || this.error.value) return;
 		// 取り直せていない控えの期限を延ばさない。ミュート・ブロックが変わる前に取った一覧も控えない
 		if (this.firstPageReceived?.epoch !== firstPageEpoch()) return;
-		saveFirstPage(this.firstPageKey, this.queueReplacesItems ? this.aheadQueue : this.items.value);
+		const items = (this.queueReplacesItems ? this.aheadQueue : this.items.value) as T[];
+		saveFirstPage(this.firstPageKey, items.map(x => this.firstPageFresh.get(x.id) ?? x));
 	}
 
 	/**

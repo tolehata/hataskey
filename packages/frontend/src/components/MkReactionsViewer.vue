@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:reactionEmojis="props.reactionEmojis"
 		:count="count"
 		:isInitial="initialReactions.has(reaction)"
+		:isQuiet="isQuiet"
 		:noteId="props.noteId"
 		:myReaction="props.myReaction"
 		:note="props.note"
@@ -49,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import * as Misskey from 'misskey-js';
-import { computed, inject, watch, ref } from 'vue';
+import { computed, inject, nextTick, watch, ref } from 'vue';
 import { TransitionGroup } from 'vue';
 import { isSupportedEmoji } from '@@/js/emojilist.js';
 import { getEmojiNameFromReaction, isLocalCustomEmojiReaction } from '@@/js/emoji-name.js';
@@ -75,9 +76,12 @@ const props = withDefaults(defineProps<{
 	maxNumber?: number;
 	/** 旗鯖fork(#31): 詳細画面か。⚠️true のときだけ「隠しています」の ⓘ を出す。 */
 	detailed?: boolean;
+	/** 旗鯖fork: 取り直した値に合わせた回数（use-note-capture.ts の $note）。変わったときに増えた分では演出を出さない */
+	refreshRevision?: number;
 }>(), {
 	maxNumber: Infinity,
 	detailed: false,
+	refreshRevision: 0,
 });
 
 const mock = inject(DI.mock, false);
@@ -96,6 +100,10 @@ const revealMuted = ref(false);
 const mutedHiddenCount = ref(0);
 let lastHideMutedEnabled = hideMutedReactionsLocal.value;
 let previousOwn = props.myReaction;
+/** 旗鯖fork: 演出を出さない間 true。表示したときと取り直した値に合わせたときから、その件数を描き終えるまで（ミュートした人の分を調べるのを待つ間も含む）。ref にすると切り替えるたびに全部の種類を描き直すので、関数で渡す */
+let quiet = true;
+const isQuiet = () => quiet;
+let lastRefreshRevision = props.refreshRevision;
 const mutedReactionNotice = computed(() => revealMuted.value
 	? i18n.ts._hata._reactionVisibility.hideMutedAgain
 	: i18n.ts._hata._reactionVisibility.mutedCount.replace('{count}', mutedHiddenCount.value.toString()));
@@ -133,7 +141,12 @@ watch([
 	// 旗鯖fork(#31): リアクターの取得が届いたら描き直す／ⓘ で表示を切り替えたら描き直す。
 	mutedReactionsRevision,
 	revealMuted,
+	() => props.refreshRevision,
 ], ([newSource, maxNumber]) => {
+	if (props.refreshRevision !== lastRefreshRevision) {
+		lastRefreshRevision = props.refreshRevision;
+		quiet = true;
+	}
 	const oldOwn = previousOwn;
 	previousOwn = props.myReaction;
 	const hideMutedEnabled = hideMutedReactionsLocal.value;
@@ -232,6 +245,7 @@ watch([
 	}
 
 	setReactions(newReactions);
+	if (quiet) void nextTick(() => { quiet = false; });
 }, { immediate: true, deep: true });
 </script>
 

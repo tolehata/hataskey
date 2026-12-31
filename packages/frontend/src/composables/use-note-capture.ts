@@ -243,6 +243,8 @@ export type ReactiveNoteData = UtageSnapshot & {
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
 	myReaction: Misskey.entities.Note['myReaction'];
 	pollChoices: NonNullable<Misskey.entities.Note['poll']>['choices'];
+	/** 旗鯖fork: 取り直した値に合わせた回数。このとき増えたリアクションは、いま付いたものではないので演出を出さない */
+	refreshRevision: number;
 	// 旗鯖fork: 宴(うたげ)の判定状態。サーバーの pack 埋め込み(utageStatus)を初期値とし、
 	// utageStatusUpdated イベントで更新する。
 };
@@ -280,6 +282,7 @@ export function useNoteCapture(props: {
 		reactionEmojis: note.reactionEmojis,
 		myReaction: note.myReaction,
 		pollChoices: note.poll?.choices ?? [],
+		refreshRevision: 0,
 		...pickUtage(note),
 	});
 
@@ -378,6 +381,7 @@ export function useNoteCapture(props: {
 			$note.reactions = reactions;
 			notifyMutedReactionSourceChanged(note.id);
 		}
+		$note.refreshRevision++;
 		$note.reactionCount = fresh.reactionCount;
 		$note.reactionEmojis = fresh.reactionEmojis;
 		$note.myReaction = fresh.myReaction;

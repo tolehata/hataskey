@@ -256,6 +256,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:reactions="displayedReactions"
 				:reactionEmojis="$appearNote.reactionEmojis"
 				:myReaction="$appearNote.myReaction"
+				:refreshRevision="$appearNote.refreshRevision"
 				:noteId="appearNote.id"
 				:note="appearNote"
 				:maxNumber="16"

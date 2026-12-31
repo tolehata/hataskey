@@ -70,6 +70,22 @@ describe('控え', () => {
 		paginator.keepFirstPage();
 	}
 
+	it('最新に合わせたあとの控えには、取り直した中身を残す', async () => {
+		const { open } = await load();
+		await keep(open, [item('b'), item('a')]);
+		// 表示中のノートは前のオブジェクトのまま（作り直さない）
+		api.mockResolvedValueOnce([item('b', 1), item('a', 1)]);
+		const second = open();
+		await second.init();
+		expect(second.items.value).toEqual([item('b'), item('a')]);
+		second.keepFirstPage();
+
+		api.mockReturnValueOnce(new Promise(() => {}));
+		const third = open();
+		void third.init();
+		expect(third.items.value).toEqual([item('b', 1), item('a', 1)]);
+	});
+
 	it('控える数は、取り直す 1 ページ目と同じ', async () => {
 		const { saveFirstPage, readFirstPage } = await load();
 		saveFirstPage('k', Array.from({ length: 40 }, (_, i) => item(String(99 - i))));
