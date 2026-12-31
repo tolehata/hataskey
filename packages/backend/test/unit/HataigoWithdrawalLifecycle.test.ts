@@ -48,11 +48,13 @@ test.each(['soft', 'hard', 'alreadyMissing'] as const)('delete processor always 
 	const files = { find: vi.fn(async () => []) }; const pages = { find: vi.fn(async () => []) };
 	const withdrawal = { cleanup: vi.fn(async (id: string) => { expect(id).toBe(user.id); expect(stored?.isDeleted ?? true).toBe(true); order.push('cleanup'); }) };
 	const logger = { info: vi.fn(), succ: vi.fn() };
-	const service = new DeleteAccountProcessorService(users as never, { findOneByOrFail: async () => ({ email: null }) } as never, notes as never, files as never, pages as never, { isRemoteUser: () => false } as never, {} as never, {} as never, {} as never, { logger: { createSubLogger: () => logger } } as never, {} as never, { publishInternalEvent: vi.fn() } as never, withdrawal as never);
+	const towerMaterials = { deleteImagesOf: vi.fn() };
+	const service = new DeleteAccountProcessorService(users as never, { findOneByOrFail: async () => ({ email: null }) } as never, notes as never, files as never, pages as never, { isRemoteUser: () => false } as never, {} as never, {} as never, {} as never, { logger: { createSubLogger: () => logger } } as never, {} as never, { publishInternalEvent: vi.fn() } as never, withdrawal as never, towerMaterials as never);
 	await service.process({ data: { user, soft: mode === 'soft' } } as never);
 	expect(withdrawal.cleanup).toHaveBeenCalledOnce(); expect(order.slice(0, 2)).toEqual(['flag', 'cleanup']);
 	if (mode === 'hard') expect(users.delete).toHaveBeenCalledWith(user.id);
 	else expect(users.delete).not.toHaveBeenCalled();
 	if (mode === 'soft') expect(stored?.isDeleted).toBe(true);
 	if (mode === 'alreadyMissing') expect(notes.find).not.toHaveBeenCalled();
+	else expect(towerMaterials.deleteImagesOf).toHaveBeenCalledWith(user.id);
 });

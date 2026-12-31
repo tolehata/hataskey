@@ -76,9 +76,8 @@ describe('花常のソース保管と実行・配信からの切り離し', () =
 		const endpointList = readSource('packages/backend/src/server/api/endpoint-list.ts');
 		expect(endpointList).toContain("export * as 'i/registry/get'");
 		expect(endpointList).toContain("export * as 'i/registry/set'");
-		expect(readSource('packages/backend/src/server/api/EndpointsModule.ts')).toContain("import * as endpointsObject from './endpoint-list.js'");
-		expect(readSource('packages/backend/src/server/api/endpoints.ts')).toContain("import * as endpointsObject from './endpoint-list.js'");
-		expect(readSource('packages/backend/src/server/api/ApiServerService.ts')).toContain('for (const endpoint of endpoints)');
+		expect(readSource('packages/backend/src/server/api/endpoint-registry.ts')).toContain("import * as endpointsObject from './endpoint-list.js'");
+		expect(readSource('packages/backend/src/server/api/ApiServerService.ts')).toContain('new Map(endpointRegistry.map(endpoint => [');
 	});
 
 	test('元のmigrationを変更せず、通常起動の自動schema削除を無効のままにする', () => {

@@ -36,8 +36,8 @@ beforeEach(async () => {
 	await copyFile(join(repositoryRoot, 'healthcheck.sh'), join(directory, 'healthcheck.sh'));
 	// Compile the actual config loader without importing the application or
 	// depending on stale build output. All tests execute the real shell and curl.
-	// config.ts imports its job concurrency validator, so compile that dependency too.
-	for (const file of ['config', 'misc/validate-job-concurrency']) {
+	// config.ts imports its job concurrency validator and preload collector, so compile those dependencies too.
+	for (const file of ['config', 'misc/validate-job-concurrency', 'misc/collect-vite-preload']) {
 		const source = await readFile(join(backendRoot, `src/${file}.ts`), 'utf8');
 		const compiled = transpileModule(source, { compilerOptions: { module: ModuleKind.ESNext, target: ScriptTarget.ES2022 } }).outputText;
 		await mkdir(dirname(join(backendDirectory, `built/${file}.js`)), { recursive: true });

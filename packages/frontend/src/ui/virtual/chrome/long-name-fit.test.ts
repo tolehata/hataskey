@@ -90,6 +90,6 @@ describe('一緒にいる人の一覧の行（VPeople）', () => {
 
 	test('名前の字は箱の中に入っていて、札はその外（同じ行）にある', () => {
 		const src = readFileSync(resolve(__dirname, 'VPeople.vue'), 'utf8');
-		expect(src).toMatch(/<span :class="c\('lc-name'\)"><span :class="c\('lc-name-text'\)">\{\{ r\.person\.name \}\}<\/span><span v-if="r\.isMe" :class="c\('lc-me'\)">/);
+		expect(src).toMatch(/<span :class="c\('lc-name'\)"><span :class="c\('lc-name-text'\)"><Mfm :text="r\.person\.name"[^>]*:nowrap="true"\/><\/span><span v-if="r\.isMe" :class="c\('lc-me'\)">/);
 	});
 });
