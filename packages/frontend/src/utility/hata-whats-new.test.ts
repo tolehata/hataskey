@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { getHataWhatsNewDisplayVersion, getHataWhatsNewStories, HATA_WHATS_NEW, LEGACY_WHATS_NEW } from './hata-whats-new.js';
+import { BAMBU_GUIDE_VERSION, getHataWhatsNewDisplayVersion, getHataWhatsNewStories, HATA_WHATS_NEW, LEGACY_WHATS_NEW } from './hata-whats-new.js';
 
 const root = path.resolve(process.cwd(), '../..');
 const ids = ['release-film', 'release-notes'];
@@ -10,12 +10,12 @@ describe('approved release stories', () => {
 	test('the displayed-version gate stays aligned with the package and release metadata', () => {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 		expect(HATA_WHATS_NEW.version).toBe(pkg.version);
-		expect(HATA_WHATS_NEW.version).toBe('2026.12.0-hata.14.2-Bambu');
+		expect(HATA_WHATS_NEW.version).toBe('2026.12.1-hata.14.2.1');
 		const version = getHataWhatsNewDisplayVersion(pkg.version);
-		expect(version).toBe('hata-14.2-Bambu');
-		expect(pkg.basedMisskeyVersion).toBe('2026.12.0');
-		expect(HATA_WHATS_NEW.releaseNotes).toMatch(/#hata-142-bambu$/);
-		expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toContain('[hata-14.2-Bambu](./HATA-CHANGELOG.md#hata-142-bambu)');
+		expect(version).toBe('hata-14.2.1');
+		expect(pkg.basedMisskeyVersion).toBe('2026.12.1');
+		expect(HATA_WHATS_NEW.releaseNotes).toMatch(/#hata-1421$/);
+		expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toContain('[hata-14.2.1](./HATA-CHANGELOG.md#hata-1421)');
 		const changelog = fs.readFileSync(path.join(root, 'HATA-CHANGELOG.md'), 'utf8');
 		expect(changelog.indexOf('## hata-14.1\n')).toBeGreaterThan(0);
 		expect(changelog.indexOf('## hata-14.1\n')).toBeLessThan(changelog.indexOf('## hata-14.0\n'));
@@ -44,7 +44,7 @@ describe('approved release stories', () => {
 		const versions = Array.from(changelog.matchAll(/^## (hata-[\d.]+(?:-[A-Za-z0-9-]+)?)$/gmu), match => match[1]);
 		const current = versions.indexOf(version);
 		expect([0, 1]).toContain(current);
-		expect(versions.slice(current, current + 2)).toEqual([version, getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version)]);
+		expect(versions.slice(current, current + 3)).toEqual([version, BAMBU_GUIDE_VERSION, getHataWhatsNewDisplayVersion(LEGACY_WHATS_NEW.version)]);
 		expect(getHataWhatsNewDisplayVersion('development')).toBe('development');
 	});
 	test('新機能を使う場面を、詳しい変更点より先に紹介する', () => {

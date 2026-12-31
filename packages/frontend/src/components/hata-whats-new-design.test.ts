@@ -508,7 +508,7 @@ describe('Bambu update guide', () => {
 	const contents = '[aria-label^="目次"]';
 
 	test('walks the complete guide, centers bookend actions and keeps the examples local', async () => {
-		await preview(HATA_WHATS_NEW.version);
+		await preview();
 		expect(host.textContent).toContain('hata-14.2-Bambu');
 		const order = ['start', 'v', 'c', 'bot', 'settings', 'color', 'glass', 'ui', 'ctl', 'cross', 'signin', 'ai', 'sponge', 'mascot', 'themes', 'flower', 'hatady', 'feed', 'recap', 'end'];
 		for (const id of order) {
@@ -516,7 +516,7 @@ describe('Bambu update guide', () => {
 			expect(requiredElement('[data-page]').dataset.page).toBe(id);
 			expect(Boolean(host.querySelector(contents))).toBe(!cover);
 			expect(requiredElement(forward).dataset.center).toBe(String(cover));
-			if (id === 'end') expect(requiredElement('a').getAttribute('href')).toMatch(/#hata-142-bambu$/);
+			if (id === 'end') expect(requiredElement('a').getAttribute('href')).toMatch(/#hata-1421$/);
 			const options = Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-pressed]'));
 			if (['v', 'sponge', 'recap'].includes(id)) expect(options).toHaveLength(0);
 			for (const button of options) {
@@ -530,6 +530,18 @@ describe('Bambu update guide', () => {
 		}
 		expect(closed).toHaveBeenCalledTimes(1);
 		expect(misskeyApi).not.toHaveBeenCalled();
+	});
+
+	test('shows only the release notes link right after the update', async () => {
+		await preview(HATA_WHATS_NEW.version);
+		expect(requiredElement('[data-page]').dataset.page).toBe('end');
+		expect(requiredElement('h1').textContent).toBe('hata-14.2.1');
+		expect(requiredElement('a').getAttribute('href')).toBe(HATA_WHATS_NEW.releaseNotes);
+		expect(host.querySelector(contents)).toBeNull();
+		expect(host.querySelectorAll('footer button')).toHaveLength(1);
+		expect(requiredElement(forward).textContent).toContain('閉じる');
+		await press(forward);
+		expect(closed).toHaveBeenCalledTimes(1);
 	});
 
 	test('jumps to Concrnt sign-in, retries emoji matching and opens the AI usage summary', async () => {

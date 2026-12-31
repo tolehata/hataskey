@@ -4,7 +4,7 @@ The caller keeps the dialog queue and records the displayed version on closed.
 旗鯖fork: 更新案内は強制的に見せる。×ボタンは置かず、Esc と外側のクリックでは閉じない（最後のページの「わかった」でだけ閉じる）。
 -->
 <template>
-<BambuWizard v-if="!legacy" @closed="onClosed"/>
+<BambuWizard v-if="!legacy" :notesOnly="notesOnly" @closed="onClosed"/>
 <MkModal v-else ref="modal" preferType="dialog" zPriority="middle" :motionPreset="modalMotionPreset" @close="stop" @opened="startOpening" @closed="onClosed">
 	<section ref="releaseRoot" :class="$style.releasePanel" data-release-opening-shell :data-opening="!contentReady" :data-page="page" :data-motion="motion" :data-arrival="arrival" :data-mode="mode" :inert="!opened" :aria-hidden="!opened" role="dialog" aria-modal="true" aria-labelledby="hata-whats-new-title">
 		<ReleaseOpening v-if="opened && !contentReady" ref="opening" :motion="motion"/>
@@ -50,7 +50,7 @@ import ReleaseOpening from './hata-whats-new/ReleaseOpening.vue';
 import HatagoesMergeMotion from './hatagoes/motion/HatagoesMergeMotion.vue';
 import ReleaseFilm from './hata-whats-new/ReleaseFilm.vue';
 import { createReveal } from './hata-whats-new/reveal.js';
-import { getHataWhatsNewStories, getHataWhatsNewDisplayVersion, LEGACY_WHATS_NEW } from '@/utility/hata-whats-new.js';
+import { getHataWhatsNewStories, getHataWhatsNewDisplayVersion, HATA_WHATS_NEW, LEGACY_WHATS_NEW } from '@/utility/hata-whats-new.js';
 import MkHatakyuIllustration from '@/components/MkHatakyuIllustration.vue';
 import MkModal from '@/components/MkModal.vue';
 import { useHatakyuBranding } from '@/utility/hatakyu-assets.js';
@@ -64,6 +64,8 @@ const whatsNewUiCopy = i18n.ts._hata._whatsNew._dialog;
 // Only explicit requests for the previous release use the film.
 const props = defineProps<{ releasedVersion?: string }>();
 const legacy = props.releasedVersion === LEGACY_WHATS_NEW.version;
+// 旗鯖fork: 更新直後の案内は、リリースノートへのリンクだけにする（竹の案内は「更新内容」から開ける）
+const notesOnly = props.releasedVersion === HATA_WHATS_NEW.version;
 const emit = defineEmits<{ closed: [] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 const copy = i18n.ts._hata._whatsNew._window;

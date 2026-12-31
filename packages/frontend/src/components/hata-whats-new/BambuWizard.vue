@@ -17,7 +17,7 @@
 			<div v-else-if="bookend" :key="page.id" :class="$style.cover">
 				<span>Hataskey</span>
 				<h1 ref="heading" tabindex="-1">{{ page.title }}</h1>
-				<b v-if="index === 0">{{ version }}</b>
+				<b v-if="page.id === 'start'">{{ BAMBU_GUIDE_VERSION }}</b>
 				<template v-else>
 					<p>{{ copy.endBody }}</p>
 					<a :href="HATA_WHATS_NEW.releaseNotes" target="_blank" rel="noopener noreferrer">{{ copy.link }} <i class="ti ti-external-link" aria-hidden="true"></i></a>
@@ -90,7 +90,7 @@
 				<small>{{ index + 1 }} / {{ pages.length }}</small>
 			</button>
 			<button ref="forward" type="button" :class="$style.forward" :data-center="bookend" :disabled="contents" @click="advance">
-				{{ index === 0 ? copy.begin : last ? i18n.ts.close : nav.next }}
+				{{ last ? i18n.ts.close : index === 0 ? copy.begin : nav.next }}
 				<i :class="last ? 'ti ti-check' : 'ti ti-arrow-right'" aria-hidden="true"></i>
 			</button>
 		</footer>
@@ -102,12 +102,14 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import HataBambuSky from '@/components/HataBambuSky.vue';
 import MkModal from '@/components/MkModal.vue';
-import { getHataWhatsNewDisplayVersion, HATA_WHATS_NEW } from '@/utility/hata-whats-new.js';
+import { BAMBU_GUIDE_VERSION, getHataWhatsNewDisplayVersion, HATA_WHATS_NEW } from '@/utility/hata-whats-new.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-asset-table.js';
 import '@/components/hatask/hatask-fonts.scss';
 
+// notesOnly: 最後のページ（リリースノートへのリンク）だけを出す
+const props = defineProps<{ notesOnly?: boolean }>();
 const emit = defineEmits<{ closed: [] }>();
 const version = getHataWhatsNewDisplayVersion(HATA_WHATS_NEW.version);
 const copy = i18n.ts._bambuWizard;
@@ -133,7 +135,7 @@ function story(id: string, label: string, title: string, text: string, sky: stri
 }
 
 // Each example uses local fixtures. No account data, API calls or settings writes.
-const pages = [
+const guide = [
 	story('start', '', 'Bambu', '', '#e5f2d2', '#146652'),
 	story('v', 'Hataskey UI V', copy.vTitle, copy.vBody, '#10203b', '#ffd994'),
 	story('c', 'Hataskey UI C', copy.cTitle, copy.cBody, '#e8e6fc', '#5544aa', [copy.timeline, copy.replies, copy.thread]),
@@ -155,6 +157,7 @@ const pages = [
 	story('recap', 'Hatask Recap', copy.recapTitle, copy.recapBody, '#2c1a53', '#ffdf92'),
 	story('end', '', version, copy.endBody, '#e3f3d6', '#126650'),
 ];
+const pages = props.notesOnly ? guide.slice(-1) : guide;
 const page = computed(() => pages[index.value]);
 const titleParts = computed(() => page.value.title.split('、'));
 const last = computed(() => index.value === pages.length - 1);
