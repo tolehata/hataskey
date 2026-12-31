@@ -7,22 +7,11 @@ import * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import type { SoundType } from '@/utility/sound.js';
 import type { SoundStore } from '@/preferences/def.js';
-import { getSoundDuration, playMisskeySfxFile, soundsTypes } from '@/utility/sound.js';
+import { getSoundDuration, getSoundTypeName, playMisskeySfxFile, soundsTypes } from '@/utility/sound.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 
 export async function soundSettingsButton(soundSetting: Ref<SoundStore>): Promise<void> {
-	function getSoundTypeName(f: SoundType): string {
-		switch (f) {
-			case null:
-				return i18n.ts.none;
-			case '_driveFile_':
-				return i18n.ts._soundSettings.driveFile;
-			default:
-				return f;
-		}
-	}
-
 	const { canceled, result } = await os.form(i18n.ts.sound, {
 		type: {
 			type: 'enum',

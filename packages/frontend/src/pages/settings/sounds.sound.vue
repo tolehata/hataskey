@@ -40,7 +40,7 @@ import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { playMisskeySfxFile, soundsTypes, getSoundDuration } from '@/utility/sound.js';
+import { getSoundDuration, getSoundTypeName, playMisskeySfxFile, soundsTypes } from '@/utility/sound.js';
 import { selectFile } from '@/utility/drive.js';
 
 const props = defineProps<{
@@ -76,17 +76,6 @@ if (type.value === '_driveFile_' && fileId.value) {
 	}).catch((res) => {
 		driveFileError.value = true;
 	});
-}
-
-function getSoundTypeName(f: SoundType): string {
-	switch (f) {
-		case null:
-			return i18n.ts.none;
-		case '_driveFile_':
-			return i18n.ts._soundSettings.driveFile;
-		default:
-			return f;
-	}
 }
 
 const friendlyFileName = computed<string>(() => {

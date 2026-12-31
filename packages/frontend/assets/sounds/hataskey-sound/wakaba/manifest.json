@@ -1,0 +1,176 @@
+{
+  "license": "MIT",
+  "generator": "OpenAI Sound",
+  "date": "2026-12-27",
+  "description": "Two isolated, perfectly tuned sustained keyboard notes, samples for making a gentle railway station departure jingle. Beautiful clear warm major-key timbre from a classic Japanese electronic station chime. First, one mellow electric piano key playing a steady single C5 at 0.15 seconds. Smooth pure round attack, velvety celesta glow, clean natural decay for about 1.5 seconds into complete silence. At 2.6 seconds a single sweet soft electronic music box key playing the same C5, delicate and bright. Pure pitch without vibrato, chorus, beating, pitch bends, dissonance, ambience or echo. Single notes only, no backing, no actual station sounds or voices. Dry centered studio samples.",
+  "sourceSha256": "11399dee40165aeddbb6b1e4e96649c123df9e7c2e3443562e0419d812c8e6c1",
+  "processing": "Measured harmonic envelopes of the two tones and resynthesized each note with integer harmonics. Original melody in just intonation.",
+  "format": "PCM WAV, 48000 Hz, 16-bit mono",
+  "files": [
+    {
+      "file": "note.wav",
+      "durationMs": 540,
+      "sha256": "d80155e7e198c0ba978577fb7ec8029b7527373b507dc2ec5c70cb5b6da13a61",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 490.0
+        },
+        {
+          "startMs": 154,
+          "hz": 392
+        },
+        {
+          "startMs": 154,
+          "hz": 294.0
+        }
+      ]
+    },
+    {
+      "file": "noteMy.wav",
+      "durationMs": 800,
+      "sha256": "f7537004379616fb55294b391be45d405748f7650f84bd1e05d9a9fcd8c1e335",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 294.0
+        },
+        {
+          "startMs": 142,
+          "hz": 392
+        },
+        {
+          "startMs": 292,
+          "hz": 490.0
+        },
+        {
+          "startMs": 292,
+          "hz": 392
+        }
+      ]
+    },
+    {
+      "file": "notification.wav",
+      "durationMs": 1760,
+      "sha256": "3650349993ac1951b9ad3d7d68ab7cc68e403f7e598c28a4193a04cc629fa268",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 490.0
+        },
+        {
+          "startMs": 0,
+          "hz": 392
+        },
+        {
+          "startMs": 165,
+          "hz": 588.0
+        },
+        {
+          "startMs": 330,
+          "hz": 653.3333
+        },
+        {
+          "startMs": 495,
+          "hz": 588.0
+        },
+        {
+          "startMs": 495,
+          "hz": 294.0
+        },
+        {
+          "startMs": 755,
+          "hz": 441.0
+        },
+        {
+          "startMs": 920,
+          "hz": 392
+        },
+        {
+          "startMs": 920,
+          "hz": 490.0
+        },
+        {
+          "startMs": 920,
+          "hz": 294.0
+        }
+      ]
+    },
+    {
+      "file": "reaction.wav",
+      "durationMs": 255,
+      "sha256": "6a566e9435ad377c8e4b265f5a6d36eacd446b037a938908f78e4a88db4e0fd7",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 490.0
+        },
+        {
+          "startMs": 0,
+          "hz": 392
+        }
+      ]
+    },
+    {
+      "file": "noteEdited.wav",
+      "durationMs": 635,
+      "sha256": "5805a2ca12c1344f1a73a91a7cbc43c10d2fbf7c049e4ec9bbc9335945113668",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 588.0
+        },
+        {
+          "startMs": 182,
+          "hz": 490.0
+        }
+      ]
+    },
+    {
+      "file": "noteSchedulePost.wav",
+      "durationMs": 1210,
+      "sha256": "ffccb44b1d0020055bad48579722fb2a395f1381e38488570b4fea1bb2a5c676",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 294.0
+        },
+        {
+          "startMs": 170,
+          "hz": 490.0
+        },
+        {
+          "startMs": 390,
+          "hz": 392
+        },
+        {
+          "startMs": 570,
+          "hz": 588.0
+        },
+        {
+          "startMs": 570,
+          "hz": 392
+        }
+      ]
+    },
+    {
+      "file": "chatMessage.wav",
+      "durationMs": 865,
+      "sha256": "43c6cd721c4824123a150b890be70a8f30347a0acf6bccf64a6b70ae969bebc2",
+      "notes": [
+        {
+          "startMs": 0,
+          "hz": 392
+        },
+        {
+          "startMs": 210,
+          "hz": 588.0
+        },
+        {
+          "startMs": 364,
+          "hz": 490.0
+        }
+      ]
+    }
+  ]
+}

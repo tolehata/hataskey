@@ -4,12 +4,14 @@
  */
 
 import type { SoundStore } from '@/preferences/def.js';
+import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { PREF_DEF } from '@/preferences/def.js';
 import { getInitialPrefValue } from '@/preferences/manager.js';
 
 // WAV を更新したら、配信キャッシュを切り替えるために版も更新する。
-const HATASKEY_SOUND_VERSION = 'komorebi-v12';
+const HATASKEY_SOUND_VERSION = 'wakaba-v2';
+const OLD_SOUND_PREFIX = 'hataskey-sound/old/';
 
 let ctx: AudioContext;
 const cache = new Map<string, AudioBuffer>();
@@ -30,6 +32,13 @@ export const soundsTypes = [
 	'hataskey-sound/noteEdited',
 	'hataskey-sound/noteSchedulePost',
 	'hataskey-sound/chatMessage',
+	'hataskey-sound/old/note',
+	'hataskey-sound/old/noteMy',
+	'hataskey-sound/old/notification',
+	'hataskey-sound/old/reaction',
+	'hataskey-sound/old/noteEdited',
+	'hataskey-sound/old/noteSchedulePost',
+	'hataskey-sound/old/chatMessage',
 	'syuilo/n-aec',
 	'syuilo/n-aec-4va',
 	'syuilo/n-aec-4vb',
@@ -95,6 +104,29 @@ export const operationTypes = [
 
 /** サウンドの種類 */
 export type SoundType = typeof soundsTypes[number];
+
+export function getSoundTypeName(type: SoundType): string {
+	if (type == null) return i18n.ts.none;
+	if (type === '_driveFile_') return i18n.ts._soundSettings.driveFile;
+	if (!type.startsWith('hataskey-sound/')) return type;
+
+	const names: Partial<Record<string, string>> = i18n.ts._hata._settingsHub._notify._sounds;
+	const old = type.startsWith(OLD_SOUND_PREFIX);
+	const event = type.slice(old ? OLD_SOUND_PREFIX.length : 'hataskey-sound/'.length);
+	const name = names[event] ?? event;
+	return old ? `Hataskey Old Sound / ${name.replace(/^Hataskey /, '')}` : name;
+}
+
+// 保存済みの ID はそのまま使い、旧音を選び直した場合だけ元の WAV を参照する。
+export function bundledSoundUrl(type: Exclude<SoundType, null | '_driveFile_'>): string {
+	if (type.startsWith(OLD_SOUND_PREFIX)) {
+		return `/client-assets/sounds/hataskey-sound/${type.slice(OLD_SOUND_PREFIX.length)}.wav?v=komorebi-v12`;
+	}
+	if (type.startsWith('hataskey-sound/')) {
+		return `/client-assets/sounds/hataskey-sound/wakaba/${type.slice('hataskey-sound/'.length)}.wav?v=${HATASKEY_SOUND_VERSION}`;
+	}
+	return `/client-assets/sounds/${type}.mp3`;
+}
 
 /** スプライトの種類 */
 export type OperationType = typeof operationTypes[number];
@@ -186,7 +218,7 @@ async function playMisskeySfxFileInternal(soundStore: SoundStore): Promise<boole
 	if (isMute() || masterVolume === 0 || soundStore.volume === 0) {
 		return true; // ミュート時は成功として扱う
 	}
-	const url = soundStore.type === '_driveFile_' ? soundStore.fileUrl : `/client-assets/sounds/${soundStore.type}.${soundStore.type.startsWith('hataskey-sound/') ? `wav?v=${HATASKEY_SOUND_VERSION}` : 'mp3'}`;
+	const url = soundStore.type === '_driveFile_' ? soundStore.fileUrl : bundledSoundUrl(soundStore.type);
 	const buffer = await loadAudio(url).catch(() => {
 		return undefined;
 	});

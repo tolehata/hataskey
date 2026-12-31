@@ -41,6 +41,7 @@ vi.mock('@/cache.js', () => ({ userListsCache: { fetch: mocks.lists } }));
 vi.mock('@/utility/drive.js', () => ({ selectFile: mocks.selectFile }));
 vi.mock('@/utility/sound.js', async importOriginal => ({ ...await importOriginal<object>(), getSoundDuration: mocks.duration, playMisskeySfxFile: mocks.play }));
 
+const { bundledSoundUrl, operationTypes, soundsTypes } = await import('@/utility/sound.js');
 const { settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
 const { asyncStore } = await import('@/settings/async-store.js');
@@ -173,6 +174,18 @@ describe('通知を受け取る相手', () => {
 	});
 });
 
+test('保存済みの音の ID は若葉を再生し、旧音は従来の URL で再生する', () => {
+	for (const event of operationTypes) {
+		const current = `hataskey-sound/${event}` as const;
+		const old = `hataskey-sound/old/${event}` as const;
+		expect(soundsTypes).toContain(current);
+		expect(soundsTypes).toContain(old);
+		expect(bundledSoundUrl(current)).toMatch(`/client-assets/sounds/hataskey-sound/wakaba/${event}.wav?v=`);
+		expect(bundledSoundUrl(old)).toBe(`/client-assets/sounds/hataskey-sound/${event}.wav?v=komorebi-v12`);
+	}
+	expect(bundledSoundUrl('syuilo/pope1')).toBe('/client-assets/sounds/syuilo/pope1.mp3');
+});
+
 describe('音の行', () => {
 	const row: SettingRow = { as: 'sound', key: 'snd', icon: 'ti ti-bell' };
 	const typeButton = () => item('snd').querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
@@ -186,6 +199,18 @@ describe('音の行', () => {
 		choose(await menuOf(typeButton()), 'syuilo/pope1');
 		await settle();
 		expect(sets).toEqual([{ type: 'syuilo/pope1', volume: 0.5 }]);
+	});
+
+	test('旧音を選び直せる。音量を保ち、試聴にも旧音を使う', async () => {
+		sound();
+		await mount(row);
+		choose(await menuOf(typeButton()), 'Hataskey Old Sound / 通知');
+		await settle();
+		const old = { type: 'hataskey-sound/old/notification', volume: 0.5 };
+		expect(sets).toEqual([old]);
+		expect(typeButton().textContent).toContain('Hataskey Old Sound / 通知');
+		listenButton().click();
+		expect(mocks.play).toHaveBeenCalledWith(old);
 	});
 
 	test('ドライブの窓をやめると、何も保存しない', async () => {

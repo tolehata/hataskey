@@ -16,11 +16,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.select"
 			aria-haspopup="menu"
 			:aria-expanded="opened"
-			:aria-label="`${def.label}: ${typeName(sound.type)}`"
+			:aria-label="`${def.label}: ${getSoundTypeName(sound.type)}`"
 			:disabled="disabled"
 			@click="openType"
 		>
-			<span>{{ typeName(sound.type) }}</span>
+			<span>{{ getSoundTypeName(sound.type) }}</span>
 			<i :class="opened ? 'ti ti-chevron-up' : 'ti ti-selector'" aria-hidden="true"></i>
 		</button>
 		<span :class="$style.volume" :data-setting="volumeDef?.key">
@@ -72,14 +72,13 @@ import SetRowTools from './SetRowTools.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { SoundStore } from '@/preferences/def.js';
 import type { SettingDef } from '@/settings/types.js';
-import type { SoundType } from '@/utility/sound.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { settingChangerKey } from '@/settings/change.js';
 import { selectFile } from '@/utility/drive.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { getSoundDuration, playMisskeySfxFile, soundsTypes } from '@/utility/sound.js';
+import { getSoundDuration, getSoundTypeName, playMisskeySfxFile, soundsTypes } from '@/utility/sound.js';
 
 const props = defineProps<{
 	def: SettingDef;
@@ -134,16 +133,6 @@ const silent = computed(() => {
 /** 動かすキーを押している。押し続けると change が何度も届くので、離すまで保存しない */
 let held = false;
 
-function typeName(type: SoundType): string {
-	if (type == null) return i18n.ts.none;
-	if (type === '_driveFile_') return i18n.ts._soundSettings.driveFile;
-	if (type.startsWith('hataskey-sound/')) {
-		const names: Partial<Record<string, string>> = i18n.ts._hata._settingsHub._notify._sounds;
-		return names[type.slice('hataskey-sound/'.length)] ?? type;
-	}
-	return type;
-}
-
 function percent(value: number): string {
 	return `${Math.floor(value * 100)}%`;
 }
@@ -190,7 +179,7 @@ async function openType(): Promise<void> {
 	opened.value = true;
 	try {
 		await os.popupMenu(soundsTypes.map((type): MenuItem => ({
-			text: typeName(type),
+			text: getSoundTypeName(type),
 			active: type === now.type,
 			action: () => {
 				if (type === '_driveFile_') void chooseDriveFile();
