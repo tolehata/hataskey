@@ -78,8 +78,9 @@ describe('timeline enter motion', () => {
 	test('新着は横から入り、見えていた投稿だけが元の位置から押し下げられる', () => {
 		prepend('new');
 		expect(animated.map(item => item.row)).toEqual(['new', 'a', 'b', 'c']);
-		expect(animated[0].keyframes).toEqual([{ opacity: 0, transform: 'translateX(max(-64px, -100%))' }]);
-		expect(animated[1].keyframes).toEqual([{ transform: 'translateY(-100px)' }]);
+		// offset が無い 1 つだけの形は「終わりの形」として扱われ、逆向きに動いてしまう
+		expect(animated[0].keyframes).toEqual([{ offset: 0, opacity: 0, transform: 'translateX(max(-64px, -100%))' }]);
+		expect(animated[1].keyframes).toEqual([{ offset: 0, transform: 'translateY(-100px)' }]);
 		for (const item of animated) expect(item.options).toMatchObject({ duration: 700, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
 		// 前の動きの途中に次の新着が来ても、重ねて足すので飛ばない
 		expect(animated.map(item => item.options.composite)).toEqual(['replace', 'add', 'add', 'add']);
@@ -156,7 +157,7 @@ describe('timeline enter motion', () => {
 		list.firstElementChild!.replaceWith(row('a'));
 		list.prepend(row('new'));
 		motion.play();
-		expect(animated.find(item => item.row === 'a')!.keyframes).toEqual([{ transform: 'translateY(-100px)' }]);
+		expect(animated.find(item => item.row === 'a')!.keyframes).toEqual([{ offset: 0, transform: 'translateY(-100px)' }]);
 	});
 
 	test('途中でやめると、動きも印も残さない', async () => {
@@ -203,6 +204,6 @@ describe('timeline enter motion', () => {
 	test('CSS の zoom の中では、倍率を割り戻して動かす', () => {
 		Object.defineProperty(list.children[0], 'offsetHeight', { value: ROW_HEIGHT / 2 });
 		prepend('new');
-		expect(animated.find(item => item.row === 'a')!.keyframes).toEqual([{ transform: `translateY(${-ROW_HEIGHT / 2}px)` }]);
+		expect(animated.find(item => item.row === 'a')!.keyframes).toEqual([{ offset: 0, transform: `translateY(${-ROW_HEIGHT / 2}px)` }]);
 	});
 });

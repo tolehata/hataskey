@@ -86,8 +86,8 @@ export function createTimelineEnterMotion(options: Options) {
 		if (typeof row.animate !== 'function') return;
 		let animation: Animation;
 		try {
-			// 終わりの形は書かず、その行のもとの見た目へ戻す
-			animation = row.animate([keyframe], { duration: DURATION_MS, easing: EASING, composite });
+			// 終わりの形は書かず、その行のもとの見た目へ戻す。offset を書かないと、1 つだけの形は終わりの形として扱われ、逆向きに動く
+			animation = row.animate([{ ...keyframe, offset: 0 }], { duration: DURATION_MS, easing: EASING, composite });
 		} catch {
 			return;
 		}
