@@ -520,7 +520,7 @@ describe('Bambu update guide', () => {
 			expect(requiredElement('[data-page]').dataset.page).toBe(id);
 			expect(Boolean(host.querySelector(contents))).toBe(!cover);
 			expect(requiredElement(forward).dataset.center).toBe(String(cover));
-			if (id === 'end') expect(requiredElement('a').getAttribute('href')).toMatch(/#hata-1423$/);
+			if (id === 'end') expect(requiredElement('a').getAttribute('href')).toMatch(/#hata-1424$/);
 			const options = Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-pressed]'));
 			if (['v', 'sponge', 'recap'].includes(id)) expect(options).toHaveLength(0);
 			for (const button of options) {
