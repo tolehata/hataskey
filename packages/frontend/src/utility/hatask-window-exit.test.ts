@@ -112,7 +112,7 @@ describe('Hataskの明示終了と従来の戻る操作', () => {
 		expect(current.route.value).toBe('/');
 	});
 
-	test.each(['cal', 'todo', 'mood', 'meal', 'garden', 'ranking', 'hataskapps', 'apps'])('通常ページの%sでは明示終了でもまずホームへ戻す', async tab => {
+	test.each(['cal', 'todo', 'mood', 'meal', 'garden', 'ranking', 'omikuji', 'hataskapps', 'apps'])('通常ページの%sでは明示終了でもまずホームへ戻す', async tab => {
 		const current = fixture({ tab });
 		await current.handleAkatsukiAction({ type: 'exit' });
 		expect(current.activeTab.value).toBe('home');
@@ -183,7 +183,7 @@ function introReturnFixture(options: { inWindow?: boolean; theme?: string; tab?:
 	].join('\n'), {
 		computed, watch, activeTab, settings, useRouter: () => currentRouter,
 		props: { embedded: false },
-		copy: {}, canReviewRecords: ref(false), i18n: { ts: { _hata: { _hatask: { _akatsuki: { recipeTab: 'レシピ', supportTab: 'おうえん', reviewTab: '記録確認' }, _ranking: { title: 'ランキング' } } } } },
+		copy: {}, canReviewRecords: ref(false), i18n: { ts: { _hata: { _hatask: { _akatsuki: { recipeTab: 'レシピ', supportTab: 'おうえん', reviewTab: '記録確認' }, _ranking: { title: 'ランキング' }, _omikuji: { title: 'おみくじ' } } } } },
 		showBoot: ref(false), bootKey: ref(0),
 	}));
 	return { activeTab, settings, currentRouter, otherRouter };

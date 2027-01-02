@@ -13,6 +13,7 @@ const stickers = {
 	garden: 'wateringFlower',
 	support: 'heartHands',
 	ranking: 'rankingView',
+	omikuji: 'bowDeep',
 	hataskapps: 'treasureFound',
 	apps: 'computerChat',
 	favorites: 'stargazing',

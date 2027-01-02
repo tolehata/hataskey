@@ -268,16 +268,16 @@ describe('HataskAkatsukiApps', () => {
 		const tools = mountApps({ kind: 'tools' });
 		const hataskRows = [...hatask.container.querySelectorAll('[data-app-layout="desktop"] [data-app-id]')];
 		const toolRows = [...tools.container.querySelectorAll('[data-app-layout="desktop"] [data-app-id]')];
-		expect(hataskRows).toHaveLength(8);
+		expect(hataskRows).toHaveLength(9);
 		expect(toolRows).toHaveLength(9);
 		for (const row of [...hataskRows, ...toolRows]) expect(row.className).toBe(hataskRows[0].className);
 	});
 
-	test('新しいレシピ入口だけにNEWバッジを件数バッジと同じ見た目で出す', () => {
+	test('レシピとおみくじの入口だけにNEWバッジを件数バッジと同じ見た目で出す', () => {
 		for (const layout of ['mobile', 'desktop'] as const) {
 			const { container } = mountApps({ kind: 'hatask' });
 			const badges = [...container.querySelectorAll<HTMLElement>(`[data-app-layout="${layout}"] [data-new-badge]`)];
-			expect(badges.map(badge => badge.closest<HTMLElement>('[data-app-id]')!.dataset.appId)).toEqual(['recipe']);
+			expect(badges.map(badge => badge.closest<HTMLElement>('[data-app-id]')!.dataset.appId)).toEqual(['recipe', 'omikuji']);
 			expect(badges[0].textContent).toBe('NEW');
 			const countBadge = container.querySelector('[data-count-badge]');
 			if (countBadge) expect(badges[0].className).toBe(countBadge.className);
@@ -316,9 +316,9 @@ describe('HataskAkatsukiApps', () => {
 		}
 	});
 
-	test('Hataskの8入口と4特集はopenだけを親へ通知する', () => {
+	test('Hataskの9入口と4特集はopenだけを親へ通知する', () => {
 		const { container, open } = mountApps();
-		const ids = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'settings'];
+		const ids = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'omikuji', 'settings'];
 		for (const layout of ['mobile', 'desktop'] as const) {
 			expect(appIds(container, layout)).toEqual(ids);
 			for (const id of ids) container.querySelector<HTMLButtonElement>(`[data-app-layout="${layout}"] [data-app-id="${id}"] button`)!.click();

@@ -93,6 +93,7 @@ const hataskApps: readonly AppItem[] = [
 	{ id: 'recipe', label: copy.appRecipe, icon: ChefHat, isNew: true, description: copy.appRecipeDescription },
 	{ id: 'garden', label: copy.appGarden, icon: Flower2, description: copy.appGardenDescription },
 	{ id: 'ranking', label: copy.appRanking, icon: Trophy, description: copy.appRankingDescription },
+	{ id: 'omikuji', label: copy.appOmikuji, icon: Flag, isNew: true, description: copy.appOmikujiDescription },
 	{ id: 'settings', label: copy.appAppearance, icon: Palette, description: copy.appAppearanceDescription },
 ];
 const toolApps: readonly AppItem[] = [

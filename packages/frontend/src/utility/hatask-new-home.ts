@@ -350,7 +350,7 @@ export function htnQuakeBand(quakes: readonly any[], tsunami: readonly any[] = [
 }
 
 /** アプリの一覧（キャンバスの Hatask App / Hataskey App と、既存の HataskAkatsukiApps の並び）。 */
-export const HTN_HATASK_APPS = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'settings'] as const;
+export const HTN_HATASK_APPS = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'omikuji', 'settings'] as const;
 export const HTN_TOOL_APPS = ['hatabo', 'feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings'] as const;
 
 export function htnToolApps(options: { canUseHatabo: boolean; canAccessHataFeed: boolean; canUseMascot: boolean; embedded: boolean }): string[] {

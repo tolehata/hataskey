@@ -37,7 +37,7 @@ function routeFixture(tab?: string, notice?: string, legacyEye = false) {
 	const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 	const ids = scope.run(() => runInNewContext(compiled, {
 		computed, watch, activeTab, routeRouter: { currentRef: route }, props: { embedded: false }, copy: {}, canReviewRecords: ref(false),
-		i18n: { ts: { _hata: { _hatask: { _ranking: { title: 'ランキング' }, _akatsuki: { recipeTab: 'レシピ', supportTab: 'おうえん', reviewTab: '審査' } } } } },
+		i18n: { ts: { _hata: { _hatask: { _ranking: { title: 'ランキング' }, _omikuji: { title: 'おみくじ' }, _akatsuki: { recipeTab: 'レシピ', supportTab: 'おうえん', reviewTab: '審査' } } } } },
 	}, { timeout: 1000 })) as string[];
 	return { activeTab, route, ids };
 }
@@ -45,7 +45,7 @@ function routeFixture(tab?: string, notice?: string, legacyEye = false) {
 describe('Hatask EYEタブの削除', () => {
 	test('旧EYEのURLは初回表示もクエリ変更もホームに戻す', async () => {
 		const current = routeFixture('eye');
-		expect(current.ids).toEqual(['home', 'cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'support', 'ranking']);
+		expect(current.ids).toEqual(['home', 'cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'support', 'ranking', 'omikuji']);
 		expect(current.activeTab.value).toBe('home');
 		current.route.value.props.set('tab', 'garden');
 		await nextTick();

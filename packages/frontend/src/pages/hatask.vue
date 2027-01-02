@@ -132,6 +132,7 @@
 						<HataskRecipe v-if="recipeMounted" v-show="activeTab === 'recipe' || captureKind === 'recipe'" ref="recipeView" :theme="plannerTheme" :mode="themeMode" :consented="settings.recipeConsentShown === true" :settingsReady="dataLoaded && loadedKeys.has('settings')" @consent="ackRecipeConsent" @close="captureKind === 'recipe' ? closeGoesCapture() : closeRecipe()" @hatadyCookingSaved="onGoesCookingSaved"/>
 					</Teleport>
 <HataskRanking v-if="activeTab === 'ranking'" :theme="plannerTheme" :mode="themeMode" :showAchievementNotice="dataLoaded && loadedKeys.has('settings') && settings.showRankingAchievementNotice !== false"/>
+<HataskOmikuji v-if="activeTab === 'omikuji'" :theme="plannerTheme" :mode="themeMode" :animations="settings.animations !== false" :weekStart="settings.weekStart === 'sun' ? 'sun' : 'mon'" :addTodo="plannerReadOnly || !newHomeKnown.planner ? null : addOmikujiTodo"/>
 
 <!-- ========== 作成の面に出す欄（新しいデザイン） ========== -->
 					<!-- 旗鯖fork(2026-11-21 利用者の指示): 新しいデザインでは、下のナビの＋のケース（作成の面）には作成欄だけを出す。
@@ -869,6 +870,7 @@ import type { HataskFlowerState } from '@/utility/hatask-flower-v2.js';
 import HataskCommunityGarden from '@/components/hatask/HataskCommunityGarden.vue';
 import HataskFlowerDetail from '@/components/hatask/HataskFlowerDetail.vue';
 import HataskFlowerCollection from '@/components/hatask/HataskFlowerCollection.vue';
+import HataskOmikuji from '@/components/hatask/HataskOmikuji.vue';
 import HataskRanking from '@/components/hatask/HataskRanking.vue';
 import HataskSupport from '@/components/hatask/HataskSupport.vue';
 import HataskRecipe from '@/components/hatask/HataskRecipe.vue';
@@ -967,7 +969,7 @@ const recordReview = ref<InstanceType<typeof HataskRecordReview>>();
 const recipeView = ref<InstanceType<typeof HataskRecipe>>();
 // 調理中のタイマーや入力途中の記録を保つため、一度開いたレシピ画面はタブを離れても破棄しない。
 const recipeMounted = ref(false);
-const tabs=computed(() => [{id:'home',icon:'ti ti-home',label:copy.tabHome},{id:'cal',icon:'ti ti-calendar',label:copy.tabCalendar},{id:'todo',icon:'ti ti-checkbox',label:'ToDo'},{id:'mood',icon:'ti ti-mood-smile',label:copy.tabMood},{id:'meal',icon:'ti ti-bowl',label:copy.tabMeal},{ id: 'recipe', icon: 'ti ti-chef-hat', label: i18n.ts._hata._hatask._akatsuki.recipeTab },{id:'garden',icon:'ti ti-flower',label:copy.tabGarden}, { id: 'support', icon: 'ti ti-heart-handshake', label: i18n.ts._hata._hatask._akatsuki.supportTab }, { id: 'ranking', icon: 'ti ti-trophy', label: i18n.ts._hata._hatask._ranking.title }, ...(canReviewRecords.value ? [{ id: 'review', icon: 'ti ti-shield-search', label: i18n.ts._hata._hatask._akatsuki.reviewTab }] : [])]);
+const tabs=computed(() => [{id:'home',icon:'ti ti-home',label:copy.tabHome},{id:'cal',icon:'ti ti-calendar',label:copy.tabCalendar},{id:'todo',icon:'ti ti-checkbox',label:'ToDo'},{id:'mood',icon:'ti ti-mood-smile',label:copy.tabMood},{id:'meal',icon:'ti ti-bowl',label:copy.tabMeal},{ id: 'recipe', icon: 'ti ti-chef-hat', label: i18n.ts._hata._hatask._akatsuki.recipeTab },{id:'garden',icon:'ti ti-flower',label:copy.tabGarden}, { id: 'support', icon: 'ti ti-heart-handshake', label: i18n.ts._hata._hatask._akatsuki.supportTab }, { id: 'ranking', icon: 'ti ti-trophy', label: i18n.ts._hata._hatask._ranking.title }, { id: 'omikuji', icon: 'ti ti-flag-3', label: i18n.ts._hata._hatask._omikuji.title }, ...(canReviewRecords.value ? [{ id: 'review', icon: 'ti ti-shield-search', label: i18n.ts._hata._hatask._akatsuki.reviewTab }] : [])]);
 // 旗鯖fork(v2 §16②): タブ切替の方向(配列上の左右関係に追従)。※watchはactiveTab宣言後に登録(下記)。
 const tabDir=ref<'fwd'|'back'>('fwd');
 const showMobileNav=ref(true);
@@ -4378,6 +4380,12 @@ const newHomeActions: HataskNewHomeActions = {
 		})();
 	},
 };
+
+/** おみくじの「今日のひとつ」を、今日の ToDo に足す */
+function addOmikujiTodo(text: string): Promise<void> {
+	return newHomeActions.addTodo(text, null);
+}
+
 const akatsukiFavoritesSaving = ref(false);
 const akatsukiFavoritesError = ref('');
 

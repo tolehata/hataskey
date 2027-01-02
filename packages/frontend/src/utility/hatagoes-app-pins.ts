@@ -8,7 +8,7 @@ export const HATAGOES_APP_PIN_LIMIT = 8;
 // K22 pins apps, not the four basic Hatask tabs or the app-directory screens.
 // Explicit IDs prevent future administrative routes from appearing by accident.
 const HATASK_APP_IDS = [
-	'hatask.recipe', 'hatask.garden', 'hatask.support', 'hatask.ranking', 'hatask.appearance',
+	'hatask.recipe', 'hatask.garden', 'hatask.support', 'hatask.ranking', 'hatask.omikuji', 'hatask.appearance',
 ] as const satisfies readonly HatagoesScreenId[];
 const HATASKEY_APP_IDS = [
 	'hatask.hatabo', 'hatask.emotion-analysis',

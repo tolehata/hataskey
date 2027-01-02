@@ -18,6 +18,7 @@ export const HATAGOES_USAGE_ALIAS: Readonly<Record<string, string>> = {
 	'hatask.garden': 'garden',
 	'hatask.support': 'support',
 	'hatask.ranking': 'ranking',
+	'hatask.omikuji': 'omikuji',
 	'hatask.review': 'review',
 	'hatask.apps': 'hataskapps',
 	'hatask.tools': 'apps',
@@ -50,7 +51,7 @@ export const HATAGOES_USAGE_ALIASES = [...new Set(Object.values(HATAGOES_USAGE_A
 // eligible screens retain their catalog order after these entries.
 export const HATAGOES_LAUNCHER_DEFAULT_ORDER = [
 	'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal',
-	'hatask.recipe', 'hatask.garden', 'hatask.ranking', 'hatask.earthquake',
+	'hatask.recipe', 'hatask.garden', 'hatask.ranking', 'hatask.omikuji', 'hatask.earthquake',
 	'hatask.mascot', 'hatask.appearance',
 ] as const;
 

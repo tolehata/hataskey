@@ -2565,10 +2565,10 @@ describe('用途からアプリを探す', () => {
 		const vm = mount();
 		await vm.send('Hatask Appの一覧');
 		const answer = current(vm).answers[0];
-		expect(answer.table?.rows).toHaveLength(8);
+		expect(answer.table?.rows).toHaveLength(9);
 		expect(answer.table?.rows[0][1]).toContain('出欠');
 		expect(answer.links?.[0]?.path).toBe('/hatask?tab=cal');
-		expect(answer.table?.rows.map(r => r[0])).toEqual(answer.links?.slice(0, 8).map(t => t.label));
+		expect(answer.table?.rows.map(r => r[0])).toEqual(answer.links?.slice(0, 9).map(t => t.label));
 	});
 });
 

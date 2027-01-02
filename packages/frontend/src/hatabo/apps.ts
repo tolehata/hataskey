@@ -32,6 +32,7 @@ const appGuides: Record<string, Guide[]> = {
 		['hatask.recipe', catalog.appRecipeDescription, /料理|レシピ|作り方|献立|調理/],
 		['hatask.garden', catalog.appGardenDescription, /花|はなを育|しずく|雫|ガーデン/],
 		['hatask.ranking', catalog.appRankingDescription, /順位|ランキング|何位/],
+		['hatask.omikuji', catalog.appOmikujiDescription, /おみくじ|御神籤|占い|運勢/],
 		['hatask.appearance', catalog.appAppearanceDescription, /テーマ|外観|見た目|ダークモード/],
 	],
 	'hatask.tools': [
@@ -71,7 +72,7 @@ const matchers: [RegExp, string][] = [
 	[/^(?:つみつみハタキュ|ハタキュタワー)$/, 'hatask.hatakyu-tower'],
 	[/^(?:ゲーム|ゲーム一覧)$/, 'hatask.games'], [/^(?:バブルゲーム|bubblegame)$/, 'hatask.bubble-game'],
 	[/^(?:クリッカー|clicker)$/, 'hatask.clicker'], [/^(?:サイドスタジオ|サイドメニューの編集|hatasidestudio)$/, 'hatask.side-studio'],
-	[/^ランキング$/, 'hatask.ranking'], [/^(?:hatalyze|感情分析)$/, 'hatask.emotion-analysis'],
+	[/^ランキング$/, 'hatask.ranking'], [/^(?:おみくじ|御神籤|占い|(?:今日の)?運勢)$/, 'hatask.omikuji'], [/^(?:hatalyze|感情分析)$/, 'hatask.emotion-analysis'],
 	[/^(?:ギャラリー|gallery)$/, 'hatask.gallery'], [/^ロードマップ$/, 'hatafeed.roadmap'], [/^(?:ベータ|β版|ベータ版)$/, 'hatafeed.beta'],
 	[/^(?:イシュー|issue)(?:一覧)?$/, 'hatafeed.issues'], [/^(?:カスタム)?絵文字(?:の申請|申請)?$/, 'hatafeed.emoji'],
 	[/^(?:(?:自分|わたし|私|僕|ぼく|マイ)(?:の)?)?(?:(?:プロフィール|プロフ|アカウント|id)(?:の|を|が)?(?:共有|シェア|紹介|交換)?(?:する)?(?:用|用の|ための|ために)?(?:の)?)?(?:qr(?:コード|code)?|二次元(?:バー)?コード|2次元(?:バー)?コード)$/, 'hatask.qr'], [/^(?:スクラッチパッド|scratchpad)$/, 'hatask.scratchpad'],

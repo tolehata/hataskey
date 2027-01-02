@@ -33122,6 +33122,481 @@ export interface Locale extends ILocale {
                  */
                 "profileQrCode": string;
             };
+            "_omikuji": {
+                /**
+                 * おみくじ
+                 */
+                "title": string;
+                /**
+                 * 旗を揚げる
+                 */
+                "pull": string;
+                /**
+                 * 運勢
+                 */
+                "luckLabel": string;
+                /**
+                 * 第{n}番
+                 */
+                "number": ParameterizedString<"n">;
+                /**
+                 * 願い事
+                 */
+                "wish": string;
+                /**
+                 * 仕事・学び
+                 */
+                "work": string;
+                /**
+                 * 待ち人
+                 */
+                "person": string;
+                /**
+                 * 健康
+                 */
+                "health": string;
+                /**
+                 * 今日のひとつ
+                 */
+                "task": string;
+                /**
+                 * 今日の花
+                 */
+                "flower": string;
+                /**
+                 * {name}「{meaning}」
+                 */
+                "flowerMeaning": ParameterizedString<"name" | "meaning">;
+                /**
+                 * ToDoに追加
+                 */
+                "addTodo": string;
+                /**
+                 * ToDoに追加済み
+                 */
+                "todoAdded": string;
+                /**
+                 * ノートに書く
+                 */
+                "write": string;
+                /**
+                 * 画像を保存
+                 */
+                "save": string;
+                /**
+                 * 旗を結ぶ
+                 */
+                "tie": string;
+                /**
+                 * 旗を広げる
+                 */
+                "untie": string;
+                /**
+                 * {luck}の旗
+                 */
+                "flag": ParameterizedString<"luck">;
+                /**
+                 * 巻いてある旗
+                 */
+                "rolled": string;
+                /**
+                 * 引いたおみくじ
+                 */
+                "calendar": string;
+                /**
+                 * 前の月
+                 */
+                "previousMonth": string;
+                /**
+                 * 次の月
+                 */
+                "nextMonth": string;
+                /**
+                 * 今日の旗
+                 */
+                "today": string;
+                /**
+                 * 今日のおみくじは「{luck}」でした
+                 * {reading}
+                 */
+                "post": ParameterizedString<"luck" | "reading">;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * もう一度保存
+                 */
+                "saveAgain": string;
+                "_luck": {
+                    /**
+                     * 大吉
+                     */
+                    "daikichi": string;
+                    /**
+                     * 吉
+                     */
+                    "kichi": string;
+                    /**
+                     * 中吉
+                     */
+                    "chukichi": string;
+                    /**
+                     * 小吉
+                     */
+                    "shokichi": string;
+                    /**
+                     * 末吉
+                     */
+                    "suekichi": string;
+                    /**
+                     * 凶
+                     */
+                    "kyo": string;
+                };
+                "_title": {
+                    /**
+                     * 追い風の一日
+                     */
+                    "daikichi0": string;
+                    /**
+                     * 花の開く日
+                     */
+                    "daikichi1": string;
+                    /**
+                     * 見晴らしのよい日
+                     */
+                    "daikichi2": string;
+                    /**
+                     * 足もとの整う日
+                     */
+                    "kichi0": string;
+                    /**
+                     * 日なたを歩く日
+                     */
+                    "kichi1": string;
+                    /**
+                     * よい便りの届く日
+                     */
+                    "kichi2": string;
+                    /**
+                     * 人の声に運がある日
+                     */
+                    "chukichi0": string;
+                    /**
+                     * 寄り道に実りのある日
+                     */
+                    "chukichi1": string;
+                    /**
+                     * 支度の生きる日
+                     */
+                    "chukichi2": string;
+                    /**
+                     * 小さな当たりの続く日
+                     */
+                    "shokichi0": string;
+                    /**
+                     * ひとつずつ進む日
+                     */
+                    "shokichi1": string;
+                    /**
+                     * 静かに満ちる日
+                     */
+                    "shokichi2": string;
+                    /**
+                     * 後から晴れる日
+                     */
+                    "suekichi0": string;
+                    /**
+                     * 雲の切れ間を待つ日
+                     */
+                    "suekichi1": string;
+                    /**
+                     * 種をまく日
+                     */
+                    "suekichi2": string;
+                    /**
+                     * 力を抜いてよい日
+                     */
+                    "kyo0": string;
+                    /**
+                     * 立ち止まってよい日
+                     */
+                    "kyo1": string;
+                    /**
+                     * 雨宿りの日
+                     */
+                    "kyo2": string;
+                };
+                "_text": {
+                    /**
+                     * 迷っていたことを始めるなら今日です。小さく始めても、思ったより遠くまで進みます。
+                     */
+                    "daikichi0": string;
+                    /**
+                     * 続けてきたことが目に見える形になります。うれしい知らせは、早めに誰かと分け合いましょう。
+                     */
+                    "daikichi1": string;
+                    /**
+                     * 先のことがよく見えます。長い予定を立てるなら、今日のうちに書き出しておくと役に立ちます。
+                     */
+                    "daikichi2": string;
+                    /**
+                     * いつもの手順がよく効きます。新しいことより、続けてきたことに時間を使うと実ります。
+                     */
+                    "kichi0": string;
+                    /**
+                     * 穏やかに物事が進みます。急ぎの用事ほど、落ち着いて取りかかると早く片付きます。
+                     */
+                    "kichi1": string;
+                    /**
+                     * 待っていた返事や品物が動き出します。受け取ったら、その日のうちに返事をしておきましょう。
+                     */
+                    "kichi2": string;
+                    /**
+                     * ひとりで抱えず、早めに相談してみてください。何気ない返事の中に答えがあります。
+                     */
+                    "chukichi0": string;
+                    /**
+                     * 予定と違う道に、よいものが見つかります。少しだけ時間に余裕を持って出かけましょう。
+                     */
+                    "chukichi1": string;
+                    /**
+                     * 前もって用意したことが役に立ちます。持ち物と時刻を一度確かめておくと安心です。
+                     */
+                    "chukichi2": string;
+                    /**
+                     * 大きな変化はなくても、うれしいことがいくつか見つかります。見つけたら書き留めておきましょう。
+                     */
+                    "shokichi0": string;
+                    /**
+                     * まとめて進めるより、ひとつ終えてから次へ移ると気持ちよく片付きます。
+                     */
+                    "shokichi1": string;
+                    /**
+                     * 目立たないところで物事が育っています。結果を急がず、手元の作業を楽しみましょう。
+                     */
+                    "shokichi2": string;
+                    /**
+                     * 午前は様子を見て、決めごとは午後に回すと落ち着きます。急がなくても間に合います。
+                     */
+                    "suekichi0": string;
+                    /**
+                     * 思いどおりに進まないときは、順番を入れ替えてみましょう。夕方には見通しが立ちます。
+                     */
+                    "suekichi1": string;
+                    /**
+                     * すぐに形にならなくても、今日の手間は後で効いてきます。小さな準備をひとつ進めましょう。
+                     */
+                    "suekichi2": string;
+                    /**
+                     * 予定を詰めず、できたことだけを数えましょう。無理に進めなくても、明日は変わらず来ます。
+                     */
+                    "kyo0": string;
+                    /**
+                     * 急な決断は明日に回しましょう。確かめ直す時間が、遠回りを防いでくれます。
+                     */
+                    "kyo1": string;
+                    /**
+                     * 周りが落ち着くまで、できることだけで十分です。温かくして早めに休みましょう。
+                     */
+                    "kyo2": string;
+                };
+                "_wish": {
+                    /**
+                     * 言葉にすると近づく
+                     */
+                    "good0": string;
+                    /**
+                     * 思いがけず早く叶う
+                     */
+                    "good1": string;
+                    /**
+                     * 続けた分だけ届く
+                     */
+                    "good2": string;
+                    /**
+                     * 人を頼ると早い
+                     */
+                    "fair0": string;
+                    /**
+                     * 欲張らなければ叶う
+                     */
+                    "fair1": string;
+                    /**
+                     * 形を変えて叶う
+                     */
+                    "fair2": string;
+                    /**
+                     * 時が来れば叶う
+                     */
+                    "rest0": string;
+                    /**
+                     * 今は待つとよい
+                     */
+                    "rest1": string;
+                    /**
+                     * 願いを絞るとよい
+                     */
+                    "rest2": string;
+                };
+                "_work": {
+                    /**
+                     * 難しい所から手を付けて
+                     */
+                    "good0": string;
+                    /**
+                     * 復習がよく身に付く
+                     */
+                    "good1": string;
+                    /**
+                     * 新しい方法が合う
+                     */
+                    "good2": string;
+                    /**
+                     * 教え合うとはかどる
+                     */
+                    "fair0": string;
+                    /**
+                     * 短く区切ると続く
+                     */
+                    "fair1": string;
+                    /**
+                     * 順番を決めると進む
+                     */
+                    "fair2": string;
+                    /**
+                     * 準備に向く
+                     */
+                    "rest0": string;
+                    /**
+                     * 見直しに向く
+                     */
+                    "rest1": string;
+                    /**
+                     * 人の手を借りて
+                     */
+                    "rest2": string;
+                };
+                "_person": {
+                    /**
+                     * あちらから連絡がある
+                     */
+                    "good0": string;
+                    /**
+                     * 近くまで来ている
+                     */
+                    "good1": string;
+                    /**
+                     * 待たずに会える
+                     */
+                    "good2": string;
+                    /**
+                     * こちらから声をかけて
+                     */
+                    "fair0": string;
+                    /**
+                     * 少し遅れて来る
+                     */
+                    "fair1": string;
+                    /**
+                     * 少し待てば来る
+                     */
+                    "fair2": string;
+                    /**
+                     * 便りだけ届く
+                     */
+                    "rest0": string;
+                    /**
+                     * 今日は来ない
+                     */
+                    "rest1": string;
+                    /**
+                     * 日を改めるとよい
+                     */
+                    "rest2": string;
+                };
+                "_health": {
+                    /**
+                     * よく眠れる
+                     */
+                    "good0": string;
+                    /**
+                     * 歩くと調子が上がる
+                     */
+                    "good1": string;
+                    /**
+                     * 食事がおいしい
+                     */
+                    "good2": string;
+                    /**
+                     * 温かい物を飲む
+                     */
+                    "fair0": string;
+                    /**
+                     * 肩を冷やさない
+                     */
+                    "fair1": string;
+                    /**
+                     * 深呼吸をひとつ
+                     */
+                    "fair2": string;
+                    /**
+                     * 早めに休む
+                     */
+                    "rest0": string;
+                    /**
+                     * 無理をしない
+                     */
+                    "rest1": string;
+                    /**
+                     * 水分をこまめに
+                     */
+                    "rest2": string;
+                };
+                "_task": {
+                    /**
+                     * 先延ばしの用事をひとつ始める
+                     */
+                    "task0": string;
+                    /**
+                     * 机の上を5分だけ片付ける
+                     */
+                    "task1": string;
+                    /**
+                     * 気になっていた人に返信する
+                     */
+                    "task2": string;
+                    /**
+                     * よかったことをひとつ書く
+                     */
+                    "task3": string;
+                    /**
+                     * 明日の予定を先に確かめる
+                     */
+                    "task4": string;
+                    /**
+                     * 今日の予定をひとつ減らす
+                     */
+                    "task5": string;
+                    /**
+                     * いつもと違う道を歩く
+                     */
+                    "task6": string;
+                    /**
+                     * 温かい飲み物をゆっくり飲む
+                     */
+                    "task7": string;
+                    /**
+                     * 窓を開けて空気を入れ替える
+                     */
+                    "task8": string;
+                    /**
+                     * 10分だけ本を読む
+                     */
+                    "task9": string;
+                };
+            };
             "_ranking": {
                 /**
                  * ランキング
@@ -35766,6 +36241,14 @@ export interface Locale extends ILocale {
                  */
                 "appRankingDescription": string;
                 /**
+                 * おみくじ
+                 */
+                "appOmikuji": string;
+                /**
+                 * 1日1回、旗を揚げて今日の運勢を見られます。引いた旗は暦に残ります
+                 */
+                "appOmikujiDescription": string;
+                /**
                  * 見た目
                  */
                 "appAppearance": string;
@@ -37074,6 +37557,10 @@ export interface Locale extends ILocale {
                  */
                 "rankingTab": string;
                 /**
+                 * おみくじ
+                 */
+                "omikujiTab": string;
+                /**
                  * 記録確認
                  */
                 "reviewTab": string;
@@ -37731,6 +38218,10 @@ export interface Locale extends ILocale {
                  * ランキング
                  */
                 "rankings": string;
+                /**
+                 * おみくじ
+                 */
+                "omikuji": string;
                 /**
                  * 見た目
                  */
@@ -39165,6 +39656,10 @@ export interface Locale extends ILocale {
                  * ランキング
                  */
                 "rankings": string;
+                /**
+                 * おみくじ
+                 */
+                "omikuji": string;
                 /**
                  * Hatask モデレーション
                  */

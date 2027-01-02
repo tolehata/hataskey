@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-export type HataskAkatsukiTab = 'home' | 'cal' | 'todo' | 'mood' | 'meal' | 'recipe' | 'garden' | 'support' | 'ranking' | 'hataskapps' | 'apps' | 'review';
+export type HataskAkatsukiTab = 'home' | 'cal' | 'todo' | 'mood' | 'meal' | 'recipe' | 'garden' | 'support' | 'ranking' | 'omikuji' | 'hataskapps' | 'apps' | 'review';
 
 export type HataskAkatsukiHomeSectionId = 'tools' | 'calendar' | 'todo' | 'feedback' | 'meal';
 export type HataskAkatsukiFavoriteId = 'calendar' | 'todo' | 'meal' | 'flower';

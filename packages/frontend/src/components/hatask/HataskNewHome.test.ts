@@ -613,7 +613,7 @@ describe('Hatask new home (PC)', () => {
 		const props = baseProps();
 		const root = await mount(props);
 		const labels = () => [...root.querySelectorAll('[data-feature]')].map(icon => icon.closest('button')!.textContent?.trim());
-		expect(labels()).toEqual(['2カレンダー', '2ToDo', 'きもち', '1ごはん', 'NEWレシピ', 'おはな', 'ランキング', '見た目']);
+		expect(labels()).toEqual(['2カレンダー', '2ToDo', 'きもち', '1ごはん', 'NEWレシピ', 'おはな', 'ランキング', 'おみくじ', '見た目']);
 		expect(root.querySelector('[data-feature="settings"]')?.getAttribute('data-mode')).toBe('theme');
 		button(root, 'Hataskey App').click();
 		await flush();

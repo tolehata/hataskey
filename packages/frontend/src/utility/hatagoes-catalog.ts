@@ -44,6 +44,7 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatask.garden', app: 'hatask', get label() { return catalogCopy().flowers; }, icon: 'ti ti-flower', path: '/hatask?tab=garden' },
 	{ id: 'hatask.support', app: 'hatask', get label() { return catalogCopy().supportInfo; }, icon: 'ti ti-heart-handshake', path: '/hatask?tab=support' },
 	{ id: 'hatask.ranking', app: 'hatask', get label() { return catalogCopy().rankings; }, icon: 'ti ti-trophy', path: '/hatask?tab=ranking' },
+	{ id: 'hatask.omikuji', app: 'hatask', get label() { return catalogCopy().omikuji; }, icon: 'ti ti-flag-3', path: '/hatask?tab=omikuji', badge: 'new' },
 	{ id: 'hatask.review', app: 'hatask', get label() { return catalogCopy().hataskModeration; }, icon: 'ti ti-shield-search', path: '/hatask?tab=review', access: 'moderator' },
 	{ id: 'hatask.apps', app: 'hatask', label: 'Hatask App', icon: 'ti ti-layout-grid', path: '/hatask?tab=hataskapps' },
 	{ id: 'hatask.tools', app: 'hatask', label: 'Hataskey App', icon: 'ti ti-apps', path: '/hatask?tab=apps' },

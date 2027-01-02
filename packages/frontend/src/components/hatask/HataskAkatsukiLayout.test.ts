@@ -931,10 +931,10 @@ describe('HataskAkatsukiLayout', () => {
 		expect(aside.querySelector('button')).toBeNull();
 	});
 
-	test('PCサイドはおはな・支援情報・ランキング・Hatask Appの順に並び、各タブの既存導線を保つ', async () => {
+	test('PCサイドはおはな・支援情報・ランキング・おみくじ・Hatask Appの順に並び、各タブの既存導線を保つ', async () => {
 		const { container, handlers } = await mountLayout();
 		expect([...container.querySelectorAll('.hak-rail-tab')].map(button => button.getAttribute('aria-label'))).toEqual([
-			'ホーム', 'カレンダー', 'ToDo', 'きもち', 'ごはん', 'レシピ', 'おはな', '支援情報', 'ランキング', 'Hatask App', 'Hataskey App', 'Hatask を閉じる',
+			'ホーム', 'カレンダー', 'ToDo', 'きもち', 'ごはん', 'レシピ', 'おはな', '支援情報', 'ランキング', 'おみくじ', 'Hatask App', 'Hataskey App', 'Hatask を閉じる',
 		]);
 		click(container, '.hak-rail [aria-label="おはな"]');
 		click(container, '.hak-rail [aria-label="支援情報"]');
@@ -982,7 +982,7 @@ describe('HataskAkatsukiLayout', () => {
 	test('railのアイコンは意味をボタン側に残し、ハンバーガーも正方形の字形枠を使う', async () => {
 		const { container } = await mountLayout();
 		const buttons = [...container.querySelectorAll<HTMLButtonElement>('.hak-rail button')];
-		expect(buttons).toHaveLength(13);
+		expect(buttons).toHaveLength(14);
 		for (const button of buttons) {
 			expect(button.getAttribute('aria-label')?.length).toBeGreaterThan(0);
 			const icons = [...button.querySelectorAll('.ti')];

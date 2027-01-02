@@ -411,6 +411,10 @@
 		"count": 4,
 		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
 	},
+	"utility/hatask-omikuji-flag.ts": {
+		"count": 12,
+		"reason": "のぼり旗に染める漢字（運勢の名前と漢数字の番号）。絵の一部なので、どの言語でも漢字のまま描く"
+	},
 	"utility/hatask-phrases-en.ts": {
 		"count": 1776,
 		"reason": "Hatask の声かけの日本語の原文（英語の訳と対にして持つ）"

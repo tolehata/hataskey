@@ -63,6 +63,11 @@
 				<polygon points="40,34 43,20 50,28 57,20 60,34" fill="var(--hfi-ink)" stroke="var(--hfi-ink)" stroke-width="3" stroke-linejoin="round"/>
 				<path d="M46 52 L51 48 V68" fill="none" stroke="var(--hfi-cut)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 			</g>
+			<g v-else-if="shape === 'nobori'">
+				<rect x="27" y="15" width="7" height="70" rx="3.5" fill="var(--hfi-ink)"/>
+				<path d="M39 21 H73 V79 L56 70 L39 79 Z" fill="var(--hfi-ink)" stroke="var(--hfi-ink)" stroke-width="3" stroke-linejoin="round"/>
+				<path d="M56 30 V47 M47 37 H65 M56 39 Q54 48 47 52 M56 39 Q58 48 65 52" fill="none" stroke="var(--hfi-cut)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+			</g>
 			<g v-else-if="shape === 'look'">
 				<path d="M50 20 C72 20 84 36 82 52 C80 64 68 62 62 66 C56 70 62 80 52 80 C32 80 18 66 18 48 C18 32 32 20 50 20Z" fill="var(--hfi-ink)"/>
 				<circle cx="36" cy="40" r="5.5" fill="var(--hfi-cut)"/>

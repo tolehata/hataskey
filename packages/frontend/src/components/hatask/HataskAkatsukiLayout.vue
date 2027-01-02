@@ -381,7 +381,7 @@ watch([isMobile, () => props.searchOpen], ([mobile, opened]) => {
 	if (mobile && opened) searching.value = true;
 });
 const hideAside = computed(() => {
-	if (props.activeTab === 'ranking' || props.activeTab === 'support' || props.activeTab === 'review' || props.activeTab === 'recipe') return true;
+	if (props.activeTab === 'ranking' || props.activeTab === 'omikuji' || props.activeTab === 'support' || props.activeTab === 'review' || props.activeTab === 'recipe') return true;
 	if (isMobile.value) return props.activeTab !== 'home';
 	if (rootHeight.value > rootWidth.value && props.activeTab !== 'home') return true;
 	return (props.activeTab === 'apps' || props.activeTab === 'hataskapps') && bodyWidth.value <= 780;
@@ -396,6 +396,7 @@ const tabs: { id: HataskAkatsukiTab; label: string; icon: string }[] = [
 	{ id: 'garden', label: copy.flowerTab, icon: 'ti ti-flower' },
 	{ id: 'support', label: copy.supportTab, icon: 'ti ti-heart-handshake' },
 	{ id: 'ranking', label: copy.rankingTab, icon: 'ti ti-trophy' },
+	{ id: 'omikuji', label: copy.omikujiTab, icon: 'ti ti-flag-3' },
 	{ id: 'hataskapps', label: 'Hatask App', icon: 'ti ti-layout-grid' },
 	{ id: 'apps', label: 'Hataskey App', icon: 'ti ti-app-window' },
 ];
