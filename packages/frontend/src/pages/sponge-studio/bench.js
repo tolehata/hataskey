@@ -3,12 +3,15 @@
 
 import * as T from 'three';
 import { lightGLSL, sunSlope } from './daylight.js';
+import { sceneryGLSL } from './rooms.js';
 
 // 真下からの接触影、直接光を遮る高さ、反射からレンズまでの遮蔽を記録。
 // マップの縮小段階を使って、床から離れるほど輪郭を柔らかくする。
 export function bench() {
 	const scene = new T.Scene(),
 		camera = new T.Camera();
+	// 背景の番号。同じ入れ物を、作業面に触れる材質の全部に渡す。
+	const room = { value: 0 };
 	const target = (size = 768) =>
 		new T.WebGLRenderTarget(size, size, {
 			generateMipmaps: true,
@@ -47,6 +50,7 @@ export function bench() {
 		new T.ShaderMaterial({
 			depthWrite: false,
 			depthTest: false,
+			uniforms: { room },
 			vertexShader: `
       varying vec3 ray;
       void main(){
@@ -56,8 +60,9 @@ export function bench() {
 			fragmentShader: `
       varying vec3 ray;
       ${lightGLSL}
+      ${sceneryGLSL}
       void main(){
-        gl_FragColor=vec4(roomLight(normalize(ray)),1.);
+        gl_FragColor=vec4(backdrop(cameraPosition,normalize(ray)),1.);
       }`,
 		}),
 	);
@@ -66,7 +71,7 @@ export function bench() {
 	const floor = new T.Mesh(
 		new T.PlaneGeometry(200, 200),
 		new T.ShaderMaterial({
-			uniforms: { contact: { value: contact.texture }, castLight: { value: castLight.texture } },
+			uniforms: { room, contact: { value: contact.texture }, castLight: { value: castLight.texture } },
 			vertexShader: `
       varying vec2 p;
       void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -74,6 +79,7 @@ export function bench() {
       uniform sampler2D contact,castLight;
       varying vec2 p;
       ${lightGLSL}
+      ${sceneryGLSL}
       float hash(vec2 s){
         vec3 a=fract(s.xyx*vec3(.1031,.11369,.13787));
         a+=dot(a,a.yzx+19.19);
@@ -86,6 +92,10 @@ export function bench() {
           mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y)-.5;
       }
       void main(){
+        // 床は壁ぎわまで。どの角度でも透かさず、壁より奥だけを描かない。
+        vec3 away=vec3(p,0.)-cameraPosition;
+        float far=length(away);
+        if(wallDistance(cameraPosition,away/far)<far)discard;
         vec2 coord=shadowUV(p);
         float valid=edgeFade(coord);
         float depth=textureLod(castLight,coord,4.).g*8.;
@@ -114,11 +124,22 @@ export function bench() {
         col+=vec3(.038,.042,.048)*glass*(1.-shadow*valid*.76);
         col+=vec3(.168,.133,.089)*sun;
         col+=vec3(1.17,.916,.651)*gloss*sun;
+        if(room>0){
+          float polish;
+          vec3 alb=ground(p,polish);
+          col=alb*ambient()*(.845+.075*sky)*(1.+.05*grain);
+          col+=alb*vec3(.335,.275,.195)*beam()*sun;
+          col+=vec3(.045,.05,.055)*glass*polish*beam()*(1.-shadow*valid*.76);
+          col+=vec3(1.17,.95,.70)*gloss*sun*beam()*(.35+.45*polish);
+          vec2 q=abs(turn(p));
+          col*=1.-.24*smoothstep(R-2.2,R,max(q.x,q.y));
+        }
         col*=1.-vec3(.565,.53,.536)*near*valid;
         col*=1.-vec3(.128,.168,.204)*ao.b;
-        col+=vec3(.14,.075,-.037)*ao.g;
-        float table=floorVisibility()*(1.-smoothstep(10.,52.,length(p)));
-        col=mix(roomLight(-v),shoulder(col),table);
+        col+=vec3(.14,.075,-.037)*ao.g*dim()*dim();
+        // 作業台だけは壁との継ぎ目を見せず、奥へゆるくつなぐ。
+        float table=room==0?1.-smoothstep(3.5,R,length(p)):1.;
+        col=mix(backdrop(cameraPosition,-v),shoulder(col),table);
         float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
         gl_FragColor=vec4(col+.009*dither*table,1.);
       }`,
@@ -127,6 +148,7 @@ export function bench() {
 	const passes = [contact, castLight, mirror];
 	const u = caster.material.uniforms;
 	return {
+		room,
 		floor,
 		surround,
 		castLight: castLight.texture,

@@ -6,6 +6,7 @@ import { createApp, h, KeepAlive, nextTick, reactive, ref } from 'vue';
 import * as T from 'three';
 import Studio from './index.vue';
 import { ownPhoto } from './editor.js';
+import { rooms } from './rooms.js';
 import { prefer } from '@/preferences.js';
 
 const fixture = vi.hoisted(() => ({ scenes: [], pick: vi.fn(), api: vi.fn(), account: { id: 'viewer' } }));
@@ -72,7 +73,8 @@ vi.mock('./scene.js', async (original) => {
 					water: { clear() {}, spray() {}, dispose: vi.fn() },
 					lens: { dispose: vi.fn() },
 					threads: { dispose: vi.fn() },
-					bench: { floor: {}, surround: {}, dispose: vi.fn() },
+					bench: { room: { value: 0 }, floor: {}, surround: {}, dispose: vi.fn() },
+					portraits: vi.fn(),
 					renderer: { setDrawingBufferSize: vi.fn(), getContext: () => ({ isContextLost: () => false }) },
 					render: vi.fn(),
 					dispose: vi.fn(),
@@ -2101,4 +2103,57 @@ test('工房を離れてドライブを破棄しても手前のダイアログ�
 	await frame();
 	await frame();
 	await vi.waitFor(() => expect(dialog.host.isConnected).toBe(false));
+});
+
+test('背景は板の絵から選び、その視点へ移り、次に開いたときも同じ背景になる', async () => {
+	globalThis.localStorage.removeItem('hataSpongeRoom');
+	const { click, el, scene } = await mount();
+	await frame();
+	expect(el('.studio').dataset.room).toBe('bench');
+	await click('.utilities .rooms');
+	expect(el('.utilities .rooms i').classList.contains('ti-x')).toBe(true);
+	expect(scene.portraits).toHaveBeenCalledOnce();
+	expect(scene.portraits.mock.calls[0][0]).toHaveLength(rooms.length);
+	expect(el('.flyout.rooms input:checked').value).toBe('bench');
+	await click('.flyout.rooms input[value=night]');
+	expect(el('.studio').dataset.room).toBe('night');
+	expect(scene.bench.room.value).toBe(4);
+	expect(scene.view.pitch).toBeCloseTo(rooms[0].pitch);
+	for (let i = 0; i < 30; i++) await frame();
+	expect(scene.view.pitch).toBeCloseTo(rooms[4].pitch);
+	const again = await mount();
+	expect(again.scene.bench.room.value).toBe(4);
+	expect(again.scene.view.pitch).toBeCloseTo(rooms[4].pitch);
+	globalThis.localStorage.removeItem('hataSpongeRoom');
+});
+
+test('写真の加工とミニゲームは作業台の光で行い、戻ると選んだ背景と視点に戻る', async () => {
+	const { click, el, scene } = await mount();
+	await click('.utilities .rooms');
+	await click('.flyout.rooms input[value=bath]');
+	for (let i = 0; i < 30; i++) await frame();
+	await click('.utilities .rooms');
+	const view = scene.saveView();
+	await click('.photo');
+	expect(scene.bench.room.value).toBe(0);
+	await click('.editCancel');
+	expect(el('.studio').dataset.mode).toBe('studio');
+	expect(scene.bench.room.value).toBe(2);
+	expect(scene.saveView()).toEqual(view);
+	await click('.games');
+	expect(scene.bench.room.value).toBe(0);
+	globalThis.localStorage.removeItem('hataSpongeRoom');
+});
+
+test('背景を替える移動は、作業面に触れた所で止まる', async () => {
+	const { click, scene } = await mount();
+	await click('.utilities .rooms');
+	await click('.flyout.rooms input[value=porch]');
+	await frame();
+	scene.canvas.dispatchEvent(new globalThis.WheelEvent('wheel', { deltaY: 80 }));
+	const { pitch } = scene.view;
+	for (let i = 0; i < 10; i++) await frame();
+	expect(scene.view.pitch).toBe(pitch);
+	expect(pitch).toBeGreaterThan(rooms[3].pitch);
+	globalThis.localStorage.removeItem('hataSpongeRoom');
 });

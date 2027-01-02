@@ -8,6 +8,7 @@ import { makeMold } from './mold.js';
 
 import * as T from 'three';
 import { StudioScene } from './scene.js';
+import { rooms } from './rooms.js';
 
 // GPU を使う描画だけを省き、同梱のカメラと実際の描画用形状を使う。
 function fixture(width = 390, height = 844) {
@@ -18,7 +19,7 @@ function fixture(width = 390, height = 844) {
 	s.ray = new T.Raycaster();
 	s.material = { setMold() {} };
 	s.water = { clear() {} };
-	s.bench = { floor: {}, surround: {} };
+	s.bench = { room: { value: 0 }, floor: {}, surround: {} };
 	s.resetView();
 	return s;
 }
@@ -66,7 +67,9 @@ test('標準の台所スポンジはスマホと PC で接写を維持する', (
 });
 test('水平面の逆投影は平行、ほぼ平行、カメラ後方の交点を無効とする', () => {
 	const s = fixture();
-	s.view = { yaw: 0, pitch: 0, zoom: 1 };
+	// 操作では水平まで下がらないので、向きを直接置いて逆投影だけを確かめる。
+	s.orientation = { yaw: 0, pitch: 0, zoom: 1 };
+	s.orbit();
 	assert.equal(s.plane(195, 422, 0), null);
 	assert.equal(s.plane(195, 422.00001, 0), null);
 	assert.equal(s.plane(195, 120, 0), null);
@@ -204,5 +207,28 @@ test('狭く縦長のペインで最大まで引いても手前と奥の頂点�
 		if (width === 1280) assert.equal(s.camera.far, 130);
 		s.resetView();
 		assert.equal(s.camera.far, 130);
+	}
+});
+
+test('視点は作業面より下に回らず、水平より少し上で止まる', () => {
+	const s = fixture();
+	for (const pitch of [-1.5, -0.3, 0, 0.05]) {
+		s.view = { pitch };
+		assert.equal(s.view.pitch, 0.075);
+		assert.ok(s.camera.position.z > 0);
+	}
+	s.view = { pitch: 1.2 };
+	assert.equal(s.view.pitch, 1.2);
+});
+
+test('背景ごとの初めの視点は、視点を戻したときに使う', () => {
+	const s = fixture();
+	for (const [index, room] of rooms.entries()) {
+		s.setRoom(index);
+		assert.equal(s.bench.room.value, index);
+		s.view = { yaw: 2, pitch: 1.1 };
+		s.resetView();
+		assert.equal(s.view.pitch, room.pitch);
+		assert.equal(s.customView, false);
 	}
 });

@@ -6,8 +6,11 @@ import { makeMold } from './mold.js';
 import { World } from './physics.js';
 import { bindInput, centerPieces } from './input.js';
 import { makeFeedback } from './feedback.js';
+import { rooms } from './rooms.js';
 
 const defaultControls = { camera: true, play: true, wet: true, renew: true, locked: false };
+// 背景を出す画面。写真の加工とミニゲームは、色や水を見分けやすい作業台の光のままにする。
+const roomModes = ['studio', 'view', 'try'];
 
 // 物理・描画オブジェクトには Vue の深いプロキシを挟まない。工房ごとに時計と入力を持つ。
 /** @param {((ok: boolean) => void) | null} [onFirstFrame] */
@@ -21,6 +24,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 	let pending = null,
 		last = 0,
 		timer,
+		glide = null,
 		revision = 0;
 	let mounted = true,
 		present = true,
@@ -44,6 +48,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 		menu: '',
 		reduced: view.matchMedia('(prefers-reduced-motion: reduce)').matches,
 		flare: true,
+		room: rooms[0].id,
 		world: new World(makeMold(), { floor: true }),
 		controls: { ...defaultControls },
 		onEvent: null,
@@ -66,6 +71,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 		tell,
 		center,
 		renew,
+		setRoom,
 		closeMenu,
 		toggleMenu,
 		setControls,
@@ -107,6 +113,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 				if (started !== revision) return;
 			}
 		}
+		if (glide) approach(dt);
 		const animate = app.onFrame?.(dt);
 		if (started !== revision) return;
 		try {
@@ -120,7 +127,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 			onFirstFrame(true);
 			onFirstFrame = null;
 		}
-		if (animate || moving || (app.controls.play && (scene.active || !app.world.sleeping))) requestRender();
+		if (animate || moving || glide || (app.controls.play && (scene.active || !app.world.sleeping))) requestRender();
 		else last = 0;
 	}
 
@@ -173,8 +180,52 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 		if (extra > 0) scene.restoreView({ ...state, frameDistance: state.frameDistance + extra });
 	}
 
+	function showRoom() {
+		glide = null;
+		scene.setRoom(roomModes.includes(app.mode) ? rooms.findIndex((room) => room.id === app.room) : 0);
+	}
+
+	// 背景を替えて、その背景が見える視点へ移す。
+	function setRoom(id, move = true) {
+		if (!rooms.some((room) => room.id === id)) return;
+		app.input.cancel();
+		app.room = id;
+		showRoom();
+		const from = scene.saveView();
+		scene.resetView();
+		fitWorkspace();
+		if (move && !app.reduced) {
+			const to = scene.saveView();
+			from.view.yaw -= 2 * Math.PI * Math.round((from.view.yaw - to.view.yaw) / (2 * Math.PI));
+			glide = { from, to, time: 0 };
+			scene.restoreView({ ...from, aspect: scene.camera.aspect });
+		}
+		requestRender();
+	}
+
+	function approach(dt) {
+		const { from, to } = glide;
+		glide.time += dt;
+		const k = Math.min(1, glide.time / 0.62);
+		const mix = (a, b) => a + (b - a) * (1 - (1 - k) ** 3);
+		if (k === 1) {
+			glide = null;
+			scene.restoreView(to);
+		} else scene.restoreView({
+				view: {
+					yaw: mix(from.view.yaw, to.view.yaw),
+					pitch: mix(from.view.pitch, to.view.pitch),
+					zoom: mix(from.view.zoom, to.view.zoom),
+				},
+				frameDistance: mix(from.frameDistance, to.frameDistance),
+				customView: true,
+				aspect: to.aspect,
+			});
+	}
+
 	function setWorld(world, snapshot = null) {
 		revision++;
+		glide = null;
 		app.input.cancel();
 		scene.setWorld(world);
 		app.world = world;
@@ -225,6 +276,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 			focus: doc.activeElement,
 		});
 		app.mode = mode;
+		showRoom();
 		app.onEvent = app.onFrame = app.onResize = app.onPause = app.onResume = app.onKey = app.onDeactivate = null;
 		setControls({ ...defaultControls, play: false, ...options, camera: options.camera ?? options.play ?? false });
 		setTool('hand');
@@ -237,6 +289,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 		tell('');
 		const { world, view: snapshot, focus: previous, ...state } = saved;
 		Object.assign(app, state);
+		showRoom();
 		setWorld(world, snapshot);
 		if (!app.feedback.tilt) world.tilt = [0, 0];
 		setControls(saved.controls);
@@ -274,6 +327,7 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 
 	function center() {
 		if (!app.gpuReady) return;
+		glide = null;
 		app.input.cancel();
 		tell('');
 		if (app.controls.play) {
@@ -382,6 +436,10 @@ export function createStudio(root, scene, copy, onFirstFrame = null) {
 		sync();
 	}
 
+	// 視点に触れたら、背景を替えたときの移動はそこで止める。
+	for (const type of ['pointerdown', 'wheel', 'keydown']) canvas.addEventListener(type, () => {
+			glide = null;
+		}, { signal, capture: true, passive: true });
 	const resizeObserver = new view.ResizeObserver(resize);
 	resizeObserver.observe(root);
 	const visibility = view.IntersectionObserver

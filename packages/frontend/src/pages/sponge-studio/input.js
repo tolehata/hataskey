@@ -354,7 +354,7 @@ export function bindInput(canvas, app) {
 	function orbit(dx, dy) {
 		const scale = 4.25 / Math.min(canvas.clientWidth, canvas.clientHeight);
 		const v = scene.view;
-		scene.view = { yaw: v.yaw - dx * scale, pitch: clamp(v.pitch - dy * scale, -1.565, 1.565) };
+		scene.view = { yaw: v.yaw - dx * scale, pitch: Math.min(1.565, v.pitch - dy * scale) };
 		draw();
 	}
 

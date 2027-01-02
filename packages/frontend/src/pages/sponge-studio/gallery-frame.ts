@@ -186,8 +186,10 @@ export function drawThumbnail(canvas: HTMLCanvasElement, { width, height, rgba }
 export function photograph(scene: import('./scene.js').StudioScene, canvas: HTMLCanvasElement, world: unknown) {
 	const gl = scene.renderer.getContext();
 	if (gl.isContextLost()) return false;
-	const saved = scene.saveView(), current = scene.world;
+	const saved = scene.saveView(), current = scene.world, room = scene.bench.room.value;
 	try {
+		// 公開の確認では、選んだ背景によらず同じ光で色を見せる。
+		scene.bench.room.value = 0;
 		canvas.width = 600;
 		canvas.height = 400;
 		scene.renderer.setDrawingBufferSize(canvas.width, canvas.height, 1);
@@ -203,6 +205,7 @@ export function photograph(scene: import('./scene.js').StudioScene, canvas: HTML
 		// 工房の背景は不透明。描画途中の失効で全面が透明なら公開確認には使用しない。
 		return !gl.isContextLost() && context.getImageData(0, 0, 1, 1).data[3] > 0;
 	} finally {
+		scene.bench.room.value = room;
 		scene.resize();
 		scene.setWorld(current);
 		scene.restoreView(saved);

@@ -21,10 +21,9 @@ function droplets(bench, attached = false) {
 			defines: attached ? { ATTACHED: 1 } : {},
 			transparent: true,
 			depthWrite: false,
-			uniforms: { castLight: { value: bench.castLight } },
+			uniforms: { room: bench.room, castLight: { value: bench.castLight } },
 			vertexShader: `
       varying vec3 N,P;
-      varying float onFloor;
       #ifdef ATTACHED
         varying vec3 base;
         varying float height,visibility;
@@ -39,16 +38,13 @@ function droplets(bench, attached = false) {
           base=normalize(axes[2]);
           height=position.z;
           visibility=smoothstep(.001,.013,sqrt(squared.x));
-          onFloor=0.;
         #else
-        onFloor=instanceMatrix[3].z<0.?1.:0.;
         N=normal/vec3(instanceMatrix[0][0],instanceMatrix[1][1],instanceMatrix[2][2]);
         #endif
         gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
       }`,
 			fragmentShader: `
       varying vec3 N,P;
-      varying float onFloor;
       #ifdef ATTACHED
         varying vec3 base;
         varying float height,visibility;
@@ -87,9 +83,9 @@ function droplets(bench, attached = false) {
           c=mix(c,vec3(.123,.106,.06),contact*.74);
           c+=vec3(1.,.91,.71)*arc*2.3;
           opacity=.77*opacity+.39*diffuseSky+.33*contact+1.36*arc;
-          gl_FragColor=vec4(shoulder(c),clamp(opacity,0.,1.)*visibility);
+          gl_FragColor=vec4(shoulder(c)*dim(),clamp(opacity,0.,1.)*visibility);
         #else
-          gl_FragColor=vec4(c,clamp(opacity+.44*diffuseSky,.0,1.)*mix(1.,floorVisibility(),onFloor));
+          gl_FragColor=vec4(c*dim(),clamp(opacity+.44*diffuseSky,.0,1.));
         #endif
       }`,
 		}),
@@ -103,7 +99,7 @@ function glints(bench) {
 		new T.ShaderMaterial({
 			transparent: true,
 			depthWrite: false,
-			uniforms: { castLight: { value: bench.castLight } },
+			uniforms: { room: bench.room, castLight: { value: bench.castLight } },
 			vertexShader: `
       varying vec2 p;
       varying float sun;
@@ -126,7 +122,7 @@ function glints(bench) {
         float light=(1.-smoothstep(.11,.64,length(p-.91*offset)))*sun;
         float arc=(1.-smoothstep(.0,.29,abs(radius-.83)))*smoothstep(.23,.88,dot(p,offset))*sun;
         gl_FragColor=vec4(mix(vec3(.035,.154,.209),vec3(1.21,1.23,1.35),light+arc),
-          (ambient*.205+castShadow*sun*.302+light*.42+arc*.32)*floorVisibility());
+          ambient*.205+castShadow*sun*.302+light*.42+arc*.32);
       }`,
 		}),
 		limit,
@@ -141,7 +137,7 @@ function highlights(bench, drops, attached = false) {
 		new T.ShaderMaterial({
 			...screenBlend,
 			defines: attached ? { ATTACHED: 1 } : {},
-			uniforms: { castLight: { value: bench.castLight } },
+			uniforms: { room: bench.room, castLight: { value: bench.castLight } },
 			vertexShader: `
       varying vec2 q;
       varying float brightness;
@@ -167,7 +163,7 @@ function highlights(bench, drops, attached = false) {
         float radius=scale.y;
         float power=smoothstep(.021,.089,radius);
         float sizeBias=smoothstep(.62,1.34,scale.x/scale.y);
-        float factor=center.z<0.?(.21+.46*sizeBias)*floorVisibility():1.;
+        float factor=center.z<0.?.21+.46*sizeBias:1.;
         #endif
         // 飛沫の中でも窓の全体を映せる大きな粒ほど強い。斜めの反射はぼかす。
         float polish=exp(-6.*dot(h.xy,h.xy));
@@ -253,9 +249,9 @@ export function water(scene, bench) {
 		}
 	}
 
-	function render(w, dt, above, flare, surface) {
+	function render(w, dt, flare, surface) {
 		drops.count = spots.count = 0;
-		pools.render(w, above, onFloor);
+		pools.render(w, onFloor);
 		// 床のある世界では、着水まで位置も速度も物理側の水を使う。
 		if (w.floor) for (const d of w.floor.air) {
 				if (drops.count >= limit) break;

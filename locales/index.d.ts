@@ -18229,6 +18229,30 @@ export interface Locale extends ILocale {
                  */
                 "renew": string;
                 /**
+                 * 背景
+                 */
+                "rooms": string;
+                /**
+                 * 作業台
+                 */
+                "roomBench": string;
+                /**
+                 * 木の机
+                 */
+                "roomDesk": string;
+                /**
+                 * 銭湯
+                 */
+                "roomBath": string;
+                /**
+                 * 縁側
+                 */
+                "roomPorch": string;
+                /**
+                 * 夜の机
+                 */
+                "roomNight": string;
+                /**
                  * 裂きたい所から外に引きます。
                  */
                 "tearHint": string;
@@ -18273,7 +18297,7 @@ export interface Locale extends ILocale {
                  */
                 "guideWet": string;
                 /**
-                 * 余白をなぞって裏まで回せます。余白に二本の指を置いて広げるか、ホイールを回すと寄れます。
+                 * 余白をなぞると、真上から作業台の高さまで回せます。余白に二本の指を置いて広げるか、ホイールを回すと寄れます。
                  */
                 "guideView": string;
                 /**

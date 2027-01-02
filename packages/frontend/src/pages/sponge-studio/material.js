@@ -223,11 +223,11 @@ void main(){
   float direct=sun*(.087+.29*max(diffuse,0.));
   float shading=sky+direct;
   vec3 fill=mix(vec3(.943,.977,1.02),vec3(1.04,.988,.82),plain?1.-sides:0.);
-  vec3 color=base*(fill*sky+vec3(1.077,.995,.854)*direct);
+  vec3 color=base*(fill*sky*ambient()+vec3(1.077,.995,.854)*beam()*direct);
   float cellShade=dot(normalB-n,l);
   vec3 amber=plain?vec3(.394,.59,.82):vec3(.467);
   color*=mix(1.,variation,.7)*(1.-amber*cavities*.98);
-  float scattered=cellShade*(.105+.18*sun*wrap);
+  float scattered=dim()*cellShade*(.105+.18*sun*wrap);
   color+=scattered*mix(base,vec3(1.,.94,.84),plain?.29:.08);
   float membrane=smoothstep(.43,.94,f.a);
   color+=vec3(1.,.949,.814)*(.026+.047*sun)*membrane*mix(vec3(1.),base,.54);
@@ -257,6 +257,7 @@ void main(){
   color+=(window*(.119+.12*glancing)+film*.044+glancing*.085)*wet*vec3(.813,.939,1.);
   color+=vec3(1.,.967,.866)*spec*(.572-.393*cavities)*wet;
   color*=.61+.39*smoothstep(-.09,.28,P.z);
+  if(room==4)color+=base*vec3(.05,.07,.13)*glancing;
   gl_FragColor=vec4(shoulder(color),1.);
 }`;
 
@@ -266,6 +267,7 @@ export function foamMaterial(bench) {
 		fragmentShader: foamFS,
 		side: T.DoubleSide,
 		uniforms: {
+			room: bench.room,
 			castLight: { value: bench.castLight },
 			cells: { value: bubbles() },
 			pad: { value: fibres() },

@@ -25,6 +25,7 @@ const profile = `
 function surface(bench, texture, extent, waves) {
 	return new T.ShaderMaterial({
 		uniforms: {
+			room: bench.room,
 			density: { value: texture },
 			extent: { value: extent },
 			plain: { value: true },
@@ -116,7 +117,7 @@ function surface(bench, texture, extent, waves) {
         // メニスカスの外、湿った縁に落ちるごく薄い影。
         float outside=smoothstep(.034,.21,d)*(1.-visible)*(.13+.23*sun);
         color=mix(vec3(.09,.223,.267)+vec3(.8,.84,.79)*trapped*sun,shoulder(color),visible);
-        gl_FragColor=vec4(color,clamp(visible*opacity+outside,0.,1.)*floorVisibility());
+        gl_FragColor=vec4(color*dim(),clamp(visible*opacity+outside,0.,1.));
       }`,
 	});
 }
@@ -188,9 +189,9 @@ export function pool(scene, bench) {
 	}
 
 	return {
-		render(w, above, onFloor) {
+		render(w, onFloor) {
 			mesh.visible = false;
-			if (!above || !w.floor?.points.length) return;
+			if (!w.floor?.points.length) return;
 			if (w.floor !== source || revision !== w.floor.version) rebuild(w.floor);
 			material.uniforms.plain.value = w.mold.kind === 'plain';
 			mesh.visible = hasPool;

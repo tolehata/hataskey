@@ -22,7 +22,7 @@ function fixture(w) {
 			version = w.version;
 			surface = makeSurface(w);
 		} else surface.update();
-		liquid.render(w, 0, true, false, surface);
+		liquid.render(w, 0, false, surface);
 		const list = [];
 		for (const mesh of scene.children) if (mesh.geometry.type === 'SphereGeometry') {
 				for (let i = 0; i < mesh.count; i++) {

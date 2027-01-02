@@ -9,8 +9,11 @@ import { lens } from './lens.js';
 import { bench } from './bench.js';
 import { water } from './water.js';
 import { threads } from './threads.js';
+import { rooms } from './rooms.js';
 
 const point = (p) => new T.Vector3(...p);
+// 視点は作業面より下に回さない。最も低くても床と壁の境が見える高さで止める。
+const lowest = 0.075;
 
 export class StudioScene {
 	constructor(canvas) {
@@ -25,6 +28,7 @@ export class StudioScene {
 		this.bench = bench();
 		this.material = foamMaterial(this.bench);
 		this.flare = true;
+		this.homePitch = rooms[0].pitch;
 		this.lens = lens(this.bench);
 		this.scene.add(this.lens.mesh);
 		this.scene.add(this.bench.floor, this.bench.surround);
@@ -95,6 +99,7 @@ export class StudioScene {
 	set view(v) {
 		this.orientation = { ...this.orientation, ...v };
 		this.orientation.zoom = clamp(this.orientation.zoom, 0.45, 2.3);
+		this.orientation.pitch = Math.max(lowest, this.orientation.pitch);
 		this.customView = true;
 		this.orbit();
 	}
@@ -114,12 +119,37 @@ export class StudioScene {
 		this.frameDistance = snapshot.aspect === this.camera.aspect ? snapshot.frameDistance : this.fitDistance();
 		this.orbit();
 	}
+	// 背景と、その背景での初めの視点。視点は次の resetView から変わる。
+	setRoom(index, pitch = rooms[index].pitch) {
+		this.bench.room.value = index;
+		this.homePitch = pitch;
+	}
+	// 背景を選ぶ板の絵。いまの工房を背景ごとに描いて、小さなキャンバスに写す。
+	portraits(canvases) {
+		if (!this.world || this.renderer.getContext().isContextLost()) return;
+		const saved = this.saveView(),
+			room = this.bench.room.value,
+			{ width: w, height: h } = this.canvas;
+		const crop = Math.min(w, h * 1.5);
+		canvases.forEach((canvas, index) => {
+			this.bench.room.value = index;
+			this.orientation = { yaw: 0.43, pitch: Math.min(rooms[index].pitch, 0.5), zoom: this.camera.aspect < 0.82 ? 0.5 : 0.95 };
+			this.orbit();
+			this.renderer.render(this.scene, this.camera);
+			canvas
+				.getContext('2d')
+				?.drawImage(this.canvas, (w - crop) / 2, (h - crop / 1.5) * 0.42, crop, crop / 1.5, 0, 0, canvas.width, canvas.height);
+		});
+		this.bench.room.value = room;
+		this.restoreView(saved);
+		this.renderer.render(this.scene, this.camera);
+	}
 	resetView() {
 		this.customView = false;
 		this.frame();
 	}
 	frame() {
-		if (!this.customView) this.orientation = { yaw: this.camera.aspect < 0.82 ? 0.54 : 0.43, pitch: 0.755, zoom: 1 };
+		if (!this.customView) this.orientation = { yaw: this.camera.aspect < 0.82 ? 0.54 : 0.43, pitch: this.homePitch ?? rooms[0].pitch, zoom: 1 };
 		this.frameDistance = this.fitDistance();
 		this.orbit();
 	}
@@ -166,8 +196,6 @@ export class StudioScene {
 		c.far = Math.max(130, distance + 24);
 		c.updateProjectionMatrix();
 		c.updateMatrixWorld();
-		this.bench.floor.visible = Math.sin(p) > 0.035;
-		this.bench.surround.visible = Math.sin(p) < 0.45;
 	}
 	project(p) {
 		const v = point(p).project(this.camera),
@@ -251,8 +279,8 @@ export class StudioScene {
 			this.bench.shadows(this.renderer, this.mesh.geometry);
 			this.dirty = false;
 		}
-		this.water.render(this.world, clamp(dt, 0, 0.066), this.bench.floor.visible, this.flare, this.surface);
-		this.lens.update(this.camera, this.flare && this.bench.floor.visible);
+		this.water.render(this.world, clamp(dt, 0, 0.066), this.flare, this.surface);
+		this.lens.update(this.camera, this.flare);
 		this.threads.render(this.world);
 		this.renderer.render(this.scene, this.camera);
 	}

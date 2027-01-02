@@ -964,6 +964,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'つみつみハタキュの自己最高を端末・アカウントごとに保持する記録で、設定項目ではない', ['src/utility/hata-tower/best.ts']);
 	add('local', ['hataTowerSound'], 'runtime',
 		'つみつみハタキュのサウンドのオン・オフ。ゲームの画面の中だけで変える', ['src/utility/hata-tower/sound.ts']);
+	// 旗鯖fork(2027-01-02): スポンジ工房で選んだ背景
+	add('local', ['hataSpongeRoom'], 'runtime',
+		'スポンジ工房で選んだ背景。工房の画面の中だけで変える', ['src/pages/sponge-studio/Workbench.vue']);
 	add('local', ['hataUiCHighlight:' + dynamicKey], 'runtime',
 		'UI C の左メニューに表示した機能ごとに、案内の開始日時を端末に記録する', ['src/ui/chat/use-sidebar-highlight.ts']);
 	add('local', ['hataPostLongPressTipSeen'], 'runtime',

@@ -3,6 +3,7 @@
 
 import * as T from 'three';
 import { smooth } from './mold.js';
+import { roomGLSL } from './rooms.js';
 
 // 床を z=0 として、窓から差し込む光を高さ 1 あたりの傾きで共有。
 const azimuth = 0.645,
@@ -55,8 +56,7 @@ export function reflection(camera, out) {
 }
 
 const vec = (p) => 'vec3(' + p.map((x) => x.toFixed(8)).join(',') + ')';
-export const lightGLSL = `
-  const vec3 lightSlope=${vec(sunSlope.toArray())};
+export const lightGLSL = `${roomGLSL}  const vec3 lightSlope=${vec(sunSlope.toArray())};
   const vec3 sunRay=${vec(source.toArray())};
   float band(float x,vec3 s){
     return smoothstep(s.x-s.z,s.x+s.z,x)*(1.-smoothstep(s.y-s.z,s.y+s.z,x));
@@ -80,10 +80,6 @@ export const lightGLSL = `
   float edgeFade(vec2 uv){
     vec2 d=abs(uv-.5);
     return 1.-smoothstep(.467,.5,max(d.x,d.y));
-  }
-  // 水平に近づいたら、床と床の滴を一緒に周囲光へ溶かす。
-  float floorVisibility(){
-    return smoothstep(.035,.168,viewMatrix[2][2]);
   }
   vec3 roomLight(vec3 dir){
     float lit=.5+.5*dot(dir,sunRay);

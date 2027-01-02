@@ -60,6 +60,7 @@ export function lens(bench) {
 		...screenBlend,
 		depthTest: false,
 		uniforms: {
+			room: bench.room,
 			glint: { value: p },
 			flareOrigin: { value: flareOrigin },
 			intensity: { value: 0 },
@@ -91,7 +92,7 @@ export function lens(bench) {
         float radius=placement.y*min(1.,.48+.52*aspect);
         q=position.xy;
         float lensFalloff=.42+.58*smoothstep(.18,.89,length(offset));
-        hue=coating*trans*intensity*(shape<.5?1.:lensFalloff);
+        hue=coating*trans*intensity*dim()*dim()*(shape<.5?1.:lensFalloff);
         vec2 center=shape<.5?flareOrigin:offset*placement.x;
         gl_Position=vec4((center+q*radius)/vec2(aspect,1.),0.,1.);
       }`,

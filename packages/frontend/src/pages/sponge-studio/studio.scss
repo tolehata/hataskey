@@ -128,6 +128,16 @@
 	}
 	.flyout h2 {font-size:21px;margin-bottom:13px}
 	.flyout .ti {color:var(--teal)}
+	.rooms.flyout {display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:18px}
+	.rooms label {position:relative;display:grid;gap:6px;cursor:pointer;font-size:14px;font-weight:800;line-height:1.4}
+	.rooms input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
+	.rooms canvas {display:block;width:100%;aspect-ratio:3/2;border-radius:14px;background:#d3e1e1;box-shadow:0 0 0 1px #143a4622}
+	.rooms input:checked + canvas {box-shadow:0 0 0 2px var(--paper),0 0 0 5px var(--teal)}
+	.rooms input:focus-visible + canvas {outline:3px solid #087f7b;outline-offset:7px}
+	.rooms span {display:flex;align-items:center;gap:5px;padding-left:2px}
+	.rooms.flyout .ti {font-size:18px}
+	// 夜の机では、背景に直接のる題字だけを明るくする。
+	.studio[data-room=night]:is([data-mode=studio],[data-mode=view],[data-mode=try]) :is(.wordmark,.exhibitTitle .exhibitWork,.exhibitTitle .exhibitCredit) {color:#eef3fb;text-shadow:0 1px 3px #0b1422b0}
 	.preferences label,.guide dt {display:flex;align-items:center;gap:10px;line-height:1.4;font-weight:800}
 	.preferences label {min-height:53px;border-top:1px solid var(--line);cursor:pointer}
 	.preferences label:has(input:disabled){cursor:default;color:var(--sub)}
